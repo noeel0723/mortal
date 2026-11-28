@@ -25,6 +25,7 @@ const glasses: Record<Exclude<Accessories['glasses'], 'None'>, { lens: readonly 
   Aviators: { lens: [[20, 29], [34, 28], [35, 33], [31, 39], [25, 40], [21, 37]], frame: 0x9a794e, tint: 0x5f635b },
   'Square Frames': { lens: [[20, 28], [35, 28], [35, 38], [20, 38]], frame: 0x34344d },
   'Cat-Eye Frames': { lens: [[19, 26], [34, 30], [35, 34], [32, 38], [24, 38], [21, 34]], frame: 0x914657 },
+  'Prescription Frames': { lens: [[21, 28], [33, 28], [35, 30], [34, 36], [32, 39], [23, 39], [21, 36]], frame: 0x39475a },
 };
 
 export function drawAccessories(choices: Accessories, head: Draw, mark: Mark) {

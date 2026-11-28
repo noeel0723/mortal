@@ -1,4 +1,5 @@
 import { isSkillId, physicalSkill, skills, trainingMethods } from '../data/skills.ts';
+import { medicalFocusPenalty, medicalMobilityIssue } from './medicalFunction.ts';
 import type { SkillId, TrainingMethod } from '../data/skills.ts';
 import { money } from '../i18n/en.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
@@ -74,6 +75,8 @@ export function trainingIssue(life: Life, id: SkillId, method: TrainingMethod) {
   const training = trainingMethods[method];
   const age = Math.max(skills[id].age, training.age);
   if (life.character.age < age) return `Available from age ${age}.`;
+  const restriction = physicalSkill(id) && medicalMobilityIssue(life, 12);
+  if (restriction) return restriction;
   if (physicalSkill(id) && life.character.attributes.health < 30) return 'You need better health to train safely.';
   if (trainingUsed(life) >= skillLimits.yearlySessions) return 'Your training schedule is full this year.';
   if ((life.skills.annual.sessions[id] ?? 0) >= skillLimits.yearlyPerSkill) return 'You have finished your sessions for this skill this year.';
@@ -117,7 +120,8 @@ export function trainSkill(life: Life, id: SkillId, method: TrainingMethod) {
   const consistency = before.lastYear != null && life.year - before.lastYear <= 1 ? 1.08 : 1;
   const ageFactor = physicalSkill(id) && age > 45 ? Math.max(.55, 1 - (age - 45) / 100) : 1;
   const variation = .9 + skillRandom(life.seed, `${id}:${life.year}:${sessions}:${method}`).next() * .2;
-  const readiness = .42 + average * .003 + attributes.discipline * .002 + attributes.health * .0015 - attributes.stress * .002;
+  const readiness = .42 + average * .003 + attributes.discipline * .002 + attributes.health * .0015 -
+    attributes.stress * .002 - (!physicalSkill(id) ? medicalFocusPenalty(life) * .012 : 0);
   const diminishing = (1 - before.proficiency / 115) ** 1.36;
   const potential = 5 * (.7 + before.aptitude / 150) * readiness * diminishing;
   const growth = Math.max(1, Math.round(100 * potential * training.quality * consistency * ageFactor * variation *

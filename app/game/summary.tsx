@@ -6,6 +6,7 @@ import { educationStatus } from '../../src/engine/academics';
 import { money } from '../../src/i18n/en';
 import { useGame } from '../../src/stores/game';
 import { lifestyleFacts } from '../../src/lifestyleView';
+import { healthcareFacts } from '../../src/medicalView';
 import { familyTreeGroups, socialRole } from '../../src/socialView';
 import { estateRows, familyMilestoneRows, finalAssetRows, finalSkillRows } from '../../src/wealthView';
 
@@ -39,6 +40,7 @@ export default function Summary() {
       {milestones.length > 0 && <Section title="Family Milestones">{milestones.map(({ key, ...row }) => <DataRow key={key} {...row} />)}</Section>}
       {skills.length > 0 && <Section title="Skill Achievements">{skills.map((row) => <DataRow key={row.label} {...row} />)}</Section>}
       {lifestyle.length > 0 && <Section title="Lifestyle">{lifestyle.map((row) => <DataRow key={row.label} {...row} />)}</Section>}
+      {!!healthcareFacts(life).length && <Section title="Healthcare">{healthcareFacts(life).map((row) => <DataRow key={row.label} {...row} />)}</Section>}
       {turningPoints.length > 0 && <Section title="Turning points">
         {turningPoints.map((event, index) => (
           <Text key={index} style={shared.body}>Age {event.age} · {event.text}</Text>

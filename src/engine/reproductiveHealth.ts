@@ -2,6 +2,8 @@ import { recordNotice } from './eventNotices.ts';
 import { npcRandom } from './npcs.ts';
 import { localExpense } from './pricing.ts';
 import { findContact } from './school.ts';
+import { medicalVisitLimit } from './healthTypes.ts';
+import { medicalEntry } from './medicalFinance.ts';
 import type { Contact, Life } from './types.ts';
 
 export const reproductiveServices = ['sti-screening', 'sti-treatment', 'sti-prevention', 'birth-control'] as const;
@@ -71,6 +73,7 @@ export function reproductiveQuote(life: Life, service: ReproductiveService) {
 
 export function visitReproductiveCare(life: Life, service: ReproductiveService, fee: number) {
   const clinic = ensureRecord(life, 'self');
+  const cases: string[] = [];
   let title: string;
   let story: string;
   if (service === 'sti-screening') {
@@ -80,6 +83,7 @@ export function visitReproductiveCare(life: Life, service: ReproductiveService, 
       if (!condition) continue;
       condition.diagnosed = true;
       detected.push(infections[infection]);
+      cases.push(`self:${infection}:${condition.year}`);
     }
     title = 'Screening Results';
     story = detected.length ? `The clinic detected ${detected.join(' and ')} and explained the next steps.` :
@@ -88,10 +92,12 @@ export function visitReproductiveCare(life: Life, service: ReproductiveService, 
     title = 'STI Treatment';
     const outcomes: string[] = [];
     if (clinic.cases.chlamydia?.diagnosed) {
+      cases.push(`self:chlamydia:${clinic.cases.chlamydia.year}`);
       delete clinic.cases.chlamydia;
       outcomes.push('I completed treatment for chlamydia and the infection cleared.');
     }
     if (clinic.cases.hepatitisB?.diagnosed && clinic.cases.hepatitisB.chronic && !clinic.cases.hepatitisB.managed) {
+      cases.push(`self:hepatitisB:${clinic.cases.hepatitisB.year}`);
       clinic.cases.hepatitisB.managed = true;
       outcomes.push('The clinic started ongoing care for my chronic hepatitis B.');
     }
@@ -105,6 +111,11 @@ export function visitReproductiveCare(life: Life, service: ReproductiveService, 
     title = 'Birth Control Plan';
     story = 'I started a birth control plan for this year. It lowers the chance of pregnancy. Barrier protection still helps reduce STI risk.';
   }
+  life.medical ??= {};
+  life.medical.reproductiveVisits = [...(life.medical.reproductiveVisits ?? []), { year: life.year, service, paid: fee, cases }]
+    .slice(-medicalVisitLimit);
+  medicalEntry(life, { patient: 'self', event: service === 'sti-treatment' ? 'treatment' : 'prevention', detail: story,
+    expense: { gross: fee, patient: fee, insurer: 0, public: 0 } });
   recordNotice(life, 'health', title, story, { bank: -fee }, 'medical');
 }
 

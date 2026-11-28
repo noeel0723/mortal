@@ -1,7 +1,7 @@
 import type { LifeEvent } from '../engine/types.ts';
 import { libraryEvents } from './libraryEvents.ts';
 import { socialEventCatalog } from './socialEvents.ts';
-import { playerPatient } from '../engine/healthTypes.ts';
+import { activeCaseLimit, eyeCase, patientCaseLimit, playerPatient } from '../engine/healthTypes.ts';
 import { careerEvents } from './careerEvents.ts';
 
 export const events: readonly LifeEvent[] = [
@@ -71,15 +71,22 @@ export const events: readonly LifeEvent[] = [
   { id: 'class-reunion', ages: [23, 35], category: 'school', probability: .26, text: 'I went to a class reunion and learned what my old classmates had been doing.', effects: { charisma: 3, happiness: 3 } },
   { id: 'open-mic', ages: [20, 40], category: 'community', probability: .25, eligible: (life) => life.character.attributes.creativity >= 50, text: 'I read a short story at a neighborhood open mic and got through it without rushing.', effects: { creativity: 4, charisma: 4 } },
   { id: 'community-run', ages: [21, 45], category: 'health', probability: .23, eligible: (life) => life.character.attributes.athleticism >= 45, text: 'I trained for a local fun run and finished with enough breath to talk.', effects: { athleticism: 4, health: 3 } },
-  { id: 'cold-season', ages: [20, 48], category: 'health', probability: .24, text: 'I caught a cold.', illness: 'cold',
-    eligible: (life) => !life.illnesses.some(({ patient }) => patient === playerPatient) },
+  { id: 'cold-season', ages: [20, 48], category: 'health', probability: .24, text: 'I noticed a sore throat and a runny nose.', illness: 'cold',
+    eligible: (life) => life.illnesses.length < activeCaseLimit &&
+      life.illnesses.filter(({ patient }) => patient === playerPatient).length < patientCaseLimit &&
+      !life.illnesses.some(({ patient, illness }) => patient === playerPatient && illness === 'cold') },
   { id: 'recipe', ages: [24, 49], category: 'family', probability: .28, eligible: (life) => life.family.some((person) => person.alive), text: 'A parent showed me how to make a family recipe from memory. I wrote down the measurements.', effects: { happiness: 4, creativity: 3 } },
   { id: 'flooded-street', ages: [25, 53], category: 'community', probability: .19, text: 'Heavy rain flooded the nearest bus stop. Our street shared updates until the water subsided.', effects: { stress: 4, reputation: 1 } },
-  { id: 'old-injury', ages: [31, 57], category: 'health', probability: .24, modifier: (life) => life.character.attributes.athleticism >= 65 ? 1.4 : 1, text: 'A sore knee made me slow down and change how I exercise.', effects: { athleticism: -3, health: -3 } },
+  { id: 'old-injury', ages: [31, 57], category: 'health', probability: .08,
+    eligible: (life) => life.illnesses.filter(({ patient }) => patient === playerPatient).length < patientCaseLimit &&
+      !life.illnesses.some(({ patient, illness }) => patient === playerPatient && illness === 'back-injury'),
+    modifier: (life) => life.character.attributes.athleticism >= 65 ? 1.4 : 1, text: 'An injury made me slow down and change how I exercise.', illness: 'back-injury' },
   { id: 'oral-histories', ages: [35, 60], category: 'community', probability: .2, eligible: (life) => life.character.attributes.charisma >= 48, text: 'I recorded a neighbor’s memories for the library’s local history collection.', effects: { charisma: 3, reputation: 5 } },
   { id: 'repair-cafe', ages: [32, 61], category: 'community', probability: .22, text: 'I fixed a broken lamp at a repair café with tools I had never used.', effects: { creativity: 3, discipline: 3 } },
   { id: 'tree-planting', ages: [35, 65], category: 'community', probability: .23, text: 'I planted a street tree and signed up to water it through its first summer.', effects: { discipline: 3, happiness: 3 } },
-  { id: 'vision-check', ages: [41, 63], category: 'health', probability: .28, text: 'An eye exam explained why I had been squinting at books in the evening.', effects: { stress: -3, health: 1 } },
+  { id: 'vision-check', ages: [41, 63], category: 'health', probability: .28,
+    eligible: (life) => !life.illnesses.some((item) => item.patient === playerPatient && eyeCase(item)),
+    text: 'At a routine eye check, the optometrist suggested brighter light for evening reading.', effects: { stress: -3 } },
   { id: 'care-package', ages: [40, 67], category: 'family', probability: .25, eligible: (life) => life.family.some((person) => person.alive), text: 'I brought a care package to a parent during a difficult month.', effects: { happiness: 3, stress: 2 } },
   {
     id: 'time-capsule', ages: [48, 59], category: 'community', probability: .55, text: 'The library asked what I would leave in a neighborhood time capsule.',

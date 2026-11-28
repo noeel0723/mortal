@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { decodeLife } from '../src/database/codec.ts';
+import { caseId } from '../src/engine/healthTypes.ts';
 import { programById, programs } from '../src/data/academics.ts';
 import { eventById } from '../src/data/events.ts';
 import { cities } from '../src/data/veyra.ts';
@@ -618,7 +619,7 @@ for (let seed = 1; seed <= count; seed++) {
     }
     if (!life.character.causeOfDeath && seed % 2 === 0) {
       const provider = doctors[seed % doctors.length]!.id;
-      const visit = life.illnesses.map(({ patient }) => ({ service: 'doctor', patient, provider }) as const)
+      const visit = life.illnesses.map((condition) => ({ service: 'doctor', patient: condition.patient, caseId: caseId(condition), provider }) as const)
         .find((offer) => !healthcareQuote(life, offer).issue);
       if (visit) {
         life = apply(life, { type: 'healthcare', visit });

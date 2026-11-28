@@ -4,6 +4,7 @@ import type { Program } from '../data/academics.ts';
 import { educationLabels } from '../data/veyra.ts';
 import { clamp, record } from './journal.ts';
 import { lifestyleReadiness } from './lifestyleState.ts';
+import { medicalFocusPenalty, onMedicalLeave } from './medicalFunction.ts';
 import { seededRandom } from './random.ts';
 import { recordNotice } from './eventNotices.ts';
 import { createProgramClass, createSchoolClass, educationAt, isSchoolStage } from './school.ts';
@@ -231,10 +232,11 @@ export function performAcademicAction(life: Life, action: AcademicAction) {
 function annualPerformance(life: Life, enrollment: Enrollment, random: ReturnType<typeof seededRandom>) {
   const { attributes, talent } = life.character;
   const aptitude = programById.get(enrollment.programId)?.aptitude ?? 'academic';
-  enrollment.attendance = clamp(Math.round(enrollment.attendance * .6 + ((attributes.discipline + attributes.health) / 2) * .4 + random.integer(-3, 3)));
+  const attendance = clamp(Math.round(enrollment.attendance * .6 + ((attributes.discipline + attributes.health) / 2) * .4 + random.integer(-3, 3)));
+  enrollment.attendance = onMedicalLeave(life) ? Math.max(enrollment.attendance, attendance) : attendance;
   enrollment.stress = clamp(enrollment.stress - 6);
   const target = attributes.smarts * .28 + attributes.discipline * .23 + enrollment.attendance * .23 +
-    attributes.health * .15 + (100 - enrollment.stress) * .11 + (talent === aptitude ? 5 : 0) + lifestyleReadiness(life);
+    attributes.health * .15 + (100 - enrollment.stress) * .11 + (talent === aptitude ? 5 : 0) + lifestyleReadiness(life) - medicalFocusPenalty(life);
   enrollment.performance = clamp(Math.round(enrollment.performance * .6 + target * .4 + random.integer(-4, 3)));
   enrollment.performanceRecorded = true;
 }

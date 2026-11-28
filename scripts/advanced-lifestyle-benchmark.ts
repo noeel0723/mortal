@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { decodeLife } from '../src/database/codec.ts';
+import { mostSevereIllness } from '../src/engine/healthTypes.ts';
 import { eventById } from '../src/data/events.ts';
 import { vacancies, workHours } from '../src/engine/career.ts';
 import { jobById } from '../src/data/jobs.ts';
@@ -97,7 +98,7 @@ const results = Object.fromEntries(strategies.map((strategy) => {
       life = routine(resolve(life), strategy);
       const state = life.lifestyle;
       const sample = byAge[life.character.age];
-      const condition = life.illnesses.find(({ patient }) => patient === 'self');
+      const condition = mostSevereIllness(life.illnesses);
       illnessYears += Number(!!condition);
       severeYears += Number(condition?.level === 'severe');
       if (sample && state) {

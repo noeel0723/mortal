@@ -3,7 +3,9 @@ import { physicalSkill } from '../data/skills.ts';
 import { money } from '../i18n/en.ts';
 import type { Emoji } from '../theme/tokens.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
-import { playerPatient } from './healthTypes.ts';
+import { eyeCase, playerPatient } from './healthTypes.ts';
+import { clinicalDefinition } from '../data/medicalCatalog.ts';
+import { medicalMobilityIssue, needsInjuryRest } from './medicalFunction.ts';
 import { clamp } from './journal.ts';
 import { localExpense } from './pricing.ts';
 import { openingIssue, skillRandom } from './skills.ts';
@@ -41,7 +43,7 @@ function count(life: Life, id: WellbeingId) {
 }
 
 function illnessSeverity(life: Life) {
-  return life.illnesses.reduce((level, illness) => illness.patient !== playerPatient ? level :
+  return life.illnesses.reduce((level, illness) => illness.patient !== playerPatient || eyeCase(illness) || clinicalDefinition(illness.illness) ? level :
     Math.max(level, illness.level === 'severe' ? 3 : illness.level === 'moderate' ? 2 : 1), 0);
 }
 
@@ -98,11 +100,15 @@ function eligibility(life: Life, id: WellbeingId, film?: string) {
   const { age, attributes } = life.character;
   if (age < item.age) return `Available from age ${item.age}.`;
   const illness = illnessSeverity(life);
+  if (id === 'exercise' || id === 'walk') {
+    const restriction = medicalMobilityIssue(life, id === 'walk' ? 4 : 9);
+    if (restriction) return restriction;
+  }
   if (id === 'exercise' && illness === 3) return 'Exercise is unavailable during severe illness.';
   if ((id === 'exercise' || id === 'walk') && attributes.health < 24) return 'Your health is too low for this activity right now.';
   if (id === 'walk' && illness === 3) return 'A walk should wait until your illness improves.';
   if (count(life, id) >= item.limit) return 'No more benefits from this activity this year.';
-  if (id === 'rest' && attributes.stress === 0 && (physicalContext(life).effort < 3 || life.usedActions.includes(recoveryMarker)) &&
+  if (id === 'rest' && !needsInjuryRest(life) && attributes.stress === 0 && (physicalContext(life).effort < 3 || life.usedActions.includes(recoveryMarker)) &&
     ((life.lifestyle?.strain ?? 0) < 8 || life.usedActions.includes('lifestyle:rest-recovery'))) {
     return 'You are already rested right now.';
   }
@@ -218,7 +224,9 @@ function wellbeingPlan(life: Life, id: WellbeingId, film?: string) {
   const attributes = life.character.attributes;
   const changed = (Object.keys(result.effects) as (Stat | 'bank')[]).filter((key): key is Stat =>
     key !== 'bank' && attributes[key] !== clamp(attributes[key] + (result.effects[key] ?? 0)));
-  if (!changed.length && !result.marker && !result.effects.bank && id !== 'exercise') return { issue: 'There is no further benefit right now.' };
+  if (!changed.length && !result.marker && !result.effects.bank && id !== 'exercise' && (id !== 'rest' || !needsInjuryRest(life))) {
+    return { issue: 'There is no further benefit right now.' };
+  }
   return { issue: null, result, repeat, changed };
 }
 

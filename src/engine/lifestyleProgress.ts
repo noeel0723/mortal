@@ -1,5 +1,7 @@
 import { recordNotice, resultMeter } from './eventNotices.ts';
-import { playerPatient } from './healthTypes.ts';
+import { clinicalDefinition } from '../data/medicalCatalog.ts';
+import { exertionInjury, medicalMobilityIssue } from './medicalFunction.ts';
+import { mostSevereIllness } from './healthTypes.ts';
 import { clamp, postTransaction } from './journal.ts';
 import { dependentChildren } from './household.ts';
 import { isFamily } from './npcs.ts';
@@ -15,7 +17,7 @@ import type { WorldState } from './worldTypes.ts';
 
 const ensured = (life: Life) => life.lifestyle ??= initialLifestyle(life);
 const gymActive = (life: Life) => life.lifestyle?.gym?.status === 'active' && life.lifestyle.gym.city === life.character.city && life.lifestyle.gym.paid === life.year;
-const illness = (life: Life) => life.illnesses.find(({ patient }) => patient === playerPatient)?.level;
+const illness = (life: Life) => mostSevereIllness(life.illnesses.filter((item) => !clinicalDefinition(item.illness)))?.level;
 const grief = (life: Life) => Object.values(life.social.relationships).reduce((max, state) => Math.max(max, state.grief?.intensity ?? 0), 0);
 const conflict = (life: Life) => Object.values(life.social.relationships).reduce((max, state) => Math.max(max,
   ...state.conflicts.filter((item) => item.state !== 'resolved' && (item.kind !== 'boundary' || item.breach?.discovered)).map(({ severity }) => severity)), 0);
@@ -92,6 +94,8 @@ export function lifestyleActionIssue(life: Life, action: LifestyleAction): strin
     if (!Object.hasOwn(trainingActivities, action.session)) return 'Choose an exercise.';
     const item = trainingActivities[action.session];
     if (age < item.age) return `Available from age ${item.age}.`;
+    const medical = medicalMobilityIssue(life, item.exertion);
+    if (medical) return medical;
     if (attributes.health < 24 || illness(life) === 'severe') return 'This exercise should wait until your health improves.';
     if ((illness(life) === 'moderate' || attributes.health < 43) && item.exertion > 9) return 'Choose a gentle session while recovering.';
     if ((life.lifestyle?.current.training ?? 0) >= 6) return 'Further training offers no conditioning benefit this year.';
@@ -109,6 +113,10 @@ export function lifestyleActionIssue(life: Life, action: LifestyleAction): strin
     if (action.activity !== 'support' && person.city !== life.character.city) return 'Meet in the same city first.';
     if (action.activity === 'exercise' && (age < 8 || person.age < 8 || Math.min(attributes.health, person.health) < 43 || illness(life) === 'severe')) {
       return 'Choose a lighter shared activity.';
+    }
+    if (action.activity === 'exercise') {
+      const medical = medicalMobilityIssue(life, 9) ?? medicalMobilityIssue(life, 9, person.id);
+      if (medical) return medical;
     }
     if ((life.lifestyle?.current.leisure ?? 0) >= 6) return 'Further leisure benefits have tapered this year.';
   }
@@ -151,6 +159,7 @@ function trainFitness(life: Life, session: TrainingActivity) {
   noteLifestyle(life, 'physical', cost);
   recordNotice(life, 'life', title, `I tried ${item.label.toLowerCase()}. ${scale > 0 ? 'I kept a pace I could manage.' : 'I cut the session short because I needed more recovery.'}`,
     { bank: -cost, stress: readiness >= 47 ? -2 : readiness < 20 ? 2 : 0 }, 'leisure').meter = resultMeter('Conditioning', before, conditioning(state));
+  exertionInjury(life, item.exertion, session);
 }
 
 export function performAdvancedLifestyle(life: Life, action: LifestyleAction) {

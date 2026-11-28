@@ -1,5 +1,6 @@
 import { recordNotice } from './eventNotices.ts';
 import { friendshipExperience } from './friendships.ts';
+import { visibleCase } from './healthTypes.ts';
 import { familyRelation } from './kinship.ts';
 import { clamp, postTransaction } from './journal.ts';
 import { ensureNpc, isFamily, npcProfile, npcRandom, remember } from './npcs.ts';
@@ -149,7 +150,7 @@ export function connectionIssue(life: Life, person: Contact, kind: ConnectionKin
   if ((item.money === 'request' || item.money === 'toy') && npcProfile(life, person).savings < (item.money === 'toy' ? 350 : 1200)) return 'They cannot cover this expense.';
   if (kind === 'secret' && (life.character.age < 13 || person.age < 13 || person.bond.trust < 50)) return 'Share this with a friend you trust.';
   if (kind === 'support-university' && !npcProfile(life, person).familyStudies) return 'Available when they are enrolled in a program.';
-  if (kind === 'appointment' && person.health > 75 && !life.illnesses.some(({ patient }) => patient === person.id)) return 'They don’t need help with an appointment right now.';
+  if (kind === 'appointment' && !life.illnesses.some((item) => item.patient === person.id && visibleCase(item))) return 'They don’t need help with an appointment right now.';
   return null;
 }
 

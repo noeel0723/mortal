@@ -1,0 +1,91 @@
+import { clinicalDefinition } from '../data/medicalCatalog.ts';
+import { inpatient } from './advancedMedical.ts';
+import { startIllness } from './health.ts';
+import { caseId, playerPatient } from './healthTypes.ts';
+import { recordNotice } from './eventNotices.ts';
+import { clamp } from './journal.ts';
+import { medicalEntry } from './medicalFinance.ts';
+import { archiveMedicalCase } from './medicalRecords.ts';
+import { npcRandom } from './npcs.ts';
+import type { Life } from './types.ts';
+
+export function medicalMobilityIssue(life: Life, effort: number, patient = playerPatient) {
+  for (const item of life.illnesses) {
+    if (item.patient !== patient || item.status === 'remission') continue;
+    if (inpatient(item)) return 'Physical activities are unavailable during hospital care.';
+    const definition = clinicalDefinition(item.illness);
+    if (!definition) continue;
+    const progress = item.clinical?.progress ?? 0;
+    if (definition.kind === 'injury') {
+      const limited = definition.function === 'mobility' && item.level !== 'mild' && progress < 45;
+      if (limited || effort >= 8 && (progress < 64 || !!item.clinical?.residual)) {
+        return 'Choose an activity that fits the current injury and recovery plan.';
+      }
+    } else if (effort >= 12 && item.level === 'severe' && item.status !== 'managed' &&
+      (definition.function === 'exertion' || definition.function === 'mobility')) {
+      return 'Choose a lighter activity while the symptoms are being reviewed.';
+    }
+  }
+  return null;
+}
+
+export function needsInjuryRest(life: Life) {
+  return life.illnesses.some((item) => item.patient === playerPatient && clinicalDefinition(item.illness)?.kind === 'injury' &&
+    item.clinical && !item.clinical.residual && item.clinical.rest !== life.year && !inpatient(item));
+}
+
+export function restAnInjury(life: Life) {
+  const item = life.illnesses.find((entry) => entry.patient === playerPatient && clinicalDefinition(entry.illness)?.kind === 'injury' &&
+    entry.clinical && !entry.clinical.residual && entry.clinical.rest !== life.year && !inpatient(entry));
+  if (!item?.clinical) return;
+  const state = item.clinical;
+  state.rest = life.year;
+  const risk = npcRandom(life, `early-injury-recovery:${caseId(item)}`, life.year);
+  const definition = clinicalDefinition(item.illness)!;
+  state.progress = clamp(state.progress + 12);
+  if (item.level !== 'severe' && definition.recovery >= .80 && risk.next() < definition.recovery * .85) {
+    if (state.plan) state.plan.status = 'completed';
+    medicalEntry(life, { patient: playerPatient, event: 'recovery', detail: 'The injury settled after a period of rest.' }, item);
+    archiveMedicalCase(life, item);
+    recordNotice(life, 'health', 'Injury Recovery', 'The injury settled later that year after I rested.');
+  }
+}
+
+export function exertionInjury(life: Life, effort: number, activity: string) {
+  if (life.character.age < 8 || effort < 8 || medicalMobilityIssue(life, effort)) return;
+  const habits = life.lifestyle;
+  const { age, attributes } = life.character;
+  const recovery = habits?.recovery ?? 60;
+  const mobility = habits?.mobility ?? 54;
+  const conditioning = habits ? (habits.strength + habits.endurance + habits.mobility) / 3 : 54;
+  const strain = habits?.strain ?? 0;
+  const chance = Math.min(.16, .004 + Math.max(0, effort - 8) * .002 + Math.max(0, strain - 24) * .0007 +
+    Math.max(0, 58 - recovery) * .0006 + Math.max(0, 55 - mobility) * .00035 +
+    Math.max(0, 48 - conditioning) * .0003 + Math.max(0, 50 - attributes.health) * .0003 + (age >= 65 ? .014 : 0));
+  const random = npcRandom(life, `physical-injury:${activity}:${life.journal.length}`, life.year);
+  if (random.next() >= chance) return;
+  const roll = random.next();
+  const injury = roll < .48 ? 'muscle-strain' : roll < .74 ? 'ankle-sprain' :
+    roll < .90 ? 'back-injury' : roll < .97 ? 'ligament-injury' : 'fracture';
+  startIllness(life, injury, undefined, 'I hurt myself during physical activity.');
+}
+
+export function onMedicalLeave(life: Life) {
+  return life.illnesses.some((item) => item.patient === playerPatient && inpatient(item)) ||
+    (life.medical?.advanced?.leave ?? -1) >= life.year - 1;
+}
+
+export function medicalFocusPenalty(life: Life) {
+  let impact = 0;
+  for (const item of life.illnesses) {
+    if (item.patient !== playerPatient || item.status === 'remission') continue;
+    const func = clinicalDefinition(item.illness)?.function;
+    if (item.illness === 'vision-limitation') {
+      const corrected = item.status === 'managed' && life.character.appearance.accessories?.glasses === 'Prescription Frames';
+      impact = Math.max(impact, corrected ? 0 : 1);
+    } else if (func === 'concentration' || func === 'vision') {
+      impact = Math.max(impact, item.status === 'managed' ? 0 : item.level === 'severe' ? 3 : 1);
+    }
+  }
+  return impact;
+}

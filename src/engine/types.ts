@@ -4,7 +4,8 @@ import type { ProcedureId, SurgeonId } from './plasticSurgery.ts';
 import type { RelationshipActivity } from './interactions.ts';
 import type { CareerAction, CareerEffect, CareerState, WorkContact } from './careerTypes.ts';
 import type { FinanceState, Transaction } from './financeTypes.ts';
-import type { HealthVisit, IllnessCase, IllnessId } from './healthTypes.ts';
+import type { HealthVisit, IllnessCase, IllnessId, MedicalState } from './healthTypes.ts';
+import type { MedicalVisit } from './advancedMedicalTypes.ts';
 import type { ReproductiveHealth } from './reproductiveHealth.ts';
 import type { libraryHobbies } from '../data/libraryEvents.ts';
 import type { PropertyAction, PropertyState } from './property.ts';
@@ -133,6 +134,7 @@ export type Life = {
   journal: JournalEntry[];
   notices: LifeNotice[];
   illnesses: IllnessCase[];
+  medical?: MedicalState;
   reproductive?: ReproductiveHealth;
   seen: string[];
   pending: string | null;
@@ -151,6 +153,7 @@ export type Action =
   | { type: 'respond-casual'; entry: number; response: CasualResponse }
   | { type: 'family-driving'; person: string; asset: string; mode: 'teach' | 'lend' }
   | { type: 'healthcare'; visit: HealthVisit }
+  | { type: 'medical'; visit: MedicalVisit }
   | { type: 'activity'; activity: 'go-to-library' | 'rest' | 'walk' | 'study' | 'library' | 'socialize' | 'extracurricular' | 'academic-talk' | 'exams' }
   | { type: 'talk'; person: string }
   | { type: 'befriend'; person: string }

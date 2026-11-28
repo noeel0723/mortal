@@ -2,17 +2,20 @@ import { newWorld } from '../src/engine/world.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { decodeLife } from '../src/database/codec.ts';
+import { accessoryIssue, hasVisionPrescription } from '../src/engine/appearance.ts';
 import { createLife } from '../src/engine/create.ts';
 import { advanceIllnesses, activeIllness, healthcareQuote, startIllness } from '../src/engine/health.ts';
-import { playerPatient } from '../src/engine/healthTypes.ts';
+import { caseId, playerPatient } from '../src/engine/healthTypes.ts';
 import { advanceReproductiveHealth, pregnancyFactor, reproductiveSummary } from '../src/engine/reproductiveHealth.ts';
 import { postTransaction } from '../src/engine/journal.ts';
-import { seededRandom } from '../src/engine/random.ts';
+import { ensureNpc, npcProfile } from '../src/engine/npcs.ts';
+import { localExpense } from '../src/engine/pricing.ts';
+import { stateFor } from '../src/engine/relationships.ts';
 import { createSchoolClass } from '../src/engine/school.ts';
 import { advance } from '../src/engine/simulation.ts';
 import type { Action, Life } from '../src/engine/types.ts';
 import { eventPopup } from '../src/eventView.ts';
-import { careOptions, carePatients } from '../src/healthView.ts';
+import { carePatients, careSelection, profileHealthRows } from '../src/healthView.ts';
 
 const communityVisit = (patient = playerPatient) => ({ service: 'doctor', patient, provider: 'community' } as const);
 
@@ -48,6 +51,10 @@ test('Doctors screen before treating, cure chlamydia, and keep managed chronic h
   assert.equal(treated.transactions.at(-1)?.amount, -healthcareQuote(screened, treatment).fee);
   assert.equal(treated.transactions.at(-1)?.category, 'medical');
   assert.deepEqual(reproductiveSummary(treated), [{ label: 'Hepatitis B', value: 'Chronic · in care' }]);
+  assert.deepEqual(treated.medical?.reproductiveVisits?.map(({ cases }) => cases), [
+    [`self:chlamydia:${life.year - 1}`, `self:hepatitisB:${life.year - 2}`],
+    [`self:chlamydia:${life.year - 1}`, `self:hepatitisB:${life.year - 2}`],
+  ]);
   assert.deepEqual(decodeLife(JSON.stringify(treated)), treated);
   assert.throws(() => decodeLife(JSON.stringify({ ...treated, reproductive: { self: { cases: { hepatitisB: { year: treated.year, managed: true } } } } })),
     /invalid health or event data/);
@@ -83,136 +90,269 @@ test('vaccination and birth control are distinct and recent hepatitis B resolves
   assert.deepEqual(courses, new Set(['chronic', 'cleared']));
 });
 
-test('player illnesses persist with severity and paid visits reconcile without changing the original state', () => {
+test('simultaneous cases stay private until assessed and only the selected case is charged and treated', () => {
   const life = atAge(30);
-  life.random = 0;
-  const health = life.character.attributes.health;
-  startIllness(life, 'pneumonia');
-  assert.equal(life.character.attributes.health, health - 9);
-  assert.equal(activeIllness(life)?.level, 'severe');
-  assert.match(healthcareQuote(life, communityVisit()).issue ?? '', /balance/);
-  postTransaction(life, 'Gift', 1800, 'other');
-  const restored = decodeLife(JSON.stringify(life));
-  assert.deepEqual(restored, life);
-  assert.equal(careOptions(restored, 'doctor', playerPatient)[0]?.fee, '$16.00');
-
-  const treated = apply(restored, { type: 'healthcare', visit: communityVisit() });
-  assert.equal(treated.character.bank, 200);
-  assert.equal(treated.transactions.at(-1)?.amount, -1600);
-  assert.equal(treated.transactions.at(-1)?.category, 'medical');
-  assert.equal(activeIllness(treated)?.level, 'moderate');
-  assert.equal(activeIllness(restored)?.level, 'severe');
-  assert.match(healthcareQuote(treated, communityVisit()).issue ?? '', /balance/);
-  assert.equal(treated.notices.at(-1)?.title, 'Doctor Visit');
-});
-
-test('minors receive free self care while accompanying relatives or friends requires earned salary and funds', () => {
-  const life = atAge(16);
-  life.random = 0;
+  life.character.city = 'Northwick';
+  postTransaction(life, 'Gift', 9000, 'other');
   startIllness(life, 'cold');
-  const healthy = apply(life, { type: 'healthcare', visit: communityVisit() });
-  assert.equal(activeIllness(healthy), undefined);
-  assert.equal(healthy.transactions.length, 0);
-
-  const adult = atAge(27);
-  adult.random = 0;
-  const parent = adult.family[0]!;
-  adult.schoolContacts = createSchoolClass(adult, 'high');
-  const [friend, stranger] = adult.schoolContacts.filter(({ role }) => role === 'Classmate');
-  assert.ok(friend && stranger);
-  friend.friend = true;
-  startIllness(adult, 'flu', parent);
-  startIllness(adult, 'cold', friend);
-  startIllness(adult, 'cold', stranger);
-  postTransaction(adult, 'Gift', 250, 'other');
-  assert.match(healthcareQuote(adult, communityVisit(friend.id)).issue ?? '', /earn a salary/i);
-  assert.match(healthcareQuote(adult, communityVisit(stranger.id)).issue ?? '', /family members and friends/);
-  postTransaction(adult, 'Wages', 300, 'salary');
-  assert.deepEqual(carePatients(adult, 'doctor').map(({ id }) => id), [parent.id, friend.id]);
-  assert.match(healthcareQuote(adult, communityVisit(parent.id)).issue ?? '', /balance/);
-  const treatedFriend = apply(adult, { type: 'healthcare', visit: communityVisit(friend.id) });
-  assert.equal(activeIllness(treatedFriend, friend.id), undefined);
-  postTransaction(treatedFriend, 'Wages', 800, 'salary');
-  const treatedParent = apply(treatedFriend, { type: 'healthcare', visit: communityVisit(parent.id) });
-  assert.equal(activeIllness(treatedParent, parent.id), undefined);
-  assert.equal(treatedParent.character.bank, 350);
+  startIllness(life, 'cold');
+  startIllness(life, 'migraine');
+  startIllness(life, 'eye-strain');
+  startIllness(life, 'bronchitis');
+  assert.equal(life.illnesses.length, 3);
+  assert.equal(activeIllness(life)?.illness, 'migraine');
+  assert.equal(carePatients(life, 'doctor').length, 2);
+  assert.match(profileHealthRows(life)[0]!.value, /runny nose/i);
+  assert.doesNotMatch(life.journal.at(-1)!.text, /eye strain/i);
+  assert.match(healthcareQuote(life, communityVisit()).issue ?? '', /choose an available medical case/i);
+  const [cold, migraine, eye] = life.illnesses;
+  const visit = { ...communityVisit(), caseId: caseId(migraine!) };
+  const selection = careSelection(life, { service: 'doctor', caseId: caseId(migraine!) })!;
+  assert.equal(selection.patient?.caseId, visit.caseId);
+  assert.deepEqual(selection.options[0]?.visit, visit);
+  const fee = healthcareQuote(life, visit).fee;
+  assert.equal(fee, localExpense(life.world, 'Northwick', 750));
+  const treated = apply(life, { type: 'healthcare', visit });
+  assert.equal(treated.character.bank, life.character.bank - fee);
+  assert.equal(treated.transactions.at(-1)?.amount, -fee);
+  assert.equal(treated.transactions.at(-1)?.category, 'medical');
+  assert.equal(treated.random, life.random);
+  assert.deepEqual(treated.illnesses.find((item) => caseId(item) === caseId(cold!)), cold);
+  assert.deepEqual(treated.illnesses.find((item) => caseId(item) === caseId(eye!)), eye);
+  const assessed = treated.illnesses.find((item) => caseId(item) === visit.caseId) ??
+    treated.medical?.resolved?.find(({ id }) => id === visit.caseId)?.case;
+  assert.equal(assessed?.diagnosis, 'diagnosed');
+  assert.equal(assessed?.history?.at(-1)?.paid, fee);
+  assert.equal(migraine?.diagnosis, undefined);
+  assert.deepEqual(decodeLife(JSON.stringify(treated)), treated);
 });
 
-test('an NPC can seek care alone and can receive follow-up care that year', () => {
-  const life = atAge(30);
+test('patient permission, proximity and actual cash determine accompaniment while private cases stay hidden', () => {
+  const life = atAge(27);
   const parent = life.family[0]!;
+  life.schoolContacts = createSchoolClass(life, 'high');
+  const [friend, privateContact] = life.schoolContacts.filter(({ role }) => role === 'Classmate');
+  assert.ok(friend && privateContact);
+  friend.friend = true;
+  friend.bond.trust = 60;
+  privateContact.friend = true;
+  privateContact.bond.trust = 30;
+  startIllness(life, 'cold', parent);
+  startIllness(life, 'cold', friend);
+  startIllness(life, 'pneumonia', privateContact);
+  assert.deepEqual(carePatients(life, 'doctor').map(({ id }) => id), [parent.id, friend.id]);
+  assert.deepEqual(profileHealthRows(life, privateContact.id), []);
+  assert.ok(life.notices.every(({ title }) => !title.includes(privateContact.name)));
+  assert.ok(healthcareQuote(life, communityVisit(privateContact.id)).issue);
+  assert.match(healthcareQuote(life, communityVisit(parent.id)).issue ?? '', /balance/);
+  postTransaction(life, 'Gift', 2000, 'other');
+  friend.bond.resentment = 80;
+  assert.match(healthcareQuote(life, communityVisit(friend.id)).issue ?? '', /own care/);
+  parent.city = parent.city === 'Northwick' ? 'Bellmere' : 'Northwick';
+  assert.match(healthcareQuote(life, communityVisit(parent.id)).issue ?? '', /same city/);
+  parent.city = life.character.city;
+  assert.equal(healthcareQuote(life, communityVisit(parent.id)).issue, null);
+  assert.ok(apply(life, { type: 'healthcare', visit: communityVisit(parent.id) }).character.bank < life.character.bank);
+  const minor = atAge(16);
+  startIllness(minor, 'cold');
+  startIllness(minor, 'cold', minor.family[0]);
+  assert.equal(healthcareQuote(minor, communityVisit()).fee, 0);
+  assert.match(healthcareQuote(minor, communityVisit(minor.family[0]!.id)).issue ?? '', /age 18/);
+});
+
+test('most acute cases resolve within the year and observation does not add a second diagnosis', () => {
+  let recovered = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const life = atAge(29);
+    life.seed = seed;
+    startIllness(life, 'cold');
+    const original = life.illnesses[0]!;
+    const monitored = apply(life, { type: 'healthcare', visit: { service: 'monitor', patient: playerPatient, caseId: caseId(original) } });
+    assert.equal(monitored.year, life.year);
+    assert.equal(monitored.character.bank, life.character.bank);
+    const archived = monitored.medical?.resolved?.at(-1)?.case;
+    if (archived) {
+      recovered++;
+      assert.equal(archived.diagnosis, undefined);
+      assert.match(monitored.journal.at(-1)!.text, /later that year/);
+    } else {
+      assert.match(healthcareQuote(monitored, { service: 'monitor', patient: playerPatient }).issue ?? '', /already monitored/);
+      assert.ok(carePatients(monitored, 'doctor').length);
+    }
+    const aged = apply(monitored, { type: 'age' });
+    assert.ok(!aged.illnesses.some((item) => caseId(item) === caseId(original)) || !archived);
+    const before = JSON.stringify(aged);
+    advanceIllnesses(aged);
+    assert.equal(JSON.stringify(aged), before);
+  }
+  assert.ok(recovered >= 32 && recovered < 40, `Same-year recoveries: ${recovered}`);
+});
+
+test('NPC healthcare uses patient savings independently and applies public support only to the urgent shortfall', () => {
+  const life = atAge(32);
+  const parent = life.family[0]!;
+  parent.health = 48;
+  ensureNpc(life, parent).savings = 1800;
   startIllness(life, 'pneumonia', parent);
-  const balance = life.character.bank;
+  const condition = activeIllness(life, parent.id)!;
+  assert.ok(condition.urgent);
+  const price = localExpense(life.world, parent.city, 3600);
   life.year++;
   life.character.age++;
-  while (seededRandom(life.seed ^ Math.imul(life.year, 0xb5297a4d)).next() >= .86) life.seed++;
-  advanceIllnesses(life);
-  assert.equal(activeIllness(life, parent.id)?.level, 'moderate');
-  assert.equal(life.character.bank, balance);
-  assert.match(life.journal[life.notices.find(({ title }) => title === 'Doctor Visit')!.entry]?.text ?? '', /on their own/);
-  postTransaction(life, 'Wages', 2000, 'salary');
-  assert.equal(healthcareQuote(life, communityVisit(parent.id)).issue, null);
+  advanceIllnesses(life, false);
+  assert.equal(condition.status, 'stabilized');
+  assert.deepEqual(condition.history?.at(-1), {
+    year: life.year, kind: 'emergency', outcome: 'stabilized', paid: 1800, covered: price - 1800, payer: 'patient',
+  });
+  assert.equal(npcProfile(life, parent).savings, 0);
+  assert.equal(life.character.bank, 0);
+  assert.deepEqual(life.transactions, []);
 });
 
-test('doctor reputation increases both the fee and the actual chance of improvement', () => {
-  const life = atAge(27);
-  life.random = 2;
-  postTransaction(life, 'Savings', 4000, 'other');
-  startIllness(life, 'pneumonia');
-  const options = careOptions(life, 'doctor', playerPatient);
-  assert.deepEqual(options.map(({ chance, fee, reputation }) => ({ chance, fee, reputation })), [
-    { chance: 54, fee: '$16.00', reputation: 54 },
-    { chance: 69, fee: '$24.00', reputation: 76 },
-    { chance: 80, fee: '$32.00', reputation: 94 },
-  ]);
-  const low = apply(life, { type: 'healthcare', visit: options[0]!.visit });
-  const high = apply(decodeLife(JSON.stringify(life)), { type: 'healthcare', visit: options[2]!.visit });
-  assert.equal(activeIllness(low)?.level, 'severe');
-  assert.match(low.journal.at(-1)!.text, /remained unchanged/);
-  assert.equal(low.transactions.at(-1)?.amount, -1600);
-  assert.match(healthcareQuote(low, options[2]!.visit).issue ?? '', /balance/);
-  assert.equal(activeIllness(high)?.level, 'moderate');
-  assert.equal(high.transactions.at(-1)?.amount, -3200);
-  assert.equal(low.random, high.random);
+test('doctor fit and seeded variation can favor a lower-cost visit and follow-ups cannot restore unlimited health', () => {
+  let cheaperWins = false;
+  const outcomes = new Set<string>();
+  for (let seed = 1; seed <= 60; seed++) {
+    const life = atAge(30);
+    life.seed = seed;
+    postTransaction(life, 'Savings', 10000, 'other');
+    startIllness(life, 'pneumonia');
+    const regular = communityVisit();
+    const expensive = { ...regular, provider: 'specialist' } as const;
+    assert.ok(healthcareQuote(life, expensive).fee > healthcareQuote(life, regular).fee);
+    const low = apply(life, { type: 'healthcare', visit: regular });
+    const high = apply(decodeLife(JSON.stringify(life)), { type: 'healthcare', visit: expensive });
+    const lowOutcome = activeIllness(low)?.history?.at(-1)?.outcome;
+    const highOutcome = activeIllness(high)?.history?.at(-1)?.outcome;
+    assert.ok(lowOutcome && highOutcome);
+    outcomes.add(lowOutcome);
+    if (lowOutcome === 'partial' && highOutcome !== 'partial') cheaperWins = true;
+    assert.equal(low.character.attributes.health, life.character.attributes.health);
+    if (lowOutcome === 'follow-up' || lowOutcome === 'unchanged') assert.match(healthcareQuote(low, regular).issue ?? '', /after Age Up/);
+    if (lowOutcome === 'assessment') assert.equal(healthcareQuote(low, regular).issue, null);
+  }
+  assert.ok(cheaperWins);
+  assert.ok(outcomes.has('assessment') && outcomes.has('partial') && outcomes.has('follow-up'));
 });
 
-test('emergency care stabilizes severe illness and optometry is limited to eye strain', () => {
+test('emergency stabilization uses cash plus public coverage once and offers follow-up', () => {
   const life = atAge(27);
   const emergency = { service: 'emergency', patient: playerPatient } as const;
-  const eyeCare = { service: 'optometrist', patient: playerPatient } as const;
-  life.random = 0;
-  postTransaction(life, 'Savings', 4200, 'other');
   startIllness(life, 'pneumonia');
-  assert.ok(healthcareQuote(life, eyeCare).issue);
-  const stabilized = apply(life, { type: 'healthcare', visit: emergency });
-  assert.equal(activeIllness(stabilized)?.level, 'moderate');
-  assert.equal(stabilized.transactions.at(-1)?.amount, -3600);
-  assert.equal(stabilized.random, life.random);
-  life.illnesses = [];
-  startIllness(life, 'eye-strain');
   assert.ok(healthcareQuote(life, emergency).issue);
-  const treated = apply(life, { type: 'healthcare', visit: eyeCare });
-  assert.equal(activeIllness(treated), undefined);
-  assert.equal(treated.notices.at(-1)?.title, 'Eye Care Visit');
+  life.illnesses = [];
+  life.character.attributes.health = 48;
+  startIllness(life, 'pneumonia');
+  postTransaction(life, 'Savings', 1200, 'other');
+  const quote = healthcareQuote(life, emergency);
+  assert.equal(quote.fee, 1200);
+  assert.equal(quote.covered, localExpense(life.world, life.character.city, 3600) - 1200);
+  const stabilized = apply(life, { type: 'healthcare', visit: emergency });
+  assert.equal(activeIllness(stabilized)?.status, 'stabilized');
+  assert.equal(stabilized.transactions.at(-1)?.amount, -quote.fee);
+  assert.equal(stabilized.character.attributes.health, life.character.attributes.health);
+  assert.equal(stabilized.character.bank, 0);
+  assert.ok(healthcareQuote(stabilized, emergency).issue);
+  assert.equal(carePatients(stabilized, 'doctor').length, 1);
+  assert.deepEqual(decodeLife(JSON.stringify(stabilized)), stabilized);
 });
 
-test('psychiatry and donations apply service-specific conditions, effects, and fees', () => {
+test('eye care separates temporary symptoms from a persistent prescription and cosmetic accessories', () => {
   const life = atAge(27);
-  Object.assign(life.character.attributes, { stress: 45, energy: 100, health: 75 });
-  postTransaction(life, 'Savings', 400, 'other');
-  const session = apply(life, { type: 'healthcare', visit: { service: 'psychiatrist' } });
-  assert.equal(session.character.attributes.stress, 27);
-  assert.equal(session.character.bank, 0);
-  const donated = apply(session, { type: 'healthcare', visit: { service: 'donate-plasma' } });
-  assert.equal(donated.character.attributes.energy, 100);
-  assert.equal(donated.character.bank, 400);
-  assert.equal(donated.transactions.at(-1)?.category, 'other');
-  const repeated = apply(donated, { type: 'healthcare', visit: { service: 'donate-plasma' } });
-  assert.equal(repeated.character.bank, donated.character.bank);
-  assert.equal(repeated.character.attributes.energy, donated.character.attributes.energy);
-  startIllness(session, 'cold');
-  assert.match(healthcareQuote(session, { service: 'donate-blood' }).issue ?? '', /no active illness/);
+  postTransaction(life, 'Gift', 4000, 'other');
+  startIllness(life, 'eye-strain');
+  startIllness(life, 'vision-limitation');
+  const [strain, vision] = life.illnesses;
+  const optometrist = { service: 'optometrist', patient: playerPatient, caseId: caseId(vision!) } as const;
+  const prescription = { hat: 'None', glasses: 'Prescription Frames' } as const;
+  assert.match(accessoryIssue(life, prescription) ?? '', /prescription/);
+  const cosmetic = apply(life, { type: 'change-accessories', choices: { hat: 'None', glasses: 'Aviators' } });
+  assert.equal(hasVisionPrescription(cosmetic), false);
+  const diagnosed = apply(cosmetic, { type: 'healthcare', visit: optometrist });
+  assert.equal(diagnosed.illnesses[1]?.diagnosis, 'diagnosed');
+  assert.equal(hasVisionPrescription(diagnosed), false);
+  const corrected = apply(diagnosed, { type: 'healthcare', visit: optometrist });
+  assert.equal(hasVisionPrescription(corrected), true);
+  assert.match(healthcareQuote(corrected, optometrist).issue ?? '', /up to date/);
+  const glasses = apply(corrected, { type: 'change-accessories', choices: prescription });
+  const rested = apply(glasses, { type: 'healthcare', visit: { ...optometrist, caseId: caseId(strain!) } });
+  assert.deepEqual(rested.illnesses.map(({ illness }) => illness), ['vision-limitation']);
+  assert.equal(rested.character.appearance.accessories?.glasses, 'Prescription Frames');
+  assert.deepEqual(decodeLife(JSON.stringify(rested)), rested);
 });
+
+test('psychiatry supports grief at low stress and follows up without resetting unrelated grief or health', () => {
+  const life = atAge(27);
+  Object.assign(life.character.attributes, { stress: 4, happiness: 67, health: 75 });
+  postTransaction(life, 'Savings', 2000, 'other');
+  const [first, second] = life.family;
+  const bereaved = stateFor(life, first!.id);
+  bereaved.grief = { since: life.year, intensity: 34 };
+  stateFor(life, second!.id).grief = { since: life.year, intensity: 19 };
+  const visit = { service: 'psychiatrist' } as const;
+  const session = apply(life, { type: 'healthcare', visit });
+  assert.equal(session.social.relationships[first!.id]?.grief?.intensity, 27);
+  assert.equal(session.social.relationships[second!.id]?.grief?.intensity, 19);
+  assert.equal(session.character.attributes.health, life.character.attributes.health);
+  assert.match(healthcareQuote(session, visit).issue ?? '', /next year/);
+  session.year++;
+  session.character.age++;
+  session.world = newWorld(session.seed, session.year, true);
+  session.social.relationships = {};
+  assert.equal(healthcareQuote(decodeLife(JSON.stringify(session)), visit).issue, null);
+});
+
+test('a donation is recorded and saturates across both services while relevant active illness defers eligibility', () => {
+  const life = atAge(27);
+  Object.assign(life.character.attributes, { happiness: 55, health: 85 });
+  startIllness(life, 'cold');
+  assert.match(healthcareQuote(life, { service: 'donate-blood' }).issue ?? '', /health concern/);
+  life.illnesses = [];
+  startIllness(life, 'vision-limitation');
+  const visit = { service: 'donate-plasma' } as const;
+  const donated = apply(life, { type: 'healthcare', visit });
+  const reward = localExpense(life.world, life.character.city, 400);
+  assert.equal(donated.character.bank, reward);
+  assert.equal(donated.transactions.at(-1)?.amount, reward);
+  assert.equal(donated.transactions.at(-1)?.category, 'medical');
+  assert.equal(donated.character.attributes.happiness - life.character.attributes.happiness, 1);
+  assert.deepEqual(donated.medical?.donations, [{ year: life.year, service: 'donate-plasma', reward }]);
+  const restored = decodeLife(JSON.stringify(donated));
+  for (const service of ['donate-plasma', 'donate-blood'] as const) {
+    assert.match(advance(restored, { type: 'healthcare', visit: { service } }).error ?? '', /next year/);
+  }
+});
+
+test('legacy active cases keep stable fallback IDs without invented diagnoses and duplicate cases are rejected', () => {
+  const life = atAge(27);
+  life.illnesses = [{ patient: playerPatient, illness: 'flu', started: life.year, level: 'moderate' }];
+  const restored = decodeLife(JSON.stringify(life));
+  assert.equal(caseId(restored.illnesses[0]!), caseId(life.illnesses[0]!));
+  assert.equal(restored.medical, undefined);
+  assert.equal(restored.illnesses[0]?.diagnosis, undefined);
+  assert.match(profileHealthRows(restored)[0]!.value, /fever/i);
+  startIllness(restored, 'cold');
+  assert.deepEqual(decodeLife(JSON.stringify(restored)), restored);
+  restored.illnesses.push({ ...restored.illnesses[0]! });
+  assert.throws(() => decodeLife(JSON.stringify(restored)), /invalid health or event/);
+});
+
+test('medical mortality attributes only the condition that depleted health and archives the other cases', () => {
+  const life = atAge(37);
+  life.character.attributes.health = 20;
+  startIllness(life, 'pneumonia');
+  startIllness(life, 'cold');
+  life.character.attributes.health = 5;
+  const aged = apply(life, { type: 'age' });
+  assert.equal(aged.character.causeOfDeath, 'Pneumonia');
+  assert.equal(aged.illnesses.filter(({ patient }) => patient === playerPatient).length, 0);
+  assert.equal(aged.medical?.resolved?.find(({ case: item }) => item.illness === 'pneumonia')?.case.history?.at(-1)?.outcome, 'death');
+  assert.ok(aged.medical?.resolved?.some(({ case: item }) => item.illness === 'cold'));
+  assert.equal(aged.notices.at(-1)?.title, 'End of Life');
+  assert.deepEqual(decodeLife(JSON.stringify(aged)), aged);
+});
+
+
 
 test('choice popups precede queued notices after reload and dismissing a notice preserves its journal entry', () => {
   const life = atAge(5);

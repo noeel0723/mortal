@@ -71,13 +71,16 @@ Veyra uses a fictional currency scale. Retirement living costs are funded from s
 
 ## Health and life events
 
-- Open **Activities → Doctors** to compare local doctors, book emergency or eye care, attend a psychiatry session, or donate blood or plasma. Doctor fees and chances of successful treatment vary with the provider and illness severity.
-- Successful treatment improves severe cases to moderate and clears mild and moderate cases. Emergency care guarantees stabilization for severe cases. The community doctor is free for players under 18. You can pay for a family member or friend after earning a salary if your balance covers the fee. NPCs can seek care independently.
+- Open **Activities → Doctors** and select a case by patient and symptoms. A consultation may identify the diagnosis, improve the condition, or recommend follow-up. You can also monitor suitable short-term symptoms for free.
+- The Emergency Room stabilizes urgent cases. Veyra's public clinic covers the unpaid portion of emergency visits and basic care for minors. Adults can use any available cash to accompany consenting family members and friends in the same city. NPCs can also use their own savings.
+- Visit the optometrist for eye strain or persistent vision problems. After receiving a prescription, equip **Prescription Frames** under **Activities → Accessories**. Psychiatry offers support for stress, grief, or low mood and can schedule follow-up.
+- Under **Activities → Doctors**, use **Active Conditions** and **Treatment Plans** to manage chronic conditions and injuries. **Hospital & Surgery** handles indicated admissions, procedures, monitoring, and discharge. **Mental Healthcare** offers clinical assessment, psychotherapy, and clinician-managed treatment.
+- **Preventive Care** offers checkups, targeted screening, and seasonal vaccination. **Health Coverage** shows quotes for optional private plans and their deductible and annual limit. **Medical History** keeps recent appointments and major events. Care, prices, and clinical outcomes are fictional Mortal game mechanics.
 - Life events and completed activities show as pop-ups and stay in the journal. Activity results show the resulting relationship or character stat. Choose a response when an event calls for a decision. Use **Continue** to dismiss a result. Open decisions and unread pop-ups persist when you reload.
 
 ## Library, housing, and shopping
 
-- Open **Activities → Social Activities** to meet a neighbor, join a hobby group, or go to the library. Library visits are free, repeatable, and can present an interactive encounter. Choose **Become Friends** at a shared-hobby encounter to add the character to **Relationships**. Eligible healthcare visits can be repeated. The first plasma donation of the year is compensated.
+- Open **Activities → Social Activities** to meet a neighbor, join a hobby group, or go to the library. Library visits are free, repeatable, and can present an interactive encounter. Choose **Become Friends** at a shared-hobby encounter to add the character to **Relationships**. Eligible adults can donate blood or plasma once per year. Plasma compensation is quoted before confirmation.
 - From age 18, use **Assets → Housing** to rent, ask a parent for a starter home, or move into a house you own. A parent must be able to afford the home and agree to buy it.
 - **Assets → Shopping** offers ten houses, ten cars, and ten motorcycles with original pixel illustrations. Purchases use the in-game balance and appear in **Owned Assets** and **Finances**.
 

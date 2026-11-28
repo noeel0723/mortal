@@ -6,7 +6,8 @@ import { academicLevels } from '../engine/academicTypes.ts';
 import { initialCareer } from '../engine/career.ts';
 import { initialFinance } from '../engine/finance.ts';
 import { transactionCategories } from '../engine/financeTypes.ts';
-import { illnessLevels, illnesses, playerPatient } from '../engine/healthTypes.ts';
+import { playerPatient } from '../engine/healthTypes.ts';
+import { validMedicalCases } from './medicalCodec.ts';
 import { contactIdentity, generateAppearance, validAppearance } from '../engine/appearance.ts';
 import { validateProfile } from '../engine/create.ts';
 import { advanceContactOccupation, createSchoolClass, isSchoolStage } from '../engine/school.ts';
@@ -104,13 +105,7 @@ function validHealthAndNotices(life: Life) {
     typeof notice.title === 'string' && notice.title.trim().length > 0 && validDetails(notice.details) && (notice.meter === undefined || (record(notice.meter) &&
       typeof notice.meter.label === 'string' && notice.meter.label.trim().length > 0 && bounded(notice.meter.value) &&
       integer(notice.meter.change, notice.meter.value - 100, notice.meter.value)))) &&
-    Array.isArray(life.illnesses) && life.illnesses.every((condition) => {
-      if (!record(condition) || typeof condition.patient !== 'string' || !patients.delete(condition.patient) ||
-        !integer(condition.started, life.character.birthYear, life.year)) return false;
-      const definition = Object.entries(illnesses).find(([id]) => id === condition.illness)?.[1];
-      const level = illnessLevels.indexOf(condition.level);
-      return !!definition && level >= 0 && level <= illnessLevels.indexOf(definition.max);
-    });
+    validMedicalCases(life, patients);
 }
 
 function validAssetsAndFriends(life: Life, marketRecords: boolean, ownershipRecords: boolean) {

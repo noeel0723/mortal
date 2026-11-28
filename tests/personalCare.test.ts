@@ -37,7 +37,7 @@ test('all hats and glasses render distinctly, equip together, and survive a save
     ...accessoryOptions.hat.map((hat) => portraitSrc({ ...appearance, accessories: { ...noAccessories, hat } }, age)),
     ...accessoryOptions.glasses.slice(1).map((glasses) => portraitSrc({ ...appearance, accessories: { ...noAccessories, glasses } }, age)),
   ];
-  assert.equal(new Set(portraits).size, 11);
+  assert.equal(new Set(portraits).size, portraits.length);
   const choices = { hat: 'Ferrari Edition Cap', glasses: 'Tony Stark Glasses' } as const;
   const equipped = act(life, { type: 'change-accessories', choices });
   assert.equal(life.character.appearance.accessories, undefined);

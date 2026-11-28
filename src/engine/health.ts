@@ -1,48 +1,90 @@
 import { doctors } from '../data/doctors.ts';
+import { clinicalDefinition } from '../data/medicalCatalog.ts';
+import { clinicalState, inpatient } from './advancedMedical.ts';
 import { recordContactDeath } from './death.ts';
 import { findContact } from './school.ts';
-import { seededRandom } from './random.ts';
 import { clamp, record } from './journal.ts';
 import { recordNotice } from './eventNotices.ts';
-import { easeGrief } from './connectionActions.ts';
-import { illnessLevels, illnesses, playerPatient } from './healthTypes.ts';
-import type { HealthVisit, IllnessCase, IllnessId, IllnessLevel, PatientService } from './healthTypes.ts';
+import { archiveMedicalCase } from './medicalRecords.ts';
+import { beginMedicalYear, finishMedicalYear, progressClinicalCase, renewMedicalCoverage } from './medicalProgress.ts';
+import { medicalEntry } from './medicalFinance.ts';
+import { activeCaseLimit, caseHistoryLimit, caseId, eyeCase, illnesses, medicalVisitLimit,
+  mostSevereIllness, patientCaseLimit, playerPatient, visibleCase } from './healthTypes.ts';
+import type { HealthVisit, IllnessCase, IllnessId, IllnessLevel, PatientService, Treatment } from './healthTypes.ts';
 import type { Contact, Life } from './types.ts';
-import { allContacts, isFamily } from './npcs.ts';
-import { activeFor } from './relationships.ts';
-import { isReproductiveService, reproductiveQuote, visitReproductiveCare } from './reproductiveHealth.ts';
+import { conditioning } from './lifestyleState.ts';
+import { allContacts, ensureNpc, isFamily, npcProfile, npcRandom, npcTiers } from './npcs.ts';
+import { localExpense } from './pricing.ts';
+import { activeFor, takingSpace, togetherInPerson } from './relationships.ts';
+import { hasKnownInfection, isReproductiveService, reproductiveQuote, visitReproductiveCare } from './reproductiveHealth.ts';
 
-const effects: Record<IllnessLevel, { health: number; cost: number; recovery: number }> = {
-  mild: { health: 2, cost: 250, recovery: .88 },
-  moderate: { health: 4, cost: 750, recovery: .59 },
-  severe: { health: 9, cost: 1600, recovery: .25 },
+const effects: Record<IllnessLevel, { health: number; cost: number }> = {
+  mild: { health: 2, cost: 250 }, moderate: { health: 4, cost: 750 }, severe: { health: 9, cost: 1600 },
 };
-
-const severityPenalty: Record<IllnessLevel, number> = { mild: 0, moderate: 8, severe: 16 };
+const emergencyCost = 3600;
+const annualLossLimit = 12;
 export const donations = {
-  'donate-blood': { happiness: 4, reward: 0, title: 'Blood Donation', text: 'I donated blood at the clinic.' },
-  'donate-plasma': { happiness: 2, reward: 400, title: 'Plasma Donation', text: 'I donated plasma at the clinic.' },
+  'donate-blood': { reward: 0, title: 'Blood Donation', text: 'I donated blood at the clinic.' },
+  'donate-plasma': { reward: 400, title: 'Plasma Donation', text: 'I donated plasma at the clinic.' },
 } as const;
 
-type VisitQuote = { fee: number; chance?: number; issue: string | null };
+type VisitQuote = { fee: number; covered?: number; chance?: number; issue: string | null };
+type CaseVisit = Extract<HealthVisit, { patient: string }>;
 
-export function activeIllness(life: Life, patient = playerPatient) {
-  return life.illnesses.find((item) => item.patient === patient);
-}
+export const activeIllness = (life: Life, patient = playerPatient) => mostSevereIllness(life.illnesses, patient);
 
 export function canAccompany(life: Life, person: Contact) {
-  return isFamily(life, person.id) || ('friend' in person && person.friend) ||
-    activeFor(life, person.id);
+  return isFamily(life, person.id) || ('friend' in person && person.friend) || activeFor(life, person.id);
 }
 
-function hasIncome(life: Life) {
-  return life.transactions.some((entry) => entry.category === 'salary' && entry.amount > 0);
+export function caseVisibleToPlayer(life: Life, condition: IllnessCase, person?: Contact) {
+  return visibleCase(condition) && (condition.patient === playerPatient || (!!person && canAccompany(life, person)));
 }
 
 export function matchesService(condition: IllnessCase, service: PatientService) {
-  if (service === 'emergency') return condition.level === 'severe';
-  if (service === 'optometrist') return condition.illness === 'eye-strain';
-  return true;
+  if (service === 'emergency') return condition.urgent === true;
+  if (service === 'optometrist') return eyeCase(condition);
+  if (service === 'monitor') return condition.patient === playerPatient && condition.level !== 'severe' && !condition.urgent &&
+    !clinicalDefinition(condition.illness) && condition.illness !== 'vision-limitation' && illnesses[condition.illness].recovery >= .83;
+  const clinical = clinicalDefinition(condition.illness);
+  return !eyeCase(condition) && !condition.urgent && !inpatient(condition) &&
+    (!clinical || (clinical.kind !== 'mental' && condition.diagnosis !== 'diagnosed' && condition.clinical?.referred === undefined));
+}
+
+function selectedCase(life: Life, visit: CaseVisit, npc?: Contact) {
+  const matches = life.illnesses.filter((item) => item.patient === visit.patient && matchesService(item, visit.service) &&
+    caseVisibleToPlayer(life, item, npc));
+  if (visit.caseId) return matches.find((item) => caseId(item) === visit.caseId);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+function performance(condition: IllnessCase, provider: typeof doctors[number]) {
+  const routine = illnesses[condition.illness].recovery >= .83 && condition.level !== 'severe';
+  const expertise = routine ? { community: 22, experienced: 9, specialist: -4 } : { community: -8, experienced: 0, specialist: 3 };
+  return Math.min(95, provider.chance + expertise[provider.id] - (condition.level === 'severe' ? 15 : 0));
+}
+
+function localFee(life: Life, patient: Contact | undefined, base: number) {
+  return localExpense(life.world, patient?.city ?? life.character.city, base);
+}
+
+function strongestGrief(life: Life) {
+  return Object.values(life.social.relationships).reduce<typeof life.social.relationships[string] | undefined>(
+    (highest, state) => (state.grief?.intensity ?? 0) > (highest?.grief?.intensity ?? 0) ? state : highest, undefined);
+}
+
+function donationIssue(life: Life) {
+  if (life.character.age < 18) return 'Available from age 18.';
+  if (life.medical?.donations?.at(-1)?.year === life.year || life.usedActions.some((key) => key === 'paid-plasma' || key === 'donation')) {
+    return 'Wait until next year to donate again.';
+  }
+  const recentSeriousIllness = life.medical?.resolved?.some(({ year, case: item }) => year === life.year &&
+    item.patient === playerPatient && item.history?.some((visit) => visit.outcome === 'stabilized' || visit.outcome === 'complication'));
+  if (life.character.attributes.health < 65 || recentSeriousIllness || life.illnesses.some((item) =>
+    item.patient === playerPatient && !eyeCase(item) &&
+      (item.status !== 'remission' && (item.status !== 'managed' || item.level === 'severe' || inpatient(item)))) || hasKnownInfection(life, playerPatient) ||
+    life.social.pregnancies?.some(({ mother }) => mother === playerPatient)) return 'The clinic is deferring donation while you have a relevant health concern.';
+  return null;
 }
 
 export function healthcareQuote(life: Life, visit: HealthVisit): VisitQuote {
@@ -55,164 +97,363 @@ export function healthcareQuote(life: Life, visit: HealthVisit): VisitQuote {
     const self = patient === playerPatient;
     const npc = self ? undefined : findContact(life, patient);
     if (!self && (!npc?.alive || !canAccompany(life, npc))) return { fee: 0, issue: blocked ?? 'You can accompany living family members and friends.' };
-    const condition = activeIllness(life, patient);
-    if (!condition || !matchesService(condition, service)) return { fee: 0, issue: blocked ?? 'This patient has no condition for this service.' };
+    const condition = selectedCase(life, visit, npc);
+    if (!condition) return { fee: 0, issue: blocked ?? 'Choose an available medical case for this service.' };
 
     const provider = visit.service === 'doctor' ? doctors.find(({ id }) => id === visit.provider) : undefined;
     if (service === 'doctor' && !provider) return { fee: 0, issue: 'This doctor is unavailable.' };
-    const price = provider ? Math.round(effects[condition.level].cost * provider.price) : service === 'emergency' ? 3600 : 500;
-    const fee = self && character.age < 18 && (!provider || provider.id === 'community') ? 0 : price;
-    const chance = provider ? provider.chance - severityPenalty[condition.level] : service === 'emergency' ? 100 : 93;
-    const issue = blocked ?? (!self && !hasIncome(life) ? 'Earn a salary before paying for someone else’s visit.' : null) ?? affordable(fee);
-    return { fee, chance, issue };
+    const eyeBase = condition.diagnosis === 'diagnosed' && condition.illness === 'vision-limitation' ? 850 : 500;
+    const price = provider ? Math.round(effects[condition.level].cost * provider.price) : service === 'emergency' ? emergencyCost :
+      service === 'monitor' ? 0 : eyeBase;
+    const minorPublicCare = (npc?.age ?? character.age) < 18 && (!provider || provider.id === 'community');
+    const local = localFee(life, npc, price);
+    const patientFee = minorPublicCare ? 0 : service === 'emergency' ? Math.min(local, character.bank) : local;
+    const waiting = condition.recheck !== undefined && condition.recheck > life.year;
+    const refusal = npc && !condition.urgent && (npc.bond.resentment >= 65 || takingSpace(life, npc.id) ||
+      (!isFamily(life, npc.id) && npc.bond.trust < 35));
+    const issue = blocked ?? (npc && character.age < 18 ? 'Arrange another person’s care from age 18.' : null) ??
+      (npc && !togetherInPerson(life, npc) ? 'You must be in the same city or have an active visit to accompany this patient.' : null) ??
+      (refusal ? 'They prefer to arrange their own care.' : null) ??
+      (service !== 'emergency' && waiting ? 'The next review is available after Age Up.' : null) ??
+      (service === 'monitor' && condition.history?.some(({ kind, year }) => kind === 'monitor' && year === life.year) ?
+        'You already monitored these symptoms this year. See a doctor if they continue.' : null) ??
+      (service === 'optometrist' && condition.status === 'managed' &&
+        (condition.history?.at(-1)?.year ?? condition.started) >= life.year ? 'Their current prescription is up to date.' : null) ??
+      affordable(patientFee);
+    return { fee: patientFee, covered: local - patientFee, chance: provider ? performance(condition, provider) : undefined, issue };
   }
 
   if (visit.service === 'psychiatrist') {
-    const fee = character.age < 18 ? 0 : 400;
-    const issue = blocked ?? (character.age < 13 ? 'Available from age 13.' : null) ??
-      (character.attributes.stress < 20 ? 'A session is available from 20% stress.' : null) ?? affordable(fee);
-    return { fee, issue };
+    const fee = character.age < 18 ? 0 : localFee(life, undefined, 400);
+    const support = life.medical?.counseling;
+    const hasReason = character.attributes.stress >= 20 || character.attributes.happiness <= 45 ||
+      (strongestGrief(life)?.grief?.intensity ?? 0) >= 12 || support?.followUp === life.year;
+    return { fee, issue: blocked ?? (character.age < 13 ? 'Available from age 13.' : null) ??
+      (support?.last === life.year || life.usedActions.includes('psychiatry') ? 'Allow time before your next session. Check back next year.' : null) ??
+      (!hasReason ? 'Book when experiencing stress, low mood, grief, or when a follow-up is due.' : null) ?? affordable(fee) };
   }
-
-  const issue = blocked ?? (character.age < 18 ? 'Available from age 18.' : null) ??
-    (activeIllness(life) || character.attributes.health < 65 ? 'You need at least 65% health and no active illness.' : null);
-  return { fee: 0, issue };
+  return { fee: 0, issue: blocked ?? donationIssue(life) };
 }
 
-function removeIllness(life: Life, condition: IllnessCase) {
-  life.illnesses = life.illnesses.filter((item) => item !== condition);
+function storeTreatment(condition: IllnessCase, treatment: Treatment) {
+  condition.history = [...(condition.history ?? []), treatment].slice(-caseHistoryLimit);
 }
 
-function treat(life: Life, condition: IllnessCase, npc: Contact | undefined,
-  visit: { fee?: number; success: boolean; title: string; text: string }) {
-  const cost = visit.fee ?? 0;
-  const severe = condition.level === 'severe';
-  const improvement = visit.success ? severe ? 8 : condition.level === 'moderate' ? 6 : 3 : 0;
-  let outcome = 'The illness remained unchanged.';
-  if (visit.success) {
-    if (severe) {
-      condition.level = 'moderate';
-      outcome = 'The illness improved to moderate.';
-    } else {
-      removeIllness(life, condition);
-      outcome = 'The illness cleared after the visit.';
+function careResult(life: Life, condition: IllnessCase, service: PatientService, chance: number, provider?: string): [Treatment['outcome'], string] {
+  const definition = illnesses[condition.illness];
+  if (service === 'emergency') {
+    const known = condition.diagnosis === 'diagnosed';
+    condition.diagnosis = 'diagnosed';
+    condition.level = condition.level === 'severe' && definition.max === 'severe' ? 'moderate' : condition.level;
+    condition.status = 'stabilized';
+    delete condition.urgent;
+    delete condition.recheck;
+    const followUp = clinicalDefinition(condition.illness)?.hospital ?
+      'The hospital can review admission and treatment next.' : 'A doctor can review the condition now.';
+    return ['stabilized', `${known ? '' : `The clinic identified ${definition.name.toLowerCase()}. `}The urgent symptoms stabilized. ${followUp}`];
+  }
+  const advanced = clinicalDefinition(condition.illness);
+  if (advanced && service === 'doctor') {
+    clinicalState(condition).referred = life.year;
+    condition.diagnosis = 'under-review';
+    condition.status = 'follow-up';
+    return ['assessment', 'The doctor assessed the symptoms and made an appropriate referral. A specialist can complete the assessment.'];
+  }
+  if (service === 'optometrist') {
+    if (condition.illness === 'eye-strain') {
+      condition.diagnosis = 'diagnosed';
+      return ['recovery', 'The exam found temporary eye strain. The discomfort eased later that year.'];
     }
+    if (condition.diagnosis !== 'diagnosed') {
+      condition.diagnosis = 'diagnosed';
+      condition.status = 'follow-up';
+      return ['assessment', 'The exam found a persistent vision limitation. Prescription glasses are available at a follow-up visit.'];
+    }
+    if (condition.status === 'managed') return ['managed', 'The follow-up found the current prescription is still suitable.'];
+    condition.status = 'managed';
+    return ['managed', condition.patient === playerPatient ?
+      'I received a prescription. I can equip Prescription Frames in Activities → Accessories.' :
+      'The optometrist supplied prescription glasses to manage their vision limitation.'];
   }
-  if (npc) npc.health = clamp(npc.health + improvement);
-  recordNotice(life, 'health', visit.title, `${visit.text} ${outcome}`, { health: npc ? 0 : improvement, bank: -cost }, 'medical');
+
+  const random = npcRandom(life, `medical-care:${caseId(condition)}:${condition.history?.length ?? 0}:${provider ?? service}`, life.year);
+  const roll = random.next() * 100;
+  if (service === 'monitor') {
+    if (roll < definition.recovery * 92) return ['recovery', 'The symptoms cleared later that year.'];
+    condition.status = 'follow-up';
+    return ['follow-up', 'The symptoms had not cleared. A doctor can assess them.'];
+  }
+
+  if (!condition.diagnosis && condition.level === 'severe' && roll > chance + 12) {
+    condition.diagnosis = 'under-review';
+    condition.status = 'follow-up';
+    return ['assessment', 'The exam narrowed down the cause. A further assessment is available.'];
+  }
+  const earlier = condition.diagnosis === 'diagnosed';
+  condition.diagnosis = 'diagnosed';
+  const finding = earlier ? '' : `The doctor identified ${definition.name.toLowerCase()}. `;
+  if (roll < chance) {
+    if (condition.level !== 'severe' && (definition.recovery >= .72 || condition.status === 'stabilized' || roll < chance * .64)) {
+      return ['recovery', `${finding}The symptoms cleared later that year.`];
+    }
+    const improved = condition.level === 'severe';
+    condition.level = 'moderate';
+    condition.status = 'follow-up';
+    if (improved) delete condition.recheck;
+    else condition.recheck = life.year + 1;
+    return ['partial', `${finding}The symptoms improved. The clinic recommends another review.`];
+  }
+
+  condition.status = 'follow-up';
+  condition.recheck = life.year + 1;
+  if (condition.level === 'severe' && roll >= 96) {
+    condition.urgent = true;
+    return ['complication', `${finding}Symptoms worsened unexpectedly. The clinic referred the patient for emergency care.`];
+  }
+  if (roll < chance + 12) return ['follow-up', `${finding}The clinic will review the response after Age Up.`];
+  return ['unchanged', `${finding}The symptoms remained unchanged. The clinic will review them next year.`];
+}
+
+function runCaseVisit(life: Life, condition: IllnessCase, visit: { service: PatientService; fee: number; covered?: number;
+  chance?: number; provider?: typeof doctors[number]; npc?: Contact; payer: Treatment['payer'] }) {
+  const { service, fee, covered = 0, chance = 90, provider, npc, payer } = visit;
+  const [outcome, result] = careResult(life, condition, service, chance, provider?.id);
+  storeTreatment(condition, { year: life.year, kind: service, outcome, paid: fee, covered, payer });
+  if (outcome === 'recovery') archiveMedicalCase(life, condition);
+  const relief = outcome === 'recovery' ? 1 : 0;
+  if (npc) npc.health = clamp(npc.health + relief);
+  if (payer === 'patient' && npc) ensureNpc(life, npc).savings -= fee;
+  if (payer === 'patient' && !caseVisibleToPlayer(life, condition, npc)) return;
+  const destination = provider?.names[npc?.city ?? life.character.city] ?? (service === 'emergency' ? 'the emergency room' : 'the optometrist');
+  const title = service === 'doctor' ? 'Doctor Visit' : service === 'emergency' ? 'Emergency Room Visit' :
+    service === 'monitor' ? 'Monitoring Symptoms' : 'Eye Care Visit';
+  const text = payer === 'patient' ? `${npc?.name} told me about their visit to ${destination}.` : npc ? `I took ${npc.name} to ${destination}.` :
+    service === 'monitor' ? 'I kept an eye on my symptoms.' : `I went to ${destination}.`;
+  recordNotice(life, 'health', title, `${text} ${result}${covered ? ' The public clinic covered the rest of the cost.' : ''}`,
+    { health: npc ? 0 : relief, bank: payer === 'player' ? -fee : 0 }, 'medical');
+  medicalEntry(life, { patient: condition.patient, event: outcome === 'recovery' ? 'recovery' : 'treatment', detail: result,
+    ...(fee || covered ? { expense: { gross: fee + covered, public: covered, insurer: 0, patient: fee } } : {}) }, condition, payer === 'player');
 }
 
 export function visitHealthcare(life: Life, visit: HealthVisit) {
-  const { fee, chance, issue } = healthcareQuote(life, visit);
+  const { fee, covered, chance, issue } = healthcareQuote(life, visit);
   if (issue) return issue;
-
   if (isReproductiveService(visit.service)) {
     visitReproductiveCare(life, visit.service, fee);
   } else if ('patient' in visit) {
     const npc = visit.patient === playerPatient ? undefined : findContact(life, visit.patient);
-    const random = seededRandom(life.random);
-    const success = chance === 100 || random.next() * 100 < chance!;
-    life.random = random.state;
-    const destination = visit.service === 'doctor' ? doctors.find(({ id }) => id === visit.provider)!.names[life.character.city] :
-      visit.service === 'emergency' ? 'the emergency room' : 'the optometrist';
-    const title = visit.service === 'doctor' ? 'Doctor Visit' : visit.service === 'emergency' ? 'Emergency Room Visit' : 'Eye Care Visit';
-    treat(life, activeIllness(life, visit.patient)!, npc, { fee, success, title,
-      text: npc ? `I took ${npc.name} to ${destination}.` : `I went to ${destination}.` });
+    const condition = selectedCase(life, visit, npc)!;
+    const provider = visit.service === 'doctor' ? doctors.find(({ id }) => id === visit.provider) : undefined;
+    runCaseVisit(life, condition, { service: visit.service, fee, covered, chance, provider, npc, payer: 'player' });
   } else if (visit.service === 'psychiatrist') {
-    const visits = life.usedActions.filter((key) => key === 'psychiatry').length;
-    if (visits < 4) life.usedActions.push('psychiatry');
-    if (visits < 4) easeGrief(life, 6);
-    recordNotice(life, 'health', 'Psychiatry Session', 'I talked through some of my stress during a psychiatry session.',
-      { stress: -Math.max(4, 18 - visits * 4), happiness: Math.max(0, 4 - visits), bank: -fee }, 'medical');
+    const grief = strongestGrief(life);
+    const { stress, happiness } = life.character.attributes;
+    const loss = grief?.grief;
+    if (grief && loss) grief.grief = { ...loss, intensity: Math.max(0, loss.intensity - 7) };
+    life.medical ??= {};
+    life.medical.counseling = { last: life.year,
+      ...(stress >= 35 || happiness <= 40 || (loss?.intensity ?? 0) >= 20 ? { followUp: life.year + 1 } : {}) };
+    const text = loss ? 'I talked about a loss during a psychiatry session.' : happiness <= 45 ?
+      'I talked about how I had been feeling and made a plan for support.' : 'I talked through some of my stress during a psychiatry session.';
+    medicalEntry(life, { patient: playerPatient, event: 'treatment', detail: text,
+      ...(fee ? { expense: { gross: fee, patient: fee, public: 0, insurer: 0 } } : {}) });
+    recordNotice(life, 'health', 'Psychiatry Session', text,
+      { stress: -Math.min(stress, 10), happiness: happiness <= 60 ? 3 : 0, bank: -fee }, 'medical');
   } else {
     const service = visit.service;
     if (service !== 'donate-blood' && service !== 'donate-plasma') return 'This service is unavailable.';
-    const { title, text, happiness } = donations[service];
+    const { title, text } = donations[service];
     const reward = donationReward(life, service);
-    if (reward) life.usedActions.push('paid-plasma');
-    recordNotice(life, 'health', title, reward ? `${text} I received compensation for the donation.` : text, { happiness, bank: reward });
+    life.medical ??= {};
+    life.medical.donations = [...(life.medical.donations ?? []), { year: life.year, service, reward }].slice(-medicalVisitLimit);
+    recordNotice(life, 'health', title, reward ? `${text} I received compensation for the donation.` : text, { happiness: 1, bank: reward }, 'medical');
   }
   return null;
 }
 
 export function donationReward(life: Life, service: keyof typeof donations) {
-  return life.usedActions.some((key) => key === 'paid-plasma' || key === 'donation') ? 0 : donations[service].reward;
+  return donationIssue(life) ? 0 : Math.min(Number.MAX_SAFE_INTEGER - life.character.bank, localFee(life, undefined, donations[service].reward));
 }
 
-export function startIllness(life: Life, illness: IllnessId, npc?: Contact) {
+export function canStartIllness(life: Life, illness: IllnessId, patient = playerPatient) {
+  const current = life.illnesses.filter((item) => item.patient === patient);
+  return life.illnesses.length < activeCaseLimit && current.length < patientCaseLimit && !current.some((item) => item.illness === illness);
+}
+
+export function startIllness(life: Life, illness: IllnessId, npc?: Contact, source?: string) {
   const patient = npc?.id ?? playerPatient;
-  if (activeIllness(life, patient)) return;
-  const definition = illnesses[illness];
-  const level = definition.onset;
-  const { health } = effects[level];
-  life.illnesses.push({ patient, illness, level, started: life.year });
-  if (npc) npc.health = Math.max(1, npc.health - health);
-  recordNotice(life, 'health', npc ? `${npc.name} Is Ill` : 'I Fell Ill', npc ?
-    `${npc.name} came down with an illness. Condition: ${definition.name}. Severity: ${level}.` :
-    `I came down with an illness. Condition: ${definition.name}. Severity: ${level}.`,
-  npc ? undefined : { health: -Math.min(health, Math.max(0, life.character.attributes.health - 1)) });
+  if (!canStartIllness(life, illness, patient) || (npc && !npc.alive) || (!npc && life.character.causeOfDeath)) return;
+  const { onset: level, symptoms } = illnesses[illness];
+  const clinical = clinicalDefinition(illness);
+  const health = npc?.health ?? life.character.attributes.health;
+  const disclosed = npc && canAccompany(life, npc) && (isFamily(life, npc.id) || npc.bond.trust >= 50);
+  life.medical ??= {};
+  const serial = (life.medical.nextCase ?? 0) + 1;
+  life.medical.nextCase = serial;
+  const condition: IllnessCase = { patient, illness, level, started: life.year, status: 'active', id: `medical-${serial}`,
+    ...(illness === 'pneumonia' && health < 63 || illness === 'major-trauma' ? { urgent: true } : {}),
+    ...(clinical ? { clinical: { progress: 0 } } : {}), ...(disclosed ? { disclosed: true } : {}) };
+  life.illnesses.push(condition);
+  const loss = Math.min(clinical ? clinical.kind === 'injury' && level === 'severe' ? 3 : 0 :
+    illness === 'vision-limitation' ? 0 : effects[level].health, Math.max(0, health - 1));
+  medicalEntry(life, { patient, event: 'symptoms', detail: symptoms }, condition);
+  if (npc) npc.health -= loss;
+  if (!npc || disclosed) {
+    const text = npc ? `${npc.name} told me about their symptoms: ${symptoms.toLowerCase()}.` :
+      `${source ? source + ' ' : ''}I noticed ${symptoms.toLowerCase()}.`;
+    recordNotice(life, 'health', clinical?.kind === 'injury' ? 'Injury' : npc ? `${npc.name} Is Ill` : 'I Fell Ill',
+      condition.urgent ? `${text} These symptoms need urgent care.` : text, npc ? undefined : { health: -loss });
+  }
 }
 
-function progressIllness(life: Life, condition: IllnessCase, random: ReturnType<typeof seededRandom>) {
-  const npc = condition.patient === playerPatient ? undefined : findContact(life, condition.patient);
-  if (condition.patient !== playerPatient && !npc?.alive) {
-    removeIllness(life, condition);
-    return;
-  }
-  if (!npc && life.character.attributes.health === 0) return;
-  if (condition.started === life.year) return;
+function independentCare(life: Life, condition: IllnessCase, npc: Contact, tier: number, roll: number) {
+  if (condition.status === 'managed') return false;
+  const urgent = condition.urgent === true;
+  const profile = npcProfile(life, npc);
+  const chance = (condition.level === 'severe' ? .68 : condition.level === 'moderate' ? .43 : .22) +
+    (profile.traits.discipline - 50) * .004 + (tier === 1 ? .11 : 0);
+  if (!urgent && (tier === 3 || roll >= chance || (condition.recheck ?? 0) > life.year)) return false;
+  const service = urgent ? 'emergency' : eyeCase(condition) ? 'optometrist' : 'doctor';
+  const provider = service === 'doctor' ? doctors[0] : undefined;
+  const price = localFee(life, npc, service === 'emergency' ? emergencyCost : service === 'doctor' ? effects[condition.level].cost :
+    condition.diagnosis === 'diagnosed' ? 850 : 500);
+  // Veyra's public clinic covers a minor's basic care and an urgent patient's shortfall.
+  const fee = npc.age < 18 ? 0 : urgent ? Math.min(price, profile.savings) : price;
+  if (profile.savings < fee) return false;
+  runCaseVisit(life, condition, { service, fee, covered: price - fee, chance: provider && performance(condition, provider),
+    provider, npc, payer: 'patient' });
+  return true;
+}
+
+function annualOutcome(life: Life, condition: IllnessCase, outcome: Treatment['outcome']) {
+  storeTreatment(condition, { year: life.year, kind: 'annual', outcome, paid: 0, covered: 0, payer: 'patient' });
+}
+
+function progressIllness(life: Life, condition: IllnessCase, npc: Contact | undefined, tier: number, lossBudget: Map<string, number>) {
+  const health = npc?.health ?? life.character.attributes.health;
+  if (!health || condition.started >= life.year) return;
   const definition = illnesses[condition.illness];
   const age = npc?.age ?? life.character.age;
-  const severity = effects[condition.level];
-  if (npc && random.next() < (condition.level === 'severe' ? .86 : condition.level === 'moderate' ? .61 : .25)) {
-    treat(life, condition, npc, { success: true, title: 'Doctor Visit', text: `${npc.name} went to the doctor on their own.` });
+  const random = npcRandom(life, `medical-progress:${caseId(condition)}`, life.year);
+  if (npc && independentCare(life, condition, npc, tier, random.next())) return;
+  if (condition.illness === 'vision-limitation') return;
+  const recovery = definition.recovery + (condition.status === 'stabilized' ? .22 : 0) -
+    (condition.level === 'severe' && age >= 60 ? .12 : 0);
+  if (!condition.urgent && (random.next() < recovery || (condition.level !== 'severe' && life.year - condition.started >= 2))) {
+    annualOutcome(life, condition, 'recovery');
+    archiveMedicalCase(life, condition);
+    if (npc) npc.health = clamp(npc.health + 1);
+    if (caseVisibleToPlayer(life, condition, npc)) {
+      const name = condition.diagnosis === 'diagnosed' ? definition.name.toLowerCase() : 'the symptoms';
+      medicalEntry(life, { patient: condition.patient, event: 'recovery', detail: `Recovered from ${name}.` }, condition);
+      recordNotice(life, 'health', 'Recovery', npc ? `${npc.name} recovered from ${name}.` : `I recovered from ${name}.`,
+        npc ? undefined : { health: 1 });
+    }
     return;
   }
-  if (life.year - condition.started >= 4 || random.next() < severity.recovery) {
-    removeIllness(life, condition);
-    if (npc) npc.health = clamp(npc.health + 2);
-    recordNotice(life, 'health', 'Recovery', npc ? `${npc.name} recovered from ${definition.name.toLowerCase()}.` :
-      `I recovered from ${definition.name.toLowerCase()}.`, npc ? undefined : { health: 2 });
-    return;
+  const worsening = definition.max === 'severe' && condition.level === 'moderate' &&
+    random.next() < (age >= 60 || health < 55 ? .48 : .27);
+  if (worsening) {
+    condition.level = 'severe';
+    if (health < 58 || random.next() < .30) condition.urgent = true;
   }
-
-  const level = illnessLevels.indexOf(condition.level);
-  const getsWorse = level < illnessLevels.indexOf(definition.max) && random.next() < (age >= 60 ? .45 : .20);
-  if (getsWorse) condition.level = illnessLevels[level + 1]!;
-  const { health } = effects[condition.level];
-  if (npc) npc.health = clamp(npc.health - health);
-  const text = getsWorse ? `${npc ? `${npc.name}’s` : 'My'} ${definition.name.toLowerCase()} worsened to ${condition.level}.` :
-    `${npc ? `${npc.name} is` : 'I am'} still dealing with ${definition.name.toLowerCase()}.`;
-  if (npc && npc.health === 0) {
-    removeIllness(life, condition);
-    recordContactDeath(life, npc, definition.name, 'health',
-      canAccompany(life, npc) ? { happiness: -8, stress: 6 } : undefined);
-  } else if (getsWorse) recordNotice(life, 'health', 'Illness Worsened', text, npc ? undefined : { health: -health });
-  else if (!npc) record(life, 'health', text, { health: -health });
+  const annual = lossBudget.get(condition.patient) ?? 0;
+  const loss = Math.min(annualLossLimit - annual, effects[condition.level].health,
+    condition.level === 'severe' ? health : health - 1);
+  lossBudget.set(condition.patient, annual + loss);
+  if (npc) npc.health = clamp(health - loss);
+  const known = condition.diagnosis === 'diagnosed';
+  const name = known ? definition.name.toLowerCase() : 'symptoms';
+  const text = `${npc ? `${npc.name}’s` : 'My'} ${name} ${worsening ? 'worsened' : 'persisted'}.` +
+    (condition.urgent ? ' Emergency care is needed.' : '');
+  if (!npc) {
+    if (worsening) recordNotice(life, 'health', 'Symptoms Worsened', text, { health: -loss });
+    else record(life, 'health', text, { health: -loss });
+  } else if (worsening && npc.health > 0 && caseVisibleToPlayer(life, condition, npc)) {
+    recordNotice(life, 'health', 'Symptoms Worsened', text);
+  }
+  if (condition.level === 'severe' && health - loss === 0) {
+    annualOutcome(life, condition, 'death');
+    medicalEntry(life, { patient: condition.patient, event: 'death', detail: 'An observed complication was fatal.' }, condition);
+    archiveMedicalCase(life, condition);
+    if (npc) recordContactDeath(life, npc, caseVisibleToPlayer(life, condition, npc) ? definition.name : 'Illness complications', 'health');
+    else return definition.name;
+  } else {
+    condition.status = 'follow-up';
+    if (worsening) medicalEntry(life, { patient: condition.patient, event: 'complication', detail: 'Symptoms worsened.' }, condition);
+    annualOutcome(life, condition, worsening ? 'complication' : 'follow-up');
+    if (worsening && condition.illness === 'flu' && health < 44 && random.next() < .24) startIllness(life, 'pneumonia', npc);
+  }
 }
 
-function chooseIllness(age: number, health: number, random: ReturnType<typeof seededRandom>): IllnessId {
+function conditionRisk(life: Life, illness: IllnessId) {
+  if (!life.lifestyle) return 0;
+  const state = life.lifestyle;
+  if (illness === 'migraine' || illness === 'eye-strain') return (63 - state.sleep) * .0006 + state.strain * .00032;
+  if (illness === 'stomach-bug') return (60 - state.nutrition) * .00046;
+  if (illness === 'vision-limitation') return 0;
+  return (58 - conditioning(state)) * .00032 + (58 - state.recovery) * .00032 +
+    (60 - state.nutrition) * .00022 + (60 - state.sleep) * .00026;
+}
+
+function chooseIllness(age: number, health: number, random: ReturnType<typeof npcRandom>): IllnessId {
   const roll = random.next();
-  if ((age >= 55 || health < 52) && roll < .14) return 'pneumonia';
-  if (roll < .43) return random.pick(['flu', 'bronchitis', 'migraine']);
+  if (age >= 12 && roll < .075 + (age >= 55 ? .035 : 0)) return 'vision-limitation';
+  if ((age >= 55 || health < 52) && roll < .21) return 'pneumonia';
+  if (roll < .46) return random.pick(['flu', 'bronchitis', 'migraine']);
   return random.pick(['cold', 'stomach-bug', 'eye-strain']);
 }
 
-export function advanceIllnesses(life: Life) {
-  const random = seededRandom(life.seed ^ Math.imul(life.year, 0xb5297a4d));
+export function advanceIllnesses(life: Life, allowOnset = true) {
+  if (life.medical?.lastProgressed === life.year) return;
+  life.medical ??= {};
+  life.medical.lastProgressed = life.year;
+  if (allowOnset && life.character.attributes.health > 0) {
+    beginMedicalYear(life);
+    renewMedicalCoverage(life);
+  }
   const contacts = allContacts(life);
-  const previouslyIll = new Set(life.illnesses.map(({ patient }) => patient));
-  for (const condition of life.illnesses) progressIllness(life, condition, random);
+  const people = new Map(contacts.map((person) => [person.id, person]));
+  const tiers = life.illnesses.some(({ patient }) => patient !== playerPatient) ?
+    new Map(npcTiers(life, contacts).map(({ person, tier }) => [person.id, tier])) : new Map<string, number>();
+  const lossBudget = new Map<string, number>();
+  const prior = new Set(life.illnesses.map((item) => `${item.patient}:${item.illness}`));
+  let cause: string | undefined;
+  for (const condition of [...life.illnesses].sort((a, b) => effects[b.level].health - effects[a.level].health)) {
+    const npc = people.get(condition.patient);
+    if (condition.patient !== playerPatient && !npc?.alive) continue;
+    const definition = clinicalDefinition(condition.illness);
+    if (definition) {
+      if ((npc?.health ?? life.character.attributes.health) > 0 &&
+        progressClinicalCase(life, condition, definition, npc, tiers.get(condition.patient) ?? 3, lossBudget, allowOnset)) {
+        medicalEntry(life, { patient: condition.patient, event: 'death', detail: 'An observed complication was fatal.' }, condition);
+        if (npc) recordContactDeath(life, npc, caseVisibleToPlayer(life, condition, npc) ? definition.name : 'Illness complications', 'health');
+        else cause = definition.name;
+      }
+      continue;
+    }
+    const result = progressIllness(life, condition, npc, tiers.get(condition.patient) ?? 3, lossBudget);
+    cause ??= result;
+  }
+  if (!allowOnset || cause) return cause;
+  const random = npcRandom(life, 'annual-medical-onset', life.year);
   const { age, attributes } = life.character;
-  if (age >= 3 && attributes.health > 0 && !previouslyIll.has(playerPatient) &&
-    random.next() < .095 + (100 - attributes.health) * .0012 + (age >= 60 ? .055 : 0)) {
-    startIllness(life, chooseIllness(age, attributes.health, random));
+  const illness = chooseIllness(age, attributes.health, random);
+  if (age >= 3 && attributes.health > 0 && !prior.has(`${playerPatient}:${illness}`) &&
+    random.next() < (.095 + (100 - attributes.health) * .0012 + (age >= 60 ? .055 : 0) + conditionRisk(life, illness)) *
+      (illness === 'flu' && life.medical?.advanced?.prevention?.['respiratory-vaccine'] === life.year - 1 ? .53 : 1)) {
+    startIllness(life, illness);
   }
-  const contactsAtRisk = contacts.filter((person) => person.alive && !previouslyIll.has(person.id));
-  if (age >= 3 && contactsAtRisk.length && random.next() < .13) {
-    const close = contactsAtRisk.filter((person) => canAccompany(life, person));
-    const candidates = close.length && random.next() < .8 ? close : contactsAtRisk;
-    const npc = candidates[random.integer(0, candidates.length - 1)]!;
-    startIllness(life, chooseIllness(npc.age, npc.health, random), npc);
+  if (age >= 3 && random.next() < .13) {
+    const living = contacts.filter((person) => person.alive);
+    const close = living.filter((person) => canAccompany(life, person));
+    const candidates = close.length && random.next() < .8 ? close : living;
+    if (candidates.length) {
+      const npc = candidates[random.integer(0, candidates.length - 1)]!;
+      const onset = chooseIllness(npc.age, npc.health, random);
+      if (!prior.has(`${npc.id}:${onset}`)) startIllness(life, onset, npc);
+    }
   }
+  finishMedicalYear(life, contacts, attributes.health > 0);
+  return cause;
 }

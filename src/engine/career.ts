@@ -4,6 +4,7 @@ import type { Job } from '../data/jobs.ts';
 import { recordNotice } from './eventNotices.ts';
 import { clamp, record } from './journal.ts';
 import { lifestyleReadiness } from './lifestyleState.ts';
+import { onMedicalLeave } from './medicalFunction.ts';
 import { marketSalaryFactor, salaryBand } from './pricing.ts';
 import { seededRandom } from './random.ts';
 import { developJobSkills, jobSkillStrength } from './skillIntegration.ts';
@@ -112,6 +113,7 @@ export function careerActionIssue(life: Life, action: CareerAction) {
     return action.type === 'accept-job' ? vacancyIssue(life, vacancy) : null;
   }
   if (!current) return 'You are not currently employed.';
+  if (action.type === 'work-harder' && onMedicalLeave(life)) return 'Extra duties are unavailable while on medical leave.';
   if (action.type === 'resign') return null;
   if (action.type === 'work-hours') {
     if (!workHours(jobById.get(current.jobId)!).includes(action.hours)) return 'Choose a supported work week.';
@@ -245,6 +247,10 @@ export function advanceCareer(life: Life, random: ReturnType<typeof seededRandom
   const career = life.career;
   const current = career.current;
   if (!current) return;
+  if (onMedicalLeave(life)) {
+    record(life, 'career', 'My employer kept my role on limited duties for this medical review period.');
+    return;
+  }
   const job = jobById.get(current.jobId)!;
   const employer = employerById.get(current.employerId)!;
   const company = life.world.employers[employer.id]!;
@@ -311,7 +317,7 @@ export function closeCareerYear(life: Life) {
 export function studyWorkload(life: Life) {
   const current = life.career.current;
   const enrollment = life.academic.enrollment;
-  if (!current || !enrollment) return;
+  if (!current || !enrollment || onMedicalLeave(life)) return;
   const hoursOver = Math.max(0, current.hours - 16);
   enrollment.attendance = clamp(enrollment.attendance - Math.ceil(hoursOver / 3));
   enrollment.stress = clamp(enrollment.stress + Math.ceil(hoursOver / 2));

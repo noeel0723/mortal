@@ -1,4 +1,7 @@
 import { sharedHobbies } from './hobbies.ts';
+import { clinicalDefinition } from '../data/medicalCatalog.ts';
+import { medicalMobilityIssue } from './medicalFunction.ts';
+import { mostSevereIllness } from './healthTypes.ts';
 import { npcProfile, npcRandom } from './npcs.ts';
 import { communicationEnded, inPersonIssue, recentConnections, relationshipState, socialReturn, takingSpace, visibleConcerns } from './relationships.ts';
 import type { Contact, Life } from './types.ts';
@@ -13,14 +16,20 @@ export function availability(life: Life, person: Contact, occasion: SocialOccasi
   if (occasion.location === 'local' && inPersonIssue(life, person)) return {
     reason: 'They couldn’t meet in person right now.', alternative: 'We could catch up from a distance.',
   };
-  const illness = life.illnesses.find(({ patient }) => patient === person.id);
-  if (person.health < 40 || illness?.level === 'severe' || (occasion.demanding && illness?.level === 'moderate')) return {
+  const illness = mostSevereIllness(life.illnesses.filter((item) => !clinicalDefinition(item.illness)), person.id);
+  if (person.health < 40 || illness?.level === 'severe' || (occasion.demanding &&
+    (illness?.level === 'moderate' || medicalMobilityIssue(life, 9, person.id)))) return {
     reason: 'They were recovering and needed to rest.', alternative: 'We could keep it brief another time.',
   };
   if ((occasion.cost ?? 0) > Math.max(0, profile.savings - profile.commitments)) return {
     reason: 'They said the outing was outside their budget.', alternative: 'They suggested doing something free next time.',
   };
   const company = occasion.group ?? [];
+  if (company.length >= 2 && occasion.demanding && life.illnesses.some((item) =>
+    item.patient === person.id && item.illness === 'hearing-loss' && item.status !== 'managed')) return {
+    reason: 'They preferred somewhere where it would be easier to follow the conversation.',
+    alternative: 'They suggested meeting in a quieter place.',
+  };
   if (life.social.graph?.some(({ people, type }) => type === 'rival' && people.includes(person.id) &&
     people.some((id) => id !== person.id && company.includes(id)))) return {
     reason: 'They decided to sit this one out because someone they’ve had a disagreement with was going.',

@@ -4,8 +4,10 @@ import { doctors } from '../src/data/doctors.ts';
 import { createLife } from '../src/engine/create.ts';
 import { startIllness } from '../src/engine/health.ts';
 import { postTransaction } from '../src/engine/journal.ts';
+import { localExpense } from '../src/engine/pricing.ts';
 import { advance } from '../src/engine/simulation.ts';
 import { newWorld } from '../src/engine/world.ts';
+import { money } from '../src/i18n/en.ts';
 import { portraitSrc } from '../src/portraits/portrait.ts';
 import { acknowledgeEvents, saveSlot, startBrowser, url } from './browserTestSupport.mjs';
 
@@ -56,9 +58,8 @@ try {
   await button('Doctors').click();
   await button('Doctor').click();
   const roster = dialog('Doctor');
-  await roster.getByText('You and your family and friends have no active illnesses.').waitFor();
-  assert.equal(await roster.getByRole('progressbar', { name: 'Reputation' }).count(), 3);
-  assert.ok(await roster.getByRole('button', { name: /^Dr\./ }).first().isDisabled());
+  await roster.getByText('There are no cases to book with a general doctor.').waitFor();
+  assert.equal(await roster.getByRole('button', { name: /^Dr\./ }).count(), 0);
   await page.keyboard.press('Escape');
 
   await open('health-choice', atAge(5));
@@ -73,68 +74,103 @@ try {
 
   const adult = atAge(18);
   const parent = adult.family[0];
-  adult.random = 0;
+  parent.city = adult.character.city;
+  adult.character.attributes.health = 56;
   adult.character.attributes.stress = 42;
-  postTransaction(adult, 'Earned wages', 4200, 'salary');
+  postTransaction(adult, 'Savings', 2600 - adult.character.bank, 'other');
   startIllness(adult, 'pneumonia');
+  startIllness(adult, 'migraine');
   startIllness(adult, 'cold', parent);
+  const [urgent, migraine, cold] = adult.illnesses;
+  assert.ok(urgent.urgent);
+  const emergencyFee = localExpense(adult.world, adult.character.city, 3600);
+  const doctorFee = localExpense(adult.world, adult.character.city, 250);
   await open('health-adult', adult);
-  await dialog('I Fell Ill').waitFor();
+  await dialog('I Fell Ill').getByText(/breathing difficulty/).waitFor();
+  assert.equal(await dialog('I Fell Ill').getByText(/pneumonia/i).count(), 0);
   await acknowledgeEvents(page);
   await button('Activities').click();
   await button('Doctors').click();
   await page.getByRole('heading', { name: 'Doctors' }).waitFor();
   await button('Emergency Room').click();
   const emergency = dialog('Emergency Room');
-  await emergency.getByText('Pneumonia · Severe', { exact: true }).waitFor();
-  await emergency.getByText('100% treatment success', { exact: true }).waitFor();
-  await emergency.getByRole('button', { name: 'Close Emergency Room' }).click();
+  await emergency.getByText('Fever, cough and breathing difficulty · Urgent', { exact: true }).waitFor();
+  await emergency.getByText(`Public care covers ${money(emergencyFee - 2600)}.`, { exact: true }).waitFor();
+  await page.keyboard.press('Escape');
   await button('Optometrist').click();
-  await dialog('Optometrist').getByText('No patient has active eye strain.').waitFor();
+  await dialog('Optometrist').getByText('No patient has an eye or vision concern.').waitFor();
   await page.keyboard.press('Escape');
   await button('Psychiatrist').click();
-  await dialog('Psychiatrist').getByRole('button', { name: 'Book Session' }).getByText('$4.00').waitFor();
+  await dialog('Psychiatrist').getByRole('button', { name: 'Book Session' })
+    .getByText(money(localExpense(adult.world, adult.character.city, 400))).waitFor();
   await page.keyboard.press('Escape');
   await button('Donate Blood').click();
-  await dialog('Donate Blood').getByText('You need at least 65% health and no active illness.').waitFor();
-  await page.keyboard.press('Escape');
-  await button('Donate Plasma').click();
-  await dialog('Donate Plasma').getByText('The first plasma donation each year pays $4.00.').waitFor();
+  await dialog('Donate Blood').getByText(/deferring donation/).waitFor();
   await page.keyboard.press('Escape');
 
   await button('Doctor').click();
   const clinic = dialog('Doctor');
-  await clinic.getByText('Pneumonia · Severe', { exact: true }).waitFor();
+  const picker = clinic.getByRole('combobox', { name: 'Medical Case' });
+  await picker.selectOption(cold.id);
+  await clinic.getByText('Runny nose and a sore throat · Mild', { exact: true }).waitFor();
   const names = doctors.map((doctor) => doctor.names[adult.character.city]);
-  for (const [index, [fee, chance]] of [['$16.00', '54%'], ['$24.00', '69%'], ['$32.00', '80%']].entries()) {
+  for (const [index, doctor] of doctors.entries()) {
     const option = clinic.locator('.healthcare-option').filter({ has: button(names[index]) });
-    await option.getByText(fee, { exact: true }).waitFor();
-    await option.getByText(`${chance} treatment success`, { exact: true }).waitFor();
-    assert.equal(await option.getByRole('progressbar', { name: 'Reputation' }).getAttribute('value'), String(doctors[index].reputation));
+    const amount = localExpense(adult.world, adult.character.city, Math.round(250 * doctor.price));
+    await option.getByText(money(amount), { exact: true }).waitFor();
+    assert.equal(await option.getByRole('progressbar', { name: 'Reputation' }).getAttribute('value'), String(doctor.reputation));
   }
+  assert.equal(await clinic.getByText(/treatment success/).count(), 0);
   const clinicBounds = await clinic.boundingBox();
   assert.ok(clinicBounds && frame && clinicBounds.width < frame.width && clinicBounds.height <= frame.height);
   await page.setViewportSize({ width: 390, height: 844 });
-  await clinic.getByRole('button', { name: names[1], exact: true }).click();
-  await dialog('Doctor Visit').getByText(/improved to moderate/).waitFor();
-  await acknowledgeEvents(page);
-  await button('Doctor').click();
-  await clinic.getByText('Pneumonia · Moderate', { exact: true }).waitFor();
-  assert.ok(await clinic.getByRole('button', { name: names[0], exact: true }).isEnabled());
-  await clinic.getByRole('combobox', { name: 'Patient' }).selectOption(parent.id);
-  await clinic.getByText('Common cold · Mild', { exact: true }).waitFor();
-  await clinic.getByRole('button', { name: names[0], exact: true }).click();
-  await dialog('Doctor Visit').getByText(`I took ${parent.name} to ${names[0]}. The illness cleared after the visit.`).waitFor();
+  await button(names[0]).click();
+  await dialog('Doctor Visit').getByText(/identified common cold/).waitFor();
   await page.reload();
   await dialog('Doctor Visit').waitFor();
   await acknowledgeEvents(page);
+
+  await button('Emergency Room').click();
+  await emergency.getByText(`Public care covers ${money(emergencyFee - 2600 + doctorFee)}.`, { exact: true }).waitFor();
+  await button('Visit Emergency Room').click();
+  await dialog('Emergency Room Visit').getByText(/symptoms stabilized/).waitFor();
+  await acknowledgeEvents(page);
   await button('Doctor').click();
-  await clinic.getByText('Pneumonia · Moderate', { exact: true }).waitFor();
-  assert.equal(await clinic.getByRole('combobox', { name: 'Patient' }).count(), 0);
+  await clinic.getByText('Pneumonia · Stabilized', { exact: true }).waitFor();
+  await clinic.getByRole('combobox', { name: 'Medical Case' }).selectOption(migraine.id);
+  await clinic.getByText('Headache and sensitivity to light · Moderate', { exact: true }).waitFor();
   const saved = JSON.parse((await page.evaluate(saveSlot, { id: 'health-adult' })).payload);
-  assert.deepEqual(saved.transactions.filter(({ category }) => category === 'medical').map(({ amount }) => amount), [-2400, -250]);
-  assert.equal(saved.character.bank, adult.character.bank - 2650);
+  assert.deepEqual(saved.transactions.filter(({ category }) => category === 'medical').map(({ amount }) => amount),
+    [-doctorFee, -(2600 - doctorFee)]);
+  assert.equal(saved.character.bank, 0);
+  assert.equal(saved.illnesses.find(({ id }) => id === migraine.id).history, undefined);
   await page.keyboard.press('Escape');
+
+  const eyesight = atAge(27);
+  postTransaction(eyesight, 'Savings', 18000, 'other');
+  startIllness(eyesight, 'vision-limitation');
+  await open('health-optometry', eyesight);
+  await acknowledgeEvents(page);
+  await button('Activities').click();
+  await button('Doctors').click();
+  await button('Optometrist').click();
+  await button('Book Eye Exam').click();
+  await dialog('Eye Care Visit').getByText(/persistent vision limitation/).waitFor();
+  await acknowledgeEvents(page);
+  await button('Optometrist').click();
+  await button('Get Prescription Frames').click();
+  await dialog('Eye Care Visit').getByText(/received a prescription/).waitFor();
+  await acknowledgeEvents(page);
+  await page.goto(new URL('#play/health-optometry/accessories', url).href);
+  await page.getByRole('combobox', { name: 'Glasses' }).selectOption('Prescription Frames');
+  await button('Save Accessories').click();
+  await acknowledgeEvents(page);
+  const eyeSave = JSON.parse((await page.evaluate(saveSlot, { id: 'health-optometry' })).payload);
+  assert.equal(eyeSave.character.appearance.accessories.glasses, 'Prescription Frames');
+  assert.equal(eyeSave.illnesses[0].status, 'managed');
+
+
+
   const reproductiveAdult = atAge(27);
   reproductiveAdult.character.gender = 'woman';
   postTransaction(reproductiveAdult, 'Savings', 12000, 'other');
@@ -209,7 +245,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await open('health-player-death', finalLife);
   await button('Age Up').click();
-  await dialog('I Fell Ill').getByRole('button', { name: 'Continue', exact: true }).click();
+  await acknowledgeEvents(page, true, 'End of Life');
   const end = dialog('End of Life');
   const name = `${finalLife.character.firstName} ${finalLife.character.lastName}`;
   await end.getByRole('img', { name: `Portrait of ${name}` }).waitFor();

@@ -3,6 +3,7 @@ import type { SkillId } from '../data/skills.ts';
 import { money } from '../i18n/en.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
 import { clamp } from './journal.ts';
+import { medicalMobilityIssue } from './medicalFunction.ts';
 import { openingIssue, skillAt, skillRandom } from './skills.ts';
 import { skillLimits } from './skillTypes.ts';
 import type { Showcase } from './skillTypes.ts';
@@ -30,6 +31,8 @@ export function showcaseIssue(life: Life, id: SkillId) {
   if (progress.proficiency < 25 || progress.sessions < 3) return 'Reach 25% proficiency and complete three training sessions.';
   if (progress.lastYear == null || life.year - progress.lastYear > 1) return 'Practice again before entering an event.';
   if (physicalSkill(id) && life.character.attributes.health < 40) return 'You need better health for this competition.';
+  const restriction = physicalSkill(id) && medicalMobilityIssue(life, 15);
+  if (restriction) return restriction;
   if (life.character.bank < plan.fee) return `You need ${money(plan.fee)} for entry.`;
   return null;
 }

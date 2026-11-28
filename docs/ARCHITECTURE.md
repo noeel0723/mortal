@@ -51,6 +51,14 @@ Version 8 adds a sparse skill ledger. Untouched skills resolve from the seed at 
 
 `src/engine/lifestyleProgress.ts` closes the elapsed lifestyle year using captured obligations and participation, after essential bills and mortality have been processed. It uses the elapsed world's prices for automatic membership renewals. The history keeps 32 snapshots and a separate set of up to 15 routine achievements. Nearby relevant NPC profiles follow successful ticks from the existing tiered scheduler, with up to 16 records.
 
+### Lifetime healthcare
+
+`src/data/medicalCatalog.ts` defines clinical conditions and city specialties. These use the existing case array and case IDs. `src/engine/advancedMedical.ts` checks action eligibility and runs visits. `src/engine/medicalProgress.ts` processes the new lifecycles inside `advanceIllnesses`, guarded by the same annual marker as basic healthcare. `src/engine/medicalFinance.ts` splits charges between patient, public care, and private insurance. This records only the patient's net outflow in the existing financial ledger.
+
+The optional `clinical` data on a case holds its treatment plan, current hospital episode, and functional recovery. The medical timeline holds significant shared or personal milestones and a small window of routine entries. The save codec validates both without manufacturing data for older saves. Reproductive records and scheduled births stay in their existing modules.
+
+`src/medicalView.ts` builds the same menus, case choices, and quotes for native and browser layouts. The engine revalidates the patient, eligibility, and quoted payment when a visit is confirmed. Opening a menu performs no simulation.
+
 `src/activityView.ts`, `src/lifestyleView.ts`, and `src/socialView.ts` expose shared controls and quotes to both clients. Cinema reads `src/data/cinemaCatalog.json`, a fixed snapshot containing film identifiers, titles, and release years. The engine filters by the in-game year and calculates local prices. Opening a dialog advances its display round in UI state and confirmation records the exact film and charge.
 
 ## Living world

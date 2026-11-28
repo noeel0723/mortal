@@ -5,7 +5,7 @@ import { DetailMeter, DetailModal } from '../../src/components/detailModal';
 import { Portrait } from '../../src/components/portrait';
 import { ActionButton, DataRow, Heading, Page, Section, shared } from '../../src/components/ui';
 import { adoptionCandidates, adoptionIssue } from '../../src/engine/adoption';
-import { accessoryIssue, accessoryOptions, noAccessories } from '../../src/engine/appearance';
+import { accessoryIssue, accessoryOptions, hasVisionPrescription, noAccessories } from '../../src/engine/appearance';
 import type { Accessories } from '../../src/engine/appearance';
 import { availableProcedures, findProcedure, surgeryIssue } from '../../src/engine/plasticSurgery';
 import type { Life } from '../../src/engine/types';
@@ -28,6 +28,8 @@ function AccessoriesEditor({ life }: { life: Life }) {
         onPress={() => setExpanded(expanded === key ? undefined : key)} />
       {expanded === key && accessoryOptions[key].map((option) =>
         <ActionButton key={option} icon={option === choices[key] ? 'accept' : icon}
+          disabled={option === 'Prescription Frames' && !hasVisionPrescription(life)}
+          detail={option === 'Prescription Frames' && !hasVisionPrescription(life) ? 'Requires a prescription' : undefined}
           label={option === 'None' ? remove : option} selected={option === choices[key]} onPress={() => {
             setChoices({ ...choices, [key]: option });
             setExpanded(undefined);

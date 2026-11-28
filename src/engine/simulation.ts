@@ -18,6 +18,9 @@ import { respondToSurname } from './familyNames.ts';
 import { advanceFriendships, friendshipExperience, friendshipResponse } from './friendships.ts';
 import { giveGift } from './gifts.ts';
 import { advanceIllnesses, startIllness, visitHealthcare } from './health.ts';
+import { performMedical } from './advancedMedical.ts';
+import { exertionInjury, medicalMobilityIssue, restAnInjury } from './medicalFunction.ts';
+import { archivePatientCases } from './medicalRecords.ts';
 import { playerPatient } from './healthTypes.ts';
 import { applyHousehold, reconcileCustody } from './household.ts';
 import { sharedHobbies, spendTimeOnHobby } from './hobbies.ts';
@@ -137,7 +140,7 @@ function ageUp(life: Life) {
   closeCareerYear(life);
   const elapsedWorld = life.world;
   life.world = advanceWorld(life.world, life.year);
-  advanceIllnesses(life);
+  const medicalCause = advanceIllnesses(life, age < maxAge);
   advanceReproductiveHealth(life);
   advanceNpcLives(life, elapsedWorld);
   reconcileCustody(life);
@@ -148,9 +151,9 @@ function ageUp(life: Life) {
   const dies = character.attributes.health === 0 || age >= maxAge ||
     (age >= 72 && random.next() < (age - 69) / 650 + (100 - character.attributes.health) / 1800);
   if (dies) {
-    character.causeOfDeath = character.attributes.health === 0 ? 'Declining health' : 'Natural causes';
+    character.causeOfDeath = character.attributes.health === 0 ? medicalCause ?? 'Declining health' : 'Natural causes';
     if (life.lifestyle?.gym) life.lifestyle.gym.status = 'cancelled';
-    life.illnesses = life.illnesses.filter(({ patient }) => patient !== playerPatient);
+    archivePatientCases(life, playerPatient);
     life.academic.gapUntil = null;
     life.scheduled = [];
     endEmployment(life, 'died');
@@ -209,6 +212,10 @@ function ageUp(life: Life) {
 
 export function activityIssue(life: Life, activity: Activity) {
   if (activity === 'rest' || activity === 'walk') return wellbeingIssue(life, activity);
+  if (activity === 'extracurricular') {
+    const restriction = medicalMobilityIssue(life, 4);
+    if (restriction) return restriction;
+  }
   const entry = activities[activity];
   if (life.character.age < entry.age) return `Available from age ${entry.age}.`;
   if (isAcademicActivity(activity)) {
@@ -317,6 +324,11 @@ export function advance(previous: Life, action: Action): { life: Life; error?: n
       if (issue) return { error: issue };
       break;
     }
+    case 'medical': {
+      const issue = performMedical(life, action.visit);
+      if (issue) return { error: issue };
+      break;
+    }
     case 'train-skill': case 'set-hobby': {
       const issue = action.type === 'train-skill' ? trainSkill(life, action.skill, action.method) : setHobby(life, action.skill, action.enabled);
       if (issue) return { error: issue };
@@ -325,6 +337,7 @@ export function advance(previous: Life, action: Action): { life: Life; error?: n
         gym.status === 'active' && gym.city === life.character.city && gym.paid === life.year) {
         life.lifestyle!.current.costs += previous.character.bank - life.character.bank;
       }
+      if (action.type === 'train-skill' && physicalSkill(action.skill)) exertionInjury(life, 12, action.skill);
       break;
     }
     case 'skill-showcase': case 'lifestyle': {
@@ -336,6 +349,7 @@ export function advance(previous: Life, action: Action): { life: Life; error?: n
         const habit = action.activity === 'exercise' ? 'physical' : action.activity === 'meditate' ? 'coping' :
           action.activity === 'balanced-meal' ? 'nutrition' : 'recreation';
         noteLifestyle(life, habit, previous.character.bank - life.character.bank);
+        if (action.activity === 'exercise') exertionInjury(life, 9, 'exercise');
       }
       break;
     }
@@ -447,7 +461,10 @@ export function advance(previous: Life, action: Action): { life: Life; error?: n
         const issue = doWellbeing(life, activity);
         if (issue) return { error: issue };
         noteLifestyle(life, activity === 'walk' ? 'physical' : 'coping');
-        if (activity === 'rest') noteLifestyleRest(life);
+        if (activity === 'rest') {
+          noteLifestyleRest(life);
+          restAnInjury(life);
+        }
         break;
       }
       const issue = activityIssue(life, action.activity);
@@ -595,7 +612,13 @@ function structuredCloneLife(life: Life): Life {
     },
     journal: [...life.journal],
     notices: [...life.notices],
-    illnesses: life.illnesses.map((condition) => ({ ...condition })),
+    illnesses: life.illnesses.map((condition) => ({ ...condition, ...(condition.clinical ? { clinical: {
+      ...condition.clinical, ...(condition.clinical.plan ? { plan: { ...condition.clinical.plan } } : {}),
+      ...(condition.clinical.hospital ? { hospital: { ...condition.clinical.hospital } } : {}),
+    } } : {}) })),
+    ...(life.medical ? { medical: { ...life.medical, ...(life.medical.advanced ? { advanced: { ...life.medical.advanced,
+      ...(life.medical.advanced.coverage ? { coverage: { ...life.medical.advanced.coverage } } : {}),
+    } } : {}) } } : {}),
     ...(life.reproductive ? { reproductive: cloneReproductiveHealth(life.reproductive) } : {}),
     seen: [...life.seen],
     scheduled: [...life.scheduled],

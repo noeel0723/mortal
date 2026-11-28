@@ -16,7 +16,7 @@ export type AppearanceChoices = { [K in keyof typeof appearanceOptions]: typeof 
 export type HairChoice = Pick<AppearanceChoices, 'hair' | 'hairColor'>;
 export const accessoryOptions = {
   hat: ['None', 'Ferrari Edition Cap', 'Knit Beanie', 'Bucket Hat', 'Fedora', 'Sun Hat'],
-  glasses: ['None', 'Tony Stark Glasses', 'Round Frames', 'Aviators', 'Square Frames', 'Cat-Eye Frames'],
+  glasses: ['None', 'Tony Stark Glasses', 'Round Frames', 'Aviators', 'Square Frames', 'Cat-Eye Frames', 'Prescription Frames'],
 } as const;
 export type Accessories = { [K in keyof typeof accessoryOptions]: typeof accessoryOptions[K][number] };
 export const noAccessories: Accessories = { hat: 'None', glasses: 'None' };
@@ -84,8 +84,13 @@ export function accessoryIssue(life: Life, choices: Accessories) {
   const issue = appearanceIssue(life, true);
   if (issue) return issue;
   if (!validAccessories(choices)) return 'Choose valid accessories.';
+  if (choices.glasses === 'Prescription Frames' && !hasVisionPrescription(life)) return 'Get a prescription from the optometrist first.';
   const current = life.character.appearance.accessories ?? noAccessories;
   return current.hat === choices.hat && current.glasses === choices.glasses ? 'These accessories are already equipped.' : null;
+}
+
+export function hasVisionPrescription(life: Life) {
+  return life.illnesses.some((item) => item.patient === 'self' && item.illness === 'vision-limitation' && item.status === 'managed');
 }
 export function canEditFace(age: number) {
   return age === 0;
