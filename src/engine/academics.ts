@@ -231,7 +231,7 @@ function annualPerformance(life: Life, enrollment: Enrollment, random: ReturnTyp
   const { attributes, talent } = life.character;
   const aptitude = programById.get(enrollment.programId)?.aptitude ?? 'academic';
   enrollment.attendance = clamp(Math.round(enrollment.attendance * .6 + ((attributes.discipline + attributes.health) / 2) * .4 + random.integer(-3, 3)));
-  enrollment.stress = clamp(enrollment.stress - 6 + Math.round(attributes.stress / 15));
+  enrollment.stress = clamp(enrollment.stress - 6);
   const target = attributes.smarts * .28 + attributes.discipline * .23 + enrollment.attendance * .23 +
     attributes.health * .15 + (100 - enrollment.stress) * .11 + (talent === aptitude ? 5 : 0);
   enrollment.performance = clamp(Math.round(enrollment.performance * .6 + target * .4 + random.integer(-4, 3)));

@@ -47,7 +47,7 @@ Engine and store tests use the Node test runner. Persistence tests use a real on
 
 Version 8 adds a sparse skill ledger. Untouched skills resolve from the seed at zero proficiency. Practice records aptitude, experience, dates, progress, and aggregate history. Per-skill competition records retain the last six outcomes and a lifetime award total. A child can have up to three compact interest records keyed by the existing NPC ID. Annual counters reset when the calendar advances. Seeded rolls for training, children, and competitions use separate streams so they do not advance the main event RNG.
 
-`src/database/skillCodec.ts` validates the known skill IDs, ranges, dates, child references, and training caps. Portraits, family records, journals, and outstanding decisions keep their existing payload fields. Fully tapered leisure, walks, and library visits reuse the same state snapshot and skip the save write.
+`src/database/skillCodec.ts` validates the known skill IDs, ranges, dates, child references, and training caps. Mind & Body reuses the annual lifestyle counters and action markers. `src/engine/wellbeing.ts` supplies both activity dispatch paths with one deterministic assessment of eligibility, benefits, narrative, and price. `src/activityView.ts` supplies the same wellbeing controls and cinema tickets to native and web. Annual nutrition uses markers written only by the new action, so loading a legacy save requires no inferred wellbeing history. Declined wellbeing attempts skip the journal and save write.
 
 ## Living world
 

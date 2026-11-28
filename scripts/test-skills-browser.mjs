@@ -2,6 +2,8 @@ import { newWorld } from '../src/engine/world.ts';
 import assert from 'node:assert/strict';
 import { createLife } from '../src/engine/create.ts';
 import { postTransaction } from '../src/engine/journal.ts';
+import { cinemaQuote } from '../src/engine/wellbeing.ts';
+import { money } from '../src/i18n/en.ts';
 import { acknowledgeEvents, saveSlot, startBrowser, url } from './browserTestSupport.mjs';
 
 const browser = await startBrowser();
@@ -20,6 +22,7 @@ try {
   await button('New Life').waitFor();
   const fixture = createLife(612);
   fixture.character.age = 12;
+  fixture.character.attributes.stress = 35;
   fixture.year += 12;
   fixture.world = newWorld(fixture.seed, fixture.year, true);
   postTransaction(fixture, 'Savings', 10000, 'other');
@@ -59,6 +62,21 @@ try {
   await click('Rest');
   await page.getByRole('dialog', { name: 'Time to Rest' }).waitFor();
   await acknowledgeEvents(page);
+  const beforeFilm = await read();
+  const tickets = page.getByRole('dialog', { name: 'Cinema Tickets', exact: true });
+  const price = cinemaQuote(beforeFilm, 'documentary');
+  await click('Go to the Cinema');
+  await tickets.getByText(`Documentary · Indie screening · ${money(price)}`, { exact: true }).waitFor();
+  await click('Close Cinema Tickets');
+  assert.equal((await read()).character.bank, beforeFilm.character.bank);
+  await click('Go to the Cinema');
+  await tickets.getByRole('button', { name: 'A Year in the Reedbeds', exact: true }).click();
+  const screening = page.getByRole('dialog', { name: 'Go to the Cinema', exact: true });
+  await screening.getByText(/I saw A Year in the Reedbeds/).waitFor();
+  await page.reload();
+  await screening.waitFor();
+  assert.equal((await read()).character.bank, beforeFilm.character.bank - price);
+  await acknowledgeEvents(page);
   await click('Back to Activities');
   await click('Close Activities');
   await click('Details');
@@ -80,7 +98,7 @@ try {
   assert.equal(await button('Self Practice').isDisabled(), false);
   assert.equal((await read()).skills.entries.programming.sessions, 5);
   assert.deepEqual(errors, []);
-  console.log('Skills smoke passed at 320px and 390px: course fee, persisted result, annual training limits, hobby, statistics and Age Up.');
+  console.log('Skills and wellbeing passed at 320px and 390px: course, rest, cinema ticket quotes, reload, and annual training limits.');
 } finally {
   await browser.close();
 }

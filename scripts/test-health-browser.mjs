@@ -163,6 +163,19 @@ try {
   const reproductiveSave = JSON.parse((await page.evaluate(saveSlot, { id: 'health-reproductive' })).payload);
   assert.deepEqual(reproductiveSave.reproductive.self, { cases: {}, vaccinated: true, birthControlYear: reproductiveSave.year });
   assert.equal(reproductiveSave.transactions.filter(({ category }) => category === 'medical').length, 4);
+
+  const unwell = atAge(32);
+  unwell.character.attributes.stress = 38;
+  unwell.illnesses = [{ patient: 'self', illness: 'pneumonia', level: 'severe', started: unwell.year }];
+  await open('health-wellbeing', unwell);
+  await button('Activities').click();
+  await button('Mind & Body').click();
+  assert.ok(await button('Exercise').isDisabled());
+  assert.ok(await button('Take a Walk').isDisabled());
+  await button('Rest').click();
+  await dialog('Time to Rest').getByText(/symptoms were still bothering me/).waitFor();
+  const resting = JSON.parse((await page.evaluate(saveSlot, { id: 'health-wellbeing' })).payload);
+  assert.deepEqual(resting.illnesses, unwell.illnesses);
   await page.setViewportSize({ width: 320, height: 740 });
   const loss = atAge(18);
   const lovedOne = loss.family[0];

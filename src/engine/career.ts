@@ -270,7 +270,6 @@ export function advanceCareer(life: Life, random: ReturnType<typeof seededRandom
     reputation: current.performance >= 65 ? 3 : current.performance < 38 ? -2 : 0,
   });
   attributes.health = clamp(attributes.health - (overtime > 2 && current.stress >= 65 ? 2 : 0));
-  attributes.stress = clamp(attributes.stress + Math.round(current.stress / 18));
   current.review = current.performance >= 70 ? 'strong' : 'steady';
 
   if (current.performance < 36 || current.security < 24) {

@@ -179,6 +179,7 @@ test('contextual events have unique IDs and honor city requirements', () => {
 test('activities and repeated conversations ignore historical energy values', () => {
   const life = ageTo(5);
   life.character.attributes.energy = 0;
+  life.character.attributes.stress = 20;
   const walk = { type: 'activity', activity: 'walk' } as const;
   const after = apply(apply(life, walk), walk);
   assert.equal(after.character.attributes.energy, 0);
@@ -196,16 +197,18 @@ test('activity result pop-ups preserve varied stories and the actual change afte
   const life = ageTo(5);
   life.notices = [];
   life.character.attributes.health = 98;
+  life.character.attributes.stress = 3;
   const walk = { type: 'activity', activity: 'walk' } as const;
   const first = apply(life, walk);
   const original = eventPopup(decodeLife(JSON.stringify(first)))!;
   assert.equal(original.title, 'A Walk Outside');
-  assert.deepEqual(original.meter, { label: 'Health', value: 100, change: 2 });
+  assert.deepEqual(original.meter, { label: 'Stress', value: 1, change: -2 });
   assert.equal(original.text, first.journal.at(-1)?.text);
   const dismissed = apply(first, original.dismiss!);
   const second = apply(dismissed, walk);
   assert.notEqual(eventPopup(second)?.text, original.text);
-  assert.deepEqual(eventPopup(second)?.meter, { label: 'Health', value: 100, change: 0 });
+  assert.deepEqual(eventPopup(second)?.meter, { label: 'Stress', value: 0, change: -1 });
+  assert.equal(second.character.attributes.health, 98);
   assert.equal(second.journal.length, first.journal.length + 1);
 });
 

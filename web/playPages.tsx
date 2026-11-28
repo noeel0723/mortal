@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { lifestyleActivities, mindAndBodyActivities, type ActivityControl } from '../src/activityView';
+import { cinemaOptions, mindAndBodyActivities, opensCinema, travelActivities, type ActivityControl } from '../src/activityView';
 import { isSocialPage, localSocialGroups, localSocialTitle, socialActivityLinks, socialPages } from '../src/localSocialView';
 import { assetById, assetKinds } from '../src/data/shops';
 import type { AssetListing } from '../src/data/shops';
@@ -639,6 +639,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
 }) {
   const { busy, dispatch, save } = useGame();
   const [datingApp, setDatingApp] = useState<DatingAppSource>();
+  const [cinemaOpen, setCinemaOpen] = useState(false);
   const [relationshipSelection, setRelationshipSelection] = useState<{ person: string; kind: RelationshipDialogKind }>();
   const giftRound = useRef(0);
   const [giftShop, setGiftShop] = useState<{ person: string; round: number }>();
@@ -651,9 +652,10 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
   const canFindJob = character.age >= workAge && !character.causeOfDeath && life.career.retiredYear === null;
   const activityRow = (item: ActivityControl) => <MenuRow key={item.label} icon={item.icon} title={item.label}
     detail={item.issue ?? item.detail} disabled={busy || !!item.issue}
-    opensDialog={item.action.type === 'dating-match' || item.action.type === 'intimacy' || item.action.type === 'meet'}
+    opensDialog={opensCinema(item) || item.action.type === 'dating-match' || item.action.type === 'intimacy' || item.action.type === 'meet'}
     onClick={() => {
-      if (item.action.type === 'dating-match' && isDatingApp(item.action.source)) setDatingApp(item.action.source);
+      if (opensCinema(item)) setCinemaOpen(true);
+      else if (item.action.type === 'dating-match' && isDatingApp(item.action.source)) setDatingApp(item.action.source);
       else void dispatch(item.action);
     }} />;
   const datingDialog = datingApp && <DatingDialog key={datingApp} source={datingApp} life={life} busy={busy}
@@ -1109,7 +1111,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         <PageGroup title="Finance">
           <MenuRow icon="work" title="Loans & Debts" detail="Review loans and repayments" onClick={() => go('loans')} />
         </PageGroup>
-        <PageGroup title="Travel">{lifestyleActivities(life, 'Travel').map(activityRow)}</PageGroup>
+        <PageGroup title="Travel">{travelActivities(life).map(activityRow)}</PageGroup>
       </>;
     case 'love': {
       const issue = intimacyIssue(life, { encounter: 'threesome' });
@@ -1131,7 +1133,14 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'threesome':
       return <GroupEncounter life={life} />;
     case 'mind-body':
-      return <PageGroup title="Wellbeing Activities">{mindAndBodyActivities(life).map(activityRow)}</PageGroup>;
+      return <>
+        <PageGroup title="Wellbeing Activities">{mindAndBodyActivities(life).map(activityRow)}</PageGroup>
+        {cinemaOpen && <DetailDialog title="Cinema Tickets" onDismiss={() => setCinemaOpen(false)}>
+          {cinemaOptions(life).map((item) => <MenuRow key={item.label} icon={item.icon} title={item.label}
+            detail={[item.detail, item.issue].filter(Boolean).join(' · ')} disabled={busy || !!item.issue}
+            onClick={() => { setCinemaOpen(false); void dispatch(item.action); }} />)}
+        </DetailDialog>}
+      </>;
     case 'doctor':
       return <DoctorsPage life={life} />;
     case 'accessories':

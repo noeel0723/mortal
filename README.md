@@ -94,7 +94,8 @@ Veyra uses a fictional currency scale. Retirement living costs are funded from s
 - Open **Activities → Skill Training** to practice any of 26 skills. Use **Life Statistics → My Skills** to review proficiency, experience, hobbies, and achievements. Practicing can reveal each skill’s natural aptitude.
 - Choose free practice, group classes, courses, or private coaching. You can take up to five sessions per skill and 16 across all skills per year. **Age Up** renews the budget. Training, competitions, and leisure show their results in the journal, with fees appearing in **Assets → Finances**.
 - Enter a school or community competition, perform at an open recital, or present a creative project after developing the relevant skill. School and work can provide practical experience. Job listings show preferred skills alongside required qualifications.
-- Add a practiced skill as a hobby. You can practice shared hobbies with friends and partners, and support a child’s chosen interests through encouragement or paid lessons. Exercise, a balanced meal, meditation, entertainment, and a day trip are available from **Activities**.
+- Add a practiced skill as a hobby. You can practice shared hobbies with friends and partners, and support a child’s chosen interests through encouragement or paid lessons.
+- Open **Activities → Mind & Body** to walk, rest, exercise, build a balanced meal routine, meditate, choose a cinema ticket, or relax in the park. Cinema lists the local ticket price before you choose a screening. Rest and meditation can ease felt stress while the source of that pressure remains in the simulation.
 
 ## Phase 3.0 · The Living World
 

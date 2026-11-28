@@ -2,8 +2,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Portrait } from '../../src/components/portrait';
 import { DatingOptions, DatingProfileEditor } from '../../src/components/datingOptions';
+import { DetailModal } from '../../src/components/detailModal';
 import { ActionButton, Heading, Page, Section } from '../../src/components/ui';
-import { lifestyleActivities, mindAndBodyActivities, type ActivityControl } from '../../src/activityView';
+import { cinemaOptions, mindAndBodyActivities, opensCinema, travelActivities, type ActivityControl } from '../../src/activityView';
 import { socialActivityLinks } from '../../src/localSocialView';
 import { canEditFace } from '../../src/engine/appearance';
 import { intimacyGuests, intimacyIssue } from '../../src/engine/intimacy';
@@ -15,13 +16,17 @@ export default function Activities() {
   const { screen } = useLocalSearchParams<{ screen?: string }>();
   const { slot, busy, dispatch } = useGame();
   const [selected, select] = useState<string>();
+  const [cinemaOpen, setCinemaOpen] = useState(false);
   if (!slot) return null;
   const life = slot.life;
 
   function action(item: ActivityControl) {
     return (
       <ActionButton key={item.label} icon={item.icon} label={item.label} compactDetail detail={item.issue ?? item.detail}
-        disabled={busy || !!item.issue} onPress={() => void dispatch(item.action)} />
+        disabled={busy || !!item.issue} onPress={() => {
+          if (opensCinema(item)) setCinemaOpen(true);
+          else void dispatch(item.action);
+        }} />
     );
   }
 
@@ -62,6 +67,11 @@ export default function Activities() {
         <Section title={love ? 'Discover' : 'Wellbeing Activities'}>
           {love ? <DatingOptions life={life} controls={datingControls(life)} /> : mindAndBodyActivities(life).map(action)}
         </Section>
+        {!love && cinemaOpen && <DetailModal title="Cinema Tickets" open onDismiss={() => setCinemaOpen(false)}>
+          {cinemaOptions(life).map((item) => <ActionButton key={item.label} icon={item.icon} label={item.label}
+            detail={[item.detail, item.issue].filter(Boolean).join(' · ')} disabled={busy || !!item.issue}
+            onPress={() => { setCinemaOpen(false); void dispatch(item.action); }} />)}
+        </DetailModal>}
         {love && <Section title="Casual Encounters">
           {action(hookupControl(life))}
           <ActionButton icon="classroom" label="Threesome" compactDetail detail={groupIssue ?? 'Invite two adults'}
@@ -115,7 +125,7 @@ export default function Activities() {
         <ActionButton icon="work" label="Loans & Debts" compactDetail detail="Review loans and repayments"
           onPress={() => router.push({ pathname: '/game/wealth', params: { screen: 'loans' } })} />
       </Section>
-      <Section title="Travel">{lifestyleActivities(life, 'Travel').map(action)}</Section>
+      <Section title="Travel">{travelActivities(life).map(action)}</Section>
     </Page>
   );
 }

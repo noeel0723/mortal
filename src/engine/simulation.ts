@@ -25,7 +25,8 @@ import { skills } from '../data/skills.ts';
 import { contactIssue, performRelationshipActivity } from './interactions.ts';
 import { clamp, record } from './journal.ts';
 import { befriendLibraryGuest, visitLibrary } from './library.ts';
-import { doLifestyle } from './lifestyle.ts';
+import { doDayTrip } from './lifestyle.ts';
+import { activityAgingOffset, doWellbeing, recoverAnnualStress, wellbeingIssue } from './wellbeing.ts';
 import { advanceClubMemberships, advanceNeighborhood, performLocalSocial } from './localSocial.ts';
 import { applyLove } from './love.ts';
 import { advanceNpcLives, ageNewPeople, cloneSocial, remember, syncNpcs } from './npcs.ts';
@@ -48,14 +49,12 @@ import { advanceSocialGraph, introduceThroughFriend } from './socialGraph.ts';
 import { advanceWorld } from './world.ts';
 import { cloneWealth, performWealth, recordValuation } from './wealth.ts';
 import { stats } from './types.ts';
-import type { Action, Life } from './types.ts';
+import type { Action, Effect, Life } from './types.ts';
 
 export const maxAge = 115;
 
 export const activities = {
   'go-to-library': { age: 5, effects: { smarts: 2, happiness: 1 }, title: 'Library Visit', meter: 'smarts' },
-  rest: { age: 4, effects: { stress: -8 }, title: 'Time to Rest', meter: 'stress' },
-  walk: { age: 4, effects: { health: 3, stress: -3 }, title: 'A Walk Outside', meter: 'health' },
   study: { age: 6, effects: { smarts: 4, discipline: 3, stress: 3 }, title: 'Study Session', meter: 'smarts' },
   library: { age: 6, effects: { smarts: 1 }, title: 'School Library Visit', meter: 'smarts' },
   socialize: { age: 6, effects: { happiness: 3 }, title: 'Time with Classmates', meter: 'happiness' },
@@ -63,7 +62,7 @@ export const activities = {
   'academic-talk': { age: 6, effects: { stress: -2 }, title: 'Academic Feedback', meter: 'stress' },
   exams: { age: 6, effects: { discipline: 1, stress: 4 }, title: 'Exam Practice', meter: 'discipline' },
 } as const;
-type Activity = keyof typeof activities;
+type Activity = Extract<Action, { type: 'activity' }>['activity'];
 
 const academicEffects = {
   study: { performance: 6, attendance: 2, stress: 5 },
@@ -85,16 +84,16 @@ function ageUp(life: Life) {
   const elapsedAge = character.age;
   character.age += 1;
   life.year += 1;
+  recoverAnnualStress(life);
+  const age = character.age;
+  const naturalHealthChange = age < 18 ? random.integer(0, 1) : age < 45 ? random.integer(-1, 1) :
+    age < 66 ? random.integer(-2, 0) : random.integer(-4, -1);
+  const nutritionOffset = activityAgingOffset(life, naturalHealthChange);
   life.usedActions = [];
   advanceConnections(life);
   delete life.social.datingCycle;
   ageSkills(life);
-  character.attributes.stress = clamp(character.attributes.stress - 5);
-  const age = character.age;
-  character.attributes.health = clamp(character.attributes.health + (
-    age < 18 ? random.integer(0, 1) : age < 45 ? random.integer(-1, 1) :
-    age < 66 ? random.integer(-2, 0) : random.integer(-4, -1)
-  ));
+  character.attributes.health = clamp(character.attributes.health + naturalHealthChange + nutritionOffset);
   const aged = new Set<string>();
   for (const person of life.family) {
     if (!person.alive || aged.has(person.id)) continue;
@@ -201,6 +200,7 @@ function ageUp(life: Life) {
 }
 
 export function activityIssue(life: Life, activity: Activity) {
+  if (activity === 'rest' || activity === 'walk') return wellbeingIssue(life, activity);
   const entry = activities[activity];
   if (life.character.age < entry.age) return `Available from age ${entry.age}.`;
   if (isAcademicActivity(activity)) {
@@ -310,7 +310,8 @@ export function advance(previous: Life, action: Action): { life: Life; error?: n
       break;
     }
     case 'skill-showcase': case 'lifestyle': {
-      const issue = action.type === 'skill-showcase' ? holdShowcase(life, action.skill) : doLifestyle(life, action.activity);
+      const issue = action.type === 'skill-showcase' ? holdShowcase(life, action.skill) : action.activity === 'day-trip' ? doDayTrip(life) :
+        doWellbeing(life, action.activity, action.activity === 'movie' ? action.film : undefined);
       if (issue) return { error: issue };
       if (life.journal.length === previous.journal.length) return { life: previous };
       break;
@@ -415,9 +416,14 @@ export function advance(previous: Life, action: Action): { life: Life; error?: n
       break;
     }
     case 'activity': {
+      const { activity } = action;
+      if (activity === 'walk' || activity === 'rest') {
+        const issue = doWellbeing(life, activity);
+        if (issue) return { error: issue };
+        break;
+      }
       const issue = activityIssue(life, action.activity);
       if (issue) return { error: issue };
-      const { activity } = action;
       const item = activities[activity];
       const academic = isAcademicActivity(activity);
       if (academic && life.academic.enrollment) {
@@ -433,15 +439,14 @@ export function advance(previous: Life, action: Action): { life: Life; error?: n
       const adviser = action.activity === 'academic-talk' ?
         currentClass(life).find((person) => person.alive && (person.role === 'Teacher' || person.role === 'Professor')) : undefined;
       const before = life.character.attributes[item.meter];
-      const repeatable = activity === 'walk' || activity === 'go-to-library' || activity === 'rest';
-      const repeatKey = `repeat:${activity}`;
-      const count = repeatable ? life.usedActions.filter((key) => key === repeatKey).length : 0;
-      if (repeatable && count >= 6) return { life: previous };
-      if (repeatable && count < 6) life.usedActions.push(repeatKey);
-      if (activity === 'go-to-library' && count < 4) incidentalPractice(life, 'writing', 1, 25);
-      const effects = activity === 'walk' ? { health: Math.max(0, 3 - Math.floor(count / 2)), stress: -Math.max(0, 3 - Math.floor(count / 2)) } :
-        activity === 'go-to-library' ? { smarts: Math.max(0, 2 - Math.floor(count / 2)), happiness: count < 4 ? 1 : 0 } :
-          activity === 'rest' ? { stress: -Math.max(0, 8 - count * 2) } : item.effects;
+      let effects: Effect = item.effects;
+      if (activity === 'go-to-library') {
+        const count = life.usedActions.filter((key) => key === 'repeat:go-to-library').length;
+        if (count >= 6) return { life: previous };
+        life.usedActions.push('repeat:go-to-library');
+        if (count < 4) incidentalPractice(life, 'writing', 1, 25);
+        effects = { smarts: Math.max(0, 2 - Math.floor(count / 2)), happiness: count < 4 ? 1 : 0 };
+      }
       record(life, academic ? 'school' : 'life', activityStory(life, activity, adviser?.name), effects);
       if (activity !== 'go-to-library' || !visitLibrary(life)) {
         enqueueNotice(life, item.title, resultMeter(eventTitle(item.meter), before, life.character.attributes[item.meter]));

@@ -3,25 +3,12 @@ import type { activities } from './simulation.ts';
 import type { Life } from './types.ts';
 
 export function activityStory(life: Life, activity: keyof typeof activities, adviser?: string) {
-  const { age, city } = life.character;
   const stories = {
     'go-to-library': [
       'I visited the public library, found a book on the returns cart, and read the first chapter by the window.',
       'I browsed the library shelves and came home with a story I picked for its cover.',
       'I found a quiet table at the library and lost track of time reading a collection of short stories.',
       'I asked the librarian for a recommendation and read something I would have passed over on my own.',
-    ],
-    rest: [
-      'I took a nap and woke up feeling like I could take on the rest of the day.',
-      'I turned down the noise around me and gave myself a quiet afternoon.',
-      'I left a few chores for later, put on some music, and let myself unwind.',
-    ],
-    walk: [
-      `I took a walk through ${city} and went down a street I had never noticed before.`,
-      'I walked through the park and stopped to watch a pair of birds hop around a puddle.',
-      'I followed the shady side of the street and came home by the long route.',
-      age < 12 ? 'I walked around the neighborhood and counted how many dogs I could spot.' :
-        'I took a walk just as the lights in the neighborhood started coming on.',
     ],
     study: [
       'I rewrote my notes from memory and marked the ideas I still needed to review.',

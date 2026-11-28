@@ -91,7 +91,7 @@ test('the annual session budget is shared across skills and methods', () => {
   postTransaction(life, 'Savings', 20000, 'other');
   for (const id of ['running', 'chess', 'programming', 'singing'] as const) {
     for (const method of ['class', 'course', 'coaching', 'practice'] as const) {
-      life = apply(life, { type: 'activity', activity: 'rest' });
+      life = advance(life, { type: 'activity', activity: 'rest' }).life ?? life;
       life = apply(life, { type: 'train-skill', skill: id, method });
     }
   }
@@ -190,19 +190,21 @@ test('parental support develops age-appropriate child interests with optional le
   assert.deepEqual(decodeLife(JSON.stringify(nextYear)), nextYear);
 });
 
-test('repeatable leisure and walks stop growing the journal once effective visits are exhausted', () => {
+test('repeated cinema visits, walks, and rest expose their annual benefit limits', () => {
   let life = atAge(26);
   postTransaction(life, 'Savings', 5000, 'other');
+  life.character.attributes.stress = 90;
   const movie = { type: 'lifestyle', activity: 'movie' } as const;
   const walk = { type: 'activity', activity: 'walk' } as const;
   const rest = { type: 'activity', activity: 'rest' } as const;
-  for (let index = 0; index < 20; index++) {
-    life = apply(apply(apply(life, movie), walk), rest);
-  }
+  for (let index = 0; index < 3; index++) life = apply(life, movie);
+  for (let index = 0; index < 6; index++) life = apply(apply(life, walk), rest);
   assert.equal(life.transactions.filter(({ category }) => category === 'leisure').length, 3);
   assert.equal(life.journal.length, 1 + 3 + 6 + 6);
   assert.equal(life.notices.length, 3 + 6 + 6);
-  assert.equal(apply(life, movie), life);
+  const saved = JSON.stringify(life);
+  for (const action of [movie, walk, rest]) assert.match(advance(life, action).error ?? '', /no more benefits/i);
+  assert.equal(JSON.stringify(life), saved);
 });
 
 test('library practice and general benefits taper while repeat visits retain the encounter flow', () => {
