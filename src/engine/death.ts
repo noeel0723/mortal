@@ -1,6 +1,6 @@
 import { recordNotice } from './eventNotices.ts';
 import { record } from './journal.ts';
-import { relationshipSatisfaction, relationshipState, stateFor } from './relationships.ts';
+import { relationshipMemory, relationshipSatisfaction, relationshipState, stateFor } from './relationships.ts';
 import { ensureNpc, isFamily, npcProfile } from './npcs.ts';
 import { familyRole } from './kinship.ts';
 import { seededRandom } from './random.ts';
@@ -26,9 +26,14 @@ export function recordContactDeath(life: Life, person: Contact, cause: string, c
   const loss = Math.min(95, Math.round(relationshipSatisfaction(life, person) * .34 + attachment * .48 + Math.min(12, memories * 2) +
     (/accident|sudden/i.test(cause) ? 10 : 0)));
   person.alive = false;
+  for (const edge of life.social.graph ?? []) if (edge.people.includes(person.id) && edge.state !== 'historical') {
+    edge.state = 'historical';
+    edge.changed = life.year;
+  }
   delete ensureNpc(life, person).familyStudies;
   const text = `${person.name} died at age ${person.age}. The cause of death was ${cause.toLowerCase()}.`;
   if (loss >= 26) stateFor(life, person.id).grief = { since: life.year, intensity: loss };
+  if (loss >= 26) relationshipMemory(life, person.id, 'bereavement', -loss, true, { text, source: 'experienced' });
   const notice = recordNotice(life, category, 'Death', text, loss >= 26 && !life.character.causeOfDeath ?
     { ...effects, happiness: Math.min(effects?.happiness ?? 0, -Math.round(loss * .12)), stress: Math.max(effects?.stress ?? 0, Math.round(loss * .09)) } : effects);
   notice.details = { kind: 'death', person: person.id, age: person.age, role, cause };

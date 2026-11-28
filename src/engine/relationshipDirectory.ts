@@ -9,8 +9,7 @@ import type { Contact, Life } from './types.ts';
 
 export function friendshipLabel(life: Life, person: Contact) {
   const stage = friendshipStage(life, person);
-  if (stage === 'former') return person.bond.resentment >= 45 ? 'Estranged Friend' : 'Former Friend';
-  if (person.bond.resentment >= 55 && person.bond.trust < 35) return 'Rival';
+  if (stage === 'acquaintance' && person.bond.resentment >= 55 && person.bond.trust < 35) return 'Rival';
   return friendshipLabels[stage];
 }
 
@@ -18,7 +17,7 @@ export function relationshipGroups(life: Life) {
   const former = (person: Contact) => {
     const romance = romanceFor(life, person.id);
     const friendship = friendshipLabel(life, person);
-    return communicationEnded(life, person.id) || romance?.ended != null || friendship === 'Former Friend' || friendship === 'Estranged Friend' ||
+    return communicationEnded(life, person.id) || romance?.ended != null || npcProfile(life, person).formerFriend ||
       friendship === 'Rival' || lostContact(life, person);
   };
   const matching = life.pending === 'social-dating-match' || life.pending === 'social-casual-match' || life.pending === 'social-hookup' ||

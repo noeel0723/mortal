@@ -182,6 +182,9 @@ try {
   await click(friend.name);
   await dialog('Character Profile').getByRole('heading', { name: 'Relationship Milestones' }).waitFor();
   await dialog('Character Profile').getByText('Marriage', { exact: true }).waitFor();
+  await dialog('Character Profile').getByText('Last contact attempt', { exact: true }).waitFor();
+  await dialog('Character Profile').getByText('Last successful interaction', { exact: true }).waitFor();
+  await dialog('Character Profile').getByRole('heading', { name: 'Shared history' }).waitFor();
   await click('Close Character Profile');
   assert.equal(await button('Discuss Adoption').count(), 0);
   assert.equal(await button('Discuss Family Planning').count(), 0);

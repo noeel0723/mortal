@@ -7,6 +7,8 @@ const invitations = [
   { id: 'social-support', text: 'asked if I could help with $12 of household expenses.', label: 'Send $12' },
   { id: 'social-school', text: 'asked me to help with a school assignment.', label: 'Help with School' },
   { id: 'social-finances', text: 'wanted to talk through a difficult month financially.', label: 'Make a Budget Together' },
+  { id: 'social-friend-aid', text: 'remembered when I helped them and offered me $12 toward my bills.', label: 'Accept Their Help' },
+  { id: 'social-celebrate-promotion', text: 'asked if I would celebrate their promotion with them.', label: 'Celebrate Together' },
 ] as const;
 
 const regularInvitations: LifeEvent[] = invitations.map(({ id, text, label }) => ({

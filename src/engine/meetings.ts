@@ -5,7 +5,7 @@ import { friendshipExperience } from './friendships.ts';
 import { hobbyGroupContact, personalizedLibraryHobbies, sharedHobbies } from './hobbies.ts';
 import { clamp, record } from './journal.ts';
 import { ensureNpc, makeNpc, newPeopleLimit, npcRandom, remember } from './npcs.ts';
-import { communicationEnded, inPersonIssue, relationshipMemory, trackConnection } from './relationships.ts';
+import { communicationEnded, inPersonIssue, recordSocialExperience, relationshipMemory, trackConnection } from './relationships.ts';
 import { findContact } from './school.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
 import { meetingSources } from './socialTypes.ts';
@@ -119,19 +119,19 @@ export function answerMeeting(life: Life, accepted: boolean) {
   const occasion = { key: `meeting:${source}`, location: 'local' } as const;
   const unavailable = availability(life, person, occasion);
   if (unavailable) {
+    if (!newcomer) trackConnection(life, person.id, occasion.key);
     recordNotice(life, 'community', 'Maybe Another Time', `I reached out to ${name}. ${unavailable.reason}`);
     return;
   }
   if (newcomer) {
     life.social.people.push(newcomer);
-    relationshipMemory(life, person.id, 'meeting', 2);
   }
   const profile = ensureNpc(life, person);
   if (newcomer && interest) profile.interests = [interest, ...profile.interests.filter((item) => item !== interest).slice(0, 1)];
   const outcome = contextualOutcome(life, person, occasion);
-  trackConnection(life, person.id);
+  trackConnection(life, person.id, occasion.key);
   person.bond.affection = clamp(person.bond.affection + Math.round(outcome.weight * 3));
-  person.bond.familiarity = clamp(person.bond.familiarity + 3);
+  person.bond.familiarity = clamp(person.bond.familiarity + Math.round(4 * Math.max(0, outcome.weight)));
   const conversations = {
     neighborhood: [`I traded local recommendations with ${name}. We agreed to say hello next time.`,
       `${name} told me a funny story about the block. We stayed to chat longer than planned.`,
@@ -147,6 +147,8 @@ export function answerMeeting(life: Life, accepted: boolean) {
       `I helped ${name} track down a title and agreed to catch up on our next visit.`],
   };
   const story = `${pickStory(life, `meeting-chat:${source}`, conversations[source], true)} ${outcome.note}`;
+  if (newcomer) relationshipMemory(life, person.id, 'meeting', 2, true, { text: story, source: 'experienced' });
+  recordSocialExperience(life, person, occasion.key, outcome.weight, story);
   remember(life, person, story);
   friendshipExperience(life, person, outcome.weight);
   recordNotice(life, 'community', newcomer ? 'A New Acquaintance' : 'A Good Catch-Up', story, { happiness: Math.round(outcome.weight * 2) });

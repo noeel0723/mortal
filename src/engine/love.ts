@@ -11,7 +11,7 @@ import { ensureNpc, isFamily, newPeopleLimit, npcProfile, npcRandom, remember } 
 import { localExpense } from './pricing.ts';
 import { findContact } from './school.ts';
 import { agreementFor, attraction, boundaryEvidence, inPersonIssue, meaningfulTime, openConcern, recentConnections, relationshipEnded, relationshipMemory,
-  restartRelationship, responseScale, takingSpace, trackConnection, visibleConcerns } from './relationships.ts';
+  repairRelationship, restartRelationship, responseScale, socialReturn, successfulContact, takingSpace, trackConnection, visibleConcerns } from './relationships.ts';
 import type { RelationshipState } from './relationshipTypes.ts';
 import { pickStory } from './stories.ts';
 import { activeRomanceStatuses, dateTiers, datingSources, paidRomanticActivities } from './socialTypes.ts';
@@ -116,11 +116,11 @@ export function changeRomance(life: Life, id: string, status: Romance['status'],
   if (status === 'dating') {
     delete life.social.profiles[id]?.casualContact;
     restartRelationship(life, id);
-    relationshipMemory(life, id, 'date', 8, true);
+    relationshipMemory(life, id, 'date', 8, true, { text, source: 'experienced' });
     boundaryEvidence(life, [id], 'date');
   }
   if (status === 'engaged' || status === 'married') {
-    relationshipMemory(life, id, status === 'engaged' ? 'engagement' : 'marriage', 12, true);
+    relationshipMemory(life, id, status === 'engaged' ? 'engagement' : 'marriage', 12, true, { text, source: 'experienced' });
     meaningfulTime(life, findContact(life, id)!, 'time', 8);
   }
 }
@@ -247,6 +247,7 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
     const chance = Math.max(5, Math.min(88, mutualInterest * .64 + person.bond.trust * .19 + profile.traits.confidence * .16 -
       person.bond.resentment * .25 - history - (proposing ? 16 : 0) + intention.adjustment));
     const accepted = intention.allowed && mutualInterest > 0 && npcRandom(life, `advance:${person.id}`, life.year).next() * 100 < chance;
+    trackConnection(life, person.id, action.action);
     title = accepted ? proposing ? 'Engaged' : 'A First Date' : proposing ? 'Proposal Declined' : 'Date Declined';
     if (accepted && !proposing) {
       const date = firstDateOutcome(life, person, venue);
@@ -263,7 +264,8 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
       person.bond.affection = clamp(previous + warmth);
       person.bond.trust = clamp(person.bond.trust + (date.outcome === 'positive' ? 3 : 0));
       person.bond.familiarity = clamp(person.bond.familiarity + 3);
-      if (date.outcome !== 'disappointing') meaningfulTime(life, person, 'time');
+      successfulContact(life, person);
+      if (date.outcome === 'positive') meaningfulTime(life, person, 'time', 0, 'first-date');
       effect = { bank: -firstDatePrice(life, person, venue), happiness: warmth };
     } else if (accepted) {
       story = `${person.name} accepted my proposal.`;
@@ -288,15 +290,17 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
     const { action: activity } = action;
     const tier = 'tier' in action ? action.tier : undefined;
     const outing = partnerDateOutcome(life, person, activity, tier);
-    const warmth = outing.quality >= 80 ? 6 : outing.quality >= 62 ? 3 : outing.quality >= 42 ? 0 : -3;
+    const returns = socialReturn(life, person.id, activity);
+    const warmth = Math.round((outing.quality >= 80 ? 6 : outing.quality >= 62 ? 3 : outing.quality >= 42 ? 0 : -3) * returns);
     title = dateActivities[activity].label;
     story = outing.story;
     const label = { date: 'Date Enjoyment', dinner: 'Dinner Enjoyment', movie: 'Movie Enjoyment' }[activity];
     experience = { label, quality: outing.quality };
-    trackConnection(life, person.id);
+    trackConnection(life, person.id, activity);
+    successfulContact(life, person);
     person.bond.affection = clamp(previous + warmth);
     person.bond.trust = clamp(person.bond.trust + (warmth === 6 ? 2 : 0));
-    if (warmth > 0) meaningfulTime(life, person, 'time', 4);
+    if (outing.quality >= 70 && returns >= .6) meaningfulTime(life, person, 'time', 4, activity);
     if (activity === 'date') boundaryEvidence(life, [person.id], 'date');
     romanceHistory(life, person.id, story);
     effect = { bank: -partnerDatePrice(life, person, activity, tier), happiness: Math.sign(warmth) * 2 };
@@ -304,20 +308,23 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
     const item = dateActivities[action.action];
     title = item.label;
     story = partnerConversationStory(life, person, action.action);
-    const resistance = responseScale(life, person, action.action);
+    const { accepted, impact: resistance } = responseScale(life, person, action.action);
     if (action.action === 'future' && profile.datingGoal) {
       const compatible = compatibleGoals(playerDatingProfile(life).goal, profile.datingGoal);
       story = `${person.name} told me their priority was ${datingGoals[profile.datingGoal].label.toLowerCase()}. ${compatible ?
         'We talked about what that could mean for us.' : 'Our plans were different, and we talked about what each of us could offer.'}`;
       if (!compatible) openConcern(life, person.id, 'goals', 32);
     }
-    if (resistance === 0) story += ' It didn’t land as I’d hoped. They needed space to think.';
+    if (!accepted) story += ' It didn’t land as I’d hoped. They needed space to think.';
     person.bond.affection = clamp(previous + Math.round(item.affection * resistance));
     person.bond.trust = clamp(person.bond.trust + Math.round(item.trust * resistance));
-    if (resistance > 0) {
+    if (resistance >= .4) {
       const support = action.action === 'support';
-      meaningfulTime(life, person, support ? 'support' : 'time', Math.ceil((action.action === 'apologize' ? 8 : support ? 7 : 4) * resistance));
-      if (action.action === 'apologize') person.bond.resentment = clamp(person.bond.resentment - Math.ceil(7 * resistance));
+      if (support) meaningfulTime(life, person, 'support', Math.round(7 * resistance), action.action);
+      if (action.action === 'apologize') {
+        repairRelationship(life, person, Math.round(8 * resistance), 'apology');
+        person.bond.resentment = clamp(person.bond.resentment - Math.round(7 * resistance));
+      }
     } else if (action.action === 'future' && Math.abs(profile.traits.ambition - life.character.attributes.discipline) >= 45) {
       openConcern(life, person.id, 'goals', 38);
     }

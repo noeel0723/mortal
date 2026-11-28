@@ -131,7 +131,8 @@ function conversationOptions(life: Life, person: Contact) {
 
 const memories: Record<MemoryKind, string> = { meeting: 'First Meeting', date: 'First Date', commitment: 'Commitment', engagement: 'Engagement',
   marriage: 'Marriage', support: 'Meaningful Support', conflict: 'Conflict', promise: 'A Promise', boundary: 'Boundary Violation',
-  reconciliation: 'Reconciliation', breakup: 'Relationship Ended' };
+  reconciliation: 'Reconciliation', breakup: 'Relationship Ended', adoption: 'Adoption', birth: 'Birth', bereavement: 'Bereavement',
+  experience: 'Shared Experience', achievement: 'Achievement' };
 
 export function relationshipOverview(life: Life, person: Contact) {
   const romance = romanceFor(life, person.id);
@@ -156,7 +157,10 @@ export function relationshipOverview(life: Life, person: Contact) {
 }
 
 export function relationshipCareControls(life: Life, person: Contact): Control[] {
-  if (!person.alive || life.character.age < 18 || person.age < 18 || !knownRelationship(life, person)) return [];
+  if (!person.alive || life.character.age < 18 || person.age < 18 || communicationEnded(life, person.id)) return [];
+  if (!knownRelationship(life, person)) return npcProfile(life, person).formerFriend && visibleConcerns(life, person.id).length ? [
+    care(life, person, 'discuss', 'Discuss Concerns', 'thoughts'), care(life, person, 'reconcile', 'Try to Reconcile', 'thanks'),
+  ] : [];
   const active = activeFor(life, person.id);
   const early = earlyConnection(life, person.id) || (casualConnection(life, person.id) && !active);
   const hasConcern = visibleConcerns(life, person.id).length > 0;

@@ -6,7 +6,7 @@ import { clamp } from './journal.ts';
 import { romanceHistory } from './love.ts';
 import { isFamily, npcProfile, npcRandom, remember } from './npcs.ts';
 import { localExpense } from './pricing.ts';
-import { activeFor, communicationEnded, meaningfulTime, takingSpace, trackConnection } from './relationships.ts';
+import { activeFor, communicationEnded, relationshipMemory, socialReturn, successfulContact, takingSpace, trackConnection } from './relationships.ts';
 import { findContact } from './school.ts';
 import { pickStory } from './stories.ts';
 import type { Contact, Life } from './types.ts';
@@ -61,7 +61,8 @@ export function giveGift(life: Life, id: string, item: string) {
   const issue = giftIssue(life, person, gift);
   if (issue) return issue;
   const score = giftAppreciation(life, person, gift);
-  const warmth = score >= 75 ? 6 : score >= 53 ? 3 : score >= 32 ? 0 : -2;
+  const returns = socialReturn(life, id, 'gift');
+  const warmth = Math.round((score >= 75 ? 6 : score >= 53 ? 3 : score >= 32 ? 0 : -2) * returns);
   const response = score >= 75 ? ['They lit up as soon as they opened it.', 'They told me it was exactly their sort of thing.'] :
     score >= 53 ? ['They thanked me and looked pleased.', 'They smiled and said they appreciated the thought.'] :
       score >= 32 ? ['They thanked me politely. It wasn’t quite their taste.', 'They appreciated the gesture more than the gift itself.'] :
@@ -69,9 +70,10 @@ export function giveGift(life: Life, id: string, item: string) {
   const intro = `${person.city === life.character.city ? 'I gave' : 'I sent'} ${person.name} ${gift.name}.`;
   const story = pickStory(life, `gift:${id}:${item}`, response.map((text) => `${intro} ${text}`));
   person.bond.affection = clamp(person.bond.affection + warmth);
-  person.bond.trust = clamp(person.bond.trust + (score >= 75 ? 2 : 0));
-  trackConnection(life, id);
-  if (score >= 53) meaningfulTime(life, person, 'support', score >= 75 ? 4 : 2);
+  person.bond.trust = clamp(person.bond.trust + (score >= 75 ? Math.round(2 * returns) : 0));
+  trackConnection(life, id, 'gift');
+  successfulContact(life, person);
+  if (score >= 75 && returns >= .6) relationshipMemory(life, id, 'experience', 5, false, { text: story, activity: 'gift', source: 'experienced' });
   remember(life, person, story);
   if (activeFor(life, id)) romanceHistory(life, id, story);
   const notice = recordNotice(life, isFamily(life, id) ? 'family' : 'community', 'Gift Given', story,

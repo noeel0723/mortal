@@ -14,7 +14,7 @@ import { clubActivities, libraryActivities, neighborActivities } from './localSo
 import type { ClubMembership, LocalSocialAction } from './localSocialTypes.ts';
 import { allContacts, communicationCapacity, ensureNpc, initialNpcProfile, isFamily, makeNpc, npcRandom, remember } from './npcs.ts';
 import { localExpense } from './pricing.ts';
-import { activeFor, communicationEnded, meaningfulTime, openConcern, relationshipMemory, trackConnection } from './relationships.ts';
+import { activeFor, communicationEnded, openConcern, recordSocialExperience, relationshipMemory, trackConnection } from './relationships.ts';
 import { findContact } from './school.ts';
 import { incidentalPractice } from './skills.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
@@ -153,18 +153,21 @@ const neighborhoodTexts = {
 function individual(life: Life, visitor: Visitor, occasion: SocialOccasion, scene: string) {
   if (communicationEnded(life, visitor.person.id)) return { text: `${visitor.person.name} wanted to keep their distance.`, weight: 0 };
   const unavailable = availability(life, visitor.person, occasion);
-  if (unavailable) return { text: `I reached out to ${visitor.person.name}. ${unavailable.reason} ${unavailable.alternative ?? ''}`.trim(), weight: 0 };
+  if (unavailable) {
+    if (life.social.profiles[visitor.person.id]) trackConnection(life, visitor.person.id, occasion.key);
+    return { text: `I reached out to ${visitor.person.name}. ${unavailable.reason} ${unavailable.alternative ?? ''}`.trim(), weight: 0 };
+  }
   const person = register(life, visitor);
   if (!person) return { text: 'I joined the activity without adding new contacts to my social circle.', weight: 0 };
   const outcome = contextualOutcome(life, person, occasion);
-  trackConnection(life, person.id);
+  trackConnection(life, person.id, occasion.key);
   const text = `${scene} ${outcome.note}`;
   person.bond.affection = clamp(person.bond.affection + Math.round(outcome.weight * 5));
   person.bond.trust = clamp(person.bond.trust + Math.round(outcome.weight * 3));
-  person.bond.familiarity = clamp(person.bond.familiarity + 3);
+  person.bond.familiarity = clamp(person.bond.familiarity + Math.round(4 * Math.max(0, outcome.weight)));
   if (outcome.weight < 0) person.bond.resentment = clamp(person.bond.resentment - Math.round(outcome.weight * 5));
   if (outcome.weight <= -.60) openConcern(life, person.id, 'argument', 34);
-  if (outcome.weight >= .6) meaningfulTime(life, person, 'time', 3);
+  recordSocialExperience(life, person, occasion.key, outcome.weight, text, 'time', 3);
   remember(life, person, text, outcome.weight <= -.60);
   friendshipExperience(life, person, outcome.weight);
   return { person, text, weight: outcome.weight, title: outcome.title };

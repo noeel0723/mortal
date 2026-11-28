@@ -17,13 +17,16 @@ export type LocalSocialState = {
   reading: { book: string; year: number; experience: string }[];
 };
 
-export const friendshipStages = ['acquaintance', 'casual', 'friend', 'close', 'best', 'former'] as const;
+export const friendshipStages = ['acquaintance', 'casual', 'friend', 'close', 'best', 'distant', 'estranged', 'former'] as const;
 export type FriendshipStage = typeof friendshipStages[number];
-export type Friendship = { stage: FriendshipStage; experiences: number; changed: number; last?: number };
+export type Friendship = { stage: FriendshipStage; experiences: number; changed: number; last?: number;
+  strain?: number; recovery?: number; lastRecovery?: number; offered?: number; reason?: 'drift' | 'conflict' | 'player' };
 
 export const socialEdgeTypes = ['acquaintance', 'friend', 'close', 'rival'] as const;
+export const socialEdgeStates = ['active', 'inactive', 'distant', 'former', 'archived', 'historical'] as const;
 export type SocialEdge = {
   people: [string, string]; type: typeof socialEdgeTypes[number];
   affection: number; trust: number; familiarity: number; compatibility: number; resentment: number;
   met: number; last: number; memories: { year: number; text: string }[];
+  state?: typeof socialEdgeStates[number]; changed?: number; significant?: true;
 };

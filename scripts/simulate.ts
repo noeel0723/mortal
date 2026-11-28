@@ -44,7 +44,8 @@ import type { CareerAction } from '../src/engine/careerTypes.ts';
 import type { Action, Life } from '../src/engine/types.ts';
 import { datingCandidates } from '../src/socialView.ts';
 import { localSocialIssue } from '../src/engine/localSocial.ts';
-import { socialGraphLimit } from '../src/engine/socialGraph.ts';
+import { countsTowardGraph, socialGraphLimit } from '../src/engine/socialGraph.ts';
+import { observeSocialLife, playerSocialStrategies, playSocialStrategy, summarizeLivingNpcs } from './socialBenchmark.ts';
 
 const count = Number(process.argv[2] ?? 1000);
 const communitySample = { gatherings: 0, clubSessions: 0, readingCircles: 0, peakEdges: 0, peakDegree: 0, peakMembersPerClub: 0 };
@@ -494,6 +495,8 @@ for (let seed = 1; seed <= count; seed++) {
   const strategy = developmentStrategies[(seed - 1 + rotation) % developmentStrategies.length]!;
   const financialStrategy = financeStrategies[(seed + Math.floor(seed / 11)) % financeStrategies.length]!;
   const relationshipStrategy = relationshipStrategies[(seed - 1) % relationshipStrategies.length]!;
+  const playerSocialStrategy = playerSocialStrategies[Math.floor((seed - 1) / relationshipStrategies.length) % playerSocialStrategies.length]!;
+  const observeSocial = observeSocialLife(playerSocialStrategy);
   const relationshipStats = relationshipOutcomes.get(relationshipStrategy) ?? { lives: 0, withMarriage: 0, withNonExclusive: 0,
     concurrentNonExclusive: 0, duration: [], satisfaction: [], breakupCauses: {}, conflicts: 0, resolved: 0 };
   relationshipOutcomes.set(relationshipStrategy, relationshipStats);
@@ -552,7 +555,7 @@ for (let seed = 1; seed <= count; seed++) {
       const pending = life.pending;
       const choices = eventById.get(pending)?.choices;
       const preference = pending === 'social-affair' ? (relationshipStrategy === 'broken-agreement' && seed % 2 === 0 ? 'deny' : 'apologize') :
-        pending.startsWith('social-') ? (relationshipStrategy === 'neglectful' || relationshipStrategy === 'conflict-heavy' ? 'pass' : 'accept') : undefined;
+        pending.startsWith('social-') ? (playerSocialStrategy === 'isolated' || relationshipStrategy === 'neglectful' || relationshipStrategy === 'conflict-heavy' ? 'pass' : 'accept') : undefined;
       const choice = choices?.find(({ id }) => id === preference) ?? choices?.[seed % choices.length];
       assert.ok(choice);
       life = apply(life, { type: 'choose', event: pending, choice: choice.id });
@@ -567,8 +570,9 @@ for (let seed = 1; seed <= count; seed++) {
       }
     }
     if (!life.character.causeOfDeath) life = employmentChoice(educationChoice(life, seed), seed);
-    life = socialChoice(life, seed, relationshipStrategy);
-    if (!life.character.causeOfDeath && seed % 3 === 0 && life.character.age >= 10 && life.character.age % 5 === 0) {
+    if (playerSocialStrategy !== 'isolated') life = socialChoice(life, seed, relationshipStrategy);
+    life = playSocialStrategy(life, playerSocialStrategy);
+    if (!life.character.causeOfDeath && playerSocialStrategy !== 'isolated' && seed % 3 === 0 && life.character.age >= 10 && life.character.age % 5 === 0) {
       const venue = (['reading', 'film', 'chess', 'photography'] as const)[seed % 4]!;
       const join = { type: 'community', activity: 'join', club: venue } as const;
       if (!localSocialIssue(life, join)) life = apply(life, join);
@@ -584,7 +588,7 @@ for (let seed = 1; seed <= count; seed++) {
       life = apply(life, { type: 'library-visit', activity: 'circle' });
       communitySample.readingCircles++;
     }
-    const graph = life.social.graph ?? [];
+    const graph = (life.social.graph ?? []).filter(countsTowardGraph);
     communitySample.peakEdges = Math.max(communitySample.peakEdges, graph.length);
     if (graph.length) {
       const degrees = new Map<string, number>();
@@ -600,7 +604,7 @@ for (let seed = 1; seed <= count; seed++) {
     for (const { person } of partners) relationshipStats.satisfaction.push(relationshipSatisfaction(life, findContact(life, person)!));
     if (!life.character.causeOfDeath) life = skillChoice(life, seed, strategy);
     life = financialChoice(life, seed, financialStrategy);
-    if (!life.character.causeOfDeath && life.character.age >= 5 && life.character.age <= 25 && (seed + life.year) % 6 === 0) {
+    if (!life.character.causeOfDeath && playerSocialStrategy !== 'isolated' && life.character.age >= 5 && life.character.age <= 25 && (seed + life.year) % 6 === 0) {
       life = apply(life, { type: 'activity', activity: 'go-to-library' });
       if (life.pending) {
         const choice = eventById.get(life.pending)?.choices?.[0];
@@ -663,6 +667,7 @@ for (let seed = 1; seed <= count; seed++) {
       assert.ok(enrollment.yearsCompleted < enrollment.duration);
       assert.ok(enrollment.yearsFunded >= enrollment.yearsCompleted && enrollment.yearsFunded <= enrollment.yearsCompleted + 1);
     }
+    observeSocial(life);
   }
   if (seed % 47 === 0) {
     try {
@@ -699,6 +704,7 @@ for (let seed = 1; seed <= count; seed++) {
   const payload = JSON.stringify(life);
   serializeTimings.push(performance.now() - serializeStart);
   saveBytes.push(Buffer.byteLength(payload));
+  observeSocial(life, Buffer.byteLength(payload));
   netWorth.push(final.total);
   deposits.push(final.savings);
   liabilities.push(final.liabilities);
@@ -822,6 +828,7 @@ console.log(JSON.stringify({
   children,
   adoptions,
   divorces,
+  livingNpcs: summarizeLivingNpcs(),
   relationships: Object.fromEntries([...relationshipOutcomes].map(([strategy, { duration, satisfaction, ...stats }]) => [strategy, {
     ...stats, durationYears: percentiles(duration), annualSatisfaction: percentiles(satisfaction),
     marriageRate: Math.round(stats.withMarriage / stats.lives * 1000) / 10,

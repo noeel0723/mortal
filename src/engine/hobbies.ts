@@ -4,7 +4,7 @@ import type { SkillId } from '../data/skills.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
 import { friendshipExperience } from './friendships.ts';
 import { contactIssue } from './interactions.ts';
-import { activeFor, inPersonIssue, meaningfulTime, trackConnection } from './relationships.ts';
+import { activeFor, inPersonIssue, recordSocialExperience, trackConnection } from './relationships.ts';
 import { clamp } from './journal.ts';
 import { allContacts, isFamily, npcProfile, remember } from './npcs.ts';
 import { incidentalPractice, openingIssue, skillRandom } from './skills.ts';
@@ -71,12 +71,12 @@ export function spendTimeOnHobby(life: Life, person: Contact, id: SkillId) {
   const name = skills[id].name;
   const occasion = { key: `hobby:${id}`, location: 'local', demanding: true } as const;
   const unavailable = availability(life, person, occasion);
+  const outcome = contextualOutcome(life, person, occasion);
+  trackConnection(life, person.id, occasion.key);
   if (unavailable) {
     recordNotice(life, 'community', 'Maybe Another Time', `I invited ${person.name} to practice ${name}. ${unavailable.reason}`);
     return null;
   }
-  const outcome = contextualOutcome(life, person, occasion);
-  trackConnection(life, person.id);
   const random = skillRandom(life.seed, `share:${person.id}:${id}:${life.year}`);
   const story = `${random.pick([`I spent an afternoon practicing ${name} with ${person.name}.`,
     `${person.name} and I set ourselves a small ${name} challenge and compared how we did.`])} ${outcome.note}`;
@@ -84,10 +84,10 @@ export function spendTimeOnHobby(life: Life, person: Contact, id: SkillId) {
   const before = bond.affection;
   bond.affection = clamp(before + Math.round(4 * outcome.weight));
   bond.compatibility = clamp(bond.compatibility + Math.round(2 * outcome.weight));
-  bond.familiarity = clamp(bond.familiarity + 2);
+  bond.familiarity = clamp(bond.familiarity + Math.round(3 * Math.max(0, outcome.weight)));
   if (outcome.weight >= .35) incidentalPractice(life, id, 1, 45);
   remember(life, person, story, outcome.weight <= -.60);
-  if (outcome.weight > 0) meaningfulTime(life, person, 'time', 5);
+  recordSocialExperience(life, person, occasion.key, outcome.weight, story);
   friendshipExperience(life, person, outcome.weight);
   recordNotice(life, 'community', 'A Shared Interest', story, { happiness: Math.round(3 * outcome.weight),
     stress: Math.round(-2 * outcome.weight) }).meter =

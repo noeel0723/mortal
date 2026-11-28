@@ -15,7 +15,7 @@ import { enqueueNotice, eventTitle, recordNotice, resultMeter } from './eventNot
 import { applyFamilyDriving, offerFirstDrivingLessons } from './familyDriving.ts';
 import { ageFamilyOpportunities, applyFamily, deliverPregnancies } from './familyLife.ts';
 import { respondToSurname } from './familyNames.ts';
-import { friendshipExperience, friendshipResponse } from './friendships.ts';
+import { advanceFriendships, friendshipExperience, friendshipResponse } from './friendships.ts';
 import { giveGift } from './gifts.ts';
 import { advanceIllnesses, startIllness, visitHealthcare } from './health.ts';
 import { playerPatient } from './healthTypes.ts';
@@ -37,7 +37,7 @@ import { relocate } from './relocation.ts';
 import { conversationStory } from './relationshipStories.ts';
 import { spendTimeWithAll } from './relationshipTime.ts';
 import { answerSocialEvent, applyIntimacy, isSocialEvent, offerSocialEvent } from './socialEvents.ts';
-import { activeFor, advanceEarlyConnections, advanceRelationships, applyRelationshipCare, inPersonIssue, meaningfulTime, openConcern, takingSpace, trackConnection } from './relationships.ts';
+import { activeFor, advanceEarlyConnections, advanceRelationships, applyRelationshipCare, inPersonIssue, openConcern, recordSocialExperience, takingSpace, trackConnection } from './relationships.ts';
 import { advanceContactOccupation, currentClass, findContact, isPeer, isSchoolStage } from './school.ts';
 import { ageSkills, cloneSkills, incidentalPractice, setHobby, trainSkill } from './skills.ts';
 import { developAcademicSkills } from './skillIntegration.ts';
@@ -95,8 +95,10 @@ function ageUp(life: Life) {
     age < 18 ? random.integer(0, 1) : age < 45 ? random.integer(-1, 1) :
     age < 66 ? random.integer(-2, 0) : random.integer(-4, -1)
   ));
+  const aged = new Set<string>();
   for (const person of life.family) {
-    if (!person.alive) continue;
+    if (!person.alive || aged.has(person.id)) continue;
+    aged.add(person.id);
     person.age += 1;
     if (person.age > 55) person.health = clamp(person.health - random.integer(0, 3));
     if (person.age > 70 && (person.health === 0 || person.age >= maxAge || random.next() < (person.age - 70) / 500)) {
@@ -104,7 +106,8 @@ function ageUp(life: Life) {
     }
   }
   for (const person of life.schoolContacts) {
-    if (!person.alive) continue;
+    if (!person.alive || aged.has(person.id)) continue;
+    aged.add(person.id);
     person.age += 1;
     if (person.age > 60) person.health = clamp(person.health - 2);
     if (person.age >= maxAge || person.health === 0) {
@@ -113,7 +116,8 @@ function ageUp(life: Life) {
     if (person.alive && !life.social.profiles[person.id]?.job && life.social.profiles[person.id]?.status !== 'retired') advanceContactOccupation(person);
   }
   for (const person of life.communityFriends) {
-    if (!person.alive) continue;
+    if (!person.alive || aged.has(person.id)) continue;
+    aged.add(person.id);
     person.age += 1;
     if (person.age === 18) person.occupation = 'Library member';
     if (person.age > 60) person.health = clamp(person.health - 2);
@@ -121,8 +125,8 @@ function ageUp(life: Life) {
       recordContactDeath(life, person, person.health === 0 ? 'Declining health' : 'Natural causes', 'community', { happiness: -5 });
     }
   }
-  ageWorkplace(life, maxAge);
-  ageNewPeople(life, maxAge);
+  ageWorkplace(life, maxAge, aged);
+  ageNewPeople(life, maxAge, aged);
   annualFinance(life, elapsedAge);
   closeCareerYear(life);
   const elapsedWorld = life.world;
@@ -168,6 +172,7 @@ function ageUp(life: Life) {
     recordNotice(life, photo.category, eventTitle(photo.id), photo.text, photo.effects);
   }
   const eligible = events.filter((event) => event.id !== discoveryEvent && event.id !== protectionEvent && event.id !== 'social-friendship' &&
+    event.id !== 'social-friend-aid' && event.id !== 'social-celebrate-promotion' &&
     age >= event.ages[0] && age <= event.ages[1] &&
     !life.seen.includes(event.id) && !(life.academic.leftSchool && age < 18 && event.category === 'school') &&
     (event.eligible?.(life) ?? true));
@@ -185,6 +190,7 @@ function ageUp(life: Life) {
     if (triggered.careerEffects) applyCareerEffect(life, triggered.careerEffects);
   }
   advanceRelationships(life);
+  advanceFriendships(life);
   advanceEarlyConnections(life);
   offerSocialEvent(life);
   recordValuation(life);
@@ -449,17 +455,17 @@ export function advance(previous: Life, action: Action): { life: Life; error?: n
       const unavailable = availability(life, person, occasion);
       const outcome = contextualOutcome(life, person, occasion);
       const reception = unavailable ? 0 : outcome.weight;
-      trackConnection(life, person.id);
+      trackConnection(life, person.id, occasion.key);
       person.bond.affection = clamp(person.bond.affection + Math.round((shared ? 4 : 3) * reception));
       person.bond.trust = clamp(person.bond.trust + Math.round(2 * reception));
-      if (!unavailable) person.bond.familiarity = clamp(person.bond.familiarity + Math.max(1, Math.round(4 * reception)));
+      if (!unavailable && reception > 0) person.bond.familiarity = clamp(person.bond.familiarity + Math.round(4 * reception));
       if (reception <= -.60) openConcern(life, person.id, 'argument', 31);
-      if (reception > 0) meaningfulTime(life, person, 'time', 4);
       const intro = conversationStory(life, person);
       const remote = inPersonIssue(life, person) ? ' We caught up by phone.' : '';
       const story = unavailable ? `I checked in with ${person.name}. ${unavailable.reason}` :
         `${intro}${remote} ${outcome.note}${shared && reception > 0 ? ` We also traded ideas about ${skills[shared].name}.` : ''}`;
       remember(life, person, story, reception <= -.60);
+      if (!unavailable) recordSocialExperience(life, person, occasion.key, reception, story);
       friendshipExperience(life, person, reception);
       const notice = recordNotice(life, isWorkContact(person) ? 'career' : 'friend' in person ? 'community' : 'family',
         'A Conversation', story, { happiness: Math.round(3 * reception) });

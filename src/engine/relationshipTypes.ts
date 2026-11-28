@@ -6,13 +6,14 @@ export const concerns = ['neglect', 'money', 'workload', 'jealousy', 'promise', 
 export type Concern = typeof concerns[number];
 export const conflictStates = ['open', 'repairing', 'resolved'] as const;
 export const memoryKinds = ['meeting', 'date', 'commitment', 'engagement', 'marriage', 'support', 'conflict', 'promise', 'boundary',
-  'reconciliation', 'breakup'] as const;
+  'reconciliation', 'breakup', 'birth', 'adoption', 'bereavement', 'experience', 'achievement'] as const;
 export type MemoryKind = typeof memoryKinds[number];
-export const milestoneKinds = ['meeting', 'date', 'commitment', 'engagement', 'marriage', 'reconciliation', 'breakup'] as const;
+export const milestoneKinds = ['meeting', 'date', 'commitment', 'engagement', 'marriage', 'reconciliation', 'breakup', 'birth', 'adoption', 'bereavement'] as const;
 export const breachKinds = ['date', 'commitment', 'intimacy'] as const;
 export type BreachKind = typeof breachKinds[number];
 
-export type RelationshipMemory = { kind: MemoryKind; year: number; significance: 'meaningful' | 'major'; impact: number };
+export type RelationshipMemory = { kind: MemoryKind; year: number; significance: 'meaningful' | 'major'; impact: number;
+  id?: string; text?: string; activity?: string; source?: 'experienced' | 'reported'; witness?: string };
 export type RelationshipConflict = {
   id: string; participants: ['self', string]; kind: Concern; severity: number; peak: number; year: number; updated: number;
   state: typeof conflictStates[number]; repairYear?: number;
@@ -28,6 +29,8 @@ export type RelationshipState = {
   archived?: true;
   grief?: { since: number; intensity: number; lastMemorial?: number };
   confidence?: { shared: number; recipient?: string };
+  contact?: { attempt?: number; success?: number; year: number; count: number; activities: Record<string, number> };
+  repair?: { year: number; attempts: number; activities: string[] };
 };
 
 export const careActions = ['exclusive', 'non-exclusive', 'discuss', 'promise-time', 'promise-support', 'reconcile', 'space',

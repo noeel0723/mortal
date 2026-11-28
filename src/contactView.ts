@@ -14,6 +14,7 @@ import { romanceFor } from './engine/love.ts';
 import { activeFor, casualConnection, communicationEnded, earlyConnection, relationshipCondition, relationshipSatisfaction, relationshipState, togetherInPerson } from './engine/relationships.ts';
 import { connectionControls, contactContexts, friendshipContexts, parentTendency, perceivedConnection } from './engine/connectionActions.ts';
 import { familyRelation } from './engine/kinship.ts';
+import { findContact } from './engine/school.ts';
 import { childParents, personalityLabels, relationshipOverview, socialRole } from './socialView.ts';
 import type { Emoji } from './theme/tokens.ts';
 
@@ -55,6 +56,8 @@ export function contactProfileRows(life: Life, person: Contact) {
       { label: 'Relationship quality', value: `${relationshipSatisfaction(life, person)}%` }] : []),
     { label: 'Connection', value: contexts.join(' · ') },
     ...(impression ? [{ label: 'Your impression', value: impression }] : []),
+    ...(state?.contact?.attempt !== undefined ? [{ label: 'Last contact attempt', value: state.contact.attempt }] : []),
+    ...(state?.contact?.success !== undefined ? [{ label: 'Last successful interaction', value: state.contact.success }] : []),
     ...(state?.lastMeaningful !== undefined ? [{ label: 'Last meaningful interaction', value: state.lastMeaningful }] : []),
     ...(relative === 'parent' || relative === 'step-parent' ? [{ label: 'Parenting tendency', value: parentTendency(life, person) }] : []),
     ...(state?.grief ? [{ label: 'Remembering them', value: state.grief.intensity >= 50 ? 'Their loss still feels very recent.' :
@@ -94,9 +97,16 @@ export function contactConnectionGroups(life: Life, person: Contact, existing: s
 export function contactHistory(life: Life, person: Contact) {
   const profile = npcProfile(life, person);
   const romance = romanceFor(life, person.id);
-  return [...profile.memories, ...(romance?.history ?? [])]
+  const state = relationshipState(life, person.id);
+  const labels = { meeting: 'First meeting', date: 'First date', commitment: 'Commitment', engagement: 'Engagement', marriage: 'Marriage',
+    reconciliation: 'Reconciliation', breakup: 'Relationship ended', adoption: 'Adoption', birth: 'Birth', bereavement: 'Bereavement',
+    support: 'Support', conflict: 'Conflict', promise: 'Promise', boundary: 'Relationship boundary', experience: 'Shared experience', achievement: 'Achievement' };
+  const detailed = [...Object.values(state?.milestones ?? {}), ...(state?.memories ?? []).filter(({ significance, text }) => significance === 'major' || !!text)]
+    .map(({ kind, year, text, source, witness }) => ({ year, text: `${text ?? labels[kind]}${
+      source === 'reported' && witness ? ` (Told to me by ${findContact(life, witness)?.name ?? 'a contact'}.)` : ''}` }));
+  return [...profile.memories, ...(romance?.history ?? []), ...detailed]
     .filter((item, index, all) => all.findIndex((other) => other.year === item.year && other.text === item.text) === index)
-    .sort((a, b) => a.year - b.year).slice(-8).reverse();
+    .sort((a, b) => b.year - a.year);
 }
 
 export function contactBondRows(person: Contact) {

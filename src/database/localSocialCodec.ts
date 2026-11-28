@@ -1,8 +1,8 @@
 import { books, clubs } from '../data/localSocial.ts';
 import { cities } from '../data/veyra.ts';
 import { membershipKey, neighborhoodLimit, neighborhoodSize, readingHistoryLimit } from '../engine/localSocial.ts';
-import { friendshipStages, socialEdgeTypes } from '../engine/localSocialTypes.ts';
-import { socialGraphLimit } from '../engine/socialGraph.ts';
+import { friendshipStages, socialEdgeStates, socialEdgeTypes } from '../engine/localSocialTypes.ts';
+import { countsTowardGraph, socialArchiveLimit, socialGraphLimit } from '../engine/socialGraph.ts';
 import type { Life } from '../engine/types.ts';
 
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -34,18 +34,23 @@ export function validateLocalSocial(life: Life, ids: ReadonlySet<string>) {
       date(entry.year) && typeof entry.experience === 'string')) return false;
   }
   if (graph === undefined) return true;
-  if (!Array.isArray(graph) || graph.length > socialGraphLimit) return false;
+  if (!Array.isArray(graph) || graph.length > socialGraphLimit + socialArchiveLimit) return false;
   const visited = new Set<string>();
   const degrees = new Map<string, number>();
+  let active = 0;
   for (const edge of graph) {
     if (!record(edge) || !Array.isArray(edge.people) || edge.people.length !== 2 ||
       !edge.people.every((id) => typeof id === 'string' && ids.has(id)) || edge.people[0] >= edge.people[1] ||
       !socialEdgeTypes.includes(edge.type) || !date(edge.met) || !date(edge.last) || edge.last < edge.met ||
       ![edge.affection, edge.trust, edge.familiarity, edge.compatibility, edge.resentment].every((value) => integer(value, 0, 100)) ||
-      !history(edge.memories, 5)) return false;
+      !history(edge.memories, 5) || (edge.state !== undefined && !socialEdgeStates.includes(edge.state)) ||
+      (edge.changed !== undefined && (!date(edge.changed) || edge.changed < edge.met)) ||
+      (edge.significant !== undefined && edge.significant !== true)) return false;
     const key = edge.people.join('|');
     if (visited.has(key)) return false;
     visited.add(key);
+    if (!countsTowardGraph(edge)) continue;
+    if (++active > socialGraphLimit) return false;
     for (const id of edge.people) {
       const degree = (degrees.get(id) ?? 0) + 1;
       if (degree > 4) return false;
@@ -59,6 +64,9 @@ export function validateFriendship(value: unknown, life: Life, flag: boolean, fo
   if (value === undefined) return true;
   if (!record(value) || !friendshipStages.some((stage) => stage === value.stage) ||
     !integer(value.experiences, 0, 32) || !integer(value.changed, life.character.birthYear, life.year) ||
-    (value.last !== undefined && !integer(value.last, life.character.birthYear, life.year))) return false;
+    (value.last !== undefined && !integer(value.last, life.character.birthYear, life.year)) ||
+    (value.strain !== undefined && !integer(value.strain, 0, 8)) || (value.recovery !== undefined && !integer(value.recovery, 0, 4)) ||
+    (value.reason !== undefined && !['drift', 'conflict', 'player'].includes(String(value.reason))) ||
+    [value.lastRecovery, value.offered].some((entry) => entry !== undefined && !integer(entry, life.character.birthYear, life.year))) return false;
   return (value.stage !== 'acquaintance') === flag && (value.stage === 'former') === former;
 }

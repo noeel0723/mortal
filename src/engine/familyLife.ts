@@ -6,7 +6,7 @@ import { childStaysWithPlayer, familyPlanningWillingness } from './household.ts'
 import { setSurname } from './familyNames.ts';
 import { clamp } from './journal.ts';
 import { romanceFor } from './love.ts';
-import { communicationEnded, inPersonIssue, meaningfulTime, openConcern, recentConnections, takingSpace, trackConnection } from './relationships.ts';
+import { communicationEnded, inPersonIssue, openConcern, recordSocialExperience, relationshipMemory, takingSpace, trackConnection } from './relationships.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
 import { pregnancyFactor } from './reproductiveHealth.ts';
 import { ensureNpc, makeNpc, newPeopleLimit, npcRandom, remember } from './npcs.ts';
@@ -89,6 +89,7 @@ export function registerChild(life: Life, child: SocialPerson, partner: Contact 
   };
   const subject = partner ? `${partner.name} and I` : 'I';
   const story = adopted ? `${subject} adopted ${child.name}.` : `${subject} welcomed ${child.name} into our family.`;
+  relationshipMemory(life, child.id, adopted ? 'adoption' : 'birth', 18, true, { text: story, source: 'experienced' });
   if (partner?.alive) {
     ensureNpc(life, partner).commitments += 2000;
     remember(life, partner, story);
@@ -197,13 +198,13 @@ export function applyFamily(life: Life, action: FamilyAction) {
   const before = person.bond.trust;
   const activity = { key: `parenting:${action.action}`, location: action.action === 'care' || action.action === 'read' ? 'local' : 'remote' } as const;
   const unavailable = action.action !== 'care' && availability(life, person, activity);
+  const outcome = contextualOutcome(life, person, activity);
+  trackConnection(life, person.id, activity.key);
   if (unavailable) {
     recordNotice(life, 'family', 'Maybe Another Time', `${name} wasn’t ready to do this right now. ${unavailable.reason}`);
     return null;
   }
-  const outcome = contextualOutcome(life, person, activity);
-  const repeats = recentConnections(life, person.id);
-  const impact = outcome.weight > 0 ? outcome.weight * Math.max(.22, 1 - repeats * .13) : outcome.weight;
+  const impact = outcome.weight;
   const stories = {
     care: [`I made sure ${name} had what they needed and spent some quiet time with them.`, `I took care of ${name} and checked how they were feeling.`],
     read: [`I reread ${name}’s favorite story with them.`, `${name} and I took turns choosing what to read together.`],
@@ -216,14 +217,13 @@ export function applyFamily(life: Life, action: FamilyAction) {
   const hobby = action.action === 'hobby' || action.action === 'lesson' ? supportChildHobby(life, person, action.action === 'lesson') : undefined;
   const base = pickStory(life, `parenting:${person.id}:${action.action}`, stories[action.action]);
   const story = `${base}${hobby ? ` They chose to work on ${hobby.name}.` : ''} ${outcome.note}`;
-  trackConnection(life, person.id);
   person.bond.trust = clamp(before + Math.round(item.trust * impact));
   person.bond.affection = clamp(person.bond.affection + Math.round(3 * impact));
   person.health = clamp(person.health + Math.round(item.health * Math.max(0, impact)));
   if (action.action === 'read' || action.action === 'school') child.learning = clamp(child.learning + Math.round((action.action === 'school' ? 5 : 3) * impact));
   else if (action.action === 'hobby' || action.action === 'lesson' || action.action === 'future') child.confidence = clamp(child.confidence + Math.round(4 * impact));
   else child.wellbeing = clamp(child.wellbeing + Math.round(3 * impact));
-  if (impact > 0) meaningfulTime(life, person, 'support', 3);
+  recordSocialExperience(life, person, activity.key, impact, story, 'support', 3);
   if (impact < -.4) openConcern(life, person.id, 'parenting', 34);
   remember(life, person, story);
   const notice = recordNotice(life, 'family', item.label, story, { happiness: Math.round(3 * impact), bank: -item.cost }, action.action === 'lesson' ? 'training' : 'relationships');

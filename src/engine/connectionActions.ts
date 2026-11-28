@@ -3,8 +3,8 @@ import { friendshipExperience } from './friendships.ts';
 import { familyRelation } from './kinship.ts';
 import { clamp, postTransaction } from './journal.ts';
 import { ensureNpc, isFamily, npcProfile, npcRandom, remember } from './npcs.ts';
-import { activeFor, communicationEnded, inPersonIssue, meaningfulTime, openConcern, recordConnectionPerspective, relationshipCondition,
-  relationshipState, stateFor, takingSpace, trackConnection } from './relationships.ts';
+import { activeFor, communicationEnded, inPersonIssue, openConcern, recordConnectionPerspective, recordSocialExperience, relationshipCondition,
+  relationshipMemory, relationshipState, stateFor, takingSpace, trackConnection } from './relationships.ts';
 import { findContact } from './school.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
 import type { Emoji } from '../theme/tokens.ts';
@@ -199,7 +199,7 @@ export function applyConnection(life: Life, action: ConnectionAction) {
   const profile = ensureNpc(life, person);
   if (kind === 'end-friendship' && 'friend' in person) {
     profile.formerFriend = true;
-    profile.friendship = { stage: 'former', experiences: profile.friendship?.experiences ?? 0, changed: life.year };
+    profile.friendship = { ...profile.friendship, stage: 'former', experiences: profile.friendship?.experiences ?? 0, changed: life.year, reason: 'player' };
     remember(life, person, 'I chose to step away from the friendship.');
     recordNotice(life, 'community', 'A Friendship Ended', `I told ${name} I wanted to step away from our friendship.`);
     return null;
@@ -208,6 +208,7 @@ export function applyConnection(life: Life, action: ConnectionAction) {
   const occasion = { key: `connection:${kind}`, location: item.place ?? 'remote', demanding: !!item.place } as const;
   const unavailable = availability(life, person, occasion);
   const result = contextualOutcome(life, person, occasion);
+  trackConnection(life, id, occasion.key);
   if (unavailable) {
     recordNotice(life, 'community', 'Maybe Another Time', `${name} said this wasn’t a good time. ${unavailable.reason}`);
     return null;
@@ -223,10 +224,6 @@ export function applyConnection(life: Life, action: ConnectionAction) {
   if (kind === 'secret' && !state.confidence) state.confidence = { shared: life.year };
   if (kind === 'reconnect') {
     delete state.archived;
-    if (profile.formerFriend) {
-      profile.formerFriend = false;
-      if (profile.friendship) profile.friendship = { ...profile.friendship, stage: 'casual', changed: life.year };
-    }
   }
   const family = familyRelation(life, id);
   let followup: string = result.note;
@@ -254,14 +251,13 @@ export function applyConnection(life: Life, action: ConnectionAction) {
     }
   }
   const story = `I spoke with ${name} about ${item.topic}. ${followup}`;
-  trackConnection(life, id);
   person.bond.trust = clamp(person.bond.trust + Math.round(result.weight * 3));
   if (result.weight < -.4) openConcern(life, id, 'argument', 34);
-  if (result.weight > 0) meaningfulTime(life, person, 'support', 4);
-  else recordConnectionPerspective(life, person, Math.round(result.weight * 4));
+  recordSocialExperience(life, person, occasion.key, result.weight, story, item.money || kind === 'emotional' ? 'support' : 'time');
+  if (result.weight < 0) recordConnectionPerspective(life, person, Math.round(result.weight * 4));
   if (kind === 'emotional' && result.weight > .35) easeGrief(life, 4);
   remember(life, person, story, result.weight < -.4);
-  if (!family && kind !== 'reconnect') friendshipExperience(life, person, result.weight);
+  if (!family) friendshipExperience(life, person, result.weight);
   recordNotice(life, isFamily(life, id) ? 'family' : 'community', item.label, story);
   return null;
 }
@@ -291,6 +287,7 @@ export function advanceConnections(life: Life) {
         openConcern(life, id, 'argument', 43);
         recordConnectionPerspective(life, person, -6);
         const text = `${other.name} told me that ${person.name} had shared something I’d asked them to keep private.`;
+        relationshipMemory(life, id, 'conflict', -15, true, { text, source: 'reported', witness: other.id });
         remember(life, person, text, true);
         recordNotice(life, 'community', 'A Confidence Shared', text);
       }

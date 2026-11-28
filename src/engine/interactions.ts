@@ -3,7 +3,7 @@ import { applyCareerEffect } from './career.ts';
 import { eventTitle, recordNotice, resultMeter } from './eventNotices.ts';
 import { clamp } from './journal.ts';
 import { interactionStory } from './relationshipStories.ts';
-import { communicationEnded, inPersonIssue, knownRelationship, meaningfulTime, openConcern, takingSpace, trackConnection } from './relationships.ts';
+import { communicationEnded, inPersonIssue, knownRelationship, openConcern, recordSocialExperience, successfulContact, takingSpace, trackConnection } from './relationships.ts';
 import { friendshipExperience } from './friendships.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
 import { ensureNpc, isParent, npcProfile, remember } from './npcs.ts';
@@ -102,13 +102,13 @@ export function performRelationshipActivity(life: Life, id: string, activity: Re
   const conflict = activity === 'insult' || activity === 'mess-with';
   const occasion = { key: activity, demanding: activity === 'family-time' || activity === 'hang-out' };
   const unavailable = conflict ? null : availability(life, person, occasion);
-  trackConnection(life, person.id);
+  const outcome = contextualOutcome(life, person, occasion);
+  trackConnection(life, person.id, activity);
   if (unavailable) {
     const story = `I reached out to ${person.name}. ${unavailable.reason} ${unavailable.alternative ?? ''}`.trim();
     recordNotice(life, 'community', 'Maybe Another Time', story);
     return null;
   }
-  const outcome = contextualOutcome(life, person, occasion);
   const reception = conflict ? 1 : outcome.weight;
   for (const stat of stats) {
     person.bond[stat] = clamp(person.bond[stat] + Math.round((rule.bond[stat] ?? 0) * reception));
@@ -123,7 +123,6 @@ export function performRelationshipActivity(life: Life, id: string, activity: Re
   const group = contactGroup(person);
   if (knownRelationship(life, person)) {
     if (conflict || reception <= -.60) openConcern(life, id, 'argument', Math.min(75, 25 + person.bond.resentment));
-    else if (reception > 0 && ['family-time', 'hang-out', 'work-break', 'study-together'].includes(activity)) meaningfulTime(life, person, 'time', 5);
   }
   if (activity === 'ask-allowance') profile.savings -= allowance[life.character.background];
   if (activity === 'discuss-work') applyCareerEffect(life, { performance: 4, stress: -2 });
@@ -131,6 +130,9 @@ export function performRelationshipActivity(life: Life, id: string, activity: Re
     applyCareerEffect(life, { security: activity === 'insult' ? -9 : -5, reputation: -3 });
   }
   const story = interactionStory(life, person, activity) + (conflict ? '' : ` ${outcome.note}`);
+  if (!conflict && ['family-time', 'hang-out', 'work-break', 'study-together', 'ask-advice'].includes(activity)) {
+    recordSocialExperience(life, person, activity, reception, story, activity === 'ask-advice' ? 'support' : 'time', 5);
+  } else successfulContact(life, person);
   remember(life, person, story, conflict || reception <= -.60);
   if (!conflict) friendshipExperience(life, person, reception);
   const effects = { ...rule.effects };

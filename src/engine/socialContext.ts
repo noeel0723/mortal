@@ -1,6 +1,6 @@
 import { sharedHobbies } from './hobbies.ts';
 import { npcProfile, npcRandom } from './npcs.ts';
-import { inPersonIssue, recentConnections, visibleConcerns } from './relationships.ts';
+import { communicationEnded, inPersonIssue, recentConnections, relationshipState, socialReturn, takingSpace, visibleConcerns } from './relationships.ts';
 import type { Contact, Life } from './types.ts';
 
 export type SocialOccasion = { key: string; location?: 'local' | 'remote'; cost?: number; group?: readonly string[]; demanding?: boolean };
@@ -9,6 +9,7 @@ export type SocialAvailability = { reason: string; alternative?: string };
 export function availability(life: Life, person: Contact, occasion: SocialOccasion): SocialAvailability | null {
   const profile = npcProfile(life, person);
   if (!person.alive) return { reason: 'They are no longer available.' };
+  if (communicationEnded(life, person.id) || takingSpace(life, person.id)) return { reason: 'They asked for some space.' };
   if (occasion.location === 'local' && inPersonIssue(life, person)) return {
     reason: 'They couldn’t meet in person right now.', alternative: 'We could catch up from a distance.',
   };
@@ -55,21 +56,23 @@ export const socialOutcomes = [
   { title: 'Enjoyable Experience', note: 'We lost track of time while talking and were glad we made the effort.', weight: .75 },
   { title: 'Memorable Experience', note: 'It turned into a moment we’d both talk about again.', weight: 1 },
 ] as const;
-export type SocialOutcome = typeof socialOutcomes[number];
+export type SocialOutcome = { title: string; note: string; weight: number };
 
 export function contextualOutcome(life: Life, person: Contact, occasion: SocialOccasion): SocialOutcome {
   const { affection, trust, respect, familiarity, compatibility, resentment } = person.bond;
   const profile = npcProfile(life, person);
   const { stress, health, charisma } = life.character.attributes;
   const concerns = visibleConcerns(life, person.id)[0]?.severity ?? 0;
-  const past = profile.memories.slice(-4).reduce((total, { text }) =>
-    total + (text.includes(socialOutcomes[5].note) ? 3 : text.includes(socialOutcomes[0].note) ? -4 : 0), 0);
+  const past = (relationshipState(life, person.id)?.memories ?? []).slice(-5).reduce((total, { kind, impact }) =>
+    total + (kind === 'experience' || kind === 'support' || kind === 'conflict' ? Math.max(-4, Math.min(3, impact * .25)) : 0), 0);
   const shared = Math.min(12, sharedHobbies(life, person).length * 5);
   const recent = recentConnections(life, person.id);
   const context = occasion.group?.length ? profile.traits.sociability * .06 : profile.traits.empathy * .06;
   const score = 15 + affection * .10 + trust * .13 + respect * .09 + familiarity * .08 + compatibility * .12 +
     profile.traits.empathy * .09 + charisma * .04 + (health + person.health) * .065 + shared + context + past -
-    resentment * .30 - stress * .17 - concerns * .27 - recent * 2 - (occasion.demanding ? (100 - person.health) * .10 : 0) +
+    resentment * .30 - stress * .17 - concerns * .27 - Math.min(8, recent) * 2 - (occasion.demanding ? (100 - person.health) * .10 : 0) +
     npcRandom(life, `social-quality:${person.id}:${occasion.key}`, life.year).integer(-18, 18);
-  return socialOutcomes[score < 18 ? 0 : score < 31 ? 1 : score < 45 ? 2 : score < 62 ? 3 : score < 80 ? 4 : 5]!;
+  const outcome = socialOutcomes[score < 18 ? 0 : score < 31 ? 1 : score < 45 ? 2 : score < 62 ? 3 : score < 80 ? 4 : 5]!;
+  const returns = socialReturn(life, person.id, occasion.key);
+  return outcome.weight > 0 && returns < 1 ? { ...outcome, weight: outcome.weight * returns } : outcome;
 }

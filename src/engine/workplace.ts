@@ -46,9 +46,10 @@ export function ensureWorkplace(life: Life, employerId: string) {
   });
 }
 
-export function ageWorkplace(life: Life, maxAge: number) {
+export function ageWorkplace(life: Life, maxAge: number, aged = new Set<string>()) {
   for (const person of life.career.contacts) {
-    if (!person.alive) continue;
+    if (!person.alive || aged.has(person.id)) continue;
+    aged.add(person.id);
     person.age += 1;
     if (person.age > 60) person.health = clamp(person.health - 2);
     if (person.age >= maxAge || !person.health) {

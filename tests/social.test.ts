@@ -22,7 +22,8 @@ import { postTransaction } from '../src/engine/journal.ts';
 import { activeRomance, activeRomances, changeRomance, endRomance, loveIssue, partnerDateOutcome, partnerDatePrice, romanceFor } from '../src/engine/love.ts';
 import { annualLoveSearches, consumeLoveSearch } from '../src/engine/loveSearch.ts';
 import { pendingMeeting } from '../src/engine/meetings.ts';
-import { advanceNpcLives, allContacts, ensureNpc, initialNpcProfile, makeNpc, npcRandom, syncNpcs } from '../src/engine/npcs.ts';
+import { allContacts, ensureNpc, initialNpcProfile, makeNpc, npcRandom, syncNpcs } from '../src/engine/npcs.ts';
+import { advanceFriendships, friendshipExperience } from '../src/engine/friendships.ts';
 import { assessEncounterHealth, barrierFee, pregnancyFactor, protectionEvent } from '../src/engine/reproductiveHealth.ts';
 import { qualifiedNpc, validNpcProgram } from '../src/engine/npcQualifications.ts';
 import { createSchoolClass, findContact } from '../src/engine/school.ts';
@@ -1238,18 +1239,23 @@ test('adult NPCs get suitable jobs, build finances and age once', () => {
   assert.deepEqual(decodeLife(JSON.stringify(life)), life);
 });
 
-test('friendship neglect can become estrangement and the same person can reconnect', () => {
+test('friendship neglect progresses through distance and can recover with contact across years', () => {
   const life = adult();
   const friend = knownFriend(life);
   assert.match(friendshipLabel(life, friend), /Friend/);
   friend.bond.affection = 24;
-  life.social.profiles[friend.id]!.lastInteraction = life.year - 6;
-  advanceNpcLives(life);
-  assert.equal(friendshipLabel(life, friend), 'Former Friend');
-  const reconnected = act(life, { type: 'befriend', person: friend.id });
-  assert.equal(reconnected.communityFriends.length, 1);
-  assert.equal(reconnected.social.profiles[friend.id]!.formerFriend, false);
-  assert.ok(reconnected.social.profiles[friend.id]!.memories.length);
+  for (let year = 0; year < 12 && friendshipLabel(life, friend) !== 'Distant Friend'; year++) {
+    life.year++;
+    advanceFriendships(life);
+  }
+  assert.equal(friendshipLabel(life, friend), 'Distant Friend');
+  friendshipExperience(life, friend, .9);
+  friendshipExperience(life, friend, .9);
+  assert.equal(friendshipLabel(life, friend), 'Distant Friend');
+  life.year++;
+  friendshipExperience(life, friend, .9);
+  assert.equal(friendshipLabel(life, friend), 'Casual Friend');
+  assert.equal(life.communityFriends.length, 1);
 });
 
 test('consent, age, kinship and rejected advances cannot be bypassed by reloading', () => {

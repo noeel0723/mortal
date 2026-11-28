@@ -2,16 +2,17 @@ import { socialEventCatalog } from '../data/socialEvents.ts';
 import { answerDatingDiscovery, discoveryEvent } from './datingDiscovery.ts';
 import { datingIntent } from './dating.ts';
 import { recordNotice } from './eventNotices.ts';
-import { acceptFriendship, friendshipExperience, friendshipWillingness } from './friendships.ts';
+import { acceptFriendship, friendshipExperience, friendshipStage, friendshipWillingness, rememberedSupport } from './friendships.ts';
+import { outstanding } from './finance.ts';
 import { answerIntimacy, isIntimacyEvent, prepareIntimacy } from './intimacy.ts';
-import { clamp, record } from './journal.ts';
+import { clamp, postTransaction, record } from './journal.ts';
 import { activeRomances, canPropose, changeRomance, endRomance, romanceFor, romanceHistory } from './love.ts';
 import { discardSearchMatch } from './loveSearch.ts';
 import { answerMeeting } from './meetings.ts';
 import { allContacts, ensureNpc, npcProfile, npcRandom, remember } from './npcs.ts';
 import { barrierFee, protectionEvent } from './reproductiveHealth.ts';
 import { agreementFor, agreementPhrase, attraction, boundaryEvidence, careIssue, communicationEnded, concernLabels, earlyConnection, inPersonIssue, knownRelationship, meaningfulTime, negotiateAgreement, noteAgreementTalk, relationshipMemory,
-  relationshipSatisfaction, relationshipState, setAgreement, takingSpace, visibleConcerns } from './relationships.ts';
+  recordSocialExperience, relationshipSatisfaction, relationshipState, setAgreement, successfulContact, takingSpace, trackConnection, visibleConcerns } from './relationships.ts';
 import { findContact } from './school.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
 import { canMakeFriend } from './workplace.ts';
@@ -106,9 +107,27 @@ export function offerSocialEvent(life: Life) {
     queueSocialEvent(life, 'social-expectations', agreementTalk.id);
     return;
   }
+  const contacts = allContacts(life);
+  if (life.character.age >= 18 && !life.career.current && outstanding(life) >= 8000) {
+    const helper = contacts.find((person) => {
+      const profile = npcProfile(life, person);
+      return person.alive && ['close', 'best'].includes(friendshipStage(life, person)) && knownRelationship(life, person) &&
+        !availability(life, person, { key: 'practical-help', location: 'remote' }) && profile.savings - profile.commitments >= 12000 &&
+        rememberedSupport(life, person.id) >= 8 && life.year - (profile.lastHelpOffer ?? life.year - 4) >= 4 &&
+        npcRandom(life, `friend-help:${person.id}`, life.year).next() < profile.traits.empathy / 220;
+    });
+    if (helper) {
+      ensureNpc(life, helper).lastHelpOffer = life.year;
+      queueSocialEvent(life, 'social-friend-aid', helper.id);
+      return;
+    }
+  }
   const random = npcRandom(life, 'social-event', life.year);
   if (random.next() >= .23) return;
   const possibilities: { person: string; event: SocialEventId }[] = [];
+  const promoted = contacts.find((person) => person.alive && npcProfile(life, person).promotionYear === life.year && knownRelationship(life, person) &&
+    person.city === life.character.city && !availability(life, person, { key: 'promotion-celebration', location: 'local', demanding: true }));
+  if (promoted) possibilities.push({ person: promoted.id, event: 'social-celebrate-promotion' });
   for (const romance of romances) {
     const partner = findContact(life, romance.person);
     if (partner?.alive) {
@@ -135,6 +154,16 @@ export function offerSocialEvent(life: Life) {
     !availability(life, person, { key: 'catch-up', location: 'remote' }) &&
     npcRandom(life, `catch-up:${person.id}`, life.year).next() < (relationshipState(life, person.id)?.perspective?.willingness ?? person.bond.trust) / 220);
   if (outreach) possibilities.push({ person: outreach.id, event: 'social-time' });
+  if (!outreach) {
+    const acquaintance = contacts.find((person) => {
+      const state = relationshipState(life, person.id);
+      return person.alive && person.role === 'Acquaintance' && 'friend' in person && !person.friend && !state?.archived &&
+        state?.lastMeaningful !== undefined && life.year - state.lastMeaningful >= 3 && person.bond.familiarity >= 30 &&
+        !availability(life, person, { key: 'old-acquaintance', location: 'remote' }) &&
+        npcRandom(life, `old-acquaintance:${person.id}`, life.year).next() < npcProfile(life, person).traits.sociability / 500;
+    });
+    if (acquaintance) possibilities.push({ person: acquaintance.id, event: 'social-time' });
+  }
   const proposer = allContacts(life).find((person) => person.alive && 'friend' in person && !person.friend && canMakeFriend(person) &&
     person.city === life.character.city && person.bond.familiarity >= 25 && friendshipWillingness(life, person) >= 51 &&
     !availability(life, person, { key: 'friendship-offer', location: 'local' }) &&
@@ -144,7 +173,7 @@ export function offerSocialEvent(life: Life) {
     visibleConcerns(life, person.id).some((entry) => entry.severity >= 33));
   if (concerned && life.character.age >= 18) possibilities.push({ person: concerned.id, event: 'social-concern' });
   const former = allContacts(life).find((person) => person.alive && person.age >= 18 && !communicationEnded(life, person.id) &&
-    !takingSpace(life, person.id) && npcProfile(life, person).formerFriend &&
+    !takingSpace(life, person.id) && ['former', 'distant', 'estranged'].includes(friendshipStage(life, person)) &&
     person.bond.affection >= 16 && life.year - npcProfile(life, person).lastInteraction >= 3);
   if (former && life.character.age >= 18) possibilities.push({ person: former.id, event: 'social-reconnect' });
   const selection = possibilities[random.integer(0, Math.max(0, possibilities.length - 1))];
@@ -295,24 +324,39 @@ export function answerSocialEvent(life: Life, id: string, choice: string) {
         `I heard what ${person.name} wanted. We left our existing expectations in place.`;
       romanceHistory(life, person.id, text);
     } else if (id === 'social-concern') {
-      if (accepted) meaningfulTime(life, person, 'time', 7);
+      if (accepted) meaningfulTime(life, person, 'time', 7, 'invited-concern');
       text = accepted ? `I listened to ${person.name} and heard why the issue still mattered to them.` :
         `${person.name} and I left the conversation for another time.`;
     } else {
       if (accepted) {
-        const profile = ensureNpc(life, person);
-        profile.formerFriend = false;
-        if (profile.friendship) profile.friendship = { ...profile.friendship, stage: 'casual', changed: life.year };
         const state = relationshipState(life, person.id);
         if (state) delete state.archived;
         person.bond.trust = clamp(person.bond.trust + 5);
-        relationshipMemory(life, person.id, 'reconciliation', 5, true);
+        successfulContact(life, person);
+        friendshipExperience(life, person, .8);
       }
       text = accepted ? `${person.name} and I caught up after a long time apart. We agreed to stay in touch.` :
         `I appreciated hearing from ${person.name}, but wasn’t ready to reconnect.`;
     }
     remember(life, person, text);
     recordNotice(life, 'community', title, text);
+    return;
+  }
+  if (id === 'social-friend-aid' || id === 'social-celebrate-promotion') {
+    const aid = id === 'social-friend-aid';
+    const profile = ensureNpc(life, person);
+    if (!accepted) {
+      record(life, 'decision', `I thanked ${person.name} for thinking of me and declined.`);
+      return;
+    }
+    if (aid) profile.savings -= postTransaction(life, `Household help from ${person.name}`, Math.min(1200, profile.savings), 'relationships');
+    const story = aid ? `${person.name} helped with my bills and reminded me how much my support had meant to them.` :
+      `I celebrated ${person.name}’s promotion to ${person.occupation} with them.`;
+    recordSocialExperience(life, person, id, .85, story, aid ? 'support' : 'time');
+    relationshipMemory(life, person.id, aid ? 'support' : 'achievement', 12, true, { text: story, activity: id, source: 'experienced' });
+    friendshipExperience(life, person, .85);
+    remember(life, person, story);
+    recordNotice(life, 'community', aid ? 'A Friend Helped' : 'A Promotion Celebration', story);
     return;
   }
   const profile = ensureNpc(life, person);
@@ -326,8 +370,7 @@ export function answerSocialEvent(life: Life, id: string, choice: string) {
   person.bond.trust = clamp(person.bond.trust + (accepted ? Math.round(5 * impact) : -2));
   person.bond.affection = clamp(person.bond.affection + (accepted ? Math.round(4 * impact) : -2));
   if (accepted && id === 'social-time') person.bond.resentment = clamp(person.bond.resentment - Math.round(7 * impact));
-  if (outcome && impact > 0) meaningfulTime(life, person, 'time', 5);
-  if (accepted && id === 'social-support') meaningfulTime(life, person, 'support', 5);
+  if (accepted && id === 'social-support' && cost > 0) meaningfulTime(life, person, 'support', 5, id);
   const stories: Record<string, string> = {
     'social-dinner': `I accepted ${person.name}’s invitation and we had dinner together.`,
     'social-time': `I set some time aside for ${person.name} and we talked about how we had been feeling.`,
@@ -341,7 +384,12 @@ export function answerSocialEvent(life: Life, id: string, choice: string) {
   else romanceHistory(life, person.id, text);
   remember(life, person, text);
   if (outcome) {
+    trackConnection(life, person.id, id);
+    recordSocialExperience(life, person, id, impact, text);
     friendshipExperience(life, person, impact);
     recordNotice(life, 'community', outcome.title, text, { bank: -cost, happiness: Math.round(3 * impact) }, 'relationships');
-  } else record(life, 'decision', text, { bank: -cost, happiness: accepted ? 3 : 0 }, 'relationships');
+  } else {
+    if (accepted) successfulContact(life, person);
+    record(life, 'decision', text, { bank: -cost, happiness: accepted ? 3 : 0 }, 'relationships');
+  }
 }

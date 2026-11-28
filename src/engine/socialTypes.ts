@@ -25,6 +25,9 @@ export type NpcProfile = {
   localHousehold?: 'alone' | 'family' | 'shared';
   introduced?: true;
   familyStudies?: { program: string; started: number; graduation: number };
+  progression?: { year: number; detailed?: number; updates: number; tier: 1 | 2 | 3 };
+  promotionYear?: number;
+  lastHelpOffer?: number;
 };
 export const activeRomanceStatuses = ['dating', 'committed', 'engaged', 'married'] as const;
 export const romanceStatuses = ['getting-to-know', 'interest', ...activeRomanceStatuses, 'contact-ended', 'broken-up', 'divorced', 'widowed'] as const;
@@ -32,7 +35,8 @@ export type Romance = { person: string; status: typeof romanceStatuses[number]; 
   wedding: number | null; ended: number | null; history: { year: number; text: string }[] };
 export const socialEvents = ['social-dinner', 'social-time', 'social-proposal', 'social-support', 'social-school', 'social-finances',
   'social-dating-match', 'social-casual-match', 'social-affair', 'social-make-love', 'social-hookup', 'social-threesome',
-  'social-expectations', 'social-space', 'social-concern', 'social-reconnect', 'social-meeting', 'social-dating-discovery', 'social-protection', 'social-friendship'] as const;
+  'social-expectations', 'social-space', 'social-concern', 'social-reconnect', 'social-meeting', 'social-dating-discovery', 'social-protection', 'social-friendship',
+  'social-friend-aid', 'social-celebrate-promotion'] as const;
 export type SocialEventId = typeof socialEvents[number];
 export const datingSources = ['spotlight', 'date', 'app', 'lgbtq', 'casual', 'matchmaking'] as const;
 export type DatingSource = typeof datingSources[number];

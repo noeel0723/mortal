@@ -1,6 +1,7 @@
 import { recordNotice } from './eventNotices.ts';
 import { datingIntent } from './dating.ts';
 import { outstanding } from './finance.ts';
+import { friendshipExperience } from './friendships.ts';
 import { sharedHobbies } from './hobbies.ts';
 import { skills } from '../data/skills.ts';
 import { clamp } from './journal.ts';
@@ -38,14 +39,22 @@ export function stateFor(life: Life, id: string): RelationshipState {
   return life.social.relationships[id] ??= { agreement: 'legacy', conflicts: [], memories: [], milestones: {} };
 }
 
-export function relationshipMemory(life: Life, id: string, kind: MemoryKind, impact: number, significant = false) {
+export function relationshipMemory(life: Life, id: string, kind: MemoryKind, impact: number, significant = false,
+  context: Pick<RelationshipState['memories'][number], 'text' | 'activity' | 'source' | 'witness'> = {}) {
   const state = stateFor(life, id);
-  const memory = { kind, year: life.year, significance: significant ? 'major' as const : 'meaningful' as const, impact };
-  if (!state.memories.some((entry) => entry.kind === kind && entry.year === life.year)) {
-    state.memories = [...state.memories.slice(-15), memory];
+  const memory = { kind, year: life.year, significance: significant ? 'major' as const : 'meaningful' as const, impact,
+    id: `${id}:${life.year}:${kind}`, ...context, ...(context.text ? { text: context.text.slice(0, 360) } : {}) };
+  const match = state.memories.find((entry) => entry.kind === kind && entry.year === life.year);
+  if (!match || (!match.text && context.text)) {
+    const candidates = [...state.memories.filter((entry) => entry !== match), memory];
+    const major = candidates.filter(({ significance }) => significance === 'major');
+    const ordinary = candidates.filter(({ significance }) => significance !== 'major');
+    state.memories = [...major.slice(-12), ...ordinary.slice(-8)].sort((a, b) => a.year - b.year);
   }
   const milestone = milestoneKinds.find((entry) => entry === kind);
-  if (milestone) state.milestones[milestone] ??= memory;
+  if (milestone && (!state.milestones[milestone] || (state.milestones[milestone]?.year === life.year && !state.milestones[milestone]?.text && context.text))) {
+    state.milestones[milestone] = memory;
+  }
 }
 
 export function setAgreement(life: Life, id: string, agreement: Agreement) {
@@ -137,7 +146,8 @@ export function relationshipSatisfaction(life: Life, person: Contact) {
   const family = isFamily(life, person.id) && !activeFor(life, person.id);
   const affinity = family ? affection * .32 + trust * .27 + respect * .18 + compatibility * .05 + familiarity * .18 :
     affection * .25 + trust * .32 + respect * .17 + compatibility * .16 + familiarity * .10;
-  const recency = life.year - (state?.lastMeaningful ?? npcProfile(life, person).lastInteraction);
+  const latest = lastSuccessfulContact(life, person);
+  const recency = Math.round((life.year - latest) * .35 + (life.year - (state?.lastMeaningful ?? latest)) * .65);
   const sharedHistory = Math.min(6, (state?.memories.filter(({ impact }) => impact > 0).length ?? 0));
   const perspective = state?.perspective;
   const attachment = perspective ? (perspective.npc - 50) * .09 : 0;
@@ -189,20 +199,29 @@ export function inPersonIssue(life: Life, person: Contact) {
 
 export const takingSpace = (life: Life, id: string) => (relationshipState(life, id)?.apartUntil ?? 0) > life.year;
 
-export function meaningfulTime(life: Life, person: Contact, act: 'time' | 'support', repair = 0) {
-  if (!knownRelationship(life, person)) return;
+export function meaningfulTime(life: Life, person: Contact, act: 'time' | 'support', repair = 0, activity: string = act) {
+  successfulContact(life, person);
   const state = stateFor(life, person.id);
   state.lastMeaningful = life.year;
+  if (!knownRelationship(life, person) && !(activity === 'discuss' && npcProfile(life, person).formerFriend)) return;
   // Persistence records choices and observed reactions without rewriting the six established bond values.
   if (repair > 0 && state.perspective?.updated !== life.year) recordConnectionPerspective(life, person, Math.min(7, repair), true);
-  if (act === 'support') relationshipMemory(life, person.id, 'support', 4);
+  if (act === 'support') relationshipMemory(life, person.id, 'support', 4, false, { activity, source: 'experienced' });
   if (state.promise?.status === 'pending' && state.promise.kind === act) {
     state.promise.status = 'kept';
     relationshipMemory(life, person.id, 'promise', 6);
   }
+  repairRelationship(life, person, repair, activity);
+}
+
+export function repairRelationship(life: Life, person: Contact, repair: number, activity: string) {
   const conflict = visibleConcerns(life, person.id)[0];
   if (!conflict || repair <= 0) return;
+  const state = stateFor(life, person.id);
   const serious = conflict.breach || conflict.peak >= 48 || conflict.year < life.year;
+  const efforts = state.repair?.year === life.year ? state.repair : { year: life.year, attempts: 0, activities: [] };
+  if (efforts.attempts >= 4 || efforts.activities.includes(activity) && serious) return;
+  state.repair = { ...efforts, attempts: efforts.attempts + 1, activities: [...new Set([...efforts.activities, activity])] };
   const threshold = serious && (conflict.repairYear === undefined || conflict.repairYear === life.year) ? 24 : 0;
   conflict.repairYear ??= life.year;
   conflict.severity = Math.min(conflict.severity, Math.max(threshold, conflict.severity - repair));
@@ -212,23 +231,61 @@ export function meaningfulTime(life: Life, person: Contact, act: 'time' | 'suppo
 }
 
 export function recentConnections(life: Life, id: string) {
-  return Math.min(8, life.usedActions.filter((key) => key === `connection:${id}`).length);
+  const contact = relationshipState(life, id)?.contact;
+  return contact?.year === life.year ? contact.count : Math.min(8, life.usedActions.filter((key) => key === `connection:${id}`).length);
 }
 
-export function trackConnection(life: Life, id: string) {
-  if (recentConnections(life, id) < 8) life.usedActions.push(`connection:${id}`);
+export function trackConnection(life: Life, id: string, activity = 'contact') {
+  const state = stateFor(life, id);
+  const previous = state.contact;
+  const count = recentConnections(life, id);
+  const activities = previous?.year === life.year ? previous.activities : {};
+  const keepActivity = Object.hasOwn(activities, activity) || Object.keys(activities).length < 24;
+  state.contact = { ...previous, attempt: life.year, year: life.year, count: Math.min(64, count + 1),
+    activities: keepActivity ? { ...activities, [activity]: Math.min(64, (activities[activity] ?? 0) + 1) } : activities };
+}
+
+export function successfulContact(life: Life, person: Contact) {
+  const state = stateFor(life, person.id);
+  state.contact = { ...(state.contact ?? { year: life.year, count: 0, activities: {} }), success: life.year };
+  ensureNpc(life, person).lastInteraction = life.year;
+}
+
+export function lastSuccessfulContact(life: Life, person: Contact) {
+  return relationshipState(life, person.id)?.contact?.success ?? npcProfile(life, person).lastInteraction;
+}
+
+export function socialReturn(life: Life, id: string, activity: string) {
+  const contact = relationshipState(life, id)?.contact;
+  const repeated = contact?.year === life.year ? contact.activities[activity] ?? 0 : 0;
+  return Math.max(0, 1 - Math.max(0, repeated - 1) * .24 - Math.max(0, recentConnections(life, id) - 4) * .12);
+}
+
+export function recordSocialExperience(life: Life, person: Contact, activity: string, weight: number, text: string,
+  kind: 'time' | 'support' = 'time', repair = 4) {
+  successfulContact(life, person);
+  if (Math.abs(weight) >= .6) relationshipMemory(life, person.id, 'experience', Math.round(weight * 18), Math.abs(weight) >= .95,
+    { text, activity, source: 'experienced' });
+  if (weight >= .6) meaningfulTime(life, person, kind, repair, activity);
 }
 
 export function responseScale(life: Life, person: Contact, action: string) {
-  if (!knownRelationship(life, person) || life.character.age < 18) return 1;
+  const repairing = npcProfile(life, person).formerFriend && (action === 'discuss' || action === 'reconcile');
+  if ((!knownRelationship(life, person) && !repairing) || life.character.age < 18) return { accepted: true, impact: 1 };
   const conflict = visibleConcerns(life, person.id)[0]?.severity ?? 0;
   const used = recentConnections(life, person.id);
-  trackConnection(life, person.id);
+  const contact = relationshipState(life, person.id)?.contact;
+  const sameAction = contact?.year === life.year ? contact.activities[action] ?? 0 : 0;
+  const returns = socialReturn(life, person.id, action);
+  trackConnection(life, person.id, action);
+  if (person.health < 40 || life.illnesses.some(({ patient, level }) => patient === person.id && level === 'severe')) return { accepted: false, impact: 0 };
   const quality = relationshipSatisfaction(life, person);
   const interest = npcProfile(life, person).traits.empathy;
   const chance = 35 + quality * .44 + interest * .15 - conflict * .27 - life.character.attributes.stress * .12;
-  if (npcRandom(life, `bond:${person.id}:${action}:${used}`, life.year).next() * 100 > chance) return 0;
-  return Math.max(.2, 1 - used * .19 - conflict * .006);
+  const occasion = Math.min(8, Math.max(0, used - sameAction));
+  if (npcRandom(life, `bond:${person.id}:${action}:${occasion}`, life.year).next() * 100 > chance) return { accepted: false, impact: 0 };
+  successfulContact(life, person);
+  return { accepted: true, impact: Math.max(0, 1 - used * .12 - conflict * .006) * returns };
 }
 
 export const counselingFee = 1750;
@@ -241,7 +298,8 @@ export function careIssue(life: Life, person: Contact, action: RelationshipCareA
   if (!careActions.includes(action) || life.character.causeOfDeath || !person.alive) return 'This relationship action is unavailable.';
   if (life.pending) return 'Resolve the pending decision first.';
   if (communicationEnded(life, person.id)) return 'Communication with this person has ended.';
-  if (life.character.age < 18 || person.age < 18 || !knownRelationship(life, person)) return 'Available with adult friends, matches, and partners.';
+  const repairContact = (action === 'discuss' || action === 'reconcile') && npcProfile(life, person).formerFriend;
+  if (life.character.age < 18 || person.age < 18 || (!knownRelationship(life, person) && !repairContact)) return 'Available with adult friends, matches, and partners.';
   const early = earlyConnection(life, person.id) || (casualConnection(life, person.id) && !activeFor(life, person.id));
   if (early && !isEarlyAction(action)) return 'Available after you get to know each other better.';
   if (!early && (action === 'conversation' || action === 'interests' || action === 'end-contact')) return 'Available with an early romantic connection.';
@@ -330,13 +388,13 @@ function earlyCare(life: Life, person: Contact, action: EarlyAction) {
     visit: `I asked ${name} if I could visit them in ${person.city} this year.`,
   }[action];
   const available = !earlyConnection(life, person.id) || (profile.datingGoal !== 'not-looking' && !profile.localPartner);
-  const accepted = available && !takingSpace(life, person.id) &&
-    responseScale(life, person, action) > 0;
+  if (!available) trackConnection(life, person.id, action);
+  const { accepted, impact: strength } = available ? responseScale(life, person, action) : { accepted: false, impact: 0 };
   if (accepted && action === 'visit') stateFor(life, person.id).visit = { year: life.year, city: person.city };
   if (accepted) {
-    person.bond.familiarity = clamp(person.bond.familiarity + (action === 'interests' && shared.length ? 5 : 3));
-    person.bond.trust = clamp(person.bond.trust + 2);
-    meaningfulTime(life, person, 'time');
+    person.bond.familiarity = clamp(person.bond.familiarity + Math.round((action === 'interests' && shared.length ? 5 : 3) * strength));
+    person.bond.trust = clamp(person.bond.trust + Math.round(2 * strength));
+    if (strength >= .6 && action !== 'message') meaningfulTime(life, person, 'time', 0, action);
   }
   const story = `${opener} ${accepted ? action === 'visit' ? 'They confirmed a time for us to meet.' :
     'They replied and we got to know each other a little better.' : 'They didn’t feel up to it, so I left it there.'}`;
@@ -379,7 +437,7 @@ export function advanceEarlyConnections(life: Life) {
     if (inactive <= 2 && roll < profile.traits.sociability / 340) {
       const story = `${person.name} messaged me first to catch up and ask how I was doing.`;
       person.bond.familiarity = clamp(person.bond.familiarity + 2);
-      meaningfulTime(life, person, 'time');
+      successfulContact(life, person);
       rememberConnection(life, person, story);
       recordNotice(life, 'community', 'A Message From Them', story);
       return;
@@ -441,24 +499,27 @@ export function applyRelationshipCare(life: Life, action: RelationshipCareAction
       concern!.updated = life.year;
       person.bond.trust = clamp(person.bond.trust + 7);
       person.bond.resentment = clamp(person.bond.resentment - 9);
-      relationshipMemory(life, id, 'reconciliation', 9, true);
       story = `${name} recognized the effort I’d made over time. We agreed to put the issue behind us and keep following through.`;
+      successfulContact(life, person);
+      relationshipMemory(life, id, 'reconciliation', 9, true, { text: story, source: 'experienced' });
     } else story = `${name} said they could see the effort, but weren’t ready to put the conflict behind us yet.`;
   } else {
     const channel = { phone: 'called', message: 'messaged', video: 'video called', visit: 'visited', counseling: 'went to counseling with',
       discuss: 'talked through the issue with', support: 'checked in and offered some help to' }[kind];
-    if (kind === 'visit') {
+    const { accepted, impact: response } = responseScale(life, person, kind);
+    if (kind === 'visit' && accepted) {
       state.visit = { year: life.year, city: person.city };
       cost = visitFee(life, person);
     }
-    const response = responseScale(life, person, kind);
-    const accepted = response > 0;
     if (kind === 'counseling' && accepted) cost = counselingFee;
     if (accepted) {
       const repair = kind === 'counseling' ? 16 : kind === 'discuss' ? 10 : kind === 'support' ? 7 : 4;
-      meaningfulTime(life, person, kind === 'support' ? 'support' : 'time', Math.ceil(repair * response));
-      person.bond.trust = clamp(person.bond.trust + Math.ceil(3 * response));
-      person.bond.resentment = clamp(person.bond.resentment - Math.ceil(repair * response / 2));
+      if (response >= .4 && kind !== 'message') meaningfulTime(life, person, kind === 'support' ? 'support' : 'time', Math.round(repair * response), kind);
+      if (!activeFor(life, id) && (kind === 'phone' || kind === 'video' || kind === 'discuss' || kind === 'support')) {
+        friendshipExperience(life, person, response);
+      }
+      person.bond.trust = clamp(person.bond.trust + Math.round(3 * response));
+      person.bond.resentment = clamp(person.bond.resentment - Math.round(repair * response / 2));
     }
     title = kind === 'visit' ? 'A Visit' : accepted ? 'Making Time' : 'A Difficult Conversation';
     story = `I ${channel} ${name}. ${accepted ? 'We made space to listen to what had been on each other’s minds.' :

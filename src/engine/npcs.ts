@@ -8,6 +8,7 @@ import { recordNotice } from './eventNotices.ts';
 import { coveredChildCommitments, hasSharedEssentials, settleHousehold } from './household.ts';
 import { clamp } from './journal.ts';
 import { familyRelation } from './kinship.ts';
+import { friendshipStage } from './friendships.ts';
 import { indexedCents, localExpense, marketSalaryFactor } from './pricing.ts';
 import { npcNamePicker } from './npcNames.ts';
 import { qualifiedNpc } from './npcQualifications.ts';
@@ -27,6 +28,40 @@ const savings = { 'working-class': 15500, 'middle-income': 41500, affluent: 8200
 
 export function allContacts(life: Life): Contact[] {
   return [...life.family, ...life.schoolContacts, ...(life.career?.contacts ?? []), ...(life.communityFriends ?? []), ...(life.social?.people ?? [])];
+}
+
+export function npcTiers(life: Life, contacts = allContacts(life)) {
+  const active = new Set(life.social.romances.filter(({ ended }) => ended === null).map(({ person }) => person));
+  const recentFormer = new Set(life.social.romances.filter(({ ended }) => ended !== null && life.year - ended <= 8).map(({ person }) => person));
+  const dependents = new Set(life.social.people.filter((person) => person.alive && person.age < 18 && life.social.children[person.id]).map(({ id }) => id));
+  const shared = new Set(Object.values(life.social.local?.memberships ?? {}).filter(({ active }) => active).flatMap(({ members }) => members));
+  return [...new Map(contacts.map((person) => [person.id, person])).values()].filter(({ alive }) => alive).map((person) => {
+    const { id } = person;
+    const state = life.social.relationships[id];
+    const profile = npcProfile(life, person);
+    const stage = 'friend' in person && person.friend ? friendshipStage(life, person) : 'acquaintance';
+    const kin = familyRelation(life, id);
+    const core = active.has(id) || dependents.has(id) || kin === 'parent' || kin === 'step-parent' ||
+      stage === 'best' || (state?.perspective?.npc ?? 0) >= 86 && life.year - (state?.contact?.success ?? profile.lastInteraction) <= 3;
+    const recent = state?.contact?.success ?? profile.lastInteraction;
+    const relevant = kin || stage === 'close' || stage === 'friend' || stage === 'casual' || shared.has(id) || recentFormer.has(id) ||
+      !!profile.familyStudies || ('employerId' in person && person.employerId === life.career.current?.employerId) ||
+      (id.startsWith('npc-venue-neighborhood-') && person.city === life.character.city) ||
+      (life.year - recent <= 2 && (state?.contact?.success !== undefined || state?.conflicts.some(({ state, severity }) => state !== 'resolved' && severity >= 45)));
+    const tier = state?.archived ? 3 : core ? 1 : relevant ? 2 : 3;
+    return { person, tier, profile } as const;
+  });
+}
+
+function detailedNpcs(life: Life, schedule: ReturnType<typeof npcTiers>) {
+  const groups = [1, 2, 3].map((tier) => schedule.filter((entry) => entry.tier === tier).sort((a, b) => {
+    const last = (a.profile.progression?.detailed ?? a.profile.met - 1) - (b.profile.progression?.detailed ?? b.profile.met - 1);
+    return last || a.person.id.localeCompare(b.person.id);
+  }));
+  const reserved = [npcAnnualLimit - 7, 4, 3];
+  const selected = groups.flatMap((group, index) => group.splice(0, reserved[index]!));
+  for (const group of groups) selected.push(...group.slice(0, npcAnnualLimit - selected.length));
+  return new Set(selected.map(({ person }) => person.id));
 }
 
 export function newSocial(life: Pick<Life, 'family'>): SocialState {
@@ -126,14 +161,15 @@ export function makeNpc(life: Life, id: string, age: number, role: SocialPerson[
 
 export function remember(life: Life, person: Contact, text: string, conflict = false) {
   const profile = ensureNpc(life, person);
-  profile.lastInteraction = life.year;
+  if (profile.memories.some((memory) => memory.year === life.year && memory.text === text)) return;
   profile.memories = [...profile.memories.slice(-11), { year: life.year, text }];
   if (conflict) profile.conflicts++;
 }
 
-export function ageNewPeople(life: Life, maxAge: number) {
+export function ageNewPeople(life: Life, maxAge: number, aged = new Set<string>()) {
   for (const person of life.social.people) {
-    if (!person.alive) continue;
+    if (!person.alive || aged.has(person.id)) continue;
+    aged.add(person.id);
     person.age++;
     if (person.age > 61) person.health = clamp(person.health - 2);
     if (person.age >= maxAge || person.health === 0) {
@@ -162,16 +198,19 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
     }
   }
   const partners = new Set(life.social.romances.filter(({ ended }) => ended === null).map(({ person }) => person));
-  const coParents = new Set(Object.keys(life.social.children).flatMap((id) => life.social.parents[id] ?? []));
-  const priority = (id: string) => isFamily(life, id) || partners.has(id) || coParents.has(id);
-  const important = contacts.filter((person) => person.alive && (priority(person.id) ||
-    ('friend' in person && person.friend) || ('stage' in person && person.stage === 'high') || 'employerId' in person ||
-    person.id.startsWith('npc-venue-')));
-  important.sort((a, b) => Number(!!life.social.profiles[b.id]?.familyStudies) - Number(!!life.social.profiles[a.id]?.familyStudies) ||
-    Number(priority(b.id)) - Number(priority(a.id)));
+  const schedule = npcTiers(life, contacts);
+  const selected = detailedNpcs(life, schedule);
+  const important = schedule.filter(({ tier }) => tier < 3).map(({ person }) => person);
   let updates = 0;
-  for (const person of important.slice(0, npcAnnualLimit)) {
+  for (const { person, tier } of schedule) {
     const profile = ensureNpc(life, person);
+    const previous = profile.progression;
+    if (previous?.year === life.year) continue;
+    const detailed = selected.has(person.id);
+    const elapsed = Math.min(3, life.year - (previous?.year ?? life.year - 1));
+    if (!detailed && tier === 3 && elapsed < 3 && previous) continue;
+    profile.progression = { year: life.year, tier, updates: (previous?.updates ?? 0) + Number(detailed),
+      ...(detailed ? { detailed: life.year } : previous?.detailed !== undefined ? { detailed: previous.detailed } : {}) };
     const random = npcRandom(life, person.id, life.year);
     const family = isFamily(life, person.id);
     const close = family || partners.has(person.id) || ('friend' in person && person.friend);
@@ -223,8 +262,8 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
     }
     if (profile.status === 'student') profile.status = 'seeking';
     const expenses = hasSharedEssentials(life, person.id) ? 7000 : profile.status === 'retired' ? 22000 : 36000;
-    profile.savings = Math.min(20000000, Math.max(0, profile.savings + profile.income -
-      localExpense(elapsedWorld, person.city, expenses) - Math.max(0, profile.commitments - coveredChildCommitments(life, person.id))));
+    profile.savings = Math.min(20000000, Math.max(0, profile.savings + elapsed * (profile.income -
+      localExpense(elapsedWorld, person.city, expenses) - Math.max(0, profile.commitments - coveredChildCommitments(life, person.id)))));
     const market = life.world.cities[person.city];
     const economy = national(life.world);
     if (person.age >= 65 && profile.status !== 'retired' && (person.age >= 70 || random.next() < .42)) {
@@ -232,7 +271,7 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
       profile.job = null;
       profile.income = indexedCents(12000, Math.round(10000 + (economy.priceIndex - 10000) * .45));
       person.occupation = 'Retired';
-    } else if (profile.status !== 'retired' && person.age >= graduation + 2 && (!('employerId' in person) || !life.career.current || person.employerId !== life.career.current.employerId)) {
+    } else if (detailed && profile.status !== 'retired' && person.age >= graduation + 2 && (!('employerId' in person) || !life.career.current || person.employerId !== life.career.current.employerId)) {
       const current = profile.job ? jobById.get(profile.job) : undefined;
       const company = 'employerId' in person ? life.world.employers[person.employerId] : undefined;
       const demand = current ? life.world.industries[current.industry].demand : company?.demand ?? market.jobs;
@@ -262,19 +301,20 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
         const companyId = employers.find((employer) => employer.city === person.city && employer.industries.includes(next.industry))?.id;
         profile.income = indexedCents((next.salary[0] + next.salary[1]) / 2, marketSalaryFactor(life.world, next, companyId ?? ''));
         person.occupation = next.title;
+        if (promoted) profile.promotionYear = life.year;
         if (close && promoted && updates < 2) {
           recordNotice(life, 'community', 'A Promotion', `${person.name} was promoted to ${next.title}.`);
           updates++;
         }
       } else if (profile.status === 'seeking' && person.age > graduation + 2) person.occupation = 'Job seeker';
     }
-    if (profile.status === 'employed') profile.experience++;
+    if (profile.status === 'employed') profile.experience += elapsed;
     profile.expenses = localExpense(life.world, person.city, profile.status === 'retired' ? 22000 : 36000);
     const linked = profile.localPartner ? byId.get(profile.localPartner) : undefined;
     if (linked && !linked.alive) profile.localPartner = null;
     const dependent = life.social.parents[person.id]?.includes('self') && person.age < 18;
     const union = life.social.unions?.some(({ people }) => people.includes(person.id));
-    if ((!family || directRelative && !dependent) && !partners.has(person.id) && person.age >= 20) {
+    if (detailed && (!family || directRelative && !dependent) && !partners.has(person.id) && person.age >= 20) {
       const previous = person.city;
       const movingHome = child && child.atHome !== true && !union && profile.status === 'seeking' &&
         profile.savings < 3200 && person.bond.trust >= 60 && random.next() < .16;
@@ -309,21 +349,6 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
         if (other) {
           profile.localPartner = other.id;
           ensureNpc(life, other).localPartner = person.id;
-        }
-      }
-    }
-    if ('friend' in person && person.friend && !profile.formerFriend && !family && !partners.has(person.id)) {
-      const neglected = life.year - profile.lastInteraction > 5;
-      if (neglected) person.bond.affection = clamp(person.bond.affection - (profile.traits.loyalty > 65 ? 1 : 2));
-      const conflict = person.bond.resentment >= 64 && person.bond.trust < 30 && person.bond.respect < 42;
-      if ((neglected && person.bond.affection < 24) || conflict) {
-        profile.formerFriend = true;
-        profile.friendship = { stage: 'former', experiences: profile.friendship?.experiences ?? 0, changed: life.year };
-        const story = `${person.name} said ${conflict ? 'our disagreements had become too much' : 'we had drifted apart'} and decided to let the friendship go.`;
-        remember(life, person, story);
-        if (updates < 2) {
-          recordNotice(life, 'community', 'A Friendship Ended', story);
-          updates++;
         }
       }
     }

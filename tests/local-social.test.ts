@@ -5,10 +5,10 @@ import { books, clubs } from '../src/data/localSocial.ts';
 import { cities } from '../src/data/veyra.ts';
 import { decodeLife } from '../src/database/codec.ts';
 import { createLife } from '../src/engine/create.ts';
-import { friendshipExperience, friendshipStage } from '../src/engine/friendships.ts';
+import { advanceFriendships, friendshipExperience, friendshipStage } from '../src/engine/friendships.ts';
 import { postTransaction } from '../src/engine/journal.ts';
 import { clubMembers, membership, membershipFee, neighbors } from '../src/engine/localSocial.ts';
-import { allContacts, advanceNpcLives, ensureNpc, makeNpc, npcRandom } from '../src/engine/npcs.ts';
+import { allContacts, ensureNpc, makeNpc, npcRandom } from '../src/engine/npcs.ts';
 import { findContact } from '../src/engine/school.ts';
 import { advance } from '../src/engine/simulation.ts';
 import { availability, contextualOutcome } from '../src/engine/socialContext.ts';
@@ -172,8 +172,12 @@ test('friendship decisions and natural progression reuse bonds and survive refus
   assert.deepEqual(observed, new Set(['friend', 'close', 'best']));
   const unhappy = findContact(accepted, person.id)!;
   Object.assign(unhappy.bond, { trust: 16, respect: 26, resentment: 77 });
-  advanceNpcLives(accepted);
-  assert.equal(friendshipStage(accepted, unhappy), 'former');
+  tick(accepted);
+  advanceFriendships(accepted);
+  assert.equal(friendshipStage(accepted, unhappy), 'best');
+  tick(accepted);
+  advanceFriendships(accepted);
+  assert.equal(friendshipStage(accepted, unhappy), 'estranged');
   assert.deepEqual(restore(accepted), accepted);
 });
 

@@ -54,6 +54,10 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
       (profile.casualContact !== undefined && profile.casualContact !== 'connected' && profile.casualContact !== 'closed') ||
       (profile.localHousehold !== undefined && !['alone', 'shared', 'family'].includes(profile.localHousehold)) ||
       (profile.introduced !== undefined && profile.introduced !== true) ||
+      [profile.promotionYear, profile.lastHelpOffer].some((entry) => entry !== undefined && (!date(entry) || entry < profile.met)) ||
+      (profile.progression !== undefined && (!record(profile.progression) || !date(profile.progression.year) || profile.progression.year < profile.met ||
+        (profile.progression.detailed !== undefined && (!date(profile.progression.detailed) || profile.progression.detailed > profile.progression.year || profile.progression.detailed < profile.met)) ||
+        !integer(profile.progression.updates, 0, year - character.birthYear + 1) || ![1, 2, 3].includes(profile.progression.tier))) ||
       !validateFriendship(profile.friendship, life, 'friend' in person && person.friend, profile.formerFriend) ||
       !npcEducation.includes(profile.education) || !employment.includes(profile.status) ||
       (profile.educationProgram !== undefined && !validNpcProgram(profile.educationProgram, profile.education, year - profile.born)) ||
@@ -202,6 +206,10 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
     return participant.age >= 18 && social.romances.some((entry) => entry.person === participant.id && isActiveRomance(entry));
   }
   if (life.pending === 'social-concern') return knownRelationship(life, participant) && visibleConcerns(life, participant.id).length > 0;
-  if (life.pending === 'social-reconnect') return social.profiles[participant.id]!.formerFriend;
+  if (life.pending === 'social-reconnect') return social.profiles[participant.id]!.formerFriend ||
+    ['distant', 'estranged'].includes(social.profiles[participant.id]!.friendship?.stage ?? '');
+  if (life.pending === 'social-friend-aid') return character.age >= 18 && knownRelationship(life, participant) &&
+    social.profiles[participant.id]!.lastHelpOffer === year && social.profiles[participant.id]!.savings >= 1200;
+  if (life.pending === 'social-celebrate-promotion') return knownRelationship(life, participant) && social.profiles[participant.id]!.promotionYear === year;
   return true;
 }
