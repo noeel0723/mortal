@@ -5,7 +5,7 @@ import { clamp, record } from './journal.ts';
 import { isActiveRomance, romanceFor, romanceHistory } from './love.ts';
 import { closeKin } from './kinship.ts';
 import { consumeLoveSearch, hookupCandidateLimit, loveSearchIssue } from './loveSearch.ts';
-import { allContacts, ensureNpc, isFamily, makeNpc, newPeopleLimit, npcProfile, npcRandom, remember } from './npcs.ts';
+import { allContacts, communicationCapacity, ensureNpc, isFamily, makeNpc, npcProfile, npcRandom, remember } from './npcs.ts';
 import { findContact } from './school.ts';
 import { boundaryEvidence, communicationEnded, inPersonIssue, meaningfulTime, relationshipMemory } from './relationships.ts';
 import { assessEncounterHealth, barrierFee, hasKnownInfection } from './reproductiveHealth.ts';
@@ -49,7 +49,7 @@ export function intimacyIssue(life: Life, action: IntimacyAction | { encounter: 
   if (action.encounter === 'hookup') {
     const limit = loveSearchIssue(life, 'hookup');
     if (limit) return limit;
-    return life.social.people.filter(({ role }) => role === 'Acquaintance').length >= newPeopleLimit - 8 ? 'Your social circle is full.' : null;
+    return communicationCapacity(life) ? null : 'Your social circle is full.';
   }
   if (action.encounter === 'make-love') return contactIssue(life, findContact(life, action.person));
   if (!('first' in action)) return intimacyGuests(life).length < 2 ? 'You need two eligible adults in your city.' : null;

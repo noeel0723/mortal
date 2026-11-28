@@ -23,6 +23,7 @@ import { cities, genders } from '../data/veyra.ts';
 import { validAcademicState } from './academicCodec.ts';
 import { validateCareer, validateFinance } from './careerCodec.ts';
 import { allContacts, newSocial, syncNpcs } from '../engine/npcs.ts';
+import { restoreLegacyNpcUnions } from '../engine/npcUnions.ts';
 import { validateSocial } from './socialCodec.ts';
 import { validateSkills } from './skillCodec.ts';
 import { validWorld } from './worldCodec.ts';
@@ -227,6 +228,7 @@ export function decodeLife(json: string): Life {
     if (!validateSocial(life, (person): person is Record<string, unknown> => savedPerson(person, true))) {
       throw new Error('This saved life has invalid social data.');
     }
+    restoreLegacyNpcUnions(life, allContacts(life));
   }
   if (version < 5) {
     life.notices = [];

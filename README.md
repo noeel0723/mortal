@@ -83,10 +83,10 @@ Veyra uses a fictional currency scale. Retirement living costs are funded from s
 
 ## Phase 2.3 · Relationships and family
 
-- At age 18, open **Activities → Love** to meet someone, get to know them, or go on a first date. Use **Family → Open Love Life** to see current partners, relationship conditions, and past relationships.
+- At age 18, open **Activities → Love** to meet someone, get to know them, or go on a first date. **Your Love Life** shows current partners, dating connections, and past relationships.
 - **Make Love** appears on adult partners’ and friends’ profiles. **Activities → Love** also offers **Hook Up** for a one-night match and **Threesome** for inviting two eligible adults. NPCs decide whether to join, and accepted encounters leave an account in the journal.
 - Dates and shared activities build a bond. An engagement opens three wedding options. Spouses can discuss family planning or adoption. Parenting actions appear on each child’s profile.
-- **Family Tree** shows relatives, spouses, former spouses, and children. **Relationship History** preserves the relationship timeline. Profiles show known education, interests, and personality alongside the existing portraits.
+- Open your portrait and select **Family Tree** to see relatives, spouses, former spouses, and children. The tree can include four grandparents, both parents of a spouse, and children of adult siblings or children. NPCs may stay single or go through dating, marriage, separation, reconciliation, divorce, widowhood, and new relationships.
 - Parents use their own savings for allowance and house gifts. Weddings, adoption, and other paid activities appear in the ledger. Unpaid childcare is added to personal-expense arrears.
 
 ## Phase 2.4 · Personal growth, skills, and lifestyle
@@ -110,11 +110,12 @@ Veyra uses a fictional currency scale. Retirement living costs are funded from s
 - Open a house or vehicle from **Properties**, **Vehicles**, or **Owned Assets** for its condition, market price, and available actions. Maintain or renovate houses, rent out an unoccupied house, or service and repair a vehicle. To sell your current home, first move into another home or rent a place.
 - Open **Retirement** for pension eligibility and payment history. **Investments** offers four fictional funds with current prices and realized and unrealized results. Home and vehicle purchases are paid in cash.
 
-## v0.3.2 · Relationship Overhaul
+## v0.3.2 · Relationship consistency
 
-- Open a partner’s **Relationship & Communication** section to discuss exclusivity or mutual non-exclusivity. Agreeing turns casual dates into a commitment. An exclusive agreement can be broken by a date, commitment, or private encounter outside that agreement. NPC reactions range from asking for space to ending the relationship.
-- Review concerns, promises, and milestones in **Character Profile**. Discuss problems, make time for each other, offer support, or attend counseling. Serious problems take continued work, and the other person can decline reconciliation.
-- Call, message, or video call people in other cities. **Plan a Visit** pays a local travel fee and opens in-person actions for the year. Talk about relocation before assuming a partner will move.
+- A partner can raise exclusivity or non-exclusivity based on their personality and the relationship. Serious problems take continued work, and the other person can decline reconciliation.
+- The contact profile and **Relationship History** show first milestones and dated episodes of later weddings, divorces, reconciliations, losses, and major support. Dependent children keep both parent links when a household separates.
+- Under **Co-parenting**, parents can agree to shared care while they live in the same city. If one moves away, care becomes primary residence with one parent. Either parent can arrange a visit and the person traveling covers the cost.
+- Support with school and career plans can affect attendance, academic stress, or skills. Children retain their own plans for study, work, and moving out.
 
 ## Verify
 
@@ -124,6 +125,8 @@ npm run lint
 npm test
 npm run simulate -- 2000
 npm run build:web
+npm run test:web:social
+npm run test:web:wealth
 npx expo install --check
 ```
 

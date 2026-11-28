@@ -1,4 +1,4 @@
-import { agreements, breachKinds, concerns, conflictStates, memoryKinds, milestoneKinds } from '../engine/relationshipTypes.ts';
+import { agreements, breachKinds, concerns, conflictStates, episodeKinds, episodeLimit, memoryKinds, milestoneKinds } from '../engine/relationshipTypes.ts';
 import { cities } from '../data/veyra.ts';
 import type { Life } from '../engine/types.ts';
 
@@ -29,6 +29,15 @@ export function validateRelationships(life: Life, ids: ReadonlySet<string>) {
       !Object.entries(state.milestones).every(([kind, item]) => valueIn(milestoneKinds, kind) && object(item) && item.kind === kind && memory(item, id)) ||
       !Array.isArray(state.conflicts) || state.conflicts.length > concerns.length) return false;
     if (state.archived !== undefined && state.archived !== true) return false;
+    if (state.episodes !== undefined && (!Array.isArray(state.episodes) || state.episodes.length > episodeLimit ||
+      !state.episodes.every((item) => object(item) && valueIn(episodeKinds, item.kind) && date(item.year) &&
+        integer(item.impact, -100, 100) && typeof item.reference === 'string' && item.reference.length <= 240 &&
+        item.id === `${id}:${item.year}:${item.kind}:${item.reference}` &&
+        (item.text === undefined || typeof item.text === 'string' && item.text.length <= 360)) ||
+      new Set(state.episodes.map((item) => item.id)).size !== state.episodes.length)) return false;
+    if (state.episodeArchive !== undefined && (!object(state.episodeArchive) || !Object.entries(state.episodeArchive).every(([kind, item]) =>
+      valueIn(episodeKinds, kind) && object(item) && integer(item.count, 1, Number.MAX_SAFE_INTEGER) &&
+      date(item.first) && date(item.last) && item.first <= item.last))) return false;
     if (state.contact !== undefined && (!object(state.contact) || !date(state.contact.year) || !integer(state.contact.count, 0, 64) ||
       (state.contact.attempt !== undefined && !date(state.contact.attempt)) || (state.contact.success !== undefined && !date(state.contact.success)) ||
       !object(state.contact.activities) || Object.keys(state.contact.activities).length > 24 ||

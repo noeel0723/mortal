@@ -3,12 +3,14 @@ import { friendshipExperience } from './friendships.ts';
 import { familyRelation } from './kinship.ts';
 import { clamp, postTransaction } from './journal.ts';
 import { ensureNpc, isFamily, npcProfile, npcRandom, remember } from './npcs.ts';
+import { activeNpcUnion } from './npcUnions.ts';
 import { activeFor, communicationEnded, inPersonIssue, openConcern, recordConnectionPerspective, recordSocialExperience, relationshipCondition,
-  relationshipMemory, relationshipState, stateFor, takingSpace, trackConnection } from './relationships.ts';
+  relationshipEpisode, relationshipMemory, relationshipState, stateFor, takingSpace, trackConnection } from './relationships.ts';
 import { findContact } from './school.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
+import { incidentalPractice } from './skills.ts';
 import type { Emoji } from '../theme/tokens.ts';
-import type { Contact, Life } from './types.ts';
+import type { Contact, Effect, Life } from './types.ts';
 
 type Option = { label: string; topic: string; icon: Emoji; place?: 'local'; money?: 'give' | 'request' | 'toy' };
 const options = {
@@ -117,7 +119,7 @@ function roleOptions(life: Life, person: Contact): ConnectionKind[] {
     if (person.age < 18) return ['problems', 'advice', 'boundaries', 'ambitions', 'school', 'independence'];
     if (person.age < 25) return ['support-university', 'career', 'help-housing', 'money', 'future'];
     return ['visit', 'emotional', 'achievement',
-      ...(life.social.unions?.some(({ people, married }) => married && people.includes(person.id)) ? ['wedding' as const] : []),
+      ...(activeNpcUnion(life, person.id)?.married !== undefined ? ['wedding' as const] : []),
       ...(Object.values(life.social.parents).some((parents) => parents.includes(person.id)) ? ['grandchildren' as const] : [])];
   }
   if (type === 'sibling' || type === 'half-sibling' || type === 'step-sibling') return [
@@ -227,14 +229,35 @@ export function applyConnection(life: Life, action: ConnectionAction) {
   }
   const family = familyRelation(life, id);
   let followup: string = result.note;
+  const effects: Effect = {};
+  const constructive = result.weight >= .35;
   if (family === 'parent' || family === 'step-parent') {
     const tendency = parentTendency(life, person);
-    if (['rules', 'career', 'school', 'move', 'future'].includes(kind)) {
-      followup = tendency === 'Demanding' || tendency === 'Strict' ? 'They explained what they expected of me. We gave each other time to think.' :
-        tendency === 'Protective' ? 'They asked how I would stay safe, then listened to what I wanted.' : 'They listened and encouraged me to make a plan I believed in.';
+    if (['rules', 'permission', 'career', 'university', 'school', 'move', 'future'].includes(kind)) {
+      const firm = tendency === 'Demanding' || tendency === 'Strict';
+      const enrollment = life.academic.enrollment;
+      if (constructive && enrollment && (kind === 'school' || kind === 'university' || kind === 'rules')) {
+        enrollment.attendance = clamp(enrollment.attendance + (firm ? 2 : 1));
+        enrollment.stress = clamp(enrollment.stress + (firm ? 1 : -2));
+        followup = firm ? 'We agreed on a regular study schedule. Sticking to it would take effort.' :
+          'We worked out a school routine that made it easier to ask for help and keep attending.';
+      } else if (constructive) {
+        if (firm) effects.discipline = 1;
+        if (tendency === 'Supportive' || tendency === 'Protective') effects.stress = -2;
+        if (kind === 'career' || kind === 'university') incidentalPractice(life, 'communication', 1, 4);
+        followup = firm ? 'They laid out what they expected, and I came away with a plan of my own.' :
+          'They asked what felt realistic for me and helped me plan the next step.';
+      } else if (result.weight <= -.15 && (firm || tendency === 'Emotionally Distant')) {
+        effects.stress = result.weight <= -.35 ? 2 : 1;
+        followup = 'Their expectations felt different from mine, and I left the conversation more worried.';
+      }
     }
   }
   const sibling = family === 'sibling' || family === 'half-sibling' || family === 'step-sibling';
+  if (sibling && constructive && (kind === 'school' || kind === 'advice')) {
+    incidentalPractice(life, 'communication', 1, 4);
+    followup = 'We took turns explaining what had helped us and left with one idea each to try.';
+  }
   if (sibling && (kind === 'family' || kind === 'achievement')) {
     if (result.weight < -.28 && profile.traits.ambition > 60 && person.bond.resentment >= 16) {
       followup = 'They said that being compared with me had made it harder to feel heard at home.';
@@ -246,11 +269,19 @@ export function applyConnection(life: Life, action: ConnectionAction) {
     const response = result.weight * (profile.traits.discipline + 65) / 140;
     child.confidence = clamp(child.confidence + Math.round(response * 4));
     child.wellbeing = clamp(child.wellbeing + Math.round(response * 3));
-    if (['school-event', 'school', 'basic-skills', 'support-university'].some((item) => item === kind)) {
+    if (['school-event', 'school', 'basic-skills', 'support-university', 'ambitions', 'career'].some((item) => item === kind)) {
       child.learning = clamp(child.learning + Math.round(response * 4));
+    }
+    if (constructive && ['independence', 'responsibility', 'boundaries', 'help-housing'].some((item) => item === kind)) {
+      child.confidence = clamp(child.confidence + Math.round(response * 3));
+      followup = kind === 'help-housing' ? 'We looked at what they could afford and left the decision about moving with them.' :
+        'They picked one responsibility they felt ready to handle on their own.';
     }
   }
   const story = `I spoke with ${name} about ${item.topic}. ${followup}`;
+  if (result.weight >= .7 && (item.money || kind === 'emotional' || kind === 'appointment' || kind === 'support-university')) {
+    relationshipEpisode(life, id, 'support', 12, story);
+  }
   person.bond.trust = clamp(person.bond.trust + Math.round(result.weight * 3));
   if (result.weight < -.4) openConcern(life, id, 'argument', 34);
   recordSocialExperience(life, person, occasion.key, result.weight, story, item.money || kind === 'emotional' ? 'support' : 'time');
@@ -258,7 +289,7 @@ export function applyConnection(life: Life, action: ConnectionAction) {
   if (kind === 'emotional' && result.weight > .35) easeGrief(life, 4);
   remember(life, person, story, result.weight < -.4);
   if (!family) friendshipExperience(life, person, result.weight);
-  recordNotice(life, isFamily(life, id) ? 'family' : 'community', item.label, story);
+  recordNotice(life, isFamily(life, id) ? 'family' : 'community', item.label, story, effects);
   return null;
 }
 

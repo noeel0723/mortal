@@ -1,15 +1,18 @@
 import { recordNotice } from './eventNotices.ts';
-import { familyRelation } from './kinship.ts';
-import { ensureNpc, initialNpcProfile, makeNpc, newPeopleLimit, npcRandom, remember } from './npcs.ts';
+import { closeKin, familyRelation } from './kinship.ts';
+import { allContacts, ensureNpc, familyArchiveIds, hasPeopleRoom, initialNpcProfile, makeNpc, npcRandom, remember } from './npcs.ts';
+import { activeNpcUnion, finishNpcUnion, npcUnionLimit, startNpcUnion, unionId, unionOther } from './npcUnions.ts';
+import { relationshipEpisode } from './relationships.ts';
 import { findContact } from './school.ts';
 import type { SocialPerson } from './socialTypes.ts';
 import type { Contact, Life } from './types.ts';
+import type { NpcUnion } from './npcUnions.ts';
 
-const relativeLimit = 14;
+const relativeLimit = 22;
 function room(life: Life, count = 1) {
-  const reserved = (life.social.pregnancies?.length ?? 0) + 1;
-  return life.social.people.length + count + reserved <= newPeopleLimit &&
-    life.social.people.filter(({ role }) => ['Sibling', 'Grandparent', 'Relative'].includes(role)).length + count <= relativeLimit;
+  const archived = familyArchiveIds(life);
+  return hasPeopleRoom(life, count + 1) && life.social.people.filter((person) => !archived.has(person.id) &&
+    (person.role !== 'Acquaintance' || person.id.startsWith('npc-family-partner-'))).length + count <= relativeLimit;
 }
 
 function addRelative(life: Life, id: string, age: number, role: SocialPerson['role'], parents: string[] = [], city = life.character.city) {
@@ -23,87 +26,172 @@ function addRelative(life: Life, id: string, age: number, role: SocialPerson['ro
 
 export function olderSiblingAtBirth(life: Life) {
   const parents = life.family;
-  const oldest = Math.min(6, ...parents.map(({ age }) => age - 18));
+  const oldest = Math.min(13, ...parents.map(({ age }) => age - 18));
   const random = npcRandom(life, 'older-sibling');
-  if (!parents.length || oldest < 1 || random.next() >= .13) return;
-  const sibling = addRelative(life, 'npc-sibling-older-1', random.integer(1, oldest), 'Sibling', parents.map(({ id }) => id));
-  remember(life, sibling, 'An older sibling welcomed me home.');
+  if (!parents.length || oldest < 1 || random.next() >= .24) return;
+  const count = Math.min(oldest, random.next() < .30 ? 2 + Number(random.next() < .26) : 1);
+  const ages = Array.from({ length: oldest }, (_, i) => i + 1);
+  for (let index = 0; index < count; index++) {
+    const sibling = addRelative(life, `npc-sibling-older-${index + 1}`, ages.splice(random.integer(0, ages.length - 1), 1)[0]!,
+      'Sibling', parents.map(({ id }) => id));
+    remember(life, sibling, 'An older sibling welcomed me home.');
+  }
 }
 
 export function meetInLaws(life: Life, spouse: Contact) {
-  if (life.social.parents[spouse.id] || !room(life)) return;
   const random = npcRandom(life, `in-laws:${spouse.id}`, life.year);
-  const age = spouse.age + random.integer(19, 27);
-  if (age >= 88 || random.next() >= .58) return;
-  const inLaw = addRelative(life, `npc-in-law-${spouse.id}`, age, 'Relative', [], spouse.city);
-  life.social.parents[spouse.id] = [inLaw.id];
-  remember(life, inLaw, `I got to know ${spouse.name}’s family around our wedding.`);
-  if (room(life) && random.next() < .35) addRelative(life, `npc-in-law-sibling-${spouse.id}`, Math.max(18, spouse.age - 2),
-    'Relative', [inLaw.id], spouse.city);
+  const parents = [...(life.social.parents[spouse.id] ?? [])];
+  for (const id of [`npc-in-law-${spouse.id}`, `npc-in-law-two-${spouse.id}`]) {
+    if (parents.length >= 2 || !room(life) || findContact(life, id)) continue;
+    const age = spouse.age + random.integer(19, 33);
+    if (age >= 93 || random.next() >= .76) continue;
+    const inLaw = addRelative(life, id, age, 'Relative', [], spouse.city);
+    parents.push(inLaw.id);
+    life.social.parents[spouse.id] = parents;
+    remember(life, inLaw, `I got to know ${spouse.name}’s family around our wedding.`);
+  }
+  if (parents.length && room(life) && random.next() < .35 && !findContact(life, `npc-in-law-sibling-${spouse.id}`)) {
+    const parentAges = parents.map((id) => findContact(life, id)!.age);
+    const age = Math.min(Math.max(18, spouse.age - 2), ...parentAges.map((age) => age - 18));
+    addRelative(life, `npc-in-law-sibling-${spouse.id}`, age, 'Relative', parents, spouse.city);
+  }
 }
 
 function advanceKin(life: Life, age: number) {
   const random = npcRandom(life, 'extended-family', life.year);
-  if (age === 4 && life.family[1]?.alive && room(life)) {
-    const parent = life.family[1];
-    const elderAge = parent.age + random.integer(20, 28);
-    if (elderAge < 84 && random.next() < .72 && !life.social.parents[parent.id]) {
-      const elder = addRelative(life, 'npc-grandparent-2', elderAge, 'Grandparent', [], parent.city);
-      life.social.parents[parent.id] = [elder.id];
-    }
+  for (const [index, parent] of life.family.entries()) {
+    const [first, second] = index === 0 ? [2, 5] : [4, 6];
+    if (age !== first && age !== second || !parent.alive || !room(life)) continue;
+    const elders = life.social.parents[parent.id] ?? [];
+    if (elders.length >= 2 || (age === second && random.next() >= .69)) continue;
+    const elderAge = age === 2 ? parent.age + 23 : parent.age + random.integer(19, 34);
+    if (elderAge >= 90 || (age === 4 && random.next() >= .79)) continue;
+    const id = age === first ? `npc-grandparent-${index + 1}` : `npc-grandparent-${index + 1}-second`;
+    const elder = addRelative(life, id, elderAge, 'Grandparent', [], parent.city);
+    life.social.parents[parent.id] = [...elders, elder.id];
   }
-  if (age === 7 && room(life, 2) && random.next() < .44) {
-    const parent = life.family.find(({ id, age }) => age >= 27 && life.social.parents[id]?.length);
+  if ((age === 7 || age === 10) && room(life, 2) && random.next() < .44) {
+    const parent = life.family.find(({ id, age: parentAge }) => parentAge >= 27 && life.social.parents[id]?.length &&
+      !findContact(life, `npc-aunt-uncle-${id}`));
     if (parent) {
-      const aunt = addRelative(life, `npc-aunt-uncle-${parent.id}`, parent.age - 2, 'Relative', [...life.social.parents[parent.id]!], parent.city);
+      const elderAges = life.social.parents[parent.id]!.map((id) => findContact(life, id)!.age);
+      const aunt = addRelative(life, `npc-aunt-uncle-${parent.id}`, Math.min(parent.age - 2, ...elderAges.map((age) => age - 18)),
+        'Relative', [...life.social.parents[parent.id]!], parent.city);
       addRelative(life, `npc-cousin-${parent.id}`, Math.min(8, aunt.age - 18), 'Relative', [aunt.id], parent.city);
     }
   }
-  if (age >= 5 && age <= 17 && room(life, 2) && life.family.filter(({ alive }) => alive).length === 1 &&
-    !life.social.unions?.some(({ people }) => people.some((id) => life.family.some((parent) => parent.id === id))) && random.next() < .045) {
-    const parent = life.family.find(({ alive }) => alive)!;
-    const partner = addRelative(life, `npc-step-parent-${parent.id}`, Math.min(82, Math.max(23, parent.age + random.integer(-5, 6))), 'Relative', [], parent.city);
-    const unions = life.social.unions ??= [];
-    unions.push({ people: [parent.id, partner.id], since: life.year, married: life.year });
-    ensureNpc(life, parent).localPartner = partner.id;
-    ensureNpc(life, partner).localPartner = parent.id;
-    addRelative(life, `npc-step-sibling-${parent.id}`, Math.min(age, partner.age - 18), 'Relative', [partner.id], parent.city);
-    recordNotice(life, 'family', 'A Blended Family', `${parent.name} married ${partner.name}. We began getting to know our new family.`);
+  const living = life.family.filter(({ alive }) => alive);
+  if (age < 5 || age > 17 || living.length !== 1 || !room(life, 2) || random.next() >= .045 ||
+    (life.social.unions?.length ?? 0) >= npcUnionLimit) return;
+  const parent = living[0]!;
+  if (activeNpcUnion(life, parent.id) || ensureNpc(life, parent).localPartner) return;
+  const partner = addRelative(life, `npc-step-parent-${parent.id}-${life.year}`, Math.min(85, Math.max(23, parent.age + random.integer(-5, 6))), 'Relative', [], parent.city);
+  const union = startNpcUnion(life, parent, partner, true)!;
+  const story = `${parent.name} married ${partner.name}. We began getting to know our new family.`;
+  if (random.next() < .68) addRelative(life, `npc-step-sibling-${parent.id}-${life.year}`, Math.min(age, partner.age - 18), 'Relative', [partner.id], parent.city);
+  relationshipEpisode(life, parent.id, 'marriage', 10, story, union.id);
+  recordNotice(life, 'family', 'A Blended Family', story);
+}
+
+function unionUpdate(life: Life, union: NpcUnion, a: Contact, b: Contact) {
+  const { year } = life;
+  if (year <= union.since) return;
+  const id = union.id ?? unionId(union.people, union.since);
+  const random = npcRandom(life, id, year);
+  const first = ensureNpc(life, a);
+  const second = ensureNpc(life, b);
+  const loyalty = (first.traits.loyalty + second.traits.loyalty) / 2;
+  const aligned = first.preferences.includes(b.gender) && second.preferences.includes(a.gender);
+  const together = a.city === b.city;
+  const pending = union.separation && union.separation.resumed === undefined ? union.separation : undefined;
+  if (pending) {
+    if (year <= pending.year) return;
+    if (together && aligned && random.next() < .13 + loyalty / 360) {
+      union.separation = { ...pending, resumed: year };
+      return { kind: 'reconciliation', title: 'A Family Reconciliation', story: `${a.name} and ${b.name} reconciled after living apart.` } as const;
+    }
+    if (year - pending.year >= 3 || random.next() < .24) {
+      finishNpcUnion(life, union, 'divorce');
+      return { kind: 'divorce', title: 'A Family Divorce', story: `${a.name} and ${b.name} divorced. Their family ties remain in our history.` } as const;
+    }
+    return;
+  }
+  const matched = random.next();
+  if (union.married !== undefined) {
+    if (year - union.married >= 2 && matched < .013 + (100 - loyalty) / 3500 + (together ? 0 : .045)) {
+      union.separation = { year };
+      return { kind: 'separation', title: 'A Family Separation', story: `${a.name} and ${b.name} decided to live separately.` } as const;
+    }
+  } else if (!aligned || matched < .055 + (together ? 0 : .08)) {
+    finishNpcUnion(life, union, 'breakup');
+    return { kind: 'breakup', title: 'A Family Breakup', story: `${a.name} and ${b.name} stopped seeing each other.` } as const;
+  } else if (year - union.since >= 2 && together && matched < .17 + loyalty / 460) {
+    union.married = year;
+    return { kind: 'marriage', title: 'A Family Wedding', story: `${a.name} and ${b.name} got married.` } as const;
   }
 }
 
 export function advanceFamilyNetwork(life: Life) {
-  const age = life.character.age;
-  advanceKin(life, age);
-  const relatives = life.social.people.filter((person) => person.alive && ['Sibling', 'Child'].includes(person.role) && person.age >= 21 && person.age <= 46);
-  for (const relative of relatives.slice(0, 6)) {
-    const profile = ensureNpc(life, relative);
-    const random = npcRandom(life, `family-life:${relative.id}`, life.year);
-    const union = life.social.unions?.find(({ people }) => people.includes(relative.id));
-    if (!union && !profile.localPartner && room(life, 2) && random.next() < .10) {
-      const id = `npc-family-partner-${relative.id}`;
-      if (findContact(life, id)) continue;
-      const partner = makeNpc(life, id, Math.max(20, relative.age + random.integer(-3, 5)), 'Acquaintance');
-      if (!profile.preferences.includes(partner.gender) || !initialNpcProfile(life, partner).preferences.includes(relative.gender)) continue;
-      partner.city = relative.city;
-      life.social.people.push(partner);
-      ensureNpc(life, partner).localPartner = relative.id;
-      profile.localPartner = partner.id;
-      (life.social.unions ??= []).push({ people: [relative.id, partner.id], since: life.year });
-      remember(life, relative, `Started seeing ${partner.name}.`);
+  advanceKin(life, life.character.age);
+  const contacts = allContacts(life);
+  const people = new Map(contacts.map((person) => [person.id, person]));
+  const playerPartners = new Set(life.social.romances.filter(({ ended }) => ended === null).map(({ person }) => person));
+  const direct = contacts.filter((person) => person.alive && person.age >= 18 &&
+    (person.role === 'Child' || person.role === 'Sibling' || life.social.parents.self?.includes(person.id) || person.id.startsWith('npc-step-sibling-')));
+  const directIds = new Set(direct.map(({ id }) => id));
+  let notices = 0;
+  for (const union of life.social.unions ?? []) {
+    if (union.ended) continue;
+    const [a, b] = union.people.map((id) => people.get(id));
+    if (!a?.alive || !b?.alive) {
+      finishNpcUnion(life, union, union.married === undefined ? 'breakup' : 'widowed');
       continue;
     }
-    if (!union) continue;
-    const partner = findContact(life, union.people.find((id) => id !== relative.id));
-    if (!partner?.alive || relative.city !== partner.city) continue;
-    if (!union.married && life.year - union.since >= 2 && random.next() < .24) {
-      union.married = life.year;
-      remember(life, relative, `Married ${partner.name}.`);
-      recordNotice(life, 'family', 'A Family Wedding', `${relative.name} and ${partner.name} got married.`);
-    } else if (union.married && relative.age <= 43 && room(life) && random.next() < .14 &&
-      !Object.values(life.social.parents).some((parents) => parents.includes(relative.id))) {
-      const newborn = addRelative(life, `npc-family-baby-${relative.id}`, 0, 'Relative', [relative.id, partner.id], relative.city);
-      if (familyRelation(life, newborn.id)) recordNotice(life, 'family', 'Our Family Grew', `${relative.name} and ${partner.name} welcomed ${newborn.name}.`);
+    const family = directIds.has(a.id) || directIds.has(b.id);
+    const update = unionUpdate(life, union, a, b);
+    if (update) {
+      remember(life, a, update.story);
+      remember(life, b, update.story);
+      if (family) {
+        for (const person of [a, b]) if (directIds.has(person.id)) relationshipEpisode(life, person.id, update.kind,
+          update.kind === 'marriage' || update.kind === 'reconciliation' ? 12 : -10, update.story, union.id ?? unionId(union.people, union.since));
+        if (notices++ < 2) recordNotice(life, 'family', update.title, update.story);
+      }
     }
+    const relative = directIds.has(a.id) ? a : b;
+    const descendant = relative.role === 'Child' || relative.role === 'Sibling' || relative.id.startsWith('npc-step-sibling-');
+    if (!family || !descendant || union.ended || union.married === undefined || (union.separation && union.separation.resumed === undefined) ||
+      a.city !== b.city || Math.min(a.age, b.age) > 44 || Math.max(a.age, b.age) > 58) continue;
+    const children = Object.entries(life.social.parents).filter(([id, ids]) => ids.includes(relative.id) && people.get(id)?.alive);
+    const youngest = children.reduce((age, [id]) => Math.min(age, people.get(id)?.age ?? Infinity), Infinity);
+    if (children.length >= 3 || youngest < 2 || !room(life) || npcRandom(life, `family-child:${relative.id}`, life.year).next() >= .19) continue;
+    const newborn = addRelative(life, `npc-family-baby-${relative.id}-${life.year}`, 0, 'Relative', [...union.people], a.city);
+    const story = `${a.name} and ${b.name} welcomed ${newborn.name}.`;
+    relationshipEpisode(life, relative.id, 'birth', 16, story, newborn.id);
+    if (familyRelation(life, newborn.id) && notices++ < 2) recordNotice(life, 'family', 'Our Family Grew', story);
+  }
+  for (const relative of direct) {
+    if ((life.social.unions?.length ?? 0) >= npcUnionLimit || activeNpcUnion(life, relative.id) || playerPartners.has(relative.id)) continue;
+    if (life.social.parents.self!.includes(relative.id) && life.family.some((other) => other.id !== relative.id && other.alive)) continue;
+    const profile = ensureNpc(life, relative);
+    const previous = life.social.unions?.filter(({ people, ended }) => !!ended && people.includes(relative.id)).at(-1);
+    if (previous?.ended && life.year - previous.ended.year < 2) continue;
+    const random = npcRandom(life, `family-life:${relative.id}`, life.year);
+    if (profile.localPartner || random.next() >= .055 + profile.traits.sociability / 850) continue;
+    const oldPartner = previous && people.get(unionOther(previous, relative.id));
+    if (oldPartner?.alive && oldPartner.city === relative.city && room(life) && !activeNpcUnion(life, oldPartner.id) && !playerPartners.has(oldPartner.id) &&
+      !ensureNpc(life, oldPartner).localPartner && !closeKin(life, relative.id, oldPartner.id) && previous?.ended?.reason !== 'widowed' && random.next() < .31) {
+      if (startNpcUnion(life, relative, oldPartner)) remember(life, relative, `Started seeing ${oldPartner.name} again.`);
+      continue;
+    }
+    if (!room(life)) continue;
+    const id = `npc-family-partner-${relative.id}-${life.year}`;
+    const partner = makeNpc(life, id, Math.max(18, Math.min(98, relative.age + random.integer(-8, 8))), 'Acquaintance');
+    if (!profile.preferences.includes(partner.gender) || !initialNpcProfile(life, partner).preferences.includes(relative.gender)) continue;
+    partner.city = relative.city;
+    life.social.people.push(partner);
+    ensureNpc(life, partner);
+    startNpcUnion(life, relative, partner);
+    remember(life, relative, `Started seeing ${partner.name}.`);
   }
 }

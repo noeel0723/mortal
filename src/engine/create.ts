@@ -90,16 +90,17 @@ export function createLife(seed: number, profile?: ProfileInput): Life {
   const bank = birthSavings[input.background];
   const personality = random.pick(['curious', 'steady', 'outgoing', 'thoughtful'] as const);
   const appearance = input.appearance ? mergeAppearance(creationAppearance, input.appearance) : generateAppearance(seed, 'player');
+  const birthParents = seededRandom((seed ^ 0x314b86a7) >>> 0).next() < .08 ? [family[(seed >>> 4) & 1]!] : family;
   const life: Life = {
     version: 11,
     seed: seed >>> 0,
     random: random.state,
     character: { ...input, birthCity: input.city, appearance, firstName, lastName, age: 0, attributes, bank, personality, education: 'early', causeOfDeath: null },
     year: input.birthYear,
-    family,
+    family: birthParents,
     schoolContacts: [],
     communityFriends: [],
-    social: newSocial({ family }),
+    social: newSocial({ family: birthParents }),
     property: initialProperty(),
     academic: academicStateAtBirth(),
     career: initialCareer(),

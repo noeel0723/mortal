@@ -18,7 +18,7 @@ Validation passed with 44 automated tests, 2,000 seeded lives, and both educatio
 
 ## Phase 2.3 · Love, family, and independent NPC life
 
-Version 0.2.3 adds adult dating, friendship tiers, engagement, marriage, divorce, adoption, child development, expanded family records, and NPC-led decisions. Save format 7 preserves existing lives. NPC careers and finances use a limited annual model. The family currently generates up to one sibling and one grandparent, and family planning resolves in one turn. Detailed legal settlements, wider economic simulation, and playable descendants belong to later phases.
+Version 0.2.3 introduced adult dating, friendship tiers, engagement, marriage, divorce, adoption, child development, family records, and NPC-led decisions. The consistency patch below describes the current limits and family outcomes.
 
 Validation passed with 68 automated tests and five browser scenarios, including the social flow from a V6 save at 320 and 390 pixels. The 2,000-life simulation exercised 973 weddings, 1,853 children including 1,031 adoptions, and 47 divorces. Web, Android, and iOS production bundles built successfully. Expo dependency checking ran in offline mode.
 
@@ -141,9 +141,13 @@ The runner completed 2,000 seeded lives with 250 lives per strategy. Satisfactio
 
 In the non-exclusive strategy, 238 lives maintained more than one mutually non-exclusive relationship at the same time. That strategy focused on periodic calls and left many concerns unresolved. The broken-agreement strategy deliberately broke exclusive agreements and varied the response to discovery. The results describe these programmed choices. Player enjoyment remains a question for playtesting.
 
-## Next · v0.3.3 NPC social network
+## Final relationship consistency patch
 
-Extend independent NPC relationships and their histories. Keep improving the depth and consistency of the existing core systems.
+The Living NPC engine now retains marriages that ended in divorce or bereavement alongside later relationships. The family can include multiple older siblings, both branches of grandparents, both in-laws, and several children of an adult sibling or child. Custody adjusts when separated parents move apart, and repeatable milestones have their own dated history. Guidance influences school performance or confidence while family members remain free to make their own decisions.
+
+The 2,000-life simulation checks reciprocal active partnerships, capacity, ancestry, and ledger integrity. It reports family outcomes, Age Up timing, save sizes, and how long each NPC tier waits for detailed updates. Physical-device playtesting remains separate from browser tests and native export.
+
+In the final run, 659 lives had four grandparents. NPCs recorded 14,374 marriages, including 1,717 remarriages, and 4,286 divorces. Late Age Up took 1.28 ms at the median and 3.29 ms at the 90th percentile. End-of-life saves measured 340 KiB and 479 KiB at those percentiles. The longest waits for a detailed update were two years for core contacts, five for established contacts, and 23 for peripheral contacts. The benchmark measures this workstation’s engine runtime.
 
 ## Future expansions · Specialized careers
 

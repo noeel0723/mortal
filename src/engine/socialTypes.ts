@@ -6,6 +6,7 @@ import type { IntimacyEvent } from './intimacy.ts';
 import type { Friendship, LocalSocialAction, LocalSocialState, SocialEdge } from './localSocialTypes.ts';
 import type { AdoptionApplication, Custody, Household, HouseholdAction, JointTitle } from './householdTypes.ts';
 import type { ConnectionAction } from './connectionActions.ts';
+import type { NpcUnion } from './npcUnions.ts';
 
 export const traits = ['ambition', 'loyalty', 'empathy', 'sociability', 'discipline', 'confidence', 'temperament', 'materialism', 'riskTolerance'] as const;
 export type Traits = Record<typeof traits[number], number>;
@@ -58,7 +59,7 @@ export type SocialState = {
   datingCycle?: DatingCycle;
   local?: LocalSocialState;
   graph?: SocialEdge[];
-  unions?: { people: [string, string]; since: number; married?: number }[];
+  unions?: NpcUnion[];
   household?: Household;
   jointTitles?: JointTitle[];
   custody?: Record<string, Custody>;

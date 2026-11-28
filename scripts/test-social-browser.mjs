@@ -7,11 +7,11 @@ import { createLife } from '../src/engine/create.ts';
 import { giftPrice } from '../src/engine/gifts.ts';
 import { postTransaction } from '../src/engine/journal.ts';
 import { activeRomance, partnerDatePrice, romanceFor } from '../src/engine/love.ts';
-import { makeNpc } from '../src/engine/npcs.ts';
+import { ensureNpc, makeNpc, npcRandom } from '../src/engine/npcs.ts';
 import { cities, genderLabels } from '../src/data/veyra.ts';
 import { discoveryEvent, pendingDatingProfile } from '../src/engine/datingDiscovery.ts';
 import { candidateNetWorth } from '../src/engine/datingPool.ts';
-import { agreementFor, boundaryEvidence, relationshipSatisfaction, relationshipState, setAgreement } from '../src/engine/relationships.ts';
+import { agreementFor, boundaryEvidence, relationshipSatisfaction, relationshipState, setAgreement, visitFee } from '../src/engine/relationships.ts';
 import { advance } from '../src/engine/simulation.ts';
 import { estate } from '../src/engine/wealth.ts';
 import { money } from '../src/i18n/en.ts';
@@ -550,9 +550,39 @@ try {
   await page.getByRole('dialog', { name: /^(Making Time|A Difficult Conversation)$/ }).getByText(/video called/).waitFor();
   await acknowledgeEvents(page);
   assert.ok((await read()).usedActions.includes(`care:${distant.id}:video`));
+
+  const custodyFile = await page.evaluate(saveSlot, { id: slot });
+  const custodyFixture = decodeLife(custodyFile.payload);
+  const custodyChild = makeNpc(custodyFixture, 'npc-browser-custody-child', 2, 'Child', 'Morgan Brooks');
+  custodyChild.city = distant.city;
+  custodyFixture.social.people.push(custodyChild);
+  ensureNpc(custodyFixture, custodyChild);
+  custodyFixture.social.parents[custodyChild.id] = ['self', distant.id];
+  custodyFixture.social.children[custodyChild.id] = { year: custodyFixture.year - custodyChild.age, adopted: false, wellbeing: 75,
+    learning: 50, confidence: 50, supportEnded: false };
+  custodyFixture.social.custody = { ...custodyFixture.social.custody,
+    [custodyChild.id]: { other: distant.id, residence: 'other', since: custodyFixture.year } };
+  const cost = visitFee(custodyFixture, custodyChild);
+  if (custodyFixture.character.bank < cost) postTransaction(custodyFixture, 'Travel savings', cost, 'other');
+  for (let attempt = 0; attempt < 100 && npcRandom(custodyFixture, `household:${distant.id}:custody-visit`, custodyFixture.year).next() >= .1; attempt++) {
+    custodyFixture.seed++;
+  }
+  await page.evaluate(saveSlot, { id: slot, entry: { ...custodyFile, payload: JSON.stringify(custodyFixture) } });
+  await page.reload();
+  const coParenting = section(`Co-parenting · ${custodyChild.name}`);
+  await coParenting.getByRole('button', { name: 'Manage Options', exact: true }).click();
+  assert.ok(await coParenting.getByRole('button', { name: 'Shared care', exact: true }).isDisabled());
+  await coParenting.getByRole('button', { name: `Visit ${custodyChild.name}`, exact: true }).click();
+  await dialog('A Visit With Family').waitFor();
+  const visited = await read();
+  assert.equal(visited.character.bank, custodyFixture.character.bank - cost);
+  assert.equal(visited.social.relationships[custodyChild.id].visit.city, distant.city);
+  assert.deepEqual(visited.social.parents[custodyChild.id], ['self', distant.id]);
+  assert.equal(visited.social.custody[custodyChild.id].residence, 'other');
+  await acknowledgeEvents(page);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(errors, []);
-  console.log('Social smoke passed at 320px and 390px: gift rotation and payment, outing enjoyment, agreements, and encounters after reload.');
+  console.log('Social smoke passed at 320px and 390px: gifts, outings, relationships, encounters, and cross-city custody visits after reload.');
 } finally {
   await browser.close();
 }

@@ -23,7 +23,11 @@ The shared lookup resolves NPC IDs across the original parent, education, employ
 
 Version 7 initializes missing personality and financial snapshots deterministically. Versions 1–6 retain the previous migration paths and existing journal, assets, illness references, and decisions. New timelines and family links are recorded only when gameplay creates them. The codec validates unique IDs, parent age gaps and references, active relationship consistency, and the participant for an unresolved contextual decision.
 
-The annual loop ages each collection once and advances up to 18 selected NPC careers with relatives, partners, and co-parents prioritized. New social identities are capped at 36. Memories keep the last 12 entries per NPC and romance histories keep the last 30, with the journal retaining event history.
+The annual loop ages each collection once. The rotating scheduler permits up to 18 detailed NPC updates, with reserves of 11 core, four established, and three peripheral contacts. Newly generated identities use 36 active slots and up to 112 stored slots. Deceased relatives and former generated family partners release active slots while their IDs, profiles, and family references stay available. Memories keep the last 12 entries per NPC and romance histories the last 30.
+
+`npcUnions.ts` is the shared writer for independent partnerships. Each union uses the two original contact IDs and its start year. Separation records whether the couple has resumed living as partners. An ended union keeps its closure date and reason. There can be one open union per NPC and up to 128 records. When loading older saves, a recorded union takes precedence over a stale informal partner pointer. A legacy union with a deceased participant closes using the known age at death. Save version 11 accepts the added fields and retains existing ancestry and decisions.
+
+`household.ts` reconciles dependent residence during player relocation and around annual settlement when the NPC location changes. Both parent IDs remain in `social.parents`. The custody record determines the primary household, support direction, childcare liability, and which parent can arrange or pay for a visit.
 
 Contextual NPC events use the existing pending event ID and a saved participant ID. Scheduled and ordinary life events resolve first. At most one NPC invitation enters the decision slot once it is free. Informational notices keep their journal order and wait behind any decision.
 
@@ -63,6 +67,6 @@ An owned asset has a separate ownership ID and a catalog ID. Version 10 assigns 
 
 ## Relationship state
 
-`relationships.ts` derives attraction and satisfaction from the existing bond and contextual indicators. The sparse relationship registry uses existing NPC IDs. It stores agreements, the latest conflict for each category, up to four evidence records for the current incident, a bounded memory ring, significant milestones, visits, and promises. `relationshipCodec.ts` checks cross-record IDs, dates, and values. Version 11 initializes the registry empty for migrated lives.
+`relationships.ts` derives attraction and satisfaction from the existing bond and contextual indicators. The sparse relationship registry uses existing NPC IDs. It stores agreements, the latest open or resolved conflict for each category, up to four evidence records for the current incident, a bounded memory ring, first milestones, visits, and promises. Significant events can also write one of up to 32 dated episodes per contact. When an old episode is compacted, its kind retains a count and date range. Support episodes are compacted first. Ancestry and historical unions have independent records. `relationshipCodec.ts` validates the data and accepts version 11 saves with no episode fields.
 
 Annual relationship evaluation uses elapsed personal outcomes and current locations. Contextual events use the existing pending decision slot, and relationship notices use the journal order. Hidden boundary evidence stays out of the concern view until discovery. Browser and native share the action validation and view models.

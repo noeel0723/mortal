@@ -4,7 +4,7 @@ import { recordNotice } from './eventNotices.ts';
 import { friendshipExperience } from './friendships.ts';
 import { hobbyGroupContact, personalizedLibraryHobbies, sharedHobbies } from './hobbies.ts';
 import { clamp, record } from './journal.ts';
-import { ensureNpc, makeNpc, newPeopleLimit, npcRandom, remember } from './npcs.ts';
+import { communicationCapacity, ensureNpc, makeNpc, npcRandom, remember } from './npcs.ts';
 import { communicationEnded, inPersonIssue, recordSocialExperience, relationshipMemory, trackConnection } from './relationships.ts';
 import { findContact } from './school.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
@@ -28,7 +28,7 @@ function knownGuest(life: Life, source: MeetingSource) {
 export function meetingIssue(life: Life, source: MeetingSource) {
   if (life.character.causeOfDeath || life.pending) return 'Resolve the current life event first.';
   if (life.character.age < sources[source].age) return `Available from age ${sources[source].age}.`;
-  if (!knownGuest(life, source) && life.social.people.filter(({ role }) => role === 'Acquaintance').length >= newPeopleLimit - 8) {
+  if (!knownGuest(life, source) && !communicationCapacity(life)) {
     return 'Your social circle is full.';
   }
   return null;

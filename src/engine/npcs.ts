@@ -11,6 +11,7 @@ import { familyRelation } from './kinship.ts';
 import { friendshipStage } from './friendships.ts';
 import { indexedCents, localExpense, marketSalaryFactor } from './pricing.ts';
 import { npcNamePicker } from './npcNames.ts';
+import { activeNpcUnion, npcUnionLimit, startNpcUnion } from './npcUnions.ts';
 import { qualifiedNpc } from './npcQualifications.ts';
 import { seededRandom } from './random.ts';
 import { national } from './world.ts';
@@ -21,8 +22,23 @@ import type { Contact, Life } from './types.ts';
 
 export const npcAnnualLimit = 18;
 export const newPeopleLimit = 36;
-export const communicationCapacity = (life: Life) => life.social.people.filter(({ role }) => role === 'Acquaintance').length < newPeopleLimit - 8 &&
-  life.social.people.length + (life.social.pregnancies?.length ?? 0) < newPeopleLimit;
+export const storedPeopleLimit = 112;
+export function familyArchiveIds(life: Life) {
+  const active = new Set(life.social.unions?.filter(({ ended }) => !ended).flatMap(({ people }) => people));
+  const former = new Set(life.social.unions?.filter(({ ended }) => !!ended).flatMap(({ people }) => people));
+  return new Set(life.social.people.filter((person) => {
+    const generatedPartner = person.id.startsWith('npc-family-partner-') || person.id.startsWith('npc-step-parent-');
+    return (!person.alive && (person.role !== 'Acquaintance' || generatedPartner)) ||
+      (generatedPartner && former.has(person.id) && !active.has(person.id));
+  }).map(({ id }) => id));
+}
+export function hasPeopleRoom(life: Life, count = 1, reserved = life.social.pregnancies?.length ?? 0) {
+  if (life.social.people.length + count + reserved <= newPeopleLimit) return true;
+  return life.social.people.length + count + reserved <= storedPeopleLimit &&
+    life.social.people.length - familyArchiveIds(life).size + count + reserved <= newPeopleLimit;
+}
+export const communicationCapacity = (life: Life) => hasPeopleRoom(life) &&
+  life.social.people.filter(({ role, id }) => role === 'Acquaintance' && !id.startsWith('npc-family-partner-')).length < newPeopleLimit - 8;
 export const interests = ['reading', 'cooking', 'hiking', 'music', 'sketching', 'chess', 'gardening', 'photography'] as const;
 const savings = { 'working-class': 15500, 'middle-income': 41500, affluent: 82000 };
 
@@ -240,8 +256,14 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
       const learning = life.social.children[person.id]?.learning ?? 50;
       const choices = programs.filter((program) => (program.level === 'undergraduate' || program.level === 'vocational') &&
         institutionById.get(program.institutionId)?.city === person.city);
-      if (choices.length && profile.traits.ambition + profile.traits.discipline + learning >= 155 && random.next() < .62) {
-        const program = choices[random.integer(0, choices.length - 1)]!;
+      const readiness = profile.traits.ambition + profile.traits.discipline + learning + ((child?.confidence ?? 50) - 50) * .25;
+      if (choices.length && readiness >= 155 && random.next() < .62) {
+        const fit = (aptitude: string) => (aptitude === 'creative' && profile.interests.some((interest) => ['music', 'sketching', 'photography', 'cooking'].includes(interest))) ||
+          (aptitude === 'academic' && profile.interests.some((interest) => ['chess', 'reading'].includes(interest))) ||
+          (aptitude === 'social' && profile.traits.sociability >= 65);
+        const preferred = choices.filter((program) => 'aptitude' in program && fit(program.aptitude));
+        const available = preferred.length && random.next() < .7 ? preferred : choices;
+        const program = available[random.integer(0, available.length - 1)]!;
         profile.familyStudies = { program: program.id, started: life.year, graduation: life.year + program.duration };
         person.occupation = 'Student';
         profile.status = 'student';
@@ -313,22 +335,25 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
     const linked = profile.localPartner ? byId.get(profile.localPartner) : undefined;
     if (linked && !linked.alive) profile.localPartner = null;
     const dependent = life.social.parents[person.id]?.includes('self') && person.age < 18;
-    const union = life.social.unions?.some(({ people }) => people.includes(person.id));
-    if (detailed && (!family || directRelative && !dependent) && !partners.has(person.id) && person.age >= 20) {
+    const union = activeNpcUnion(life, person.id);
+    const separated = union?.separation && union.separation.resumed === undefined;
+    const coparent = Object.values(life.social.custody ?? {}).some(({ other }) => other === person.id);
+    if (detailed && (!family || directRelative && !dependent || coparent || separated) && !partners.has(person.id) && person.age >= 18) {
       const previous = person.city;
       const movingHome = child && child.atHome !== true && !union && profile.status === 'seeking' &&
         profile.savings < 3200 && person.bond.trust >= 60 && random.next() < .16;
       if (movingHome) {
         person.city = life.character.city;
         child.atHome = true;
-      } else if (child?.atHome && (union || (profile.status === 'employed' && profile.savings >= 9000 && random.next() < .18))) {
+      } else if (child?.atHome && (union && !separated || (profile.status === 'employed' && profile.savings >= 9000 &&
+        random.next() < .1 + child.confidence / 625))) {
         child.atHome = false;
         remember(life, person, 'Moved into a place of their own.');
         if (updates < 2) {
           recordNotice(life, 'family', 'A Place of Their Own', `${person.name} moved into a place of their own in ${person.city}.`);
           updates++;
         }
-      } else if (!('employerId' in person) && (!union || !linked?.alive) && random.next() < (directRelative ? .025 : .012)) person.city = random.pick(cities);
+      } else if (!('employerId' in person) && (!union || separated || !linked?.alive) && random.next() < (directRelative ? .025 : .012)) person.city = random.pick(cities);
       if (previous !== person.city) {
         profile.movedFrom = previous;
         if (child && !movingHome) child.atHome = false;
@@ -340,16 +365,14 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
       }
       if (!union && profile.localPartner && random.next() < .08) {
         const other = life.social.profiles[profile.localPartner];
-        if (other) other.localPartner = null;
+        if (other?.localPartner === person.id) other.localPartner = null;
         profile.localPartner = null;
-      } else if (!union && !directRelative && !profile.localPartner && random.next() < profile.traits.sociability / 2200) {
-        const other = important.find((candidate) => candidate.id !== person.id && candidate.age >= 21 && candidate.city === person.city && !isFamily(life, candidate.id) &&
+      } else if (!union && !directRelative && !profile.localPartner && (life.social.unions?.length ?? 0) < npcUnionLimit - 24 &&
+        random.next() < profile.traits.sociability / 2200) {
+        const other = important.find((candidate) => candidate.id !== person.id && candidate.age >= 18 && candidate.city === person.city && !isFamily(life, candidate.id) &&
           !partners.has(candidate.id) && !ensureNpc(life, candidate).localPartner &&
           profile.preferences.includes(candidate.gender) && ensureNpc(life, candidate).preferences.includes(person.gender));
-        if (other) {
-          profile.localPartner = other.id;
-          ensureNpc(life, other).localPartner = person.id;
-        }
+        if (other) startNpcUnion(life, person, other);
       }
     }
   }

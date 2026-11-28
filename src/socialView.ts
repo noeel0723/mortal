@@ -81,6 +81,8 @@ export function personalityLabels(life: Life, person: Contact) {
 
 export function familyTreeGroups(life: Life) {
   const groups = relationshipGroups(life);
+  const pastInLaws = new Set(life.social.romances.filter(({ status, person, wedding }) => status !== 'married' &&
+    (wedding !== null || relationshipState(life, person)?.milestones.marriage)).flatMap(({ person }) => life.social.parents[person] ?? []));
   return [
     { label: 'Grandparents', people: groups.relatives.filter(({ id }) => familyRelation(life, id) === 'grandparent') },
     { label: 'Parents', people: groups.parents },
@@ -90,6 +92,7 @@ export function familyTreeGroups(life: Life) {
       const entry = romanceFor(life, person.id);
       return entry?.wedding != null || !!relationshipState(life, person.id)?.milestones.marriage;
     }) },
+    { label: 'Former in-laws', people: allContacts(life).filter(({ id }) => pastInLaws.has(id) && !familyRelation(life, id)) },
     { label: 'Children', people: groups.family.filter(({ role }) => role === 'Child') },
   ].filter(({ people }) => people.length);
 }
@@ -131,7 +134,7 @@ function conversationOptions(life: Life, person: Contact) {
 
 const memories: Record<MemoryKind, string> = { meeting: 'First Meeting', date: 'First Date', commitment: 'Commitment', engagement: 'Engagement',
   marriage: 'Marriage', support: 'Meaningful Support', conflict: 'Conflict', promise: 'A Promise', boundary: 'Boundary Violation',
-  reconciliation: 'Reconciliation', breakup: 'Relationship Ended', adoption: 'Adoption', birth: 'Birth', bereavement: 'Bereavement',
+  reconciliation: 'Reconciliation', breakup: 'Relationship Ended', divorce: 'Divorce', separation: 'Separation', adoption: 'Adoption', birth: 'Birth', bereavement: 'Bereavement',
   experience: 'Shared Experience', achievement: 'Achievement' };
 
 export function relationshipOverview(life: Life, person: Contact) {

@@ -1,7 +1,8 @@
 import { jobById } from '../data/jobs.ts';
 import { programById } from '../data/academics.ts';
 import { cities, genders } from '../data/veyra.ts';
-import { allContacts, newPeopleLimit } from '../engine/npcs.ts';
+import { allContacts, hasPeopleRoom, storedPeopleLimit } from '../engine/npcs.ts';
+import { npcUnionLimit, unionEndReasons, unionId, unionOther } from '../engine/npcUnions.ts';
 import { familyRelation } from '../engine/kinship.ts';
 import { validNpcProgram } from '../engine/npcQualifications.ts';
 import { isActiveRomance } from '../engine/love.ts';
@@ -32,7 +33,7 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
   const amount = (value: unknown) => integer(value, 0, Number.MAX_SAFE_INTEGER);
   const history = (value: unknown, length: number) => Array.isArray(value) && value.length <= length &&
     value.every((item: unknown) => record(item) && date(item.year) && typeof item.text === 'string');
-  if (!record(social) || !Array.isArray(social.people) || social.people.length > newPeopleLimit ||
+  if (!record(social) || !Array.isArray(social.people) || social.people.length > storedPeopleLimit ||
     !social.people.every((person: unknown) => savedPerson(person) && typeof person.id === 'string' &&
       /^npc-[a-z0-9-]+$/.test(person.id) && ['Sibling', 'Grandparent', 'Child', 'Relative', 'Acquaintance'].includes(String(person.role)) &&
       typeof person.friend === 'boolean') || !record(social.profiles) || !record(social.parents) || !record(social.children) ||
@@ -79,8 +80,8 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
   const gender = (id: string) => id === 'self' ? character.gender : contacts.find((person) => person.id === id)?.gender;
   const mothers = new Set<string>();
   const pregnancies = social.pregnancies;
-  if (pregnancies !== undefined && (!Array.isArray(pregnancies) || pregnancies.length + Object.keys(social.children).length > 4 ||
-    pregnancies.length + social.people.length > newPeopleLimit || !pregnancies.every((item) => {
+  if (pregnancies !== undefined && (!Array.isArray(pregnancies) || pregnancies.length + social.people.filter((person) =>
+    person.alive && person.age < 18 && Object.hasOwn(social.children, person.id)).length > 4 || !pregnancies.every((item) => {
       if (!record(item) || typeof item.mother !== 'string' || typeof item.father !== 'string' ||
         (item.mother === 'self') === (item.father === 'self') || gender(item.mother) !== 'woman' || gender(item.father) !== 'man' ||
         year - born(item.mother) < 18 || year - born(item.mother) > 45 || year - born(item.father) < 18 ||
@@ -109,14 +110,31 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
     return true;
   }
   if (!Object.keys(social.parents).every(acyclic)) return false;
-  const unionPeople = new Set<string>();
-  if (social.unions !== undefined && (!Array.isArray(social.unions) || social.unions.length > 14 || !social.unions.every((union) => {
+  const unionKeys = new Set<string>();
+  if (social.unions !== undefined && (!Array.isArray(social.unions) || social.unions.length > npcUnionLimit || !social.unions.every((union) => {
     if (!record(union) || !date(union.since) || !Array.isArray(union.people) || union.people.length !== 2 ||
-      new Set(union.people).size !== 2 || union.people.some((id) => !ids.has(id) || unionPeople.has(id) || union.since - born(id) < 18) ||
+      new Set(union.people).size !== 2 || union.people.some((id) => !ids.has(id) || union.since - born(id) < 18) ||
       (union.married !== undefined && (!date(union.married) || union.married < union.since))) return false;
-    union.people.forEach((id) => unionPeople.add(id));
+    const key = unionId(union.people, union.since);
+    if (unionKeys.has(key) || (union.id !== undefined && union.id !== key)) return false;
+    unionKeys.add(key);
+    if (union.ended !== undefined && (union.id === undefined || !record(union.ended) || !date(union.ended.year) ||
+      union.ended.year < (union.married ?? union.since) || !unionEndReasons.includes(union.ended.reason) ||
+      (union.ended.reason === 'breakup') !== (union.married === undefined))) return false;
+    if (union.separation !== undefined && (union.id === undefined || !record(union.separation) || union.married === undefined ||
+      !date(union.separation.year) || union.separation.year < union.married || union.separation.year > (union.ended?.year ?? year) ||
+      (union.separation.resumed !== undefined && (!date(union.separation.resumed) || union.separation.resumed < union.separation.year ||
+        union.separation.resumed > (union.ended?.year ?? year))))) return false;
+    if (union.id && !union.ended && union.people.some((id) => !contacts.find((person) => person.id === id)?.alive ||
+      social.profiles[id]?.localPartner !== unionOther(union, id))) return false;
     return true;
   }))) return false;
+  const unionUntil = new Map<string, number>();
+  for (const union of [...(social.unions ?? [])].sort((a, b) => a.since - b.since || (a.ended?.year ?? Infinity) - (b.ended?.year ?? Infinity))) {
+    if (union.people.some((id) => (unionUntil.get(id) ?? -Infinity) > union.since)) return false;
+    union.people.forEach((id) => unionUntil.set(id, union.ended?.year ?? Infinity));
+  }
+  if (!hasPeopleRoom(life, 0, pregnancies?.length ?? 0)) return false;
   for (const [id, child] of Object.entries(social.children)) {
     if (!social.people.some((person) => person.id === id && person.role === 'Child') ||
       !record(child) || !date(child.year) || child.year < born(id) || typeof child.adopted !== 'boolean' || typeof child.supportEnded !== 'boolean' ||

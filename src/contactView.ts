@@ -99,12 +99,15 @@ export function contactHistory(life: Life, person: Contact) {
   const romance = romanceFor(life, person.id);
   const state = relationshipState(life, person.id);
   const labels = { meeting: 'First meeting', date: 'First date', commitment: 'Commitment', engagement: 'Engagement', marriage: 'Marriage',
-    reconciliation: 'Reconciliation', breakup: 'Relationship ended', adoption: 'Adoption', birth: 'Birth', bereavement: 'Bereavement',
+    reconciliation: 'Reconciliation', breakup: 'Relationship ended', divorce: 'Divorce', separation: 'Separation', adoption: 'Adoption', birth: 'Birth', bereavement: 'Bereavement',
     support: 'Support', conflict: 'Conflict', promise: 'Promise', boundary: 'Relationship boundary', experience: 'Shared experience', achievement: 'Achievement' };
   const detailed = [...Object.values(state?.milestones ?? {}), ...(state?.memories ?? []).filter(({ significance, text }) => significance === 'major' || !!text)]
     .map(({ kind, year, text, source, witness }) => ({ year, text: `${text ?? labels[kind]}${
       source === 'reported' && witness ? ` (Told to me by ${findContact(life, witness)?.name ?? 'a contact'}.)` : ''}` }));
-  return [...profile.memories, ...(romance?.history ?? []), ...detailed]
+  const episodes = (state?.episodes ?? []).map(({ year, kind, text }) => ({ year, text: text ?? labels[kind] }));
+  const archive = Object.entries(state?.episodeArchive ?? {}).map(([kind, entry]) => ({ year: entry.last,
+    text: `${labels[kind as keyof typeof labels]} · ${entry.count} earlier ${entry.count === 1 ? 'episode' : 'episodes'} (${entry.first}–${entry.last})` }));
+  return [...profile.memories, ...(romance?.history ?? []), ...detailed, ...episodes, ...archive]
     .filter((item, index, all) => all.findIndex((other) => other.year === item.year && other.text === item.text) === index)
     .sort((a, b) => b.year - a.year);
 }

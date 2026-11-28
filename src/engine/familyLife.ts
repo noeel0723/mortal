@@ -6,10 +6,11 @@ import { childStaysWithPlayer, familyPlanningWillingness } from './household.ts'
 import { setSurname } from './familyNames.ts';
 import { clamp } from './journal.ts';
 import { romanceFor } from './love.ts';
-import { communicationEnded, inPersonIssue, openConcern, recordSocialExperience, relationshipMemory, takingSpace, trackConnection } from './relationships.ts';
+import { communicationEnded, inPersonIssue, openConcern, recordSocialExperience, relationshipEpisode, relationshipMemory, takingSpace, trackConnection } from './relationships.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
 import { pregnancyFactor } from './reproductiveHealth.ts';
-import { ensureNpc, makeNpc, newPeopleLimit, npcRandom, remember } from './npcs.ts';
+import { ensureNpc, hasPeopleRoom, makeNpc, npcRandom, remember } from './npcs.ts';
+import { activeNpcUnion } from './npcUnions.ts';
 import { findContact } from './school.ts';
 import { pickStory } from './stories.ts';
 import type { SocialAction, SocialPerson } from './socialTypes.ts';
@@ -37,23 +38,19 @@ export function parentingAgeIssue(person: Contact, action: keyof typeof parentin
 export function ageFamilyOpportunities(life: Life) {
   const age = life.character.age;
   advanceFamilyNetwork(life);
-  if (age === 2 && life.family.length && !life.social.parents[life.family[0]!.id]) {
-    const parent = life.family[0]!;
-    const elder = makeNpc(life, 'npc-grandparent-1', parent.age + 23, 'Grandparent');
-    if (parent.alive && elder.age < 90) {
-      life.social.people.push(elder);
-      ensureNpc(life, elder);
-      life.social.parents[parent.id] = [elder.id];
-    }
-  }
-  const siblings = life.social.people.filter(({ role }) => role === 'Sibling').length;
+  const siblings = life.social.people.filter(({ alive, role }) => alive && role === 'Sibling').length;
   const living = life.family.filter(({ alive }) => alive);
-  if (age < 3 || age > 13 || siblings >= 3 || !living.length || life.social.people.length >= newPeopleLimit - 3 ||
+  if (age < 3 || age > 13 || siblings >= 4 || !living.length || !hasPeopleRoom(life, 3) ||
     npcRandom(life, 'sibling', life.year).next() > (siblings ? .07 : .18)) return;
-  const step = life.social.unions?.find(({ people, married }) => married && people.includes(living[0]!.id));
-  const parents = living.length === 2 ? living.map(({ id }) => id) : step?.people;
-  if (!parents?.length || parents.some((id) => !findContact(life, id)?.alive)) return;
+  const step = activeNpcUnion(life, living[0]!.id);
+  const parents = living.length === 2 ? living.map(({ id }) => id) : step?.married !== undefined &&
+    (!step.separation || step.separation.resumed !== undefined) ? step.people : undefined;
+  if (!parents?.length || parents.some((id) => {
+    const parent = findContact(life, id);
+    return !parent?.alive || parent.age > 57 || parent.city !== living[0]!.city;
+  }) || Math.min(...parents.map((id) => findContact(life, id)!.age)) > 44) return;
   const sibling = makeNpc(life, `npc-sibling-${life.year}`, 0, 'Sibling');
+  sibling.city = living[0]!.city;
   life.social.people.push(sibling);
   ensureNpc(life, sibling);
   life.social.parents[sibling.id] = [...parents];
@@ -68,7 +65,7 @@ export function annualChildcare(life: Life) {
 
 export function roomForChild(life: Life) {
   const expected = life.social.pregnancies?.length ?? 0;
-  return Object.keys(life.social.children).length + expected < 4 && life.social.people.length + expected < newPeopleLimit;
+  return life.social.people.filter(({ id, age, alive }) => alive && age < 18 && life.social.children[id]).length + expected < 4 && hasPeopleRoom(life);
 }
 
 function welcomeChild(life: Life, partner: Contact, age: number, adopted: boolean, name?: string) {
@@ -93,6 +90,7 @@ export function registerChild(life: Life, child: SocialPerson, partner: Contact 
   if (partner?.alive) {
     ensureNpc(life, partner).commitments += 2000;
     remember(life, partner, story);
+    relationshipEpisode(life, partner.id, adopted ? 'adoption' : 'birth', 18, story, child.id);
   }
   remember(life, child, adopted ? 'Joined the family through adoption.' : 'Born into the family.');
   const notice = recordNotice(life, 'family', adopted ? 'Adoption Day' : 'A New Arrival', story,

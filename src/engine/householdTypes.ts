@@ -16,7 +16,8 @@ export type HouseholdAction = { type: 'household'; person: string } & (
   { action: 'together' | 'separate' | 'responsibilities' | 'career' | 'vacation' | 'anniversary' | 'planning' } |
   { action: 'deposit' | 'withdraw'; amount: number } |
   { action: 'share-asset'; asset: string } |
-  { action: 'custody'; child: string; residence: Custody['residence'] }
+  { action: 'custody'; child: string; residence: Custody['residence'] } |
+  { action: 'custody-visit'; child: string }
 );
 
 export type AdoptionApplication = { candidate: string; city: import('./types.ts').City; applied: number; due: number; partner?: string; fee: number };

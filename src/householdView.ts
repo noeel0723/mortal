@@ -3,6 +3,7 @@ import { dependentChildren, householdIssue, jointTitle } from './engine/househol
 import type { HouseholdAction } from './engine/householdTypes.ts';
 import { contributions, custodyArrangements } from './engine/householdTypes.ts';
 import { assetSaleQuote, ownedAssets } from './engine/property.ts';
+import { visitFee } from './engine/relationships.ts';
 import type { Contact, Life } from './engine/types.ts';
 import { money } from './i18n/en.ts';
 import type { Emoji } from './theme/tokens.ts';
@@ -46,9 +47,14 @@ export function householdGroups(life: Life, person: Contact) {
   for (const child of dependentChildren(life)) {
     const custody = life.social.custody?.[child.id];
     if (custody?.other !== person.id) continue;
-    groups.push({ title: `Co-parenting · ${child.name}`, summary: residenceLabels[custody.residence], controls: custodyArrangements
-      .filter((residence) => residence !== custody.residence)
-      .map((residence) => control({ ...target, action: 'custody', child: child.id, residence }, residenceLabels[residence], 'court')) });
+    const controls = custodyArrangements.filter((residence) => residence !== custody.residence)
+      .map((residence) => control({ ...target, action: 'custody', child: child.id, residence }, residenceLabels[residence], 'court'));
+    if (custody.residence !== 'shared' && person.city !== life.character.city) {
+      const childIsAway = custody.residence === 'other';
+      controls.push(control({ ...target, action: 'custody-visit', child: child.id }, childIsAway ? `Visit ${child.name}` : `Invite ${person.name} to Visit`,
+        'train', childIsAway ? money(visitFee(life, child)) : 'The other parent pays for travel.'));
+    }
+    groups.push({ title: `Co-parenting · ${child.name}`, summary: residenceLabels[custody.residence], controls });
   }
   return groups;
 }

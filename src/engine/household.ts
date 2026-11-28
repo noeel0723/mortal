@@ -5,7 +5,7 @@ import type { Household, HouseholdAction } from './householdTypes.ts';
 import { postTransaction, record } from './journal.ts';
 import { ensureNpc, npcProfile, npcRandom, remember } from './npcs.ts';
 import { assetSaleQuote, ownedAssets } from './property.ts';
-import { communicationEnded, meaningfulTime, openConcern, relationshipSatisfaction, takingSpace } from './relationships.ts';
+import { communicationEnded, meaningfulTime, openConcern, relationshipEpisode, relationshipSatisfaction, stateFor, takingSpace, visitFee } from './relationships.ts';
 import { findContact } from './school.ts';
 import type { City, Contact, Life } from './types.ts';
 
@@ -33,13 +33,9 @@ export function moveHousehold(life: Life, city: City) {
     if (person.city === city) continue;
     if (person.city !== life.character.city) continue;
     const adult = life.social.children[person.id];
-    if (adult && person.age >= 18) {
-      adult.atHome = false;
+    if (adult) {
+      if (person.age >= 18) adult.atHome = false;
       continue;
-    }
-    if (life.social.custody?.[person.id]?.residence === 'shared') {
-      const custody = life.social.custody[person.id]!;
-      if (findContact(life, custody.other)?.alive) continue;
     }
     if (life.social.romances.some(({ person: id, status }) => id === person.id && status === 'married')) {
       const state = life.social.relationships[person.id];
@@ -54,6 +50,32 @@ export function moveHousehold(life: Life, city: City) {
     moved = true;
     const relationship = life.social.relationships[person.id];
     if (relationship) delete relationship.move;
+  }
+  return reconcileCustody(life, city) || moved;
+}
+
+export function reconcileCustody(life: Life, playerCity = life.character.city) {
+  let moved = false;
+  for (const child of dependentChildren(life)) {
+    const existing = life.social.custody?.[child.id];
+    const other = findContact(life, existing?.other ?? life.social.parents[child.id]?.find((id) => id !== 'self'));
+    const household = life.social.household;
+    const together = other?.alive && other.city === playerCity && household?.spouse === other.id && household.living === 'together';
+    if (together || !other?.alive) {
+      if (existing) delete life.social.custody![child.id];
+    } else if (existing?.residence === 'shared' && other.city !== playerCity) {
+      const residence = child.city === other.city ? 'other' : 'player';
+      life.social.custody![child.id] = { ...existing, since: life.year, residence };
+      recordNotice(life, 'family', 'Co-parenting Adjustment', `Living in different cities changed our shared arrangement. ${child.name} will live primarily ${residence === 'other' ? `with ${other.name}` : 'with me'}.`);
+    } else if (!existing && (other.city !== playerCity || household?.spouse === other.id && household.living === 'separate')) {
+      const residence = child.city !== life.character.city && child.city === other.city ? 'other' : 'player';
+      (life.social.custody ??= {})[child.id] = { other: other.id, residence, since: life.year };
+    }
+    const city = other?.alive && life.social.custody?.[child.id]?.residence === 'other' ? other.city : playerCity;
+    if (child.city === city) continue;
+    ensureNpc(life, child).movedFrom = child.city;
+    child.city = city;
+    moved = true;
   }
   return moved;
 }
@@ -90,13 +112,13 @@ export function settleHousehold(life: Life, spouse: Contact, death = false) {
   for (const child of dependentChildren(life)) {
     if (!life.social.parents[child.id]?.includes(spouse.id)) continue;
     const custody = life.social.custody ??= {};
-    custody[child.id] = { other: spouse.id, residence: 'player', since: life.year };
-    child.city = life.character.city;
+    if (!death) custody[child.id] ??= { other: spouse.id, residence: 'player', since: life.year };
   }
+  reconcileCustody(life);
   if (!death) {
     const sharedChildren = dependentChildren(life).some(({ id }) => life.social.parents[id]?.includes(spouse.id));
     record(life, 'family', `We returned each person’s joint savings contributions and kept separate assets and debts. Joint titles will be split when sold.${
-      sharedChildren ? ' Our dependent children stay with me until we agree otherwise.' : ''}`);
+      sharedChildren ? ' We reviewed where our dependent children would live and how to share their costs.' : ''}`);
   }
 }
 
@@ -124,9 +146,10 @@ export function householdCosts(life: Life, housing: number, food: number, childc
 export const childStaysWithPlayer = (life: Life, id: string) => life.social.custody?.[id]?.residence !== 'other';
 
 export function coveredChildCommitments(life: Life, id: string) {
-  const shared = hasSharedEssentials(life, id) && life.social.household?.contribution !== 'essentials';
+  const household = life.social.household;
+  const shared = household?.spouse === id && household.living === 'together' && findContact(life, id)?.city === life.character.city;
   return dependentChildren(life).filter((person) => life.social.parents[person.id]?.includes(id) &&
-    (shared || life.social.custody?.[person.id]?.other === id)).length * 2000;
+    (shared || life.social.custody?.[person.id]?.other === id && childStaysWithPlayer(life, person.id))).length * 2000;
 }
 
 export function settleChildSupport(life: Life) {
@@ -137,7 +160,8 @@ export function settleChildSupport(life: Life) {
     const profile = ensureNpc(life, other);
     const factor = custody.residence === 'shared' ? .045 : .09;
     if (custody.residence === 'other') {
-      const due = Math.min(3600, Math.round((life.career.current?.salary ?? 0) * factor));
+      const income = life.career.current?.salary ?? life.wealth.pension.lastBenefit;
+      const due = Math.min(3600, Math.round(income * factor));
       profile.savings += -postTransaction(life, `Child support for ${child.name}`, -due, 'relationships');
     } else {
       const support = Math.min(profile.savings, 3600, Math.round(profile.income * factor));
@@ -160,10 +184,18 @@ export function householdIssue(life: Life, person: Contact, action: HouseholdAct
   if (life.character.age < 18 || person.age < 18) return 'Available to adults.';
   if (communicationEnded(life, person.id)) return 'Respect their request for no contact.';
   if (takingSpace(life, person.id)) return 'They’ve asked for time apart.';
-  if (action.action === 'custody') {
+  if (action.action === 'custody' || action.action === 'custody-visit') {
     const child = findContact(life, action.child);
-    return custodyArrangements.includes(action.residence) && child?.alive && child.age < 18 && life.social.custody?.[child.id]?.other === person.id ?
-      null : 'Choose a valid co-parenting arrangement.';
+    const custody = child && life.social.custody?.[child.id];
+    if (!child?.alive || child.age >= 18 || custody?.other !== person.id) return 'Choose a valid co-parenting arrangement.';
+    if (action.action === 'custody-visit') {
+      if (person.city === life.character.city || custody.residence === 'shared') return 'Available when the parents live in different cities.';
+      if (custody.residence === 'other' && life.character.bank < visitFee(life, child)) return 'Your balance does not cover the visit.';
+      if (custody.residence === 'player' && npcProfile(life, person).savings < visitFee(life, child)) return 'The other parent cannot afford the trip right now.';
+      return null;
+    }
+    if (!custodyArrangements.includes(action.residence)) return 'Choose a valid co-parenting arrangement.';
+    return action.residence === 'shared' && person.city !== life.character.city ? 'Shared care requires both parents to live in the same city.' : null;
   }
   if (!life.social.romances.some(({ status, person: id }) => status === 'married' && id === person.id)) return 'Available with your spouse.';
   const household = life.social.household;
@@ -201,10 +233,25 @@ export function applyHousehold(life: Life, action: HouseholdAction) {
     recordNotice(life, 'family', 'Different Priorities', `${person.name} heard me out and wanted more time before changing our plans.`);
     return null;
   }
+  if (action.action === 'custody-visit') {
+    const child = findContact(life, action.child)!;
+    const playerTravels = !childStaysWithPlayer(life, child.id);
+    const cost = visitFee(life, child);
+    if (playerTravels) {
+      postTransaction(life, `Travel to visit ${child.name}`, -cost, 'relationships');
+      stateFor(life, child.id).visit = { year: life.year, city: child.city };
+      meaningfulTime(life, child, 'support', 3);
+    } else profile.savings -= cost;
+    const story = playerTravels ? `${person.name} and I made time for me to visit ${child.name} in ${child.city}.` :
+      `${person.name} paid their own travel costs and came to see ${child.name} in ${child.city}.`;
+    remember(life, child, story);
+    recordNotice(life, 'family', 'A Visit With Family', story);
+    return null;
+  }
   if (action.action === 'custody') {
     const child = findContact(life, action.child)!;
     life.social.custody![child.id] = { other: person.id, residence: action.residence, since: life.year };
-    child.city = action.residence === 'other' ? person.city : life.character.city;
+    reconcileCustody(life);
     recordNotice(life, 'family', 'Co-parenting Agreement', `${person.name} and I agreed that ${child.name} would ${action.residence === 'shared' ? 'share time between our homes' : action.residence === 'player' ? 'live primarily with me' : 'live primarily with them'}.`);
     return null;
   }
@@ -216,6 +263,8 @@ export function applyHousehold(life: Life, action: HouseholdAction) {
   } else if (action.action === 'together' || action.action === 'separate') {
     household.living = action.action;
     story = `${person.name} and I would ${action.action === 'together' ? 'share a home' : 'keep separate homes'} for now.`;
+    reconcileCustody(life);
+    if (action.action === 'separate') relationshipEpisode(life, person.id, 'separation', -6, story);
   } else if (action.action === 'deposit') {
     const partner = Math.min(profile.savings, action.amount);
     household.savings.player += -postTransaction(life, 'My contribution to joint savings', -action.amount, 'relationships');
@@ -249,6 +298,7 @@ export function applyHousehold(life: Life, action: HouseholdAction) {
     story = `${person.name} told me what they want from their career and how we could make room for both of our plans.`;
   }
   meaningfulTime(life, person, 'support', 4);
+  if (action.action === 'vacation') relationshipEpisode(life, person.id, 'support', 12, story);
   remember(life, person, story);
   recordNotice(life, 'family', 'Household Plans', story);
   return null;

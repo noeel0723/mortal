@@ -7,10 +7,10 @@ import { interestsMatch, sharedHobbies } from './hobbies.ts';
 import { clamp } from './journal.ts';
 import { loveSearchIssue } from './loveSearch.ts';
 import { meetingIssue, startMeeting } from './meetings.ts';
-import { ensureNpc, isFamily, newPeopleLimit, npcProfile, npcRandom, remember } from './npcs.ts';
+import { communicationCapacity, ensureNpc, isFamily, npcProfile, npcRandom, remember } from './npcs.ts';
 import { localExpense } from './pricing.ts';
 import { findContact } from './school.ts';
-import { agreementFor, attraction, boundaryEvidence, inPersonIssue, meaningfulTime, openConcern, recentConnections, relationshipEnded, relationshipMemory,
+import { agreementFor, attraction, boundaryEvidence, inPersonIssue, meaningfulTime, openConcern, recentConnections, relationshipEnded, relationshipEpisode, relationshipMemory,
   repairRelationship, restartRelationship, responseScale, socialReturn, successfulContact, takingSpace, trackConnection, visibleConcerns } from './relationships.ts';
 import type { RelationshipState } from './relationshipTypes.ts';
 import { pickStory } from './stories.ts';
@@ -117,10 +117,15 @@ export function changeRomance(life: Life, id: string, status: Romance['status'],
     delete life.social.profiles[id]?.casualContact;
     restartRelationship(life, id);
     relationshipMemory(life, id, 'date', 8, true, { text, source: 'experienced' });
+    if (previous === 'broken-up' || previous === 'divorced') {
+      relationshipMemory(life, id, 'reconciliation', 8, true, { text, source: 'experienced' });
+      relationshipEpisode(life, id, 'reconciliation', 8, text);
+    }
     boundaryEvidence(life, [id], 'date');
   }
   if (status === 'engaged' || status === 'married') {
     relationshipMemory(life, id, status === 'engaged' ? 'engagement' : 'marriage', 12, true, { text, source: 'experienced' });
+    if (status === 'married') relationshipEpisode(life, id, 'marriage', 12, text);
     meaningfulTime(life, findContact(life, id)!, 'time', 8);
   }
 }
@@ -131,6 +136,8 @@ export function endRomance(life: Life, person: Contact, text: string, reason: No
   if (divorce) settleHousehold(life, person);
   if (profile.datingGoal && (reason === 'betrayal' || reason === 'conflict')) profile.datingGoal = 'not-looking';
   changeRomance(life, person.id, divorce ? 'divorced' : 'broken-up', text);
+  if (divorce) relationshipMemory(life, person.id, 'divorce', -12, true, { text, source: 'experienced' });
+  relationshipEpisode(life, person.id, divorce ? 'divorce' : 'breakup', -12, text);
   person.bond.affection = clamp(person.bond.affection - 12);
   relationshipEnded(life, person.id, reason);
 }
@@ -163,7 +170,7 @@ export function loveIssue(life: Life, action: LoveAction, checkPartnerPrice = tr
     if (action.source === 'hobbies' || action.source === 'neighborhood') return meetingIssue(life, action.source);
     if (life.character.age < 18) return 'Dating opens at age 18.';
     if (playerDatingProfile(life).goal === 'not-looking') return 'Update your relationship goal in Dating Profile to start looking.';
-    if (life.social.people.filter(({ role }) => role === 'Acquaintance').length >= newPeopleLimit - 8) return 'Your social circle is full.';
+    if (!communicationCapacity(life)) return 'Your social circle is full.';
     return loveSearchIssue(life, action.source);
   }
   const person = findContact(life, action.person);

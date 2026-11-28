@@ -3,6 +3,7 @@ import { record } from './journal.ts';
 import { relationshipMemory, relationshipSatisfaction, relationshipState, stateFor } from './relationships.ts';
 import { ensureNpc, isFamily, npcProfile } from './npcs.ts';
 import { familyRole } from './kinship.ts';
+import { settleNpcWidowhood } from './npcUnions.ts';
 import { seededRandom } from './random.ts';
 import { findContact } from './school.ts';
 import type { Category, Contact, DeathResponse, Effect, Life } from './types.ts';
@@ -26,6 +27,7 @@ export function recordContactDeath(life: Life, person: Contact, cause: string, c
   const loss = Math.min(95, Math.round(relationshipSatisfaction(life, person) * .34 + attachment * .48 + Math.min(12, memories * 2) +
     (/accident|sudden/i.test(cause) ? 10 : 0)));
   person.alive = false;
+  settleNpcWidowhood(life, person);
   for (const edge of life.social.graph ?? []) if (edge.people.includes(person.id) && edge.state !== 'historical') {
     edge.state = 'historical';
     edge.changed = life.year;

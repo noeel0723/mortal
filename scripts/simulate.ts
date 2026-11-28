@@ -19,7 +19,8 @@ import { familyIssue } from '../src/engine/familyLife.ts';
 import { activeRomance, activeRomances, datingCompatibility, loveIssue } from '../src/engine/love.ts';
 import { agreementFor, careIssue, earlyConnection, inPersonIssue, relationshipSatisfaction, visibleConcerns } from '../src/engine/relationships.ts';
 import type { RelationshipCareAction } from '../src/engine/relationshipTypes.ts';
-import { allContacts, newPeopleLimit } from '../src/engine/npcs.ts';
+import { allContacts, familyArchiveIds, hasPeopleRoom } from '../src/engine/npcs.ts';
+import { unionOther } from '../src/engine/npcUnions.ts';
 import { doctors } from '../src/data/doctors.ts';
 import { healthcareQuote } from '../src/engine/health.ts';
 import { relationshipIssue } from '../src/engine/interactions.ts';
@@ -50,6 +51,8 @@ import { observeSocialLife, playerSocialStrategies, playSocialStrategy, summariz
 const count = Number(process.argv[2] ?? 1000);
 const communitySample = { gatherings: 0, clubSessions: 0, readingCircles: 0, peakEdges: 0, peakDegree: 0, peakMembersPerClub: 0 };
 const started = performance.now();
+const familyConsistency = { singleParentStarts: 0, fourGrandparents: 0, marriages: 0, divorces: 0, widowed: 0, remarriages: 0,
+  peakStoredContactsAtEnd: 0, peakHistoricalFamilyAtEnd: 0, peakUnionsAtEnd: 0 };
 assert.ok(Number.isInteger(count) && count >= 1 && count <= 100000, 'Choose between 1 and 100000 lives.');
 const ages: number[] = [];
 const templates = new Set<string>();
@@ -635,7 +638,14 @@ for (let seed = 1; seed <= count; seed++) {
     if (firstEliteAge === undefined && Object.values(life.skills.entries).some(({ best }) => best >= 90)) firstEliteAge = life.character.age;
     const contacts = allContacts(life);
     assert.equal(new Set(contacts.map(({ id }) => id)).size, contacts.length);
-    assert.ok(life.social.people.length <= newPeopleLimit);
+    assert.ok(hasPeopleRoom(life, 0), `Seed ${seed} at age ${life.character.age} exceeded the active family and social roster budget. ` +
+      `${life.social.people.length} stored contacts, ${familyArchiveIds(life).size} archived family, ${life.social.pregnancies?.length ?? 0} expected births.`);
+    const paired = new Set<string>();
+    for (const union of life.social.unions ?? []) if (!union.ended) for (const id of union.people) {
+      assert.ok(!paired.has(id), 'An NPC has two active unions');
+      assert.equal(life.social.profiles[id]?.localPartner, unionOther(union, id));
+      paired.add(id);
+    }
     assert.ok(contacts.every((person) => person.age >= 0 && person.age <= maxAge &&
       Object.values(person.bond).every((value) => value >= 0 && value <= 100)));
     for (const [child, parents] of Object.entries(life.social.parents)) {
@@ -780,6 +790,19 @@ for (let seed = 1; seed <= count; seed++) {
   for (const event of life.seen) templates.add(event);
   contextualEvents += life.seen.length;
   ages.push(life.character.age);
+  familyConsistency.singleParentStarts += Number(life.family.length === 1);
+  familyConsistency.fourGrandparents += Number(life.social.people.filter(({ role }) => role === 'Grandparent').length === 4);
+  familyConsistency.peakStoredContactsAtEnd = Math.max(familyConsistency.peakStoredContactsAtEnd, life.social.people.length);
+  familyConsistency.peakHistoricalFamilyAtEnd = Math.max(familyConsistency.peakHistoricalFamilyAtEnd, familyArchiveIds(life).size);
+  familyConsistency.peakUnionsAtEnd = Math.max(familyConsistency.peakUnionsAtEnd, life.social.unions?.length ?? 0);
+  const marriedNpcs = new Set<string>();
+  for (const union of (life.social.unions ?? []).filter(({ married }) => married !== undefined).sort((a, b) => a.married! - b.married!)) {
+    familyConsistency.marriages++;
+    familyConsistency.divorces += Number(union.ended?.reason === 'divorce');
+    familyConsistency.widowed += Number(union.ended?.reason === 'widowed');
+    familyConsistency.remarriages += Number(union.people.some((id) => marriedNpcs.has(id)));
+    union.people.forEach((id) => marriedNpcs.add(id));
+  }
 }
 
 ages.sort((a, b) => a - b);
@@ -829,6 +852,7 @@ console.log(JSON.stringify({
   adoptions,
   divorces,
   livingNpcs: summarizeLivingNpcs(),
+  familyConsistency,
   relationships: Object.fromEntries([...relationshipOutcomes].map(([strategy, { duration, satisfaction, ...stats }]) => [strategy, {
     ...stats, durationYears: percentiles(duration), annualSatisfaction: percentiles(satisfaction),
     marriageRate: Math.round(stats.withMarriage / stats.lives * 1000) / 10,

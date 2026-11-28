@@ -10,8 +10,8 @@ import { localExpense } from './pricing.ts';
 import { findContact } from './school.ts';
 import { activeRomanceStatuses } from './socialTypes.ts';
 import type { Romance } from './socialTypes.ts';
-import { careActions, milestoneKinds } from './relationshipTypes.ts';
-import type { Agreement, BreachKind, Concern, MemoryKind, RelationshipCareAction, RelationshipState } from './relationshipTypes.ts';
+import { careActions, episodeLimit, milestoneKinds } from './relationshipTypes.ts';
+import type { Agreement, BreachKind, Concern, EpisodeKind, MemoryKind, RelationshipCareAction, RelationshipState } from './relationshipTypes.ts';
 import type { City, Contact, Life } from './types.ts';
 
 export const concernLabels: Record<Concern, string> = { neglect: 'Too little time together', money: 'Financial pressure', workload: 'Work-life imbalance',
@@ -39,6 +39,24 @@ export function stateFor(life: Life, id: string): RelationshipState {
   return life.social.relationships[id] ??= { agreement: 'legacy', conflicts: [], memories: [], milestones: {} };
 }
 
+export function relationshipEpisode(life: Life, id: string, kind: EpisodeKind, impact: number, text?: string, occurrence?: string) {
+  const state = stateFor(life, id);
+  const reference = occurrence ?? `episode-${1 + (state.episodeArchive?.[kind]?.count ?? 0) +
+    (state.episodes?.filter((episode) => episode.kind === kind).length ?? 0)}`;
+  const episodeId = `${id}:${life.year}:${kind}:${reference}`;
+  if (state.episodes?.some((episode) => episode.id === episodeId)) return;
+  const episodes = [...(state.episodes ?? []), { id: episodeId, kind, year: life.year, impact, reference,
+    ...(text ? { text: text.slice(0, 360) } : {}) }];
+  if (episodes.length > episodeLimit) {
+    const support = episodes.findIndex((episode) => episode.kind === 'support');
+    const old = episodes.splice(support >= 0 ? support : 0, 1)[0]!;
+    const archived = state.episodeArchive?.[old.kind];
+    state.episodeArchive = { ...state.episodeArchive, [old.kind]: { count: (archived?.count ?? 0) + 1,
+      first: Math.min(archived?.first ?? old.year, old.year), last: Math.max(archived?.last ?? old.year, old.year) } };
+  }
+  state.episodes = episodes;
+}
+
 export function relationshipMemory(life: Life, id: string, kind: MemoryKind, impact: number, significant = false,
   context: Pick<RelationshipState['memories'][number], 'text' | 'activity' | 'source' | 'witness'> = {}) {
   const state = stateFor(life, id);
@@ -54,6 +72,9 @@ export function relationshipMemory(life: Life, id: string, kind: MemoryKind, imp
   const milestone = milestoneKinds.find((entry) => entry === kind);
   if (milestone && (!state.milestones[milestone] || (state.milestones[milestone]?.year === life.year && !state.milestones[milestone]?.text && context.text))) {
     state.milestones[milestone] = memory;
+  }
+  if (significant && (kind === 'birth' || kind === 'adoption' || kind === 'bereavement' || kind === 'support' && impact >= 10)) {
+    relationshipEpisode(life, id, kind, impact, context.text, kind === 'support' ? undefined : 'annual');
   }
 }
 
@@ -226,7 +247,10 @@ export function repairRelationship(life: Life, person: Contact, repair: number, 
   conflict.repairYear ??= life.year;
   conflict.severity = Math.min(conflict.severity, Math.max(threshold, conflict.severity - repair));
   conflict.state = conflict.severity === 0 ? 'resolved' : 'repairing';
-  if (conflict.state === 'resolved' && serious) relationshipMemory(life, person.id, 'reconciliation', 5, true);
+  if (conflict.state === 'resolved' && serious) {
+    relationshipMemory(life, person.id, 'reconciliation', 5, true);
+    relationshipEpisode(life, person.id, 'reconciliation', 5, `We resolved our disagreement about ${concernLabels[conflict.kind].toLowerCase()}.`, conflict.id);
+  }
   conflict.updated = life.year;
 }
 
@@ -502,6 +526,7 @@ export function applyRelationshipCare(life: Life, action: RelationshipCareAction
       story = `${name} recognized the effort I’d made over time. We agreed to put the issue behind us and keep following through.`;
       successfulContact(life, person);
       relationshipMemory(life, id, 'reconciliation', 9, true, { text: story, source: 'experienced' });
+      relationshipEpisode(life, id, 'reconciliation', 9, story);
     } else story = `${name} said they could see the effort, but weren’t ready to put the conflict behind us yet.`;
   } else {
     const channel = { phone: 'called', message: 'messaged', video: 'video called', visit: 'visited', counseling: 'went to counseling with',

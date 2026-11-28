@@ -6,9 +6,13 @@ export const concerns = ['neglect', 'money', 'workload', 'jealousy', 'promise', 
 export type Concern = typeof concerns[number];
 export const conflictStates = ['open', 'repairing', 'resolved'] as const;
 export const memoryKinds = ['meeting', 'date', 'commitment', 'engagement', 'marriage', 'support', 'conflict', 'promise', 'boundary',
-  'reconciliation', 'breakup', 'birth', 'adoption', 'bereavement', 'experience', 'achievement'] as const;
+  'reconciliation', 'breakup', 'divorce', 'separation', 'birth', 'adoption', 'bereavement', 'experience', 'achievement'] as const;
 export type MemoryKind = typeof memoryKinds[number];
-export const milestoneKinds = ['meeting', 'date', 'commitment', 'engagement', 'marriage', 'reconciliation', 'breakup', 'birth', 'adoption', 'bereavement'] as const;
+export const milestoneKinds = ['meeting', 'date', 'commitment', 'engagement', 'marriage', 'reconciliation', 'breakup', 'divorce', 'separation', 'birth', 'adoption', 'bereavement'] as const;
+export const episodeKinds = ['marriage', 'divorce', 'separation', 'breakup', 'reconciliation', 'bereavement', 'birth', 'adoption', 'support'] as const;
+export type EpisodeKind = typeof episodeKinds[number];
+export const episodeLimit = 32;
+export type RelationshipEpisode = { id: string; kind: EpisodeKind; year: number; impact: number; reference: string; text?: string };
 export const breachKinds = ['date', 'commitment', 'intimacy'] as const;
 export type BreachKind = typeof breachKinds[number];
 
@@ -22,6 +26,8 @@ export type RelationshipConflict = {
 export type RelationshipState = {
   agreement: Agreement; conflicts: RelationshipConflict[]; memories: RelationshipMemory[];
   milestones: Partial<Record<typeof milestoneKinds[number], RelationshipMemory>>;
+  episodes?: RelationshipEpisode[];
+  episodeArchive?: Partial<Record<EpisodeKind, { count: number; first: number; last: number }>>;
   lastMeaningful?: number; lastAgreementTalk?: number; apartUntil?: number; visit?: { year: number; city: City }; move?: { year: number; city?: City };
   promise?: { year: number; due: number; kind: 'time' | 'support'; status: 'pending' | 'kept' | 'broken' };
   endedBecause?: 'player' | 'betrayal' | 'neglect' | 'conflict' | 'death';

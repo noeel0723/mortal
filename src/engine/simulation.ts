@@ -19,7 +19,7 @@ import { advanceFriendships, friendshipExperience, friendshipResponse } from './
 import { giveGift } from './gifts.ts';
 import { advanceIllnesses, startIllness, visitHealthcare } from './health.ts';
 import { playerPatient } from './healthTypes.ts';
-import { applyHousehold } from './household.ts';
+import { applyHousehold, reconcileCustody } from './household.ts';
 import { sharedHobbies, spendTimeOnHobby } from './hobbies.ts';
 import { skills } from '../data/skills.ts';
 import { contactIssue, performRelationshipActivity } from './interactions.ts';
@@ -127,6 +127,7 @@ function ageUp(life: Life) {
   }
   ageWorkplace(life, maxAge, aged);
   ageNewPeople(life, maxAge, aged);
+  reconcileCustody(life);
   annualFinance(life, elapsedAge);
   closeCareerYear(life);
   const elapsedWorld = life.world;
@@ -134,6 +135,7 @@ function ageUp(life: Life) {
   advanceIllnesses(life);
   advanceReproductiveHealth(life);
   advanceNpcLives(life, elapsedWorld);
+  reconcileCustody(life);
   advanceNeighborhood(life);
   advanceClubMemberships(life);
   advanceSocialGraph(life);
@@ -190,6 +192,7 @@ function ageUp(life: Life) {
     if (triggered.careerEffects) applyCareerEffect(life, triggered.careerEffects);
   }
   advanceRelationships(life);
+  reconcileCustody(life);
   advanceFriendships(life);
   advanceEarlyConnections(life);
   offerSocialEvent(life);
