@@ -120,9 +120,10 @@ test('cinema quotes use local prices and a confirmed film is charged once, inclu
   assert.equal(cinemaQuote(fixture, film.film), price);
   fixture.character.bank = 0;
   fixture.transactions = [];
-  const ticket = cinemaOptions(fixture).find(({ label }) => label === cinemaFilms.documentary.title)!;
+  const ticket = cinemaOptions(fixture)[0]!;
   assert.match(ticket.issue ?? '', /need \$/);
-  assert.ok(ticket.detail?.includes(money(price)));
+  assert.ok(ticket.action.type === 'lifestyle' && ticket.action.activity === 'movie' && ticket.action.film &&
+    ticket.detail?.includes(money(cinemaQuote(fixture, ticket.action.film))));
   assert.match(advance(fixture, film).error ?? '', /need \$/);
   assert.equal(fixture.transactions.length, 0);
   postTransaction(fixture, 'Ticket savings', price, 'other');

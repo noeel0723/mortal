@@ -3,6 +3,7 @@ import { jobById, jobs } from '../data/jobs.ts';
 import type { Job } from '../data/jobs.ts';
 import { recordNotice } from './eventNotices.ts';
 import { clamp, record } from './journal.ts';
+import { lifestyleReadiness } from './lifestyleState.ts';
 import { marketSalaryFactor, salaryBand } from './pricing.ts';
 import { seededRandom } from './random.ts';
 import { developJobSkills, jobSkillStrength } from './skillIntegration.ts';
@@ -262,7 +263,7 @@ export function advanceCareer(life: Life, random: ReturnType<typeof seededRandom
   const skillStrength = jobSkillStrength(life, job);
   const workloadStress = Math.round((job.stress - current.stress) * .18 + overtime * 1.1);
   const performance = Math.round((capacity - current.performance) * .12 + (attributes.discipline - 45) / 13 +
-    Math.min(4, overtime / 2) - current.stress / 23 + random.integer(-3, 3) + skillStrength * .04);
+    Math.min(4, overtime / 2) - current.stress / 23 + random.integer(-3, 3) + skillStrength * .04 + lifestyleReadiness(life) * .35);
   applyCareerEffect(life, {
     performance, stress: workloadStress,
     security: (current.performance >= 60 ? 3 : current.performance < 38 ? -12 : 0) - (economicPressure ? Math.max(0, Math.round((47 - company.demand) / 5)) : 0),

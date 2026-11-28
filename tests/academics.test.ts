@@ -221,7 +221,7 @@ test('low attendance and performance can fail graduation and dead NPCs cannot in
 test('a version 1 graduate gets a migration credential with no invented grades or history', () => {
   const life = resolve(ageTo(createLife(4), 18));
   const legacy = {
-    ...life, version: 1, academic: undefined,
+    ...life, version: 1, academic: undefined, lifestyle: undefined,
     schoolContacts: life.schoolContacts.map((person) => person.role === 'Classmate' ? { ...person, occupation: 'Student' } : person),
   };
   const restored = decodeLife(JSON.stringify(legacy));

@@ -4,6 +4,7 @@ import { eventById } from '../src/data/events.ts';
 import { giftById } from '../src/data/gifts.ts';
 import { decodeLife } from '../src/database/codec.ts';
 import { createLife } from '../src/engine/create.ts';
+import { cinemaRotation } from '../src/engine/cinema.ts';
 import { giftPrice } from '../src/engine/gifts.ts';
 import { postTransaction } from '../src/engine/journal.ts';
 import { activeRomance, partnerDatePrice, romanceFor } from '../src/engine/love.ts';
@@ -235,9 +236,17 @@ try {
 
   await click('Watch a Movie');
   const movie = dialog('Watch a Movie');
-  await movie.getByRole('button', { name: 'Matinee Tickets', exact: true }).click();
+  const beforeMovie = await read();
+  const [firstMovie] = cinemaRotation(beforeMovie, 0, friend.id);
+  const [nextMovie] = cinemaRotation(beforeMovie, 1, friend.id);
+  await movie.getByRole('button', { name: firstMovie.title, exact: true }).waitFor();
+  await click('Close Watch a Movie');
+  await click('Watch a Movie');
+  await movie.getByRole('button', { name: nextMovie.title, exact: true }).click();
   const enjoyment = Number(await movie.getByRole('progressbar', { name: 'Movie Enjoyment' }).getAttribute('value'));
   assert.ok(enjoyment >= 4 && enjoyment < 100);
+  assert.equal((await read()).character.bank, beforeMovie.character.bank - partnerDatePrice(beforeMovie,
+    beforeMovie.communityFriends.find(({ id }) => id === friend.id), 'movie', undefined, nextMovie.id));
   await acknowledgeEvents(page);
   await click('Back to Relationships');
   const parent = life.family[0];
@@ -326,7 +335,8 @@ try {
   assert.equal(await button('Take a Walk').count(), 0);
   await click('Mind & Body');
   await heading('Mind & Body').waitFor();
-  for (const label of ['Take a Walk', 'Rest', 'Exercise', 'Eat a Balanced Meal', 'Meditate']) await button(label).waitFor();
+  for (const label of ['Take a Walk', 'Rest', 'Physical Fitness', 'Nutrition', 'Meditate']) await button(label).waitFor();
+  assert.deepEqual(await page.locator('.play-group h2').allTextContents(), ['Physical Health', 'Mental Wellbeing', 'Recreation', 'Lifestyle Management']);
   await click('Back to Activities');
   await click('Love');
   await heading('Love').waitFor();

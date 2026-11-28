@@ -1,10 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Portrait } from '../../src/components/portrait';
 import { DatingOptions, DatingProfileEditor } from '../../src/components/datingOptions';
-import { DetailModal } from '../../src/components/detailModal';
-import { ActionButton, Heading, Page, Section } from '../../src/components/ui';
-import { cinemaOptions, mindAndBodyActivities, opensCinema, travelActivities, type ActivityControl } from '../../src/activityView';
+import { DetailMeter, DetailModal } from '../../src/components/detailModal';
+import { ActionButton, DataRow, Heading, Page, Section } from '../../src/components/ui';
+import { cinemaOptions, opensCinema, travelActivities, type ActivityControl } from '../../src/activityView';
+import { lifestyleDetails, lifestylePages, mindAndBodyGroups } from '../../src/lifestyleView';
+import type { LifestyleGroup, LifestylePage } from '../../src/lifestyleView';
 import { socialActivityLinks } from '../../src/localSocialView';
 import { canEditFace } from '../../src/engine/appearance';
 import { intimacyGuests, intimacyIssue } from '../../src/engine/intimacy';
@@ -16,7 +18,8 @@ export default function Activities() {
   const { screen } = useLocalSearchParams<{ screen?: string }>();
   const { slot, busy, dispatch } = useGame();
   const [selected, select] = useState<string>();
-  const [cinemaOpen, setCinemaOpen] = useState(false);
+  const [cinemaRound, setCinemaRound] = useState<number>();
+  const nextCinemaRound = useRef(0);
   if (!slot) return null;
   const life = slot.life;
 
@@ -24,10 +27,36 @@ export default function Activities() {
     return (
       <ActionButton key={item.label} icon={item.icon} label={item.label} compactDetail detail={item.issue ?? item.detail}
         disabled={busy || !!item.issue} onPress={() => {
-          if (opensCinema(item)) setCinemaOpen(true);
+          if (opensCinema(item)) setCinemaRound(nextCinemaRound.current++);
           else void dispatch(item.action);
         }} />
     );
+  }
+
+  const wellbeingGroup = ({ title, rows, links, values }: LifestyleGroup) => <Section key={title} title={title}>
+    {values?.map((row) => <DataRow key={row.label} {...row} />)}
+    {rows?.map(action)}
+    {links?.map((item) => <ActionButton key={item.page} icon={item.icon} label={item.label} detail={item.detail} onPress={() =>
+      item.page === 'doctor' ? router.push('/game/doctor') : router.push({ pathname: '/game/activities', params: { screen: item.page } })} />)}
+  </Section>;
+  const cinema = cinemaRound !== undefined && <DetailModal title="Cinema Tickets" open onDismiss={() => setCinemaRound(undefined)}>
+    {cinemaOptions(life, cinemaRound).map((item) => <ActionButton key={item.label} icon={item.icon} label={item.label}
+      detail={[item.detail, item.issue].filter(Boolean).join(' · ')} disabled={busy || !!item.issue}
+      onPress={() => { setCinemaRound(undefined); void dispatch(item.action); }} />)}
+  </DetailModal>;
+
+  if (screen && Object.hasOwn(lifestylePages, screen)) {
+    const page = screen as LifestylePage;
+    const history = life.lifestyle?.history.slice(-8) ?? [];
+    return <Page inGame>
+      <Heading title={lifestylePages[page]} back={() => router.canGoBack() ? router.back() :
+        router.replace({ pathname: '/game/activities', params: { screen: 'mind-body' } })} />
+      {page === 'wellbeing-history' && history.length > 0 && <Section title="Recent Physical Conditioning">
+        {history.map((entry) => <DetailMeter key={entry.year} label={String(entry.year)} value={entry.conditioning} />)}
+      </Section>}
+      {lifestyleDetails(life, page).map(wellbeingGroup)}
+      {cinema}
+    </Page>;
   }
 
   if (screen === 'dating-profile') return <Page inGame>
@@ -64,14 +93,8 @@ export default function Activities() {
       <Page inGame>
         <Heading title={love ? 'Love' : 'Mind & Body'}
           back={() => router.canGoBack() ? router.back() : router.replace('/game/activities')} />
-        <Section title={love ? 'Discover' : 'Wellbeing Activities'}>
-          {love ? <DatingOptions life={life} controls={datingControls(life)} /> : mindAndBodyActivities(life).map(action)}
-        </Section>
-        {!love && cinemaOpen && <DetailModal title="Cinema Tickets" open onDismiss={() => setCinemaOpen(false)}>
-          {cinemaOptions(life).map((item) => <ActionButton key={item.label} icon={item.icon} label={item.label}
-            detail={[item.detail, item.issue].filter(Boolean).join(' · ')} disabled={busy || !!item.issue}
-            onPress={() => { setCinemaOpen(false); void dispatch(item.action); }} />)}
-        </DetailModal>}
+        {love ? <Section title="Discover"><DatingOptions life={life} controls={datingControls(life)} /></Section> : mindAndBodyGroups(life).map(wellbeingGroup)}
+        {!love && cinema}
         {love && <Section title="Casual Encounters">
           {action(hookupControl(life))}
           <ActionButton icon="classroom" label="Threesome" compactDetail detail={groupIssue ?? 'Invite two adults'}

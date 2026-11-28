@@ -26,6 +26,7 @@ import { allContacts, newSocial, syncNpcs } from '../engine/npcs.ts';
 import { restoreLegacyNpcUnions } from '../engine/npcUnions.ts';
 import { validateSocial } from './socialCodec.ts';
 import { validateSkills } from './skillCodec.ts';
+import { validLifestyle } from './lifestyleCodec.ts';
 import { validWorld } from './worldCodec.ts';
 import { validateOwnership, validateWealth } from './wealthCodec.ts';
 
@@ -258,5 +259,6 @@ export function decodeLife(json: string): Life {
     if (!validateWealth(life)) throw new Error('This saved life has invalid banking or investment data.');
   }
   life.version = 11;
+  if (!validLifestyle(life)) throw new Error('This saved life has invalid lifestyle data.');
   return life;
 }

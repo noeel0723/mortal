@@ -667,9 +667,9 @@ for (let seed = 1; seed <= count; seed++) {
     }
     if (seed % 47 === 0 && life.character.age === 17) {
       const legacy = { ...life, version: 3, career: undefined, finance: undefined, illnesses: undefined, notices: undefined,
-        property: undefined, communityFriends: undefined };
-      assert.deepEqual({ ...decodeLife(JSON.stringify(legacy)), social: undefined, skills: undefined, world: undefined, wealth: undefined },
-        { ...life, illnesses: [], notices: [], communityFriends: [], social: undefined, skills: undefined, world: undefined, wealth: undefined });
+        property: undefined, communityFriends: undefined, lifestyle: undefined };
+      assert.deepEqual({ ...decodeLife(JSON.stringify(legacy)), social: undefined, skills: undefined, world: undefined, wealth: undefined, lifestyle: undefined },
+        { ...life, illnesses: [], notices: [], communityFriends: [], social: undefined, skills: undefined, world: undefined, wealth: undefined, lifestyle: undefined });
     }
     const enrollment = life.academic.enrollment;
     if (enrollment) {

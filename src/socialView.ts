@@ -1,3 +1,4 @@
+import { cinemaRotation } from './engine/cinema.ts';
 import { familyIssue, parenting, parentingAgeIssue } from './engine/familyLife.ts';
 import { dateActivities, datingCompatibility, isActiveRomance, isPaidRomanticActivity, loveIssue, partnerDateOptions, partnerDatePrice,
   romanceFor, romanceLabels, weddingPlans } from './engine/love.ts';
@@ -240,9 +241,12 @@ export function firstDateControls(life: Life, person: Contact) {
 const romanceIcons = { date: 'rose', dinner: 'restaurant', movie: 'camera', support: 'support', apologize: 'thanks' } as const;
 const parentingIcons = { care: 'bottle', read: 'library', school: 'study', hobby: 'art', lesson: 'classroom', support: 'support', future: 'talk' } as const;
 
-export function relationshipDialog(life: Life, person: Contact, kind: RelationshipDialogKind) {
+export function relationshipDialog(life: Life, person: Contact, kind: RelationshipDialogKind, round = 0) {
   if (kind === 'first-date') return { title: 'Choose a Date Venue', options: firstDateControls(life, person) };
   if (kind === 'conversation') return { title: 'Have a Conversation', options: conversationOptions(life, person) };
+  if (kind === 'movie') return { title: dateActivities.movie.label, options: cinemaRotation(life, round, person.id)
+    .map(({ id, title, year, showing }) => love(life, { type: 'romance', person: person.id, action: 'movie', film: id }, title, 'cinema',
+      `${year} · ${showing} · ${money(partnerDatePrice(life, person, 'movie', undefined, id))} for two`)) };
   return { title: dateActivities[kind].label, options: dateTiers.map((tier) =>
     love(life, { type: 'romance', person: person.id, action: kind, tier }, partnerDateOptions[kind][tier].label, romanceIcons[kind],
       money(partnerDatePrice(life, person, kind, tier)))) };

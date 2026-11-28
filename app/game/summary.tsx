@@ -5,6 +5,7 @@ import { ActionButton, DataRow, Heading, Page, Section, shared } from '../../src
 import { educationStatus } from '../../src/engine/academics';
 import { money } from '../../src/i18n/en';
 import { useGame } from '../../src/stores/game';
+import { lifestyleFacts } from '../../src/lifestyleView';
 import { familyTreeGroups, socialRole } from '../../src/socialView';
 import { estateRows, familyMilestoneRows, finalAssetRows, finalSkillRows } from '../../src/wealthView';
 
@@ -18,6 +19,7 @@ export default function Summary() {
   const assets = finalAssetRows(life);
   const milestones = familyMilestoneRows(life);
   const skills = finalSkillRows(life);
+  const lifestyle = lifestyleFacts(life);
   return (
     <Page inGame>
       <Heading title="Life Summary" subtitle={`${character.firstName} ${character.lastName} · ${character.birthYear}–${life.year}`} />
@@ -36,6 +38,7 @@ export default function Summary() {
       {employment.length > 0 && <Section title="Career">{employment.map((row) => <DataRow key={row.label} {...row} />)}</Section>}
       {milestones.length > 0 && <Section title="Family Milestones">{milestones.map(({ key, ...row }) => <DataRow key={key} {...row} />)}</Section>}
       {skills.length > 0 && <Section title="Skill Achievements">{skills.map((row) => <DataRow key={row.label} {...row} />)}</Section>}
+      {lifestyle.length > 0 && <Section title="Lifestyle">{lifestyle.map((row) => <DataRow key={row.label} {...row} />)}</Section>}
       {turningPoints.length > 0 && <Section title="Turning points">
         {turningPoints.map((event, index) => (
           <Text key={index} style={shared.body}>Age {event.age} · {event.text}</Text>

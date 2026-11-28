@@ -9,6 +9,7 @@ import { localExpense } from './pricing.ts';
 import { openingIssue, skillRandom } from './skills.ts';
 import { skillLimits } from './skillTypes.ts';
 import type { Effect, Life, Stat } from './types.ts';
+import { cinemaListing, screeningPrice } from './cinema.ts';
 
 export const wellbeingActivities = {
   walk: { label: 'Take a Walk', title: 'A Walk Outside', detail: 'Get a little fresh air', icon: 'walk', age: 4, limit: 6 },
@@ -86,11 +87,11 @@ export function activityAgingOffset(life: Life, change: number) {
   return canBuffer ? 1 : 0;
 }
 
-export function cinemaQuote(life: Life, film: CinemaFilm) {
-  return localExpense(life.world, life.character.city, cinemaFilms[film].base);
+export function cinemaQuote(life: Life, film: string) {
+  return Object.hasOwn(cinemaFilms, film) ? localExpense(life.world, life.character.city, cinemaFilms[film as CinemaFilm].base) : screeningPrice(life, film);
 }
 
-function eligibility(life: Life, id: WellbeingId, film?: CinemaFilm) {
+function eligibility(life: Life, id: WellbeingId, film?: string) {
   const blocked = openingIssue(life);
   if (blocked) return blocked;
   const item = wellbeingActivities[id];
@@ -101,7 +102,8 @@ function eligibility(life: Life, id: WellbeingId, film?: CinemaFilm) {
   if ((id === 'exercise' || id === 'walk') && attributes.health < 24) return 'Your health is too low for this activity right now.';
   if (id === 'walk' && illness === 3) return 'A walk should wait until your illness improves.';
   if (count(life, id) >= item.limit) return 'No more benefits from this activity this year.';
-  if (id === 'rest' && attributes.stress === 0 && (physicalContext(life).effort < 3 || life.usedActions.includes(recoveryMarker))) {
+  if (id === 'rest' && attributes.stress === 0 && (physicalContext(life).effort < 3 || life.usedActions.includes(recoveryMarker)) &&
+    ((life.lifestyle?.strain ?? 0) < 8 || life.usedActions.includes('lifestyle:rest-recovery'))) {
     return 'You are already rested right now.';
   }
   if (id === 'meditate' && attributes.stress === 0) return 'There is no stress to ease right now.';
@@ -109,7 +111,8 @@ function eligibility(life: Life, id: WellbeingId, film?: CinemaFilm) {
     return 'Your balanced meal routine is already set for this year.';
   }
   if (id === 'movie' && film !== undefined) {
-    if (!Object.hasOwn(cinemaFilms, film)) return 'Choose a film from the current listings.';
+    const listing = cinemaListing(film);
+    if (!Object.hasOwn(cinemaFilms, film) && (!listing || listing.year > life.year)) return 'Choose a film from the current listings.';
     const price = cinemaQuote(life, film);
     if (life.character.bank < price) return `You need ${money(price)} for this ticket.`;
   }
@@ -122,7 +125,7 @@ export function exerciseDetail(life: Life) {
 
 type Experience = { text: string; effects: Effect; meter: Stat; marker?: string; mealProgress?: boolean };
 
-function experience(life: Life, id: WellbeingId, film: CinemaFilm, repeat: number): Experience {
+function experience(life: Life, id: WellbeingId, film: string, repeat: number): Experience {
   const { age, city, personality, attributes: { athleticism, health, happiness, stress } } = life.character;
   const { illness, effort, fitness, training, light } = physicalContext(life);
   const pressure = personalPressure(life);
@@ -144,7 +147,8 @@ function experience(life: Life, id: WellbeingId, film: CinemaFilm, repeat: numbe
         happiness: Number(!illness && happiness < 55 && repeat === 0) }, meter: gain ? 'health' : 'stress', ...(gain ? { marker: physicalGainMarker } : {}) };
     }
     case 'rest': {
-      const recovered = effort >= 3 && !life.usedActions.includes(recoveryMarker);
+      const recovered = effort >= 3 && !life.usedActions.includes(recoveryMarker) ||
+        (life.lifestyle?.strain ?? 0) >= 8 && !life.usedActions.includes('lifestyle:rest-recovery');
       const text = illness ? 'I put things aside and rested while my symptoms were still bothering me.' :
         pressure.grief >= 40 ? 'I gave myself a quiet afternoon and some space to miss them.' :
           recovered ? 'I skipped another workout and gave myself time to recover from the effort.' :
@@ -181,9 +185,11 @@ function experience(life: Life, id: WellbeingId, film: CinemaFilm, repeat: numbe
       return { text, effects: { stress: relieve(stress >= 30 ? 4 : 2) }, meter: 'stress' };
     }
     case 'movie': {
-      const choice = cinemaFilms[film];
-      const hobby = choice.interests.some((interest) => life.skills.hobbies.includes(interest));
-      const score = 47 + (hobby ? 12 : 0) + (choice.personality === personality ? 7 : 0) + (happiness - 50) * .12 -
+      const legacy = Object.hasOwn(cinemaFilms, film) ? cinemaFilms[film as CinemaFilm] : undefined;
+      const choice = cinemaListing(film) ?? legacy!;
+      const hobby = legacy?.interests.some((interest) => life.skills.hobbies.includes(interest)) ??
+        life.skills.hobbies.some((interest) => interest === 'acting' || interest === 'writing' || interest === 'photography');
+      const score = 47 + (hobby ? 12 : 0) + (legacy?.personality === personality ? 7 : 0) + (happiness - 50) * .12 -
         stress * .16 - illness * 4 - pressure.grief * .05 - repeat * 7 - count(life, 'park') * 2 + random.integer(-25, 25);
       const outcome = score >= 56 ? 'I got caught up in the story and was glad I went.' : score >= 31 ?
         'It was an ordinary screening and a change from my usual routine.' : 'I had trouble getting into the story and left disappointed.';
@@ -204,7 +210,7 @@ function experience(life: Life, id: WellbeingId, film: CinemaFilm, repeat: numbe
   }
 }
 
-function wellbeingPlan(life: Life, id: WellbeingId, film?: CinemaFilm) {
+function wellbeingPlan(life: Life, id: WellbeingId, film?: string) {
   const issue = eligibility(life, id, film);
   if (issue || (id === 'movie' && film === undefined)) return { issue };
   const repeat = count(life, id);
@@ -216,11 +222,11 @@ function wellbeingPlan(life: Life, id: WellbeingId, film?: CinemaFilm) {
   return { issue: null, result, repeat, changed };
 }
 
-export function wellbeingIssue(life: Life, id: WellbeingId, film?: CinemaFilm) {
+export function wellbeingIssue(life: Life, id: WellbeingId, film?: string) {
   return wellbeingPlan(life, id, film).issue;
 }
 
-export function doWellbeing(life: Life, id: WellbeingId, film = defaultCinemaFilm) {
+export function doWellbeing(life: Life, id: WellbeingId, film: string = defaultCinemaFilm) {
   const { issue, result, changed, repeat } = wellbeingPlan(life, id, film);
   if (!result) return issue;
   const attributes = life.character.attributes;

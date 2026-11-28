@@ -96,6 +96,8 @@ Veyra uses a fictional currency scale. Retirement living costs are funded from s
 - Enter a school or community competition, perform at an open recital, or present a creative project after developing the relevant skill. School and work can provide practical experience. Job listings show preferred skills alongside required qualifications.
 - Add a practiced skill as a hobby. You can practice shared hobbies with friends and partners, and support a child’s chosen interests through encouragement or paid lessons.
 - Open **Activities → Mind & Body** to walk, rest, exercise, build a balanced meal routine, meditate, choose a cinema ticket, or relax in the park. Cinema lists the local ticket price before you choose a screening. Rest and meditation can ease felt stress while the source of that pressure remains in the simulation.
+- **Physical Fitness** tracks strength, endurance, mobility, and recovery. Choose a workout or an optional local gym membership. Use **Nutrition**, **Sleep & Recovery**, and **My Lifestyle** to set routines that progress with Age Up.
+- **Activities → Mind & Body → Entertainment → Go to the Cinema** and **Watch a Movie** with a partner use the same offline catalog of 500 titles from the November 23, 2026 Letterboxd snapshot. Each opening shows six rotating films with local prices for one or two seats. [Letterboxd's Top 500 Films](https://letterboxd.com/official/list/letterboxds-top-500-films/)
 
 ## Phase 3.0 · The Living World
 
@@ -125,6 +127,7 @@ npm run typecheck
 npm run lint
 npm test
 npm run simulate -- 2000
+node scripts/advanced-lifestyle-benchmark.ts 200
 npm run build:web
 npm run test:web:social
 npm run test:web:wealth

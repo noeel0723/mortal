@@ -22,7 +22,8 @@ export default function Person() {
   const { id, source } = useLocalSearchParams<{ id?: string; source?: string }>();
   const { slot, busy, dispatch } = useGame();
   const [profileId, setProfileId] = useState<string | null>(null);
-  const [selection, setSelection] = useState<{ person: string; kind: RelationshipDialogKind }>();
+  const [selection, setSelection] = useState<{ person: string; kind: RelationshipDialogKind; round: number }>();
+  const cinemaRound = useRef(0);
   const giftRound = useRef(0);
   const [giftShop, setGiftShop] = useState<{ person: string; round: number }>();
   const [expanded, setExpanded] = useState<{ person: string; title: string }>();
@@ -57,10 +58,10 @@ export default function Person() {
   const connections = person ? contactConnectionGroups(life, person, [...interactions, ...controls, ...care].map(({ label }) => label)) : [];
   const household = person ? householdGroups(life, person) : [];
   const giftUnavailable = person ? giftIssue(life, person) : null;
-  const dialog = person && selection?.person === person.id ? relationshipDialog(life, person, selection.kind) : undefined;
+  const dialog = person && selection?.person === person.id ? relationshipDialog(life, person, selection.kind, selection.round) : undefined;
   const actionRow = (item: (typeof controls)[number]) => <ActionButton key={item.label} icon={item.icon} label={item.label}
     detail={item.issue ?? item.detail} disabled={busy || !!item.issue} onPress={() => {
-      if (item.dialog && person) setSelection({ person: person.id, kind: item.dialog });
+      if (item.dialog && person) setSelection({ person: person.id, kind: item.dialog, round: item.dialog === 'movie' ? cinemaRound.current++ : 0 });
       else void dispatch(item.action);
     }} />;
   return (

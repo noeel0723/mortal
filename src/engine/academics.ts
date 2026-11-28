@@ -3,6 +3,7 @@ import { jobById } from '../data/jobs.ts';
 import type { Program } from '../data/academics.ts';
 import { educationLabels } from '../data/veyra.ts';
 import { clamp, record } from './journal.ts';
+import { lifestyleReadiness } from './lifestyleState.ts';
 import { seededRandom } from './random.ts';
 import { recordNotice } from './eventNotices.ts';
 import { createProgramClass, createSchoolClass, educationAt, isSchoolStage } from './school.ts';
@@ -233,7 +234,7 @@ function annualPerformance(life: Life, enrollment: Enrollment, random: ReturnTyp
   enrollment.attendance = clamp(Math.round(enrollment.attendance * .6 + ((attributes.discipline + attributes.health) / 2) * .4 + random.integer(-3, 3)));
   enrollment.stress = clamp(enrollment.stress - 6);
   const target = attributes.smarts * .28 + attributes.discipline * .23 + enrollment.attendance * .23 +
-    attributes.health * .15 + (100 - enrollment.stress) * .11 + (talent === aptitude ? 5 : 0);
+    attributes.health * .15 + (100 - enrollment.stress) * .11 + (talent === aptitude ? 5 : 0) + lifestyleReadiness(life);
   enrollment.performance = clamp(Math.round(enrollment.performance * .6 + target * .4 + random.integer(-4, 3)));
   enrollment.performanceRecorded = true;
 }

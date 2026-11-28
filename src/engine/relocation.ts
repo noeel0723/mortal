@@ -29,6 +29,7 @@ export function relocate(life: Life, city: City) {
   life.property.owned = life.property.owned.map((asset) =>
     !asset.sale && !isHouse(asset) && asset.city === from ? { ...asset, city } : asset);
   life.character.city = city;
+  if (life.lifestyle?.gym?.status === 'active') life.lifestyle.gym.status = 'suspended';
   life.property.residence = 'rent';
   life.usedActions.push('relocate');
   recordNotice(life, 'life', 'A New City', `I moved from ${from} to a rented home in ${city}.${movedTogether ? ' My family moved with me.' : ''}`,

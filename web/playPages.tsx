@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { cinemaOptions, mindAndBodyActivities, opensCinema, travelActivities, type ActivityControl } from '../src/activityView';
+import { cinemaOptions, opensCinema, travelActivities, type ActivityControl } from '../src/activityView';
+import { lifestyleDetails, lifestyleFacts, lifestylePages, mindAndBodyGroups } from '../src/lifestyleView';
+import type { LifestyleGroup } from '../src/lifestyleView';
 import { isSocialPage, localSocialGroups, localSocialTitle, socialActivityLinks, socialPages } from '../src/localSocialView';
 import { assetById, assetKinds } from '../src/data/shops';
 import type { AssetListing } from '../src/data/shops';
@@ -116,6 +118,7 @@ export const pageTitles = {
   'dating-profile': 'Dating Profile',
   threesome: 'Threesome',
   'mind-body': 'Mind & Body',
+  ...lifestylePages,
   doctor: 'Doctors',
   appearance: 'Appearance',
   accessories: 'Accessories',
@@ -205,6 +208,8 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'dating-profile': 'love',
   threesome: 'love',
   'mind-body': 'activities',
+  fitness: 'mind-body', nutrition: 'mind-body', sleep: 'mind-body', mental: 'mind-body', entertainment: 'mind-body', leisure: 'mind-body',
+  'my-lifestyle': 'mind-body', 'wellbeing-history': 'mind-body', 'shared-wellbeing': 'mind-body', gym: 'fitness',
   skills: 'statistics',
   'skill-training': 'activities',
   skill: 'skills',
@@ -222,6 +227,7 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   life: Life; page: DetailPage; person?: Contact; schoolTitle?: string; detail?: string; go: Navigate;
 }) {
   let parent = parentPages[page] ?? 'journal';
+  if (page === 'wellbeing-history' && detail === 'statistics') parent = 'statistics';
   if (page === 'love-life' && detail === 'love') parent = 'love';
   if (page === 'owned-detail') {
     const section = detail?.split('~')[1];
@@ -639,8 +645,10 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
 }) {
   const { busy, dispatch, save } = useGame();
   const [datingApp, setDatingApp] = useState<DatingAppSource>();
-  const [cinemaOpen, setCinemaOpen] = useState(false);
-  const [relationshipSelection, setRelationshipSelection] = useState<{ person: string; kind: RelationshipDialogKind }>();
+  const [cinemaRound, setCinemaRound] = useState<number>();
+  const nextCinemaRound = useRef(0);
+  const partnerCinemaRound = useRef(0);
+  const [relationshipSelection, setRelationshipSelection] = useState<{ person: string; kind: RelationshipDialogKind; round: number }>();
   const giftRound = useRef(0);
   const [giftShop, setGiftShop] = useState<{ person: string; round: number }>();
   const [directoryQuery, setDirectoryQuery] = useState('');
@@ -654,10 +662,20 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     detail={item.issue ?? item.detail} disabled={busy || !!item.issue}
     opensDialog={opensCinema(item) || item.action.type === 'dating-match' || item.action.type === 'intimacy' || item.action.type === 'meet'}
     onClick={() => {
-      if (opensCinema(item)) setCinemaOpen(true);
+      if (opensCinema(item)) setCinemaRound(nextCinemaRound.current++);
       else if (item.action.type === 'dating-match' && isDatingApp(item.action.source)) setDatingApp(item.action.source);
       else void dispatch(item.action);
     }} />;
+  const wellbeingGroup = ({ title, rows, links, values }: LifestyleGroup) => <PageGroup key={title} title={title}>
+    {values && <Rows items={values} />}
+    {rows?.map(activityRow)}
+    {links?.map((item) => <MenuRow key={item.page} icon={item.icon} title={item.label} detail={item.detail} onClick={() => go(item.page)} />)}
+  </PageGroup>;
+  const cinema = cinemaRound !== undefined && <DetailDialog title="Cinema Tickets" onDismiss={() => setCinemaRound(undefined)}>
+    {cinemaOptions(life, cinemaRound).map((item) => <MenuRow key={item.label} icon={item.icon} title={item.label}
+      detail={[item.detail, item.issue].filter(Boolean).join(' · ')} disabled={busy || !!item.issue}
+      onClick={() => { setCinemaRound(undefined); void dispatch(item.action); }} />)}
+  </DetailDialog>;
   const datingDialog = datingApp && <DatingDialog key={datingApp} source={datingApp} life={life} busy={busy}
     onClose={() => setDatingApp(undefined)} search={(preferences) => {
       setDatingApp(undefined);
@@ -945,11 +963,11 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       const connections = contactConnectionGroups(life, contact, [...interactions, ...social, ...care].map(({ label }) => label));
       const household = householdGroups(life, contact);
       const giftUnavailable = giftIssue(life, contact);
-      const dialog = relationshipSelection?.person === contact.id ? relationshipDialog(life, contact, relationshipSelection.kind) : undefined;
+      const dialog = relationshipSelection?.person === contact.id ? relationshipDialog(life, contact, relationshipSelection.kind, relationshipSelection.round) : undefined;
       const socialRow = (item: (typeof social)[number]) => <MenuRow key={item.label} icon={item.icon} title={item.label}
         detail={item.issue ?? item.detail} disabled={busy || !!item.issue} opensDialog={!!item.dialog || item.action.type === 'intimacy'}
         onClick={() => {
-          if (item.dialog) setRelationshipSelection({ person: contact.id, kind: item.dialog });
+          if (item.dialog) setRelationshipSelection({ person: contact.id, kind: item.dialog, round: item.dialog === 'movie' ? partnerCinemaRound.current++ : 0 });
           else void dispatch(item.action);
         }} />;
       const showingProfile = page.endsWith('-info');
@@ -1133,14 +1151,16 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'threesome':
       return <GroupEncounter life={life} />;
     case 'mind-body':
+      return <>{mindAndBodyGroups(life).map(wellbeingGroup)}{cinema}</>;
+    case 'fitness': case 'nutrition': case 'sleep': case 'mental': case 'entertainment': case 'leisure': case 'my-lifestyle': case 'wellbeing-history': case 'shared-wellbeing': case 'gym': {
+      const history = life.lifestyle?.history.slice(-8) ?? [];
       return <>
-        <PageGroup title="Wellbeing Activities">{mindAndBodyActivities(life).map(activityRow)}</PageGroup>
-        {cinemaOpen && <DetailDialog title="Cinema Tickets" onDismiss={() => setCinemaOpen(false)}>
-          {cinemaOptions(life).map((item) => <MenuRow key={item.label} icon={item.icon} title={item.label}
-            detail={[item.detail, item.issue].filter(Boolean).join(' · ')} disabled={busy || !!item.issue}
-            onClick={() => { setCinemaOpen(false); void dispatch(item.action); }} />)}
-        </DetailDialog>}
+        {page === 'wellbeing-history' && history.length > 0 && <PageGroup title="Recent Physical Conditioning">
+          {history.map((entry) => <PageMeter key={entry.year} label={String(entry.year)} value={entry.conditioning} />)}
+        </PageGroup>}
+        {lifestyleDetails(life, page).map(wellbeingGroup)}{cinema}
       </>;
+    }
     case 'doctor':
       return <DoctorsPage life={life} />;
     case 'accessories':
@@ -1154,6 +1174,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'statistics':
       return <>
         <PageGroup title="Personal Growth"><MenuRow icon="study" title="My Skills" onClick={() => go('skills')} /></PageGroup>
+        <PageGroup title="Lifestyle"><MenuRow icon="history" title="Wellbeing History" onClick={() => go('wellbeing-history', 'statistics')} /><Rows items={lifestyleFacts(life)} /></PageGroup>
         <PageGroup title="Attributes"><Rows items={stats.map((stat) => ({ label: statLabels[stat], value: `${character.attributes[stat]}%` }))} /></PageGroup>
         <PageGroup title="Background"><Rows items={[
           { label: 'Personality', value: character.personality },
@@ -1271,6 +1292,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         {employment.length > 0 && <PageGroup title="Career"><Rows items={employment} /></PageGroup>}
         {!!milestones.length && <PageGroup title="Family Milestones"><Rows items={milestones} /></PageGroup>}
         {!!skills.length && <PageGroup title="Skill Achievements"><Rows items={skills} /></PageGroup>}
+        {!!lifestyleFacts(life).length && <PageGroup title="Lifestyle"><Rows items={lifestyleFacts(life)} /></PageGroup>}
         {turningPoints.length > 0 && <PageGroup title="Turning points">
           {turningPoints.map((entry, index) => <MenuRow key={index} title={en.age(entry.age)} detail={entry.text} />)}
         </PageGroup>}

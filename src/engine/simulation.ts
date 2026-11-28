@@ -21,11 +21,13 @@ import { advanceIllnesses, startIllness, visitHealthcare } from './health.ts';
 import { playerPatient } from './healthTypes.ts';
 import { applyHousehold, reconcileCustody } from './household.ts';
 import { sharedHobbies, spendTimeOnHobby } from './hobbies.ts';
-import { skills } from '../data/skills.ts';
+import { physicalSkill, skills, type SkillId } from '../data/skills.ts';
 import { contactIssue, performRelationshipActivity } from './interactions.ts';
 import { clamp, record } from './journal.ts';
 import { befriendLibraryGuest, visitLibrary } from './library.ts';
 import { doDayTrip } from './lifestyle.ts';
+import { closeLifestyleYear, elapsedLifestyleContext, longTermAgingOffset, noteLifestyle, noteLifestyleRest, performAdvancedLifestyle } from './lifestyleProgress.ts';
+import { cloneLifestyle } from './lifestyleState.ts';
 import { activityAgingOffset, doWellbeing, recoverAnnualStress, wellbeingIssue } from './wellbeing.ts';
 import { advanceClubMemberships, advanceNeighborhood, performLocalSocial } from './localSocial.ts';
 import { applyLove } from './love.ts';
@@ -82,13 +84,17 @@ function ageUp(life: Life) {
   const random = seededRandom(life.random);
   const character = life.character;
   const elapsedAge = character.age;
+  const lifestyleContext = elapsedLifestyleContext(life);
+  const physicalSessions = (Object.keys(life.skills.annual.sessions) as SkillId[]).reduce((count, skill) =>
+    count + (physicalSkill(skill) ? life.skills.annual.sessions[skill] ?? 0 : 0), 0);
   character.age += 1;
   life.year += 1;
   recoverAnnualStress(life);
   const age = character.age;
   const naturalHealthChange = age < 18 ? random.integer(0, 1) : age < 45 ? random.integer(-1, 1) :
     age < 66 ? random.integer(-2, 0) : random.integer(-4, -1);
-  const nutritionOffset = activityAgingOffset(life, naturalHealthChange);
+  const lifestyleOffset = longTermAgingOffset(life, naturalHealthChange);
+  const nutritionOffset = Math.max(0, lifestyleOffset, activityAgingOffset(life, naturalHealthChange)) + Math.min(0, lifestyleOffset);
   life.usedActions = [];
   advanceConnections(life);
   delete life.social.datingCycle;
@@ -143,6 +149,7 @@ function ageUp(life: Life) {
     (age >= 72 && random.next() < (age - 69) / 650 + (100 - character.attributes.health) / 1800);
   if (dies) {
     character.causeOfDeath = character.attributes.health === 0 ? 'Declining health' : 'Natural causes';
+    if (life.lifestyle?.gym) life.lifestyle.gym.status = 'cancelled';
     life.illnesses = life.illnesses.filter(({ patient }) => patient !== playerPatient);
     life.academic.gapUntil = null;
     life.scheduled = [];
@@ -154,6 +161,7 @@ function ageUp(life: Life) {
     life.random = random.state;
     return;
   }
+  closeLifestyleYear(life, elapsedWorld, physicalSessions, lifestyleContext);
   studyWorkload(life);
   deliverPregnancies(life);
   advanceAdoption(life);
@@ -250,6 +258,11 @@ export function advance(previous: Life, action: Action): { life: Life; error?: n
   if (previous.pending && action.type !== 'choose') return { error: 'Resolve the pending decision first.' };
   const life = structuredCloneLife(previous);
   switch (action.type) {
+    case 'lifestyle-routine': case 'fitness-session': case 'gym': case 'personal-leisure': case 'lifestyle-together': {
+      const issue = performAdvancedLifestyle(life, action);
+      if (issue) return { error: issue };
+      break;
+    }
     case 'respond-death': {
       const issue = respondToDeath(life, action.entry, action.response);
       if (issue) return { error: issue };
@@ -307,6 +320,11 @@ export function advance(previous: Life, action: Action): { life: Life; error?: n
     case 'train-skill': case 'set-hobby': {
       const issue = action.type === 'train-skill' ? trainSkill(life, action.skill, action.method) : setHobby(life, action.skill, action.enabled);
       if (issue) return { error: issue };
+      const gym = life.lifestyle?.gym;
+      if (action.type === 'train-skill' && action.skill === 'fitness' && action.method === 'coaching' && gym?.id === 'premium' &&
+        gym.status === 'active' && gym.city === life.character.city && gym.paid === life.year) {
+        life.lifestyle!.current.costs += previous.character.bank - life.character.bank;
+      }
       break;
     }
     case 'skill-showcase': case 'lifestyle': {
@@ -314,6 +332,11 @@ export function advance(previous: Life, action: Action): { life: Life; error?: n
         doWellbeing(life, action.activity, action.activity === 'movie' ? action.film : undefined);
       if (issue) return { error: issue };
       if (life.journal.length === previous.journal.length) return { life: previous };
+      if (action.type === 'lifestyle' && action.activity !== 'day-trip') {
+        const habit = action.activity === 'exercise' ? 'physical' : action.activity === 'meditate' ? 'coping' :
+          action.activity === 'balanced-meal' ? 'nutrition' : 'recreation';
+        noteLifestyle(life, habit, previous.character.bank - life.character.bank);
+      }
       break;
     }
     case 'share-hobby': {
@@ -353,6 +376,9 @@ export function advance(previous: Life, action: Action): { life: Life; error?: n
     case 'romance': case 'wedding': {
       const issue = applyLove(life, action);
       if (issue) return { error: issue };
+      if (action.type === 'romance' && action.action === 'movie' && 'film' in action && action.film) {
+        noteLifestyle(life, 'recreation', previous.character.bank - life.character.bank);
+      }
       break;
     }
     case 'intimacy': {
@@ -420,6 +446,8 @@ export function advance(previous: Life, action: Action): { life: Life; error?: n
       if (activity === 'walk' || activity === 'rest') {
         const issue = doWellbeing(life, activity);
         if (issue) return { error: issue };
+        noteLifestyle(life, activity === 'walk' ? 'physical' : 'coping');
+        if (activity === 'rest') noteLifestyleRest(life);
         break;
       }
       const issue = activityIssue(life, action.activity);
@@ -556,6 +584,7 @@ function structuredCloneLife(life: Life): Life {
     },
     finance: { ...life.finance, arrears: { ...life.finance.arrears } },
     skills: cloneSkills(life.skills),
+    ...(life.lifestyle ? { lifestyle: cloneLifestyle(life.lifestyle) } : {}),
     academic: {
       ...life.academic,
       enrollment: life.academic.enrollment ? { ...life.academic.enrollment } : null,

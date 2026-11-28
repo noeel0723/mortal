@@ -170,8 +170,11 @@ try {
   await open('health-wellbeing', unwell);
   await button('Activities').click();
   await button('Mind & Body').click();
-  assert.ok(await button('Exercise').isDisabled());
   assert.ok(await button('Take a Walk').isDisabled());
+  await button('Physical Fitness').click();
+  assert.ok(await button('Strength Training').isDisabled());
+  assert.ok(await button('Home Workout').isDisabled());
+  await button('Back to Mind & Body').click();
   await button('Rest').click();
   await dialog('Time to Rest').getByText(/symptoms were still bothering me/).waitFor();
   const resting = JSON.parse((await page.evaluate(saveSlot, { id: 'health-wellbeing' })).payload);

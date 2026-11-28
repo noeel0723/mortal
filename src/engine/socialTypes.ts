@@ -85,7 +85,7 @@ export type SocialAction =
   | { type: 'dating-match'; source: DatingSource; preferences?: DatingPreferences }
   | { type: 'dating-profile'; profile: DatingProfile }
   | ({ type: 'romance'; person: string } & ({ action: 'ask'; venue?: FirstDateVenue } |
-    { action: PaidRomanticActivity; tier?: DateTier } |
+    { action: PaidRomanticActivity; tier?: DateTier; film?: string } |
     { action: 'interest' | 'propose' | 'breakup' | 'divorce' | 'support' | 'future' | 'apologize' }))
   | { type: 'wedding'; person: string; plan: 'civil' | 'gathering' | 'celebration' }
   | { type: 'plan-child'; person: string; method: 'family' | 'adoption'; name?: string }

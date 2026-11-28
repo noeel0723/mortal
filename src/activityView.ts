@@ -1,7 +1,8 @@
 import { dayTrip, dayTripIssue } from './engine/lifestyle.ts';
 import { skillLimits } from './engine/skillTypes.ts';
-import { cinemaFilms, cinemaQuote, exerciseDetail, wellbeingActivities, wellbeingIssue } from './engine/wellbeing.ts';
-import type { CinemaFilm, WellbeingId } from './engine/wellbeing.ts';
+import { cinemaQuote, exerciseDetail, wellbeingActivities, wellbeingIssue } from './engine/wellbeing.ts';
+import { cinemaRotation } from './engine/cinema.ts';
+import type { WellbeingId } from './engine/wellbeing.ts';
 import type { Action, Life } from './engine/types.ts';
 import type { Emoji } from './theme/tokens.ts';
 import { money } from './i18n/en.ts';
@@ -18,12 +19,11 @@ export function mindAndBodyActivities(life: Life): ActivityControl[] {
   });
 }
 
-export function cinemaOptions(life: Life): ActivityControl[] {
-  return (Object.keys(cinemaFilms) as CinemaFilm[]).map((film) => {
-    const { title, genre, showing } = cinemaFilms[film];
-    const price = money(cinemaQuote(life, film));
-    const issue = wellbeingIssue(life, 'movie', film);
-    return { label: title, icon: 'cinema', detail: `${genre} · ${showing} · ${price}`, issue, action: { type: 'lifestyle', activity: 'movie', film } };
+export function cinemaOptions(life: Life, round = 0): ActivityControl[] {
+  return cinemaRotation(life, round).map(({ id, title, year, showing }) => {
+    const price = money(cinemaQuote(life, id));
+    const issue = wellbeingIssue(life, 'movie', id);
+    return { label: title, icon: 'cinema', detail: `${year} · ${showing} · ${price}`, issue, action: { type: 'lifestyle', activity: 'movie', film: id } };
   });
 }
 

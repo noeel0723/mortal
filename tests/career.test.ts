@@ -55,10 +55,11 @@ function expectError(life: Life, action: Action, message: RegExp) {
 test('version 3 migrates an adult neutrally and preserves portraits, ledger, diploma, contacts and seed', () => {
   const life = adult();
   life.character.appearance = { ...life.character.appearance, hair: 'Bob' };
-  const snapshot = { ...life, version: 3, career: undefined, finance: undefined, illnesses: undefined, notices: undefined };
+  const snapshot = { ...life, version: 3, career: undefined, finance: undefined, illnesses: undefined, notices: undefined, lifestyle: undefined };
   const migrated = decodeLife(JSON.stringify(snapshot));
-  assert.deepEqual({ ...migrated, social: undefined, skills: undefined, world: undefined, wealth: undefined },
-    { ...life, illnesses: [], notices: [], social: undefined, skills: undefined, world: undefined, wealth: undefined });
+  assert.equal(migrated.lifestyle, undefined);
+  assert.deepEqual({ ...migrated, social: undefined, skills: undefined, world: undefined, wealth: undefined, lifestyle: undefined },
+    { ...life, illnesses: [], notices: [], social: undefined, skills: undefined, world: undefined, wealth: undefined, lifestyle: undefined });
   assert.deepEqual(migrated.skills.entries, {});
   assert.equal(employmentStatus(migrated), 'Unemployed');
   assert.equal(migrated.career.history.length, 0);

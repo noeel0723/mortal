@@ -1,0 +1,31 @@
+import entries from '../data/cinemaCatalog.json' with { type: 'json' };
+import { localExpense } from './pricing.ts';
+import { skillRandom } from './skills.ts';
+import type { City, Life } from './types.ts';
+
+export const cinemaCatalog = entries;
+const byId = new Map(entries.map((film) => [film.id, film]));
+const showings = [{ label: 'Matinee', price: 500 }, { label: 'Evening screening', price: 625 }, { label: 'Weekend screening', price: 750 }] as const;
+
+export function cinemaListing(id: string) {
+  const film = byId.get(id);
+  if (!film) return undefined;
+  const showing = showings[skillRandom(0, `showing:${id}`).integer(0, showings.length - 1)]!;
+  return { ...film, showing: showing.label, price: showing.price };
+}
+
+export function screeningPrice(life: Life, id: string, city: City = life.character.city, seats = 1) {
+  const film = cinemaListing(id);
+  return film ? localExpense(life.world, city, film.price * seats) : 0;
+}
+
+export function cinemaRotation(life: Life, round: number, context = 'solo') {
+  const available = entries.filter((film) => film.year <= life.year);
+  const random = skillRandom(life.seed, `cinema:${life.year}:${context}`);
+  for (let i = available.length - 1; i > 0; i--) {
+    const j = random.integer(0, i);
+    [available[i], available[j]] = [available[j]!, available[i]!];
+  }
+  return Array.from({ length: Math.min(6, available.length) }, (_, i) =>
+    cinemaListing(available[(round * 6 + i) % available.length]!.id)!);
+}

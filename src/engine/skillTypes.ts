@@ -1,5 +1,4 @@
 import type { SkillId, TrainingMethod } from '../data/skills.ts';
-import type { CinemaFilm } from './wellbeing.ts';
 
 export const skillLimits = { yearlySessions: 16, yearlyPerSkill: 5, yearlyGain: 18, hobbies: 4, childInterests: 3, recentShowcases: 6, lifestyleBenefits: 3 } as const;
 export const lifestyleIds = ['exercise', 'balanced-meal', 'meditate', 'movie', 'park', 'day-trip'] as const;
@@ -41,5 +40,5 @@ export type SkillAction =
   | { type: 'set-hobby'; skill: SkillId; enabled: boolean }
   | { type: 'skill-showcase'; skill: SkillId }
   | { type: 'lifestyle'; activity: Exclude<LifestyleId, 'movie'> }
-  | { type: 'lifestyle'; activity: 'movie'; film?: CinemaFilm }
+  | { type: 'lifestyle'; activity: 'movie'; film?: string }
   | { type: 'share-hobby'; person: string; skill: SkillId };

@@ -47,7 +47,11 @@ Engine and store tests use the Node test runner. Persistence tests use a real on
 
 Version 8 adds a sparse skill ledger. Untouched skills resolve from the seed at zero proficiency. Practice records aptitude, experience, dates, progress, and aggregate history. Per-skill competition records retain the last six outcomes and a lifetime award total. A child can have up to three compact interest records keyed by the existing NPC ID. Annual counters reset when the calendar advances. Seeded rolls for training, children, and competitions use separate streams so they do not advance the main event RNG.
 
-`src/database/skillCodec.ts` validates the known skill IDs, ranges, dates, child references, and training caps. Mind & Body reuses the annual lifestyle counters and action markers. `src/engine/wellbeing.ts` supplies both activity dispatch paths with one deterministic assessment of eligibility, benefits, narrative, and price. `src/activityView.ts` supplies the same wellbeing controls and cinema tickets to native and web. Annual nutrition uses markers written only by the new action, so loading a legacy save requires no inferred wellbeing history. Declined wellbeing attempts skip the journal and save write.
+`src/database/skillCodec.ts` validates skill progress and the original Mind & Body counters. The optional `Life.lifestyle` record, validated by `src/database/lifestyleCodec.ts`, separates long-term habits, dated achievements, gym state, and recent yearly snapshots from skills. Older version 11 saves load with no new history. The first lifestyle action creates current baseline values and Age Up records the first elapsed snapshot.
+
+`src/engine/lifestyleProgress.ts` closes the elapsed lifestyle year using captured obligations and participation, after essential bills and mortality have been processed. It uses the elapsed world's prices for automatic membership renewals. The history keeps 32 snapshots and a separate set of up to 15 routine achievements. Nearby relevant NPC profiles follow successful ticks from the existing tiered scheduler, with up to 16 records.
+
+`src/activityView.ts`, `src/lifestyleView.ts`, and `src/socialView.ts` expose shared controls and quotes to both clients. Cinema reads `src/data/cinemaCatalog.json`, a fixed snapshot containing film identifiers, titles, and release years. The engine filters by the in-game year and calculates local prices. Opening a dialog advances its display round in UI state and confirmation records the exact film and charge.
 
 ## Living world
 
