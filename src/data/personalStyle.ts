@@ -1,0 +1,70 @@
+import type { City } from '../engine/types.ts';
+
+export const newHairstyles = ['Buzz Cut', 'Side Part', 'Middle Part', 'Curly Hair', 'Wavy Hair', 'Pompadour',
+  'Long Layers', 'Braided Hair', 'Ponytail', 'Bun', 'Bald', 'Shaved'] as const;
+export const facialHairOptions = ['Clean Shaven', 'Light Stubble', 'Heavy Stubble', 'Mustache', 'Goatee', 'Short Beard', 'Full Beard'] as const;
+export const eyebrowOptions = ['Classic', 'Straight', 'Arched'] as const;
+export const freckleOptions = ['None', 'Freckles'] as const;
+export type FacialHair = typeof facialHairOptions[number];
+
+export const routines = {
+  hygiene: { title: 'Personal Hygiene', options: ['Simple daily routine', 'Prepare around my schedule'] },
+  grooming: { title: 'Beauty & Grooming', options: ['Keep a basic routine', 'Set aside time for grooming'] },
+  skin: { title: 'Skin Care', options: ['Gentle routine', 'Keep a regular routine'] },
+  hair: { title: 'Hair Care', options: ['Basic care', 'Regular maintenance'] },
+  oral: { title: 'Oral Care', options: ['Basic oral care routine', 'Structured oral care routine'] },
+} as const;
+export type CareHabit = keyof typeof routines;
+
+export const styleItems = {
+  'canvas-crew': { name: 'Canvas Crew', slot: 'outfit', group: 'Casual', price: 950, palette: [0x433b45, 0xa67151, 0xe9b97c] },
+  'harbor-suit': { name: 'Harbor Suit', slot: 'outfit', group: 'Formal', price: 4150, palette: [0x1b2647, 0x3b5580, 0xe1eef2] },
+  'track-zip': { name: 'Track Zip Top', slot: 'outfit', group: 'Sportswear', price: 1750, palette: [0x1c3844, 0x27847b, 0xc6e974] },
+  'night-pass': { name: 'Night Pass Jacket', slot: 'outfit', group: 'Streetwear', price: 2350, palette: [0x382845, 0x70488b, 0xf4a8ca] },
+  'shop-coat': { name: 'Workshop Coat', slot: 'outfit', group: 'Workwear', price: 1560, palette: [0x53321c, 0x936139, 0xe3bf75] },
+  'festival-wrap': { name: 'Festival Wrap', slot: 'outfit', group: 'Occasion', price: 2700, palette: [0x552335, 0x9e394e, 0xffd475] },
+  'velvet-collar': { name: 'Velvet Collar Jacket', slot: 'outfit', group: 'Premium', price: 7200, palette: [0x342434, 0x693d55, 0xcfac83] },
+  'rain-crown': { name: 'Rain Crown Cap', slot: 'hat', group: 'Streetwear', price: 780, palette: [0x263249, 0x5a75a8, 0xaed0ee] },
+  'lookout-hat': { name: 'Lookout Hat', slot: 'hat', group: 'Casual', price: 1100, palette: [0x453237, 0xab7356, 0xf8cda6] },
+  'tide-frames': { name: 'Tide Frames', slot: 'glasses', group: 'Formal', price: 1350, palette: [0x254743, 0x629b8c, 0xbfefdb] },
+  'dusk-frames': { name: 'Dusk Shades', slot: 'glasses', group: 'Casual', price: 1520, palette: [0x352241, 0x613960, 0xe398be] },
+  'seed-earclips': { name: 'Amber Ear Clips', slot: 'ear', group: 'Occasion', price: 950, palette: [0x56374c, 0xe39a48, 0xffdf90] },
+  'kite-earclips': { name: 'Kite Ear Clips', slot: 'ear', group: 'Streetwear', price: 820, palette: [0x366154, 0x59b891, 0xd8f5bb] },
+  'moon-chain': { name: 'Moon Pendant', slot: 'neck', group: 'Premium', price: 2050, palette: [0x68628c, 0xb5bfdb, 0xf4edcd] },
+  'woven-chain': { name: 'Woven Cord', slot: 'neck', group: 'Casual', price: 620, palette: [0x784925, 0xc38258, 0xffd194] },
+} as const;
+export type StyleItem = keyof typeof styleItems;
+export type StyleSlot = typeof styleItems[StyleItem]['slot'];
+export type StyleGroup = typeof styleItems[StyleItem]['group'];
+export const styleSlots = ['outfit', 'hat', 'glasses', 'ear', 'neck'] as const satisfies readonly StyleSlot[];
+
+export const tattoos = {
+  sprig: { name: 'Fern Sprig', detail: 'Along the side of the neck', price: 1700 },
+  comet: { name: 'Tiny Comet', detail: 'Just below the jaw', price: 1450 },
+  waves: { name: 'Harbor Waves', detail: 'Along the base of the neck', price: 2050 },
+} as const;
+export const piercings = {
+  stud: { name: 'Silver Stud', detail: 'At the ear lobe', price: 870 },
+  ring: { name: 'Copper Ear Ring', detail: 'At the ear lobe', price: 1020 },
+  gem: { name: 'Blue Gem Stud', detail: 'At the outer ear', price: 1110 },
+} as const;
+
+export const salonServices = {
+  haircut: { title: 'Haircut', price: 625, age: 5, detail: 'Choose a haircut.' },
+  color: { title: 'Hair Coloring', price: 1120, age: 13, detail: 'Choose a color. The new color stays visible as you age.' },
+  beard: { title: 'Beard Grooming', price: 460, age: 16, detail: 'Choose a beard or shave.' },
+  treatment: { title: 'Hair Treatment', price: 780, age: 8, detail: 'Supports your current hair-care routine through the next Age Up.' },
+  makeup: { title: 'Makeup & Styling', price: 920, age: 13, detail: 'Add subtle color around the cheeks and eyelids until Age Up.' },
+  manicure: { title: 'Manicure', price: 540, age: 8, detail: 'Nail grooming is recorded in your care history.' },
+  pedicure: { title: 'Pedicure', price: 600, age: 8, detail: 'Foot and nail grooming is recorded in your care history.' },
+} as const;
+export type SalonService = keyof typeof salonServices;
+const barberServices = ['haircut', 'beard', 'color', 'treatment'] as const satisfies readonly SalonService[];
+const studioServices = ['haircut', 'color', 'treatment', 'makeup', 'manicure', 'pedicure'] as const satisfies readonly SalonService[];
+export const salonProviders = {
+  corner: { name: 'Corner Barbers', scale: 1, focus: 'Precise cuts and beard work', treatmentSupport: 6, services: barberServices },
+  studio: { name: 'Moss & Mirror Studio', scale: 1.22, focus: 'Color, styling and extended hair maintenance', treatmentSupport: 12, services: studioServices },
+} as const;
+export type SalonProvider = keyof typeof salonProviders;
+const providerDistricts: Record<City, string> = { 'Alder Bay': 'Harbor', Bellmere: 'Market', Northwick: 'Station' };
+export const salonLocation = (city: City, id: SalonProvider) => `${salonProviders[id].name} · ${providerDistricts[city]}`;

@@ -1,3 +1,4 @@
+import { appearanceLinks, personalStyleLinks, styleScreens } from '../../src/styleView';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Portrait } from '../../src/components/portrait';
@@ -122,17 +123,25 @@ export default function Activities() {
         <ActionButton icon="medical" label="Doctors" compactDetail detail="Get medical care" onPress={() => router.push('/game/doctor')} />
       </Section>
       {!life.character.causeOfDeath && <Section title="Appearance">
+        {appearanceLinks.slice(0, 1).map(({ screen, icon, detail }) => <ActionButton key={screen} icon={icon} label={styleScreens[screen]} compactDetail detail={detail}
+          onPress={() => router.push({ pathname: '/game/style-care', params: { screen } })} />)}
         <ActionButton icon="hair" label={canEditFace(life.character.age) ? 'Customize Appearance' : 'Change Hairstyle'}
           onPress={() => router.push('/game/appearance')} />
         <ActionButton icon="hat" label="Accessories" compactDetail detail="Try hats and glasses"
           onPress={() => router.push({ pathname: '/game/personal-care', params: { screen: 'accessories' } })} />
-        <ActionButton icon="surgery" label="Plastic Surgery" compactDetail detail="Consult about an elective procedure"
-          onPress={() => router.push({ pathname: '/game/personal-care', params: { screen: 'plastic-surgery' } })} />
+        {appearanceLinks.slice(1).map(({ screen, icon, detail }) => <ActionButton key={screen} icon={icon} label={styleScreens[screen]} compactDetail detail={detail}
+          onPress={() => router.push({ pathname: '/game/style-care', params: { screen } })} />)}
       </Section>}
       <Section title="Wellbeing">
         <ActionButton icon="meditation" label="Mind & Body" compactDetail detail="Rest, exercise, and unwind"
           onPress={() => router.push({ pathname: '/game/activities', params: { screen: 'mind-body' } })} />
       </Section>
+      {!life.character.causeOfDeath && <Section title="Personal Care">
+        {personalStyleLinks.map(({ screen, icon, detail }) => <ActionButton key={screen} icon={icon} label={styleScreens[screen]} compactDetail detail={detail}
+          onPress={() => router.push({ pathname: '/game/style-care', params: { screen } })} />)}
+        <ActionButton icon="surgery" label="Plastic Surgery" compactDetail detail="Consult about an elective procedure"
+          onPress={() => router.push({ pathname: '/game/personal-care', params: { screen: 'plastic-surgery' } })} />
+      </Section>}
       <Section title="Family Services">
         <ActionButton icon="adoption" label="Adoption" compactDetail detail="Meet children available for adoption"
           onPress={() => router.push({ pathname: '/game/personal-care', params: { screen: 'adoption' } })} />

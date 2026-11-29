@@ -1,3 +1,4 @@
+import { contextualStyle } from './personalStyle.ts';
 import { skillsForInterest } from './hobbies.ts';
 import { clamp } from './journal.ts';
 import { npcProfile, npcRandom } from './npcs.ts';
@@ -48,7 +49,7 @@ export function firstDateOutcome(life: Life, person: Contact, venue: FirstDateVe
       ['We settled into the evening at our own pace.', 'Things ran about as we had expected.'])[sceneDetail];
   const quality = clamp(Math.round(18 + attraction(life, person) * .36 + trust * .14 + familiarity * .11 +
     profile.traits.empathy * .10 + (health + person.health) * .07 - stress * .17 - resentment * .20 -
-    Math.abs(profile.traits.sociability - item.social) * .18 + (sharedVenue ? 15 : enjoys ? 8 : 0) + timing));
+    Math.abs(profile.traits.sociability - item.social) * .18 + (sharedVenue ? 15 : enjoys ? 8 : 0) + timing + contextualStyle(life, 'date', person)));
   const outcome = quality >= 65 ? 'positive' : quality >= 42 ? 'neutral' : 'disappointing';
   const ending = outcome === 'positive' ? 'We clicked, and both wanted to see each other again.' :
     outcome === 'neutral' ? 'It was pleasant, though we were still figuring out how we felt.' :

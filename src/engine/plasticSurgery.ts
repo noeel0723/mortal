@@ -1,3 +1,4 @@
+import type { StyleCare } from './personalStyle.ts';
 import { appearanceOptions } from './appearance.ts';
 import { clinicalDefinition } from '../data/medicalCatalog.ts';
 import type { Appearance, AppearanceChoices } from './appearance.ts';
@@ -48,7 +49,7 @@ export type CosmeticRecord = Consultation & {
   followUp?: number; medicalCase?: string; change?: number;
 };
 export type PersonalCareState = { baseline: number; styled?: number; assessed?: Consultation; records?: CosmeticRecord[];
-  temporary?: { until: number; change: number } };
+  temporary?: { until: number; change: number }; style?: StyleCare };
 
 export function personalCareState(life: Life) {
   return life.personalCare ??= { baseline: life.character.attributes.looks };
@@ -92,6 +93,7 @@ export function surgeryIssue(life: Life, procedure?: Procedure) {
   const currentIssue = blocked(life);
   if (currentIssue) return currentIssue;
   if (age < 18) return 'Available from age 18.';
+  if (life.personalCare?.style?.bodyArt?.year === life.year) return 'Let your body art settle before scheduling elective care.';
   if (currentRecovery(life)) return 'Complete recovery and follow-up for your existing procedure first.';
   if (life.social.pregnancies?.some(({ mother }) => mother === playerPatient)) return 'Elective procedures are deferred during pregnancy.';
   if (life.illnesses.some((item) => item.patient === playerPatient &&

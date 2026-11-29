@@ -1,3 +1,4 @@
+import type { StyleAction } from './personalStyle.ts';
 import type { AcademicAction, AcademicLevel, AcademicState, GraduationPath } from './academicTypes.ts';
 import type { Accessories, Appearance, AppearanceChoices, HairChoice } from './appearance.ts';
 import type { CosmeticTarget, PersonalCareState, ProcedureId, SurgeonId } from './plasticSurgery.ts';
@@ -161,6 +162,7 @@ export type Action =
   | { type: 'interact'; person: string; activity: RelationshipActivity }
   | { type: 'give-gift'; person: string; gift: string }
   | { type: 'spend-time-all' }
+  | StyleAction
   | { type: 'change-appearance'; choices: AppearanceChoices }
   | { type: 'change-hair'; choices: HairChoice }
   | { type: 'change-accessories'; choices: Accessories }

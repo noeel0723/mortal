@@ -1,6 +1,7 @@
 import { noAccessories } from '../engine/appearance.ts';
 import type { Appearance } from '../engine/appearance.ts';
 import { drawAccessories } from './accessoryArt.ts';
+import { drawExpandedHair, drawFaceStyle, drawHairBack, drawOutfit, drawStyleAccessories, expandedHair, itemPalette } from './styleArt.ts';
 import { pixelCanvas } from './pixels.ts';
 import type { Point } from './pixels.ts';
 
@@ -33,12 +34,12 @@ const eyeShapes: Record<Appearance['eyes'], { white: readonly Point[]; lid: read
     lid: [[-1, 2], [1, 0], [6, 1], [10, 3], [9, 5], [6, 3], [1, 2]], irisHeight: 4 },
 };
 
-function ageHair(color: number, gray: number) {
-  const channel = (shift: number) => Math.round(((color >>> shift & 255) + 3 * (gray >>> shift & 255)) / 4);
+function ageHair(color: number, gray: number, strength: number) {
+  const channel = (shift: number) => Math.round(((4 - strength) * (color >>> shift & 255) + strength * (gray >>> shift & 255)) / 4);
   return channel(16) << 16 | channel(8) << 8 | channel(0);
 }
 
-const caps: Record<Appearance['hair'], readonly Point[]> = {
+const caps: Partial<Record<Appearance['hair'], readonly Point[]>> = {
   Crop: [[19, 34], [18, 22], [21, 17], [26, 14], [41, 13], [49, 17], [53, 23], [53, 33], [49, 29], [49, 24], [39, 22], [27, 23], [23, 26], [23, 33]],
   Sweep: [[16, 36], [16, 22], [21, 14], [28, 10], [43, 11], [52, 16], [56, 24], [54, 36], [49, 30], [45, 22], [37, 27], [27, 29], [28, 25], [22, 32], [21, 37]],
   Tousled: [[16, 39], [13, 33], [16, 29], [13, 29], [16, 20], [15, 18], [22, 15], [22, 12], [29, 10], [33, 7], [40, 9], [41, 7], [46, 11], [53, 13], [53, 17], [57, 21], [56, 27], [59, 31], [55, 31], [55, 40], [50, 34], [48, 26], [45, 30], [39, 22], [40, 32], [35, 29], [31, 23], [27, 28], [24, 25], [22, 34], [20, 38], [19, 34]],
@@ -68,7 +69,13 @@ export function portraitSrc(appearance: Appearance, age: number) {
   const stage = portraitAge(age);
   const { skin, background, outfit, hair, hairColor, eyes, eyeColor, nose, mouth, dyed } = appearance;
   const accessories = appearance.accessories ?? noAccessories;
-  const key = `${stage}/${skin}/${background}/${outfit}/${hair}/${hairColor}/${eyes}/${eyeColor}/${nose}/${mouth}/${accessories.hat}/${accessories.glasses}/${dyed === true}`;
+  const { aging, wear } = appearance;
+  const agingSteps = aging === undefined ? 0 : Math.min(4, Math.max(0, Math.floor((age - 39 - aging) / 8)));
+  const gray = dyed ? 0 : aging === undefined ? (stage === 'elder' ? 3 : 0) : agingSteps;
+  const thinning = aging !== undefined && (aging % 3 === 1 || aging % 3 === 2) && agingSteps >= 2 ? agingSteps - 1 : 0;
+  const key = [stage, skin, background, outfit, hair, hairColor, eyes, eyeColor, nose, mouth, accessories.hat, accessories.glasses,
+    gray, thinning, agingSteps, appearance.eyebrows, appearance.freckles, appearance.beard, appearance.tattoo, appearance.piercing,
+    appearance.makeup, !!appearance.beard && age >= 16, wear?.outfit, wear?.hat, wear?.glasses, wear?.ear, wear?.neck].join('/');
   const cached = cache.get(key);
   if (cached) return cached;
 
@@ -83,10 +90,10 @@ export function portraitSrc(appearance: Appearance, age: number) {
   const shoulderDrop = infant ? 4 : child ? 3 : stage === 'teen' ? 1 : 0;
   const [skinShadow, flesh, skinLight] = skinTones[skin]!;
   const [baseDark, baseMid, baseLight] = hairTones[hairColor];
-  const hairDark = elder && !dyed ? ageHair(baseDark, silver[0]) : baseDark;
-  const hairMid = elder && !dyed ? ageHair(baseMid, silver[1]) : baseMid;
-  const hairLight = elder && !dyed ? ageHair(baseLight, silver[2]) : baseLight;
-  const [clothDark, cloth, clothLight] = clothes[outfit]!;
+  const hairDark = ageHair(baseDark, silver[0], gray);
+  const hairMid = ageHair(baseMid, silver[1], gray);
+  const hairLight = ageHair(baseLight, silver[2], gray);
+  const [clothDark, cloth, clothLight] = wear?.outfit ? itemPalette(wear.outfit) : clothes[outfit]!;
   const canvas = pixelCanvas(72, backgrounds[background]!);
   const head = (points: readonly Point[], color: number) => canvas.polygon(points.map(([x, y]) => [
     Math.round(36 + (x - 36) * headWidth), Math.round(faceY + (y - 32) * headHeight),
@@ -98,6 +105,7 @@ export function portraitSrc(appearance: Appearance, age: number) {
 
   const back = backHair[hair];
   if (back && !infant) head(back, outline);
+  if (!infant) drawHairBack(hair, head, hairMid, hairDark);
   body([[2, 73], [5, 65], [12, 59], [25, 54], [30, 48], [43, 48], [48, 54], [61, 59], [67, 65], [71, 73]], outline);
   body([[5, 73], [8, 66], [14, 61], [28, 55], [32, 50], [42, 50], [47, 56], [60, 61], [65, 67], [69, 73]], clothDark);
   if (infant || child) {
@@ -111,6 +119,7 @@ export function portraitSrc(appearance: Appearance, age: number) {
     body([[15, 65], [15, 68], [12, 73], [11, 73], [12, 69]], outline);
     body([[57, 66], [60, 69], [62, 73], [60, 73]], outline);
   }
+  if (wear?.outfit) drawOutfit(wear.outfit, body);
   head([[29, 44], [43, 44], [43, 54], [40, 58], [33, 59], [28, 55]], outline);
   head([[31, 45], [41, 45], [42, 54], [39, 56], [33, 57], [30, 54]], skinShadow);
   head([[32, 51], [40, 51], [39, 56], [33, 56]], flesh);
@@ -144,7 +153,10 @@ export function portraitSrc(appearance: Appearance, age: number) {
     mark(x + 3, y + 2, 1, 1, 0xfefff5);
     detail(lid, outline);
     mark(x + 2, y + (eyes === 'Round' ? 7 : 6) + (infant ? 1 : 0), 5, 1, skinShadow);
-    if (!infant) head([[x, y - 3], [x + 2, y - 5], [x + 7, y - 4], [x + 8, y - 3]], hairMid);
+    if (!infant) {
+      const first = appearance.eyebrows === 'Straight' ? y - 4 : appearance.eyebrows === 'Arched' ? y - 7 : y - 5;
+      head([[x, y - 3], [x + 2, first], [x + 7, y - 4], [x + 8, y - 3]], hairMid);
+    }
   }
   eye(24, true);
   eye(41, false);
@@ -170,16 +182,21 @@ export function portraitSrc(appearance: Appearance, age: number) {
     head([[41, 43], [43, 44], [43, 47], [42, 46]], flesh);
   }
   if (elder) { mark(30, 23, 13, 1, flesh); mark(25, 40, 5, 1, skinShadow); mark(44, 40, 5, 1, skinShadow); }
+  if (agingSteps >= 2) { mark(26, 42, agingSteps, 1, flesh); mark(43, 42, agingSteps, 1, flesh); }
+  drawFaceStyle(appearance, mark, head, [hairDark, hairMid, hairLight], skinShadow, age >= 16);
 
-  if (infant) {
-    const side = { Crop: 0, Sweep: 3, Tousled: -2, Bob: -3, Long: 2, Tied: 4 }[hair];
+  if (expandedHair(hair)) drawExpandedHair(hair, head, mark, [hairDark, hairMid, hairLight], outline, infant);
+  else if (infant) {
+    const infantOffsets: Partial<Record<Appearance['hair'], number>> = { Crop: 0, Sweep: 3, Tousled: -2, Bob: -3, Long: 2, Tied: 4 };
+    const side = infantOffsets[hair] ?? 0;
     const top = hair === 'Crop' ? 13 : hair === 'Tousled' || hair === 'Tied' ? 9 : 11;
     head([[24 + side, 19], [27 + side, 14], [32, top], [40, top], [44, 15], [48, 15], [48, 20], [44, 22], [41, 18],
       [35, 21], [35, 17], [31, 21]], hairDark);
     head([[29 + side, 16], [34, top + 1], [40, top + 1], [43, 15], [39, 15], [36, 17]], hairLight);
   } else {
-    head(caps[hair], outline);
-    head(caps[hair].map(([x, y]) => [36 + (x - 36) * .91, 23 + (y - 23) * .89]), hairDark);
+    const cap = caps[hair]!;
+    head(cap, outline);
+    head(cap.map(([x, y]) => [36 + (x - 36) * .91, 23 + (y - 23) * .89]), hairDark);
     head([[20, 24], [23, 18], [31, 13], [39, 12], [34, 15], [29, 17], [23, 23]], hairMid);
     head([[21, 24], [24, 19], [29, 16], [26, 20], [23, 22]], hairLight);
     head([[42, 13], [49, 16], [53, 22], [49, 21], [45, 17]], hairMid);
@@ -187,7 +204,12 @@ export function portraitSrc(appearance: Appearance, age: number) {
     if (hair === 'Tied') head([[53, 12], [58, 8], [61, 10], [60, 13], [58, 12], [56, 16]], hairMid);
   }
 
-  drawAccessories(accessories, head, mark);
+  if (thinning && hair !== 'Bald' && hair !== 'Shaved') {
+    head([[28,21],[34,19],[37,20],[42,20],[45,23],[39,23],[35,24],[30,24]], flesh);
+    mark(30 + thinning, 21, thinning + 1, 1, skinShadow);
+  }
+  drawAccessories({ ...accessories, hat: wear?.hat ? 'None' : accessories.hat, glasses: wear?.glasses ? 'None' : accessories.glasses }, head, mark);
+  drawStyleAccessories(appearance, head, mark);
   const src = canvas.png();
   if (cache.size >= 96) cache.delete(cache.keys().next().value!);
   cache.set(key, src);

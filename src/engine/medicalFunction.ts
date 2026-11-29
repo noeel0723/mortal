@@ -8,11 +8,11 @@ import { clamp } from './journal.ts';
 import { medicalEntry } from './medicalFinance.ts';
 import { archiveMedicalCase } from './medicalRecords.ts';
 import { npcRandom } from './npcs.ts';
-import { cosmeticRecoveryIssue } from './plasticSurgery.ts';
+import { styleRecoveryIssue } from './personalStyle.ts';
 import type { Life } from './types.ts';
 
 export function medicalMobilityIssue(life: Life, effort: number, patient = playerPatient) {
-  const cosmetic = patient === playerPatient ? cosmeticRecoveryIssue(life, effort) : null;
+  const cosmetic = patient === playerPatient ? styleRecoveryIssue(life, effort) : null;
   if (cosmetic) return cosmetic;
   for (const item of life.illnesses) {
     if (item.patient !== patient || item.status === 'remission') continue;

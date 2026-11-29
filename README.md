@@ -124,6 +124,10 @@ Veyra uses a fictional currency scale. Retirement living costs are funded from s
 - Under **Co-parenting**, parents can agree to shared care while they live in the same city. If one moves away, care becomes primary residence with one parent. Either parent can arrange a visit and the person traveling covers the cost.
 - Support with school and career plans can affect attendance, academic stress, or skills. Children retain their own plans for study, work, and moving out.
 
+## Personal care and appearance
+
+Open **Activities → Personal Care** to choose daily routines, book optional salon services, or review elective procedures. **Appearance** includes free hairstyles and outfits, optional clothes and accessories, adult tattoos and piercings, and a compact appearance history. The salon and shops show local prices before confirmation. Purchased clothes can be equipped again for free.
+
 ## Verify
 
 ```sh
@@ -132,9 +136,11 @@ npm run lint
 npm test
 npm run simulate -- 2000
 node scripts/advanced-lifestyle-benchmark.ts 200
+node scripts/personal-style-benchmark.ts 30
 npm run build:web
 npm run test:web:social
 npm run test:web:wealth
+npm run test:web:personal-style
 npx expo install --check
 ```
 

@@ -1,3 +1,4 @@
+import { contextualStyle } from './personalStyle.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
 import { cinemaListing, screeningPrice } from './cinema.ts';
 import { meetInLaws } from './familyNetwork.ts';
@@ -81,7 +82,7 @@ export function partnerDateOutcome(life: Life, person: Contact, activity: PaidRo
   const random = npcRandom(life, `outing:${person.id}:${activity}:${film ?? tier}:${life.journal.length}`, life.year);
   const quality = Math.max(4, Math.min(97, Math.round(35 + compatibility * .18 + trust * .07 + traits.empathy * .05 +
     (health + person.health - 120) * .10 + (shared ? 24 : interest ? 17 : 0) - stress * .20 - resentment * .22 - concern * .15 -
-    Math.abs(traits.sociability - option.sociability) * .25 - recentConnections(life, person.id) + random.integer(-24, 24))));
+    Math.abs(traits.sociability - option.sociability) * .25 - recentConnections(life, person.id) + contextualStyle(life, 'date', person) + random.integer(-24, 24))));
   const reception: [string, string] = quality >= 80 ? ['We got so caught up in it that neither of us checked the time.', 'We kept talking about our favorite parts afterward.'] :
     quality >= 62 ? ['We enjoyed ourselves and said we’d do it again sometime.', 'It put us both in a good mood.'] :
       quality >= 42 ? ['We had an okay time, though we’d probably pick something different next time.', 'There were a few good moments, but it didn’t really click.'] :

@@ -1,5 +1,5 @@
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { appearanceOptions, faceFields, hairFields } from '../engine/appearance';
+import { appearanceOptions, facialDetails, faceFields, hairFields } from '../engine/appearance';
 import type { Appearance } from '../engine/appearance';
 import { portraitSrc } from '../portraits/portrait';
 import { colors, radius, space } from '../theme/tokens';
@@ -15,7 +15,8 @@ export function Portrait({ appearance, age, size = 44, label }: {
 export function PortraitEditor({ appearance, age, hairOnly, onChange }: {
   appearance: Appearance; age: number; hairOnly: boolean; onChange: (appearance: Appearance) => void;
 }) {
-  const fields = hairOnly ? hairFields : [...hairFields, ...faceFields];
+  const fields = hairOnly ? hairFields : [...hairFields, ...faceFields, 'eyebrows', 'freckles'] as const;
+  const options = { ...appearanceOptions, ...facialDetails };
   const birthPreview = !hairOnly && age === 0;
   return <View style={styles.editor}>
     <View style={styles.previews}>
@@ -29,12 +30,12 @@ export function PortraitEditor({ appearance, age, hairOnly, onChange }: {
       </View>}
     </View>
     {fields.map((field) => {
-      const { label, values } = appearanceOptions[field];
+      const { label, values } = options[field];
       return <View key={field} style={styles.options}>
         <Text style={shared.strong}>{label}</Text>
         <View style={styles.chips}>
           {values.map((value) => {
-            const selected = appearance[field] === value;
+            const selected = (appearance[field] ?? values[0]) === value;
             return <Pressable key={value} accessibilityRole="button" accessibilityLabel={`${label}, ${value}`}
               accessibilityState={{ selected }} onPress={() => onChange({ ...appearance, [field]: value })}
               style={({ pressed }) => [styles.chip, (selected || pressed) && styles.selected]}>

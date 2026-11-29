@@ -1,9 +1,10 @@
+import { advancePersonalStyle, applyStyle, finishStyleOnDeath, logStyle } from './personalStyle.ts';
 import { eventById, events } from '../data/events.ts';
 import { libraryEvents, libraryFriendEvent } from '../data/libraryEvents.ts';
 import { advanceAcademics, chooseEducationPath, isTuitionDue, performAcademicAction } from './academics.ts';
 import { activityStory } from './activityStories.ts';
 import { adoptChild, advanceAdoption } from './adoption.ts';
-import { accessoryIssue, appearanceChanged, appearanceIssue, mergeAppearance, validFace, validHair } from './appearance.ts';
+import { accessoryIssue, applyAccessories, appearanceChanged, appearanceIssue, mergeAppearance, validFace, validHair } from './appearance.ts';
 import { advanceCareer, applyCareerEffect, closeCareerYear, endEmployment, performCareerAction, studyWorkload } from './career.ts';
 import { developChildInterests } from './childSkills.ts';
 import { advanceConnections, applyConnection } from './connectionActions.ts';
@@ -155,6 +156,7 @@ function ageUp(life: Life) {
     if (life.lifestyle?.gym) life.lifestyle.gym.status = 'cancelled';
     archivePatientCases(life, playerPatient);
     closeAppearanceOnDeath(life);
+    finishStyleOnDeath(life);
     life.academic.gapUntil = null;
     life.scheduled = [];
     endEmployment(life, 'died');
@@ -167,6 +169,7 @@ function ageUp(life: Life) {
   }
   closeLifestyleYear(life, elapsedWorld, physicalSessions, lifestyleContext);
   advanceAppearance(life);
+  advancePersonalStyle(life);
   studyWorkload(life);
   deliverPregnancies(life);
   advanceAdoption(life);
@@ -557,10 +560,15 @@ export function advance(previous: Life, action: Action): { life: Life; error?: n
       if (issue) return { error: issue };
       break;
     }
+    case 'personal-style': {
+      const issue = applyStyle(life, action);
+      if (issue) return { error: issue };
+      break;
+    }
     case 'change-accessories': {
       const issue = accessoryIssue(life, action.choices);
       if (issue) return { error: issue };
-      life.character.appearance = { ...life.character.appearance, accessories: { ...action.choices } };
+      life.character.appearance = applyAccessories(life.character.appearance, action.choices);
       break;
     }
     case 'change-appearance':
@@ -574,7 +582,10 @@ export function advance(previous: Life, action: Action): { life: Life; error?: n
         life.character.age);
       if (!appearanceChanged(current, next, hairOnly)) return { error: 'Your appearance is already set to these options.' };
       life.character.appearance = next;
-      if (hairOnly && life.character.age > 0) personalCareState(life).styled = life.year;
+      if (hairOnly && life.character.age > 0) {
+        personalCareState(life).styled = life.year;
+        logStyle(life, 'hairstyle', `${next.hair} · ${next.hairColor}`);
+      }
       record(life, 'life', hairOnly ? `I changed my hairstyle to ${next.hair.toLowerCase()} with ${next.hairColor.toLowerCase()} hair.` :
         'My appearance was set at the start of my life.');
       break;
@@ -608,7 +619,9 @@ function structuredCloneLife(life: Life): Life {
     finance: { ...life.finance, arrears: { ...life.finance.arrears } },
     skills: cloneSkills(life.skills),
     ...(life.lifestyle ? { lifestyle: cloneLifestyle(life.lifestyle) } : {}),
-    ...(life.personalCare ? { personalCare: { ...life.personalCare } } : {}),
+    ...(life.personalCare ? { personalCare: { ...life.personalCare,
+      ...(life.personalCare.style ? { style: { ...life.personalCare.style } } : {}),
+    } } : {}),
     academic: {
       ...life.academic,
       enrollment: life.academic.enrollment ? { ...life.academic.enrollment } : null,

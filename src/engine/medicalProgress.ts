@@ -1,3 +1,4 @@
+import { careRiskFactor } from './personalStyle.ts';
 import { clinicalDefinition, clinicalIds, specialties } from '../data/medicalCatalog.ts';
 import type { ClinicalDefinition, ClinicalId } from '../data/medicalCatalog.ts';
 import { advanceHospital, clinicalState, inpatient, localSpecialist } from './advancedMedical.ts';
@@ -210,7 +211,8 @@ function onset(life: Life, patient: string, age: number, npc?: Contact) {
     const emotional = item.risk === 'stress' ? 1 + pressure * .10 : 1;
     const environment = item.risk === 'respiratory' ? exposure : 1;
     const familyRisk = inherited.has(id) ? 1.34 : 1;
-    if (random.next() < item.incidence * aging * metabolic * emotional * environment * familyRisk * (.7 + background * .60)) {
+    const care = patient === playerPatient ? careRiskFactor(life, id) : 1;
+    if (random.next() < item.incidence * care * aging * metabolic * emotional * environment * familyRisk * (.7 + background * .60)) {
       pick = id;
       break;
     }

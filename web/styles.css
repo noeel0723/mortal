@@ -198,7 +198,7 @@ p { color: var(--muted); line-height: 1.56; }
 .profile-art { display: grid; justify-items: center; padding: .8rem; border-bottom: 1px solid var(--line); }
 .profile-art .portrait--large { width: 9rem; }
 .personal-care-form { display: grid; gap: .75rem; padding: .85rem var(--gutter); }
-.personal-care-form .field-grid { grid-template-columns: minmax(0, 1fr); }
+.personal-care-form .field-grid, .field-grid.style-selection { grid-template-columns: minmax(0, 1fr); }
 .personal-care-identity { display: flex; align-items: center; gap: .75rem; margin-bottom: .6rem; }
 .personal-care-identity .portrait { width: 3.5rem; height: 3.5rem; flex: none; }
 .personal-care-action { width: 100%; }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { appearanceChanged, appearanceIssue, appearanceOptions, appearancePreview, canEditFace, faceFields, hairFields } from '../src/engine/appearance';
+import { appearanceChanged, appearanceIssue, appearanceOptions, facialDetails, appearancePreview, canEditFace, faceFields, hairFields } from '../src/engine/appearance';
 import type { Appearance } from '../src/engine/appearance';
 import type { Life } from '../src/engine/types';
 import { portraitSrc } from '../src/portraits/portrait';
@@ -15,7 +15,8 @@ export function Portrait({ appearance, age, label = '', large = false }: {
 export function PortraitEditor({ appearance, age, hairOnly, onChange }: {
   appearance: Appearance; age: number; hairOnly: boolean; onChange: (appearance: Appearance) => void;
 }) {
-  const fields = hairOnly ? hairFields : [...hairFields, ...faceFields];
+  const fields = hairOnly ? hairFields : [...hairFields, ...faceFields, 'eyebrows', 'freckles'] as const;
+  const options = { ...appearanceOptions, ...facialDetails };
   const birthPreview = !hairOnly && age === 0;
   return <div className="portrait-editor">
     <div className="portrait-previews">
@@ -25,8 +26,8 @@ export function PortraitEditor({ appearance, age, hairOnly, onChange }: {
     </div>
     <div className="field-grid">
       {fields.map((key) => {
-        const { label, values } = appearanceOptions[key];
-        return <label key={key}>{label}<select value={appearance[key]} onChange={(event) => onChange({ ...appearance, [key]: event.target.value })}>
+        const { label, values } = options[key];
+        return <label key={key}>{label}<select value={appearance[key] ?? values[0]} onChange={(event) => onChange({ ...appearance, [key]: event.target.value })}>
           {values.map((item) => <option key={item} value={item}>{item}</option>)}
         </select></label>;
       })}

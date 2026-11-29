@@ -1,3 +1,4 @@
+import { progressNpcStyle } from './personalStyle.ts';
 import { jobs, jobById } from '../data/jobs.ts';
 import { institutionById, programById, programs } from '../data/academics.ts';
 import { employers } from '../data/employers.ts';
@@ -332,6 +333,7 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
     }
     if (profile.status === 'employed') profile.experience += elapsed;
     profile.expenses = localExpense(life.world, person.city, profile.status === 'retired' ? 22000 : 36000);
+    if (detailed && tier < 3) progressNpcStyle(life, person, profile);
     const linked = profile.localPartner ? byId.get(profile.localPartner) : undefined;
     if (linked && !linked.alive) profile.localPartner = null;
     const dependent = life.social.parents[person.id]?.includes('self') && person.age < 18;

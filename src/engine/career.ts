@@ -1,3 +1,4 @@
+import { contextualStyle } from './personalStyle.ts';
 import { employerById, employers } from '../data/employers.ts';
 import { jobById, jobs } from '../data/jobs.ts';
 import type { Job } from '../data/jobs.ts';
@@ -132,7 +133,7 @@ function applicationScore(life: Life, vacancy: Vacancy) {
   const relevant = life.career.industryExperience[job.industry] ?? 0;
   return attributes.smarts * .13 + attributes.discipline * .17 + attributes.charisma * .13 + attributes.health * .09 +
     attributesForRole * .32 + grade * .07 + life.career.reputation * .12 + Math.min(12, relevant * 3) +
-    (matched.length ? 5 : 0) + (!job.qualification ? 5 : 0) + jobSkillStrength(life, job) * .13;
+    (matched.length ? 5 : 0) + (!job.qualification ? 5 : 0) + jobSkillStrength(life, job) * .13 + contextualStyle(life, 'interview');
 }
 
 export function endEmployment(life: Life, reason: EndReason) {

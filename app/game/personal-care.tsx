@@ -5,7 +5,7 @@ import { DetailModal } from '../../src/components/detailModal';
 import { Portrait } from '../../src/components/portrait';
 import { ActionButton, DataRow, Heading, Page, Section, shared } from '../../src/components/ui';
 import { adoptionCandidates, adoptionIssue } from '../../src/engine/adoption';
-import { accessoryIssue, accessoryOptions, chooseGlasses, chooseLenses, hasVisionPrescription, noAccessories } from '../../src/engine/appearance';
+import { accessoryIssue, applyAccessories, accessoryOptions, chooseGlasses, chooseLenses, hasVisionPrescription, noAccessories } from '../../src/engine/appearance';
 import type { Accessories } from '../../src/engine/appearance';
 import { findProcedure, procedures, surgeryIssue } from '../../src/engine/plasticSurgery';
 import type { Life } from '../../src/engine/types';
@@ -22,7 +22,7 @@ function AccessoriesEditor({ life }: { life: Life }) {
   const { appearance, age } = life.character;
   return <>
     <View style={styles.preview}>
-      <Portrait appearance={{ ...appearance, accessories: choices }} age={age} label="Accessory preview" size={144} />
+      <Portrait appearance={applyAccessories(appearance, choices)} age={age} label="Accessory preview" size={144} />
     </View>
     {accessoryFields.map(({ key, label, icon, remove }) => <Section key={key} title={label}>
       <ActionButton icon={icon} label={label} detail={choices[key] === 'None' ? remove : choices[key]}
@@ -42,6 +42,8 @@ function AccessoriesEditor({ life }: { life: Life }) {
         <ActionButton icon="glasses" label={choices.prescription ? 'Use Cosmetic Lenses' : 'Use Prescribed Lenses'}
           disabled={busy} onPress={() => setChoices(chooseLenses(life, choices))} />}
     </>}
+    <ActionButton icon="cart" label="Accessory Shop" detail="Buy and equip optional accessories"
+      onPress={() => router.push({ pathname: '/game/style-care', params: { screen: 'accessory-shop' } })} />
     <ActionButton icon="accept" label="Save Accessories" variant="primary" disabled={busy || !!accessoryIssue(life, choices)}
       onPress={() => void dispatch({ type: 'change-accessories', choices })} />
   </>;
