@@ -646,7 +646,7 @@ function AccessoriesPage({ life, go }: { life: Life; go: Navigate }) {
     <div className="profile-art"><Portrait appearance={applyAccessories(appearance, choices)} age={age} gender={life.character.gender} label="Accessory preview" large /></div>
     <div className="personal-care-form">
       <div className="field-grid">{accessoryFields.map(({ key, label, remove }) =>
-        <label key={key}>{label}<select value={choices[key]} onChange={(event) => {
+        <label key={key}>{label}<select aria-label={label} value={choices[key]} onChange={(event) => {
           const value = accessoryOptions[key].find((item) => item === event.target.value);
           if (value) setChoices(key === 'glasses' ? chooseGlasses(life, choices, value as Accessories['glasses']) :
             { ...choices, hat: value as Accessories['hat'] });

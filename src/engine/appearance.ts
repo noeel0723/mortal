@@ -20,7 +20,7 @@ type FaceDetails = { [K in keyof typeof facialDetails]?: typeof facialDetails[K]
 export type AppearanceChoices = { [K in keyof typeof appearanceOptions]: typeof appearanceOptions[K]['values'][number] } & FaceDetails;
 export type HairChoice = Pick<AppearanceChoices, 'hair' | 'hairColor'>;
 export const accessoryOptions = {
-  hat: ['None', 'Ferrari Edition Cap', 'Knit Beanie', 'Bucket Hat', 'Fedora', 'Sun Hat'],
+  hat: ['None', 'Ferrari Edition Cap', 'Knit Beanie', 'Bucket Hat', 'Fedora', 'Sun Hat', 'Black Cap', 'White Cap', 'New Era Cap'],
   glasses: ['None', 'Tony Stark Glasses', 'Round Frames', 'Aviators', 'Square Frames', 'Cat-Eye Frames', 'Prescription Frames'],
 } as const;
 export type Accessories = { [K in keyof typeof accessoryOptions]: typeof accessoryOptions[K][number] } & { prescription?: true };

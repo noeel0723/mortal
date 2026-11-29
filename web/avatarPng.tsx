@@ -1,14 +1,15 @@
 import type { ReactNode } from 'react';
 import { useAvatarLayerReadiness } from '../src/components/avatarLayerReadiness';
-import { avatarFramePercent } from '../src/portraits/avatarScene';
+import { avatarClipPath, avatarFramePercent } from '../src/portraits/avatarScene';
 import type { AvatarScene } from '../src/portraits/avatarScene';
 
 export function AvatarPngLayers({ scene, onLoad, onError }: {
   scene: AvatarScene<string>; onLoad?: (id: string) => void; onError?: (id: string) => void;
 }) {
-  return scene.layers.map(({ id, slot, source, frame }) => <img key={id} data-avatar-slot={slot}
+  return scene.layers.map(({ id, slot, source, frame, clips }) => <img key={id} data-avatar-slot={slot}
     src={source} alt="" draggable={false} onLoad={() => onLoad?.(id)} onError={() => onError?.(id)}
-    style={{ position: 'absolute', ...avatarFramePercent(frame, scene.template), imageRendering: 'pixelated', maxWidth: 'none' }} />);
+    style={{ position: 'absolute', ...avatarFramePercent(frame, scene.template), clipPath: avatarClipPath(frame, clips),
+      imageRendering: 'pixelated', maxWidth: 'none' }} />);
 }
 
 export function WebAvatarPng({ scene, label, className, fallback }: {

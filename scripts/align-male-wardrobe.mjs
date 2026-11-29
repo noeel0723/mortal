@@ -26,6 +26,24 @@ const fittings = {
   wardrobe_white_sweatshirt: [784, 974, .95, .86, 926],
 };
 
+// Local inverse transforms around the neck. The shoulder and lower artwork
+// keep their original fit. Each contour describes the crossover into the collar pass.
+const necklineFits = {
+  wardrobe_korean_tshirt: { lift: 36, close: .18, contour: [[0, 940], [55, 932], [115, 914], [160, 938], [210, 978]] },
+  wardrobe_ferrari_jacket: { lift: 11, close: .16, contour: [[0, 940], [62, 923], [112, 913], [165, 938], [210, 960]] },
+  wardrobe_white_sweatshirt: { lift: 19, close: .14, contour: [[0, 949], [62, 934], [111, 918], [155, 939], [210, 970]] },
+};
+
+const unit = (value) => Math.min(1, Math.max(0, value));
+
+function collarEdge(contour, distance) {
+  if (distance > 210) return Infinity;
+  const index = contour.findIndex(([x], i) => i > 0 && distance <= x);
+  const [left, low] = contour[index - 1];
+  const [right, high] = contour[index];
+  return low + (high - low) * (distance - left) / (right - left);
+}
+
 function garmentMask(source) {
   const keep = new Uint8Array(canvas * canvas);
   const pending = new Int32Array(keep.length);
@@ -76,17 +94,24 @@ for (const [name, [sourceY, targetY, scaleX, scaleY, collarY, rise = 0]] of Obje
   const keep = garmentMask(source);
   const body = new Uint8Array(source.length);
   const collar = new Uint8Array(source.length);
+  const neck = necklineFits[name];
+  const collarEdges = Array.from({ length: canvas }, (_, x) => {
+    const distance = Math.abs(x - targetX);
+    return neck ? collarEdge(neck.contour, distance) :
+      distance <= 210 ? collarY - rise * Math.min(150, distance) : Infinity;
+  });
   let left = canvas, top = canvas, right = -1, bottom = -1;
   for (let y = 0; y < canvas; y++) {
-    const sy = Math.floor(sourceY + (y + .5 - targetY) / scaleY);
-    if (sy < 0 || sy >= canvas) continue;
+    const vertical = neck ? unit((y - 855) / 72) * unit((1100 - y) / 124) : 0;
     for (let x = 0; x < canvas; x++) {
-      const sx = Math.floor(sourceX + (x + .5 - targetX) / scaleX);
-      if (sx < 0 || sx >= canvas) continue;
+      const offset = x - targetX;
+      const weight = vertical * unit((218 - Math.abs(offset)) / 111);
+      const sx = Math.floor(sourceX + (offset * (1 + (neck?.close ?? 0) * weight) + .5) / scaleX);
+      const sy = Math.floor(sourceY + (y + .5 + (neck?.lift ?? 0) * weight - targetY) / scaleY);
+      if (sx < 0 || sx >= canvas || sy < 0 || sy >= canvas) continue;
       const index = (sy * canvas + sx) * 4;
       if (source[index + 3] <= 1 || !nearFabric(keep, sx, sy)) continue;
-      const distance = Math.abs(x - targetX);
-      const atCollar = distance <= 210 && y >= collarY - rise * Math.min(150, distance) && y < 1102;
+      const atCollar = y >= collarEdges[x] && y < 1102;
       const layer = atCollar ? collar : body;
       layer.set(source.subarray(index, index + 4), (y * canvas + x) * 4);
       left = Math.min(left, x);

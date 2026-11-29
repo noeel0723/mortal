@@ -5,7 +5,7 @@ import type { Appearance } from '../engine/appearance.ts';
 import type { AvatarComponent } from './avatarManifest.ts';
 import { avatarBackgroundLabels, avatarSkinTones } from './avatarPalettes.ts';
 
-type Option = { id: string; label: string; key?: string; basicOutfit?: number; apply: (appearance: Appearance) => Appearance };
+type Option = { id: string; label: string; key?: string; basicOutfit?: number; basicAccessory?: boolean; apply: (appearance: Appearance) => Appearance };
 type Field = { label: string; component?: AvatarComponent; options: Option[]; current: (appearance: Appearance) => string };
 
 function field<K extends keyof Appearance>(
@@ -29,7 +29,7 @@ function wardrobe(slot: StyleSlot, label: string): Field {
     id: String(index), label: title, key: String(index), basicOutfit: index,
     apply: (appearance: Appearance) => ({ ...appearance, outfit: index, wear: { ...appearance.wear, outfit: undefined } }),
   })) : legacy ? accessoryOptions[legacy].map((item) => ({
-    id: item, label: item, key: item === 'None' ? undefined : item,
+    id: item, label: item, key: item === 'None' ? undefined : item, basicAccessory: true,
     apply: (appearance: Appearance) => ({
       ...appearance, accessories: { ...noAccessories, ...appearance.accessories, [legacy]: item }, wear: { ...appearance.wear, [slot]: undefined },
     }),

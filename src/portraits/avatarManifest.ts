@@ -5,8 +5,10 @@ import type { AvatarPaletteAsset, AvatarPaletteFamily } from './avatarPalettes.t
 import { malePackFrames } from './malePackFrames.ts';
 import { maleFacialFrames } from './maleFacialFrames.ts';
 import { maleWardrobeFrames } from './maleWardrobeFrames.ts';
+import { maleAccessoryFrames } from './maleAccessoryFrames.ts';
 
 export type AvatarPoint = readonly [x: number, y: number];
+export type HairBand = readonly [left: number, right: number, firstVisibleRow: number];
 export type AvatarSize = readonly [width: number, height: number];
 export type AvatarTemplateId = 'adult-male' | 'adult-female';
 
@@ -55,6 +57,7 @@ export type AvatarLayerAsset = {
   pivot: AvatarPoint;
   scale?: number;
   palette?: AvatarPaletteAsset;
+  hairOcclusion?: readonly HairBand[];
 };
 
 export const avatarComponentSlots = {
@@ -154,6 +157,30 @@ const outfitLayers = Object.fromEntries(fittedOutfits.flatMap(([, name, art]) =>
 const outfitChoices = Object.fromEntries(fittedOutfits.map(([id, , art]) =>
   [id, { outfit: `outfit_male_${art}`, collar: `collar_male_${art}` }]));
 
+const maleHeadwear = {
+  'Black Cap': ['headwear_male_basic_black_cap', 'Black Cap'],
+  'White Cap': ['headwear_male_basic_white_cap', 'White Cap'],
+  'New Era Cap': ['headwear_male_basic_newera', 'New Era Cap'],
+  Fedora: ['headwear_male_basic_fedora', 'Fedora'],
+  'ducati-cap': ['headwear_male_wardrobe_ducati', styleItems['ducati-cap'].name],
+  'ferrari-racing-cap': ['headwear_male_wardrobe_ferrari', styleItems['ferrari-racing-cap'].name],
+  'monsters-university-cap': ['headwear_male_wardrobe_monster_university', styleItems['monsters-university-cap'].name],
+  'mugiwara-straw-hat': ['headwear_male_wardrobe_mugiwara', styleItems['mugiwara-straw-hat'].name],
+  'nba-snapback': ['headwear_male_wardrobe_nba', styleItems['nba-snapback'].name],
+  'spidey-cap': ['headwear_male_wardrobe_spidey', styleItems['spidey-cap'].name],
+} as const;
+const maleEyewear = {
+  'Cat-Eye Frames': 'eyewear_male_basic_cat_eye',
+  'Square Frames': 'eyewear_male_basic_square_frames',
+  'Tony Stark Glasses': 'eyewear_male_basic_tony_stark',
+} as const;
+const hatLayers = Object.fromEntries(Object.values(maleHeadwear).map(([id, label]) => {
+  const { frame, bands } = maleAccessoryFrames[id];
+  return [id, { ...fittedMaleLayer(id, frame, label, 'headwear', 'crown', `layers/headwear/${id}.png`), hairOcclusion: bands }];
+}));
+const glassesLayers = Object.fromEntries(Object.entries(maleEyewear).map(([label, id]) =>
+  [id, fittedMaleLayer(id, maleAccessoryFrames[id].frame, label, 'glasses', 'bridge', `layers/eyewear/${id}.png`)]));
+
 function preparedMaleFacialGroup(slot: AvatarSlot, anchor: AvatarAnchor, palette: AvatarPaletteAsset, folder: string,
   artwork: Record<string, keyof typeof maleFacialFrames>) {
   const entries = Object.entries(artwork);
@@ -230,6 +257,8 @@ export const avatarManifest: AvatarManifest = {
   layers: {
     ...maleHairPack,
     ...outfitLayers,
+    ...hatLayers,
+    ...glassesLayers,
     ...eyes.layers, ...brows.layers, ...noses.layers, ...mouths.layers, ...beard.layers, ...freckles.layers,
     'male-sharp-amber-eyes': preparedMaleLayer('eyes_male_sharp_amber', 'Sharp amber', 'eyes', 'leftEye',
       'layers/eyes/eyes_male_sharp_amber.png', eyePalette),
@@ -298,6 +327,8 @@ export const avatarManifest: AvatarManifest = {
       mouth: { Natural: { mouth: completeMaleFace.mouth }, ...mouths.choices },
       beard: beard.choices,
       freckles: freckles.choices,
+      hat: Object.fromEntries(Object.entries(maleHeadwear).map(([key, [headwear]]) => [key, { headwear }])),
+      glasses: Object.fromEntries(Object.entries(maleEyewear).map(([key, glasses]) => [key, { glasses }])),
       outfit: {
         0: { outfit: completeMaleAvatar.outfit, collar: completeMaleAvatar.collar },
         1: { outfit: 'male-blue-layers', collar: 'male-blue-collar' },

@@ -1,15 +1,32 @@
 import type { Appearance } from '../engine/appearance.ts';
 import type { Gender } from '../engine/types.ts';
 import { avatarComponentSlots, avatarLayerPaletteFamilies, avatarManifest, avatarSlots } from './avatarManifest.ts';
-import type { AvatarComponent, AvatarManifest, AvatarSelection, AvatarSlot, AvatarTemplate, AvatarTemplateId } from './avatarManifest.ts';
+import type { AvatarComponent, AvatarManifest, AvatarSelection, AvatarSlot, AvatarTemplate, AvatarTemplateId, HairBand } from './avatarManifest.ts';
 import { avatarBackgrounds, avatarVariantFile } from './avatarPalettes.ts';
 import type { AvatarPalettes } from './avatarPalettes.ts';
 import { portraitAge } from './portrait.ts';
 
 export type AvatarSource<T> = (file: string) => T | undefined;
 export type AvatarFrame = { x: number; y: number; width: number; height: number };
-export type AvatarLayer<T> = { id: string; slot: AvatarSlot; source: T; frame: AvatarFrame };
+export type AvatarLayer<T> = { id: string; slot: AvatarSlot; source: T; frame: AvatarFrame; clips?: AvatarFrame[] };
 export type AvatarScene<T> = { template: AvatarTemplate; layers: AvatarLayer<T>[]; issues: string[]; background?: string };
+
+function clipHair(frame: AvatarFrame, bands: readonly HairBand[]) {
+  const right = frame.x + frame.width;
+  const bottom = frame.y + frame.height;
+  const clips: AvatarFrame[] = [];
+  for (const [start, end, firstRow] of bands) {
+    const x = Math.max(start, frame.x);
+    const width = Math.min(end, right) - x;
+    const y = Math.max(firstRow, frame.y);
+    if (width <= 0 || y >= bottom) continue;
+    const previous = clips.at(-1);
+    if (previous && previous.y === y && previous.x + previous.width === x) previous.width += width;
+    else clips.push({ x, y, width, height: bottom - y });
+  }
+  if (clips.length === 1 && clips[0]!.y === frame.y && clips[0]!.width === frame.width) return undefined;
+  return clips;
+}
 
 export function composeAvatar<T>(
   templateId: AvatarTemplateId, selection: AvatarSelection, sourceFor: AvatarSource<T>, manifest = avatarManifest, palettes?: AvatarPalettes,
@@ -52,6 +69,11 @@ export function composeAvatar<T>(
     const [pivotX, pivotY] = asset.pivot;
     const [width, height] = asset.size;
     layers.push({ id, slot, source, frame: { x: targetX - pivotX * scale, y: targetY - pivotY * scale, width: width * scale, height: height * scale } });
+  }
+  const hat = layers.find(({ slot }) => slot === 'headwear');
+  const bands = hat && manifest.layers[hat.id]?.hairOcclusion;
+  if (bands) for (const layer of layers) {
+    if (layer.slot === 'backHair' || layer.slot === 'frontHair') layer.clips = clipHair(layer.frame, bands);
   }
   return { template, layers, issues };
 }
@@ -118,12 +140,28 @@ export function resolveAvatarAppearance<T>(
   };
 }
 
-export function avatarFramePercent(frame: AvatarFrame, template: AvatarTemplate) {
+export function avatarFramePercent(frame: AvatarFrame, template: Pick<AvatarTemplate, 'size'>) {
   const [width, height] = template.size;
   return {
     left: `${frame.x / width * 100}%` as const, top: `${frame.y / height * 100}%` as const,
     width: `${frame.width / width * 100}%` as const, height: `${frame.height / height * 100}%` as const,
   };
+}
+
+export function avatarClipPath(frame: AvatarFrame, clips: readonly AvatarFrame[] | undefined) {
+  if (!clips) return undefined;
+  if (!clips.length) return 'inset(100%)';
+  const px = (x: number) => `${(x - frame.x) / frame.width * 100}%`;
+  const points = ['0% 100%'];
+  let end = frame.x;
+  for (const clip of clips) {
+    if (clip.x > end) points.push(`${px(end)} 100%`, `${px(clip.x)} 100%`);
+    const y = (clip.y - frame.y) / frame.height * 100;
+    end = clip.x + clip.width;
+    points.push(`${px(clip.x)} ${y}%`, `${px(end)} ${y}%`);
+  }
+  points.push(`${px(end)} 100%`);
+  return `polygon(${points.join(', ')})`;
 }
 
 export function playableAvatar<T>(

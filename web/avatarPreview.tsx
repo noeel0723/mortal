@@ -78,6 +78,9 @@ function AppearanceControls({ appearance, templateId, onChange }: {
             </> : component === 'outfit' ? <>
               <optgroup label="Basic Outfits">{options.filter(({ basicOutfit }) => basicOutfit !== undefined).map(createOption)}</optgroup>
               <optgroup label="Wardrobe Items">{options.filter(({ basicOutfit }) => basicOutfit === undefined).map(createOption)}</optgroup>
+            </> : component === 'hat' ? <>
+              <optgroup label="Basic Headwear">{options.filter(({ basicAccessory }) => basicAccessory).map(createOption)}</optgroup>
+              <optgroup label="Wardrobe Headwear">{options.filter(({ basicAccessory }) => !basicAccessory).map(createOption)}</optgroup>
             </> : options.map(createOption)}
           </select>
         </label>;
@@ -103,7 +106,8 @@ function TemplatePreview({ templateId, preset }: { templateId: AvatarTemplateId;
   const visibleLayers = scene.layers.filter(({ slot }) => (baseVisible || slot !== 'head') && !hiddenLayers.has(slot));
   const visibleErrors = imageErrors.filter((id) => scene.layers.some((layer) => layer.id === id));
   const issues = [...scene.issues, ...visibleErrors.map((id) => `Could not display ${id}.`)];
-  const visibleScene = { ...scene, layers: visibleLayers };
+  const visibleScene = { ...scene, layers: visibleLayers.some(({ slot }) => slot === 'headwear') ? visibleLayers :
+    visibleLayers.map((layer) => layer.clips === undefined ? layer : { ...layer, clips: undefined }) };
   const reference = references[`../assets/avatars/${template.reference.file}`];
   const optionalSlots = avatarSlots.filter((slot) => slot !== 'head');
   const unavailable = optionalSlots.filter((slot) => !assets.some(([, asset]) =>

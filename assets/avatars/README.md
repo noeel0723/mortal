@@ -27,7 +27,7 @@ Map existing Appearance IDs to assets in the template’s `catalog`. See [COVERA
 
 For colorable slots, record the palette family, the Appearance value that matches the source colors, and the variants. Hair, brows, and future facial hair use the shared hair ramps. Heads, noses, and mouths use the matching skin-tone transform. Add an iris mask for each eye artwork that marks the iris pigment in crop-local coordinates and protects the pupils, catchlights, sclera, and eyelids. When adding artwork with multiple materials, isolate the recolorable pixels before using the shared generators. Backgrounds use the same six colors as procedural portraits. A swatch never changes the frame, alpha, or any layer outside its palette family.
 
-1. Run `node scripts/align-male-avatar-face.mjs` and `node scripts/align-male-avatar-bust.mjs` to regenerate the approved male derivatives when needed. Run `node scripts/align-male-avatar-pack.mjs` for the hairstyle pack, Sharp Eyes, and Blue Layers. Run `node scripts/align-male-facial-features.mjs` for the additional facial features, using the approved face and pack derivatives already in the checkout. Run `node scripts/align-male-wardrobe.mjs` for the remaining basics and purchasable outfits. The preparation scripts produce cropped frames for the manifest.
+1. Run `node scripts/align-male-avatar-face.mjs` and `node scripts/align-male-avatar-bust.mjs` to regenerate the approved male derivatives when needed. Run `node scripts/align-male-avatar-pack.mjs` for the hairstyle pack, Sharp Eyes, and Blue Layers. Run `node scripts/align-male-facial-features.mjs` for the additional facial features, using the approved face and pack derivatives already in the checkout. Run `node scripts/align-male-wardrobe.mjs` for the remaining basics and purchasable outfits, and `node scripts/align-male-accessories.mjs` for adult male headwear and glasses. The preparation scripts produce cropped frames for the manifest.
 2. Run `npm run avatars:palettes` to generate palette PNGs and `npm run avatars:palettes -- --check` to verify pixels and reproducibility.
 3. Run `npm run avatars:coverage` to refresh the catalog report.
 4. With Vite running, run `npm run test:web:avatar-preview` and `npm run test:web:avatar-game`.
@@ -150,6 +150,32 @@ Formal Suit and Blue Layers keep the approved runtime IDs, positions and derivat
 | `white-hoodie` | White Graphic Hoodie | `wardrobe_white_hoodie` | 930 → 1035 | .91 × .91 |
 | `white-sweatshirt` | White Quarter-Zip Sweatshirt | `wardrobe_white_sweatshirt` | 784 → 974 | .95 × .86 |
 
-The Ferrari fitting raises the high collar and keeps the chest markings in the bust crop. The Spidey shirt starts lower and retains its neckline and chest pattern. The Basic, Itadori and Jester hoods are fitted open behind the head with their front folds across the lower neck. A hood worn over the head would require a separate compatible headwear asset. Outfit colors are fixed artwork.
+The Korean shirt, Ferrari jacket, and white quarter-zip also use local neckline transforms. The center lift peaks at 36, 11, and 19 canvas pixels respectively. The collar opening narrows through each garment's inverse horizontal adjustment and its shaped contour hands the front fabric over the neck. The transforms fade out toward the shoulders and reach zero below y=1100. The other thirteen outfits retain their previous derivatives.
+
+The Spidey shirt starts lower and retains its neckline and chest pattern. The Basic, Itadori and Jester hoods are fitted open behind the head with their front folds across the lower neck. A hood worn over the head would require a separate compatible headwear asset. Outfit colors are fixed artwork.
 
 The workbench separates Basic Outfits from Wardrobe Items and can show both directly. The game stores the selected basic index independently, checks ownership before equipping, and restores the same basic outfit when the wardrobe item is removed. The existing wardrobe IDs and default outfit labels for other portrait templates are preserved. The procedural renderer uses the existing clothing shapes when any selected PNG is unavailable.
+
+## Adult male headwear and glasses
+
+The thirteen originals are 1254 × 1254, 8-bit RGBA with no declared DPI. The preparation script keeps connected artwork and its neighboring soft edge before fitting with nearest-neighbor sampling. The table lists visible source bounds at alpha ≥128 and the attachment point used by that transform. The manifest stores the cropped frame relative to the adult male crown (626, 195) or eyewear bridge (632, 609).
+
+| Appearance ID | Source suffix after `headwear_male_` or `eyewear_male_` | Source bounds | Attachment from → to | X × Y |
+| --- | --- | --- | --- | --- |
+| Black Cap | `basic_black_cap` | (195,189)–(1057,890) | (626,806) → (626,487) | .80 × .60 |
+| White Cap | `basic_white_cap` | (172,193)–(1082,969) | (626,860) → (626,485) | .76 × .59 |
+| New Era Cap | `basic_newera` | (164,194)–(1088,1057) | (626,948) → (626,490) | .73 × .55 |
+| Fedora | `basic_fedora` | (57,250)–(1195,948) | (626,948) → (626,500) | .78 × .48 |
+| `ducati-cap` | `wardrobe_ducati` | (170,171)–(1084,988) | (626,891) → (626,483) | .755 × .57 |
+| `ferrari-racing-cap` | `wardrobe_ferrari` | (204,175)–(1049,946) | (626,864) → (626,486) | .785 × .58 |
+| `monsters-university-cap` | `wardrobe_monster_university` | (167,185)–(1080,963) | (626,844) → (626,485) | .76 × .59 |
+| `mugiwara-straw-hat` | `wardrobe_mugiwara` | (16,160)–(1237,846) | (626,846) → (626,488) | .77 × .52 |
+| `nba-snapback` | `wardrobe_nba` | (266,260)–(987,902) | (626,902) → (626,505) | .91 × .64 |
+| `spidey-cap` | `wardrobe_spidey` | (165,145)–(1087,1075) | (626,1075) → (626,504) | .73 × .46 |
+| Cat-Eye Frames | `basic_cat_eye` | (77,495)–(1176,867) | (626,609) → (632,609) | .413 × .37 |
+| Square Frames | `basic_square_frames` | (83,521)–(1170,888) | (626,622) → (632,609) | .419 × .37 |
+| Tony Stark Glasses | `basic_tony_stark` | (77,493)–(1176,866) | (626,616) → (632,609) | .406 × .36 |
+
+The fitted alpha silhouette of each hat defines horizontal regions with a first visible hair row. The scene intersects these bands with both hair layers and preserves strands below the brim. Web draws a CSS polygon on each existing hair image. Native crops the same image to the corresponding rectangles. Hair choice and palettes stay intact, and the Fedora and straw hat use a single brim pass. The clear Cat-Eye and Square lenses expose the underlying eyes. Tony Stark retains the supplied near-opaque blue tint and reflections.
+
+Use **Modular Appearance → Headwear** to compare Basic Headwear and Wardrobe Headwear. Toggle the headwear layer to compare masked and uncovered hair. The shop checks ownership in gameplay. The new Ferrari Racing Cap is separate from the legacy Ferrari Edition Cap. Prescription Frames and other options without supplied PNGs continue to use the procedural portrait. Prescription eligibility and lens effects remain in the optometrist flow.

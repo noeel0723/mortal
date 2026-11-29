@@ -29,7 +29,8 @@ try {
   life.family.forEach((person) => { person.age += character.age; });
   const father = life.family.find(({ role }) => role === 'Father');
   father.appearance = { ...maleAvatarDefaults, hair: 'Low Fade', hairColor: 'Honey', eyes: 'Soft', eyeColor: 'Green', outfit: 1,
-    skin: 3, background: 4, mouth: 'Full', beard: 'Short Beard', eyebrows: 'Straight', nose: 'Wide', wear: { outfit: 'manchester-united' } };
+    skin: 3, background: 4, mouth: 'Full', beard: 'Short Beard', eyebrows: 'Straight', nose: 'Wide',
+    accessories: { hat: 'Fedora', glasses: 'Cat-Eye Frames' }, wear: { outfit: 'manchester-united' } };
   life.world = newWorld(life.seed, life.year, true);
   postTransaction(life, 'Test savings', 50000, 'other');
   const candidate = makeNpc(life, 'npc-avatar-browser-date', 22, 'Acquaintance', 'Robin Vale');
@@ -72,11 +73,13 @@ try {
   if (process.env.MORTAL_CAPTURE_AVATAR) await profile.screenshot({ path: '.expo/web-qa/male-face-game-profile.png' });
   await page.goto(new URL(`#play/${id}/relationships`, url).href);
   const relationship = page.getByRole('button', { name: new RegExp(father.name) }).locator('.relationship-avatar .portrait');
-  await checkPortrait(relationship, 9);
+  await checkPortrait(relationship, 11);
   assert.equal(await relationship.evaluate((node) => node.offsetWidth), 44);
   assert.match(await relationship.locator('[data-avatar-slot="frontHair"]').getAttribute('src'), /hair-honey/);
   assert.match(await relationship.locator('[data-avatar-slot="eyes"]').getAttribute('src'), /soft_amber\.eye-green/);
   await checkLayer(relationship, 'outfit', 'aligned', 'outfit_male_wardrobe_manchester_united');
+  await checkLayer(relationship, 'headwear', 'aligned', 'headwear_male_basic_fedora');
+  await checkLayer(relationship, 'glasses', 'aligned', 'eyewear_male_basic_cat_eye');
   await page.goto(new URL(`#play/${id}/dating-profiles`, url).href);
   const datingPortrait = page.getByRole('button', { name: candidate.name, exact: true }).locator('.portrait');
   await checkPortrait(datingPortrait, 10);
@@ -177,16 +180,67 @@ try {
   assert.equal((await readLife()).character.bank, character.bank - fee);
   await equipJacket();
 
+  await page.goto(new URL(`#play/${id}/activities`, url).href);
+  await click('Accessories');
+  const accessoryPreview = page.getByRole('img', { name: 'Accessory preview', exact: true });
+  const hats = page.getByLabel('Hat', { exact: true });
+  const eyewear = page.getByLabel('Glasses', { exact: true });
+  await hats.selectOption('Black Cap');
+  await eyewear.selectOption('Square Frames');
+  assert.ok(await eyewear.locator('option[value="Prescription Frames"]').isDisabled());
+  await checkPortrait(accessoryPreview, 13);
+  await checkLayer(accessoryPreview, 'headwear', 'aligned', 'headwear_male_basic_black_cap');
+  await click('Save Accessories');
+  await checkPortrait(header, 13);
+  await checkLayer(header, 'glasses', 'aligned', 'eyewear_male_basic_square_frames');
+  const shopName = 'Ferrari Racing Cap';
+  const shopId = 'ferrari-racing-cap';
+  const shop = page.getByRole('dialog', { name: shopName });
+  await click('Accessory Shop');
+  await click(shopName);
+  const shopPreview = shop.getByRole('img', { name: 'Style preview' });
+  await checkPortrait(shopPreview, 13);
+  await checkLayer(shopPreview, 'headwear', 'aligned', 'headwear_male_wardrobe_ferrari');
+  await click('Buy Accessory');
+  await shop.waitFor({ state: 'hidden' });
+  const hatFee = styleQuote(life, { type: 'personal-style', change: 'buy', item: shopId }).fee;
+  assert.equal((await readLife()).personalCare.style.owned[shopId].paid, hatFee);
+  assert.equal((await readLife()).character.bank, character.bank - fee - hatFee);
+  await click(shopName);
+  await click('Equip');
+  await shop.waitFor({ state: 'hidden' });
+  await page.reload();
+  await checkPortrait(header, 13);
+  await checkLayer(header, 'headwear', 'aligned', 'headwear_male_wardrobe_ferrari');
+  await click('Open my profile');
+  await checkPortrait(profile, 13);
+  if (process.env.MORTAL_CAPTURE_AVATAR) await profile.screenshot({ path: '.expo/web-qa/male-accessories-game-profile.png' });
+  await page.goto(new URL(`#play/${id}/activities`, url).href);
+  await click('Accessories');
+  await click('Accessory Shop');
+  await click(shopName);
+  await click('Unequip');
+  await shop.waitFor({ state: 'hidden' });
+  await checkLayer(header, 'headwear', 'aligned', 'headwear_male_basic_black_cap');
+  await page.goto(new URL(`#play/${id}/activities`, url).href);
+  await click('Accessories');
+  await hats.selectOption('None');
+  await checkPortrait(accessoryPreview, 12);
+  assert.equal(await accessoryPreview.locator('[data-avatar-slot="frontHair"]').evaluate((img) => getComputedStyle(img).clipPath), 'none');
+  assert.equal((await readLife()).character.appearance.hair, 'Mullet');
+
   if (process.env.MORTAL_TEST_OFFLINE) {
     await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration())?.active));
     await page.reload();
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
     await page.context().setOffline(true);
     await page.reload();
-    await checkPortrait(header);
+    await checkPortrait(header, 13);
     await checkLayer(header, 'outfit', 'aligned', 'outfit_male_wardrobe_ferrari_jacket');
+    await checkLayer(header, 'headwear', 'aligned', 'headwear_male_basic_black_cap');
+    await checkLayer(header, 'glasses', 'aligned', 'eyewear_male_basic_square_frames');
     await page.goto(new URL(`#play/${id}/relationships`, url).href);
-    await checkPortrait(relationship, 9);
+    await checkPortrait(relationship, 11);
     await page.context().setOffline(false);
   }
 

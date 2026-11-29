@@ -11,6 +11,9 @@ const capForm: readonly Point[] = [[15,23],[16,17],[20,11],[28,7],[43,6],[51,9],
 const visor: readonly Point[] = [[19,22],[32,20],[46,20],[57,22],[64,25],[61,28],[50,28],[40,26],[25,27]];
 const bucketForm: readonly Point[] = [[18,22],[24,8],[32,7],[44,7],[51,9],[54,21],[51,24],[22,25]];
 const bucketEdge: readonly Point[] = [[18,20],[28,20],[52,20],[61,25],[62,28],[52,28],[38,26],[24,28],[12,30],[10,27]];
+const sunCrown: readonly Point[] = [[18,22],[22,14],[29,10],[41,9],[49,12],[53,17],[55,22]];
+const sunBrim: readonly Point[] = [[6,25],[16,21],[28,20],[45,20],[60,22],[66,25],[68,28],[62,31],[50,28],[28,28],[13,31],[7,29]];
+type WardrobeHat = { [K in keyof typeof styleItems]: typeof styleItems[K]['slot'] extends 'hat' ? K : never }[keyof typeof styleItems];
 const hats = {
   'Ferrari Edition Cap': { crown: capForm, brim: visor, color: [0x74313c, 0xc64543, 0xe87760] },
   'Knit Beanie': { crown: [[14,25],[15,18],[19,12],[24,8],[33,6],[42,6],[50,10],[54,14],[57,21],[58,25]],
@@ -18,11 +21,19 @@ const hats = {
   'Bucket Hat': { crown: bucketForm, brim: bucketEdge, color: [0x7d6654, 0xb89a70, 0xe3c293] },
   Fedora: { crown: [[20,23],[22,13],[27,8],[31,7],[38,11],[45,8],[49,10],[52,15],[54,23]],
     brim: [[12,25],[18,22],[29,20],[52,21],[63,23],[66,26],[60,28],[46,27],[25,28],[15,28]], color: [0x322736, 0x645566, 0xaf857c] },
-  'Sun Hat': { crown: [[18,22],[22,14],[29,10],[41,9],[49,12],[53,17],[55,22]],
-    brim: [[6,25],[16,21],[28,20],[45,20],[60,22],[66,25],[68,28],[62,31],[50,28],[28,28],[13,31],[7,29]], color: [0x92603f, 0xd1a368, 0xf1d394] },
+  'Sun Hat': { crown: sunCrown, brim: sunBrim, color: [0x92603f, 0xd1a368, 0xf1d394] },
+  'Black Cap': { crown: capForm, brim: visor, color: [0x1b1921, 0x373441, 0x76707d] },
+  'White Cap': { crown: capForm, brim: visor, color: [0x9c8794, 0xe2d4d6, 0xf9efe7] },
+  'New Era Cap': { crown: capForm, brim: visor, color: [0x274438, 0xc3b499, 0xf2e7cb] },
   'rain-crown': { crown: capForm, brim: visor, color: styleItems['rain-crown'].palette },
   'lookout-hat': { crown: bucketForm, brim: bucketEdge, color: styleItems['lookout-hat'].palette },
-} satisfies Record<Exclude<Accessories['hat'], 'None'> | 'rain-crown' | 'lookout-hat', Hat>;
+  'ducati-cap': { crown: capForm, brim: visor, color: styleItems['ducati-cap'].palette },
+  'ferrari-racing-cap': { crown: capForm, brim: visor, color: styleItems['ferrari-racing-cap'].palette },
+  'monsters-university-cap': { crown: capForm, brim: visor, color: styleItems['monsters-university-cap'].palette },
+  'mugiwara-straw-hat': { crown: sunCrown, brim: sunBrim, color: styleItems['mugiwara-straw-hat'].palette },
+  'nba-snapback': { crown: capForm, brim: visor, color: styleItems['nba-snapback'].palette },
+  'spidey-cap': { crown: capForm, brim: visor, color: styleItems['spidey-cap'].palette },
+} satisfies Record<Exclude<Accessories['hat'], 'None'> | WardrobeHat, Hat>;
 
 type Frame = { lens: readonly Point[]; rim: number; tint?: number; weight?: number; trim?: number };
 const frames = {

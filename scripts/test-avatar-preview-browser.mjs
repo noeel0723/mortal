@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { startBrowser, url } from './browserTestSupport.mjs';
 
 const browser = await startBrowser();
@@ -226,6 +227,91 @@ try {
       await page.locator('.size-examples').screenshot({ path: '.expo/web-qa/male-wardrobe-three-sizes.png' });
     }
   }
+  const hats = page.getByLabel('Headwear', { exact: true });
+  const eyewear = page.getByLabel('Eyewear', { exact: true });
+  const available = (options) => options.evaluateAll((items) => items
+    .filter((item) => item.value !== 'None' && !item.textContent.includes('Missing PNG')).map((item) => item.value));
+  const basicHats = await available(hats.locator('optgroup[label="Basic Headwear"] option'));
+  const shopHats = await available(hats.locator('optgroup[label="Wardrobe Headwear"] option'));
+  assert.deepEqual(basicHats.sort(), ['Black Cap', 'Fedora', 'New Era Cap', 'White Cap']);
+  assert.deepEqual(shopHats, ['ducati-cap', 'ferrari-racing-cap', 'monsters-university-cap',
+    'mugiwara-straw-hat', 'nba-snapback', 'spidey-cap']);
+  const frontHair = artboard.locator('img[data-avatar-slot="frontHair"]');
+  const covering = artboard.locator('img[data-avatar-slot="headwear"]');
+  const specs = artboard.locator('img[data-avatar-slot="glasses"]');
+  await outfit.selectOption('1');
+  for (const [index, hat] of [...basicHats, ...shopHats].entries()) {
+    await hairstyle.selectOption(['Tousled', 'Buzz Cut', 'Side Part', 'Two Block', 'Curtains', 'Mullet', 'Bald'][index % 7]);
+    await hats.selectOption(hat);
+    await eyewear.selectOption(['Square Frames', 'Cat-Eye Frames', 'Tony Stark Glasses'][index % 3]);
+    assert.match(await page.getByTestId('avatar-support').textContent(), /Fully supported/);
+    await covering.evaluate((img) => img.decode());
+    await specs.evaluate((img) => img.decode());
+    if (await hairstyle.inputValue() === 'Bald') assert.equal(await frontHair.count(), 0);
+    else assert.notEqual(await frontHair.evaluate((img) => getComputedStyle(img).clipPath), 'none');
+    for (const size of [144, 44, 36]) {
+      const tile = page.getByTestId(`composition-${size}`);
+      await tile.locator('img[data-avatar-slot="headwear"]').evaluate((img) => img.decode());
+      await tile.locator('img[data-avatar-slot="glasses"]').evaluate((img) => img.decode());
+    }
+  }
+  await hairstyle.selectOption('Mullet');
+  await hats.selectOption('mugiwara-straw-hat');
+  await eyewear.selectOption('Square Frames');
+  const toggleHat = page.getByRole('checkbox', { name: /^Headwear\b/ });
+  await toggleHat.uncheck();
+  assert.equal(await covering.count(), 0);
+  assert.equal(await frontHair.evaluate((img) => getComputedStyle(img).clipPath), 'none');
+  await toggleHat.check();
+  assert.notEqual(await frontHair.evaluate((img) => getComputedStyle(img).clipPath), 'none');
+  if (process.env.MORTAL_CAPTURE_AVATAR) {
+    await page.locator('.size-examples').screenshot({ path: '.expo/web-qa/male-accessories-three-sizes.png' });
+    await page.getByRole('checkbox', { name: '1:1 pixels' }).check();
+    await page.setViewportSize({ width: 1280, height: 1280 });
+    await artboard.screenshot({
+      path: '.expo/web-qa/male-accessories-full.png',
+      style: '[data-testid="composition"] { position: fixed; top: 0; left: 0; z-index: 1000; }',
+    });
+    await page.setViewportSize({ width: 1180, height: 900 });
+    await page.getByRole('checkbox', { name: '1:1 pixels' }).uncheck();
+  }
+  await hats.selectOption('None');
+  await eyewear.selectOption('None');
+  assert.equal(await frontHair.evaluate((img) => getComputedStyle(img).clipPath), 'none');
+  await hairstyle.selectOption('Side Part');
+  await page.getByLabel('Facial hair', { exact: true }).selectOption('Clean Shaven');
+  await page.getByLabel('Skin tone').selectOption('0');
+  for (const [id, [left, top, width, height]] of [
+    ['korean-tshirt', [182, 903, 881, 351]], ['ferrari-jacket', [211, 890, 830, 364]], ['white-sweatshirt', [199, 916, 853, 338]],
+  ]) {
+    await outfit.selectOption(id);
+    assert.match(await page.getByTestId('avatar-support').textContent(), /Fully supported/);
+    if (!process.env.MORTAL_CAPTURE_AVATAR) continue;
+    const layers = artboard.locator('img[data-avatar-slot="outfit"], img[data-avatar-slot="collar"]');
+    await layers.evaluateAll((images) => Promise.all(images.map((image) => image.decode())));
+    await artboard.screenshot({ path: `.expo/web-qa/${id}-after.png` });
+    const baselineSources = ['outfit', 'collar'].map((slot) => {
+      const file = `${slot}_male_wardrobe_${id.replaceAll('-', '_')}.png`;
+      const data = execFileSync('git', ['show', `105c77893d20a53ae48200699d4289b766a5d22f:assets/avatars/layers/aligned/${file}`]);
+      return `data:image/png;base64,${data.toString('base64')}`;
+    });
+    const baselineStyles = [left, top, width, height].map((value) => `${value / 1254 * 100}%`);
+    const previous = await layers.evaluateAll(async (images, { baselineSources, baselineStyles }) => {
+      const originals = images.map((image) => [image.src, image.style.cssText]);
+      await Promise.all(images.map((image, index) => {
+        image.src = baselineSources[index];
+        const [left, top, width, height] = baselineStyles;
+        Object.assign(image.style, { left, top, width, height });
+        return image.decode();
+      }));
+      return originals;
+    }, { baselineSources, baselineStyles });
+    await artboard.screenshot({ path: `.expo/web-qa/${id}-before.png` });
+    await layers.evaluateAll((images, previous) => Promise.all(images.map((image, index) => {
+      [image.src, image.style.cssText] = previous[index];
+      return image.decode();
+    })), previous);
+  }
   await outfit.selectOption('harbor-suit');
   await page.getByText('No PNG mapping for outfit: harbor-suit.').waitFor();
   await page.getByLabel('Template').selectOption('adult-female');
@@ -238,7 +324,7 @@ try {
   await page.setViewportSize({ width: 320, height: 640 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth));
   assert.deepEqual(errors, []);
-  console.log('Avatar workbench passed for both templates, prior hair and face options, five basic outfits, eleven wardrobe items, and 1254px/144px/44px/36px.');
+  console.log('Avatar workbench passed for both templates, hair, face, 16 outfits, 10 hats, 3 glasses, and 1254px/144px/44px/36px.');
 } finally {
   await browser.close();
 }
