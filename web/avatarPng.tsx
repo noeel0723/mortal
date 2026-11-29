@@ -16,7 +16,8 @@ export function WebAvatarPng({ scene, label, className, fallback }: {
 }) {
   const { ready, failed, didLoad, didFail } = useAvatarLayerReadiness(scene.layers.length);
   return <span className={className} role={label ? 'img' : undefined} aria-label={label || undefined}
-    style={{ position: 'relative', overflow: 'hidden' }}>
+    data-avatar-renderer={ready ? 'png' : 'procedural'}
+    style={{ position: 'relative', overflow: 'hidden', backgroundColor: ready ? scene.background : undefined }}>
     {!ready && fallback}
     {!failed && <span aria-hidden="true" style={{ position: 'absolute', inset: 0, opacity: ready ? 1 : 0 }}>
       <AvatarPngLayers scene={scene} onLoad={didLoad} onError={didFail} />

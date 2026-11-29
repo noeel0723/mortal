@@ -46,6 +46,11 @@ input[type="checkbox"] { min-width: 1rem; min-height: 1rem; }
 .missing summary { cursor: pointer; }
 .missing ul { columns: 2; padding-left: 1rem; margin-bottom: 0; }
 .problem { color: #843552; padding: .55rem .75rem; }
+.supported { color: #195c49; padding: .55rem .75rem; font-weight: 650; }
+.composition > ul.problem { margin: 0 .8rem .6rem 1.35rem; padding: 0; font-size: .86rem; }
+.appearance-panel { grid-column: 1 / -1; }
+.appearance-panel .layer-form { grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); }
+.appearance-panel select { width: 100%; min-width: 0; }
 .anchor-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .2rem; padding: .5rem; }
 .anchor-grid button { display: flex; align-items: center; gap: .3rem; text-align: left; flex-wrap: wrap; border: 1px solid transparent;
   padding: .3rem; border-radius: .35rem; min-height: 2rem; background: transparent; font-size: .79rem; }

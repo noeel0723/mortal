@@ -4,6 +4,7 @@ import type { Gender } from '../engine/types.ts';
 import { drawEarrings, drawGlasses, drawHat, drawNeckDetails } from './accessoryArt.ts';
 import { drawFace, skinPalette } from './faceArt.ts';
 import type { PortraitStage } from './faceArt.ts';
+import { avatarBackgrounds } from './avatarPalettes.ts';
 import { drawFringe, drawHairBehind } from './hairArt.ts';
 import { mixColor, pixelCanvas } from './pixels.ts';
 import type { Point } from './pixels.ts';
@@ -13,7 +14,6 @@ import { drawCollar, drawNeck, drawTorso } from './styleArt.ts';
 
 export const portraitSize = 96;
 
-const backgrounds = [0xe5b79f, 0x9aadc0, 0xa5b6a1, 0xb4a0b3, 0xbdaa91, 0xa4b7bc];
 const hairTones: Record<Appearance['hairColor'], Shades> = {
   Ink: [0x241c2d, 0x3b3043, 0x64536b], Chestnut: [0x442732, 0x744039, 0xac6550],
   Copper: [0x752435, 0xb44949, 0xec7e64], Honey: [0x755047, 0xb58454, 0xe5b676],
@@ -67,7 +67,7 @@ export function portraitSrc(app: Appearance, age: number, gender: Gender = 'nonb
   const pixel = portraitSize / 72;
   const coordinates = (x: number, y: number): Point => [Math.round(x * pixel), Math.round(y * pixel)];
   const headY = (y: number) => y * height + offset;
-  const canvas = pixelCanvas(portraitSize, backgrounds[app.background]!);
+  const canvas = pixelCanvas(portraitSize, avatarBackgrounds[app.background]!);
   const head = portraitSurface(canvas, ([x, y]) => {
     const cheek = Math.max(0, Math.min(1, (y - 37) / 12, (58 - y) / 7));
     return coordinates(36 + (x - 36) * width * genderWidth * (1 + cheek * (jaw + genderJaw)), headY(y));

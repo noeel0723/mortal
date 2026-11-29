@@ -1,0 +1,102 @@
+import { Buffer } from 'node:buffer';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { avatarManifest } from '../src/portraits/avatarManifest.ts';
+import { avatarHairRamps, avatarIrisRamps, avatarSkinMidtones, avatarVariantFile } from '../src/portraits/avatarPalettes.ts';
+import { encodeRgba, readRgba } from './lib/avatar-png.mjs';
+
+const root = new URL('../assets/avatars/', import.meta.url);
+const check = process.argv.includes('--check');
+const rgb = (color) => [color >> 16, color >> 8 & 255, color & 255];
+const luma = (r, g, b) => .2126 * r + .7152 * g + .0722 * b;
+const clamp = (value, max = 255) => Math.max(0, Math.min(max, value));
+
+function rampTable(colors, stops) {
+  const ramp = colors.map(rgb);
+  return Array.from({ length: 256 }, (_, value) => {
+    const high = stops.findIndex((stop) => value < stop);
+    if (high < 0) return ramp.at(-1);
+    if (high === 0) return ramp[0];
+    const weight = (value - stops[high - 1]) / (stops[high] - stops[high - 1]);
+    return ramp[high - 1].map((channel, index) => Math.round(channel * (1 - weight) + ramp[high][index] * weight));
+  });
+}
+
+// Coordinates are local to the approved cropped PNG. Chroma keeps the pupil,
+// pale reflections, whites and outline untouched within the iris bounds.
+function almondIris(x, y, r, g, b) {
+  if (y < 26 || y > 80 || r < 65 || r - g < 12 || g - b < 10 || r - b < 38) return false;
+  if (y <= 69) return (x >= 76 && x <= 138) || (x >= 287 && x <= 349);
+  if (y <= 78) return (x >= 84 && x <= 135) || (x >= 291 && x <= 347);
+  return (x >= 89 && x <= 130) || (x >= 300 && x <= 340);
+}
+
+const irisMasks = { 'male-almond-amber-eyes': almondIris };
+
+function recolor(id, width, source, palette, variant) {
+  const pixels = new Uint8Array(source);
+  const { family, original } = palette;
+  const iris = irisMasks[id];
+  if (family === 'eye' && !iris) throw Error(`Add an iris mask for ${id} before generating variants.`);
+  const ramp = family === 'hair' ? rampTable(avatarHairRamps[variant], [0, 28, 85, 145, 225]) :
+    family === 'eye' ? rampTable(avatarIrisRamps[variant], [34, 73, 119, 178, 236]) : undefined;
+  const ratios = family === 'skin' ? rgb(avatarSkinMidtones[variant]).map((value, index) =>
+    value / rgb(avatarSkinMidtones[original])[index]) : undefined;
+  for (let index = 0; index < pixels.length; index += 4) {
+    if (!source[index + 3]) continue;
+    const r = source[index];
+    const g = source[index + 1];
+    const b = source[index + 2];
+    const point = index / 4;
+    if (family === 'eye' && !iris(point % width, Math.floor(point / width), r, g, b)) continue;
+    const brightness = luma(r, g, b);
+    if (ramp) {
+      pixels.set(ramp[Math.round(brightness)], index);
+    } else {
+      const weight = .24 + .76 * clamp((brightness - 17) / 155, 1);
+      for (let channel = 0; channel < 3; channel++) {
+        pixels[index + channel] = Math.round(clamp(source[index + channel] * (1 + (ratios[channel] - 1) * weight)));
+      }
+    }
+  }
+  return pixels;
+}
+
+if (!check) mkdirSync(new URL('layers/palettes/', root), { recursive: true });
+let count = 0;
+let bytes = 0;
+const outputs = new Set();
+for (const [id, asset] of Object.entries(avatarManifest.layers)) {
+  const { palette, size, file } = asset;
+  if (!palette?.variants.length) continue;
+  const source = readRgba(new URL(file, root), size);
+  const [width, height] = size;
+  for (const variant of palette.variants) {
+    const target = new URL(avatarVariantFile(file, palette.family, variant), root);
+    if (outputs.has(target.href)) throw Error(`Duplicate palette output: ${target.pathname}`);
+    outputs.add(target.href);
+    const recolored = recolor(id, width, source, palette, variant);
+    const encoded = encodeRgba(width, height, recolored, true);
+    if (check) {
+      if (!existsSync(target) || !readFileSync(target).equals(encoded)) throw Error(`Regenerate ${target.pathname}`);
+      const onDisk = readRgba(target, size);
+      let modified = 0;
+      for (let index = 0; index < source.length; index += 4) {
+        if (source[index + 3] !== onDisk[index + 3]) throw Error(`Alpha changed in ${target.pathname}`);
+        if (source[index] === onDisk[index] && source[index + 1] === onDisk[index + 1] && source[index + 2] === onDisk[index + 2]) continue;
+        modified++;
+        if (palette.family === 'eye') {
+          const point = index / 4;
+          if (!irisMasks[id](point % width, Math.floor(point / width), source[index], source[index + 1], source[index + 2])) {
+            throw Error(`Pixel outside the iris changed in ${target.pathname}`);
+          }
+        }
+      }
+      if (!modified) throw Error(`Palette has no visible effect in ${target.pathname}`);
+    } else {
+      writeFileSync(target, encoded);
+    }
+    count++;
+    bytes += Buffer.byteLength(encoded);
+  }
+}
+console.log(`${check ? 'Verified' : 'Generated'} ${count} independent PNG palette variants (${(bytes / 1024 / 1024).toFixed(2)} MiB).`);

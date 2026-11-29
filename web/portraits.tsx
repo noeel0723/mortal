@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { appearanceChanged, appearanceIssue, appearanceOptions, facialDetails, appearancePreview, canEditFace, faceFields, hairFields } from '../src/engine/appearance';
-import type { Gender } from '../src/engine/types';
 import type { Appearance } from '../src/engine/appearance';
-import type { Life } from '../src/engine/types';
+import type { Gender, Life } from '../src/engine/types';
 import { portraitSize, portraitSrc } from '../src/portraits/portrait';
 import { useGame } from './browserStore';
 import { Button } from './ui';

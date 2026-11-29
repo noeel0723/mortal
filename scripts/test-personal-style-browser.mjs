@@ -31,11 +31,10 @@ try {
   const preview = page.getByRole('img', { name: 'Adult portrait preview' });
   const birth = page.getByRole('img', { name: 'Portrait preview', exact: true });
   await page.getByLabel('Gender identity').selectOption('man');
-  assert.equal(await preview.getAttribute('src'), portraitSrc(creationAppearance, 24, 'man'));
+  await preview.and(page.locator('[data-avatar-renderer="png"]')).waitFor();
   assert.equal(await birth.getAttribute('src'), portraitSrc(creationAppearance, 0, 'man'));
-  const malePreview = await preview.getAttribute('src');
   await page.getByLabel('Gender identity').selectOption('woman');
-  assert.notEqual(await preview.getAttribute('src'), malePreview);
+  assert.equal(await preview.getAttribute('src'), portraitSrc(creationAppearance, 24, 'woman'));
   await page.getByLabel('Hairstyle').selectOption('Bob');
   await page.getByLabel('Eye color').selectOption('Amber');
   const custom = { ...creationAppearance, hair: 'Bob', eyeColor: 'Amber' };

@@ -12,4 +12,5 @@ export function useAvatarLayerReadiness(count: number) {
   };
 }
 
-export const avatarLayerKey = <T>(layers: readonly AvatarLayer<T>[]) => layers.map(({ id }) => id).join('/');
+export const avatarLayerKey = <T extends string | number>(layers: readonly AvatarLayer<T>[]) =>
+  JSON.stringify(layers.map(({ id, source }) => [id, source]));

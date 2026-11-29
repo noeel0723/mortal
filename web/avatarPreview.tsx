@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { anchorLabels, avatarManifest, avatarSlots, completeMaleAvatar, completeMaleFace } from '../src/portraits/avatarManifest';
+import type { Appearance } from '../src/engine/appearance';
+import { anchorLabels, avatarManifest, avatarSlots, completeMaleAvatar, completeMaleFace, maleAvatarDefaults } from '../src/portraits/avatarManifest';
 import type { AvatarAnchor, AvatarSelection, AvatarSlot, AvatarTemplate, AvatarTemplateId } from '../src/portraits/avatarManifest';
-import { composeAvatar } from '../src/portraits/avatarScene';
+import { avatarAppearanceFields } from '../src/portraits/avatarOptions';
+import { composeAvatar, resolveAvatarAppearance } from '../src/portraits/avatarScene';
 import type { AvatarScene } from '../src/portraits/avatarScene';
 import { AvatarPngLayers } from './avatarPng';
 import { webAvatarSource } from './avatarSources';
@@ -13,8 +15,8 @@ const references = import.meta.glob<string>('../assets/avatars/references/*_refe
 });
 const slotLabels: Record<AvatarSlot, string> = {
   backHair: 'Back hair', outfit: 'Outfit', head: 'Base head', collar: 'Front collar', tattoo: 'Tattoo', makeup: 'Makeup',
-  eyebrows: 'Eyebrows', eyes: 'Eyes', nose: 'Nose', mouth: 'Mouth', facialHair: 'Facial hair',
-  neckAccessory: 'Neck accessory', earrings: 'Earrings', glasses: 'Glasses', frontHair: 'Front hair', headwear: 'Headwear',
+  freckles: 'Freckles', eyebrows: 'Eyebrows', eyes: 'Eyes', nose: 'Nose', mouth: 'Mouth', facialHair: 'Facial hair',
+  neckAccessory: 'Neck accessory', earrings: 'Earrings', piercing: 'Piercing', glasses: 'Glasses', frontHair: 'Front hair', headwear: 'Headwear',
 };
 const anchors = (Object.keys(anchorLabels) as AvatarAnchor[]).filter((anchor) => anchor !== 'origin');
 const templates = Object.entries(avatarManifest.templates) as [AvatarTemplateId, AvatarTemplate][];
@@ -34,7 +36,7 @@ function PortraitSizes({ scene, reference, label: subject }: { scene: AvatarScen
         <figcaption>{label} · {pixels}px</figcaption>
         <div className="size-pair">
           <div className="portrait-thumbnail" data-testid={`composition-${pixels}`} role="img" aria-label={`Composited ${subject} at ${pixels} pixels`}
-            style={{ width: pixels, height: pixels }}>
+            style={{ width: pixels, height: pixels, background: scene.background }}>
             <AvatarPngLayers scene={scene} />
           </div>
           {reference && <img className="portrait-thumbnail" src={reference} width={pixels} height={pixels}
@@ -45,21 +47,48 @@ function PortraitSizes({ scene, reference, label: subject }: { scene: AvatarScen
   </section>;
 }
 
-type PreviewPreset = 'base' | 'male-face' | 'male-avatar';
-const presetLayers: Record<PreviewPreset, AvatarSelection> = { base: {}, 'male-face': completeMaleFace, 'male-avatar': completeMaleAvatar };
+type PreviewPreset = 'base' | 'male-face' | 'male-avatar' | 'modular';
+const presetLayers: Record<PreviewPreset, AvatarSelection> = { base: {}, 'male-face': completeMaleFace, 'male-avatar': completeMaleAvatar, modular: {} };
+
+function AppearanceControls({ appearance, templateId, onChange }: {
+  appearance: Appearance; templateId: AvatarTemplateId; onChange: (appearance: Appearance) => void;
+}) {
+  const catalog = avatarManifest.catalog[templateId];
+  return <section className="panel appearance-panel">
+    <header className="panel-header"><div><h2>Appearance</h2><p>Choose a part or palette to inspect its PNG coverage.</p></div></header>
+    <div className="layer-form">
+      {avatarAppearanceFields.map(({ label, current, component, options }) => <label key={label}>{label}
+        <select aria-label={label} value={current(appearance)} onChange={(event) => {
+          const option = options.find(({ id }) => id === event.target.value);
+          if (option) onChange(option.apply(appearance));
+        }}>
+          {options.map(({ id, label: title, key }) => {
+            const missing = component && key && !Object.hasOwn(catalog?.[component] ?? {}, key);
+            return <option key={id} value={id}>{title}{missing ? ' · Missing PNG' : ''}</option>;
+          })}
+        </select>
+      </label>)}
+    </div>
+  </section>;
+}
 
 function TemplatePreview({ templateId, preset }: { templateId: AvatarTemplateId; preset: PreviewPreset }) {
   const [selection, setSelection] = useState<AvatarSelection>(presetLayers[preset]);
+  const [appearance, setAppearance] = useState(maleAvatarDefaults);
+  const [hiddenLayers, setHiddenLayers] = useState<ReadonlySet<AvatarSlot>>(new Set());
   const [baseVisible, setBaseVisible] = useState(true);
   const [guidesVisible, setGuidesVisible] = useState(true);
   const [hiddenAnchors, setHiddenAnchors] = useState<ReadonlySet<AvatarAnchor>>(new Set());
   const [actualSize, setActualSize] = useState(false);
   const [focused, setFocused] = useState<AvatarAnchor | null>(null);
   const [imageErrors, setImageErrors] = useState<string[]>([]);
-  const scene = composeAvatar(templateId, selection, webAvatarSource);
+  const modular = preset === 'modular';
+  const scene = modular ? resolveAvatarAppearance(templateId, appearance, webAvatarSource) : composeAvatar(templateId, selection, webAvatarSource);
   const { template } = scene;
   const [width, height] = template.size;
-  const visibleLayers = scene.layers.filter(({ slot }) => baseVisible || slot !== 'head');
+  const visibleLayers = scene.layers.filter(({ slot }) => (baseVisible || slot !== 'head') && !hiddenLayers.has(slot));
+  const visibleErrors = imageErrors.filter((id) => scene.layers.some((layer) => layer.id === id));
+  const issues = [...scene.issues, ...visibleErrors.map((id) => `Could not display ${id}.`)];
   const visibleScene = { ...scene, layers: visibleLayers };
   const reference = references[`../assets/avatars/${template.reference.file}`];
   const optionalSlots = avatarSlots.filter((slot) => slot !== 'head');
@@ -76,8 +105,9 @@ function TemplatePreview({ templateId, preset }: { templateId: AvatarTemplateId;
         </div>
       </header>
       <div className={`frame-scroll${actualSize ? ' frame-scroll--native' : ''}`}>
-        <div className="artboard checker" style={{ aspectRatio: `${width} / ${height}`, width: actualSize ? width : undefined }} data-testid="composition">
-          <AvatarPngLayers scene={visibleScene} onError={(id) =>
+        <div className="artboard checker" data-testid="composition"
+          style={{ aspectRatio: `${width} / ${height}`, width: actualSize ? width : undefined, background: scene.background }}>
+          <AvatarPngLayers key={visibleLayers.map(({ source }) => source).join('|')} scene={visibleScene} onError={(id) =>
             setImageErrors((previous) => previous.includes(id) ? previous : [...previous, id])} />
           {guidesVisible && <div className="guides" aria-hidden="true">
             {!hiddenAnchors.has('chin') && <div className="centerline" style={{ left: `${template.anchors.chin[0] / width * 100}%` }} />}
@@ -93,9 +123,10 @@ function TemplatePreview({ templateId, preset }: { templateId: AvatarTemplateId;
           </div>}
         </div>
       </div>
-      {(scene.issues.length > 0 || imageErrors.length > 0) && <p className="problem" role="status">
-        {[...scene.issues, ...imageErrors.map((id) => `Could not display ${id}.`)].join(' ')}
+      {modular && <p className={issues.length ? 'problem' : 'supported'} role="status" data-testid="avatar-support">
+        {issues.length ? 'Gameplay uses the procedural fallback.' : 'Fully supported by the PNG renderer.'}
       </p>}
+      {issues.length > 0 && <ul className="problem">{issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
     </section>
 
     <section className="panel reference">
@@ -105,12 +136,22 @@ function TemplatePreview({ templateId, preset }: { templateId: AvatarTemplateId;
         height={template.reference.size[1]} alt={`${template.label} complete reference`} /> : <p className="problem">Reference PNG is unavailable.</p>}
     </section>
 
-    {preset !== 'base' && <PortraitSizes scene={visibleScene} reference={reference} label={preset === 'male-avatar' ? 'avatar' : 'face'} />}
+    {preset !== 'base' && <PortraitSizes scene={visibleScene} reference={reference} label={preset === 'male-face' ? 'face' : 'avatar'} />}
+
+    {modular && <AppearanceControls appearance={appearance} templateId={templateId}
+      onChange={(next) => { setAppearance(next); setImageErrors([]); }} />}
 
     <section className="panel inspector">
       <header className="panel-header"><div><h2>Layers</h2><p>{visibleLayers.length} visible · Back to front</p></div></header>
       <div className="layer-form">
-        <label className="base-choice"><input type="checkbox" checked={baseVisible}
+        {modular ? scene.layers.map(({ slot, source }) => <label className="base-choice" key={slot}>
+          <input type="checkbox" checked={!hiddenLayers.has(slot)} onChange={(event) => {
+            const next = new Set(hiddenLayers);
+            if (event.target.checked) next.delete(slot);
+            else next.add(slot);
+            setHiddenLayers(next);
+          }} /> {slotLabels[slot]} <code>{source.split('/').at(-1)}</code>
+        </label>) : <><label className="base-choice"><input type="checkbox" checked={baseVisible}
           onChange={(event) => setBaseVisible(event.target.checked)} /> Base head
           <code>{avatarManifest.layers[template.base]?.file}</code>
         </label>
@@ -128,7 +169,7 @@ function TemplatePreview({ templateId, preset }: { templateId: AvatarTemplateId;
             <option value="">Hidden</option>
             {options.map(([id, asset]) => <option key={id} value={id}>{asset.label}</option>)}
           </select></label>;
-        })}
+        })}</>}
       </div>
       {unavailable.length > 0 && <details className="missing"><summary>{unavailable.length} slots awaiting PNGs</summary>
         <ul>{unavailable.map((slot) => <li key={slot}>{slotLabels[slot]}</li>)}</ul>
@@ -180,6 +221,7 @@ function App() {
             <option value="male-face">Complete Male Face</option>
             <option value="male-avatar">Complete Male Avatar</option>
           </>}
+          <option value="modular">Modular Appearance</option>
         </select></label>
       </div>
     </header>

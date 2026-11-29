@@ -14,8 +14,9 @@ export function readRgba(path, size) {
   const png = readFileSync(path);
   const width = png.readUInt32BE(16);
   const height = png.readUInt32BE(20);
-  if (width !== size || height !== size || png[24] !== 8 || png[25] !== 6 || png[28] !== 0) {
-    throw Error(`Expected a ${size} × ${size} non-interlaced 8-bit RGBA PNG at ${path.pathname}`);
+  const [expectedWidth, expectedHeight] = typeof size === 'number' ? [size, size] : size;
+  if (width !== expectedWidth || height !== expectedHeight || png[24] !== 8 || png[25] !== 6 || png[28] !== 0) {
+    throw Error(`Expected a ${expectedWidth} × ${expectedHeight} non-interlaced 8-bit RGBA PNG at ${path.pathname}`);
   }
   const chunks = [];
   for (let offset = 8; offset < png.length;) {
@@ -52,11 +53,23 @@ function chunk(type, data) {
   return Buffer.concat([integer(data.length), bytes, integer(crc32(bytes))]);
 }
 
-export function encodeRgba(width, height, pixels) {
+export function encodeRgba(width, height, pixels, filtered = false) {
   const stride = width * 4;
   const scanlines = Buffer.alloc((stride + 1) * height);
   for (let row = 0; row < height; row++) {
-    scanlines.set(pixels.subarray(row * stride, (row + 1) * stride), row * (stride + 1) + 1);
+    const start = row * (stride + 1);
+    if (!filtered) {
+      scanlines.set(pixels.subarray(row * stride, (row + 1) * stride), start + 1);
+      continue;
+    }
+    scanlines[start] = 4;
+    for (let x = 0; x < stride; x++) {
+      const index = row * stride + x;
+      const left = x >= 4 ? pixels[index - 4] : 0;
+      const up = row > 0 ? pixels[index - stride] : 0;
+      const corner = x >= 4 && row > 0 ? pixels[index - stride - 4] : 0;
+      scanlines[start + 1 + x] = pixels[index] - paeth(left, up, corner);
+    }
   }
   return Buffer.concat([
     Buffer.from('89504e470d0a1a0a', 'hex'),

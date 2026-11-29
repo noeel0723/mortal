@@ -8,7 +8,8 @@ export function NativeAvatarPng({ scene, size, label, fallback }: {
   scene: AvatarScene<number>; size: number; label?: string; fallback: ReactNode;
 }) {
   const { ready, failed, didLoad, didFail } = useAvatarLayerReadiness(scene.layers.length);
-  return <View style={[styles.frame, { width: size, height: size }]} accessible={!!label} accessibilityRole="image" accessibilityLabel={label}>
+  return <View style={[styles.frame, { width: size, height: size, backgroundColor: ready ? scene.background : undefined }]}
+    accessible={!!label} accessibilityRole="image" accessibilityLabel={label}>
     {!ready && fallback}
     {!failed && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: ready ? 1 : 0 }]}>
       {scene.layers.map(({ id, frame, source }) => <Image key={id} source={source} accessible={false} resizeMode="stretch"

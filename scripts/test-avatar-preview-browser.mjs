@@ -80,7 +80,7 @@ try {
   assert.ok(await checkImage(reference, 1200, 1200));
   assert.match(await head.getAttribute('src'), /female_adult_base\.png/);
   await page.getByRole('button', { name: /left eye center.*493, 615/i }).waitFor();
-  await page.getByText('15 slots awaiting PNGs').waitFor();
+  await page.getByText('17 slots awaiting PNGs').waitFor();
   if (process.env.MORTAL_CAPTURE_AVATAR) {
     await page.screenshot({ path: '.expo/web-qa/avatar-foundation-female-preview.png', fullPage: true });
     await page.getByLabel('Template').selectOption('adult-male');
@@ -88,10 +88,44 @@ try {
     assert.ok(await checkImage(reference, 1254, 1254));
     await page.screenshot({ path: '.expo/web-qa/avatar-foundation-male-preview.png', fullPage: true });
   }
+  await page.getByLabel('Template').selectOption('adult-male');
+  await page.getByLabel('Preset').selectOption('modular');
+  assert.match(await page.getByTestId('avatar-support').textContent(), /Fully supported/);
+  assert.equal(await artboard.locator('img').count(), 9);
+  await page.getByLabel('Hair color').selectOption('Plum');
+  await page.getByLabel('Eye color').selectOption('Green');
+  await page.getByLabel('Skin tone').selectOption('5');
+  await page.getByLabel('Background').selectOption('2');
+  assert.equal(await artboard.evaluate((node) => getComputedStyle(node).backgroundColor), 'rgb(165, 182, 161)');
+  for (const [slot, suffix, width, height] of [
+    ['backHair', 'hair-plum', 763, 720], ['frontHair', 'hair-plum', 760, 623], ['eyebrows', 'hair-plum', 375, 35],
+    ['eyes', 'eye-green', 426, 95], ['head', 'skin-5', 1254, 1254], ['nose', 'skin-5', 42, 29], ['mouth', 'skin-5', 106, 23],
+  ]) {
+    const layer = artboard.locator(`[data-avatar-slot="${slot}"]`);
+    assert.ok(await checkImage(layer, width, height));
+    assert.ok((await layer.getAttribute('src')).includes(`.${suffix}.png`));
+  }
+  const eyebrow = page.getByRole('checkbox', { name: /^Eyebrows\b/ });
+  await eyebrow.uncheck();
+  assert.equal(await artboard.locator('[data-avatar-slot="eyebrows"]').count(), 0);
+  await eyebrow.check();
+  await page.getByRole('checkbox', { name: 'Show anchors' }).uncheck();
+  if (process.env.MORTAL_CAPTURE_AVATAR) {
+    await page.screenshot({ path: '.expo/web-qa/modular-avatar-palette.png', fullPage: true });
+    await page.locator('.size-examples').screenshot({ path: '.expo/web-qa/modular-avatar-sizes.png' });
+  }
+  await page.getByLabel('Hairstyle').selectOption('Bob');
+  assert.match(await page.getByTestId('avatar-support').textContent(), /procedural fallback/);
+  await page.getByText('No PNG mapping for hair: Bob.').waitFor();
+  await page.getByLabel('Hairstyle').selectOption('Bald');
+  assert.match(await page.getByTestId('avatar-support').textContent(), /Fully supported/);
+  assert.equal(await artboard.locator('[data-avatar-slot="frontHair"], [data-avatar-slot="backHair"]').count(), 0);
+  await page.getByLabel('Eyewear', { exact: true }).selectOption('Prescription Frames');
+  await page.getByText('No PNG mapping for glasses: Prescription Frames.').waitFor();
   await page.setViewportSize({ width: 320, height: 640 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth));
   assert.deepEqual(errors, []);
-  console.log('Avatar workbench passed for the male avatar and face presets, both templates, layer and guide toggles, 1:1 display, and 144px/44px/36px portraits.');
+  console.log('Avatar workbench passed for both templates, approved presets, layer/guide toggles, 1:1 display, 144px/44px/36px portraits, modular palettes, and missing mappings.');
 } finally {
   await browser.close();
 }
