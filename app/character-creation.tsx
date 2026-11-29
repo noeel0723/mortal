@@ -62,7 +62,7 @@ export default function CharacterCreation() {
         <Choices options={['none', ...talents]} label={(talent) => talent === 'none' ? 'None' : talentLabels[talent]}
           value={profile.talent ?? 'none'} select={(talent) => change('talent', talent === 'none' ? null : talent)} />
       </Section>
-      <Section title="Appearance"><PortraitEditor appearance={appearance} age={0} hairOnly={false} onChange={setAppearance} /></Section>
+      <Section title="Appearance"><PortraitEditor appearance={appearance} age={0} gender={profile.gender} hairOnly={false} onChange={setAppearance} /></Section>
       <Feedback error={problem} />
       <ActionButton icon="new" label="Begin Life" variant="primary" disabled={!ready || busy} onPress={() => void begin()} />
     </Page>

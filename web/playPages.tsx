@@ -373,7 +373,7 @@ function DoctorsPage({ life }: { life: Life }) {
       const portrait = current?.npc ?? (current ? life.character : undefined);
       return <DetailDialog title={item.title} onDismiss={() => { if (!busy) setClinic(undefined); }}>
         <div className="healthcare-dialog-body">
-          {portrait && <Portrait appearance={portrait.appearance} age={portrait.age} label="Patient portrait" />}
+          {portrait && <Portrait appearance={portrait.appearance} age={portrait.age} gender={portrait.gender} label="Patient portrait" />}
           {cases.length > 1 && <div className="healthcare-patient"><label htmlFor="advanced-case">Medical Case
             <select id="advanced-case" value={current?.id} disabled={busy}
               onChange={(event) => setClinic({ service, caseId: event.target.value })}>
@@ -400,7 +400,7 @@ function PersonRow({ person, life, detail, onClick, opensDialog, disabled }: {
   person: Contact; life?: Life; detail?: string; onClick?: () => void; opensDialog?: boolean; disabled?: boolean;
 }) {
   const role = contactRole(person, life);
-  return <MenuRow title={person.name} avatar={<Portrait appearance={person.appearance} age={person.age} />} onClick={onClick}
+  return <MenuRow title={person.name} avatar={<Portrait appearance={person.appearance} age={person.age} gender={person.gender} />} onClick={onClick}
     opensDialog={opensDialog} disabled={disabled}
     detail={detail ?? `${role} · ${person.alive ? en.age(person.age) : 'Deceased'}`}>
     <PageMeter label="Affection" value={person.bond.affection} />
@@ -606,7 +606,7 @@ function StyleCarePage({ life, screen, go }: { life: Life; screen: StyleScreen; 
   const clinical = careClinicalLink(screen);
   return <>
     {screen === 'my-appearance' && <div className="profile-art">
-      <Portrait appearance={life.character.appearance} age={life.character.age} label="Current portrait" large />
+      <Portrait appearance={life.character.appearance} age={life.character.age} gender={life.character.gender} label="Current portrait" large />
     </div>}
     {styleGroups(life, screen).map(({ title, rows, values }) => <PageGroup key={title} title={title}>
       {values && <Rows items={values.map((row, index) => ({ ...row, key: `${index}-${row.label}` }))} />}
@@ -619,7 +619,7 @@ function StyleCarePage({ life, screen, go }: { life: Life; screen: StyleScreen; 
     {selection && choice && quote && !life.notices.length && !life.pending &&
       <DetailDialog title={selection.row.title} onDismiss={() => { if (!busy) select(undefined); }}>
         {selection.row.visual && <div className="profile-art">
-          <Portrait appearance={stylePreview(life, choice.action)} age={life.character.age} label="Style preview" large />
+          <Portrait appearance={stylePreview(life, choice.action)} age={life.character.age} gender={life.character.gender} label="Style preview" large />
         </div>}
         <p className="healthcare-hint">{selection.row.detail}</p>
         {selection.row.choices.length > 1 && <div className="field-grid style-selection">
@@ -643,7 +643,7 @@ function AccessoriesPage({ life, go }: { life: Life; go: Navigate }) {
   const { appearance, age } = life.character;
   const issue = accessoryIssue(life, choices);
   return <div className="play-group-content">
-    <div className="profile-art"><Portrait appearance={applyAccessories(appearance, choices)} age={age} label="Accessory preview" large /></div>
+    <div className="profile-art"><Portrait appearance={applyAccessories(appearance, choices)} age={age} gender={life.character.gender} label="Accessory preview" large /></div>
     <div className="personal-care-form">
       <div className="field-grid">{accessoryFields.map(({ key, label, remove }) =>
         <label key={key}>{label}<select value={choices[key]} onChange={(event) => {
@@ -685,11 +685,11 @@ function AdoptionPage({ life }: { life: Life }) {
     <PageGroup title="Children Available">
       {candidates.map(({ person }) =>
         <MenuRow key={person.id} title={person.name} detail={en.age(person.age)}
-          avatar={<Portrait appearance={person.appearance} age={person.age} />} opensDialog onClick={() => setSelected(person.id)} />)}
+          avatar={<Portrait appearance={person.appearance} age={person.age} gender={person.gender} />} opensDialog onClick={() => setSelected(person.id)} />)}
     </PageGroup>
     {candidate && profile && <DetailDialog title="Adoption Profile" onDismiss={() => setSelected(undefined)}>
       <div className="personal-care-identity">
-        <Portrait appearance={candidate.person.appearance} age={candidate.person.age} label={`Portrait of ${candidate.person.name}`} />
+        <Portrait appearance={candidate.person.appearance} age={candidate.person.age} gender={candidate.person.gender} label={`Portrait of ${candidate.person.name}`} />
         <strong>{candidate.person.name}</strong>
       </div>
       <Rows items={profile} />
@@ -732,7 +732,7 @@ function SurgeryPage({ life, go }: { life: Life; go: Navigate }) {
       <div className="healthcare-dialog-body">
         <p>{details.prediction}</p>
         {!!details.targets.length && <div className="healthcare-patient">
-          <Portrait appearance={details.portrait} age={life.character.age} label="Requested shape preview" />
+          <Portrait appearance={details.portrait} age={life.character.age} gender={life.character.gender} label="Requested shape preview" />
           <label htmlFor="cosmetic-shape">Requested Shape
             <select id="cosmetic-shape" disabled={busy} value={selection.target}
               onChange={(event) => {
@@ -805,7 +805,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     <PageGroup key={group.title} title={group.title}>
       {group.rows.map(({ key, label, icon, detail, issue, person, route, action }) => <MenuRow
         key={key ?? label} title={label} icon={icon} detail={issue ?? detail} disabled={busy || !!issue}
-        avatar={person && <Portrait appearance={person.appearance} age={person.age} label={`Portrait of ${person.name}`} />}
+        avatar={person && <Portrait appearance={person.appearance} age={person.age} gender={person.gender} label={`Portrait of ${person.name}`} />}
         onClick={action ? () => void dispatch(action) : route ? () => go(route.page, route.detail) : undefined} />)}
     </PageGroup>);
 
@@ -989,7 +989,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
           {sections.map(({ title, people, loveLife }) => <PageGroup key={title} title={title}>
             {people.map((person) => <button key={person.id} type="button" className="relationship-entry" aria-label={person.name}
               aria-describedby={`relationship-role-${person.id}`} onClick={() => go('person', person.id)}>
-              <span className="relationship-avatar" aria-hidden="true"><Portrait appearance={person.appearance} age={person.age} /></span>
+              <span className="relationship-avatar" aria-hidden="true"><Portrait appearance={person.appearance} age={person.age} gender={person.gender} /></span>
               <span className="relationship-copy">
                 <span className="relationship-name"><strong>{person.name}</strong> <span id={`relationship-role-${person.id}`}>{contactRole(person, life)}</span></span>
                 {person.alive ? <span className="relationship-meter">
@@ -1008,7 +1008,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     }
     case 'family-tree':
       return <>
-        <PageGroup title="You"><MenuRow avatar={<Portrait appearance={character.appearance} age={character.age} />}
+        <PageGroup title="You"><MenuRow avatar={<Portrait appearance={character.appearance} age={character.age} gender={character.gender} />}
           title={`${character.firstName} ${character.lastName}`} detail={`Born ${character.birthYear}`} onClick={() => go('player-profile')} /></PageGroup>
         {familyTreeGroups(life).map(({ label, people }) => <PageGroup key={label} title={label}>
           {people.map((person) => <PersonRow key={person.id} life={life} person={person} detail={childParents(life, person)}
@@ -1050,7 +1050,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       }) : <p className="play-empty">Your relationship history is empty.</p>;
     case 'player-profile':
       return <PageGroup title={`${character.firstName} ${character.lastName}`}>
-        <div className="profile-art"><Portrait appearance={character.appearance} age={character.age} label="Your portrait" large /></div>
+        <div className="profile-art"><Portrait appearance={character.appearance} age={character.age} gender={character.gender} label="Your portrait" large /></div>
         <Rows items={[
           { label: character.causeOfDeath ? 'Age at death' : 'Age', value: character.age },
           { label: 'Gender identity', value: genderLabels[character.gender] },
@@ -1137,7 +1137,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
             void dispatch({ type: 'give-gift', person: contact.id, gift });
           }} />}
         {showingProfile && <DetailDialog title="Character Profile" onDismiss={() => go(base, contact.id, true)}>
-          <div className="detail-identity"><Portrait appearance={contact.appearance} age={contact.age} label={`Portrait of ${contact.name}`} />
+          <div className="detail-identity"><Portrait appearance={contact.appearance} age={contact.age} gender={contact.gender} label={`Portrait of ${contact.name}`} />
             <div><strong>{contact.name}</strong><p>{contactRole(contact, life)}</p></div>
           </div>
           <Rows items={contactProfileRows(life, contact)} />

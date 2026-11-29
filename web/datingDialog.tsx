@@ -48,7 +48,7 @@ export function DatingProfileForm({ life }: { life: Life }) {
   const saved = !!life.social.datingProfile && profileFields.every(({ key }) => profile[key] === current[key]);
   return <div className="play-group-content">
     <div className="event-identity">
-      <Portrait appearance={life.character.appearance} age={life.character.age} label="Your portrait" />
+      <Portrait appearance={life.character.appearance} age={life.character.age} gender={life.character.gender} label="Your portrait" />
       <div><strong>{name}</strong><span>{en.age(life.character.age)} · {occupation} · {life.character.city}</span></div>
     </div>
     {interests.length > 0 && <Rows items={[{ label: 'Your Interests', value: interests.join(', ') }]} />}

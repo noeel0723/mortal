@@ -24,7 +24,7 @@ function Profile({ life, open }: { life: Life; open: () => void }) {
     <section className="character" aria-label="Life overview">
       <div className="profile-identity">
         <button type="button" className="profile-portrait-button" aria-label="Open my profile" onClick={open}>
-          <Portrait appearance={character.appearance} age={character.age} />
+          <Portrait appearance={character.appearance} age={character.age} gender={character.gender} />
         </button>
         <div><h2>{name}</h2><p>{en.age(character.age)} · {status}</p></div>
       </div>
@@ -140,7 +140,7 @@ export function Play({ life, page, personId, go, home, newLife }: {
       {isJournal && <LifeStats character={life.character} go={go} />}
       {popup && <DetailDialog key={popup.key} eventKey={popup.key} title={popup.title} special={popup.special}
         identity={popup.portrait && <div className="event-identity">
-          <Portrait appearance={popup.portrait.appearance} age={popup.portrait.age} label={`Portrait of ${popup.portrait.name}`} />
+          <Portrait appearance={popup.portrait.appearance} age={popup.portrait.age} gender={popup.portrait.gender} label={`Portrait of ${popup.portrait.name}`} />
           <div><strong>{popup.portrait.name}</strong><span>{popup.portrait.role}</span></div>
         </div>}
         onDismiss={dismiss ? () => { if (!busy) void dispatch(dismiss); } : undefined}>

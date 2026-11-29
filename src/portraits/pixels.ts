@@ -41,9 +41,16 @@ function base64(data: readonly number[]) {
 
 export type Point = readonly [x: number, y: number];
 
+
+export function mixColor(from: number, to: number, weight: number) {
+  const channel = (shift: number) => Math.round((from >>> shift & 255) * (1 - weight) + (to >>> shift & 255) * weight);
+  return channel(16) << 16 | channel(8) << 8 | channel(0);
+}
+
 export function pixelCanvas(size: number, background: number) {
   const pixels = new Uint8Array(size * size);
   const palette: number[] = [background];
+  let mask: Uint8Array | undefined;
 
   function index(color: number) {
     const existing = palette.indexOf(color);
@@ -52,30 +59,57 @@ export function pixelCanvas(size: number, background: number) {
     return palette.length - 1;
   }
 
-  function span(x: number, end: number, y: number, color: number) {
-    const left = Math.max(0, x);
-    const right = Math.min(size, end + 1);
-    if (y >= 0 && y < size && left < right) pixels.fill(color, y * size + left, y * size + right);
+  function scan(points: readonly Point[], fill: (first: number, end: number) => void) {
+    const bottom = Math.min(size - 1, Math.max(...points.map((point) => point[1])));
+    const top = Math.max(0, Math.min(...points.map((point) => point[1])));
+    for (let y = top; y <= bottom; y++) {
+      const center = y + .5;
+      const edges: number[] = [];
+      let previous = points[points.length - 1]!;
+      for (const point of points) {
+        const [x0, y0] = previous;
+        const [x1, y1] = point;
+        if ((y0 <= center && y1 > center) || (y1 <= center && y0 > center)) edges.push(x0 + (center - y0) * (x1 - x0) / (y1 - y0));
+        previous = point;
+      }
+      edges.sort((a, b) => a - b);
+      for (let i = 0; i + 1 < edges.length; i += 2) {
+        const first = Math.max(0, Math.ceil(edges[i]! - .5));
+        const end = Math.min(size, Math.floor(edges[i + 1]! - .5) + 1);
+        if (first < end) fill(y * size + first, y * size + end);
+      }
+    }
   }
 
   return {
     polygon(points: readonly Point[], color: number) {
-      const bottom = Math.min(size - 1, Math.max(...points.map((point) => point[1])));
-      const top = Math.max(0, Math.min(...points.map((point) => point[1])));
       const ink = index(color);
-      for (let y = top; y <= bottom; y++) {
-        const scan = y + .5;
-        const edges: number[] = [];
-        let previous = points[points.length - 1]!;
-        for (const point of points) {
-          const [x0, y0] = previous;
-          const [x1, y1] = point;
-          if ((y0 <= scan && y1 > scan) || (y1 <= scan && y0 > scan)) edges.push(x0 + (scan - y0) * (x1 - x0) / (y1 - y0));
-          previous = point;
+      scan(points, (first, end) => {
+        if (!mask) pixels.fill(ink, first, end);
+        else for (let pixel = first; pixel < end; pixel++) {
+          if (mask[pixel]) pixels[pixel] = ink;
         }
-        edges.sort((a, b) => a - b);
-        for (let i = 0; i + 1 < edges.length; i += 2) span(Math.ceil(edges[i]! - .5), Math.floor(edges[i + 1]! - .5), y, ink);
-      }
+      });
+    },
+    clip(points: readonly Point[], draw: () => void) {
+      const prior = mask;
+      const area = new Uint8Array(pixels.length);
+      scan(points, (first, end) => {
+        if (!prior) area.fill(1, first, end);
+        else for (let pixel = first; pixel < end; pixel++) area[pixel] = prior[pixel]!;
+      });
+      mask = area;
+      try { draw(); } finally { mask = prior; }
+    },
+    tint(points: readonly Point[], color: number, weight: number) {
+      const blended: number[] = [];
+      scan(points, (first, end) => {
+        for (let pixel = first; pixel < end; pixel++) {
+          if (mask && !mask[pixel]) continue;
+          const original = pixels[pixel]!;
+          pixels[pixel] = blended[original] ??= index(mixColor(palette[original]!, color, weight));
+        }
+      });
     },
     png() {
       const raw: number[] = [];

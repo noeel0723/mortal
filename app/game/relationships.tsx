@@ -50,7 +50,7 @@ export default function Relationships() {
               accessibilityHint={person.alive ? `${condition}, relationship quality ${quality}%` : 'Deceased'}
               style={({ pressed }) => [styles.row, pressed && styles.pressed]}
               onPress={() => router.push({ pathname: '/game/person', params: { id: person.id, source: 'relationships' } })}>
-              <Portrait appearance={person.appearance} age={person.age} size={44} />
+              <Portrait appearance={person.appearance} age={person.age} gender={person.gender} size={44} />
               <View style={styles.info}>
                 <Text style={styles.name}>{person.name} <Text style={styles.role}>{role}</Text></Text>
                 {person.alive ? <View style={styles.meter}>

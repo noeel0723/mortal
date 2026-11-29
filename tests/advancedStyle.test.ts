@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { decodeLife } from '../src/database/codec.ts';
 import { eyebrowOptions, facialHairOptions, freckleOptions, newHairstyles, piercings, styleItems, tattoos } from '../src/data/personalStyle.ts';
@@ -40,24 +39,27 @@ type ChangeOf<T> = T extends { type: 'personal-style' } ? Omit<T, 'type'> : neve
 type StyleChanges = ChangeOf<StyleAction>;
 const paint = (appearance = creationAppearance, age = 24) => portraitSrc(appearance, age);
 
-test('legacy layered images match their baseline at all six portrait ages', () => {
-  const old = generateAppearance(85, 'player');
-  const signatures = [0, 6, 14, 24, 55, 70].map((age) => createHash('sha256').update(paint(old, age)).digest('hex'));
-  assert.deepEqual(signatures, [
-    '2842a74fb08c382679395476e2435f2a53c29751890beeccc3cd5fca1dd3754c',
-    '2e729a5cc2b93618105497af36191198b2fa343a6b9838d1daf50530bfaf5553',
-    '28aef6de577c169d3553865b29ed9393cb26915bceb5401c707cb6a4ed80b4c3',
-    '9fa63698a6ffe6d6efa3faf0ece842475371753657013556f4a4f3c8bc49704e',
-    '41647ed23ff7b7597c5d6967a369dcb274349e6982331b5ad640d8960e3637ad',
-    '351b8b494b641bcb203194f928b4bb8bc33260c5c04541a92da451f02ff3711f',
-  ]);
+test('an existing save keeps its appearance choices while the new portraits remain deterministic', () => {
+  const saved = adult(85);
+  const expected = generateAppearance(saved.seed, 'player');
+  const styled = act(saved, style({ change: 'beard', beard: 'Short Beard' } as const));
+  const restored = reload(styled);
+  assert.deepEqual(restored.character.appearance, { ...expected, beard: 'Short Beard' });
+  const original = JSON.stringify(restored);
+  for (const age of [0, 8, 15, 25, 54, 76]) {
+    assert.equal(
+      portraitSrc(restored.character.appearance, age, restored.character.gender),
+      portraitSrc(styled.character.appearance, age, styled.character.gender),
+    );
+  }
+  assert.equal(JSON.stringify(restored), original);
 });
 
 test('new hair, facial options, tattoos, piercings and items render uniquely with age-aware cache keys', () => {
   const sets = [
     newHairstyles.map((hair) => paint({ ...creationAppearance, hair })),
-    facialHairOptions.map((beard) => paint({ ...creationAppearance, beard })),
-    eyebrowOptions.map((eyebrows) => paint({ ...creationAppearance, eyebrows })),
+    facialHairOptions.map((beard) => portraitSrc({ ...creationAppearance, beard }, 24, 'man')),
+    eyebrowOptions.map((eyebrows) => paint({ ...creationAppearance, hair: 'Bald', eyebrows })),
     freckleOptions.map((freckles) => paint({ ...creationAppearance, freckles })),
     Object.keys(tattoos).map((tattoo) => paint({ ...creationAppearance, tattoo: tattoo as keyof typeof tattoos })),
     Object.keys(piercings).map((piercing) => paint({ ...creationAppearance, piercing: piercing as keyof typeof piercings })),

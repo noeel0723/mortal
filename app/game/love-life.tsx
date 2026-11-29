@@ -13,7 +13,7 @@ export default function LoveLife() {
   if (!slot) return null;
   const { life } = slot;
   const row = (person: Contact, detail?: string) => <ActionButton key={person.id} icon="person" label={person.name}
-    detail={detail ?? socialRole(life, person)} leading={<Portrait appearance={person.appearance} age={person.age} size={36} />}
+    detail={detail ?? socialRole(life, person)} leading={<Portrait appearance={person.appearance} age={person.age} gender={person.gender} size={36} />}
     onPress={() => router.push({ pathname: '/game/person', params: { id: person.id, source: 'love' } })} />;
   const back = () => {
     if ((screen || source === 'activities') && router.canGoBack()) router.back();

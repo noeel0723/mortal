@@ -398,7 +398,7 @@ test('death notices keep the character portrait and funeral choice after reload'
   const popup = eventPopup(restored)!;
   assert.equal(popup.special, 'death');
   assert.equal(popup.cause, 'Declining health');
-  assert.deepEqual(popup.portrait, { appearance: parent.appearance, age: 75, name: parent.name, role: parent.role });
+  assert.deepEqual(popup.portrait, { appearance: parent.appearance, gender: parent.gender, age: 75, name: parent.name, role: parent.role });
   assert.deepEqual(popup.actions.map(({ label }) => label), ['Attend Funeral', 'Skip Funeral', 'Surprise Me']);
   assert.match(advance(restored, { type: 'acknowledge-event', entry: restored.notices[0]!.entry }).error ?? '', /remember/);
   const attended = apply(restored, popup.actions[0]!.action);

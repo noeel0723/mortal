@@ -14,7 +14,7 @@ import { isSocialEvent, socialEventText } from './engine/socialEvents.ts';
 import { visibleConcerns } from './engine/relationships.ts';
 import { findContact } from './engine/school.ts';
 import type { Appearance } from './engine/appearance.ts';
-import type { Action, CasualResponse, Category, FamilyResponse, Life, ResultMeter } from './engine/types.ts';
+import type { Action, CasualResponse, Category, FamilyResponse, Gender, Life, ResultMeter } from './engine/types.ts';
 import type { Emoji } from './theme/tokens.ts';
 import { en, money } from './i18n/en.ts';
 
@@ -35,7 +35,7 @@ type EventPopup = {
   meter?: ResultMeter;
   special?: 'enjoyment' | 'death' | 'match' | 'family';
   enjoyment?: { key: string; label: string; value: number }[];
-  portrait?: { appearance: Appearance; name: string; age: number; role: string };
+  portrait?: { appearance: Appearance; name: string; age: number; gender: Gender; role: string };
   cause?: string;
   match?: { looks?: number; netWorth?: string };
   profileMeters?: { label: string; value: number }[];
@@ -66,7 +66,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
       return {
         key: `decision-${event.id}-${person.id}`, title: 'Dating Profile', text: intro, special: 'match',
         category: categories.community,
-        portrait: { appearance: person.appearance, name: person.name, age: person.age,
+        portrait: { gender: person.gender, appearance: person.appearance, name: person.name, age: person.age,
           role: `${en.age(person.age)} · ${genderLabels[person.gender]} · ${person.occupation}` },
         profileRows: [
           { label: 'Goal', value: datingGoals[profile.datingGoal].label },
@@ -92,12 +92,12 @@ export function eventPopup(life: Life): EventPopup | undefined {
       category: categories[event.category],
       ...(person && {
         special: 'match',
-        portrait: { appearance: person.appearance, name: person.name, age: person.age, role: `${en.age(person.age)} · ${person.occupation}` },
+        portrait: { gender: person.gender, appearance: person.appearance, name: person.name, age: person.age, role: `${en.age(person.age)} · ${person.occupation}` },
         match: hookup ? { looks: npcLooks(life, person) } : { netWorth: money(npcNetWorth(life, person)) },
       }),
       ...(guest && {
         special: 'match',
-        portrait: { appearance: guest.appearance, name: guest.name, age: guest.age, role: `${en.age(guest.age)} · ${genderLabels[guest.gender]}` },
+        portrait: { gender: guest.gender, appearance: guest.appearance, name: guest.name, age: guest.age, role: `${en.age(guest.age)} · ${genderLabels[guest.gender]}` },
         profileMeters: [{ label: 'Health', value: guest.health }, { label: 'Looks', value: npcLooks(life, guest) },
           { label: 'Compatibility', value: guest.bond.compatibility }],
       }),
@@ -119,7 +119,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
     const answer = (response: CasualResponse): Action => ({ type: 'respond-casual', entry: notice.entry, response });
     return {
       key: `notice-${notice.entry}`, title: notice.title, text: entry.text, category: categories.community,
-      ...(person && { special: 'match', portrait: { appearance: person.appearance, name: person.name,
+      ...(person && { special: 'match', portrait: { gender: person.gender, appearance: person.appearance, name: person.name,
         age: person.age, role: `${en.age(person.age)} · ${person.occupation}` } }),
       actions: life.character.causeOfDeath || !person?.alive ? [{ label: 'Continue', icon: 'next', action: dismiss }] : [
         { label: 'Stay in Touch', icon: 'phone', action: answer('keep-in-touch'), tone: 'primary' },
@@ -139,7 +139,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
       const response = (response: 'honor' | 'skip' | 'surprise'): Action => ({ type: 'respond-death', entry: notice.entry, response });
       return {
         key: `notice-${notice.entry}`, title: notice.title, special: 'death', category: categories[entry.category], cause: death.cause,
-        portrait: { appearance: person.appearance, name, age: death.age, role: death.role },
+        portrait: { gender: person.gender, appearance: person.appearance, name, age: death.age, role: death.role },
         text: player ? `Your life ended at age ${death.age}.` : `${name} passed away at age ${death.age}.`,
         actions: player ? [
           { label: 'View Life Summary', icon: 'history', tone: 'primary', action: dismiss, destination: 'summary' },
@@ -193,7 +193,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
         actions.push(select('Maybe Later', 'decline', 'later', 'quiet'));
       }
       return { key: `notice-${notice.entry}`, title: notice.title, text, special: 'family', category: { label: 'Family', icon },
-        portrait: { appearance: person.appearance, name: person.name, age: detail.kind === 'birth' ? 0 : person.age, role },
+        portrait: { gender: person.gender, appearance: person.appearance, name: person.name, age: detail.kind === 'birth' ? 0 : person.age, role },
         actions: life.character.causeOfDeath ? [{ label: 'Continue', icon: 'next', action: dismiss, tone: 'primary' }] : actions };
     }
   }

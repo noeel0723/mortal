@@ -375,7 +375,7 @@ try {
   await page.reload();
   const datePortrait = match.getByRole('img', { name: `Portrait of ${date.name}` });
   await datePortrait.waitFor();
-  assert.equal(await datePortrait.getAttribute('src'), portraitSrc(date.appearance, date.age));
+  assert.equal(await datePortrait.getAttribute('src'), portraitSrc(date.appearance, date.age, date.gender));
   await match.getByText(`Age ${date.age} · ${genderLabels[date.gender]} · ${date.occupation}`, { exact: true }).waitFor();
   await match.getByText(money(worth), { exact: true }).waitFor();
   if (process.env.MORTAL_CAPTURE_DATING) await page.screenshot({ path: '.expo/web-qa/dating-discovery.png' });
@@ -462,7 +462,7 @@ try {
   const hookupLife = await read();
   const matchId = hookupLife.social.pendingPerson;
   const guest = hookupLife.social.people.find(({ id }) => id === matchId);
-  assert.equal(await hookup.getByRole('img', { name: `Portrait of ${guest.name}` }).getAttribute('src'), portraitSrc(guest.appearance, guest.age));
+  assert.equal(await hookup.getByRole('img', { name: `Portrait of ${guest.name}` }).getAttribute('src'), portraitSrc(guest.appearance, guest.age, guest.gender));
   await hookup.getByText(`Age ${guest.age} · ${guest.occupation}`, { exact: true }).waitFor();
   const looks = hookup.getByRole('progressbar', { name: 'Looks', exact: true });
   const looksValue = await looks.getAttribute('value');

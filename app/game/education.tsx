@@ -54,7 +54,7 @@ export default function Education() {
   if (screen === 'class') return <Page inGame>
     <Heading title="Class" back={back} />
     {currentClass(life).map((person) => <Section key={person.id}>
-      <ActionButton icon="person" label={person.name} leading={<Portrait appearance={person.appearance} age={person.age} size={36} />} onPress={() => router.push({
+      <ActionButton icon="person" label={person.name} leading={<Portrait appearance={person.appearance} age={person.age} gender={person.gender} size={36} />} onPress={() => router.push({
         pathname: '/game/person', params: { id: person.id, source: 'class' },
       })} />
       <Text style={shared.small}>{person.role} · Affection {person.bond.affection}%</Text>

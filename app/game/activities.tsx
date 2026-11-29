@@ -77,7 +77,7 @@ export default function Activities() {
         {first && <ActionButton icon="person" label="Change First Guest" detail={first.name} disabled={busy} onPress={() => select(undefined)} />}
         {(first ? intimacyGuests(life, first) : candidates).map((person) =>
           <ActionButton key={person.id} icon="person" label={person.name} detail={socialRole(life, person)}
-            leading={<Portrait appearance={person.appearance} age={person.age} size={36} />}
+            leading={<Portrait appearance={person.appearance} age={person.age} gender={person.gender} size={36} />}
             disabled={busy || !!issue} onPress={() => {
               if (!first) select(person.id);
               else void dispatch({ type: 'intimacy', encounter: 'threesome', first: first.id, second: person.id })

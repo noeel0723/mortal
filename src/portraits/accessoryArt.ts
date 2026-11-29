@@ -1,67 +1,134 @@
-import type { Accessories } from '../engine/appearance.ts';
+import { styleItems } from '../data/personalStyle.ts';
+import type { Accessories, Appearance } from '../engine/appearance.ts';
+import type { Skin } from './faceArt.ts';
+import { mixColor } from './pixels.ts';
 import type { Point } from './pixels.ts';
+import { inset, mirror } from './portraitSurface.ts';
+import type { Shades, Surface } from './portraitSurface.ts';
 
-type Draw = (points: readonly Point[], color: number) => void;
-type Mark = (x: number, y: number, w: number, h: number, color: number) => void;
-type Style = { form: readonly Point[]; brim: readonly Point[]; main: number; shade: number; accent: number };
+type Hat = { crown: readonly Point[]; brim: readonly Point[]; color: Shades };
+const capForm: readonly Point[] = [[15,23],[16,17],[20,11],[28,7],[43,6],[51,9],[55,15],[56,22],[49,24],[27,25]];
+const visor: readonly Point[] = [[19,22],[32,20],[46,20],[57,22],[64,25],[61,28],[50,28],[40,26],[25,27]];
+const bucketForm: readonly Point[] = [[18,22],[24,8],[32,7],[44,7],[51,9],[54,21],[51,24],[22,25]];
+const bucketEdge: readonly Point[] = [[18,20],[28,20],[52,20],[61,25],[62,28],[52,28],[38,26],[24,28],[12,30],[10,27]];
+const hats = {
+  'Ferrari Edition Cap': { crown: capForm, brim: visor, color: [0x74313c, 0xc64543, 0xe87760] },
+  'Knit Beanie': { crown: [[14,25],[15,18],[19,12],[24,8],[33,6],[42,6],[50,10],[54,14],[57,21],[58,25]],
+    brim: [[15,21],[25,20],[47,20],[57,21],[58,26],[53,28],[22,28],[15,26]], color: [0x35464d, 0x5a7b68, 0x92ae88] },
+  'Bucket Hat': { crown: bucketForm, brim: bucketEdge, color: [0x7d6654, 0xb89a70, 0xe3c293] },
+  Fedora: { crown: [[20,23],[22,13],[27,8],[31,7],[38,11],[45,8],[49,10],[52,15],[54,23]],
+    brim: [[12,25],[18,22],[29,20],[52,21],[63,23],[66,26],[60,28],[46,27],[25,28],[15,28]], color: [0x322736, 0x645566, 0xaf857c] },
+  'Sun Hat': { crown: [[18,22],[22,14],[29,10],[41,9],[49,12],[53,17],[55,22]],
+    brim: [[6,25],[16,21],[28,20],[45,20],[60,22],[66,25],[68,28],[62,31],[50,28],[28,28],[13,31],[7,29]], color: [0x92603f, 0xd1a368, 0xf1d394] },
+  'rain-crown': { crown: capForm, brim: visor, color: styleItems['rain-crown'].palette },
+  'lookout-hat': { crown: bucketForm, brim: bucketEdge, color: styleItems['lookout-hat'].palette },
+} satisfies Record<Exclude<Accessories['hat'], 'None'> | 'rain-crown' | 'lookout-hat', Hat>;
 
-const hats: Record<Exclude<Accessories['hat'], 'None'>, Style> = {
-  'Ferrari Edition Cap': { form: [[17, 23], [20, 13], [27, 8], [42, 6], [52, 11], [56, 22], [45, 26], [26, 26]],
-    brim: [[24, 22], [44, 20], [58, 22], [62, 27], [48, 29], [29, 27]], main: 0xcc2f38, shade: 0x7c2633, accent: 0xf7cc5c },
-  'Knit Beanie': { form: [[15, 25], [17, 16], [22, 9], [31, 6], [41, 6], [50, 10], [55, 17], [57, 25]], brim: [[16, 22], [56, 22], [55, 27], [17, 27]],
-    main: 0x547b67, shade: 0x304d49, accent: 0x96b79c },
-  'Bucket Hat': { form: [[20, 20], [24, 9], [46, 9], [52, 20], [57, 24], [50, 26], [23, 26], [16, 24]],
-    brim: [[19, 20], [53, 20], [61, 29], [51, 28], [24, 28], [11, 30]], main: 0xc3a472, shade: 0x7d664d, accent: 0xe3ca96 },
-  Fedora: { form: [[21, 22], [26, 9], [32, 7], [38, 12], [47, 8], [52, 23]],
-    brim: [[19, 21], [54, 21], [63, 25], [59, 28], [47, 27], [24, 28], [12, 26]], main: 0x534451, shade: 0x2c2937, accent: 0x986a57 },
-  'Sun Hat': { form: [[20, 22], [23, 14], [30, 9], [42, 9], [49, 14], [53, 22]],
-    brim: [[15, 21], [28, 20], [48, 20], [62, 23], [67, 28], [58, 31], [44, 28], [28, 28], [12, 31], [6, 27]],
-    main: 0xe4bb74, shade: 0xa9794d, accent: 0x538997 },
-};
+type Frame = { lens: readonly Point[]; rim: number; tint?: number; weight?: number; trim?: number };
+const frames = {
+  'Tony Stark Glasses': { lens: [[20,30],[23,28.7],[33.7,28.9],[34.7,30.5],[33.8,36.8],[30.3,38.5],[24.9,38.2],[21,35.9]],
+    rim: 0x54414c, tint: 0x406789, weight: .48, trim: 0xc8a477 },
+  'Round Frames': { lens: [[21.3,30.4],[24,28.2],[30,28],[33.3,30],[34.5,34.4],[32.5,38],[29.5,39.5],[24.4,38.9],[21.3,36.5],[20.6,33.7]],
+    rim: 0x6e463c, trim: 0xc49869 },
+  Aviators: { lens: [[19.5,30.4],[23.4,28.7],[33.8,28.5],[35,31.1],[34,35.8],[31.1,39.7],[27.8,40.4],[22.8,38.7],[20.3,35.3]],
+    rim: 0x67504a, tint: 0x434754, weight: .66, trim: 0xb79b6f },
+  'Square Frames': { lens: [[20.7,28.8],[33.7,28.8],[34.9,30.1],[34,37.3],[32.6,38.7],[21.9,38.4],[20.5,36.7]],
+    rim: 0x2e293a },
+  'Cat-Eye Frames': { lens: [[19.4,27.7],[23.5,28.5],[28.5,29.2],[34.2,30.1],[34.3,33.2],[32.4,37.8],[28.5,39.1],[23.1,37.1],[21,34]],
+    rim: 0x71384c, trim: 0xcf8685 },
+  'Prescription Frames': { lens: [[20.9,30.2],[23,28.5],[32.6,28.5],[34.8,30.9],[33.7,36.4],[32,38.6],[23.2,38.6],[21,35.8]],
+    rim: 0x405266, trim: 0x8799a9 },
+  'tide-frames': { lens: [[20.8,29.4],[23.5,28],[32.2,28],[34.5,30.4],[34.1,36.6],[31.3,38.4],[23.6,38.1],[21,35.8]],
+    rim: styleItems['tide-frames'].palette[0], trim: styleItems['tide-frames'].palette[1] },
+  'dusk-frames': { lens: [[19.8,29.5],[23.1,28],[33.5,28],[34.8,29.8],[34.2,35.5],[31.7,37.7],[24,38],[20.9,35.7]],
+    rim: styleItems['dusk-frames'].palette[0], tint: styleItems['dusk-frames'].palette[1], weight: .69, trim: styleItems['dusk-frames'].palette[2] },
+} satisfies Record<Exclude<Accessories['glasses'], 'None'> | 'tide-frames' | 'dusk-frames', Frame>;
 
-const glasses: Record<Exclude<Accessories['glasses'], 'None'>, { lens: readonly Point[]; frame: number; tint?: number }> = {
-  'Tony Stark Glasses': { lens: [[21, 29], [34, 28], [35, 31], [33, 38], [25, 39], [22, 36]], frame: 0x554237, tint: 0x5d7499 },
-  'Round Frames': { lens: [[23, 28], [31, 28], [35, 32], [34, 36], [31, 39], [24, 39], [21, 35], [21, 31]], frame: 0x684b37 },
-  Aviators: { lens: [[20, 29], [34, 28], [35, 33], [31, 39], [25, 40], [21, 37]], frame: 0x9a794e, tint: 0x5f635b },
-  'Square Frames': { lens: [[20, 28], [35, 28], [35, 38], [20, 38]], frame: 0x34344d },
-  'Cat-Eye Frames': { lens: [[19, 26], [34, 30], [35, 34], [32, 38], [24, 38], [21, 34]], frame: 0x914657 },
-  'Prescription Frames': { lens: [[21, 28], [33, 28], [35, 30], [34, 36], [32, 39], [23, 39], [21, 36]], frame: 0x39475a },
-};
+export function drawHat(head: Surface, key: keyof typeof hats) {
+  const { crown, brim, color: [deep, main, light] } = hats[key];
+  const edge = mixColor(deep, 0x251827, .45);
+  head.shape(crown, edge);
+  head.shape(inset(crown, 36, 20, .96, .92), deep);
+  head.clip(crown, () => {
+    head.shape([[17,22],[19,17],[23,12],[29,9],[37,8],[45,8],[49,11],[52,15],[52,21],[46,23],[27,23]], main);
+    head.stroke([[21,16],[26,12],[34,10],[41,10]], mixColor(main, light, .67), 1.4);
+    head.stroke([[49,11],[47,16],[47,21]], deep, .9);
+    if (key === 'Knit Beanie') {
+      for (const x of [22,26,30,34,38,42,46,50]) head.stroke([[x - (x - 36) * .24, 11],[x,21]], light, .65);
+    }
+    if (key === 'Ferrari Edition Cap') {
+      head.shape([[33,13],[39,13],[39,17],[36,20],[33,17]], 0xf1c06c);
+      head.mark(35,14.7,1.6,2.6,0x402b35);
+    }
+  });
+  head.shape(brim, edge);
+  head.shape(inset(brim, 37, 23, .959, .75), deep);
+  head.stroke([[20,23],[29,22],[43,22],[51,23],[55,24]], mixColor(main, light, .4), 1);
+  head.stroke([[42,26],[50,26.5],[57,26]], mixColor(deep, main, .72), .78);
+}
 
-export function drawAccessories(choices: Accessories, head: Draw, mark: Mark) {
-  if (choices.hat !== 'None') {
-    const hat = hats[choices.hat];
-    head(hat.form, hat.main);
-    head(hat.brim, hat.shade);
-    mark(25, 19, 23, 2, hat.accent);
-    if (choices.hat === 'Ferrari Edition Cap') {
-      head([[34, 13], [41, 13], [40, 18], [37, 20], [34, 17]], hat.accent);
-      mark(37, 14, 2, 3, 0x47363a);
-    } else if (choices.hat === 'Knit Beanie') {
-      for (const x of [25, 30, 35, 40, 45]) mark(x, 11, 1, 8, hat.accent);
+export function drawGlasses(head: Surface, key: keyof typeof frames) {
+  const { lens, rim, tint, weight, trim }: Frame = frames[key];
+  head.stroke([[16,32],[20.5,31]], rim, 1.25);
+  head.stroke([[51.5,31],[56,32]], rim, 1.25);
+  head.stroke([[33.8,31.8],[36,30.9],[38.2,31.8]], rim, 1.1);
+  if (key === 'Aviators') head.stroke([[33,29],[39,29]], rim, .8);
+  for (const flip of [false, true]) {
+    const points = flip ? mirror(lens) : lens;
+    if (tint !== undefined) {
+      head.tint(points, tint, weight ?? .5);
+      head.tint(flip ? mirror([[22,31],[30,29],[32,30],[23,33]]) : [[22,31],[30,29],[32,30],[23,33]], 0xe9cbd0, .39);
+    }
+    head.stroke([...points, points[0]!], rim, key === 'Square Frames' ? 1.12 : .92);
+    if (trim) {
+      const reflection: readonly Point[] = [[22.2,29.8],[25.5,28.9],[29,28.9]];
+      head.stroke(flip ? mirror(reflection) : reflection, trim, .55);
     }
   }
-  if (choices.glasses !== 'None') {
-    const { lens, frame, tint } = glasses[choices.glasses];
-    for (const flip of [false, true]) {
-      const points = lens.map(([x, y]): Point => [flip ? 73 - x : x, y]);
-      if (tint !== undefined) {
-        head(points, frame);
-        head(points.map(([x, y]) => [flip ? 46 + (x - 46) * .79 : 27 + (x - 27) * .79, 33 + (y - 33) * .73]), tint);
-      } else {
-        points.forEach(([x, y], index) => {
-          const [nextX, nextY] = points[(index + 1) % points.length]!;
-          const steps = Math.max(Math.abs(nextX - x), Math.abs(nextY - y), 1);
-          for (let i = 0; i <= steps; i++) mark(Math.round(x + (nextX - x) * i / steps), Math.round(y + (nextY - y) * i / steps), 1, 1, frame);
-        });
-      }
+}
+
+export function drawNeckDetails(head: Surface, app: Appearance, skin: Skin) {
+  const tattoo = mixColor(skin.base, 0x37435a, .67);
+  if (app.tattoo === 'sprig') {
+    head.stroke([[31,59.9],[33.1,56.2],[34.4,54.7]], tattoo, .73);
+    head.stroke([[32.3,58.2],[30.9,56.6]], tattoo, .78);
+    head.stroke([[33.3,56.6],[35.2,57]], tattoo, .7);
+  } else if (app.tattoo === 'comet') {
+    head.shape([[38.2,55],[39.4,54.2],[40.4,55.3],[39.6,56.3]], tattoo);
+    head.stroke([[38.1,55.4],[36.4,56.8],[36,58.2]], tattoo, .64);
+  } else if (app.tattoo === 'waves') {
+    head.stroke([[31.5,58.4],[33.5,57.5],[35.6,58.8],[37.8,57.7],[40.3,58.6]], tattoo, .8);
+    head.stroke([[33.8,59.4],[36,60],[38.4,59.4]], tattoo, .62);
+  }
+  const necklace = app.wear?.neck;
+  if (necklace) {
+    const [dark, mid, light] = styleItems[necklace].palette;
+    head.stroke([[28.7,58.8],[31.3,60.6],[36,64.5],[41.3,60.6],[43,58.8]], dark, 1.25);
+    head.stroke([[29.4,59.3],[32.7,61.8],[35.9,64],[39.4,62.1],[42,59.9]], mid, .7);
+    head.shape(necklace === 'moon-chain' ? [[34.8,63.5],[36.3,63.8],[38,64.3],[37.7,66.3],[36.1,67.4],[34.5,66.3]] :
+      [[34.6,63.5],[37.6,63.5],[37.6,66.5],[34.6,66.5]], dark);
+    head.mark(35.1, 64.6, 1.6, 1.45, light);
+  }
+}
+
+export function drawEarrings(head: Surface, app: Appearance) {
+  const ear = app.wear?.ear;
+  if (ear) {
+    const [dark, mid, light] = styleItems[ear].palette;
+    for (const x of [17.5, 54.5]) {
+      head.stroke([[x,39.7],[x,41]], mid, .85);
+      head.shape([[x-.85,40.7],[x+.7,40.7],[x+1.6,42.25],[x+.05,ear === 'seed-earclips' ? 44.15 : 43.65],[x-1.55,42.3]], dark);
+      head.shape([[x-.78,41.45],[x+.55,41.45],[x+.77,42.4],[x,43.25],[x-.76,42.25]], mid);
+      head.mark(x - .45, 41.55, .9, .8, light);
     }
-    mark(34, 31, 6, 2, frame);
-    mark(17, 31, 4, 2, frame);
-    mark(52, 31, 4, 2, frame);
-    if (tint !== undefined) {
-      mark(24, 31, 5, 1, 0xa7bac6);
-      mark(43, 31, 5, 1, 0xa7bac6);
-    }
+  }
+  if (app.piercing === 'stud' || app.piercing === 'gem') {
+    const gem = app.piercing === 'gem';
+    const y = gem ? 36.7 : 40.3;
+    head.shape([[54.6,y-1],[55.9,y],[54.6,y+1.3],[53.5,y]], 0x41536f);
+    head.mark(54.2, y - .35, .95, .85, gem ? 0x8fd6de : 0xeddfcf);
+  } else if (app.piercing === 'ring') {
+    head.stroke([[53.9,40.2],[55.5,40.7],[55.95,42.55],[54.7,43.7],[53.4,43.3],[53.1,41.5],[53.9,40.2]], 0x87534a, 1);
+    head.stroke([[54.7,40.7],[55.25,42.35],[54.6,43.1]], 0xe3ad75, .75);
   }
 }

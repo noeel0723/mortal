@@ -90,7 +90,7 @@ export default function Career() {
   </Page>;
   if (screen === 'coworkers') return <Page inGame><Heading title="Co-workers" back={back} />
     {job ? activeCoworkers(life).map((person) => <ActionButton key={person.id} icon="person" label={person.name}
-      leading={<Portrait appearance={person.appearance} age={person.age} size={36} />} detail={person.role}
+      leading={<Portrait appearance={person.appearance} age={person.age} gender={person.gender} size={36} />} detail={person.role}
       onPress={() => router.push({ pathname: '/game/person', params: { id: person.id, source: 'work' } })} />) :
       <Text style={shared.body}>You are not currently employed.</Text>}
   </Page>;

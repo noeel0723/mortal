@@ -112,7 +112,7 @@ export function CustomLife({ start, cancel }: { start: (profile: ProfileInput) =
           </select></label>
         </div>
         <fieldset className="portrait-fieldset"><legend>Appearance</legend>
-          <PortraitEditor appearance={appearance} age={0} hairOnly={false} onChange={setAppearance} />
+          <PortraitEditor appearance={appearance} age={0} gender={profile.gender} hairOnly={false} onChange={setAppearance} />
         </fieldset>
         <Feedback error={problem} />
         <Button icon="new" kind="primary" type="submit" disabled={!ready || busy}>Begin Life</Button>

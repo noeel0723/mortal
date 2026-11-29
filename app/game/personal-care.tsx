@@ -22,7 +22,7 @@ function AccessoriesEditor({ life }: { life: Life }) {
   const { appearance, age } = life.character;
   return <>
     <View style={styles.preview}>
-      <Portrait appearance={applyAccessories(appearance, choices)} age={age} label="Accessory preview" size={144} />
+      <Portrait appearance={applyAccessories(appearance, choices)} age={age} gender={life.character.gender} label="Accessory preview" size={144} />
     </View>
     {accessoryFields.map(({ key, label, icon, remove }) => <Section key={key} title={label}>
       <ActionButton icon={icon} label={label} detail={choices[key] === 'None' ? remove : choices[key]}
@@ -63,11 +63,11 @@ function AdoptionAgency({ life }: { life: Life }) {
   return <>
     <Section title="Children Available">{candidates.map(({ person }) =>
       <ActionButton key={person.id} icon="adoption" label={person.name} detail={en.age(person.age)}
-        leading={<Portrait appearance={person.appearance} age={person.age} size={40} />} onPress={() => setSelected(person.id)} />
+        leading={<Portrait appearance={person.appearance} age={person.age} gender={person.gender} size={40} />} onPress={() => setSelected(person.id)} />
     )}</Section>
     {candidate && profile && <DetailModal title="Adoption Profile" open onDismiss={() => setSelected(undefined)}>
       <View style={styles.identity}>
-        <Portrait appearance={candidate.person.appearance} age={candidate.person.age} size={56} label={`Portrait of ${candidate.person.name}`} />
+        <Portrait appearance={candidate.person.appearance} age={candidate.person.age} gender={candidate.person.gender} size={56} label={`Portrait of ${candidate.person.name}`} />
         <Text style={shared.strong}>{candidate.person.name}</Text>
       </View>
       <View>{profile.map((row) => <DataRow key={row.label} {...row} />)}</View>
@@ -107,7 +107,7 @@ function SurgeryClinic({ life }: { life: Life }) {
     {details && selection && <DetailModal title={details.procedure.title} open onDismiss={() => { if (!busy) setSelection(undefined); }}>
       <Text style={shared.body}>{details.prediction}</Text>
       {!!details.targets.length && <>
-        <View style={styles.preview}><Portrait appearance={details.portrait} age={life.character.age} label="Requested shape preview" size={88} /></View>
+        <View style={styles.preview}><Portrait appearance={details.portrait} age={life.character.age} gender={life.character.gender} label="Requested shape preview" size={88} /></View>
         {details.targets.map((target) => <ActionButton key={target} icon={details.procedure.icon} label={target}
           selected={selection.target === target} onPress={() => setSelection({ ...selection, target })} disabled={busy} />)}
       </>}

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { createLife } from '../src/engine/create.ts';
+import { creationAppearance } from '../src/engine/appearance.ts';
+import { portraitSrc } from '../src/portraits/portrait.ts';
 import { postTransaction } from '../src/engine/journal.ts';
 import { newWorld } from '../src/engine/world.ts';
 import { acknowledgeEvents, saveSlot, startBrowser, url } from './browserTestSupport.mjs';
@@ -24,7 +26,22 @@ try {
   life.world = newWorld(life.seed, life.year, true);
   postTransaction(life, 'Test savings', 50000, 'other');
   await page.goto(url);
-  await page.getByRole('button', { name: 'New Life' }).waitFor();
+  await click('New Life');
+  await click('Create a Character');
+  const preview = page.getByRole('img', { name: 'Adult portrait preview' });
+  const birth = page.getByRole('img', { name: 'Portrait preview', exact: true });
+  await page.getByLabel('Gender identity').selectOption('man');
+  assert.equal(await preview.getAttribute('src'), portraitSrc(creationAppearance, 24, 'man'));
+  assert.equal(await birth.getAttribute('src'), portraitSrc(creationAppearance, 0, 'man'));
+  const malePreview = await preview.getAttribute('src');
+  await page.getByLabel('Gender identity').selectOption('woman');
+  assert.notEqual(await preview.getAttribute('src'), malePreview);
+  await page.getByLabel('Hairstyle').selectOption('Bob');
+  await page.getByLabel('Eye color').selectOption('Amber');
+  const custom = { ...creationAppearance, hair: 'Bob', eyeColor: 'Amber' };
+  assert.equal(await preview.getAttribute('src'), portraitSrc(custom, 24, 'woman'));
+  assert.equal(await birth.getAttribute('src'), portraitSrc(custom, 0, 'woman'));
+  if (process.env.MORTAL_CAPTURE_STYLE) await preview.screenshot({ path: '.expo/web-qa/avatar-in-game-320.png' });
   await page.evaluate(saveSlot, { id, entry: { id, name: `${character.firstName} ${character.lastName}`,
     city: character.city, age: character.age, year: life.year, completed: false, revision: 0, updatedAt: Date.now(), payload: JSON.stringify(life) } });
   await page.goto(new URL(`#play/${id}/journal`, url).href);
@@ -99,7 +116,7 @@ try {
   if (process.env.MORTAL_CAPTURE_STYLE) await page.screenshot({ path: '.expo/web-qa/personal-style-history-390.png' });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.deepEqual(errors, []);
-  console.log('Personal Care browser passed at 320px and 390px (preview, cancel, ledger, reload, care routine, body art, history).');
+  console.log('Personal Care browser passed at 320px and 390px (gender and age previews, salon, ledger, reload, care routine, body art, history).');
 } finally {
   await browser.close();
 }

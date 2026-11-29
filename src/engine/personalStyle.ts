@@ -297,7 +297,7 @@ export function progressNpcStyle(life: Life, person: Contact, profile: NpcProfil
   if (person.age >= 6 && random.next() < .06 + profile.traits.sociability / 950) {
     const style = random.pick(appearanceOptions.hair.values);
     appearance = { ...appearance, hair: style, outfit: random.integer(0, outfitDefaults.length - 1) };
-    if (person.age >= 17 && npcRandom(life, `facial-hair-preference:${person.id}`).next() < .45) {
+    if (person.gender === 'man' && person.age >= 17 && npcRandom(life, `facial-hair-preference:${person.id}`).next() < .45) {
       appearance.beard = random.pick(facialHairOptions);
     }
     if (profile.savings >= 450 && random.next() < .16) {

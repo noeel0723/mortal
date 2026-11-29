@@ -72,7 +72,7 @@ export function DatingProfileEditor({ life }: { life: Life }) {
   const saved = !!life.social.datingProfile && profileFields.every(({ key }) => profile[key] === current[key]);
   return <>
     <View style={styles.identity}>
-      <Portrait appearance={life.character.appearance} age={life.character.age} label="Your portrait" size={52} />
+      <Portrait appearance={life.character.appearance} age={life.character.age} gender={life.character.gender} label="Your portrait" size={52} />
       <View style={styles.identityText}><Text style={shared.strong}>{name}</Text>
         <Text style={shared.small}>{en.age(life.character.age)} · {occupation} · {life.character.city}</Text></View>
     </View>

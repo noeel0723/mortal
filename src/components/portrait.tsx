@@ -1,19 +1,20 @@
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { appearanceOptions, facialDetails, faceFields, hairFields } from '../engine/appearance';
+import type { Gender } from '../engine/types';
 import type { Appearance } from '../engine/appearance';
 import { portraitSrc } from '../portraits/portrait';
 import { colors, radius, space } from '../theme/tokens';
 import { shared } from './ui';
 
-export function Portrait({ appearance, age, size = 44, label }: {
-  appearance: Appearance; age: number; size?: number; label?: string;
+export function Portrait({ appearance, age, gender, size = 44, label }: {
+  appearance: Appearance; age: number; gender: Gender; size?: number; label?: string;
 }) {
-  return <Image source={{ uri: portraitSrc(appearance, age) }} accessible={!!label} accessibilityLabel={label}
+  return <Image source={{ uri: portraitSrc(appearance, age, gender) }} accessible={!!label} accessibilityLabel={label}
     style={[styles.portrait, { width: size, height: size }]} resizeMode="contain" fadeDuration={0} />;
 }
 
-export function PortraitEditor({ appearance, age, hairOnly, onChange }: {
-  appearance: Appearance; age: number; hairOnly: boolean; onChange: (appearance: Appearance) => void;
+export function PortraitEditor({ appearance, age, gender, hairOnly, onChange }: {
+  appearance: Appearance; age: number; gender: Gender; hairOnly: boolean; onChange: (appearance: Appearance) => void;
 }) {
   const fields = hairOnly ? hairFields : [...hairFields, ...faceFields, 'eyebrows', 'freckles'] as const;
   const options = { ...appearanceOptions, ...facialDetails };
@@ -21,11 +22,11 @@ export function PortraitEditor({ appearance, age, hairOnly, onChange }: {
   return <View style={styles.editor}>
     <View style={styles.previews}>
       <View style={styles.preview}>
-        <Portrait appearance={appearance} age={age} size={112} label="Portrait preview" />
+        <Portrait appearance={appearance} age={age} gender={gender} size={112} label="Portrait preview" />
         {birthPreview && <Text style={shared.small}>At birth</Text>}
       </View>
       {birthPreview && <View style={styles.preview}>
-        <Portrait appearance={appearance} age={24} size={112} label="Adult portrait preview" />
+        <Portrait appearance={appearance} age={24} gender={gender} size={112} label="Adult portrait preview" />
         <Text style={shared.small}>As an adult</Text>
       </View>}
     </View>

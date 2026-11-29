@@ -17,7 +17,7 @@ export default function LocalSocial() {
       {group.rows.map(({ key, label, icon, detail, issue, person, route, action }) => !route && !action && !person ?
         <DataRow key={key ?? label} label={label} value={detail ?? ''} /> :
         <ActionButton key={key ?? label} label={label} icon={icon ?? 'person'} compactDetail detail={issue ?? detail}
-          leading={person && <Portrait appearance={person.appearance} age={person.age} size={42} label={`Portrait of ${person.name}`} />}
+          leading={person && <Portrait appearance={person.appearance} age={person.age} gender={person.gender} size={42} label={`Portrait of ${person.name}`} />}
           disabled={busy || !!issue || (!route && !action)} onPress={() => {
             if (action) void dispatch(action);
             if (route?.page === 'person') router.push({ pathname: '/game/person', params: { id: route.detail, source: 'local-social' } });

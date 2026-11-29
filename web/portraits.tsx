@@ -1,28 +1,29 @@
 import { useState } from 'react';
 import { appearanceChanged, appearanceIssue, appearanceOptions, facialDetails, appearancePreview, canEditFace, faceFields, hairFields } from '../src/engine/appearance';
+import type { Gender } from '../src/engine/types';
 import type { Appearance } from '../src/engine/appearance';
 import type { Life } from '../src/engine/types';
-import { portraitSrc } from '../src/portraits/portrait';
+import { portraitSize, portraitSrc } from '../src/portraits/portrait';
 import { useGame } from './browserStore';
 import { Button } from './ui';
 
-export function Portrait({ appearance, age, label = '', large = false }: {
-  appearance: Appearance; age: number; label?: string; large?: boolean;
+export function Portrait({ appearance, age, gender, label = '', large = false }: {
+  appearance: Appearance; age: number; gender: Gender; label?: string; large?: boolean;
 }) {
-  return <img className={`portrait${large ? ' portrait--large' : ''}`} src={portraitSrc(appearance, age)} alt={label} width="72" height="72" />;
+  return <img className={`portrait${large ? ' portrait--large' : ''}`} src={portraitSrc(appearance, age, gender)} alt={label} width={portraitSize} height={portraitSize} />;
 }
 
-export function PortraitEditor({ appearance, age, hairOnly, onChange }: {
-  appearance: Appearance; age: number; hairOnly: boolean; onChange: (appearance: Appearance) => void;
+export function PortraitEditor({ appearance, age, gender, hairOnly, onChange }: {
+  appearance: Appearance; age: number; gender: Gender; hairOnly: boolean; onChange: (appearance: Appearance) => void;
 }) {
   const fields = hairOnly ? hairFields : [...hairFields, ...faceFields, 'eyebrows', 'freckles'] as const;
   const options = { ...appearanceOptions, ...facialDetails };
   const birthPreview = !hairOnly && age === 0;
   return <div className="portrait-editor">
     <div className="portrait-previews">
-      <figure><Portrait appearance={appearance} age={age} label="Portrait preview" large />
+      <figure><Portrait appearance={appearance} age={age} gender={gender} label="Portrait preview" large />
         {birthPreview && <figcaption>At birth</figcaption>}</figure>
-      {birthPreview && <figure><Portrait appearance={appearance} age={24} label="Adult portrait preview" large /><figcaption>As an adult</figcaption></figure>}
+      {birthPreview && <figure><Portrait appearance={appearance} age={24} gender={gender} label="Adult portrait preview" large /><figcaption>As an adult</figcaption></figure>}
     </div>
     <div className="field-grid">
       {fields.map((key) => {
@@ -49,7 +50,7 @@ export function AppearancePage({ life, back }: { life: Life; back: () => void })
   }
 
   return <div className="appearance-panel">
-    <PortraitEditor appearance={appearancePreview(appearance, draft, age)} age={age} hairOnly={hairOnly} onChange={setDraft} />
+    <PortraitEditor appearance={appearancePreview(appearance, draft, age)} age={age} gender={life.character.gender} hairOnly={hairOnly} onChange={setDraft} />
     {issue && <p className="play-empty">{issue}</p>}
     <Button icon="save" kind="primary" disabled={busy || !!issue || !appearanceChanged(appearance, draft, hairOnly)} onClick={() => void save()}>
       {hairOnly ? 'Save Hairstyle' : 'Save Appearance'}

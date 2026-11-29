@@ -34,7 +34,7 @@ export default function Person() {
     <Heading title="My Profile" subtitle={`${character.firstName} ${character.lastName}`}
       back={() => router.canGoBack() ? router.back() : router.dismissTo('/game')} />
     <View style={{ alignItems: 'center' }}>
-      <Portrait appearance={character.appearance} age={character.age} size={144} label="Your portrait" />
+      <Portrait appearance={character.appearance} age={character.age} gender={character.gender} size={144} label="Your portrait" />
     </View>
     <Section title="About">
       <DataRow label={character.causeOfDeath ? 'Age at death' : 'Age'} value={character.age} />
@@ -70,7 +70,7 @@ export default function Person() {
         back={() => source && router.canGoBack() ? router.back() : router.dismissTo('/game/relationships')} />
       {person ? <>
         <ActionButton icon="person" label={person.name} onPress={() => setProfileId(person.id)}
-          leading={<Portrait appearance={person.appearance} age={person.age} />}
+          leading={<Portrait appearance={person.appearance} age={person.age} gender={person.gender} />}
           detail={person.alive ? `${overview?.summary ?? `Age ${person.age}`} · ${relationshipCondition(life, person)} · ${relationshipSatisfaction(life, person)}%` : 'Deceased'} />
         {(interactions.length > 0 || showGift) && <Section title="Interactions">
           {interactions.map((item) => (
@@ -114,7 +114,7 @@ export default function Person() {
           }} />}
         <DetailModal title="Character Profile" open={profileId === person.id} onDismiss={() => setProfileId(null)}>
           <View style={styles.identity}>
-            <Portrait appearance={person.appearance} age={person.age} size={52} label={`Portrait of ${person.name}`} />
+            <Portrait appearance={person.appearance} age={person.age} gender={person.gender} size={52} label={`Portrait of ${person.name}`} />
             <View style={styles.name}><Text style={shared.strong}>{person.name}</Text><Text style={shared.small}>{contactRole(person, life)}</Text></View>
           </View>
           {contactProfileRows(life, person).map((row) => <DataRow key={row.label} {...row} />)}

@@ -24,7 +24,7 @@ export default function StyleCare() {
   return <Page inGame>
     <Heading title={styleScreens[page]} back={() => router.canGoBack() ? router.back() : router.replace('/game/activities')} />
     {page === 'my-appearance' && <View style={{ alignItems: 'center' }}>
-      <Portrait appearance={life.character.appearance} age={life.character.age} size={132} label="Current portrait" />
+      <Portrait appearance={life.character.appearance} age={life.character.age} gender={life.character.gender} size={132} label="Current portrait" />
     </View>}
     {styleGroups(life, page).map(({ title, rows, values }) => <Section key={title} title={title}>
       {values?.map((value, index) => <DataRow key={`${index}-${value.label}`} {...value} />)}
@@ -36,7 +36,7 @@ export default function StyleCare() {
     {!!selection && !!choice && !!quote && !life.notices.length && !life.pending &&
       <DetailModal title={selection.row.title} open onDismiss={() => { if (!busy) select(undefined); }}>
         {selection.row.visual && <View style={{ alignItems: 'center' }}>
-          <Portrait appearance={stylePreview(life, choice.action)} age={life.character.age} size={120} label="Style preview" />
+          <Portrait appearance={stylePreview(life, choice.action)} age={life.character.age} gender={life.character.gender} size={120} label="Style preview" />
         </View>}
         <Text style={shared.body}>{selection.row.detail}</Text>
         {selection.row.choices.length > 1 && <>

@@ -30,7 +30,7 @@ export function CharacterCard({ life, openProfile }: { life: Life; openProfile: 
   return (
     <View style={styles.card}>
       <Pressable style={styles.profile} accessibilityRole="button" accessibilityLabel={`Open my profile, ${firstName} ${lastName}`} onPress={openProfile}>
-        <Portrait appearance={life.character.appearance} age={age} size={50} />
+        <Portrait appearance={life.character.appearance} age={age} gender={life.character.gender} size={50} />
         <View style={styles.identity}>
           <Text accessibilityRole="header" style={styles.name}>{firstName} {lastName}</Text>
           <Text style={shared.small}>{en.age(age)} · {city}, Veyra</Text>

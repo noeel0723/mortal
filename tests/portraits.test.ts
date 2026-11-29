@@ -7,7 +7,7 @@ import { appearanceOptions, creationAppearance, generateAppearance } from '../sr
 import { createLife } from '../src/engine/create.ts';
 import { currentClass } from '../src/engine/school.ts';
 import { advance } from '../src/engine/simulation.ts';
-import { portraitAge, portraitSrc } from '../src/portraits/portrait.ts';
+import { portraitAge, portraitSize, portraitSrc } from '../src/portraits/portrait.ts';
 import type { Action, Life } from '../src/engine/types.ts';
 
 function act(life: Life, action: Action) {
@@ -65,10 +65,22 @@ test('version 2 saves gain stable portraits and preserve existing contacts, frie
     { ...life, family: life.family.map(oldAppearance), illnesses: [], notices: [], social: undefined, world: undefined, wealth: undefined });
   assert.equal(restored.schoolContacts.find(({ id }) => id === contact.id)?.friend, true);
   assert.ok(restored.schoolContacts.every((person) => genders.includes(person.gender)));
-  const signatures = new Set(restored.schoolContacts.map((person) => portraitSrc(person.appearance, person.age)));
+  const signatures = new Set(restored.schoolContacts.map((person) => portraitSrc(person.appearance, person.age, person.gender)));
   assert.equal(signatures.size, restored.schoolContacts.length);
   const invalid = { ...restored, character: { ...restored.character, appearance: { ...restored.character.appearance, skin: 20 } } };
   assert.throws(() => decodeLife(JSON.stringify(invalid)), /invalid character data/);
+});
+
+test('portrait cache separates gender frames and tinted lenses preserve the selected eyes', () => {
+  const subject = { ...creationAppearance, hair: 'Bald', eyeColor: 'Amber' } as const;
+  const man = portraitSrc(subject, 25, 'man');
+  const woman = portraitSrc(subject, 25, 'woman');
+  const neutral = portraitSrc(subject, 25, 'nonbinary');
+  assert.equal(new Set([man, woman, neutral]).size, 3);
+  assert.equal(portraitSrc(subject, 25, 'man'), man);
+  const suited = { ...subject, hair: 'Bob', wear: { hat: 'lookout-hat', glasses: 'dusk-frames', outfit: 'harbor-suit' } } as const;
+  assert.notEqual(portraitSrc(suited, 25, 'woman'), portraitSrc({ ...suited, eyeColor: 'Blue' }, 25, 'woman'));
+  assert.notEqual(portraitSrc(suited, 25, 'woman'), portraitSrc(suited, 8, 'woman'));
 });
 
 test('the same layered portrait changes across life stages and hair colors stay visible in old age', () => {
@@ -80,8 +92,8 @@ test('the same layered portrait changes across life stages and hair colors stay 
     assert.match(portrait, /^data:image\/png;base64,/);
     const bytes = Buffer.from(portrait.split(',')[1]!, 'base64');
     assert.equal(bytes.subarray(1, 4).toString(), 'PNG');
-    assert.equal(bytes.readUInt32BE(16), 72);
-    assert.equal(bytes.readUInt32BE(20), 72);
+    assert.equal(bytes.readUInt32BE(16), portraitSize);
+    assert.equal(bytes.readUInt32BE(20), portraitSize);
   }
   assert.notEqual(portraitSrc({ ...creationAppearance, hairColor: 'Honey' }, 70), portraits[5]);
   assert.equal(portraitSrc({ ...creationAppearance }, 70), portraits[5]);

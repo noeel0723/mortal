@@ -18,7 +18,7 @@ export function GiftPicker({ life, person, round, busy, onCancel, onGive }: {
 
   return <DetailDialog title="Give a Gift" onDismiss={onCancel} identity={
     <div className="detail-identity gift-identity">
-      <Portrait appearance={person.appearance} age={person.age} label={`Portrait of ${person.name}`} />
+      <Portrait appearance={person.appearance} age={person.age} gender={person.gender} label={`Portrait of ${person.name}`} />
       <div><strong>{person.name}</strong><p>{contactRole(person, life)}</p></div>
     </div>}>
     <div className="gift-picker field-grid">

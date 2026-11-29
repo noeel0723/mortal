@@ -20,7 +20,7 @@ export function GiftPicker({ life, person, round, busy, onCancel, onGive }: {
 
   return <DetailModal title="Give a Gift" open onDismiss={onCancel}>
     <View style={styles.identity}>
-      <Portrait appearance={person.appearance} age={person.age} size={44} label={`Portrait of ${person.name}`} />
+      <Portrait appearance={person.appearance} age={person.age} gender={person.gender} size={44} label={`Portrait of ${person.name}`} />
       <View style={styles.copy}><Text style={shared.strong}>{person.name}</Text><Text style={shared.small}>{contactRole(person, life)}</Text></View>
     </View>
     <Text style={styles.label}>Choose a gift</Text>

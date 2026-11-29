@@ -1,143 +1,142 @@
 import { styleItems } from '../data/personalStyle.ts';
-import type { newHairstyles, StyleItem } from '../data/personalStyle.ts';
 import type { Appearance } from '../engine/appearance.ts';
+import type { PortraitStage, Skin } from './faceArt.ts';
+import { mixColor } from './pixels.ts';
+import { inset, mirror } from './portraitSurface.ts';
+import type { Shades, Surface } from './portraitSurface.ts';
 import type { Point } from './pixels.ts';
 
-type Shape = (points: readonly Point[], color: number) => void;
-type Mark = (x: number, y: number, width: number, height: number, color: number) => void;
-type Shade = readonly [number, number, number];
-type Hair = typeof newHairstyles[number];
-const caps: Record<Hair, readonly Point[]> = {
-  'Buzz Cut': [[19,32],[18,24],[22,17],[30,12],[43,12],[52,17],[55,24],[53,30],[51,24],[46,20],[29,20],[23,24],[22,31]],
-  'Side Part': [[16,42],[16,22],[22,14],[33,7],[45,10],[54,19],[56,35],[51,35],[48,24],[45,18],[38,21],[32,27],[23,30],[20,41]],
-  'Middle Part': [[14,44],[15,23],[22,14],[31,11],[37,13],[43,10],[52,15],[57,25],[58,42],[52,45],[49,29],[45,19],[38,15],[34,17],[31,24],[25,30],[22,44]],
-  'Curly Hair': [[14,43],[13,35],[15,31],[10,27],[13,21],[16,20],[16,14],[22,11],[25,13],[29,7],[35,6],[39,10],[44,8],[49,12],[49,15],[55,13],[59,17],[58,21],[62,25],[59,31],[60,36],[54,43],[50,34],[52,28],[45,25],[39,28],[32,24],[27,28],[21,26],[21,38]],
-  'Wavy Hair': [[14,46],[16,36],[12,28],[15,19],[22,14],[29,13],[34,8],[44,9],[54,15],[58,23],[57,33],[61,41],[56,50],[51,49],[53,39],[49,31],[51,24],[43,18],[35,23],[29,30],[23,32],[25,40],[20,50]],
-  Pompadour: [[16,40],[16,23],[20,16],[21,10],[29,5],[39,4],[49,8],[54,14],[55,27],[53,35],[50,30],[48,21],[41,22],[27,25],[22,31],[20,41]],
-  'Long Layers': [[12,52],[15,46],[14,24],[18,16],[28,10],[43,9],[52,15],[58,25],[56,43],[61,54],[60,63],[53,62],[47,51],[48,33],[45,25],[40,19],[35,24],[29,24],[25,32],[24,50],[19,62],[10,60]],
-  'Braided Hair': [[17,34],[17,23],[22,15],[29,12],[43,11],[51,16],[56,24],[54,35],[50,34],[48,24],[39,19],[28,23],[23,28],[22,36]],
-  Ponytail: [[17,40],[16,25],[19,18],[28,13],[40,11],[49,13],[55,20],[56,32],[53,37],[49,27],[46,21],[39,20],[27,26],[22,35],[21,42]],
-  Bun: [[17,39],[16,24],[22,16],[30,13],[37,11],[47,13],[54,19],[55,29],[53,36],[49,32],[46,24],[39,22],[34,24],[26,27],[22,37]],
-  Bald: [],
-  Shaved: [[21,26],[23,19],[31,14],[42,14],[50,18],[53,24],[48,20],[42,17],[32,17],[26,20]],
+type OutfitId = { [K in keyof typeof styleItems]: typeof styleItems[K]['slot'] extends 'outfit' ? K : never }[keyof typeof styleItems];
+type Cut = 'blazer' | 'crew' | 'knit' | 'coat' | 'zip' | 'wrap';
+type Garment = { color: Shades; cut: Cut };
+const basicOutfits: readonly Garment[] = [
+  { color: [0x1b1823, 0x30303c, 0x575564], cut: 'blazer' },
+  { color: [0x26354c, 0x466888, 0x80abc1], cut: 'zip' },
+  { color: [0x263d39, 0x4a7161, 0xa6bb94], cut: 'knit' },
+  { color: [0x39283e, 0x6d465f, 0xb27f8a], cut: 'coat' },
+  { color: [0x49303e, 0xa66672, 0xd49b91], cut: 'crew' },
+];
+const wardrobeCuts: Record<OutfitId, Cut> = {
+  'canvas-crew': 'crew', 'harbor-suit': 'blazer', 'track-zip': 'zip', 'night-pass': 'coat',
+  'shop-coat': 'coat', 'festival-wrap': 'wrap', 'velvet-collar': 'blazer',
 };
-export const expandedHair = (style: Appearance['hair']) => Object.hasOwn(caps, style);
-export function drawHairBack(hair: Appearance['hair'], head: Shape, main: number, shadow: number) {
-  if (hair === 'Ponytail') head([[48,20],[55,14],[63,15],[69,23],[68,35],[63,50],[65,57],[60,61],[54,56],[56,43],[59,29],[56,24]], main);
-  if (hair === 'Bun') head([[41,15],[41,8],[45,4],[52,3],[58,6],[60,11],[57,17],[51,19]], shadow);
-  if (hair === 'Long Layers') head([[14,24],[27,13],[48,15],[57,24],[58,45],[62,59],[62,67],[50,66],[45,61],[23,64],[13,67],[9,62]], shadow);
+const kind = (app: Appearance): OutfitId | undefined => app.wear?.outfit as OutfitId | undefined;
+
+function garment(app: Appearance, stage: PortraitStage): Garment {
+  const owned = kind(app);
+  const selected: Garment = owned ? { color: styleItems[owned].palette, cut: wardrobeCuts[owned] } : basicOutfits[app.outfit]!;
+  if (stage === 'infant' || stage === 'child' && selected.cut === 'blazer') {
+    return { ...selected, cut: 'crew' };
+  }
+  return selected;
 }
-export function drawExpandedHair(hair: Appearance['hair'], head: Shape, mark: Mark, colors: Shade, outline: number, infant: boolean) {
-  const cap = caps[hair as Hair];
-  if (!cap?.length) return;
-  const [dark, mid, light] = colors;
-  if (infant) {
-    const index = Object.keys(caps).indexOf(hair);
-    const offset = index % 5 - 2;
-    head([[26+offset,18],[34,10+index%4],[42,12],[49+offset,17],[44,22],[36,17],[28+offset,22]], dark);
-    mark(31+offset, 15, 3 + index%4, 1, light);
+
+const garmentOutline: readonly Point[] = [[-1,80],[4,71],[10,66],[16,63],[25,60],[29,55],[43,55],[47,60],
+  [56,63],[62,66],[68,71],[73,80],[73,84],[-1,84]];
+const shirt = 0xf2e5d3;
+const shirtShade = 0xc5b8b7;
+
+export function drawTorso(body: Surface, app: Appearance, stage: PortraitStage) {
+  const { color: [shadow, mid, light], cut } = garment(app, stage);
+  const edge = mixColor(shadow, 0x1d1623, .62);
+  const fold = mixColor(shadow, mid, .52);
+  body.shape(garmentOutline, edge);
+  body.shape(inset(garmentOutline, 36, 68, .972, .96), shadow);
+  for (const flip of [false, true]) {
+    const points = (shape: readonly Point[]) => flip ? mirror(shape) : shape;
+    body.shape(points([[1,81],[6,73],[13,67],[20,64],[28,61],[33,67],[33,83],[5,83]]), mid);
+    body.shape(points([[8,74],[12,68],[17,66],[24,64],[22,67],[17,69],[14,70],[12,75]]), mixColor(mid, light, .33));
+    body.stroke(points([[13,81],[14,74],[16,70],[20,68]]), fold, 1.65);
+    body.stroke(points([[21,83],[22,77],[21,74]]), fold, 1.15);
+  }
+  // The fold on the right shoulder follows the same upper-left light as the face and hair.
+  body.shape([[49,64],[54,65],[60,68],[64,73],[64,76],[60,72],[55,69]], fold);
+  if (cut === 'zip') {
+    body.stroke([[15,67],[24,63],[30,62]], light, 1.25);
+    body.stroke(mirror([[15,67],[24,63],[30,62]]), light, 1.25);
+  }
+  if (cut === 'coat') {
+    body.shape([[17,69],[26,68],[27,73],[23,75],[17,74]], shadow);
+    body.stroke([[17,69],[25,69]], mixColor(mid, light, .48), 1.2);
+    body.mark(20.5, 70, 1.25, 1.1, light);
+  }
+  if (cut === 'knit') {
+    for (const x of [9, 14, 19, 24, 48, 53, 58, 63]) {
+      body.stroke([[x,72],[x+1,78]], fold, .85);
+    }
+  }
+  if (stage === 'infant') {
+    const wrap = mixColor(mid, 0xf3decb, .57);
+    const binding = mixColor(wrap, shadow, .44);
+    body.shape([[8,77],[14,68],[21,64],[29,61],[43,61],[51,64],[59,69],[66,78],[65,85],[12,85]], binding);
+    body.shape([[12,78],[16,70],[23,65],[32,61],[43,62],[53,66],[59,71],[62,79],[62,84],[15,84]], wrap);
+    body.shape([[14,72],[20,67],[24,65],[34,70],[48,76],[57,83],[35,83],[24,79]], mixColor(wrap, shadow, .21));
+    body.stroke([[19,69],[27,69],[34,71],[45,76],[54,82]], binding, 1.1);
+    body.stroke([[46,66],[53,70],[56,73]], mixColor(wrap, 0xf3decb, .62), 1.25);
+  }
+}
+
+export function drawNeck(head: Surface, skin: Skin, stage: PortraitStage) {
+  const turn = stage === 'infant' ? 56 : stage === 'child' ? 58 : 60;
+  const neck: Point[] = [[29,46],[43,46],[43,turn - 3],[45.5,turn],[43,turn+2],[36,turn+4],[29,turn+1],[26,turn],[29,turn-3]];
+  head.shape(neck, skin.edge);
+  head.shape(inset(neck, 36, 50, .89, .92), skin.base);
+  head.shape([[30,48],[42,48],[42,turn-1],[38,turn+.25],[34,turn-1],[30,turn-3]], skin.blush);
+  head.shape([[30,49],[42,49],[42,53],[40,55],[36,57],[33,56],[30,54]], skin.shadow);
+  if (stage !== 'infant') {
+    head.stroke([[32,57],[33,turn]], mixColor(skin.base, skin.light, .65), 1.2);
+    head.stroke([[41,56],[41,turn]], mixColor(skin.blush, skin.shadow, .45), 1.05);
+  }
+}
+
+export function drawCollar(body: Surface, app: Appearance, stage: PortraitStage) {
+  const { color: [shadow, mid, light], cut } = garment(app, stage);
+  const fold = mixColor(shadow, mid, .56);
+  const seam = mixColor(shadow, 0x15101e, .53);
+  if (stage === 'infant') {
+    body.stroke([[28,59],[32,61],[36,62],[40,61],[44,59]], mixColor(mid, 0xf3decb, .44), 1.25);
     return;
   }
-  head(cap, outline);
-  head(cap.map(([x,y]) => [36+(x-36)*.91, 25+(y-25)*.88]), dark);
-  if (hair === 'Shaved' || hair === 'Buzz Cut') {
-    for (const x of [24,28,32,36,40,44,48]) mark(x, x % 8 ? 19 : 17, 1, 2, mid);
+  if (cut === 'blazer') {
+    body.shape([[28,56],[32,60],[36,62],[41,60],[44,56],[45,62],[43,80],[29,80],[26,62]], seam);
+    body.shape([[29,57],[33,60],[36,61],[40,60],[43,57],[44,62],[41,78],[31,78],[28,63]], shirtShade);
+    body.shape([[30,58],[33,61],[36,62],[40,61],[43,58],[43,62],[41,65],[37,63],[33,67],[28,62]], shirt);
+    body.shape([[34,62],[38,62],[40,65],[38,68],[40.5,80],[33,80],[35,68],[33,65]], seam);
+    body.shape([[35,63],[38,63],[38.5,66],[36,67],[33.8,65]], mid);
+    for (const flip of [false, true]) {
+      const points = (shape: readonly Point[]) => flip ? mirror(shape) : shape;
+      body.shape(points([[27,58],[30,66],[29,70],[32,78],[24,73],[24,69],[20,68],[24,61]]), shadow);
+      body.stroke(points([[27,59],[28,63],[29,66],[27.7,69],[31,76]]), mixColor(mid, light, .4), 1.0);
+    }
+    if (kind(app) === 'velvet-collar') body.mark(45.5,68.3,4,1.6, light);
     return;
   }
-  head([[18,24],[24,17],[33,13],[42,12],[35,16],[27,20],[21,26]], mid);
-  head([[24,18],[31,14],[39,13],[34,16],[28,18]], light);
-  mark(47,18,4,2,mid);
-  if (hair === 'Curly Hair' || hair === 'Wavy Hair') for (const [x,y] of [[15,25],[24,16],[40,13],[49,19],[54,29]]) mark(x!,y!,3,2,light);
-  if (hair === 'Braided Hair') {
-    for (const x of [17,48]) {
-      head([[x,29],[x+6,30],[x+7,48],[x+5,62],[x+1,61],[x-1,47]], outline);
-      for (let y=31; y<59; y+=5) {
-        mark(x,y,4,2,mid); mark(x+2,y+2,4,2,dark); mark(x+1,y+1,2,1,light);
-      }
-      mark(x,59,5,2,light);
+  if (cut === 'wrap') {
+    body.shape([[27,57],[37,64],[45,58],[50,62],[42,68],[53,74],[34,82],[28,74],[35,68],[23,62]], shadow);
+    body.stroke([[25,61],[32,65],[41,69],[51,74]], light, 1.55);
+    body.stroke([[47,61],[42,65],[38,66]], light, 1.2);
+    return;
+  }
+  if (cut === 'coat' || cut === 'zip') {
+    body.shape([[28,56],[32,60],[36,62],[40,60],[44,56],[48,61],[43,64],[42,80],[30,80],[30,65],[24,62]], shadow);
+    body.stroke([[26,61],[29,58],[33,61.8],[36,63],[39,61.8],[43,58],[46,61]], mixColor(mid, light, .58), 1.5);
+    if (cut === 'zip') {
+      body.stroke([[36,63],[36,80]], seam, 1.7);
+      body.stroke([[36,65],[36,80]], light, .65);
+      body.mark(35.3,64.5,1.5,2.2,light);
+    } else {
+      body.stroke([[35.5,65],[36,80]], fold, 2.25);
+      body.mark(35.5,68,1.2,1.0,light);
+      body.mark(35.5,72,1.2,1.0,light);
+      body.mark(kind(app) === 'shop-coat' ? 48 : 44,69,4,1.45, light);
     }
+    return;
   }
-}
-export const itemPalette = (id: StyleItem) => styleItems[id].palette;
-
-export function drawOutfit(id: StyleItem, body: Shape) {
-  const [, , trim] = itemPalette(id);
-  switch (id) {
-    case 'canvas-crew': body([[25,56],[36,60],[48,56],[45,62],[36,65],[27,61]],trim); break;
-    case 'harbor-suit': body([[34,59],[39,59],[41,68],[37,73],[34,69],[36,62]],trim); break;
-    case 'track-zip': body([[35,59],[38,59],[38,74],[35,74]],trim); break;
-    case 'night-pass': body([[15,63],[22,61],[27,64],[23,67],[15,67]],trim); break;
-    case 'shop-coat': body([[47,63],[57,64],[57,68],[49,69]],trim); break;
-    case 'festival-wrap': body([[23,57],[46,67],[58,68],[46,73],[18,62]],trim); break;
-    case 'velvet-collar': body([[25,56],[31,60],[35,68],[29,65],[22,60]],trim); body([[48,56],[41,60],[38,69],[45,65]],trim); break;
+  const collar: Point[] = [[27,58],[32,60.5],[36,62],[41,60.5],[45,58],[46,61],[42,64],[36,66],[30,64],[26,61]];
+  body.shape(collar, shadow);
+  body.stroke([[27,60],[31,62.5],[36,64],[41,62.5],[45,60]], mixColor(mid, light, .76), 1.55);
+  if (cut === 'knit') {
+    for (const x of [29, 32, 35, 38, 41]) body.mark(x, 62 + (3 - Math.abs(x-36) * .42), 1, 1.1, shadow);
   }
-}
-
-export function drawFaceStyle(app: Appearance, mark: Mark, head: Shape, hair: Shade, shade: number, adult: boolean) {
-  const beard = app.beard;
-  if (adult && beard && beard !== 'Clean Shaven') {
-    const [dark, mid] = hair;
-    if (beard === 'Light Stubble' || beard === 'Heavy Stubble') {
-      for (const [x,y] of [[25,45],[28,48],[30,50],[33,51],[37,51],[41,50],[45,47],[48,44]]) mark(x!,y!,1,1,beard === 'Light Stubble' ? shade : mid);
-      if (beard === 'Heavy Stubble') for (const x of [27,31,35,39,43,47]) mark(x,47,1,1,mid);
-    }
-    if (beard === 'Mustache') head([[29,45],[34,42],[38,43],[43,42],[46,45],[42,46],[37,44],[32,46]],dark);
-    if (beard === 'Goatee') head([[33,48],[40,47],[42,51],[38,55],[34,54]],dark);
-    if (beard === 'Short Beard' || beard === 'Full Beard') {
-      const edge = beard === 'Full Beard' ? 59 : 55;
-      head([[21,39],[25,44],[28,48],[34,50],[41,49],[46,45],[50,40],[51,45],[47,51],[42,edge-2],[37,edge],[30,edge-3],[25,51]],dark);
-      mark(32,51,6,1,mid);
-    }
-  }
-  if (app.freckles === 'Freckles') for (const [x,y] of [[25,39],[28,40],[30,39],[32,41],[40,41],[43,40],[46,39],[47,41]]) mark(x!,y!,1,1,shade);
-  if (app.makeup) {
-    mark(25,40,4,2,0xc67888); mark(44,40,4,2,0xc67888);
-    mark(26,31,5,1,0xb981ab); mark(43,31,5,1,0xb981ab);
-  }
-}
-
-export function drawStyleAccessories(app: Appearance, head: Shape, mark: Mark) {
-  const { hat, glasses, ear, neck } = app.wear ?? {};
-  if (hat) {
-    const [shade,main,trim] = itemPalette(hat);
-    head(hat === 'rain-crown' ? [[15,23],[17,12],[25,7],[46,7],[55,13],[59,22],[44,25],[25,25]] :
-      [[20,21],[25,11],[32,7],[43,7],[50,12],[54,22]],main);
-    head(hat === 'rain-crown' ? [[25,21],[52,19],[64,24],[59,28],[44,26],[24,26]] :
-      [[12,23],[25,19],[49,19],[64,24],[61,28],[37,26],[16,28]],shade);
-    mark(27,18,20,2,trim);
-  }
-  if (glasses) {
-    const [rim,lens,detail] = itemPalette(glasses);
-    for (const x of [20,39]) {
-      head([[x,31],[x+2,28],[x+13,28],[x+16,31],[x+14,37],[x+4,38],[x,35]],rim);
-      if (glasses === 'dusk-frames') head([[x+2,31],[x+13,30],[x+13,35],[x+4,36]],lens);
-      else {
-        mark(x+2,29,11,1,detail); mark(x+3,37,10,1,lens);
-        mark(x+2,31,1,4,detail); mark(x+13,30,1,6,lens);
-      }
-      mark(x+4,31,5,1,detail);
-    }
-    mark(35,32,5,1,rim);
-  }
-  if (app.tattoo === 'sprig') {
-    mark(32,51,1,5,0x397368); mark(30,51,2,1,0x397368); mark(32,53,3,1,0x397368);
-  } else if (app.tattoo === 'comet') {
-    mark(38,50,3,2,0x4d4c7f); mark(36,52,2,1,0x4d4c7f);
-  } else if (app.tattoo === 'waves') {
-    mark(31,54,3,1,0x345777); mark(34,53,3,1,0x345777); mark(37,54,3,1,0x345777);
-  }
-  if (ear) {
-    const [rim,main,trim] = itemPalette(ear);
-    for (const x of [17,53]) {
-      mark(x,41,3,4,rim); mark(x+1,42,2,ear === 'seed-earclips' ? 3 : 2,main); mark(x+1,41,1,1,trim);
-    }
-  }
-  if (app.piercing === 'stud') { mark(53,40,3,3,0x9ca9c5); mark(54,40,1,1,0xf8fbfe); }
-  if (app.piercing === 'ring') { mark(53,40,1,4,0xc88948); mark(54,43,2,1,0xffd28c); mark(56,41,1,2,0x895947); }
-  if (app.piercing === 'gem') { mark(53,36,3,3,0x2e6c94); mark(54,36,1,1,0xaafff3); }
-  if (neck) {
-    const [shade,main,trim] = itemPalette(neck);
-    head([[28,54],[36,59],[45,54],[43,58],[36,61],[30,58]],shade);
-    mark(35,59,3,3,main); mark(35,59,1,1,trim);
-  }
+  if (kind(app) === 'canvas-crew') body.mark(49,68.5,3,1.2,light);
 }

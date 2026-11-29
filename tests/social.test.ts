@@ -383,7 +383,7 @@ test('Hook Up keeps the match and choice through reload and remains a one-night 
   assert.deepEqual(invited.social.profiles[id]?.preferences, initialNpcProfile(invited, person).preferences);
   const popup = eventPopup(invited);
   assert.equal(popup?.title, 'Hook Up');
-  assert.deepEqual(popup.portrait, { appearance: person.appearance, name: person.name, age: person.age,
+  assert.deepEqual(popup.portrait, { appearance: person.appearance, gender: person.gender, name: person.name, age: person.age,
     role: `Age ${person.age} · ${person.occupation}` });
   assert.equal(popup.match?.looks, npcLooks(invited, person));
   assert.ok(popup.match.looks! >= 0 && popup.match.looks! <= 100);

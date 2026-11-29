@@ -62,7 +62,7 @@ export default function Doctor() {
       const item = medicalMenus[service];
       const portrait = current?.npc ?? (current ? life.character : undefined);
       return <DetailModal open title={item.title} onDismiss={() => { if (!busy) setClinic(undefined); }}>
-        {portrait && <Portrait appearance={portrait.appearance} age={portrait.age} label="Patient portrait" size={52} />}
+        {portrait && <Portrait appearance={portrait.appearance} age={portrait.age} gender={portrait.gender} label="Patient portrait" size={52} />}
         {cases.length > 1 && <Section title="Choose a Medical Case">
           {cases.map((entry) => <ActionButton key={entry.id} label={entry.label} icon="person" selected={entry.id === current?.id}
             disabled={busy} onPress={() => setClinic({ service, caseId: entry.id })} />)}

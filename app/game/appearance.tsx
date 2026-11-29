@@ -23,7 +23,7 @@ function Editor({ life }: { life: Life }) {
 
   return <Page inGame>
     <Heading title="Appearance" back={back} />
-    <PortraitEditor appearance={appearancePreview(appearance, draft, age)} age={age} hairOnly={hairOnly} onChange={setDraft} />
+    <PortraitEditor appearance={appearancePreview(appearance, draft, age)} age={age} gender={life.character.gender} hairOnly={hairOnly} onChange={setDraft} />
     {issue && <Text style={shared.small}>{issue}</Text>}
     <ActionButton icon="save" variant="primary" label={hairOnly ? 'Save Hairstyle' : 'Save Appearance'}
       disabled={busy || !!issue || !appearanceChanged(appearance, draft, hairOnly)} onPress={() => void save()} />
