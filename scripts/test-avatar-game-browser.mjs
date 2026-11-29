@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { decodeLife } from '../src/database/codec.ts';
 import { createLife } from '../src/engine/create.ts';
+import { ensureNpc, makeNpc } from '../src/engine/npcs.ts';
 import { newWorld } from '../src/engine/world.ts';
 import { maleAvatarDefaults } from '../src/portraits/avatarManifest.ts';
 import { saveSlot, startBrowser, url } from './browserTestSupport.mjs';
@@ -17,42 +20,83 @@ try {
   const { character } = life;
   character.age = 19;
   character.gender = 'man';
-  character.appearance = { ...maleAvatarDefaults };
+  character.attributes.health = 95;
+  character.appearance = { ...maleAvatarDefaults, eyes: 'Round', eyeColor: 'Blue', eyebrows: 'Arched',
+    nose: 'Upturned', mouth: 'Smile', beard: 'Light Stubble', freckles: 'Freckles', skin: 4 };
   life.year += character.age;
   life.family.forEach((person) => { person.age += character.age; });
   const father = life.family.find(({ role }) => role === 'Father');
-  father.appearance = { ...maleAvatarDefaults, hair: 'Low Fade', hairColor: 'Honey', eyes: 'Sharp', eyeColor: 'Green', outfit: 1, skin: 3, background: 4 };
+  father.appearance = { ...maleAvatarDefaults, hair: 'Low Fade', hairColor: 'Honey', eyes: 'Soft', eyeColor: 'Green', outfit: 1,
+    skin: 3, background: 4, mouth: 'Full', beard: 'Short Beard', eyebrows: 'Straight', nose: 'Wide' };
   life.world = newWorld(life.seed, life.year, true);
+  const candidate = makeNpc(life, 'npc-avatar-browser-date', 22, 'Acquaintance', 'Robin Vale');
+  candidate.gender = 'man';
+  candidate.appearance = { ...maleAvatarDefaults, hair: 'Curtains', eyes: 'Soft', mouth: 'Small', beard: 'Goatee', freckles: 'Freckles' };
+  life.social.people.push(candidate);
+  ensureNpc(life, candidate);
+  const payload = JSON.stringify(life);
+  decodeLife(payload);
   await page.goto(url);
   await click('New Life');
   await page.evaluate(saveSlot, { id, entry: { id, name: `${character.firstName} ${character.lastName}`,
-    city: character.city, age: character.age, year: life.year, completed: false, revision: 0, updatedAt: Date.now(), payload: JSON.stringify(life) } });
+    city: character.city, age: character.age, year: life.year, completed: false, revision: 0, updatedAt: Date.now(), payload } });
   await page.goto(new URL(`#play/${id}/journal`, url).href);
 
-  async function checkPortrait(portrait, slots = 9) {
+  async function checkPortrait(portrait, slots = 11) {
     await portrait.and(png).waitFor();
     assert.equal(await portrait.locator('[data-avatar-slot]').count(), slots);
     assert.ok(await portrait.locator('[data-avatar-slot]').evaluateAll((layers) =>
       layers.every((image) => image.complete && image.naturalWidth > 0)));
     assert.ok(await portrait.evaluate((node) => node.offsetWidth === node.offsetHeight && node.offsetWidth > 0));
   }
+  async function checkLayer(portrait, slot, directory, name) {
+    const src = await portrait.locator(`[data-avatar-slot="${slot}"]`).getAttribute('src');
+    if (src.startsWith('data:')) {
+      const file = readFileSync(new URL(`../assets/avatars/layers/${directory}/${name}.png`, import.meta.url));
+      assert.equal(src, `data:image/png;base64,${file.toString('base64')}`);
+    } else assert.ok(src.includes(name), src);
+  }
 
   const header = page.getByRole('button', { name: 'Open my profile' }).locator('.portrait');
   await checkPortrait(header);
-  assert.match(await header.locator('[data-avatar-slot="eyes"]').getAttribute('src'), /eyes_male_almond_amber/);
-  assert.equal(await header.locator('[data-avatar-slot="eyes"]').getAttribute('src').then((src) => src.includes('.eye-')), false);
+  assert.match(await header.locator('[data-avatar-slot="eyes"]').getAttribute('src'), /eyes_male_round_amber\.eye-blue/);
+  await checkLayer(header, 'facialHair', 'aligned', 'facial_hair_male_light_stubble');
+  assert.match(await header.locator('[data-avatar-slot="freckles"]').getAttribute('src'), /freckles_male_natural\.skin-4/);
   await click('Open my profile');
   const profile = page.getByRole('img', { name: 'Your portrait', exact: true });
   await checkPortrait(profile);
   assert.equal(await profile.evaluate((node) => node.offsetWidth), 144);
-  if (process.env.MORTAL_CAPTURE_AVATAR) await profile.screenshot({ path: '.expo/web-qa/modular-avatar-game-profile.png' });
+  if (process.env.MORTAL_CAPTURE_AVATAR) await profile.screenshot({ path: '.expo/web-qa/male-face-game-profile.png' });
   await page.goto(new URL(`#play/${id}/relationships`, url).href);
   const relationship = page.getByRole('button', { name: new RegExp(father.name) }).locator('.relationship-avatar .portrait');
-  await checkPortrait(relationship, 8);
+  await checkPortrait(relationship, 9);
   assert.equal(await relationship.evaluate((node) => node.offsetWidth), 44);
   assert.match(await relationship.locator('[data-avatar-slot="frontHair"]').getAttribute('src'), /hair-honey/);
-  assert.match(await relationship.locator('[data-avatar-slot="eyes"]').getAttribute('src'), /sharp_amber\.eye-green/);
+  assert.match(await relationship.locator('[data-avatar-slot="eyes"]').getAttribute('src'), /soft_amber\.eye-green/);
   assert.match(await relationship.locator('[data-avatar-slot="outfit"]').getAttribute('src'), /outfit_male_blue_layers/);
+  await page.goto(new URL(`#play/${id}/dating-profiles`, url).href);
+  const datingPortrait = page.getByRole('button', { name: candidate.name, exact: true }).locator('.portrait');
+  await checkPortrait(datingPortrait, 10);
+  await checkLayer(datingPortrait, 'facialHair', 'aligned', 'facial_hair_male_goatee');
+  await page.goto(new URL(`#play/${id}/plastic-surgery`, url).href);
+  await click('Nose Reshaping');
+  const procedure = page.getByRole('img', { name: 'Requested shape preview' });
+  await page.getByRole('combobox', { name: /^Requested Shape/ }).selectOption('Wide');
+  await checkPortrait(procedure);
+  await checkLayer(procedure, 'nose', 'palettes', 'nose_male_wide.skin-4');
+  await checkLayer(procedure, 'facialHair', 'aligned', 'facial_hair_male_light_stubble');
+  await click('Close Nose Reshaping');
+  await page.goto(new URL(`#play/${id}/activities`, url).href);
+  await click('Barbershop & Salon');
+  await click('Beard Grooming');
+  const beardDialog = page.getByRole('dialog', { name: 'Beard Grooming' });
+  await beardDialog.getByLabel('Selection').selectOption('Full Beard');
+  const salon = beardDialog.getByRole('img', { name: 'Style preview' });
+  await checkPortrait(salon);
+  await checkLayer(salon, 'facialHair', 'aligned', 'facial_hair_male_full_beard');
+  await beardDialog.getByLabel('Selection').selectOption('Clean Shaven');
+  await checkPortrait(salon, 10);
+  await click('Close Beard Grooming');
   await page.goto(new URL(`#play/${id}/journal`, url).href);
   await click('Activities');
   await click('Change Hairstyle');
@@ -73,7 +117,8 @@ try {
   await checkPortrait(header);
   assert.match(await header.locator('[data-avatar-slot="eyebrows"]').getAttribute('src'), /hair-plum/);
   const saved = JSON.parse((await page.evaluate(saveSlot, { id })).payload).character.appearance;
-  assert.deepEqual([saved.hair, saved.hairColor], ['Mullet', 'Plum']);
+  assert.deepEqual([saved.hair, saved.hairColor, saved.eyes, saved.mouth, saved.beard, saved.freckles],
+    ['Mullet', 'Plum', 'Round', 'Smile', 'Light Stubble', 'Freckles']);
 
   if (process.env.MORTAL_TEST_OFFLINE) {
     await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration())?.active));
@@ -83,7 +128,7 @@ try {
     await page.reload();
     await checkPortrait(header);
     await page.goto(new URL(`#play/${id}/relationships`, url).href);
-    await checkPortrait(relationship, 8);
+    await checkPortrait(relationship, 9);
     await page.context().setOffline(false);
   }
 
@@ -93,7 +138,7 @@ try {
     const broken = failed ? await failed.newPage() : page;
     broken.setDefaultTimeout(15000);
     let aborted = 0;
-    await broken.route(/hair_male_mullet_back\.hair-plum/, (route) => {
+    await broken.route(/eyes_male_round_amber\.eye-blue/, (route) => {
       if (route.request().resourceType() !== 'image') return route.continue();
       aborted++;
       return route.abort();
@@ -111,7 +156,7 @@ try {
     await failed?.close();
   }
   assert.deepEqual(errors, []);
-  console.log(`Game avatar passed in the header, 144px My Profile, 44px relationship portraits, hairstyle preview, save/reload, and whole-portrait fallback on image failure.${process.env.MORTAL_TEST_OFFLINE ? ' Production offline reload passed.' : ''}`);
+  console.log(`Game avatar passed in the header, My Profile, Relationships, Dating Profiles, salon and cosmetic preview, save/reload, and whole-portrait fallback on image failure.${process.env.MORTAL_TEST_OFFLINE ? ' Production offline reload passed.' : ''}`);
 } finally {
   await browser.close();
 }

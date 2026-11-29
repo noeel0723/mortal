@@ -3,7 +3,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { avatarManifest } from '../src/portraits/avatarManifest.ts';
 import { avatarHairRamps, avatarIrisRamps, avatarSkinMidtones, avatarVariantFile } from '../src/portraits/avatarPalettes.ts';
 import { malePackFrames } from '../src/portraits/malePackFrames.ts';
+import { maleFacialFrames } from '../src/portraits/maleFacialFrames.ts';
 import { encodeRgba, readRgba } from './lib/avatar-png.mjs';
+import { maleSourceIris } from './lib/male-eye-layout.mjs';
 
 const root = new URL('../assets/avatars/', import.meta.url);
 const check = process.argv.includes('--check');
@@ -41,7 +43,17 @@ function sharpIris(x, y, r, g, b) {
     !(r >= 248 && g >= 216); // Keep the supplied catchlights and the dark pupil.
 }
 
-const irisMasks = { 'male-almond-amber-eyes': almondIris, 'male-sharp-amber-eyes': sharpIris };
+function preparedEyeMask(shape) {
+  const [left, top] = maleFacialFrames[`eyes_male_${shape}_amber`];
+  return (x, y, r, g, b) => maleSourceIris(shape, left + x, top + y, r, g, b);
+}
+
+const irisMasks = {
+  'male-almond-amber-eyes': almondIris,
+  'male-sharp-amber-eyes': sharpIris,
+  eyes_male_round_amber: preparedEyeMask('round'),
+  eyes_male_soft_amber: preparedEyeMask('soft'),
+};
 
 function recolor(id, width, source, palette, variant) {
   const pixels = new Uint8Array(source);
@@ -63,7 +75,8 @@ function recolor(id, width, source, palette, variant) {
     if (ramp) {
       pixels.set(ramp[Math.round(brightness)], index);
     } else {
-      const weight = .24 + .76 * clamp((brightness - 17) / 155, 1);
+      // Scale the freckle pigment with the underlying skin even for dark dots.
+      const weight = id === 'freckles_male_natural' ? .88 : .24 + .76 * clamp((brightness - 17) / 155, 1);
       for (let channel = 0; channel < 3; channel++) {
         pixels[index + channel] = Math.round(clamp(source[index + channel] * (1 + (ratios[channel] - 1) * weight)));
       }

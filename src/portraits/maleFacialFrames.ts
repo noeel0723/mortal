@@ -1,0 +1,20 @@
+// Regenerate with node scripts/align-male-facial-features.mjs. Values are x, y, width, height.
+export const maleFacialFrames = {
+  eyes_male_round_amber: [417, 578, 431, 94],
+  eyes_male_soft_amber: [422, 581, 420, 82],
+  eyebrows_male_arched: [431, 539, 390, 43],
+  eyebrows_male_straight: [433, 544, 387, 33],
+  nose_male_straight: [614, 689, 24, 48],
+  nose_male_wide: [598, 713, 56, 32],
+  nose_male_upturned: [606, 718, 40, 24],
+  mouth_male_smile: [561, 776, 130, 34],
+  mouth_male_full: [556, 772, 140, 42],
+  mouth_male_small: [584, 783, 86, 21],
+  facial_hair_male_light_stubble: [446, 706, 360, 180],
+  facial_hair_male_heavy_stubble: [426, 638, 400, 256],
+  facial_hair_male_mustache: [546, 741, 160, 32],
+  facial_hair_male_goatee: [550, 743, 152, 160],
+  facial_hair_male_short_beard: [420, 634, 412, 275],
+  facial_hair_male_full_beard: [419, 628, 414, 327],
+  freckles_male_natural: [400, 654, 453, 102],
+} as const;

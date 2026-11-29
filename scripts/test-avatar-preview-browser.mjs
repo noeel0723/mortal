@@ -164,6 +164,47 @@ try {
   assert.equal(await artboard.locator('[data-avatar-slot="frontHair"], [data-avatar-slot="backHair"]').count(), 0);
   await page.getByLabel('Eyewear', { exact: true }).selectOption('Prescription Frames');
   await page.getByText('No PNG mapping for glasses: Prescription Frames.').waitFor();
+  await page.getByLabel('Eyewear', { exact: true }).selectOption('None');
+  await hairstyle.selectOption('Side Part');
+  const facialControls = [
+    ['Eye shape', ['Almond', 'Round', 'Sharp', 'Soft']],
+    ['Eyebrows', ['Classic', 'Straight', 'Arched']],
+    ['Nose', ['Button', 'Straight', 'Wide', 'Upturned']],
+    ['Mouth', ['Natural', 'Smile', 'Full', 'Small']],
+    ['Facial hair', ['Clean Shaven', 'Light Stubble', 'Heavy Stubble', 'Mustache', 'Goatee', 'Short Beard', 'Full Beard']],
+    ['Freckles', ['None', 'Freckles']],
+  ];
+  for (const [label, choices] of facialControls) {
+    const control = page.getByLabel(label, { exact: true });
+    assert.deepEqual(await control.locator('option').allTextContents(), choices);
+    for (const choice of choices) {
+      await control.selectOption(choice);
+      assert.match(await page.getByTestId('avatar-support').textContent(), /Fully supported/);
+    }
+  }
+  await page.getByLabel('Eye shape').selectOption('Round');
+  await page.getByLabel('Mouth', { exact: true }).selectOption('Full');
+  await page.getByLabel('Hair color').selectOption('Chestnut');
+  for (const [slot, file] of [
+    ['eyes', 'eyes_male_round_amber.eye-green'], ['eyebrows', 'eyebrows_male_arched.hair-chestnut'],
+    ['nose', 'nose_male_upturned.skin-5'], ['mouth', 'mouth_male_full.skin-5'],
+    ['freckles', 'freckles_male_natural.skin-5'], ['facialHair', 'facial_hair_male_full_beard.hair-chestnut'],
+  ]) {
+    const layer = artboard.locator(`[data-avatar-slot="${slot}"]`);
+    assert.ok((await layer.getAttribute('src')).includes(file));
+    await layer.evaluate((img) => img.decode());
+    for (const size of [144, 44, 36]) await page.getByTestId(`composition-${size}`)
+      .locator(`[data-avatar-slot="${slot}"]`).evaluate((img) => img.decode());
+  }
+  await page.getByRole('checkbox', { name: '1:1 pixels' }).check();
+  assert.deepEqual(await artboard.evaluate((node) => [node.clientWidth, node.clientHeight]), [1254, 1254]);
+  await page.getByRole('checkbox', { name: '1:1 pixels' }).uncheck();
+  if (process.env.MORTAL_CAPTURE_AVATAR) await page.locator('.size-examples').screenshot({ path: '.expo/web-qa/male-face-complete-sizes.png' });
+  await page.getByLabel('Facial hair', { exact: true }).selectOption('Clean Shaven');
+  await page.getByLabel('Freckles', { exact: true }).selectOption('None');
+  assert.equal(await artboard.locator('[data-avatar-slot="facialHair"], [data-avatar-slot="freckles"]').count(), 0);
+  assert.equal(await page.getByLabel('Eye shape').inputValue(), 'Round');
+  assert.equal(await page.getByLabel('Mouth', { exact: true }).inputValue(), 'Full');
   await page.getByLabel('Template').selectOption('adult-female');
   await page.getByLabel('Preset').selectOption('modular');
   assert.equal(await hairstyle.locator('optgroup[label$="PNG options"]').count(), 0);
@@ -173,7 +214,7 @@ try {
   await page.setViewportSize({ width: 320, height: 640 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth));
   assert.deepEqual(errors, []);
-  console.log('Avatar workbench passed for all nine hairstyles plus Bald, both adult templates, Sharp Eyes, Blue Layers, palettes, and 144px/44px/36px portraits.');
+  console.log('Avatar workbench passed for both templates, all male hair and facial options, independent palette controls, 1254px, 144px, 44px and 36px.');
 } finally {
   await browser.close();
 }

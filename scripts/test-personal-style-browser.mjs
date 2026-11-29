@@ -33,6 +33,16 @@ try {
   await page.getByLabel('Gender identity').selectOption('man');
   await preview.and(page.locator('[data-avatar-renderer="png"]')).waitFor();
   assert.equal(await birth.getAttribute('src'), portraitSrc(creationAppearance, 0, 'man'));
+  for (const [label, selection] of [['Eye shape', 'Round'], ['Mouth', 'Full'], ['Eyebrows', 'Arched'], ['Freckles', 'Freckles']]) {
+    await page.getByLabel(label).selectOption(selection);
+  }
+  await preview.and(page.locator('[data-avatar-renderer="png"]')).waitFor();
+  assert.match(await preview.locator('[data-avatar-slot="eyes"]').getAttribute('src'), /eyes_male_round_amber\.eye-blue/);
+  assert.match(await preview.locator('[data-avatar-slot="mouth"]').getAttribute('src'), /mouth_male_full\.skin-1/);
+  assert.match(await preview.locator('[data-avatar-slot="freckles"]').getAttribute('src'), /freckles_male_natural\.skin-1/);
+  for (const [label, selection] of [['Eye shape', 'Almond'], ['Mouth', 'Natural'], ['Eyebrows', 'Classic'], ['Freckles', 'None']]) {
+    await page.getByLabel(label).selectOption(selection);
+  }
   await page.getByLabel('Gender identity').selectOption('woman');
   assert.equal(await preview.getAttribute('src'), portraitSrc(creationAppearance, 24, 'woman'));
   await page.getByLabel('Hairstyle').selectOption('Bob');

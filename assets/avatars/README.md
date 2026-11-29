@@ -27,7 +27,7 @@ Map existing Appearance IDs to assets in the template’s `catalog`. See [COVERA
 
 For colorable slots, record the palette family, the Appearance value that matches the source colors, and the variants. Hair, brows, and future facial hair use the shared hair ramps. Heads, noses, and mouths use the matching skin-tone transform. Add an iris mask for each eye artwork that marks the iris pigment in crop-local coordinates and protects the pupils, catchlights, sclera, and eyelids. When adding artwork with multiple materials, isolate the recolorable pixels before using the shared generators. Backgrounds use the same six colors as procedural portraits. A swatch never changes the frame, alpha, or any layer outside its palette family.
 
-1. Run `node scripts/align-male-avatar-face.mjs` and `node scripts/align-male-avatar-bust.mjs` to regenerate the approved male derivatives when needed. Run `node scripts/align-male-avatar-pack.mjs` for the hairstyle pack, Sharp Eyes, and Blue Layers. The pack script writes the cropped frames used by the manifest.
+1. Run `node scripts/align-male-avatar-face.mjs` and `node scripts/align-male-avatar-bust.mjs` to regenerate the approved male derivatives when needed. Run `node scripts/align-male-avatar-pack.mjs` for the hairstyle pack, Sharp Eyes, and Blue Layers. Run `node scripts/align-male-facial-features.mjs` for the additional facial features, using the approved face and pack derivatives already in the checkout. The pack and facial-feature scripts write their cropped frames for the manifest.
 2. Run `npm run avatars:palettes` to generate palette PNGs and `npm run avatars:palettes -- --check` to verify pixels and reproducibility.
 3. Run `npm run avatars:coverage` to refresh the catalog report.
 4. With Vite running, run `npm run test:web:avatar-preview` and `npm run test:web:avatar-game`.
@@ -94,3 +94,33 @@ Coordinates refer to the full source and destination canvas. Source bounds use a
 Sharp Eyes shifts the left eye by (+17, −60) and the right eye by (−5, −62) to place the pupils at the existing adult male anchors. Its iris mask uses separate bounds for each eye and preserves dark pupils, eyelids, sclera, and bright catchlights. Blue Layers is outfit `1`. It uses 96.1% horizontal scaling about source x=627, aligned to x=626, and keeps its original vertical position. The collar pass covers x=416–836 through y=1101. Both clothing passes share the same crop to keep the seam aligned at small sizes.
 
 The male catalog has nine hairstyles with artwork plus Bald. Copper for the new hairstyles and Amber for Sharp Eyes use the supplied source colors in the aligned derivatives. The remaining five colors are generated for each layer. Mullet reuses one hair color across both passes. Curtains and Middle Part retain separate IDs. The modular workbench groups hairstyles by the selected template's compatible PNG art. The female template currently has only the existing bare head preview. Other templates and ages use procedural portraits, with new IDs resolved through existing procedural styles.
+
+## Adult male facial features
+
+The 17 additional sources are 1254 × 1254, non-interlaced 8-bit RGBA with no declared DPI. The facial hair and noses use solid pixel blocks with binary alpha. The stubble includes distinct 6 px dots and the denser facial hair uses an approximately 8 px pixel step. The eyes, brows, mouth and freckles have soft alpha and contain occasional detached matte flecks. Round and Soft source filenames use a single `.png` extension. Facial hair sources retain the `facial_hair_male_` prefix under `layers/facial-hair/`.
+
+Source bounds below use alpha ≥ 128 on the full canvas. Scales are X × Y. The preparation copies original RGBA values with nearest-neighbor sampling, removes alpha-1 matte and isolated weak specks, and preserves the small intentional freckle and stubble marks. The manifest gets the cropped output frames from `src/portraits/maleFacialFrames.ts`.
+
+| Feature | Visible source bounds | Source → target attachment | Scale |
+| --- | --- | --- | --- |
+| Round eyes | (405,622)–(848,729) | (513,674) → (526,618), (741,674) → (737,618) | X 1, Y .74 above the pupil and .94 below |
+| Soft eyes | (408,641)–(845,717) | (511,676) → (526,618), (743,676) → (737,618) | 1 × 1 |
+| Arched brows | (423,625)–(830,662) | (505,644) → (516,560), (749,644) → (736,560) | 1 × 1 |
+| Straight brows | (426,635)–(827,663) | (507,649) → (516,560), (747,649) → (736,560) | 1 × 1 |
+| Straight nose | (614,702)–(637,757) | (626,750) → (626,730) | 1 × .85 |
+| Wide nose | (598,714)–(653,745) | (626,731) → (626,730) | 1 × 1 |
+| Upturned nose | (606,718)–(645,741) | (626,730) → (626,730) | 1 × 1 |
+| Smile | (564,942)–(687,973) | (626,958) → (626,793) | 1 × .88 |
+| Full mouth | (538,797)–(713,856) | (626,827) → (626,793) | .77 × .69 |
+| Small mouth | (587,781)–(666,795) | (626,788) → (626,793) | 1 × 1 |
+| Light Stubble | (446,709)–(805,888) | (626,899) → (626,896) | 1 × 1 |
+| Heavy Stubble | (422,631)–(829,894) | (626,899) → (626,898) | .98 × .97 |
+| Mustache | (546,745)–(705,776) | (626,793) → (626,789) | 1 × 1 |
+| Goatee | (546,745)–(705,904) | (626,899) → (626,897) | .95 × 1 |
+| Short Beard | (418,617)–(833,912) | (626,899) → (626,896) | .99 × .93 |
+| Full Beard | (402,601)–(849,960) | (626,899) → (626,899) | .96 × .91 |
+| Freckles | (381,664)–(875,792) | (627,700) → (626,681) | .91 × .70 |
+
+Round has a separate upper fit to leave clearance beneath Classic, Straight, and Arched eyebrows. Round and Soft each use a row-by-row iris contour in `scripts/lib/male-eye-layout.mjs`. Pigment matching keeps the original dark pupils, white reflections, sclera, and outlines. Amber uses the prepared source pixels. The palette generator makes the other five colors without changing alpha.
+
+The beard crops keep facial hair clear of the upper outer cheeks and preserve exposed eye, nose, and lip pixels for every supported shape. Full Beard keeps the lower silhouette past the chin. All other beards and freckles follow the opaque base-head contour. Eyebrows and facial hair follow the hair palette. Noses and mouths follow the base skin family. Freckle pigment scales with that skin family while retaining its original alpha. Clean Shaven and Freckles None leave their slots empty. All choices use the existing Appearance IDs and the same resolver for previews, gameplay and saves.

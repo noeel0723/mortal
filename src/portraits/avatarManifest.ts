@@ -1,6 +1,7 @@
 import type { Appearance } from '../engine/appearance.ts';
 import type { AvatarPaletteAsset, AvatarPaletteFamily } from './avatarPalettes.ts';
 import { malePackFrames } from './malePackFrames.ts';
+import { maleFacialFrames } from './maleFacialFrames.ts';
 
 export type AvatarPoint = readonly [x: number, y: number];
 export type AvatarSize = readonly [width: number, height: number];
@@ -75,7 +76,7 @@ export type AvatarComponent = keyof typeof avatarComponentSlots;
 export type AvatarCatalog = Partial<Record<AvatarComponent, Readonly<Record<string, AvatarSelection>>>>;
 
 export const avatarLayerPaletteFamilies: Partial<Record<AvatarSlot, AvatarPaletteFamily>> = {
-  head: 'skin', nose: 'skin', mouth: 'skin',
+  head: 'skin', nose: 'skin', mouth: 'skin', freckles: 'skin',
   frontHair: 'hair', backHair: 'hair', eyebrows: 'hair', facialHair: 'hair',
   eyes: 'eye',
 };
@@ -108,9 +109,11 @@ const maleHairstyles = {
   Mullet: { frontHair: 'hair_male_mullet_front', backHair: 'hair_male_mullet_back' },
 } as const satisfies Partial<Record<Appearance['hair'], { frontHair: keyof typeof malePackFrames; backHair?: keyof typeof malePackFrames }>>;
 
-function preparedMaleLayer(id: keyof typeof malePackFrames, label: string, slot: AvatarSlot, anchor: AvatarAnchor,
+const preparedMaleFrames = { ...malePackFrames, ...maleFacialFrames };
+
+function preparedMaleLayer(id: keyof typeof preparedMaleFrames, label: string, slot: AvatarSlot, anchor: AvatarAnchor,
   sourceFile: string, palette?: AvatarPaletteAsset): AvatarLayerAsset {
-  const [x, y, width, height] = malePackFrames[id];
+  const [x, y, width, height] = preparedMaleFrames[id];
   const [anchorX, anchorY] = maleAnchors[anchor];
   return {
     label, file: `layers/aligned/${id}.png`, sourceFile, size: [width, height],
@@ -122,6 +125,37 @@ const maleHairPack = Object.fromEntries(Object.entries(maleHairstyles).flatMap((
   (Object.entries(group) as ['frontHair' | 'backHair', keyof typeof malePackFrames][]).map(([slot, id]) =>
     [id, preparedMaleLayer(id, slot === 'backHair' ? `${label} rear hair` : label, slot, 'crown', `layers/hair/${id}.png`, hairPalette)])));
 const blueLayersSource = 'layers/outfits/outfit_male_blue_layers.png';
+
+function preparedMaleFacialGroup(slot: AvatarSlot, anchor: AvatarAnchor, palette: AvatarPaletteAsset, folder: string,
+  artwork: Record<string, keyof typeof maleFacialFrames>) {
+  const entries = Object.entries(artwork);
+  return {
+    layers: Object.fromEntries(entries.map(([label, id]) =>
+      [id, preparedMaleLayer(id, label, slot, id === 'facial_hair_male_mustache' ? 'mouth' : anchor, `layers/${folder}/${id}.png`, palette)])),
+    choices: Object.fromEntries(entries.map(([label, id]) => [label, { [slot]: id }])),
+  };
+}
+
+const eyes = preparedMaleFacialGroup('eyes', 'leftEye', eyePalette, 'eyes', {
+  Round: 'eyes_male_round_amber', Soft: 'eyes_male_soft_amber',
+});
+const brows = preparedMaleFacialGroup('eyebrows', 'leftBrow', hairPalette, 'eyebrows', {
+  Arched: 'eyebrows_male_arched', Straight: 'eyebrows_male_straight',
+});
+const noses = preparedMaleFacialGroup('nose', 'nose', skinPalette, 'noses', {
+  Straight: 'nose_male_straight', Wide: 'nose_male_wide', Upturned: 'nose_male_upturned',
+});
+const mouths = preparedMaleFacialGroup('mouth', 'mouth', skinPalette, 'mouths', {
+  Smile: 'mouth_male_smile', Full: 'mouth_male_full', Small: 'mouth_male_small',
+});
+const beard = preparedMaleFacialGroup('facialHair', 'chin', hairPalette, 'facial-hair', {
+  'Light Stubble': 'facial_hair_male_light_stubble', 'Heavy Stubble': 'facial_hair_male_heavy_stubble',
+  Mustache: 'facial_hair_male_mustache', Goatee: 'facial_hair_male_goatee',
+  'Short Beard': 'facial_hair_male_short_beard', 'Full Beard': 'facial_hair_male_full_beard',
+});
+const freckles = preparedMaleFacialGroup('freckles', 'bridge', skinPalette, 'freckles', {
+  Freckles: 'freckles_male_natural',
+});
 
 export const completeMaleFace = {
   eyebrows: 'male-classic-eyebrows',
@@ -167,6 +201,7 @@ export const avatarManifest: AvatarManifest = {
   },
   layers: {
     ...maleHairPack,
+    ...eyes.layers, ...brows.layers, ...noses.layers, ...mouths.layers, ...beard.layers, ...freckles.layers,
     'male-sharp-amber-eyes': preparedMaleLayer('eyes_male_sharp_amber', 'Sharp amber', 'eyes', 'leftEye',
       'layers/eyes/eyes_male_sharp_amber.png', eyePalette),
     'male-blue-layers': preparedMaleLayer('outfit_male_blue_layers', 'Blue Layers', 'outfit', 'neck', blueLayersSource),
@@ -228,10 +263,12 @@ export const avatarManifest: AvatarManifest = {
         Bald: {},
         ...maleHairstyles,
       },
-      eyes: { Almond: { eyes: completeMaleFace.eyes }, Sharp: { eyes: 'male-sharp-amber-eyes' } },
-      eyebrows: { Classic: { eyebrows: completeMaleFace.eyebrows } },
-      nose: { Button: { nose: completeMaleFace.nose } },
-      mouth: { Natural: { mouth: completeMaleFace.mouth } },
+      eyes: { Almond: { eyes: completeMaleFace.eyes }, Sharp: { eyes: 'male-sharp-amber-eyes' }, ...eyes.choices },
+      eyebrows: { Classic: { eyebrows: completeMaleFace.eyebrows }, ...brows.choices },
+      nose: { Button: { nose: completeMaleFace.nose }, ...noses.choices },
+      mouth: { Natural: { mouth: completeMaleFace.mouth }, ...mouths.choices },
+      beard: beard.choices,
+      freckles: freckles.choices,
       outfit: {
         0: { outfit: completeMaleAvatar.outfit, collar: completeMaleAvatar.collar },
         1: { outfit: 'male-blue-layers', collar: 'male-blue-collar' },
