@@ -18,12 +18,14 @@ try {
   assert.ok(await checkImage(head, 1254, 1254));
   assert.ok(await checkImage(reference, 1254, 1254));
   assert.match(await head.getAttribute('src'), /male_adult_base\.png/);
-  assert.equal(await page.getByLabel('Preset').inputValue(), 'male-face');
+  assert.equal(await page.getByLabel('Preset').inputValue(), 'male-avatar');
   assert.deepEqual(await artboard.locator('img').evaluateAll((images) => images.map((image) => image.dataset.avatarSlot)),
-    ['head', 'eyebrows', 'eyes', 'nose', 'mouth']);
+    ['backHair', 'outfit', 'head', 'collar', 'eyebrows', 'eyes', 'nose', 'mouth', 'frontHair']);
   for (const [slot, dimensions, label] of [
     ['eyebrows', [375, 35], 'Eyebrows'], ['eyes', [426, 95], 'Eyes'],
     ['nose', [42, 29], 'Nose'], ['mouth', [106, 23], 'Mouth'],
+    ['backHair', [763, 720], 'Back hair'], ['frontHair', [760, 623], 'Front hair'],
+    ['outfit', [894, 339], 'Outfit'], ['collar', [894, 339], 'Front collar'],
   ]) {
     const layer = artboard.locator(`img[data-avatar-slot="${slot}"]`);
     assert.ok(await checkImage(layer, ...dimensions));
@@ -31,8 +33,8 @@ try {
     const toggle = page.getByRole('checkbox', { name: new RegExp(`^${label}\\b`) });
     await toggle.uncheck();
     assert.equal(await layer.count(), 0);
-    assert.equal(await artboard.locator('img').count(), 4);
-    assert.equal(await page.getByTestId('composition-44').locator('img').count(), 4);
+    assert.equal(await artboard.locator('img').count(), 8);
+    assert.equal(await page.getByTestId('composition-44').locator('img').count(), 8);
     await toggle.check();
     assert.equal(await layer.count(), 1);
   }
@@ -40,7 +42,7 @@ try {
     const sample = page.getByTestId(`composition-${size}`);
     assert.equal(await sample.evaluate((element) => element.clientWidth), size);
     assert.equal(await sample.evaluate((element) => element.clientHeight), size);
-    assert.equal(await sample.locator('img').count(), 5);
+    assert.equal(await sample.locator('img').count(), 9);
     assert.ok(await checkImage(sample.locator('img[data-avatar-slot="eyes"]'), 426, 95));
   }
   const leftGuide = page.getByRole('checkbox', { name: 'Show Left eye center', exact: true });
@@ -58,18 +60,20 @@ try {
   assert.equal(await head.count(), 0);
   await page.getByRole('checkbox', { name: 'Base head' }).check();
   await page.getByRole('checkbox', { name: '1:1 pixels' }).check();
-  assert.equal(await artboard.evaluate((element) => element.clientWidth), 1254);
+  assert.deepEqual(await artboard.evaluate((element) => [element.clientWidth, element.clientHeight]), [1254, 1254]);
   await page.getByRole('checkbox', { name: '1:1 pixels' }).uncheck();
   if (process.env.MORTAL_CAPTURE_AVATAR) {
-    await page.screenshot({ path: '.expo/web-qa/male-face-layer-preview.png', fullPage: true });
+    await page.screenshot({ path: '.expo/web-qa/male-avatar-complete-guides.png', fullPage: true });
     await page.getByRole('checkbox', { name: 'Show anchors' }).uncheck();
-    await page.screenshot({ path: '.expo/web-qa/male-face-comparison.png', fullPage: true });
-    await page.locator('.size-examples').screenshot({ path: '.expo/web-qa/male-face-portrait-sizes.png' });
+    await page.screenshot({ path: '.expo/web-qa/male-avatar-complete-preview.png', fullPage: true });
+    await page.locator('.size-examples').screenshot({ path: '.expo/web-qa/male-avatar-complete-sizes.png' });
   }
   await page.getByLabel('Preset').selectOption('base');
   assert.equal(await artboard.locator('img').count(), 1);
   await page.getByLabel('Preset').selectOption('male-face');
   assert.equal(await artboard.locator('img').count(), 5);
+  await page.getByLabel('Preset').selectOption('male-avatar');
+  assert.equal(await artboard.locator('img').count(), 9);
 
   await page.getByLabel('Template').selectOption('adult-female');
   assert.ok(await checkImage(head, 1254, 1254));
@@ -87,7 +91,7 @@ try {
   await page.setViewportSize({ width: 320, height: 640 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth));
   assert.deepEqual(errors, []);
-  console.log('Avatar workbench passed for the male face preset, both templates, layer and guide toggles, 1:1 display, and 144px/44px/36px portraits.');
+  console.log('Avatar workbench passed for the male avatar and face presets, both templates, layer and guide toggles, 1:1 display, and 144px/44px/36px portraits.');
 } finally {
   await browser.close();
 }

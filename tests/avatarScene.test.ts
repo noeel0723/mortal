@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { creationAppearance } from '../src/engine/appearance.ts';
 import type { AvatarManifest, AvatarSelection, AvatarSlot } from '../src/portraits/avatarManifest.ts';
-import { anchorLabels, avatarManifest, completeMaleFace } from '../src/portraits/avatarManifest.ts';
+import { anchorLabels, avatarManifest, completeMaleAvatar, completeMaleFace } from '../src/portraits/avatarManifest.ts';
 import { avatarFramePercent, composeAvatar, playableAvatar } from '../src/portraits/avatarScene.ts';
 
 const diskSource = (file: string) => existsSync(new URL(`../assets/avatars/${file}`, import.meta.url)) ? file : undefined;
@@ -60,6 +60,50 @@ test('the complete male face registers the four derivatives without enabling a g
   const unavailable = composeAvatar('adult-female', completeMaleFace, diskSource);
   assert.equal(unavailable.layers.length, 1);
   assert.equal(unavailable.issues.length, 4);
+});
+
+test('the complete male avatar supplies both hair passes and one suit with a separate collar', () => {
+  const scene = composeAvatar('adult-male', completeMaleAvatar, diskSource);
+  assert.deepEqual(scene.issues, []);
+  assert.deepEqual(scene.layers.map(({ slot }) => slot), [
+    'backHair', 'outfit', 'head', 'collar', 'eyebrows', 'eyes', 'nose', 'mouth', 'frontHair',
+  ]);
+  const face = composeAvatar('adult-male', completeMaleFace, diskSource);
+  assert.deepEqual(scene.layers.filter(({ id }) => face.layers.some((layer) => layer.id === id)), face.layers);
+  const frames = {
+    backHair: [249, 104, 763, 720], frontHair: [246, 103, 760, 623],
+    outfit: [173, 915, 894, 339], collar: [173, 915, 894, 339],
+  };
+  for (const [slot, expected] of Object.entries(frames)) {
+    const layer = scene.layers.find((candidate) => candidate.slot === slot)!;
+    const { frame } = layer;
+    assert.deepEqual([frame.x, frame.y, frame.width, frame.height], expected);
+    const asset = avatarManifest.layers[layer.id]!;
+    const original = readFileSync(new URL(`../assets/avatars/${asset.sourceFile}`, import.meta.url));
+    const derivative = readFileSync(new URL(`../assets/avatars/${asset.file}`, import.meta.url));
+    assert.deepEqual([original.readUInt32BE(16), original.readUInt32BE(20)], [1254, 1254]);
+    assert.deepEqual([derivative.readUInt32BE(16), derivative.readUInt32BE(20)], [...asset.size]);
+  }
+});
+
+test('the complete avatar recipe stays disabled and an approved copy matches only supported adults', () => {
+  const prototype = avatarManifest.recipes[0]!;
+  const supported = { ...creationAppearance, hairColor: 'Copper', eyeColor: 'Amber', skin: 0 } as const;
+  assert.equal(prototype.enabled, false);
+  assert.ok(prototype.matches(supported));
+  assert.equal(playableAvatar(supported, 25, 'man', diskSource), undefined);
+  const enabled = { ...avatarManifest, recipes: [{ ...prototype, enabled: true }] };
+  assert.ok(playableAvatar(supported, 25, 'man', diskSource, enabled));
+  for (const age of [0, 10, 17, 45, 75]) assert.equal(playableAvatar(supported, age, 'man', diskSource, enabled), undefined);
+  for (const gender of ['woman', 'nonbinary'] as const) assert.equal(playableAvatar(supported, 25, gender, diskSource, enabled), undefined);
+  const unsupported = [
+    { ...supported, skin: 1 }, { ...supported, background: 1 }, { ...supported, outfit: 2 },
+    { ...supported, wear: { outfit: 'harbor-suit' } }, { ...supported, hairColor: 'Ink' }, { ...supported, eyeColor: 'Blue' },
+    { ...supported, beard: 'Goatee' }, { ...supported, accessories: { hat: 'None', glasses: 'Round Frames' } },
+  ] as const;
+  for (const appearance of unsupported) assert.equal(playableAvatar(appearance, 25, 'man', diskSource, enabled), undefined);
+  const collarMissing = (file: string) => file.includes('collar_male') ? undefined : diskSource(file);
+  assert.equal(playableAvatar(supported, 25, 'man', collarMissing, enabled), undefined);
 });
 
 const selection: AvatarSelection = {

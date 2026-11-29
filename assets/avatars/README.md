@@ -21,7 +21,7 @@ The shared manifest lives in `src/portraits/avatarManifest.ts`. Both adult templ
 
 Place supplied layers in `assets/avatars/layers/` and register each by a stable ID, slot, compatible template IDs, actual pixel size, target anchor, and source pivot. The pivot is where that feature attaches within the supplied PNG. Placement is the target anchor minus the source pivot times the optional scale. Use `origin` with a zero pivot for a layer authored on the full canvas. A shared asset uses one PNG and pivot with the corresponding anchor on each template. Assets with different eye spacing, fitting or silhouettes can declare only the matching template. The shared slot order places back hair and outfits behind the clean head, and puts eyewear beneath front hair.
 
-Game recipes are registered only once the supplied art covers the saved appearance they match. The game uses a complete procedural avatar if a matching recipe, its required PNGs, or a supported age template is unavailable. It also falls back as a whole if a selected layer cannot load. The manifest contains two adult base heads, four aligned adult male facial components, and zero complete game recipes.
+Game recipes are registered only once the supplied art covers the saved appearance they match. The game uses a complete procedural avatar if a matching recipe, its required PNGs, or a supported age template is unavailable. It also falls back as a whole if a selected layer cannot load. The manifest contains two adult base heads and one complete prototype recipe awaiting visual approval.
 
 ## Complete Male Face preset
 
@@ -42,4 +42,22 @@ The pupil centers in the complete portrait are approximately (535,611) and (746,
 
 Run `node scripts/align-male-avatar-face.mjs` to regenerate the four derivatives in `layers/aligned/`. The script copies connected source pixels at integer offsets and crops the transparent margins. It drops alpha-1 matte specks, including tiny red, green, and yellow edge fragments, and detached low-alpha debris. The committed derivatives omit 1,093 nonzero-alpha pixels from the eyes, 913 from the brows, and 146 from the nose. All 1,677 nonzero-alpha mouth pixels are retained. The four source PNGs remain the inputs.
 
-The preview preset contains a face only. Game recipes still require the remaining gameplay art before an adult PNG portrait can replace the procedural portrait.
+The face-only preset remains available for alignment alongside the full avatar prototype.
+
+## Complete Male Avatar prototype
+
+The development preview opens **Complete Male Avatar** for the male adult. **Complete Male Face** and **Base Head** remain available. The two hair passes, suit body, collar, head, and existing face layers each have their own toggle. The side-by-side view uses the original reference and exposes 1:1, 144 px, 44 px, and 36 px views.
+
+All three supplied sources are non-interlaced 8-bit RGBA, 1254 × 1254, with partial alpha at some edges. None declares a physical DPI. The original contours are built from enlarged pixel steps. Representative edges hold for 12–15 rows on the rear hair, 13–16 on the foreground hair, and 12–15 on the shoulders. Transparent areas carry faint matte specks. The preparation script keeps adjacent soft edges and clears detached fringe pixels with almost no opacity.
+
+| Source | Visible bounds at alpha ≥ 128 | Alignment |
+| --- | --- | --- |
+| `hair_male_tousled_back.png` | (250,105)–(1009,934) | 100%, source origin retained |
+| `hair_male_tousled_front.png` | (175,111)–(1086,858) | 83% nearest-neighbor, source origin maps to (102,12) |
+| `outfit_male_formal_suit.png` | (182,916)–(1073,1253) | 100%, translated (−8,0) |
+
+The rear hair stays behind the head. The preparation cuts it off from y=824 and masks the portion inside the lower jaw silhouette from y=765. Side strands outside that silhouette remain. Foreground hair studies at 80%, 83%, and 85% were checked against the finished reference and the approved face. The 83% registration tracks the crown and temple contours and keeps both pupils visible under the bangs. The approved face layers, original base head, and anchors retain their original placement.
+
+The outfit uses the existing neck and collar alignment. Its collar pass covers x=416–836 through y=1101, past the soft edge of the neck raster. The shoulders and remaining bust use the outfit pass behind the head. Every retained suit pixel belongs to a single pass, and both use the same 894 × 339 frame so their boundary stays aligned at smaller sizes. The generated layers are `hair_male_tousled_back.png`, `hair_male_tousled_front.png`, `outfit_male_formal_suit.png`, and `collar_male_formal_suit.png` under `layers/aligned/`. Run `node scripts/align-male-avatar-bust.mjs` to regenerate them.
+
+The complete recipe is registered with `enabled: false` pending visual approval. Its intended match is the adult male base with skin and background index 0, the basic Ink Layers outfit, copper Tousled hair, almond amber eyes, classic brows, button nose, and natural mouth. Cosmetic overrides and additional equipment use the procedural fallback. The compiled game continues using the procedural portrait for this recipe while it is disabled. Other ages and unsupported appearances continue using their existing fallback.

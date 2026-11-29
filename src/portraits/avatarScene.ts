@@ -50,7 +50,7 @@ export function playableAvatar<T>(
 ) {
   if (gender === 'nonbinary' || portraitAge(age) !== 'adult') return undefined;
   const templateId = gender === 'man' ? 'adult-male' : 'adult-female';
-  const recipe = manifest.recipes.find((candidate) => candidate.template === templateId && candidate.matches(appearance));
+  const recipe = manifest.recipes.find((candidate) => candidate.enabled !== false && candidate.template === templateId && candidate.matches(appearance));
   if (!recipe) return undefined;
   const scene = composeAvatar(templateId, recipe.selection, sourceFor, manifest);
   const required: AvatarSlot[] = ['head', 'outfit', 'eyebrows', 'eyes', 'nose', 'mouth'];

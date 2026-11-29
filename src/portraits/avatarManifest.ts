@@ -52,6 +52,7 @@ export type AvatarLayerAsset = {
 
 export type AvatarRecipe = {
   template: AvatarTemplateId;
+  enabled?: boolean;
   // Register only combinations fully represented by the supplied PNGs.
   matches: (appearance: Appearance) => boolean;
   selection: AvatarSelection;
@@ -64,6 +65,38 @@ export type AvatarManifest = {
 };
 
 const adultSize = [1254, 1254] as const;
+
+export const completeMaleFace = {
+  eyebrows: 'male-classic-eyebrows',
+  eyes: 'male-almond-amber-eyes',
+  nose: 'male-button-nose',
+  mouth: 'male-natural-mouth',
+} as const satisfies AvatarSelection;
+
+export const completeMaleAvatar = {
+  ...completeMaleFace,
+  backHair: 'male-tousled-back',
+  outfit: 'male-formal-suit',
+  collar: 'male-formal-collar',
+  frontHair: 'male-tousled-front',
+} as const satisfies AvatarSelection;
+
+const maleAvatarPrototype: AvatarRecipe = {
+  template: 'adult-male',
+  enabled: false,
+  selection: completeMaleAvatar,
+  matches(appearance) {
+    const { accessories, beard, eyebrows, freckles, wear } = appearance;
+    return appearance.hair === 'Tousled' && appearance.hairColor === 'Copper' && !appearance.dyed &&
+      appearance.eyes === 'Almond' && appearance.eyeColor === 'Amber' &&
+      appearance.nose === 'Button' && appearance.mouth === 'Natural' && (eyebrows ?? 'Classic') === 'Classic' &&
+      appearance.skin === 0 && appearance.background === 0 && appearance.outfit === 0 &&
+      (freckles ?? 'None') === 'None' && (beard ?? 'Clean Shaven') === 'Clean Shaven' &&
+      !appearance.makeup && !appearance.tattoo && !appearance.piercing &&
+      (!wear || Object.keys(wear).length === 0) &&
+      (!accessories || accessories.hat === 'None' && accessories.glasses === 'None');
+  },
+};
 
 export const avatarManifest: AvatarManifest = {
   templates: {
@@ -117,17 +150,30 @@ export const avatarManifest: AvatarManifest = {
       sourceFile: 'layers/mouths/mouth_male_natural.png', size: [106, 23], slot: 'mouth',
       templates: ['adult-male'], anchor: 'mouth', pivot: [53, 11],
     },
+    'male-tousled-back': {
+      label: 'Tousled rear hair', file: 'layers/aligned/hair_male_tousled_back.png',
+      sourceFile: 'layers/hair/hair_male_tousled_back.png', size: [763, 720], slot: 'backHair',
+      templates: ['adult-male'], anchor: 'crown', pivot: [377, 91],
+    },
+    'male-tousled-front': {
+      label: 'Tousled foreground hair', file: 'layers/aligned/hair_male_tousled_front.png',
+      sourceFile: 'layers/hair/hair_male_tousled_front.png', size: [760, 623], slot: 'frontHair',
+      templates: ['adult-male'], anchor: 'crown', pivot: [380, 92],
+    },
+    'male-formal-suit': {
+      label: 'Formal suit', file: 'layers/aligned/outfit_male_formal_suit.png',
+      sourceFile: 'layers/outfits/outfit_male_formal_suit.png', size: [894, 339], slot: 'outfit',
+      templates: ['adult-male'], anchor: 'neck', pivot: [453, 96],
+    },
+    'male-formal-collar': {
+      label: 'Formal suit collar', file: 'layers/aligned/collar_male_formal_suit.png',
+      sourceFile: 'layers/outfits/outfit_male_formal_suit.png', size: [894, 339], slot: 'collar',
+      templates: ['adult-male'], anchor: 'neck', pivot: [453, 96],
+    },
     'female-adult-head': {
       label: 'Female base head', file: 'references/female_adult_base.png', size: adultSize,
       slot: 'head', templates: ['adult-female'], anchor: 'origin', pivot: [0, 0],
     },
   },
-  recipes: [],
+  recipes: [maleAvatarPrototype],
 };
-
-export const completeMaleFace = {
-  eyebrows: 'male-classic-eyebrows',
-  eyes: 'male-almond-amber-eyes',
-  nose: 'male-button-nose',
-  mouth: 'male-natural-mouth',
-} as const satisfies AvatarSelection;
