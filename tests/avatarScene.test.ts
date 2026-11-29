@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { creationAppearance } from '../src/engine/appearance.ts';
 import type { AvatarManifest, AvatarSelection, AvatarSlot } from '../src/portraits/avatarManifest.ts';
-import { anchorLabels, avatarManifest } from '../src/portraits/avatarManifest.ts';
+import { anchorLabels, avatarManifest, completeMaleFace } from '../src/portraits/avatarManifest.ts';
 import { avatarFramePercent, composeAvatar, playableAvatar } from '../src/portraits/avatarScene.ts';
 
 const diskSource = (file: string) => existsSync(new URL(`../assets/avatars/${file}`, import.meta.url)) ? file : undefined;
@@ -41,6 +41,27 @@ test('adult template preview uses the original canvas and reports a missing base
   }
 });
 
+test('the complete male face registers the four derivatives without enabling a gameplay recipe', () => {
+  const scene = composeAvatar('adult-male', completeMaleFace, diskSource);
+  assert.deepEqual(scene.issues, []);
+  assert.deepEqual(scene.layers.map(({ slot }) => slot), ['head', 'eyebrows', 'eyes', 'nose', 'mouth']);
+  assert.deepEqual(scene.layers.slice(1).map(({ frame }) => [frame.x, frame.y, frame.width, frame.height]), [
+    [440, 543, 375, 35], [419, 575, 426, 95], [605, 715, 42, 29], [573, 782, 106, 23],
+  ]);
+  for (const { id } of scene.layers.slice(1)) {
+    const asset = avatarManifest.layers[id]!;
+    const original = readFileSync(new URL(`../assets/avatars/${asset.sourceFile}`, import.meta.url));
+    const derivative = readFileSync(new URL(`../assets/avatars/${asset.file}`, import.meta.url));
+    assert.deepEqual([original.readUInt32BE(16), original.readUInt32BE(20)], [1254, 1254]);
+    assert.deepEqual([derivative.readUInt32BE(16), derivative.readUInt32BE(20)], [...asset.size]);
+    assert.equal(derivative[25], 6);
+  }
+  assert.equal(playableAvatar(creationAppearance, 25, 'man', diskSource), undefined);
+  const unavailable = composeAvatar('adult-female', completeMaleFace, diskSource);
+  assert.equal(unavailable.layers.length, 1);
+  assert.equal(unavailable.issues.length, 4);
+});
+
 const selection: AvatarSelection = {
   frontHair: 'front-hair', backHair: 'back-hair', eyebrows: 'brows', eyes: 'eyes', outfit: 'outfit', mouth: 'mouth', nose: 'nose',
 };
@@ -67,7 +88,7 @@ test('a shared layer is registered independently on both heads and paint order d
   assert.deepEqual(male.layers.map(({ slot }) => slot), ['backHair', 'outfit', 'head', 'eyebrows', 'eyes', 'nose', 'mouth', 'frontHair']);
   const eyeFor = (result: typeof male) => result.layers.find(({ slot }) => slot === 'eyes')!;
   assert.equal(eyeFor(male).source, eyeFor(female).source);
-  assert.deepEqual(eyeFor(male).frame, { x: 508, y: 615, width: 40, height: 30 });
+  assert.deepEqual(eyeFor(male).frame, { x: 516, y: 613, width: 40, height: 30 });
   assert.deepEqual(eyeFor(female).frame, { x: 483, y: 610, width: 40, height: 30 });
   const wrongLayer = composeAvatar('adult-female', { eyes: 'male-adult-head' }, fixtureSource, fixtures);
   assert.equal(wrongLayer.layers.length, 1);

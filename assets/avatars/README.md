@@ -21,4 +21,25 @@ The shared manifest lives in `src/portraits/avatarManifest.ts`. Both adult templ
 
 Place supplied layers in `assets/avatars/layers/` and register each by a stable ID, slot, compatible template IDs, actual pixel size, target anchor, and source pivot. The pivot is where that feature attaches within the supplied PNG. Placement is the target anchor minus the source pivot times the optional scale. Use `origin` with a zero pivot for a layer authored on the full canvas. A shared asset uses one PNG and pivot with the corresponding anchor on each template. Assets with different eye spacing, fitting or silhouettes can declare only the matching template. The shared slot order places back hair and outfits behind the clean head, and puts eyewear beneath front hair.
 
-Game recipes are registered only once the supplied art covers the saved appearance they match. The game uses a complete procedural avatar if a matching recipe, its required PNGs, or a supported age template is unavailable. It also falls back as a whole if a selected layer cannot load. At this milestone the manifest contains the two adult base heads and zero complete recipes.
+Game recipes are registered only once the supplied art covers the saved appearance they match. The game uses a complete procedural avatar if a matching recipe, its required PNGs, or a supported age template is unavailable. It also falls back as a whole if a selected layer cannot load. The manifest contains two adult base heads, four aligned adult male facial components, and zero complete game recipes.
+
+## Complete Male Face preset
+
+The preset is for adult male alignment in the development preview. It shows the base plus eyes, eyebrows, nose, and mouth alongside the original finished portrait. Select **Base Head** to inspect the template alone. Each layer and each anchor marker has its own visibility control. The preview also renders the composition beside the reference at **144 px**, **44 px**, and **36 px**.
+
+All four source components are 1254 × 1254, non-interlaced 8-bit RGBA with transparent surroundings. The files declare no physical DPI. The visible stepped contours typically hold at one x coordinate for 7–16 source rows, with a 23-row run on the outer left eyelid. Derivatives used by the renderer retain the same pixel density, with no scaling or recoloring. Visible bounds in the table use alpha ≥ 128. Coordinates and offsets refer to original source pixels, with left and right from the viewer’s perspective.
+
+| Layer | Visible bounds in the source | Source attachment point | Aligned anchor | Translation Δx, Δy |
+| --- | --- | --- | --- | --- |
+| Left eye | (403,633)–(585,722) | (508,672), pupil | (526,618) | +18, −54 |
+| Right eye | (669,633)–(850,722) | (745,672), pupil | (737,618) | −8, −54 |
+| Left eyebrow | (433,626)–(583,656) | (508,641) | (516,560) | +8, −81 |
+| Right eyebrow | (670,626)–(820,656) | (745,641) | (736,560) | −9, −81 |
+| Nose | (609,679)–(644,704) | (627,692) | (626,730) | −1, +38 |
+| Mouth | (574,751)–(679,773) | (627,762) | (626,793) | −1, +31 |
+
+The pupil centers in the complete portrait are approximately (535,611) and (746,611). Registering the reference’s face center and chin to the clean head gives the aligned pupils above. Eye spacing is 211 px versus 237 px in the source cutout. Brows preserve their supplied color and curved shape. The unoccluded eyes and mouth retain their supplied widths, so they can look wider than the same features in the finished portrait with hair over the face.
+
+Run `node scripts/align-male-avatar-face.mjs` to regenerate the four derivatives in `layers/aligned/`. The script copies connected source pixels at integer offsets and crops the transparent margins. It drops alpha-1 matte specks, including tiny red, green, and yellow edge fragments, and detached low-alpha debris. The committed derivatives omit 1,093 nonzero-alpha pixels from the eyes, 913 from the brows, and 146 from the nose. All 1,677 nonzero-alpha mouth pixels are retained. The four source PNGs remain the inputs.
+
+The preview preset contains a face only. Game recipes still require the remaining gameplay art before an adult PNG portrait can replace the procedural portrait.

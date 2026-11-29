@@ -41,6 +41,7 @@ export type AvatarTemplate = {
 export type AvatarLayerAsset = {
   label: string;
   file: string;
+  sourceFile?: string;
   size: AvatarSize;
   slot: AvatarSlot;
   templates: readonly AvatarTemplateId[];
@@ -72,8 +73,8 @@ export const avatarManifest: AvatarManifest = {
       base: 'male-adult-head',
       reference: { file: 'references/male_reference.png', size: adultSize },
       anchors: {
-        origin: [0, 0], crown: [626, 195], leftBrow: [516, 553], rightBrow: [736, 553],
-        leftEye: [518, 620], rightEye: [734, 620], bridge: [626, 611], nose: [626, 724], mouth: [626, 788],
+        origin: [0, 0], crown: [626, 195], leftBrow: [516, 560], rightBrow: [736, 560],
+        leftEye: [526, 618], rightEye: [737, 618], bridge: [632, 609], nose: [626, 730], mouth: [626, 793],
         leftLobe: [418, 705], rightLobe: [834, 705], chin: [626, 899],
         neck: [626, 1011], leftCollar: [494, 963], rightCollar: [758, 963],
       },
@@ -96,6 +97,26 @@ export const avatarManifest: AvatarManifest = {
       label: 'Male base head', file: 'references/male_adult_base.png', size: adultSize,
       slot: 'head', templates: ['adult-male'], anchor: 'origin', pivot: [0, 0],
     },
+    'male-almond-amber-eyes': {
+      label: 'Almond amber', file: 'layers/aligned/eyes_male_almond_amber.png',
+      sourceFile: 'layers/eyes/eyes_male_almond_amber.png', size: [426, 95], slot: 'eyes',
+      templates: ['adult-male'], anchor: 'leftEye', pivot: [107, 43],
+    },
+    'male-classic-eyebrows': {
+      label: 'Classic', file: 'layers/aligned/eyebrows_male_classic.png',
+      sourceFile: 'layers/eyebrows/eyebrows_male_classic.png', size: [375, 35], slot: 'eyebrows',
+      templates: ['adult-male'], anchor: 'leftBrow', pivot: [76, 17],
+    },
+    'male-button-nose': {
+      label: 'Button', file: 'layers/aligned/nose_male_button.png',
+      sourceFile: 'layers/noses/nose_male_button.png', size: [42, 29], slot: 'nose',
+      templates: ['adult-male'], anchor: 'nose', pivot: [21, 15],
+    },
+    'male-natural-mouth': {
+      label: 'Natural', file: 'layers/aligned/mouth_male_natural.png',
+      sourceFile: 'layers/mouths/mouth_male_natural.png', size: [106, 23], slot: 'mouth',
+      templates: ['adult-male'], anchor: 'mouth', pivot: [53, 11],
+    },
     'female-adult-head': {
       label: 'Female base head', file: 'references/female_adult_base.png', size: adultSize,
       slot: 'head', templates: ['adult-female'], anchor: 'origin', pivot: [0, 0],
@@ -103,3 +124,10 @@ export const avatarManifest: AvatarManifest = {
   },
   recipes: [],
 };
+
+export const completeMaleFace = {
+  eyebrows: 'male-classic-eyebrows',
+  eyes: 'male-almond-amber-eyes',
+  nose: 'male-button-nose',
+  mouth: 'male-natural-mouth',
+} as const satisfies AvatarSelection;

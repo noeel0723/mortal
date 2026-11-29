@@ -53,3 +53,16 @@ input[type="checkbox"] { min-width: 1rem; min-height: 1rem; }
 .anchor-grid button[aria-pressed="true"] { background: #eaf4fe; border-color: #8cbce1; }
 .label-number { color: #1f6399; font-variant-numeric: tabular-nums; min-width: 1rem; }
 @media (max-width: 680px) { .workbench { grid-template-columns: 1fr; } }
+
+.template-settings { display: flex; flex-wrap: wrap; gap: .65rem; }
+.anchor-item { display: flex; align-items: center; min-width: 0; }
+.anchor-item button { flex: 1; align-self: stretch; min-width: 0; }
+.portrait-sizes { grid-column: 1 / -1; }
+.size-examples { display: flex; flex-wrap: wrap; align-items: start; gap: 1rem 1.4rem; padding: .75rem; }
+.size-example { margin: 0; display: grid; gap: .42rem; }
+.size-example figcaption { font-size: .86rem; font-weight: 650; }
+.size-pair { display: flex; flex-wrap: wrap; gap: .55rem; }
+.portrait-thumbnail {
+  position: relative; flex: 0 0 auto; display: block; background: #edf4fa; border-radius: .52rem;
+  overflow: hidden; image-rendering: pixelated; aspect-ratio: 1;
+}
