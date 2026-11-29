@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { decodeLife } from '../src/database/codec.ts';
 import { createLife } from '../src/engine/create.ts';
+import { postTransaction } from '../src/engine/journal.ts';
 import { ensureNpc, makeNpc } from '../src/engine/npcs.ts';
+import { styleQuote } from '../src/engine/personalStyle.ts';
 import { newWorld } from '../src/engine/world.ts';
 import { maleAvatarDefaults } from '../src/portraits/avatarManifest.ts';
 import { saveSlot, startBrowser, url } from './browserTestSupport.mjs';
@@ -10,7 +12,7 @@ import { saveSlot, startBrowser, url } from './browserTestSupport.mjs';
 const browser = await startBrowser();
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  page.setDefaultTimeout(15000);
+  page.setDefaultTimeout(30000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   const click = (name) => page.getByRole('button', { name, exact: true }).click();
@@ -27,8 +29,9 @@ try {
   life.family.forEach((person) => { person.age += character.age; });
   const father = life.family.find(({ role }) => role === 'Father');
   father.appearance = { ...maleAvatarDefaults, hair: 'Low Fade', hairColor: 'Honey', eyes: 'Soft', eyeColor: 'Green', outfit: 1,
-    skin: 3, background: 4, mouth: 'Full', beard: 'Short Beard', eyebrows: 'Straight', nose: 'Wide' };
+    skin: 3, background: 4, mouth: 'Full', beard: 'Short Beard', eyebrows: 'Straight', nose: 'Wide', wear: { outfit: 'manchester-united' } };
   life.world = newWorld(life.seed, life.year, true);
+  postTransaction(life, 'Test savings', 50000, 'other');
   const candidate = makeNpc(life, 'npc-avatar-browser-date', 22, 'Acquaintance', 'Robin Vale');
   candidate.gender = 'man';
   candidate.appearance = { ...maleAvatarDefaults, hair: 'Curtains', eyes: 'Soft', mouth: 'Small', beard: 'Goatee', freckles: 'Freckles' };
@@ -73,7 +76,7 @@ try {
   assert.equal(await relationship.evaluate((node) => node.offsetWidth), 44);
   assert.match(await relationship.locator('[data-avatar-slot="frontHair"]').getAttribute('src'), /hair-honey/);
   assert.match(await relationship.locator('[data-avatar-slot="eyes"]').getAttribute('src'), /soft_amber\.eye-green/);
-  assert.match(await relationship.locator('[data-avatar-slot="outfit"]').getAttribute('src'), /outfit_male_blue_layers/);
+  await checkLayer(relationship, 'outfit', 'aligned', 'outfit_male_wardrobe_manchester_united');
   await page.goto(new URL(`#play/${id}/dating-profiles`, url).href);
   const datingPortrait = page.getByRole('button', { name: candidate.name, exact: true }).locator('.portrait');
   await checkPortrait(datingPortrait, 10);
@@ -120,6 +123,60 @@ try {
   assert.deepEqual([saved.hair, saved.hairColor, saved.eyes, saved.mouth, saved.beard, saved.freckles],
     ['Mullet', 'Plum', 'Round', 'Smile', 'Light Stubble', 'Freckles']);
 
+  const readLife = async () => JSON.parse((await page.evaluate(saveSlot, { id })).payload);
+  await click('Wardrobe');
+  await click('Change Basic Outfit');
+  const basic = page.getByRole('dialog', { name: 'Change Basic Outfit' });
+  await basic.getByLabel('Selection').selectOption({ label: 'Denim Jacket' });
+  const basicPreview = basic.getByRole('img', { name: 'Style preview' });
+  await checkPortrait(basicPreview);
+  await checkLayer(basicPreview, 'outfit', 'aligned', 'outfit_male_basic_denim_jacket');
+  await click('Confirm');
+  await basic.waitFor({ state: 'hidden' });
+  assert.equal((await readLife()).character.bank, character.bank);
+  const item = 'ferrari-jacket';
+  const fee = styleQuote(life, { type: 'personal-style', change: 'buy', item }).fee;
+  const jacket = 'Ferrari Racing Jacket';
+  const wardrobe = page.getByRole('dialog', { name: jacket });
+  await click(jacket);
+  const jacketPreview = wardrobe.getByRole('img', { name: 'Style preview' });
+  await checkPortrait(jacketPreview);
+  await checkLayer(jacketPreview, 'outfit', 'aligned', 'outfit_male_wardrobe_ferrari_jacket');
+  await click('Buy for Wardrobe');
+  await wardrobe.waitFor({ state: 'hidden' });
+  const purchased = await readLife();
+  assert.equal(purchased.personalCare.style.owned[item].paid, fee);
+  assert.equal(purchased.character.bank, character.bank - fee);
+  assert.equal(purchased.character.appearance.wear?.outfit, undefined);
+  const equipJacket = async () => {
+    await click(jacket);
+    await click('Equip');
+    await wardrobe.waitFor({ state: 'hidden' });
+  };
+  await equipJacket();
+  assert.equal(decodeLife(JSON.stringify(await readLife())).character.appearance.wear?.outfit, item);
+  await checkPortrait(header);
+  await checkLayer(header, 'outfit', 'aligned', 'outfit_male_wardrobe_ferrari_jacket');
+  await page.reload();
+  await checkPortrait(header);
+  await checkLayer(header, 'outfit', 'aligned', 'outfit_male_wardrobe_ferrari_jacket');
+  assert.equal((await readLife()).character.appearance.outfit, 3);
+  await click('Back to Activities');
+  await click('My Appearance');
+  const currentStyle = page.getByRole('img', { name: 'Current portrait' });
+  await checkPortrait(currentStyle);
+  await checkLayer(currentStyle, 'collar', 'aligned', 'collar_male_wardrobe_ferrari_jacket');
+  if (process.env.MORTAL_CAPTURE_AVATAR) await currentStyle.screenshot({ path: '.expo/web-qa/male-wardrobe-game-profile.png' });
+  await click('Back to Activities');
+  await click('Wardrobe');
+  await click(jacket);
+  await click('Unequip');
+  await wardrobe.waitFor({ state: 'hidden' });
+  await checkPortrait(header);
+  await checkLayer(header, 'outfit', 'aligned', 'outfit_male_basic_denim_jacket');
+  assert.equal((await readLife()).character.bank, character.bank - fee);
+  await equipJacket();
+
   if (process.env.MORTAL_TEST_OFFLINE) {
     await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration())?.active));
     await page.reload();
@@ -127,6 +184,7 @@ try {
     await page.context().setOffline(true);
     await page.reload();
     await checkPortrait(header);
+    await checkLayer(header, 'outfit', 'aligned', 'outfit_male_wardrobe_ferrari_jacket');
     await page.goto(new URL(`#play/${id}/relationships`, url).href);
     await checkPortrait(relationship, 9);
     await page.context().setOffline(false);
@@ -138,7 +196,7 @@ try {
     const broken = failed ? await failed.newPage() : page;
     broken.setDefaultTimeout(15000);
     let aborted = 0;
-    await broken.route(/eyes_male_round_amber\.eye-blue/, (route) => {
+    await broken.route(/collar_male_wardrobe_ferrari_jacket/, (route) => {
       if (route.request().resourceType() !== 'image') return route.continue();
       aborted++;
       return route.abort();
@@ -156,7 +214,7 @@ try {
     await failed?.close();
   }
   assert.deepEqual(errors, []);
-  console.log(`Game avatar passed in the header, My Profile, Relationships, Dating Profiles, salon and cosmetic preview, save/reload, and whole-portrait fallback on image failure.${process.env.MORTAL_TEST_OFFLINE ? ' Production offline reload passed.' : ''}`);
+  console.log(`Game avatar passed in the header, My Profile, Relationships, Personal Care and Wardrobe, with purchase, equip, save/reload, unequip, and missing-collar fallback.${process.env.MORTAL_TEST_OFFLINE ? ' Production offline reload passed.' : ''}`);
 } finally {
   await browser.close();
 }

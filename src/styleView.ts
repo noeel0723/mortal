@@ -1,7 +1,7 @@
 import { facialHairOptions, piercings, routines, salonLocation, salonProviders, salonServices, styleItems, tattoos } from './data/personalStyle';
 import type { CareHabit, SalonProvider, SalonService, StyleItem } from './data/personalStyle';
 import { noAccessories } from './engine/appearance';
-import { outfitDefaults, serviceOptions, styleQuote } from './engine/personalStyle';
+import { basicOutfitLabels, serviceOptions, styleQuote } from './engine/personalStyle';
 import type { StyleAction } from './engine/personalStyle';
 import type { Life } from './engine/types';
 import { money } from './i18n/en';
@@ -115,12 +115,15 @@ export function styleGroups(life: Life, screen: StyleScreen): StyleGroupView[] {
       title: 'Choose Facial Hair', detail: app.beard ?? 'Clean Shaven', icon: 'person', visual: true,
       choices: facialHairOptions.map((beard) => ({ label: beard, action: { type: 'personal-style', change: 'beard', beard } })),
     }] }];
-    case 'wardrobe': return [
-      { title: 'Basic Outfits', rows: [{ title: 'Change Basic Outfit', detail: app.wear?.outfit ? 'Optional outfit equipped' : outfitDefaults[app.outfit]!,
-        icon: 'shirt', visual: true, choices: outfitDefaults.map((label, index) =>
-          ({ label, action: { type: 'personal-style', change: 'outfit', index } })) }] },
-      { title: 'Clothing', rows: catalogRows(life, itemIds.filter((id) => styleItems[id].slot === 'outfit')) },
-    ];
+    case 'wardrobe': {
+      const outfits = basicOutfitLabels(life.character);
+      return [
+        { title: 'Basic Outfits', rows: [{ title: 'Change Basic Outfit', detail: app.wear?.outfit ? 'Optional outfit equipped' : outfits[app.outfit]!,
+          icon: 'shirt', visual: true, choices: outfits.map((label, index) =>
+            ({ label, action: { type: 'personal-style', change: 'outfit', index } })) }] },
+        { title: 'Clothing', rows: catalogRows(life, itemIds.filter((id) => styleItems[id].slot === 'outfit')) },
+      ];
+    }
     case 'accessory-shop': return [{ title: 'Optional Accessories', rows: catalogRows(life, itemIds.filter((id) => styleItems[id].slot !== 'outfit')) }];
     case 'tattoo-piercing': return [
       { title: 'Tattoos', rows: (Object.keys(tattoos) as (keyof typeof tattoos)[]).map((design) => ({
@@ -151,7 +154,7 @@ export function styleGroups(life: Life, screen: StyleScreen): StyleGroupView[] {
       return [{ title: 'Current Style', values: [
         { label: 'Hair', value: `${app.hair} · ${app.hairColor}` },
         { label: 'Facial Hair', value: app.beard ?? 'Clean Shaven' },
-        { label: 'Outfit', value: equipped('outfit', outfitDefaults[app.outfit]!) },
+        { label: 'Outfit', value: equipped('outfit', basicOutfitLabels(life.character)[app.outfit]!) },
         { label: 'Hat', value: equipped('hat', accessories.hat) },
         { label: 'Eyewear', value: equipped('glasses', accessories.glasses) },
         { label: 'Earwear', value: app.piercing ? piercings[app.piercing].name : equipped('ear', 'None') },

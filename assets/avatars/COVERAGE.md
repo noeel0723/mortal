@@ -18,7 +18,7 @@ The adult female clean head is available in the workbench. Female, nonbinary, an
 | Nose | `Button`, `Straight`, `Wide`, `Upturned` | — |
 | Mouth | `Natural`, `Smile`, `Full`, `Small` | — |
 | Facial hair | `Clean Shaven`, `Light Stubble`, `Heavy Stubble`, `Mustache`, `Goatee`, `Short Beard`, `Full Beard` | — |
-| Outfit | `0`, `1` | `2`, `3`, `4`, `canvas-crew`, `harbor-suit`, `track-zip`, `night-pass`, `shop-coat`, `festival-wrap`, `velvet-collar` |
+| Outfit | `0`, `1`, `2`, `3`, `4`, `casual-tee`, `ferrari-jacket`, `itadori-hoodie`, `jester-hoodie`, `korean-tshirt`, `leather-jacket`, `manchester-united`, `spidey-hoodie`, `spidey-shirt`, `white-hoodie`, `white-sweatshirt` | `canvas-crew`, `harbor-suit`, `track-zip`, `night-pass`, `shop-coat`, `festival-wrap`, `velvet-collar` |
 | Headwear | `None` | `Ferrari Edition Cap`, `Knit Beanie`, `Bucket Hat`, `Fedora`, `Sun Hat`, `rain-crown`, `lookout-hat` |
 | Eyewear | `None` | `Tony Stark Glasses`, `Round Frames`, `Aviators`, `Square Frames`, `Cat-Eye Frames`, `Prescription Frames`, `tide-frames`, `dusk-frames` |
 | Earrings | `None` | `seed-earclips`, `kite-earclips` |

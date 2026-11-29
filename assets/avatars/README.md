@@ -27,7 +27,7 @@ Map existing Appearance IDs to assets in the template’s `catalog`. See [COVERA
 
 For colorable slots, record the palette family, the Appearance value that matches the source colors, and the variants. Hair, brows, and future facial hair use the shared hair ramps. Heads, noses, and mouths use the matching skin-tone transform. Add an iris mask for each eye artwork that marks the iris pigment in crop-local coordinates and protects the pupils, catchlights, sclera, and eyelids. When adding artwork with multiple materials, isolate the recolorable pixels before using the shared generators. Backgrounds use the same six colors as procedural portraits. A swatch never changes the frame, alpha, or any layer outside its palette family.
 
-1. Run `node scripts/align-male-avatar-face.mjs` and `node scripts/align-male-avatar-bust.mjs` to regenerate the approved male derivatives when needed. Run `node scripts/align-male-avatar-pack.mjs` for the hairstyle pack, Sharp Eyes, and Blue Layers. Run `node scripts/align-male-facial-features.mjs` for the additional facial features, using the approved face and pack derivatives already in the checkout. The pack and facial-feature scripts write their cropped frames for the manifest.
+1. Run `node scripts/align-male-avatar-face.mjs` and `node scripts/align-male-avatar-bust.mjs` to regenerate the approved male derivatives when needed. Run `node scripts/align-male-avatar-pack.mjs` for the hairstyle pack, Sharp Eyes, and Blue Layers. Run `node scripts/align-male-facial-features.mjs` for the additional facial features, using the approved face and pack derivatives already in the checkout. Run `node scripts/align-male-wardrobe.mjs` for the remaining basics and purchasable outfits. The preparation scripts produce cropped frames for the manifest.
 2. Run `npm run avatars:palettes` to generate palette PNGs and `npm run avatars:palettes -- --check` to verify pixels and reproducibility.
 3. Run `npm run avatars:coverage` to refresh the catalog report.
 4. With Vite running, run `npm run test:web:avatar-preview` and `npm run test:web:avatar-game`.
@@ -65,13 +65,13 @@ All three supplied sources are non-interlaced 8-bit RGBA, 1254 × 1254, with par
 | --- | --- | --- |
 | `hair_male_tousled_back.png` | (250,105)–(1009,934) | 100%, source origin retained |
 | `hair_male_tousled_front.png` | (175,111)–(1086,858) | 83% nearest-neighbor, source origin maps to (102,12) |
-| `outfit_male_formal_suit.png` | (182,916)–(1073,1253) | 100%, translated (−8,0) |
+| `outfit_male_basic_formal_suit.png` | (182,916)–(1073,1253) | 100%, translated (−8,0) |
 
 The rear hair stays behind the head. The preparation cuts it off from y=824 and masks the portion inside the lower jaw silhouette from y=765. Side strands outside that silhouette remain. Foreground hair studies at 80%, 83%, and 85% were checked against the finished reference and the approved face. The 83% registration tracks the crown and temple contours and keeps both pupils visible under the bangs. The approved face layers, original base head, and anchors retain their original placement.
 
 The outfit uses the existing neck and collar alignment. Its collar pass covers x=416–836 through y=1101, past the soft edge of the neck raster. The shoulders and remaining bust use the outfit pass behind the head. Every retained suit pixel belongs to a single pass, and both use the same 894 × 339 frame so their boundary stays aligned at smaller sizes. The generated layers are `hair_male_tousled_back.png`, `hair_male_tousled_front.png`, `outfit_male_formal_suit.png`, and `collar_male_formal_suit.png` under `layers/aligned/`. Run `node scripts/align-male-avatar-bust.mjs` to regenerate them.
 
-The approved assets are active in gameplay for ages 18–44 when the selected appearance is covered. The original match uses skin and background index 0, Ink Layers, Copper Tousled hair, Almond Amber eyes, Classic brows, a Button nose, and a Natural mouth. The catalog also supports Bald using the clean head with no hair layers, all six palette values in each family, and all six background colors. The Complete Male Face and Avatar presets continue using the original colors for comparison.
+The approved assets are active in gameplay for ages 18–44 when the selected appearance is covered. The original match uses skin and background index 0, Formal Suit, Copper Tousled hair, Almond Amber eyes, Classic brows, a Button nose, and a Natural mouth. The catalog also supports Bald using the clean head with no hair layers, all six palette values in each family, and all six background colors. The Complete Male Face and Avatar presets continue using the original colors for comparison.
 
 ## Adult male hairstyle pack
 
@@ -91,7 +91,7 @@ Coordinates refer to the full source and destination canvas. Source bounds use a
 | Mullet front | (253,113)–(1003,673) | (628,113) → (626,121) | .920 × .920 |
 | Mullet rear | (348,624)–(897,951) | (623,624) → (626,618) | 1.070 × 1 |
 
-Sharp Eyes shifts the left eye by (+17, −60) and the right eye by (−5, −62) to place the pupils at the existing adult male anchors. Its iris mask uses separate bounds for each eye and preserves dark pupils, eyelids, sclera, and bright catchlights. Blue Layers is outfit `1`. It uses 96.1% horizontal scaling about source x=627, aligned to x=626, and keeps its original vertical position. The collar pass covers x=416–836 through y=1101. Both clothing passes share the same crop to keep the seam aligned at small sizes.
+Sharp Eyes shifts the left eye by (+17, −60) and the right eye by (−5, −62) to place the pupils at the existing adult male anchors. Its iris mask uses separate bounds for each eye and preserves dark pupils, eyelids, sclera, and bright catchlights. Blue Layers is outfit `1` and its source is `outfit_male_basic_blue_layers.png`. It uses 96.1% horizontal scaling about source x=627, aligned to x=626, and keeps its original vertical position. The collar pass covers x=416–836 through y=1101. Both clothing passes share the same crop to keep the seam aligned at small sizes.
 
 The male catalog has nine hairstyles with artwork plus Bald. Copper for the new hairstyles and Amber for Sharp Eyes use the supplied source colors in the aligned derivatives. The remaining five colors are generated for each layer. Mullet reuses one hair color across both passes. Curtains and Middle Part retain separate IDs. The modular workbench groups hairstyles by the selected template's compatible PNG art. The female template currently has only the existing bare head preview. Other templates and ages use procedural portraits, with new IDs resolved through existing procedural styles.
 
@@ -124,3 +124,32 @@ Source bounds below use alpha ≥ 128 on the full canvas. Scales are X × Y. The
 Round has a separate upper fit to leave clearance beneath Classic, Straight, and Arched eyebrows. Round and Soft each use a row-by-row iris contour in `scripts/lib/male-eye-layout.mjs`. Pigment matching keeps the original dark pupils, white reflections, sclera, and outlines. Amber uses the prepared source pixels. The palette generator makes the other five colors without changing alpha.
 
 The beard crops keep facial hair clear of the upper outer cheeks and preserve exposed eye, nose, and lip pixels for every supported shape. Full Beard keeps the lower silhouette past the chin. All other beards and freckles follow the opaque base-head contour. Eyebrows and facial hair follow the hair palette. Noses and mouths follow the base skin family. Freckle pigment scales with that skin family while retaining its original alpha. Clean Shaven and Freckles None leave their slots empty. All choices use the existing Appearance IDs and the same resolver for previews, gameplay and saves.
+
+## Adult male Wardrobe
+
+The 16 outfit sources are 1254 × 1254, 8-bit RGBA with no declared DPI. The garments use enlarged pixel steps across their seams, stitching, cuffs and logos. All sources include partial alpha at the artwork edge and faint isolated matte pixels elsewhere on the canvas. The preparation samples with nearest-neighbor interpolation and retains the fabric connected to the torso together with its soft edge. It crops at the existing portrait hem, keeping the recognizable upper-body artwork.
+
+Formal Suit and Blue Layers keep the approved runtime IDs, positions and derivatives. The 14 remaining garments use source x=627 aligned to x=626. Each fitting uses its own neckline y anchor and X/Y scale. The cropped frames in `src/portraits/maleWardrobeFrames.ts` store the actual runtime placement. The body paints behind the head and the front collar paints below the jaw. A shared crop and exclusive alpha ownership keep the two passes aligned. On closed or deeper openings the front pass follows the rise of the collar toward the sides.
+
+| Appearance key | Display name | Source suffix after `outfit_male_` | Source y → target y | X × Y |
+| --- | --- | --- | --- | --- |
+| `0` | Formal Suit | `basic_formal_suit` | Approved registration | 1 × 1 |
+| `1` | Blue Layers | `basic_blue_layers` | Approved registration | .961 × 1 |
+| `2` | Casual Tee | `basic_casual_tee` | 913 → 1016 | .84 × .89 |
+| `3` | Denim Jacket | `basic_denim_jacket` | 905 → 1010 | .93 × .91 |
+| `4` | Hoodie | `basic_hoodie` | 898 → 1032 | .83 × .81 |
+| `casual-tee` | Charcoal Raglan Tee | `wardrobe_casual_tee` | 822 → 1026 | .80 × .84 |
+| `ferrari-jacket` | Ferrari Racing Jacket | `wardrobe_ferrari_jacket` | 686 → 954 | .99 × .79 |
+| `itadori-hoodie` | Itadori Hoodie | `wardrobe_itadori_hoodie` | 1002 → 1033 | .94 × .89 |
+| `jester-hoodie` | Jester Hoodie | `wardrobe_jester_hoodie` | 960 → 1036 | .82 × .78 |
+| `korean-tshirt` | Korean Striped Shirt & Tie | `wardrobe_korean_tshirt` | 925 → 1000 | .90 × .90 |
+| `leather-jacket` | Black Leather Jacket | `wardrobe_leather_jacket` | 1027 → 1034 | .95 × .98 |
+| `manchester-united` | Manchester United Jersey | `wardrobe_manchester_united` | 971 → 998 | .94 × .94 |
+| `spidey-hoodie` | Spidey Hoodie | `wardrobe_spidey_hoodie` | 872 → 978 | .92 × .91 |
+| `spidey-shirt` | Spidey Shirt | `wardrobe_spidey_shirt` | 1022 → 1028 | .96 × .99 |
+| `white-hoodie` | White Graphic Hoodie | `wardrobe_white_hoodie` | 930 → 1035 | .91 × .91 |
+| `white-sweatshirt` | White Quarter-Zip Sweatshirt | `wardrobe_white_sweatshirt` | 784 → 974 | .95 × .86 |
+
+The Ferrari fitting raises the high collar and keeps the chest markings in the bust crop. The Spidey shirt starts lower and retains its neckline and chest pattern. The Basic, Itadori and Jester hoods are fitted open behind the head with their front folds across the lower neck. A hood worn over the head would require a separate compatible headwear asset. Outfit colors are fixed artwork.
+
+The workbench separates Basic Outfits from Wardrobe Items and can show both directly. The game stores the selected basic index independently, checks ownership before equipping, and restores the same basic outfit when the wardrobe item is removed. The existing wardrobe IDs and default outfit labels for other portrait templates are preserved. The procedural renderer uses the existing clothing shapes when any selected PNG is unavailable.

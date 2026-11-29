@@ -1,7 +1,10 @@
 import type { Appearance } from '../engine/appearance.ts';
+import { maleBasicOutfits, styleItems } from '../data/personalStyle.ts';
+import type { StyleItem } from '../data/personalStyle.ts';
 import type { AvatarPaletteAsset, AvatarPaletteFamily } from './avatarPalettes.ts';
 import { malePackFrames } from './malePackFrames.ts';
 import { maleFacialFrames } from './maleFacialFrames.ts';
+import { maleWardrobeFrames } from './maleWardrobeFrames.ts';
 
 export type AvatarPoint = readonly [x: number, y: number];
 export type AvatarSize = readonly [width: number, height: number];
@@ -111,9 +114,8 @@ const maleHairstyles = {
 
 const preparedMaleFrames = { ...malePackFrames, ...maleFacialFrames };
 
-function preparedMaleLayer(id: keyof typeof preparedMaleFrames, label: string, slot: AvatarSlot, anchor: AvatarAnchor,
-  sourceFile: string, palette?: AvatarPaletteAsset): AvatarLayerAsset {
-  const [x, y, width, height] = preparedMaleFrames[id];
+function fittedMaleLayer(id: string, [x, y, width, height]: readonly [number, number, number, number],
+  label: string, slot: AvatarSlot, anchor: AvatarAnchor, sourceFile: string, palette?: AvatarPaletteAsset): AvatarLayerAsset {
   const [anchorX, anchorY] = maleAnchors[anchor];
   return {
     label, file: `layers/aligned/${id}.png`, sourceFile, size: [width, height],
@@ -121,10 +123,36 @@ function preparedMaleLayer(id: keyof typeof preparedMaleFrames, label: string, s
   };
 }
 
+function preparedMaleLayer(id: keyof typeof preparedMaleFrames, label: string, slot: AvatarSlot, anchor: AvatarAnchor,
+  sourceFile: string, palette?: AvatarPaletteAsset): AvatarLayerAsset {
+  return fittedMaleLayer(id, preparedMaleFrames[id], label, slot, anchor, sourceFile, palette);
+}
+
 const maleHairPack = Object.fromEntries(Object.entries(maleHairstyles).flatMap(([label, group]) =>
   (Object.entries(group) as ['frontHair' | 'backHair', keyof typeof malePackFrames][]).map(([slot, id]) =>
     [id, preparedMaleLayer(id, slot === 'backHair' ? `${label} rear hair` : label, slot, 'crown', `layers/hair/${id}.png`, hairPalette)])));
-const blueLayersSource = 'layers/outfits/outfit_male_blue_layers.png';
+const blueLayersSource = 'layers/outfits/outfit_male_basic_blue_layers.png';
+const formalSuitSource = 'layers/outfits/outfit_male_basic_formal_suit.png';
+
+const maleWardrobeArtwork = {
+  'casual-tee': 'wardrobe_casual_tee', 'ferrari-jacket': 'wardrobe_ferrari_jacket', 'itadori-hoodie': 'wardrobe_itadori_hoodie',
+  'jester-hoodie': 'wardrobe_jester_hoodie', 'korean-tshirt': 'wardrobe_korean_tshirt', 'leather-jacket': 'wardrobe_leather_jacket',
+  'manchester-united': 'wardrobe_manchester_united', 'spidey-hoodie': 'wardrobe_spidey_hoodie', 'spidey-shirt': 'wardrobe_spidey_shirt',
+  'white-hoodie': 'wardrobe_white_hoodie', 'white-sweatshirt': 'wardrobe_white_sweatshirt',
+} as const satisfies Partial<Record<StyleItem, keyof typeof maleWardrobeFrames>>;
+const fittedOutfits = [
+  [2, maleBasicOutfits[2], 'basic_casual_tee'], [3, maleBasicOutfits[3], 'basic_denim_jacket'], [4, maleBasicOutfits[4], 'basic_hoodie'],
+  ...(Object.keys(maleWardrobeArtwork) as (keyof typeof maleWardrobeArtwork)[]).map((id) =>
+    [id, styleItems[id].name, maleWardrobeArtwork[id]] as const),
+] as const;
+const outfitLayers = Object.fromEntries(fittedOutfits.flatMap(([, name, art]) =>
+  (['outfit', 'collar'] as const).map((slot) => {
+    const id = `${slot}_male_${art}`;
+    return [id, fittedMaleLayer(id, maleWardrobeFrames[art], slot === 'collar' ? `${name} collar` : name,
+      slot, 'neck', `layers/outfits/outfit_male_${art}.png`)];
+  })));
+const outfitChoices = Object.fromEntries(fittedOutfits.map(([id, , art]) =>
+  [id, { outfit: `outfit_male_${art}`, collar: `collar_male_${art}` }]));
 
 function preparedMaleFacialGroup(slot: AvatarSlot, anchor: AvatarAnchor, palette: AvatarPaletteAsset, folder: string,
   artwork: Record<string, keyof typeof maleFacialFrames>) {
@@ -201,6 +229,7 @@ export const avatarManifest: AvatarManifest = {
   },
   layers: {
     ...maleHairPack,
+    ...outfitLayers,
     ...eyes.layers, ...brows.layers, ...noses.layers, ...mouths.layers, ...beard.layers, ...freckles.layers,
     'male-sharp-amber-eyes': preparedMaleLayer('eyes_male_sharp_amber', 'Sharp amber', 'eyes', 'leftEye',
       'layers/eyes/eyes_male_sharp_amber.png', eyePalette),
@@ -242,12 +271,12 @@ export const avatarManifest: AvatarManifest = {
     },
     'male-formal-suit': {
       label: 'Formal suit', file: 'layers/aligned/outfit_male_formal_suit.png',
-      sourceFile: 'layers/outfits/outfit_male_formal_suit.png', size: [894, 339], slot: 'outfit',
+      sourceFile: formalSuitSource, size: [894, 339], slot: 'outfit',
       templates: ['adult-male'], anchor: 'neck', pivot: [453, 96],
     },
     'male-formal-collar': {
       label: 'Formal suit collar', file: 'layers/aligned/collar_male_formal_suit.png',
-      sourceFile: 'layers/outfits/outfit_male_formal_suit.png', size: [894, 339], slot: 'collar',
+      sourceFile: formalSuitSource, size: [894, 339], slot: 'collar',
       templates: ['adult-male'], anchor: 'neck', pivot: [453, 96],
     },
     'female-adult-head': {
@@ -272,6 +301,7 @@ export const avatarManifest: AvatarManifest = {
       outfit: {
         0: { outfit: completeMaleAvatar.outfit, collar: completeMaleAvatar.collar },
         1: { outfit: 'male-blue-layers', collar: 'male-blue-collar' },
+        ...outfitChoices,
       },
     },
   },

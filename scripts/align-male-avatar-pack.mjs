@@ -123,7 +123,7 @@ place(eyes, eyeSource, { from: [742, 680], to: [737, 618], scale: [1, 1] }, (x) 
 writeLayer('eyes_male_sharp_amber', eyes);
 
 const outfit = blank();
-place(outfit, cleanSource('outfits/outfit_male_blue_layers.png'), { from: [627, 0], to: [626, 0], scale: [.961, 1] });
+place(outfit, cleanSource('outfits/outfit_male_basic_blue_layers.png'), { from: [627, 0], to: [626, 0], scale: [.961, 1] });
 const outfitFrame = bounds(outfit);
 const collar = blank();
 for (let y = outfitFrame[1]; y < 1102; y++) for (let x = 416; x <= 836; x++) {

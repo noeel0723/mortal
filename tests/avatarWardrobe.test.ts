@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { test } from 'node:test';
+import { decodeLife } from '../src/database/codec.ts';
+import { maleBasicOutfits, styleItems } from '../src/data/personalStyle.ts';
+import { createLife } from '../src/engine/create.ts';
+import { postTransaction } from '../src/engine/journal.ts';
+import { applyStyle, basicOutfitLabels, outfitDefaults, stylePreview, styleQuote } from '../src/engine/personalStyle.ts';
+import { newWorld } from '../src/engine/world.ts';
+import { avatarManifest, maleAvatarDefaults } from '../src/portraits/avatarManifest.ts';
+import { playableAvatar } from '../src/portraits/avatarScene.ts';
+import type { AvatarLayer } from '../src/portraits/avatarScene.ts';
+import { maleWardrobeFrames } from '../src/portraits/maleWardrobeFrames.ts';
+import { portraitSrc } from '../src/portraits/portrait.ts';
+
+const wardrobe = ['casual-tee', 'ferrari-jacket', 'itadori-hoodie', 'jester-hoodie', 'korean-tshirt', 'leather-jacket',
+  'manchester-united', 'spidey-hoodie', 'spidey-shirt', 'white-hoodie', 'white-sweatshirt'] as const;
+const legacyOutfits = ['canvas-crew', 'harbor-suit', 'track-zip', 'night-pass', 'shop-coat', 'festival-wrap', 'velvet-collar'] as const;
+const disk = (file: string) => new URL(`../assets/avatars/${file}`, import.meta.url);
+const fromDisk = (file: string) => existsSync(disk(file)) ? file : undefined;
+const { readRgba } = createRequire(import.meta.url)('../scripts/lib/avatar-png.mjs') as {
+  readRgba: (path: URL, size: [number, number]) => Uint8Array;
+};
+const rgba = ({ source, frame }: AvatarLayer<string>) => readRgba(disk(source), [frame.width, frame.height]);
+
+test('all sixteen male outfit choices resolve as fixed registered body and collar pairs', () => {
+  assert.deepEqual(Object.keys(avatarManifest.catalog['adult-male']!.outfit!), ['0', '1', '2', '3', '4', ...wardrobe]);
+  assert.equal(Object.keys(maleWardrobeFrames).length, 14);
+  const choices = [...maleBasicOutfits.map((_, outfit) => ({ outfit })), ...wardrobe.map((outfit) => ({ outfit: 3, wear: { outfit } }))];
+  for (const [index, choice] of choices.entries()) {
+    const appearance = { ...maleAvatarDefaults, ...choice, skin: index % 6,
+      hair: index % 2 ? 'Mullet' as const : 'Buzz Cut' as const, beard: index % 3 ? 'Full Beard' as const : 'Mustache' as const };
+    const scene = playableAvatar(appearance, 24, 'man', fromDisk);
+    assert.ok(scene);
+    const body = scene.layers.find(({ slot }) => slot === 'outfit')!;
+    const collar = scene.layers.find(({ slot }) => slot === 'collar')!;
+    assert.deepEqual(body.frame, collar.frame);
+    assert.equal(body.frame.y + body.frame.height, 1254);
+    assert.equal(avatarManifest.layers[body.id]?.sourceFile, avatarManifest.layers[collar.id]?.sourceFile);
+    assert.ok(existsSync(disk(avatarManifest.layers[body.id]!.sourceFile!)));
+    assert.equal(avatarManifest.layers[body.id]?.palette, undefined);
+    assert.equal(avatarManifest.layers[collar.id]?.palette, undefined);
+    assert.ok(scene.layers.indexOf(body) < scene.layers.findIndex(({ slot }) => slot === 'head'));
+    assert.ok(scene.layers.indexOf(collar) > scene.layers.findIndex(({ slot }) => slot === 'head'));
+    assert.equal(playableAvatar(appearance, 24, 'man', (file) => file === collar.source ? undefined : fromDisk(file)), undefined);
+    assert.equal(playableAvatar(appearance, 24, 'woman', fromDisk), undefined);
+    assert.equal(playableAvatar(appearance, 15, 'man', fromDisk), undefined);
+    assert.match(portraitSrc(appearance, 52, 'man'), /^data:image\/png/);
+    if (index < 2) continue;
+    const torso = rgba(body);
+    const neckline = rgba(collar);
+    let collarPixels = 0;
+    for (let i = 3; i < torso.length; i += 4) {
+      if (!neckline[i]) continue;
+      assert.equal(torso[i], 0);
+      const canvasY = collar.frame.y + Math.floor(i / 4 / collar.frame.width);
+      assert.ok(canvasY >= 900 && canvasY < 1102);
+      collarPixels++;
+    }
+    assert.ok(collarPixels > 100, body.id);
+  }
+});
+
+test('purchase, equip, reload and unequip preserve charges, ownership and the chosen basic index', () => {
+  let life = createLife(16);
+  life.character.age = 24;
+  life.character.gender = 'man';
+  life.year += 24;
+  life.world = newWorld(life.seed, life.year, true);
+  life.character.appearance = { ...maleAvatarDefaults, outfit: 3 };
+  postTransaction(life, 'Test savings', 50000, 'other');
+  assert.deepEqual(basicOutfitLabels(life.character), maleBasicOutfits);
+  assert.deepEqual(basicOutfitLabels({ age: 24, gender: 'woman' }), outfitDefaults);
+  assert.deepEqual(basicOutfitLabels({ age: 9, gender: 'man' }), outfitDefaults);
+
+  const item = 'itadori-hoodie';
+  const buy = { type: 'personal-style', change: 'buy', item } as const;
+  const equip = { type: 'personal-style', change: 'wear', slot: 'outfit', item } as const;
+  const unequip = { type: 'personal-style', change: 'wear', slot: 'outfit' } as const;
+  const balance = life.character.bank;
+  const price = styleQuote(life, buy).fee;
+  const before = JSON.stringify(life);
+  assert.equal(stylePreview(life, buy).wear?.outfit, item);
+  assert.equal(JSON.stringify(life), before);
+  assert.match(applyStyle(life, equip) ?? '', /owned item/);
+  assert.equal(applyStyle(life, buy), null);
+  assert.equal(life.character.appearance.wear, undefined);
+  assert.equal(life.character.bank, balance - price);
+  assert.match(applyStyle(life, buy) ?? '', /already own/);
+  assert.equal(applyStyle(life, equip), null);
+  assert.equal(life.character.appearance.outfit, 3);
+  life = decodeLife(JSON.stringify(life));
+  assert.equal(life.character.appearance.wear?.outfit, item);
+  assert.equal(life.personalCare?.style?.owned?.[item]?.paid, price);
+  const dressed = () => playableAvatar(life.character.appearance, 24, 'man', fromDisk)?.layers.find(({ slot }) => slot === 'outfit')?.source;
+  assert.match(dressed() ?? '', /wardrobe_itadori_hoodie/);
+  assert.equal(applyStyle(life, unequip), null);
+  assert.equal(life.character.appearance.outfit, 3);
+  assert.match(dressed() ?? '', /basic_denim_jacket/);
+  assert.equal(life.character.bank, balance - price);
+  assert.equal(life.transactions.filter(({ category }) => category === 'personal').length, 1);
+  assert.equal(applyStyle(life, { type: 'personal-style', change: 'outfit', index: 4 }), null);
+  assert.equal(life.character.bank, balance - price);
+  assert.match(dressed() ?? '', /basic_hoodie/);
+});
+
+test('existing wardrobe ownership IDs remain valid and use their complete procedural portraits', () => {
+  const life = createLife(16);
+  postTransaction(life, 'Test savings', 100000, 'other');
+  life.character.age = 24;
+  life.year += 24;
+  life.world = newWorld(life.seed, life.year, true);
+  for (const item of legacyOutfits) {
+    assert.equal(styleItems[item].slot, 'outfit');
+    assert.equal(applyStyle(life, { type: 'personal-style', change: 'buy', item }), null);
+    assert.equal(applyStyle(life, { type: 'personal-style', change: 'wear', slot: 'outfit', item }), null);
+    const saved = decodeLife(JSON.stringify(life));
+    assert.ok(saved.personalCare?.style?.owned?.[item]);
+    const appearance = { ...maleAvatarDefaults, wear: saved.character.appearance.wear };
+    assert.equal(playableAvatar(appearance, 24, 'man', fromDisk), undefined);
+    assert.match(portraitSrc(appearance, 24, 'man'), /^data:image\/png/);
+  }
+});

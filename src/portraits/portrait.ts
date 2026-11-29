@@ -83,9 +83,10 @@ export function portraitSrc(app: Appearance, age: number, gender: Gender = 'nonb
     mixColor(palette[2], silver[2], gray / 4)];
 
   drawHairBehind(app.hair, head, hair, hat !== 'None', stage === 'infant');
-  drawTorso(body, app, stage);
+  const adultMale = gender === 'man' && stage === 'adult';
+  drawTorso(body, app, stage, adultMale);
   drawNeck(head, skin, stage);
-  drawCollar(body, app, stage);
+  drawCollar(body, app, stage, adultMale);
   drawNeckDetails(head, app, skin);
   drawFace(head, app, skin, hair, stage, gender, beard, steps);
   drawEarrings(head, app);

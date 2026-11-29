@@ -1,4 +1,5 @@
-import { facialHairOptions, piercings, routines, salonProviders, salonServices, styleItems, styleSlots, tattoos } from '../data/personalStyle.ts';
+import { facialHairOptions, maleBasicOutfits, piercings, routines, salonProviders, salonServices, styleItems, styleSlots, tattoos } from '../data/personalStyle.ts';
+import { portraitAge } from '../portraits/portrait.ts';
 import type { CareHabit, FacialHair, SalonProvider, SalonService, StyleItem, StyleSlot } from '../data/personalStyle.ts';
 import { agingProfile, appearanceIssue, appearanceOptions, mergeAppearance } from './appearance.ts';
 import type { Appearance } from './appearance.ts';
@@ -39,6 +40,8 @@ export type StyleAction = { type: 'personal-style' } & (
 export const styleHistoryLimit = 48;
 const bodyMedical = 'cosmetic-complication' as const;
 export const outfitDefaults = ['Ink Layers', 'Blue Layers', 'Green Knit', 'Plum Jacket', 'Rose Layers'];
+export const basicOutfitLabels = ({ age, gender }: Pick<Life['character'], 'age' | 'gender'>): readonly string[] =>
+  gender === 'man' && portraitAge(age) === 'adult' ? maleBasicOutfits : outfitDefaults;
 function state(life: Life) { return personalCareState(life).style ??= {}; }
 
 export function logStyle(life: Life, kind: StyleMilestone['kind'], detail: string) {
@@ -217,7 +220,7 @@ export function applyStyle(life: Life, action: StyleAction) {
     recordNotice(life, 'life', linked ? 'Body Art Follow-up' : 'Body Art', `${detail}.${linked ? ' I can visit Doctors to review the symptoms.' :
       ' I took time to let the area settle.'}`, { bank: -fee }, 'personal');
   } else if (action.change === 'beard') logStyle(life, 'facial-hair', action.beard);
-  else if (action.change === 'outfit') logStyle(life, 'style', outfitDefaults[action.index]!);
+  else if (action.change === 'outfit') logStyle(life, 'style', basicOutfitLabels(life.character)[action.index]!);
   else if (action.slot === 'outfit') logStyle(life, 'style', action.item ? styleItems[action.item].name : 'Returned to a basic outfit');
   return null;
 }

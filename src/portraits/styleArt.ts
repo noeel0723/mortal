@@ -16,15 +16,25 @@ const basicOutfits: readonly Garment[] = [
   { color: [0x39283e, 0x6d465f, 0xb27f8a], cut: 'coat' },
   { color: [0x49303e, 0xa66672, 0xd49b91], cut: 'crew' },
 ];
+const maleBasicFallbacks: readonly Garment[] = [
+  basicOutfits[0]!, basicOutfits[1]!,
+  { color: [0x292830, 0xded8d4, 0xf4eee6], cut: 'crew' },
+  { color: [0x1c1a20, 0x38373e, 0xa9a0a0], cut: 'coat' },
+  { color: [0x504d57, 0x96939b, 0xddd4d2], cut: 'zip' },
+];
 const wardrobeCuts: Record<OutfitId, Cut> = {
   'canvas-crew': 'crew', 'harbor-suit': 'blazer', 'track-zip': 'zip', 'night-pass': 'coat',
   'shop-coat': 'coat', 'festival-wrap': 'wrap', 'velvet-collar': 'blazer',
+  'casual-tee': 'crew', 'ferrari-jacket': 'zip', 'itadori-hoodie': 'coat', 'jester-hoodie': 'zip',
+  'korean-tshirt': 'blazer', 'leather-jacket': 'coat', 'manchester-united': 'crew', 'spidey-hoodie': 'coat',
+  'spidey-shirt': 'crew', 'white-hoodie': 'coat', 'white-sweatshirt': 'zip',
 };
 const kind = (app: Appearance): OutfitId | undefined => app.wear?.outfit as OutfitId | undefined;
 
-function garment(app: Appearance, stage: PortraitStage): Garment {
+function garment(app: Appearance, stage: PortraitStage, adultMale: boolean): Garment {
   const owned = kind(app);
-  const selected: Garment = owned ? { color: styleItems[owned].palette, cut: wardrobeCuts[owned] } : basicOutfits[app.outfit]!;
+  const basic = adultMale ? maleBasicFallbacks : basicOutfits;
+  const selected: Garment = owned ? { color: styleItems[owned].palette, cut: wardrobeCuts[owned] } : basic[app.outfit]!;
   if (stage === 'infant' || stage === 'child' && selected.cut === 'blazer') {
     return { ...selected, cut: 'crew' };
   }
@@ -36,8 +46,8 @@ const garmentOutline: readonly Point[] = [[-1,80],[4,71],[10,66],[16,63],[25,60]
 const shirt = 0xf2e5d3;
 const shirtShade = 0xc5b8b7;
 
-export function drawTorso(body: Surface, app: Appearance, stage: PortraitStage) {
-  const { color: [shadow, mid, light], cut } = garment(app, stage);
+export function drawTorso(body: Surface, app: Appearance, stage: PortraitStage, adultMale: boolean) {
+  const { color: [shadow, mid, light], cut } = garment(app, stage, adultMale);
   const edge = mixColor(shadow, 0x1d1623, .62);
   const fold = mixColor(shadow, mid, .52);
   body.shape(garmentOutline, edge);
@@ -89,8 +99,8 @@ export function drawNeck(head: Surface, skin: Skin, stage: PortraitStage) {
   }
 }
 
-export function drawCollar(body: Surface, app: Appearance, stage: PortraitStage) {
-  const { color: [shadow, mid, light], cut } = garment(app, stage);
+export function drawCollar(body: Surface, app: Appearance, stage: PortraitStage, adultMale: boolean) {
+  const { color: [shadow, mid, light], cut } = garment(app, stage, adultMale);
   const fold = mixColor(shadow, mid, .56);
   const seam = mixColor(shadow, 0x15101e, .53);
   if (stage === 'infant') {

@@ -205,8 +205,32 @@ try {
   assert.equal(await artboard.locator('[data-avatar-slot="facialHair"], [data-avatar-slot="freckles"]').count(), 0);
   assert.equal(await page.getByLabel('Eye shape').inputValue(), 'Round');
   assert.equal(await page.getByLabel('Mouth', { exact: true }).inputValue(), 'Full');
+  const outfit = page.getByLabel('Outfit', { exact: true });
+  const basics = outfit.locator('optgroup[label="Basic Outfits"]');
+  const wardrobe = outfit.locator('optgroup[label="Wardrobe Items"]');
+  assert.deepEqual(await basics.locator('option').allTextContents(), ['Formal Suit', 'Blue Layers', 'Casual Tee', 'Denim Jacket', 'Hoodie']);
+  const availableClothes = await wardrobe.locator('option').evaluateAll((options) =>
+    options.filter((option) => !option.textContent.includes('Missing PNG')).map((option) => option.value));
+  assert.deepEqual(availableClothes, ['casual-tee', 'ferrari-jacket', 'itadori-hoodie', 'jester-hoodie', 'korean-tshirt',
+    'leather-jacket', 'manchester-united', 'spidey-hoodie', 'spidey-shirt', 'white-hoodie', 'white-sweatshirt']);
+  await hairstyle.selectOption('Mullet');
+  await page.getByLabel('Facial hair', { exact: true }).selectOption('Full Beard');
+  for (const id of ['0', '1', '2', '3', '4', ...availableClothes]) {
+    await outfit.selectOption(id);
+    assert.match(await page.getByTestId('avatar-support').textContent(), /Fully supported/);
+    for (const tile of [artboard, ...[144, 44, 36].map((size) => page.getByTestId(`composition-${size}`))]) {
+      await tile.locator('[data-avatar-slot="outfit"]').evaluate((img) => img.decode());
+      await tile.locator('[data-avatar-slot="collar"]').evaluate((img) => img.decode());
+    }
+    if (id === 'ferrari-jacket' && process.env.MORTAL_CAPTURE_AVATAR) {
+      await page.locator('.size-examples').screenshot({ path: '.expo/web-qa/male-wardrobe-three-sizes.png' });
+    }
+  }
+  await outfit.selectOption('harbor-suit');
+  await page.getByText('No PNG mapping for outfit: harbor-suit.').waitFor();
   await page.getByLabel('Template').selectOption('adult-female');
   await page.getByLabel('Preset').selectOption('modular');
+  assert.match(await basics.locator('option[value="0"]').textContent(), /Ink Layers.*Missing PNG/);
   assert.equal(await hairstyle.locator('optgroup[label$="PNG options"]').count(), 0);
   await hairstyle.selectOption('Curtains');
   assert.match(await page.getByTestId('avatar-support').textContent(), /procedural fallback/);
@@ -214,7 +238,7 @@ try {
   await page.setViewportSize({ width: 320, height: 640 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth));
   assert.deepEqual(errors, []);
-  console.log('Avatar workbench passed for both templates, all male hair and facial options, independent palette controls, 1254px, 144px, 44px and 36px.');
+  console.log('Avatar workbench passed for both templates, prior hair and face options, five basic outfits, eleven wardrobe items, and 1254px/144px/44px/36px.');
 } finally {
   await browser.close();
 }

@@ -1,12 +1,11 @@
-import { facialHairOptions, piercings, styleItems, tattoos } from '../data/personalStyle.ts';
+import { facialHairOptions, maleBasicOutfits, piercings, styleItems, tattoos } from '../data/personalStyle.ts';
 import type { StyleItem, StyleSlot } from '../data/personalStyle.ts';
 import { accessoryOptions, appearanceOptions, facialDetails, noAccessories } from '../engine/appearance.ts';
 import type { Appearance } from '../engine/appearance.ts';
-import { outfitDefaults } from '../engine/personalStyle.ts';
 import type { AvatarComponent } from './avatarManifest.ts';
 import { avatarBackgroundLabels, avatarSkinTones } from './avatarPalettes.ts';
 
-type Option = { id: string; label: string; key?: string; apply: (appearance: Appearance) => Appearance };
+type Option = { id: string; label: string; key?: string; basicOutfit?: number; apply: (appearance: Appearance) => Appearance };
 type Field = { label: string; component?: AvatarComponent; options: Option[]; current: (appearance: Appearance) => string };
 
 function field<K extends keyof Appearance>(
@@ -26,8 +25,8 @@ function field<K extends keyof Appearance>(
 function wardrobe(slot: StyleSlot, label: string): Field {
   const styleIds = (Object.keys(styleItems) as StyleItem[]).filter((id) => styleItems[id].slot === slot);
   const legacy = slot === 'hat' || slot === 'glasses' ? slot : undefined;
-  const basics = slot === 'outfit' ? outfitDefaults.map((title, index) => ({
-    id: String(index), label: title, key: String(index),
+  const basics = slot === 'outfit' ? maleBasicOutfits.map((title, index) => ({
+    id: String(index), label: title, key: String(index), basicOutfit: index,
     apply: (appearance: Appearance) => ({ ...appearance, outfit: index, wear: { ...appearance.wear, outfit: undefined } }),
   })) : legacy ? accessoryOptions[legacy].map((item) => ({
     id: item, label: item, key: item === 'None' ? undefined : item,

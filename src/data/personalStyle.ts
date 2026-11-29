@@ -6,6 +6,7 @@ export const newHairstyles = ['Buzz Cut', 'Side Part', 'Middle Part', 'Curly Hai
 export const facialHairOptions = ['Clean Shaven', 'Light Stubble', 'Heavy Stubble', 'Mustache', 'Goatee', 'Short Beard', 'Full Beard'] as const;
 export const eyebrowOptions = ['Classic', 'Straight', 'Arched'] as const;
 export const freckleOptions = ['None', 'Freckles'] as const;
+export const maleBasicOutfits = ['Formal Suit', 'Blue Layers', 'Casual Tee', 'Denim Jacket', 'Hoodie'] as const;
 export type FacialHair = typeof facialHairOptions[number];
 
 export const routines = {
@@ -25,6 +26,17 @@ export const styleItems = {
   'shop-coat': { name: 'Workshop Coat', slot: 'outfit', group: 'Workwear', price: 1560, palette: [0x53321c, 0x936139, 0xe3bf75] },
   'festival-wrap': { name: 'Festival Wrap', slot: 'outfit', group: 'Occasion', price: 2700, palette: [0x552335, 0x9e394e, 0xffd475] },
   'velvet-collar': { name: 'Velvet Collar Jacket', slot: 'outfit', group: 'Premium', price: 7200, palette: [0x342434, 0x693d55, 0xcfac83] },
+  'casual-tee': { name: 'Charcoal Raglan Tee', slot: 'outfit', group: 'Casual', price: 1150, palette: [0x222128, 0x45434b, 0xb2adb7] },
+  'ferrari-jacket': { name: 'Ferrari Racing Jacket', slot: 'outfit', group: 'Premium', price: 7850, palette: [0x650e18, 0xc61820, 0xf1c75e] },
+  'itadori-hoodie': { name: 'Itadori Hoodie', slot: 'outfit', group: 'Streetwear', price: 2900, palette: [0x26141e, 0x752231, 0xd77771] },
+  'jester-hoodie': { name: 'Jester Hoodie', slot: 'outfit', group: 'Occasion', price: 3250, palette: [0x261820, 0x582737, 0xc495a3] },
+  'korean-tshirt': { name: 'Korean Striped Shirt & Tie', slot: 'outfit', group: 'Formal', price: 2950, palette: [0x786348, 0xc5b58a, 0xf3e5c1] },
+  'leather-jacket': { name: 'Black Leather Jacket', slot: 'outfit', group: 'Premium', price: 5600, palette: [0x15151a, 0x323139, 0x88818c] },
+  'manchester-united': { name: 'Manchester United Jersey', slot: 'outfit', group: 'Sportswear', price: 2850, palette: [0x67111e, 0xbd172d, 0xffe8db] },
+  'spidey-hoodie': { name: 'Spidey Hoodie', slot: 'outfit', group: 'Streetwear', price: 3100, palette: [0x400e1a, 0x981f2e, 0xfaede0] },
+  'spidey-shirt': { name: 'Spidey Shirt', slot: 'outfit', group: 'Casual', price: 1850, palette: [0x591829, 0xc32b40, 0xf37d76] },
+  'white-hoodie': { name: 'White Graphic Hoodie', slot: 'outfit', group: 'Streetwear', price: 2550, palette: [0x645e66, 0xc2b8b4, 0xf5eee4] },
+  'white-sweatshirt': { name: 'White Quarter-Zip Sweatshirt', slot: 'outfit', group: 'Casual', price: 1950, palette: [0xa49580, 0xe0d7c9, 0xfff4e3] },
   'rain-crown': { name: 'Rain Crown Cap', slot: 'hat', group: 'Streetwear', price: 780, palette: [0x263249, 0x5a75a8, 0xaed0ee] },
   'lookout-hat': { name: 'Lookout Hat', slot: 'hat', group: 'Casual', price: 1100, palette: [0x453237, 0xab7356, 0xf8cda6] },
   'tide-frames': { name: 'Tide Frames', slot: 'glasses', group: 'Formal', price: 1350, palette: [0x254743, 0x629b8c, 0xbfefdb] },

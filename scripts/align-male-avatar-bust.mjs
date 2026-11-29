@@ -11,7 +11,7 @@ const rearCutoff = 824;
 
 const frontFile = 'hair/hair_male_tousled_front.png';
 const rearFile = 'hair/hair_male_tousled_back.png';
-const suitFile = 'outfits/outfit_male_formal_suit.png';
+const suitFile = 'outfits/outfit_male_basic_formal_suit.png';
 const sourceLayer = (path) => readRgba(new URL(`layers/${path}`, avatars), size);
 const front = sourceLayer(frontFile);
 const rear = sourceLayer(rearFile);

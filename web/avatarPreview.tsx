@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Appearance } from '../src/engine/appearance';
+import { outfitDefaults } from '../src/engine/personalStyle';
 import { anchorLabels, avatarManifest, avatarSlots, completeMaleAvatar, completeMaleFace, maleAvatarDefaults } from '../src/portraits/avatarManifest';
 import type { AvatarAnchor, AvatarSelection, AvatarSlot, AvatarTemplate, AvatarTemplateId } from '../src/portraits/avatarManifest';
 import { avatarAppearanceFields } from '../src/portraits/avatarOptions';
@@ -60,8 +61,11 @@ function AppearanceControls({ appearance, templateId, onChange }: {
       {avatarAppearanceFields.map(({ label, current, component, options }) => {
         const mapping = component ? catalog?.[component] ?? {} : {};
         const available = (key?: string) => !component || !key || Object.hasOwn(mapping, key);
-        const createOption = ({ id, label: title, key }: typeof options[number]) =>
-          <option key={id} value={id}>{title}{available(key) ? '' : ' · Missing PNG'}</option>;
+        const createOption = ({ id, label: title, key, basicOutfit }: typeof options[number]) =>
+          <option key={id} value={id}>
+            {templateId === 'adult-female' && basicOutfit !== undefined ? outfitDefaults[basicOutfit] : title}
+            {available(key) ? '' : ' · Missing PNG'}
+          </option>;
         const pngHair = component === 'hair' ? options.filter(({ key }) => available(key)) : [];
         return <label key={label}>{label}
           <select aria-label={label} value={current(appearance)} onChange={(event) => {
@@ -71,6 +75,9 @@ function AppearanceControls({ appearance, templateId, onChange }: {
             {component === 'hair' ? <>
               {pngHair.length > 0 && <optgroup label={`${avatarManifest.templates[templateId].label} PNG options`}>{pngHair.map(createOption)}</optgroup>}
               <optgroup label="Procedural only">{options.filter(({ key }) => !available(key)).map(createOption)}</optgroup>
+            </> : component === 'outfit' ? <>
+              <optgroup label="Basic Outfits">{options.filter(({ basicOutfit }) => basicOutfit !== undefined).map(createOption)}</optgroup>
+              <optgroup label="Wardrobe Items">{options.filter(({ basicOutfit }) => basicOutfit === undefined).map(createOption)}</optgroup>
             </> : options.map(createOption)}
           </select>
         </label>;

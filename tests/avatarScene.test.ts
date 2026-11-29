@@ -99,7 +99,7 @@ test('the approved artwork now plays with its original files and only for covere
   for (const age of [0, 10, 17, 45, 75]) assert.equal(playableAvatar(supported, age, 'man', diskSource), undefined);
   for (const gender of ['woman', 'nonbinary'] as const) assert.equal(playableAvatar(supported, 25, gender, diskSource), undefined);
   const unsupported = [
-    { ...supported, outfit: 2 }, { ...supported, hair: 'Bob' },
+    { ...supported, hair: 'Bob' },
     { ...supported, wear: { outfit: 'harbor-suit' } }, { ...supported, accessories: { hat: 'None', glasses: 'Round Frames' } },
     { ...supported, accessories: { hat: 'None', glasses: 'Prescription Frames' } }, { ...supported, wear: { neck: 'moon-chain' } },
     { ...supported, makeup: true }, { ...supported, tattoo: 'sprig' }, { ...supported, piercing: 'stud' },
