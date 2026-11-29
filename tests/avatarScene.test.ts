@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { creationAppearance } from '../src/engine/appearance.ts';
+import type { AvatarManifest, AvatarSelection, AvatarSlot } from '../src/portraits/avatarManifest.ts';
+import { anchorLabels, avatarManifest } from '../src/portraits/avatarManifest.ts';
+import { avatarFramePercent, composeAvatar, playableAvatar } from '../src/portraits/avatarScene.ts';
+
+const diskSource = (file: string) => existsSync(new URL(`../assets/avatars/${file}`, import.meta.url)) ? file : undefined;
+
+test('the original adult PNGs and art references match their declared dimensions', () => {
+  for (const template of Object.values(avatarManifest.templates)) {
+    const base = avatarManifest.layers[template.base]!;
+    for (const asset of [base, template.reference]) {
+      const path = new URL(`../assets/avatars/${asset.file}`, import.meta.url);
+      if (!existsSync(path)) continue;
+      const png = readFileSync(path);
+      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [...asset.size]);
+      assert.equal(png[24], 8);
+      assert.equal(png[25], 6);
+    }
+    assert.deepEqual(Object.keys(template.anchors).sort(), Object.keys(anchorLabels).sort());
+    assert.ok(template.anchors.leftEye[0] < template.anchors.bridge[0]);
+    assert.ok(template.anchors.rightEye[0] > template.anchors.bridge[0]);
+    assert.ok(template.anchors.chin[1] < template.anchors.neck[1]);
+  }
+});
+
+test('adult template preview uses the original canvas and reports a missing base without substituting reference artwork', () => {
+  for (const id of ['adult-male', 'adult-female'] as const) {
+    const preview = composeAvatar(id, {}, diskSource);
+    if (preview.layers.length) {
+      assert.equal(preview.layers.length, 1);
+      assert.equal(preview.layers[0]!.slot, 'head');
+      assert.notEqual(preview.layers[0]!.source, preview.template.reference.file);
+      assert.deepEqual(avatarFramePercent(preview.layers[0]!.frame, preview.template), { left: '0%', top: '0%', width: '100%', height: '100%' });
+    }
+    const missing = composeAvatar(id, {}, () => undefined);
+    assert.equal(missing.layers.length, 0);
+    assert.match(missing.issues[0]!, /Missing PNG/);
+  }
+});
+
+const selection: AvatarSelection = {
+  frontHair: 'front-hair', backHair: 'back-hair', eyebrows: 'brows', eyes: 'eyes', outfit: 'outfit', mouth: 'mouth', nose: 'nose',
+};
+const fixtures: AvatarManifest = {
+  ...avatarManifest,
+  layers: {
+    ...avatarManifest.layers,
+    ...Object.fromEntries(Object.entries(selection).map(([slot, id]) => [id, {
+      label: id, file: `layers/${id}.png`, size: [80, 60], slot: slot as AvatarSlot,
+      templates: ['adult-male', 'adult-female'], anchor: slot === 'eyes' ? 'leftEye' : 'neck',
+      pivot: [20, 10], scale: .5,
+    }])),
+  },
+  recipes: [
+    { template: 'adult-male', matches: () => true, selection },
+    { template: 'adult-female', matches: () => true, selection },
+  ],
+};
+const fixtureSource = (file: string) => file;
+
+test('a shared layer is registered independently on both heads and paint order does not depend on selection order', () => {
+  const male = composeAvatar('adult-male', selection, fixtureSource, fixtures);
+  const female = composeAvatar('adult-female', selection, fixtureSource, fixtures);
+  assert.deepEqual(male.layers.map(({ slot }) => slot), ['backHair', 'outfit', 'head', 'eyebrows', 'eyes', 'nose', 'mouth', 'frontHair']);
+  const eyeFor = (result: typeof male) => result.layers.find(({ slot }) => slot === 'eyes')!;
+  assert.equal(eyeFor(male).source, eyeFor(female).source);
+  assert.deepEqual(eyeFor(male).frame, { x: 508, y: 615, width: 40, height: 30 });
+  assert.deepEqual(eyeFor(female).frame, { x: 483, y: 610, width: 40, height: 30 });
+  const wrongLayer = composeAvatar('adult-female', { eyes: 'male-adult-head' }, fixtureSource, fixtures);
+  assert.equal(wrongLayer.layers.length, 1);
+  assert.match(wrongLayer.issues[0]!, /incompatible/);
+});
+
+test('playable portraits only use a complete, matching adult scene and otherwise request the full fallback', () => {
+  const canDraw = (age: number, gender: 'man' | 'woman' | 'nonbinary') => playableAvatar(creationAppearance, age, gender, fixtureSource, fixtures);
+  assert.equal(playableAvatar(creationAppearance, 25, 'man', fixtureSource), undefined);
+  assert.ok(canDraw(25, 'man'));
+  assert.ok(canDraw(25, 'woman'));
+  assert.equal(canDraw(25, 'nonbinary'), undefined);
+  for (const age of [0, 10, 17, 45, 71]) assert.equal(canDraw(age, 'man'), undefined);
+  const missingEyes = (file: string) => file === 'layers/eyes.png' ? undefined : file;
+  assert.equal(playableAvatar(creationAppearance, 25, 'man', missingEyes, fixtures), undefined);
+  const missingBase = (file: string) => file === 'references/male_adult_base.png' ? undefined : file;
+  assert.equal(playableAvatar(creationAppearance, 25, 'man', missingBase, fixtures), undefined);
+  const partial = { ...fixtures, recipes: [{ ...fixtures.recipes[0]!, selection: { eyes: 'eyes' } }] };
+  assert.equal(playableAvatar(creationAppearance, 25, 'man', fixtureSource, partial), undefined);
+  const glasses = { ...creationAppearance, accessories: { hat: 'None', glasses: 'Round Frames' } } as const;
+  assert.equal(playableAvatar(glasses, 25, 'man', fixtureSource, fixtures), undefined);
+});

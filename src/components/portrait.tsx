@@ -5,12 +5,18 @@ import type { Appearance } from '../engine/appearance';
 import { portraitSrc } from '../portraits/portrait';
 import { colors, radius, space } from '../theme/tokens';
 import { shared } from './ui';
+import { avatarLayerKey } from './avatarLayerReadiness';
+import { nativeAvatarSource } from './avatarSources';
+import { NativeAvatarPng } from './nativeAvatarPng';
+import { playableAvatar } from '../portraits/avatarScene';
 
 export function Portrait({ appearance, age, gender, size = 44, label }: {
   appearance: Appearance; age: number; gender: Gender; size?: number; label?: string;
 }) {
-  return <Image source={{ uri: portraitSrc(appearance, age, gender) }} accessible={!!label} accessibilityLabel={label}
-    style={[styles.portrait, { width: size, height: size }]} resizeMode="contain" fadeDuration={0} />;
+  const scene = playableAvatar(appearance, age, gender, nativeAvatarSource);
+  const fallback = <Image source={{ uri: portraitSrc(appearance, age, gender) }} accessible={!scene && !!label}
+    accessibilityLabel={scene ? undefined : label} style={[styles.portrait, { width: size, height: size }]} resizeMode="contain" fadeDuration={0} />;
+  return scene ? <NativeAvatarPng key={avatarLayerKey(scene.layers)} scene={scene} size={size} label={label} fallback={fallback} /> : fallback;
 }
 
 export function PortraitEditor({ appearance, age, gender, hairOnly, onChange }: {

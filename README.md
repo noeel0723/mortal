@@ -56,6 +56,8 @@ Earlier academic grades from version 1 saves are unavailable. Qualifications now
 
 Use **Custom Life → Appearance** to choose a hairstyle, hair color, eyes, nose, and mouth. Random lives can use **Activities → Customize Appearance** at age zero. After the first **Age Up**, use **Activities → Change Hairstyle** to edit your hair. Tap your portrait in the journal for **My Profile**. When you open a contact from **Relationships** or **Class**, tap their name or portrait to see their profile and bond. Available interactions depend on the contact’s role and your age.
 
+The adult PNG templates and their layer guides can be inspected in the [avatar workbench](assets/avatars/README.md). The game continues to use its complete procedural portraits while the PNG catalog is being supplied.
+
 Six age stages and masculine, feminine and neutral portrait bases use the same saved appearance options. Hair, clothing, eyewear and facial hair are rendered together with compatible lighting and overlaps.
 
 Version 1 and 2 saves get stable portraits when they open. Versions 1–10 load as version 11 and persist in the new format on the next successful save. Existing contacts, relationships, assets, bank balances, skills, and decisions retain their records. Older relationships start with expectations unrecorded. Versions 1–8 start recording Veyra’s economy at their current year with a consumer price index of 100. Known acquisition prices stay on record and unknown prices continue to show as unknown. Active job offers keep their original pay until they expire.

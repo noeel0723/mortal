@@ -6,11 +6,20 @@ import type { Life } from '../src/engine/types';
 import { portraitSize, portraitSrc } from '../src/portraits/portrait';
 import { useGame } from './browserStore';
 import { Button } from './ui';
+import { avatarLayerKey } from '../src/components/avatarLayerReadiness';
+import { playableAvatar } from '../src/portraits/avatarScene';
+import { WebAvatarPng } from './avatarPng';
+import { webAvatarSource } from './avatarSources';
 
 export function Portrait({ appearance, age, gender, label = '', large = false }: {
   appearance: Appearance; age: number; gender: Gender; label?: string; large?: boolean;
 }) {
-  return <img className={`portrait${large ? ' portrait--large' : ''}`} src={portraitSrc(appearance, age, gender)} alt={label} width={portraitSize} height={portraitSize} />;
+  const scene = playableAvatar(appearance, age, gender, webAvatarSource);
+  const className = `portrait${large ? ' portrait--large' : ''}`;
+  const src = portraitSrc(appearance, age, gender);
+  if (!scene) return <img className={className} src={src} alt={label} width={portraitSize} height={portraitSize} />;
+  return <WebAvatarPng key={avatarLayerKey(scene.layers)} scene={scene} label={label} className={className}
+    fallback={<img className={className} src={src} alt="" width={portraitSize} height={portraitSize} style={{ width: '100%' }} />} />;
 }
 
 export function PortraitEditor({ appearance, age, gender, hairOnly, onChange }: {
