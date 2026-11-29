@@ -1,62 +1,270 @@
+import { appearanceOptions } from './appearance.ts';
+import { clinicalDefinition } from '../data/medicalCatalog.ts';
+import type { Appearance, AppearanceChoices } from './appearance.ts';
+import { inpatient } from './advancedMedical.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
-import { seededRandom } from './random.ts';
-import type { Gender, Life } from './types.ts';
+import { canStartIllness, startIllness } from './health.ts';
+import { caseId, playerPatient } from './healthTypes.ts';
+import { clamp, record } from './journal.ts';
+import { npcRandom } from './npcs.ts';
+import { localExpense } from './pricing.ts';
+import type { City, Life } from './types.ts';
 import type { Emoji } from '../theme/tokens.ts';
 
-type Procedure = { id: string; title: string; detail: string; icon: Emoji; cost: number; improvement: number; gender?: Gender };
-
+type Area = 'expression' | 'eyes' | 'contour' | 'nose' | 'abdomen' | 'chest';
+type Procedure = { id: string; title: string; detail: string; icon: Emoji; cost: number; area: Area; health: number;
+  recovery: 0 | 1; interval: number; complexity: number; feature?: 'eyes' | 'nose' };
 export const procedures = [
-  { id: 'botox', title: 'Botox', detail: 'Soften expression lines', icon: 'syringe', cost: 1900, improvement: 5 },
-  { id: 'eyelid', title: 'Eyelid Surgery', detail: 'Refresh the eye area', icon: 'eye', cost: 4500, improvement: 8 },
-  { id: 'face-lift', title: 'Face Lift', detail: 'Lift facial contours', icon: 'mirror', cost: 7800, improvement: 14 },
-  { id: 'liposuction', title: 'Liposuction', detail: 'Change body contours', icon: 'ruler', cost: 5400, improvement: 9 },
-  { id: 'nose', title: 'Nose Reshaping', detail: 'Change the shape of your nose', icon: 'nose', cost: 5700, improvement: 10 },
-  { id: 'tummy-tuck', title: 'Tummy Tuck', detail: 'Contour the abdomen', icon: 'bandage', cost: 6200, improvement: 11 },
-  { id: 'chest-augmentation', title: 'Chest Augmentation', detail: 'Add volume to the chest', icon: 'blouse', cost: 6900, improvement: 10, gender: 'woman' },
-  { id: 'chest-contouring', title: 'Chest Contouring', detail: 'Define the chest profile', icon: 'shirt', cost: 6900, improvement: 10, gender: 'man' },
+  { id: 'botox', title: 'Botox', detail: 'Temporary changes to expression lines', icon: 'syringe', cost: 1900,
+    area: 'expression', health: 55, recovery: 0, interval: 1, complexity: 0 },
+  { id: 'eyelid', title: 'Eyelid Surgery', detail: 'Choose an eye-shape adjustment', icon: 'eye', cost: 4500,
+    area: 'eyes', feature: 'eyes', health: 62, recovery: 1, interval: 3, complexity: 2 },
+  { id: 'face-lift', title: 'Face Lift', detail: 'Adjust facial contours', icon: 'mirror', cost: 7800,
+    area: 'contour', health: 70, recovery: 1, interval: 4, complexity: 3 },
+  { id: 'liposuction', title: 'Liposuction', detail: 'Adjust body contours', icon: 'ruler', cost: 5400,
+    area: 'abdomen', health: 65, recovery: 1, interval: 2, complexity: 2 },
+  { id: 'nose', title: 'Nose Reshaping', detail: 'Choose a nose-shape adjustment', icon: 'nose', cost: 5700,
+    area: 'nose', feature: 'nose', health: 64, recovery: 1, interval: 3, complexity: 2 },
+  { id: 'tummy-tuck', title: 'Tummy Tuck', detail: 'Adjust abdominal contours', icon: 'bandage', cost: 6200,
+    area: 'abdomen', health: 70, recovery: 1, interval: 3, complexity: 3 },
+  { id: 'chest-augmentation', title: 'Chest Augmentation', detail: 'Add volume to the chest', icon: 'blouse', cost: 6900,
+    area: 'chest', health: 67, recovery: 1, interval: 3, complexity: 2 },
+  { id: 'chest-contouring', title: 'Chest Contouring', detail: 'Define the chest profile', icon: 'shirt', cost: 6900,
+    area: 'chest', health: 70, recovery: 1, interval: 3, complexity: 3 },
 ] as const satisfies readonly Procedure[];
 export type ProcedureId = typeof procedures[number]['id'];
 
 export const surgeons = [
-  { id: 'local', name: 'Dr. Avery Brooks', quality: 'Standard', chance: 58, multiplier: 1 },
-  { id: 'experienced', name: 'Dr. Maya Patel', quality: 'Experienced', chance: 78, multiplier: 1.55 },
-  { id: 'specialist', name: 'Dr. Aoi Takahashi', quality: 'Specialist', chance: 94, multiplier: 2.3 },
-] as const;
+  { id: 'local', name: 'Dr. Avery Brooks', quality: 'Standard', multiplier: 1, base: 66, focus: ['expression', 'abdomen'] },
+  { id: 'experienced', name: 'Dr. Maya Patel', quality: 'Experienced', multiplier: 1.55, base: 72, focus: ['eyes', 'nose'] },
+  { id: 'specialist', name: 'Dr. Aoi Takahashi', quality: 'Specialist', multiplier: 2.3, base: 76, focus: ['contour', 'chest'] },
+] as const satisfies readonly { id: string; name: string; quality: string; multiplier: number; base: number; focus: readonly Area[] }[];
 export type SurgeonId = typeof surgeons[number]['id'];
+export type CosmeticTarget = AppearanceChoices['eyes' | 'nose'];
+export type Consultation = { procedure: ProcedureId; surgeon: SurgeonId; city: City; year: number; fee: number; target?: CosmeticTarget };
+export const cosmeticOutcomes = ['satisfactory', 'neutral', 'disappointing', 'complication'] as const;
+export type CosmeticRecord = Consultation & {
+  outcome: typeof cosmeticOutcomes[number]; ready: number; stage: 'recovering' | 'complete' | 'interrupted';
+  followUp?: number; medicalCase?: string; change?: number;
+};
+export type PersonalCareState = { baseline: number; styled?: number; assessed?: Consultation; records?: CosmeticRecord[];
+  temporary?: { until: number; change: number } };
 
-export function availableProcedures(life: Life) {
-  return procedures.filter((item) => !('gender' in item) || life.character.gender === 'nonbinary' || life.character.gender === item.gender);
+export function personalCareState(life: Life) {
+  return life.personalCare ??= { baseline: life.character.attributes.looks };
 }
 
-export function findProcedure(life: Life, id?: string) {
-  return availableProcedures(life).find((procedure) => procedure.id === id);
+export const findProcedure = (id?: string): (Procedure & { id: ProcedureId }) | undefined =>
+  procedures.find((procedure) => procedure.id === id);
+export const surgeryFee = (life: Life, procedure: Procedure, surgeon: typeof surgeons[number]) =>
+  localExpense(life.world, life.character.city, Math.round(procedure.cost * surgeon.multiplier));
+export const currentRecovery = (life: Life) => life.personalCare?.records?.findLast((entry) => entry.stage === 'recovering');
+
+export function cosmeticRecoveryIssue(life: Life, effort: number) {
+  const healing = currentRecovery(life);
+  return healing && effort >= 8 && life.year < healing.ready ? 'Choose gentle activity while recovering from a cosmetic procedure.' : null;
 }
 
-export const surgeryFee = (procedure: Procedure, surgeon: typeof surgeons[number]) => Math.round(procedure.cost * surgeon.multiplier);
-
-export function surgeryIssue(life: Life) {
-  if (life.character.causeOfDeath || life.pending) return 'Resolve the current life event first.';
-  return life.character.age < 18 ? 'Available from age 18.' : null;
+export function procedureTarget(life: Life, procedure: Procedure) {
+  return procedure.feature ? appearanceOptions[procedure.feature].values.filter((value) => value !== life.character.appearance[procedure.feature!]) : [];
 }
 
-export function performSurgery(life: Life, procedureId: ProcedureId, surgeonId: SurgeonId) {
-  const issue = surgeryIssue(life);
-  if (issue) return issue;
-  const procedure = findProcedure(life, procedureId);
-  const surgeon = surgeons.find(({ id }) => id === surgeonId);
+export function validCosmeticTarget(procedure: Procedure, target: unknown): target is CosmeticTarget | undefined {
+  return procedure.feature ? appearanceOptions[procedure.feature].values.some((item) => item === target) : target === undefined;
+}
+
+export function cosmeticPreview(appearance: Appearance, procedure: Procedure, target?: CosmeticTarget): Appearance {
+  if (procedure.feature === 'eyes' && appearanceOptions.eyes.values.some((item) => item === target)) {
+    return { ...appearance, eyes: target as Appearance['eyes'] };
+  }
+  if (procedure.feature === 'nose' && appearanceOptions.nose.values.some((item) => item === target)) {
+    return { ...appearance, nose: target as Appearance['nose'] };
+  }
+  return appearance;
+}
+
+function blocked(life: Life) {
+  return life.character.causeOfDeath ? 'This life has already ended.' : life.pending ? 'Resolve the current life event first.' : null;
+}
+
+export function surgeryIssue(life: Life, procedure?: Procedure) {
+  const { age, attributes } = life.character;
+  const currentIssue = blocked(life);
+  if (currentIssue) return currentIssue;
+  if (age < 18) return 'Available from age 18.';
+  if (currentRecovery(life)) return 'Complete recovery and follow-up for your existing procedure first.';
+  if (life.social.pregnancies?.some(({ mother }) => mother === playerPatient)) return 'Elective procedures are deferred during pregnancy.';
+  if (life.illnesses.some((item) => item.patient === playerPatient &&
+    (item.urgent || inpatient(item) || item.level === 'severe' && item.status !== 'managed' && item.status !== 'remission'))) {
+    return 'Resolve the current medical concern before booking elective care.';
+  }
+  if (life.illnesses.some((item) => {
+    if (item.patient !== playerPatient || item.status === 'managed' || item.status === 'remission') return false;
+    const clinical = clinicalDefinition(item.illness);
+    return ['flu', 'bronchitis', 'pneumonia'].includes(item.illness) ||
+      item.level === 'moderate' && (!!procedure?.complexity && clinical?.kind === 'injury' ||
+        procedure?.area === 'eyes' && clinical?.function === 'vision');
+  })) return 'The surgeon recommends reviewing the active symptoms before booking.';
+  if (attributes.health < (procedure?.health ?? 55)) return 'The surgeon recommends waiting until your health is more stable.';
+  const history = life.personalCare?.records ?? [];
+  if (history.some((item) => item.year === life.year)) return 'Another elective procedure can be considered after Age Up.';
+  if (procedure && history.some((item) => {
+    const previous = findProcedure(item.procedure);
+    return previous?.area === procedure.area &&
+      life.year < Math.max((item.followUp ?? item.ready) + 1, item.year + Math.max(procedure.interval, previous.interval));
+  })) return 'This treatment area needs more time before a repeat procedure.';
+  if (!canStartIllness(life, 'cosmetic-complication')) return 'The clinic recommends reviewing your existing medical cases first.';
+  return null;
+}
+
+export function cosmeticQuote(life: Life, procedure: Procedure, surgeon: typeof surgeons[number]) {
+  const focused = surgeon.focus.some((area) => area === procedure.area);
+  const complexity = procedure.complexity;
+  const satisfactory = Math.min(90, surgeon.base + (focused ? 16 : 0) - complexity * 3);
+  const complication = Math.max(3, 4 + complexity * 2 + (life.character.attributes.health < 70 ? 2 : 0) -
+    (focused ? 3 : 0) - (surgeon.id === 'local' ? 0 : 2));
+  const fee = surgeryFee(life, procedure, surgeon);
+  return { fee, satisfactory, complication, focused, issue: surgeryIssue(life, procedure) };
+}
+
+export function consultSurgery(life: Life, id: ProcedureId, surgeonId: SurgeonId, target?: CosmeticTarget) {
+  const procedure = findProcedure(id);
+  const surgeon = surgeons.find((item) => item.id === surgeonId);
   if (!procedure || !surgeon) return 'Choose a procedure and a surgeon.';
-  const fee = surgeryFee(procedure, surgeon);
-  if (life.character.bank < fee) return 'Your balance does not cover this surgeon.';
-  const random = seededRandom(life.random);
-  const successful = random.next() * 100 < surgeon.chance;
-  const looks = successful ? procedure.improvement + random.integer(0, 3) : -random.integer(5, 13);
-  life.random = random.state;
+  const quote = cosmeticQuote(life, procedure, surgeon);
+  if (quote.issue) return quote.issue;
+  if (!validCosmeticTarget(procedure, target) || procedure.feature && !procedureTarget(life, procedure).some((item) => item === target)) {
+    return 'Choose a different shape for your consultation.';
+  }
+  personalCareState(life).assessed = { procedure: id, surgeon: surgeonId, year: life.year, city: life.character.city,
+    fee: quote.fee, ...(target ? { target } : {}) };
+  return null;
+}
+
+export function cancelConsultation(life: Life) {
+  const issue = blocked(life);
+  if (issue) return issue;
+  if (!life.personalCare?.assessed) return 'There is no consultation to clear.';
+  delete life.personalCare.assessed;
+  return null;
+}
+
+export function bookingIssue(life: Life, id: ProcedureId, surgeonId: SurgeonId) {
+  const procedure = findProcedure(id);
+  const surgeon = surgeons.find((item) => item.id === surgeonId);
+  if (!procedure || !surgeon) return 'Choose a procedure and a surgeon.';
+  const issue = surgeryIssue(life, procedure);
+  if (issue) return issue;
+  const assessment = life.personalCare?.assessed;
+  if (!assessment || assessment.year !== life.year || assessment.city !== life.character.city ||
+    assessment.procedure !== id || assessment.surgeon !== surgeonId || assessment.fee !== surgeryFee(life, procedure, surgeon)) {
+    return 'Complete a current consultation and review the quote before booking.';
+  }
+  return life.character.bank < assessment.fee ? 'Your balance does not cover this procedure.' : null;
+}
+
+export function performSurgery(life: Life, id: ProcedureId, surgeonId: SurgeonId) {
+  const issue = bookingIssue(life, id, surgeonId);
+  if (issue) return issue;
+  const care = personalCareState(life);
+  const assessment = care.assessed!;
+  const procedure = findProcedure(id)!;
+  const surgeon = surgeons.find((item) => item.id === surgeonId)!;
+  const quote = cosmeticQuote(life, procedure, surgeon);
+  const random = npcRandom(life, `cosmetic:${id}`, life.year);
+  const roll = random.integer(0, 99);
+  const outcome = roll < quote.complication ? 'complication' :
+    roll < quote.complication + quote.satisfactory ? 'satisfactory' : roll < 96 ? 'neutral' : 'disappointing';
+  let medicalCase: string | undefined;
+  let urgent = false;
+  if (outcome === 'complication') {
+    const condition = startIllness(life, 'cosmetic-complication', undefined, 'My elective procedure needed medical follow-up.', false);
+    if (!condition) return 'The clinic recommends reviewing your existing medical cases first.';
+    urgent = random.next() < .22 && procedure.complexity >= 2;
+    if (urgent) {
+      condition.level = 'severe';
+      condition.urgent = true;
+    }
+    medicalCase = caseId(condition);
+  }
+  const ready = life.year + (medicalCase ? 1 : procedure.recovery);
+  care.records = [...(care.records ?? []), { ...assessment, outcome, ready, stage: 'recovering', ...(medicalCase ? { medicalCase } : {}) }];
+  delete care.assessed;
+  const story = urgent ? 'The complication needs urgent care. Visit the Emergency Room in Doctors.' :
+    outcome === 'complication' ? 'The procedure led to a complication. Visit Doctors for the new case before cosmetic follow-up.' :
+    outcome === 'satisfactory' ? 'The procedure went as planned. The surgeon will review the result once recovery is complete.' :
+      outcome === 'neutral' ? 'The initial change was subtle. The surgeon scheduled a review.' :
+        'The initial result fell short of what I hoped for. The surgeon scheduled a review.';
+  recordNotice(life, 'health', outcome === 'complication' ? 'Surgery Complication' : 'Cosmetic Recovery',
+    `${surgeon.name} completed my ${procedure.title.toLowerCase()}. ${story}`, { bank: -assessment.fee }, 'personal');
+  return null;
+}
+
+export function followUpIssue(life: Life) {
+  const issue = blocked(life);
+  if (issue) return issue;
+  const healing = currentRecovery(life);
+  if (!healing) return 'There is no procedure awaiting follow-up.';
+  if (healing.medicalCase && life.illnesses.some((item) => caseId(item) === healing.medicalCase)) {
+    return 'Resolve the complication through Doctors before this follow-up.';
+  }
+  return life.year < healing.ready ? `Follow-up is available in ${healing.ready} after recovery.` : null;
+}
+
+export function finishSurgery(life: Life) {
+  const issue = followUpIssue(life);
+  if (issue) return issue;
+  const care = personalCareState(life);
+  const healing = currentRecovery(life)!;
+  const procedure = findProcedure(healing.procedure)!;
+  const appearance = life.character.appearance;
   const before = life.character.attributes.looks;
-  const service = procedure.title.toLowerCase();
-  const story = successful ? `${surgeon.name} completed my ${service}. I was pleased with the result after it healed.` :
-    `I had a complication after my ${service} with ${surgeon.name}. The result left me unhappy with my appearance.`;
-  const notice = recordNotice(life, 'health', successful ? 'Cosmetic Procedure Complete' : 'Surgery Complication', story,
-    { looks, bank: -fee }, 'medical');
+  const remaining = Math.max(0, 6 - (care.records ?? []).reduce((sum, item) =>
+    sum + (item.procedure !== 'botox' ? Math.max(0, item.change ?? 0) : 0), 0));
+  const satisfactory = healing.outcome === 'satisfactory';
+  const delta = procedure.id === 'botox' ? Number(satisfactory) :
+    satisfactory ? Math.min(remaining, procedure.feature ? 2 : 1) : healing.outcome === 'disappointing' ? -1 : 0;
+  if (satisfactory) life.character.appearance = cosmeticPreview(appearance, procedure, healing.target);
+  const result = satisfactory && procedure.feature ? `The chosen ${procedure.feature === 'eyes' ? 'eye shape' : 'nose shape'} is now visible in my portrait.` :
+    satisfactory && procedure.id === 'botox' ? 'I was pleased with the subtle temporary change. It will fade after Age Up.' :
+      satisfactory ? 'I was pleased with the result. This change is outside the detail shown in my pixel portrait.' :
+        healing.outcome === 'complication' ? 'My complication was resolved. I kept the appearance I had before the procedure.' :
+          healing.outcome === 'disappointing' ? 'The result did not meet my expectations. My portrait stayed as it was.' :
+            'The result was subtle and my portrait stayed as it was.';
+  const notice = recordNotice(life, 'health', 'Cosmetic Follow-up', result, { looks: delta });
+  const change = life.character.attributes.looks - before;
+  if (procedure.id === 'botox' && change > 0) care.temporary = { until: life.year + 1, change };
+  care.records = care.records!.map((item) => item === healing ? { ...item, stage: 'complete', followUp: life.year, change } : item);
   notice.meter = resultMeter('Looks', before, life.character.attributes.looks);
   return null;
+}
+
+export function advanceAppearance(life: Life) {
+  const care = personalCareState(life);
+  delete care.assessed;
+  if (care.temporary && care.temporary.until <= life.year) {
+    record(life, 'life', 'The temporary cosmetic effect faded.', { looks: -care.temporary.change });
+    delete care.temporary;
+  }
+  if (life.character.age < 8 || life.year % 3 !== 0) return;
+  const { looks } = life.character.attributes;
+  const style = care.styled === life.year - 1;
+  const healthyRoutine = !!life.lifestyle && life.lifestyle.sleep >= 62 && life.lifestyle.recovery >= 58;
+  const permanent = (care.records ?? []).reduce((sum, item) => sum + (item.procedure === 'botox' ? 0 : item.change ?? 0), 0);
+  const target = clamp(care.baseline + permanent + (healthyRoutine ? 4 : 0) + (style ? 1 : 0));
+  const roll = npcRandom(life, 'natural-appearance-change', life.year).integer(0, 5);
+  const direction = looks < target - 1 ? 1 : looks > target + 1 ? -1 : roll === 0 ? -1 : roll === 5 ? 1 : 0;
+  if (direction && (roll >= 3 || Math.abs(looks - target) <= 1)) life.character.attributes.looks = clamp(looks + direction);
+}
+
+export function closeAppearanceOnDeath(life: Life) {
+  const care = life.personalCare;
+  if (!care) return;
+  delete care.assessed;
+  if (care.temporary && care.temporary.until <= life.year) {
+    life.character.attributes.looks = clamp(life.character.attributes.looks - care.temporary.change);
+  }
+  delete care.temporary;
+  const recovery = currentRecovery(life);
+  if (recovery) care.records = care.records?.map((item) => item === recovery ? { ...item, stage: 'interrupted' } : item);
 }

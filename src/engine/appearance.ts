@@ -18,9 +18,9 @@ export const accessoryOptions = {
   hat: ['None', 'Ferrari Edition Cap', 'Knit Beanie', 'Bucket Hat', 'Fedora', 'Sun Hat'],
   glasses: ['None', 'Tony Stark Glasses', 'Round Frames', 'Aviators', 'Square Frames', 'Cat-Eye Frames', 'Prescription Frames'],
 } as const;
-export type Accessories = { [K in keyof typeof accessoryOptions]: typeof accessoryOptions[K][number] };
+export type Accessories = { [K in keyof typeof accessoryOptions]: typeof accessoryOptions[K][number] } & { prescription?: true };
 export const noAccessories: Accessories = { hat: 'None', glasses: 'None' };
-export type Appearance = AppearanceChoices & { skin: number; background: number; outfit: number; accessories?: Accessories };
+export type Appearance = AppearanceChoices & { skin: number; background: number; outfit: number; dyed?: true; accessories?: Accessories };
 export const hairFields = ['hair', 'hairColor'] as const;
 export const faceFields = ['eyes', 'eyeColor', 'nose', 'mouth'] as const;
 
@@ -72,25 +72,40 @@ export function validAppearance(value: unknown): value is Appearance {
   const paletteIndex = (index: unknown, max: number) => typeof index === 'number' && Number.isInteger(index) && index >= 0 && index <= max;
   return object(value) && paletteIndex(value.skin, 5) && paletteIndex(value.background, 5) &&
     paletteIndex(value.outfit, 4) && (value.accessories === undefined || validAccessories(value.accessories)) &&
+    (value.dyed === undefined || value.dyed === true) &&
     validFace(value);
 }
 
 export function validAccessories(value: unknown): value is Accessories {
   return object(value) && accessoryOptions.hat.some((item) => item === value.hat) &&
-    accessoryOptions.glasses.some((item) => item === value.glasses);
+    accessoryOptions.glasses.some((item) => item === value.glasses) &&
+    (value.prescription === undefined || value.prescription === true && value.glasses !== 'None' && value.glasses !== 'Prescription Frames');
 }
 
 export function accessoryIssue(life: Life, choices: Accessories) {
   const issue = appearanceIssue(life, true);
   if (issue) return issue;
   if (!validAccessories(choices)) return 'Choose valid accessories.';
-  if (choices.glasses === 'Prescription Frames' && !hasVisionPrescription(life)) return 'Get a prescription from the optometrist first.';
+  if (usesPrescribedLenses(choices) && !hasVisionPrescription(life)) return 'Get a prescription from the optometrist first.';
   const current = life.character.appearance.accessories ?? noAccessories;
-  return current.hat === choices.hat && current.glasses === choices.glasses ? 'These accessories are already equipped.' : null;
+  return current.hat === choices.hat && current.glasses === choices.glasses && current.prescription === choices.prescription ?
+    'These accessories are already equipped.' : null;
 }
 
 export function hasVisionPrescription(life: Life) {
   return life.illnesses.some((item) => item.patient === 'self' && item.illness === 'vision-limitation' && item.status === 'managed');
+}
+export const usesPrescribedLenses = (choices?: Accessories) => choices?.glasses === 'Prescription Frames' || choices?.prescription === true;
+export const visionCorrected = (life: Life) => hasVisionPrescription(life) && usesPrescribedLenses(life.character.appearance.accessories);
+
+export function chooseGlasses(life: Life, current: Accessories, glasses: Accessories['glasses']): Accessories {
+  const retain = hasVisionPrescription(life) && usesPrescribedLenses(current) && glasses !== 'None' && glasses !== 'Prescription Frames';
+  return { hat: current.hat, glasses, ...(retain ? { prescription: true } : {}) };
+}
+
+export function chooseLenses(life: Life, current: Accessories): Accessories {
+  if (!hasVisionPrescription(life) || current.glasses === 'None' || current.glasses === 'Prescription Frames') return current;
+  return { hat: current.hat, glasses: current.glasses, ...(!current.prescription ? { prescription: true } : {}) };
 }
 export function canEditFace(age: number) {
   return age === 0;
@@ -103,14 +118,17 @@ export function appearanceIssue(life: Life, hairOnly: boolean) {
   return null;
 }
 
-export function mergeAppearance(current: Appearance, update: AppearanceChoices | HairChoice) {
+export function mergeAppearance(current: Appearance, update: AppearanceChoices | HairChoice, age = 0): Appearance {
   const { hair, hairColor } = update;
   if ('eyes' in update) {
     const { eyes, eyeColor, nose, mouth } = update;
     return { ...current, hair, hairColor, eyes, eyeColor, nose, mouth };
   }
-  return { ...current, hair, hairColor };
+  return { ...current, hair, hairColor, ...(age > 0 && current.hairColor !== hairColor ? { dyed: true } : {}) };
 }
+
+export const appearancePreview = (current: Appearance, draft: Appearance, age: number) =>
+  canEditFace(age) ? mergeAppearance(current, draft) : mergeAppearance(current, { hair: draft.hair, hairColor: draft.hairColor }, age);
 
 export function appearanceChanged(current: Appearance, next: Appearance, hairOnly: boolean) {
   const keys = hairOnly ? hairFields : [...hairFields, ...faceFields];

@@ -36,7 +36,7 @@ import { advanceClubMemberships, advanceNeighborhood, performLocalSocial } from 
 import { applyLove } from './love.ts';
 import { advanceNpcLives, ageNewPeople, cloneSocial, remember, syncNpcs } from './npcs.ts';
 import { applyPropertyAction, movingAge } from './property.ts';
-import { performSurgery } from './plasticSurgery.ts';
+import { advanceAppearance, cancelConsultation, closeAppearanceOnDeath, consultSurgery, finishSurgery, performSurgery, personalCareState } from './plasticSurgery.ts';
 import { seededRandom } from './random.ts';
 import { advanceReproductiveHealth, cloneReproductiveHealth, protectionEvent } from './reproductiveHealth.ts';
 import { relocate } from './relocation.ts';
@@ -154,6 +154,7 @@ function ageUp(life: Life) {
     character.causeOfDeath = character.attributes.health === 0 ? medicalCause ?? 'Declining health' : 'Natural causes';
     if (life.lifestyle?.gym) life.lifestyle.gym.status = 'cancelled';
     archivePatientCases(life, playerPatient);
+    closeAppearanceOnDeath(life);
     life.academic.gapUntil = null;
     life.scheduled = [];
     endEmployment(life, 'died');
@@ -165,6 +166,7 @@ function ageUp(life: Life) {
     return;
   }
   closeLifestyleYear(life, elapsedWorld, physicalSessions, lifestyleContext);
+  advanceAppearance(life);
   studyWorkload(life);
   deliverPregnancies(life);
   advanceAdoption(life);
@@ -425,8 +427,10 @@ export function advance(previous: Life, action: Action): { life: Life; error?: n
       if (issue) return { error: issue };
       break;
     }
-    case 'plastic-surgery': {
-      const issue = performSurgery(life, action.procedure, action.surgeon);
+    case 'plastic-surgery': case 'consult-cosmetic': case 'cancel-cosmetic-consultation': case 'cosmetic-follow-up': {
+      const issue = action.type === 'plastic-surgery' ? performSurgery(life, action.procedure, action.surgeon) :
+        action.type === 'consult-cosmetic' ? consultSurgery(life, action.procedure, action.surgeon, action.target) :
+          action.type === 'cosmetic-follow-up' ? finishSurgery(life) : cancelConsultation(life);
       if (issue) return { error: issue };
       break;
     }
@@ -566,9 +570,11 @@ export function advance(previous: Life, action: Action): { life: Life; error?: n
       if (issue) return { error: issue };
       if (hairOnly ? !validHair(action.choices) : !validFace(action.choices)) return { error: 'Choose valid appearance options.' };
       const current = life.character.appearance;
-      const next = mergeAppearance(current, hairOnly ? { hair: action.choices.hair, hairColor: action.choices.hairColor } : action.choices);
+      const next = mergeAppearance(current, hairOnly ? { hair: action.choices.hair, hairColor: action.choices.hairColor } : action.choices,
+        life.character.age);
       if (!appearanceChanged(current, next, hairOnly)) return { error: 'Your appearance is already set to these options.' };
       life.character.appearance = next;
+      if (hairOnly && life.character.age > 0) personalCareState(life).styled = life.year;
       record(life, 'life', hairOnly ? `I changed my hairstyle to ${next.hair.toLowerCase()} with ${next.hairColor.toLowerCase()} hair.` :
         'My appearance was set at the start of my life.');
       break;
@@ -602,6 +608,7 @@ function structuredCloneLife(life: Life): Life {
     finance: { ...life.finance, arrears: { ...life.finance.arrears } },
     skills: cloneSkills(life.skills),
     ...(life.lifestyle ? { lifestyle: cloneLifestyle(life.lifestyle) } : {}),
+    ...(life.personalCare ? { personalCare: { ...life.personalCare } } : {}),
     academic: {
       ...life.academic,
       enrollment: life.academic.enrollment ? { ...life.academic.enrollment } : null,

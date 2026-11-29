@@ -1,6 +1,6 @@
 import type { AcademicAction, AcademicLevel, AcademicState, GraduationPath } from './academicTypes.ts';
 import type { Accessories, Appearance, AppearanceChoices, HairChoice } from './appearance.ts';
-import type { ProcedureId, SurgeonId } from './plasticSurgery.ts';
+import type { CosmeticTarget, PersonalCareState, ProcedureId, SurgeonId } from './plasticSurgery.ts';
 import type { RelationshipActivity } from './interactions.ts';
 import type { CareerAction, CareerEffect, CareerState, WorkContact } from './careerTypes.ts';
 import type { FinanceState, Transaction } from './financeTypes.ts';
@@ -135,6 +135,7 @@ export type Life = {
   notices: LifeNotice[];
   illnesses: IllnessCase[];
   medical?: MedicalState;
+  personalCare?: PersonalCareState;
   reproductive?: ReproductiveHealth;
   seen: string[];
   pending: string | null;
@@ -165,6 +166,9 @@ export type Action =
   | { type: 'change-accessories'; choices: Accessories }
   | { type: 'adopt-child'; person: string }
   | { type: 'plastic-surgery'; procedure: ProcedureId; surgeon: SurgeonId }
+  | { type: 'consult-cosmetic'; procedure: ProcedureId; surgeon: SurgeonId; target?: CosmeticTarget }
+  | { type: 'cancel-cosmetic-consultation' }
+  | { type: 'cosmetic-follow-up' }
   | AcademicAction
   | PropertyAction
   | SocialAction

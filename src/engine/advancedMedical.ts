@@ -102,6 +102,7 @@ function caseOffer(life: Life, visit: CaseVisit, condition: IllnessCase, definit
     issue = 'This case is in remission. Continue the care plan or monitor it at Age Up.';
   } else if (label === 'rehab') {
     if (kind !== 'injury' || !clinicallyKnown) issue = 'Rehabilitation requires an assessed injury.';
+    else if (definition.function === 'comfort') issue = 'This case is handled by a medical specialist.';
     else if (state?.plan?.last === life.year && state.plan.kind === 'rehabilitation') issue = 'Rehabilitation is already recorded this year.';
     price = localSpecialist(life, providerCity, 'rehabilitation').fee;
   } else if (label === 'therapy' || label === 'medication') {
@@ -285,7 +286,7 @@ export function performMedical(life: Life, visit: MedicalVisit) {
     condition.diagnosis = 'diagnosed';
     event = known ? 'treatment' : 'diagnosis';
     const kind = visit.service === 'rehab' ? 'rehabilitation' : visit.service === 'therapy' ? 'therapy' :
-      visit.service === 'medication' ? 'medication' : definition.kind === 'injury' ? 'rehabilitation' : 'management';
+      visit.service === 'medication' ? 'medication' : definition.kind === 'injury' && definition.function !== 'comfort' ? 'rehabilitation' : 'management';
     const plan = makePlan(life, condition, definition, kind, city);
     state.lastDecision = life.year;
     const competence = localSpecialist(life, city, plan.provider).rating;

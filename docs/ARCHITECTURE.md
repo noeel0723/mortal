@@ -37,6 +37,8 @@ Version 5 stores active illnesses by patient ID and unread notices by journal en
 
 The engine stores portrait choices and contact gender identity in each life payload. Older contacts get appearance data from a cosmetic seed derived from the existing life seed and contact ID. The same pixel renderer in `src/portraits/` produces images on web and native from the stored choices and current age. Portrait changes run through normal saved turns and the cosmetic generator leaves the simulation RNG position intact.
 
+The optional personal-care record stores the starting appearance reference, consultation, and completed or interrupted procedures. `src/engine/plasticSurgery.ts` quotes and settles elective care. Its complication case follows the existing medical pipeline. `src/personalCareView.ts` provides shared predictions, quotes, and status rows. Prescription lens selection remains separate from clinical diagnosis and from the pixels drawn for the selected frame.
+
 The job and employer catalogs in `src/data/` define salaries, requirements, hours, and promotion paths. `src/engine/career.ts` and `finance.ts` own career and financial mutations. Vacancies use a separate seed derived from the life seed and year, while application decisions use the saved simulation RNG. `src/careerView.ts` supplies both clients with listings, statuses, summaries, and category labels. Legacy transactions retain their original fields, with known tuition and scholarship labels classified for display.
 
 Engine and store tests use the Node test runner. Persistence tests use a real on-disk or in-memory SQLite database through a Node adapter that implements the same repository boundary as Expo SQLite. Browser smoke tests exercise the app through its real IndexedDB store.

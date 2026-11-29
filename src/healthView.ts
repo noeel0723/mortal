@@ -1,5 +1,6 @@
 import { doctors } from './data/doctors.ts';
 import { clinicalDefinition } from './data/medicalCatalog.ts';
+import { hasVisionPrescription, visionCorrected } from './engine/appearance.ts';
 import { findContact } from './engine/school.ts';
 import { caseVisibleToPlayer, donationReward, healthcareQuote, matchesService } from './engine/health.ts';
 import { caseId, illnesses, playerPatient } from './engine/healthTypes.ts';
@@ -41,7 +42,7 @@ export function isPatientService(service: HealthService): service is PatientServ
 export function illnessSummary(condition: IllnessCase) {
   const level = condition.level.charAt(0).toUpperCase() + condition.level.slice(1);
   const definition = illnesses[condition.illness];
-  const status = condition.urgent ? 'Urgent' : condition.status === 'managed' ? clinicalDefinition(condition.illness) ? 'Managed' : 'Managed with prescription' :
+  const status = condition.urgent ? 'Urgent' : condition.status === 'managed' ? clinicalDefinition(condition.illness) ? 'Managed' : 'Prescription on file' :
     condition.status === 'remission' ? 'In remission' : condition.status === 'recurrent' ? 'Recurrent symptoms' :
     condition.status === 'recovering' ? 'Recovering' :
     condition.status === 'stabilized' ? 'Stabilized' : condition.diagnosis === 'under-review' ? 'Assessment pending' :
@@ -108,5 +109,7 @@ export function profileHealthRows(life: Life, id = playerPatient) {
   const cases = life.illnesses.filter((item) => item.patient === id && caseVisibleToPlayer(life, item, person));
   return [...cases.map((condition, index) => ({ label: cases.length === 1 ? 'Medical Case' : `Medical Case ${index + 1}`,
     value: illnessSummary(condition) })),
+    ...(id === playerPatient && hasVisionPrescription(life) ?
+      [{ label: 'Vision correction', value: visionCorrected(life) ? 'Prescribed lenses equipped' : 'Prescription on file · Lenses inactive' }] : []),
     ...(id === playerPatient ? reproductiveSummary(life) : [])];
 }

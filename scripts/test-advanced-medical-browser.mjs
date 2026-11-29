@@ -44,6 +44,7 @@ try {
   await button('Health Coverage').click();
   await dialog('Health Coverage').getByText(/annual coverage limit/).first().waitFor();
   await button('Join Community Plus').click();
+  await dialog('Health Coverage').getByText(/healthcare coverage is active for this year/).waitFor();
   await acknowledgeEvents(page);
 
   await button('Hospital & Surgery').click();
@@ -59,6 +60,7 @@ try {
     await button('Hospital & Surgery').click();
     await hospital.getByRole('combobox', { name: 'Medical Case' }).selectOption(injury.id);
     await button(step).click();
+    await dialog('Medical Update').waitFor();
     await acknowledgeEvents(page);
   }
 
@@ -77,6 +79,7 @@ try {
   await button('Treatment Plans').click();
   await dialog('Treatment Plans').getByText('Follow-up', { exact: true }).waitFor();
   await button('Pause Plan').click();
+  await dialog('Medical Update').getByText(/paused the care plan/).waitFor();
   await acknowledgeEvents(page);
 
   await button('Medical History').click();

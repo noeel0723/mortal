@@ -204,6 +204,7 @@ p { color: var(--muted); line-height: 1.56; }
 .personal-care-action { width: 100%; }
 .personal-care-providers { border: 1px solid var(--line); border-radius: .6rem; overflow: hidden; }
 .personal-care-providers .play-row { min-height: 3.25rem; padding-inline: .6rem; }
+.personal-care-providers [aria-pressed="true"] { background: var(--blue-soft); }
 .appearance-panel { display: grid; gap: .9rem; padding: 1rem; }
 .appearance-panel > .button { justify-self: start; }
 .saves-list { gap: 0; }

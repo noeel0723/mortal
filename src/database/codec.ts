@@ -8,6 +8,7 @@ import { initialFinance } from '../engine/finance.ts';
 import { transactionCategories } from '../engine/financeTypes.ts';
 import { playerPatient } from '../engine/healthTypes.ts';
 import { validMedicalCases } from './medicalCodec.ts';
+import { validPersonalCare } from './personalCareCodec.ts';
 import { contactIdentity, generateAppearance, validAppearance } from '../engine/appearance.ts';
 import { validateProfile } from '../engine/create.ts';
 import { advanceContactOccupation, createSchoolClass, isSchoolStage } from '../engine/school.ts';
@@ -253,6 +254,7 @@ export function decodeLife(json: string): Life {
     if (!validateOwnership(life)) throw new Error('This saved life has invalid assets or ownership data.');
     if (!validateWealth(life)) throw new Error('This saved life has invalid banking or investment data.');
   }
+  if (!validPersonalCare(life)) throw new Error('This saved life has invalid personal care records.');
   life.version = 11;
   if (!validLifestyle(life)) throw new Error('This saved life has invalid lifestyle data.');
   return life;

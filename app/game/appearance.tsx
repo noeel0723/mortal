@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Text } from 'react-native';
 import { PortraitEditor } from '../../src/components/portrait';
 import { ActionButton, Heading, Page, shared } from '../../src/components/ui';
-import { appearanceChanged, appearanceIssue, canEditFace } from '../../src/engine/appearance';
+import { appearanceChanged, appearanceIssue, appearancePreview, canEditFace } from '../../src/engine/appearance';
 import type { Life } from '../../src/engine/types';
 import { useGame } from '../../src/stores/game';
 
@@ -23,10 +23,11 @@ function Editor({ life }: { life: Life }) {
 
   return <Page inGame>
     <Heading title="Appearance" back={back} />
-    <PortraitEditor appearance={draft} age={age} hairOnly={hairOnly} onChange={setDraft} />
+    <PortraitEditor appearance={appearancePreview(appearance, draft, age)} age={age} hairOnly={hairOnly} onChange={setDraft} />
     {issue && <Text style={shared.small}>{issue}</Text>}
     <ActionButton icon="save" variant="primary" label={hairOnly ? 'Save Hairstyle' : 'Save Appearance'}
       disabled={busy || !!issue || !appearanceChanged(appearance, draft, hairOnly)} onPress={() => void save()} />
+    <ActionButton icon="close" label="Cancel" variant="plain" disabled={busy} onPress={back} />
   </Page>;
 }
 

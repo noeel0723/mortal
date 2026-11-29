@@ -172,7 +172,7 @@ function careResult(life: Life, condition: IllnessCase, service: PatientService,
     if (condition.status === 'managed') return ['managed', 'The follow-up found the current prescription is still suitable.'];
     condition.status = 'managed';
     return ['managed', condition.patient === playerPatient ?
-      'I received a prescription. I can equip Prescription Frames in Activities → Accessories.' :
+      'I received a prescription. I can wear prescribed lenses in Activities → Accessories.' :
       'The optometrist supplied prescription glasses to manage their vision limitation.'];
   }
 
@@ -280,7 +280,7 @@ export function canStartIllness(life: Life, illness: IllnessId, patient = player
   return life.illnesses.length < activeCaseLimit && current.length < patientCaseLimit && !current.some((item) => item.illness === illness);
 }
 
-export function startIllness(life: Life, illness: IllnessId, npc?: Contact, source?: string) {
+export function startIllness(life: Life, illness: IllnessId, npc?: Contact, source?: string, announce = true) {
   const patient = npc?.id ?? playerPatient;
   if (!canStartIllness(life, illness, patient) || (npc && !npc.alive) || (!npc && life.character.causeOfDeath)) return;
   const { onset: level, symptoms } = illnesses[illness];
@@ -298,12 +298,13 @@ export function startIllness(life: Life, illness: IllnessId, npc?: Contact, sour
     illness === 'vision-limitation' ? 0 : effects[level].health, Math.max(0, health - 1));
   medicalEntry(life, { patient, event: 'symptoms', detail: symptoms }, condition);
   if (npc) npc.health -= loss;
-  if (!npc || disclosed) {
+  if (announce && (!npc || disclosed)) {
     const text = npc ? `${npc.name} told me about their symptoms: ${symptoms.toLowerCase()}.` :
       `${source ? source + ' ' : ''}I noticed ${symptoms.toLowerCase()}.`;
     recordNotice(life, 'health', clinical?.kind === 'injury' ? 'Injury' : npc ? `${npc.name} Is Ill` : 'I Fell Ill',
       condition.urgent ? `${text} These symptoms need urgent care.` : text, npc ? undefined : { health: -loss });
   }
+  return condition;
 }
 
 function independentCare(life: Life, condition: IllnessCase, npc: Contact, tier: number, roll: number) {

@@ -1,4 +1,5 @@
 import { clinicalDefinition } from '../data/medicalCatalog.ts';
+import { visionCorrected } from './appearance.ts';
 import { inpatient } from './advancedMedical.ts';
 import { startIllness } from './health.ts';
 import { caseId, playerPatient } from './healthTypes.ts';
@@ -7,9 +8,12 @@ import { clamp } from './journal.ts';
 import { medicalEntry } from './medicalFinance.ts';
 import { archiveMedicalCase } from './medicalRecords.ts';
 import { npcRandom } from './npcs.ts';
+import { cosmeticRecoveryIssue } from './plasticSurgery.ts';
 import type { Life } from './types.ts';
 
 export function medicalMobilityIssue(life: Life, effort: number, patient = playerPatient) {
+  const cosmetic = patient === playerPatient ? cosmeticRecoveryIssue(life, effort) : null;
+  if (cosmetic) return cosmetic;
   for (const item of life.illnesses) {
     if (item.patient !== patient || item.status === 'remission') continue;
     if (inpatient(item)) return 'Physical activities are unavailable during hospital care.';
@@ -81,8 +85,7 @@ export function medicalFocusPenalty(life: Life) {
     if (item.patient !== playerPatient || item.status === 'remission') continue;
     const func = clinicalDefinition(item.illness)?.function;
     if (item.illness === 'vision-limitation') {
-      const corrected = item.status === 'managed' && life.character.appearance.accessories?.glasses === 'Prescription Frames';
-      impact = Math.max(impact, corrected ? 0 : 1);
+      impact = Math.max(impact, visionCorrected(life) ? 0 : 1);
     } else if (func === 'concentration' || func === 'vision') {
       impact = Math.max(impact, item.status === 'managed' ? 0 : item.level === 'severe' ? 3 : 1);
     }

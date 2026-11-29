@@ -30,11 +30,12 @@ import type { DatingAppSource } from '../src/engine/dating';
 import { childParents, datingCandidates, datingControls, datingSummary, directoryCategories, directorySorts, familyTreeGroups, hookupControl, relationshipCareControls,
   relationshipControls, relationshipDialog, relationshipGroups, relationshipOverview, relationshipSections } from '../src/socialView';
 import type { DirectoryCategory, DirectorySort, RelationshipDialogKind } from '../src/socialView';
-import { accessoryIssue, accessoryOptions, canEditFace, hasVisionPrescription, noAccessories } from '../src/engine/appearance';
+import { accessoryIssue, accessoryOptions, canEditFace, chooseGlasses, chooseLenses, hasVisionPrescription, noAccessories } from '../src/engine/appearance';
 import type { Accessories } from '../src/engine/appearance';
 import { adoptionCandidates, adoptionIssue } from '../src/engine/adoption';
-import { availableProcedures, findProcedure, surgeryIssue } from '../src/engine/plasticSurgery';
-import { accessoryFields, adoptionProfile, surgeonRows } from '../src/personalCareView';
+import { findProcedure, procedures, surgeryIssue } from '../src/engine/plasticSurgery';
+import { accessoryFields, adoptionProfile, cosmeticDetails, cosmeticProgress, newCosmeticSelection, prescriptionDetail } from '../src/personalCareView';
+import type { CosmeticSelection } from '../src/personalCareView';
 import { propertyIssue, propertyQuote } from '../src/engine/property';
 import { assetArt } from '../src/portraits/assetArt';
 import { assetDetails, householdRows, housingControls, listingsFor, ownedListings, ownershipDetail, propertyCategories, residenceLabel, shoppingCategory } from '../src/propertyView';
@@ -279,9 +280,9 @@ function PageGroup({ title, children }: { title: string; children: ReactNode }) 
   return <section className="play-group"><h2>{title}</h2><div className="play-group-content">{children}</div></section>;
 }
 
-function MenuRow({ title, detail, icon, avatar, value, children, onClick, disabled, opensDialog }: {
+function MenuRow({ title, detail, icon, avatar, value, children, onClick, disabled, opensDialog, pressed }: {
   title: string; detail?: string; icon?: Emoji; avatar?: ReactNode; value?: string;
-  children?: ReactNode; onClick?: () => void; disabled?: boolean; opensDialog?: boolean;
+  children?: ReactNode; onClick?: () => void; disabled?: boolean; opensDialog?: boolean; pressed?: boolean;
 }) {
   const id = useId();
   const titleId = `${id}-title`;
@@ -302,7 +303,7 @@ function MenuRow({ title, detail, icon, avatar, value, children, onClick, disabl
   const className = `play-row${!icon && !avatar ? ' play-row--unadorned' : ''}`;
   return onClick
     ? <button type="button" className={className} disabled={disabled} onClick={onClick} aria-labelledby={titleId}
-        aria-describedby={description || undefined} aria-haspopup={opensDialog ? 'dialog' : undefined}>{content}</button>
+        aria-describedby={description || undefined} aria-haspopup={opensDialog ? 'dialog' : undefined} aria-pressed={pressed}>{content}</button>
     : <div className={className}>{content}</div>;
 }
 
@@ -601,7 +602,8 @@ function AccessoriesPage({ life }: { life: Life }) {
       <div className="field-grid">{accessoryFields.map(({ key, label, remove }) =>
         <label key={key}>{label}<select value={choices[key]} onChange={(event) => {
           const value = accessoryOptions[key].find((item) => item === event.target.value);
-          if (value) setChoices({ ...choices, [key]: value });
+          if (value) setChoices(key === 'glasses' ? chooseGlasses(life, choices, value as Accessories['glasses']) :
+            { ...choices, hat: value as Accessories['hat'] });
         }}>
           {accessoryOptions[key].map((item) => {
             const locked = item === 'Prescription Frames' && !hasVisionPrescription(life);
@@ -611,6 +613,11 @@ function AccessoriesPage({ life }: { life: Life }) {
           })}
         </select></label>
       )}</div>
+      {hasVisionPrescription(life) && <>
+        <p className="healthcare-hint">{prescriptionDetail(life, choices)}</p>
+        {choices.glasses !== 'None' && choices.glasses !== 'Prescription Frames' && <Button icon="glasses" disabled={busy}
+          onClick={() => setChoices(chooseLenses(life, choices))}>{choices.prescription ? 'Use Cosmetic Lenses' : 'Use Prescribed Lenses'}</Button>}
+      </>}
       <Button kind="primary" icon="accept" disabled={busy || !!issue}
         onClick={() => void dispatch({ type: 'change-accessories', choices })}>Save Accessories</Button>
     </div>
@@ -622,26 +629,23 @@ function AdoptionPage({ life }: { life: Life }) {
   const [selected, setSelected] = useState<string>();
   const candidates = adoptionCandidates(life);
   const candidate = candidates.find(({ person }) => person.id === selected);
-  const profile = candidate && adoptionProfile(candidate);
+  const profile = candidate && adoptionProfile(life, candidate);
   const issue = adoptionIssue(life);
   if (life.social.adoption) return <PageGroup title="Application Under Review">
     <MenuRow icon="calendar" title={`Review in ${life.social.adoption.due}`} detail="The agency will respond when you age up." />
   </PageGroup>;
   return <>
     <PageGroup title="Children Available">
-      {candidates.map(({ person, behavior }) =>
+      {candidates.map(({ person }) =>
         <MenuRow key={person.id} title={person.name} detail={en.age(person.age)}
-          avatar={<Portrait appearance={person.appearance} age={person.age} />} opensDialog onClick={() => setSelected(person.id)}>
-          <PageMeter label="Behavior" value={behavior} />
-        </MenuRow>)}
+          avatar={<Portrait appearance={person.appearance} age={person.age} />} opensDialog onClick={() => setSelected(person.id)} />)}
     </PageGroup>
     {candidate && profile && <DetailDialog title="Adoption Profile" onDismiss={() => setSelected(undefined)}>
       <div className="personal-care-identity">
         <Portrait appearance={candidate.person.appearance} age={candidate.person.age} label={`Portrait of ${candidate.person.name}`} />
         <strong>{candidate.person.name}</strong>
       </div>
-      <Rows items={profile.details} />
-      <div className="detail-bond">{profile.meters.map((row) => <PageMeter key={row.label} {...row} />)}</div>
+      <Rows items={profile} />
       {issue && <p className="play-empty">{issue}</p>}
       <Button kind="primary" icon="adoption" className="personal-care-action" disabled={busy || !!issue} onClick={() => {
         setSelected(undefined);
@@ -651,25 +655,59 @@ function AdoptionPage({ life }: { life: Life }) {
   </>;
 }
 
-function SurgeryPage({ life }: { life: Life }) {
-  const { busy, dispatch } = useGame();
-  const [selected, setSelected] = useState<string>();
-  const procedure = findProcedure(life, selected);
-  const issue = surgeryIssue(life);
+function SurgeryPage({ life, go }: { life: Life; go: Navigate }) {
+  const { busy, dispatch, problem, clearMessage } = useGame();
+  const [selection, setSelection] = useState<CosmeticSelection>();
+  const details = cosmeticDetails(life, selection);
+  const { consultation, recovery, issue, needsDoctor, history } = cosmeticProgress(life);
   return <>
+    {recovery && <PageGroup title="Recovery">
+      <Rows items={[{ label: findProcedure(recovery.procedure)!.title, value: issue ?? 'Ready for follow-up' }]} />
+      {needsDoctor && <MenuRow icon="medical" title="Open Doctors" onClick={() => go('doctor')} />}
+      <MenuRow icon="calendar" title="Attend Follow-up" disabled={busy || !!issue}
+        onClick={() => void dispatch({ type: 'cosmetic-follow-up' })} />
+    </PageGroup>}
+    {consultation && <PageGroup title="Saved Consultation">
+      <MenuRow icon="calendar" title="Review Consultation" detail={consultation.title} opensDialog disabled={busy}
+        onClick={() => { clearMessage(); setSelection(newCosmeticSelection(life, consultation)); }} />
+      <MenuRow icon="close" title="Clear Consultation" disabled={busy}
+        onClick={() => void dispatch({ type: 'cancel-cosmetic-consultation' })} />
+    </PageGroup>}
     <PageGroup title="Cosmetic Procedures">
-      {availableProcedures(life).map(({ id, title, detail, icon }) =>
-        <MenuRow key={id} title={title} detail={issue ?? detail} icon={icon} opensDialog
-          disabled={busy || !!issue} onClick={() => setSelected(id)} />)}
+      {procedures.map((item) => {
+        const unavailable = surgeryIssue(life, item);
+        return <MenuRow key={item.id} title={item.title} detail={unavailable ?? item.detail} icon={item.icon} opensDialog
+          disabled={busy || !!unavailable} onClick={() => { clearMessage(); setSelection(newCosmeticSelection(life, item)); }} />;
+      })}
     </PageGroup>
-    {procedure && <DetailDialog title={procedure.title} onDismiss={() => setSelected(undefined)}>
-      <p>Choose a surgeon. A complication can lower Looks.</p>
-      <div className="personal-care-providers">{surgeonRows(life, procedure).map(({ surgeon, detail, issue: blocked }) =>
-        <MenuRow key={surgeon.id} title={surgeon.name} icon="medical" detail={blocked ? `${detail} · ${blocked}` : detail}
-          disabled={busy || !!blocked} onClick={() => {
-            setSelected(undefined);
-            void dispatch({ type: 'plastic-surgery', procedure: procedure.id, surgeon: surgeon.id });
-          }} />)}</div>
+    {!!history.length && <PageGroup title="Procedure History"><Rows items={history.map(({ key, ...row }) => ({ key: String(key), ...row }))} /></PageGroup>}
+    {details && selection && <DetailDialog title={details.procedure.title} onDismiss={() => { if (!busy) setSelection(undefined); }}>
+      <div className="healthcare-dialog-body">
+        <p>{details.prediction}</p>
+        {!!details.targets.length && <div className="healthcare-patient">
+          <Portrait appearance={details.portrait} age={life.character.age} label="Requested shape preview" />
+          <label htmlFor="cosmetic-shape">Requested Shape
+            <select id="cosmetic-shape" disabled={busy} value={selection.target}
+              onChange={(event) => {
+                const target = details.targets.find((item) => item === event.target.value);
+                if (target) setSelection({ ...selection, target });
+              }}>
+              {details.targets.map((target) => <option key={target}>{target}</option>)}
+            </select>
+          </label>
+        </div>}
+        <div className="personal-care-providers">{details.providers.map(({ surgeon, detail }) =>
+          <MenuRow key={surgeon.id} title={surgeon.name} icon="medical" detail={detail}
+            pressed={selection.surgeon === surgeon.id} disabled={busy} onClick={() => setSelection({ ...selection, surgeon: surgeon.id })} />)}</div>
+        <Rows items={[{ label: 'Elective procedure quote', value: details.fee }]} />
+        <p className="healthcare-hint">{details.forecast} Follow-up is included.</p>
+        {(details.issue || details.bookingIssue || problem) && <p className="healthcare-hint">{details.issue ?? details.bookingIssue ?? problem}</p>}
+        {details.consulted ? <Button icon="accept" kind="primary" disabled={busy || !!details.bookingIssue}
+          onClick={() => void dispatch({ type: 'plastic-surgery', procedure: selection.procedure, surgeon: selection.surgeon })
+            .then((ok) => { if (ok) setSelection(undefined); })}>Confirm Procedure</Button> :
+          <Button icon="calendar" kind="primary" disabled={busy || !!details.issue}
+            onClick={() => void dispatch({ type: 'consult-cosmetic', ...selection })}>Complete Consultation</Button>}
+      </div>
     </DetailDialog>}
   </>;
 }
@@ -1142,16 +1180,18 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         <PageGroup title="Love"><MenuRow icon="health" title="Love" detail="Meet someone new" onClick={() => go('love')} /></PageGroup>
         <PageGroup title="Healthcare">
           <MenuRow icon="medical" title="Doctors" detail="Get medical care" onClick={() => go('doctor')} />
-          <MenuRow icon="adoption" title="Adoption" detail="Meet children available for adoption" onClick={() => go('adoption')} />
-          <MenuRow icon="surgery" title="Plastic Surgery" detail="Browse cosmetic procedures" onClick={() => go('plastic-surgery')} />
         </PageGroup>
         {!character.causeOfDeath && <PageGroup title="Appearance">
           <MenuRow icon="hair" title={canEditFace(character.age) ? 'Customize Appearance' : 'Change Hairstyle'}
             onClick={() => go('appearance')} />
           <MenuRow icon="hat" title="Accessories" detail="Try hats and glasses" onClick={() => go('accessories')} />
+          <MenuRow icon="surgery" title="Plastic Surgery" detail="Consult about an elective procedure" onClick={() => go('plastic-surgery')} />
         </PageGroup>}
         <PageGroup title="Wellbeing">
           <MenuRow icon="meditation" title="Mind & Body" detail="Rest, exercise, and unwind" onClick={() => go('mind-body')} />
+        </PageGroup>
+        <PageGroup title="Family Services">
+          <MenuRow icon="adoption" title="Adoption" detail="Meet children available for adoption" onClick={() => go('adoption')} />
         </PageGroup>
         <PageGroup title="Social Activities">{socialActivityLinks(life).map(({ label, icon, detail, issue, route }) =>
           <MenuRow key={label} title={label} icon={icon} detail={issue ?? detail} disabled={!!issue}
@@ -1202,7 +1242,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'adoption':
       return <AdoptionPage life={life} />;
     case 'plastic-surgery':
-      return <SurgeryPage life={life} />;
+      return <SurgeryPage life={life} go={go} />;
     case 'appearance':
       return <AppearancePage life={life} back={() => go('activities')} />;
     case 'statistics':

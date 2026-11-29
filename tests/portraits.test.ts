@@ -27,7 +27,7 @@ test('faces can be edited at birth and hair changes cannot edit those features l
   assert.match(advance(older, { type: 'change-appearance', choices: creationAppearance }).error ?? '', /first Age Up/);
   const forgedHair = { hair: 'Bob', hairColor: 'Honey', eyes: 'Round', nose: 'Button', mouth: 'Small' } as const;
   const saved = act(older, { type: 'change-hair', choices: forgedHair });
-  assert.deepEqual(saved.character.appearance, { ...customized.character.appearance, hair: 'Bob', hairColor: 'Honey' });
+  assert.deepEqual(saved.character.appearance, { ...customized.character.appearance, hair: 'Bob', hairColor: 'Honey', dyed: true });
   assert.equal(saved.random, older.random);
   assert.equal(saved.character.bank, older.character.bank);
   assert.deepEqual(decodeLife(JSON.stringify(saved)), saved);

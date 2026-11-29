@@ -66,9 +66,9 @@ const cache = new Map<string, string>();
 
 export function portraitSrc(appearance: Appearance, age: number) {
   const stage = portraitAge(age);
-  const { skin, background, outfit, hair, hairColor, eyes, eyeColor, nose, mouth } = appearance;
+  const { skin, background, outfit, hair, hairColor, eyes, eyeColor, nose, mouth, dyed } = appearance;
   const accessories = appearance.accessories ?? noAccessories;
-  const key = `${stage}/${skin}/${background}/${outfit}/${hair}/${hairColor}/${eyes}/${eyeColor}/${nose}/${mouth}/${accessories.hat}/${accessories.glasses}`;
+  const key = `${stage}/${skin}/${background}/${outfit}/${hair}/${hairColor}/${eyes}/${eyeColor}/${nose}/${mouth}/${accessories.hat}/${accessories.glasses}/${dyed === true}`;
   const cached = cache.get(key);
   if (cached) return cached;
 
@@ -83,9 +83,9 @@ export function portraitSrc(appearance: Appearance, age: number) {
   const shoulderDrop = infant ? 4 : child ? 3 : stage === 'teen' ? 1 : 0;
   const [skinShadow, flesh, skinLight] = skinTones[skin]!;
   const [baseDark, baseMid, baseLight] = hairTones[hairColor];
-  const hairDark = elder ? ageHair(baseDark, silver[0]) : baseDark;
-  const hairMid = elder ? ageHair(baseMid, silver[1]) : baseMid;
-  const hairLight = elder ? ageHair(baseLight, silver[2]) : baseLight;
+  const hairDark = elder && !dyed ? ageHair(baseDark, silver[0]) : baseDark;
+  const hairMid = elder && !dyed ? ageHair(baseMid, silver[1]) : baseMid;
+  const hairLight = elder && !dyed ? ageHair(baseLight, silver[2]) : baseLight;
   const [clothDark, cloth, clothLight] = clothes[outfit]!;
   const canvas = pixelCanvas(72, backgrounds[background]!);
   const head = (points: readonly Point[], color: number) => canvas.polygon(points.map(([x, y]) => [

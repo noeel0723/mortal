@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { appearanceChanged, appearanceIssue, appearanceOptions, canEditFace, faceFields, hairFields } from '../src/engine/appearance';
+import { appearanceChanged, appearanceIssue, appearanceOptions, appearancePreview, canEditFace, faceFields, hairFields } from '../src/engine/appearance';
 import type { Appearance } from '../src/engine/appearance';
 import type { Life } from '../src/engine/types';
 import { portraitSrc } from '../src/portraits/portrait';
@@ -48,10 +48,11 @@ export function AppearancePage({ life, back }: { life: Life; back: () => void })
   }
 
   return <div className="appearance-panel">
-    <PortraitEditor appearance={draft} age={age} hairOnly={hairOnly} onChange={setDraft} />
+    <PortraitEditor appearance={appearancePreview(appearance, draft, age)} age={age} hairOnly={hairOnly} onChange={setDraft} />
     {issue && <p className="play-empty">{issue}</p>}
     <Button icon="save" kind="primary" disabled={busy || !!issue || !appearanceChanged(appearance, draft, hairOnly)} onClick={() => void save()}>
       {hairOnly ? 'Save Hairstyle' : 'Save Appearance'}
     </Button>
+    <Button icon="close" disabled={busy} onClick={back}>Cancel</Button>
   </div>;
 }

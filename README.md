@@ -73,9 +73,10 @@ Veyra uses a fictional currency scale. Retirement living costs are funded from s
 
 - Open **Activities → Doctors** and select a case by patient and symptoms. A consultation may identify the diagnosis, improve the condition, or recommend follow-up. You can also monitor suitable short-term symptoms for free.
 - The Emergency Room stabilizes urgent cases. Veyra's public clinic covers the unpaid portion of emergency visits and basic care for minors. Adults can use any available cash to accompany consenting family members and friends in the same city. NPCs can also use their own savings.
-- Visit the optometrist for eye strain or persistent vision problems. After receiving a prescription, equip **Prescription Frames** under **Activities → Accessories**. Psychiatry offers support for stress, grief, or low mood and can schedule follow-up.
+- Visit the optometrist for eye strain or persistent vision problems. After receiving a prescription, equip **Prescription Frames** or use prescribed lenses with another frame in **Activities → Accessories**. Psychiatry offers support for stress, grief, or low mood and can schedule follow-up.
 - Under **Activities → Doctors**, use **Active Conditions** and **Treatment Plans** to manage chronic conditions and injuries. **Hospital & Surgery** handles indicated admissions, procedures, monitoring, and discharge. **Mental Healthcare** offers clinical assessment, psychotherapy, and clinician-managed treatment.
 - **Preventive Care** offers checkups, targeted screening, and seasonal vaccination. **Health Coverage** shows quotes for optional private plans and their deductible and annual limit. **Medical History** keeps recent appointments and major events. Care, prices, and clinical outcomes are fictional Mortal game mechanics.
+- Open **Activities → Appearance → Plastic Surgery** to preview supported shape changes, complete a free consultation, and review the fee before booking. Return for follow-up after recovery. Find adoption profiles under **Activities → Family Services**.
 - Life events and completed activities show as pop-ups and stay in the journal. Activity results show the resulting relationship or character stat. Choose a response when an event calls for a decision. Use **Continue** to dismiss a result. Open decisions and unread pop-ups persist when you reload.
 
 ## Library, housing, and shopping

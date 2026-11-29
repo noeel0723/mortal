@@ -58,7 +58,7 @@ function caseList(life: Life, menu: MedicalMenu) {
       menu === 'mental-clinic' && definition.kind === 'mental' ||
       menu === 'vision' && definition.specialty === 'eye' ||
       menu === 'dental' && definition.specialty === 'dental' ||
-      menu === 'rehab' && definition.kind === 'injury' ||
+      menu === 'rehab' && definition.kind === 'injury' && definition.function !== 'comfort' ||
       menu === 'hospital' && !!definition.hospital ||
       menu === 'plans' && !!item.clinical?.plan);
     if (!eligible || (!npc && item.patient !== playerPatient)) return [];

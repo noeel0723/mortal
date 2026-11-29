@@ -168,8 +168,15 @@ try {
   const eyeSave = JSON.parse((await page.evaluate(saveSlot, { id: 'health-optometry' })).payload);
   assert.equal(eyeSave.character.appearance.accessories.glasses, 'Prescription Frames');
   assert.equal(eyeSave.illnesses[0].status, 'managed');
-
-
+  await page.getByRole('combobox', { name: 'Glasses' }).selectOption('Round Frames');
+  await page.getByText('Prescribed lenses equipped.').waitFor();
+  const previewWithRoundFrames = await page.getByRole('img', { name: 'Accessory preview' }).getAttribute('src');
+  await button('Save Accessories').click();
+  await page.waitForFunction((src) => document.querySelector('.profile-portrait-button img')?.getAttribute('src') === src, previewWithRoundFrames);
+  await page.reload();
+  await page.getByText('Prescribed lenses equipped.').waitFor();
+  const corrected = JSON.parse((await page.evaluate(saveSlot, { id: 'health-optometry' })).payload);
+  assert.deepEqual(corrected.character.appearance.accessories, { hat: 'None', glasses: 'Round Frames', prescription: true });
 
   const reproductiveAdult = atAge(27);
   reproductiveAdult.character.gender = 'woman';
