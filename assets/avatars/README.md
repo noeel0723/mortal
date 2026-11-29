@@ -27,7 +27,7 @@ Map existing Appearance IDs to assets in the template’s `catalog`. See [COVERA
 
 For colorable slots, record the palette family, the Appearance value that matches the source colors, and the variants. Hair, brows, and future facial hair use the shared hair ramps. Heads, noses, and mouths use the matching skin-tone transform. Add an iris mask for each eye artwork that marks the iris pigment in crop-local coordinates and protects the pupils, catchlights, sclera, and eyelids. When adding artwork with multiple materials, isolate the recolorable pixels before using the shared generators. Backgrounds use the same six colors as procedural portraits. A swatch never changes the frame, alpha, or any layer outside its palette family.
 
-1. Run `node scripts/align-male-avatar-face.mjs` and `node scripts/align-male-avatar-bust.mjs` to regenerate the approved male derivatives when needed.
+1. Run `node scripts/align-male-avatar-face.mjs` and `node scripts/align-male-avatar-bust.mjs` to regenerate the approved male derivatives when needed. Run `node scripts/align-male-avatar-pack.mjs` for the hairstyle pack, Sharp Eyes, and Blue Layers. The pack script writes the cropped frames used by the manifest.
 2. Run `npm run avatars:palettes` to generate palette PNGs and `npm run avatars:palettes -- --check` to verify pixels and reproducibility.
 3. Run `npm run avatars:coverage` to refresh the catalog report.
 4. With Vite running, run `npm run test:web:avatar-preview` and `npm run test:web:avatar-game`.
@@ -71,4 +71,26 @@ The rear hair stays behind the head. The preparation cuts it off from y=824 and 
 
 The outfit uses the existing neck and collar alignment. Its collar pass covers x=416–836 through y=1101, past the soft edge of the neck raster. The shoulders and remaining bust use the outfit pass behind the head. Every retained suit pixel belongs to a single pass, and both use the same 894 × 339 frame so their boundary stays aligned at smaller sizes. The generated layers are `hair_male_tousled_back.png`, `hair_male_tousled_front.png`, `outfit_male_formal_suit.png`, and `collar_male_formal_suit.png` under `layers/aligned/`. Run `node scripts/align-male-avatar-bust.mjs` to regenerate them.
 
-The approved assets are active in gameplay for ages 18–44 when the selected appearance is covered. The original match uses skin and background index 0, Ink Layers, Copper Tousled hair, Almond Amber eyes, Classic brows, a Button nose, and a Natural mouth. The catalog also supports Bald using the clean head with no hair layers, all six palette values in each family, and all six background colors. The Adult Male Face and Avatar presets continue using the original colors for comparison.
+The approved assets are active in gameplay for ages 18–44 when the selected appearance is covered. The original match uses skin and background index 0, Ink Layers, Copper Tousled hair, Almond Amber eyes, Classic brows, a Button nose, and a Natural mouth. The catalog also supports Bald using the clean head with no hair layers, all six palette values in each family, and all six background colors. The Complete Male Face and Avatar presets continue using the original colors for comparison.
+
+## Adult male hairstyle pack
+
+All 11 supplied pack PNGs are 1254 × 1254, non-interlaced 8-bit RGBA with no declared DPI. The enlarged pixel-art steps remain visible in the supplied edges, with partial-alpha transitions around strands and fades. The preparation keeps connected artwork and nearby soft edges, drops detached flecks, and uses nearest-neighbor sampling. The fade cleanup rejects pale skin-colored fragments in the lower temple regions so the original hair transparency reveals the selected head color.
+
+Coordinates refer to the full source and destination canvas. Source bounds use alpha ≥ 128. The attachment can be a crown landmark or, for the rear Mullet, the top of the neck strands. Crop frames include the preserved soft edges and live in `src/portraits/malePackFrames.ts`.
+
+| Source layer | Visible source bounds | Source → target attachment | Scale X × Y |
+| --- | --- | --- | --- |
+| Side Part front | (281,156)–(957,726) | (619,156) → (626,137) | .960 × .890 |
+| Buzz Cut front | (351,187)–(902,598) | (626,187) → (626,182) | 1 × 1 |
+| French Crop front | (347,186)–(905,616) | (626,186) → (626,178) | 1.018 × .960 |
+| Two Block front | (219,108)–(1044,676) | (631,108) → (626,114) | .895 × .910 |
+| Taper Fade front | (201,107)–(1047,715) | (624,107) → (626,105) | .890 × .880 |
+| Curtains front | (228,111)–(1014,696) | (621,111) → (626,125) | .921 × .890 |
+| Low Fade front | (266,121)–(988,639) | (627,121) → (626,134) | .930 × .960 |
+| Mullet front | (253,113)–(1003,673) | (628,113) → (626,121) | .920 × .920 |
+| Mullet rear | (348,624)–(897,951) | (623,624) → (626,618) | 1.070 × 1 |
+
+Sharp Eyes shifts the left eye by (+17, −60) and the right eye by (−5, −62) to place the pupils at the existing adult male anchors. Its iris mask uses separate bounds for each eye and preserves dark pupils, eyelids, sclera, and bright catchlights. Blue Layers is outfit `1`. It uses 96.1% horizontal scaling about source x=627, aligned to x=626, and keeps its original vertical position. The collar pass covers x=416–836 through y=1101. Both clothing passes share the same crop to keep the seam aligned at small sizes.
+
+The male catalog has nine hairstyles with artwork plus Bald. Copper for the new hairstyles and Amber for Sharp Eyes use the supplied source colors in the aligned derivatives. The remaining five colors are generated for each layer. Mullet reuses one hair color across both passes. Curtains and Middle Part retain separate IDs. The modular workbench groups hairstyles by the selected template's compatible PNG art. The female template currently has only the existing bare head preview. Other templates and ages use procedural portraits, with new IDs resolved through existing procedural styles.

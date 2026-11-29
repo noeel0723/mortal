@@ -1,4 +1,5 @@
 import type { Appearance } from '../engine/appearance.ts';
+import type { adultMalePackStyles } from '../data/personalStyle.ts';
 import type { Point } from './pixels.ts';
 import { mixColor } from './pixels.ts';
 import { inset, mirror } from './portraitSurface.ts';
@@ -6,7 +7,16 @@ import type { Shades, Surface } from './portraitSurface.ts';
 
 type Style = { cap: readonly Point[]; part: Point; texture?: 'short' | 'straight' | 'waves' | 'braids'; back?: readonly Point[] };
 
-const hairStyles: Record<Exclude<Appearance['hair'], 'Bald'>, Style> = {
+type PackStyle = typeof adultMalePackStyles[number];
+type ProceduralStyle = Exclude<Appearance['hair'], PackStyle>;
+const fallbackStyles: Record<PackStyle, ProceduralStyle> = {
+  'French Crop': 'Crop', 'Two Block': 'Tousled', 'Taper Fade': 'Side Part',
+  Curtains: 'Middle Part', 'Low Fade': 'Sweep', Mullet: 'Wavy Hair',
+};
+const proceduralStyle = (hair: Appearance['hair']): ProceduralStyle =>
+  Object.hasOwn(fallbackStyles, hair) ? fallbackStyles[hair as PackStyle] : hair as ProceduralStyle;
+
+const hairStyles: Record<Exclude<ProceduralStyle, 'Bald'>, Style> = {
   Crop: { part: [38, 15], texture: 'short',
     cap: [[17,33],[17,23],[21,17],[28,12],[43,11],[50,15],[54,20],[56,27],[53,33],[51,27],[46,22],[41,21],[31,22],[24,24],[21,29],[21,34]] },
   Sweep: { part: [45, 13],
@@ -53,8 +63,9 @@ const hairStyles: Record<Exclude<Appearance['hair'], 'Bald'>, Style> = {
 function hairOutline(hair: Shades) { return mixColor(hair[0], 0x190d1c, .63); }
 
 export function drawHairBehind(hair: Appearance['hair'], head: Surface, palette: Shades, hat: boolean, infant: boolean) {
-  if (hair === 'Bald' || infant || hat && hair === 'Bun') return;
-  const back = hairStyles[hair].back;
+  const style = proceduralStyle(hair);
+  if (style === 'Bald' || infant || hat && style === 'Bun') return;
+  const back = hairStyles[style].back;
   if (!back) return;
   const edge = hairOutline(palette);
   head.shape(back, edge);
@@ -67,8 +78,9 @@ export function drawHairBehind(hair: Appearance['hair'], head: Surface, palette:
 }
 
 export function drawFringe(hair: Appearance['hair'], head: Surface, palette: Shades, infant: boolean, hat: boolean, thinning: number) {
-  if (hair === 'Bald') return;
-  const { cap, part: [px, py], texture } = hairStyles[hair];
+  const style = proceduralStyle(hair);
+  if (style === 'Bald') return;
+  const { cap, part: [px, py], texture } = hairStyles[style];
   const [shade, main, light] = palette;
   const edge = hairOutline(palette);
   if (infant) {
@@ -86,10 +98,10 @@ export function drawFringe(hair: Appearance['hair'], head: Surface, palette: Sha
   head.shape(inset(outline, 36, 23, .956, .95), shade);
   head.clip(outline, () => {
     if (texture === 'short') {
-      head.shape(inset(outline, 36, 23, .92, .88), hair === 'Shaved' ? mixColor(shade, main, .68) : main);
+      head.shape(inset(outline, 36, 23, .92, .88), style === 'Shaved' ? mixColor(shade, main, .68) : main);
       for (let x = 21; x < 53; x += 2) {
         const y = snug(15 + Math.abs(x - 36) * .25 + (x % 3));
-        head.mark(x, y, 1, hair === 'Shaved' ? .8 : 1.8, x % 5 === 0 ? light : shade);
+        head.mark(x, y, 1, style === 'Shaved' ? .8 : 1.8, x % 5 === 0 ? light : shade);
         head.mark(x + 1, y + 3, .9, 1, shade);
       }
       return;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { decodeLife } from '../src/database/codec.ts';
-import { eyebrowOptions, facialHairOptions, freckleOptions, newHairstyles, piercings, styleItems, tattoos } from '../src/data/personalStyle.ts';
+import { adultMalePackStyles, eyebrowOptions, facialHairOptions, freckleOptions, newHairstyles, piercings, styleItems, tattoos } from '../src/data/personalStyle.ts';
 import { creationAppearance, generateAppearance, visionCorrected } from '../src/engine/appearance.ts';
 import { createLife } from '../src/engine/create.ts';
 import { startIllness } from '../src/engine/health.ts';
@@ -57,7 +57,8 @@ test('an existing save keeps its appearance choices while the new portraits rema
 
 test('new hair, facial options, tattoos, piercings and items render uniquely with age-aware cache keys', () => {
   const sets = [
-    newHairstyles.map((hair) => paint({ ...creationAppearance, hair })),
+    newHairstyles.filter((hair) => !(adultMalePackStyles as readonly string[]).includes(hair))
+      .map((hair) => paint({ ...creationAppearance, hair })),
     facialHairOptions.map((beard) => portraitSrc({ ...creationAppearance, beard }, 24, 'man')),
     eyebrowOptions.map((eyebrows) => paint({ ...creationAppearance, hair: 'Bald', eyebrows })),
     freckleOptions.map((freckles) => paint({ ...creationAppearance, freckles })),

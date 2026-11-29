@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { decodeLife } from '../src/database/codec.ts';
+import { adultMalePackStyles } from '../src/data/personalStyle.ts';
 import { appearanceOptions, creationAppearance } from '../src/engine/appearance.ts';
 import { createLife } from '../src/engine/create.ts';
 import { newWorld } from '../src/engine/world.ts';
@@ -9,6 +10,8 @@ import type { AvatarManifest, AvatarSelection, AvatarSlot } from '../src/portrai
 import { anchorLabels, avatarManifest, completeMaleAvatar, completeMaleFace, maleAvatarDefaults } from '../src/portraits/avatarManifest.ts';
 import { avatarBackgrounds, avatarSkinTones } from '../src/portraits/avatarPalettes.ts';
 import { avatarFramePercent, composeAvatar, playableAvatar, resolveAvatarAppearance } from '../src/portraits/avatarScene.ts';
+import { malePackFrames } from '../src/portraits/malePackFrames.ts';
+import { portraitSrc } from '../src/portraits/portrait.ts';
 
 const diskSource = (file: string) => existsSync(new URL(`../assets/avatars/${file}`, import.meta.url)) ? file : undefined;
 
@@ -96,7 +99,7 @@ test('the approved artwork now plays with its original files and only for covere
   for (const age of [0, 10, 17, 45, 75]) assert.equal(playableAvatar(supported, age, 'man', diskSource), undefined);
   for (const gender of ['woman', 'nonbinary'] as const) assert.equal(playableAvatar(supported, 25, gender, diskSource), undefined);
   const unsupported = [
-    { ...supported, outfit: 2 }, { ...supported, hair: 'Bob' }, { ...supported, eyes: 'Sharp' }, { ...supported, mouth: 'Smile' },
+    { ...supported, outfit: 2 }, { ...supported, hair: 'Bob' }, { ...supported, eyes: 'Soft' }, { ...supported, mouth: 'Smile' },
     { ...supported, wear: { outfit: 'harbor-suit' } }, { ...supported, freckles: 'Freckles' }, { ...supported, eyebrows: 'Arched' },
     { ...supported, beard: 'Goatee' }, { ...supported, accessories: { hat: 'None', glasses: 'Round Frames' } },
     { ...supported, accessories: { hat: 'None', glasses: 'Prescription Frames' } }, { ...supported, wear: { neck: 'moon-chain' } },
@@ -135,6 +138,66 @@ test('the six independent palettes affect only their component layers and keep f
   assert.equal(playableAvatar(creationAppearance, 25, 'man', missingBlue), undefined);
   assert.match(resolveAvatarAppearance('adult-male', { ...creationAppearance, hair: 'Bob' }, missingBlue).issues.join(' '),
     /No PNG mapping for hair: Bob.*Missing PNG.*eye-blue/);
+});
+
+test('all adult male hairstyles combine independently with both eye shapes and outfits and all palettes', () => {
+  const styles = ['Tousled', 'Bald', 'Buzz Cut', 'Side Part', ...adultMalePackStyles] as const;
+  assert.deepEqual(Object.keys(avatarManifest.catalog['adult-male']!.hair!).sort(), [...styles].sort());
+  for (const hair of styles) for (const [index, hairColor] of appearanceOptions.hairColor.values.entries()) {
+    const eyeColor = appearanceOptions.eyeColor.values[index]!;
+    for (const eyes of ['Almond', 'Sharp'] as const) for (const outfit of [0, 1]) {
+      const appearance = { ...maleAvatarDefaults, hair, hairColor, eyeColor, eyes, outfit, skin: index, background: 5 - index };
+      const scene = playableAvatar(appearance, 24, 'man', diskSource);
+      assert.ok(scene, JSON.stringify(appearance));
+      const hairSlots = scene.layers.filter(({ slot }) => slot === 'backHair' || slot === 'frontHair');
+      assert.equal(hairSlots.length, hair === 'Bald' ? 0 : hair === 'Mullet' || hair === 'Tousled' ? 2 : 1);
+      if (hairColor !== 'Copper') {
+        assert.ok(hairSlots.every(({ source }) => source.includes(`.hair-${hairColor.toLowerCase()}.png`)));
+      }
+      if (hair === 'Mullet') {
+        assert.equal(scene.layers[0]?.slot, 'backHair');
+        assert.equal(scene.layers.at(-1)?.slot, 'frontHair');
+      }
+      if (outfit === 1) {
+        const blue = scene.layers.filter(({ slot }) => slot === 'outfit' || slot === 'collar');
+        assert.ok(blue.every(({ source }) => source.includes('male_blue_layers')));
+        assert.deepEqual(blue[0]?.frame, blue[1]?.frame);
+      }
+    }
+  }
+  const packed = { ...maleAvatarDefaults, hair: 'Mullet', eyes: 'Sharp', outfit: 1 } as const;
+  for (const missing of ['hair_male_mullet_back', 'eyes_male_sharp', 'collar_male_blue_layers']) {
+    assert.equal(playableAvatar(packed, 24, 'man', (file) => file.includes(missing) ? undefined : diskSource(file)), undefined);
+  }
+  assert.equal(playableAvatar({ ...packed, hair: 'Middle Part' }, 24, 'man', diskSource), undefined);
+});
+
+test('new prepared layers match their registered source frames and only fit the male template', () => {
+  for (const [name, [x, y, width, height]] of Object.entries(malePackFrames)) {
+    const entry = Object.entries(avatarManifest.layers).find(([, { file }]) => file === `layers/aligned/${name}.png`);
+    assert.ok(entry, name);
+    const [id, asset] = entry;
+    assert.deepEqual(asset.templates, ['adult-male']);
+    const result = composeAvatar('adult-male', { [asset.slot]: id }, diskSource);
+    assert.deepEqual(result.issues, []);
+    assert.deepEqual(result.layers.find((layer) => layer.id === id)?.frame, { x, y, width, height });
+    assert.equal(composeAvatar('adult-female', { [asset.slot]: id }, diskSource).layers.length, 1);
+    const derivative = readFileSync(new URL(`../assets/avatars/${asset.file}`, import.meta.url));
+    assert.deepEqual([derivative.readUInt32BE(16), derivative.readUInt32BE(20), derivative[25]], [width, height, 6]);
+  }
+});
+
+test('new hairstyle IDs survive saves and remain drawable outside the adult male template', () => {
+  const life = createLife(16);
+  for (const hair of adultMalePackStyles) {
+    const appearance = { ...maleAvatarDefaults, hair };
+    life.character.appearance = appearance;
+    assert.deepEqual(decodeLife(JSON.stringify(life)).character.appearance, appearance);
+    for (const [age, gender] of [[0, 'man'], [9, 'man'], [24, 'woman'], [70, 'man']] as const) {
+      assert.equal(playableAvatar(appearance, age, gender, diskSource), undefined);
+      assert.match(portraitSrc(appearance, age, gender), /^data:image\/png/);
+    }
+  }
 });
 
 const selection: AvatarSelection = {

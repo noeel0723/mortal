@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { decodeLife } from '../src/database/codec.ts';
 import { eventById } from '../src/data/events.ts';
+import { adultMalePackStyles } from '../src/data/personalStyle.ts';
 import { genders } from '../src/data/veyra.ts';
 import { appearanceOptions, creationAppearance, generateAppearance } from '../src/engine/appearance.ts';
 import { createLife } from '../src/engine/create.ts';
@@ -98,7 +99,8 @@ test('the same layered portrait changes across life stages and hair colors stay 
   assert.notEqual(portraitSrc({ ...creationAppearance, hairColor: 'Honey' }, 70), portraits[5]);
   assert.equal(portraitSrc({ ...creationAppearance }, 70), portraits[5]);
   for (const [field, { values }] of Object.entries(appearanceOptions)) {
-    const variants = values.map((value) => portraitSrc({ ...creationAppearance, [field]: value }, 24));
-    assert.equal(new Set(variants).size, values.length, `${field} options look distinct`);
+    const legacy = field === 'hair' ? values.filter((value) => !(adultMalePackStyles as readonly string[]).includes(value)) : values;
+    const variants = legacy.map((value) => portraitSrc({ ...creationAppearance, [field]: value }, 24));
+    assert.equal(new Set(variants).size, legacy.length, `${field} procedural options look distinct`);
   }
 });

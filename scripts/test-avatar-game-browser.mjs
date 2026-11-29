@@ -21,7 +21,7 @@ try {
   life.year += character.age;
   life.family.forEach((person) => { person.age += character.age; });
   const father = life.family.find(({ role }) => role === 'Father');
-  father.appearance = { ...maleAvatarDefaults, hairColor: 'Honey', eyeColor: 'Green', skin: 3, background: 4 };
+  father.appearance = { ...maleAvatarDefaults, hair: 'Low Fade', hairColor: 'Honey', eyes: 'Sharp', eyeColor: 'Green', outfit: 1, skin: 3, background: 4 };
   life.world = newWorld(life.seed, life.year, true);
   await page.goto(url);
   await click('New Life');
@@ -48,9 +48,11 @@ try {
   if (process.env.MORTAL_CAPTURE_AVATAR) await profile.screenshot({ path: '.expo/web-qa/modular-avatar-game-profile.png' });
   await page.goto(new URL(`#play/${id}/relationships`, url).href);
   const relationship = page.getByRole('button', { name: new RegExp(father.name) }).locator('.relationship-avatar .portrait');
-  await checkPortrait(relationship);
+  await checkPortrait(relationship, 8);
   assert.equal(await relationship.evaluate((node) => node.offsetWidth), 44);
   assert.match(await relationship.locator('[data-avatar-slot="frontHair"]').getAttribute('src'), /hair-honey/);
+  assert.match(await relationship.locator('[data-avatar-slot="eyes"]').getAttribute('src'), /sharp_amber\.eye-green/);
+  assert.match(await relationship.locator('[data-avatar-slot="outfit"]').getAttribute('src'), /outfit_male_blue_layers/);
   await page.goto(new URL(`#play/${id}/journal`, url).href);
   await click('Activities');
   await click('Change Hairstyle');
@@ -61,14 +63,17 @@ try {
   assert.match(await editor.locator('[data-avatar-slot="backHair"]').getAttribute('src'), /hair-plum/);
   await page.getByLabel('Hairstyle').selectOption('Bob');
   assert.match(await editor.getAttribute('src'), /^data:image\/png/);
-  await page.getByLabel('Hairstyle').selectOption('Tousled');
+  await page.getByLabel('Hairstyle').selectOption('Mullet');
   await checkPortrait(editor);
+  assert.match(await editor.locator('[data-avatar-slot="frontHair"]').getAttribute('src'), /mullet_front\.hair-plum/);
+  assert.match(await editor.locator('[data-avatar-slot="backHair"]').getAttribute('src'), /mullet_back\.hair-plum/);
   await click('Save Hairstyle');
   await page.waitForURL(`**/#play/${id}/activities`);
   await page.reload();
   await checkPortrait(header);
   assert.match(await header.locator('[data-avatar-slot="eyebrows"]').getAttribute('src'), /hair-plum/);
-  assert.equal(JSON.parse((await page.evaluate(saveSlot, { id })).payload).character.appearance.hairColor, 'Plum');
+  const saved = JSON.parse((await page.evaluate(saveSlot, { id })).payload).character.appearance;
+  assert.deepEqual([saved.hair, saved.hairColor], ['Mullet', 'Plum']);
 
   if (process.env.MORTAL_TEST_OFFLINE) {
     await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration())?.active));
@@ -78,7 +83,7 @@ try {
     await page.reload();
     await checkPortrait(header);
     await page.goto(new URL(`#play/${id}/relationships`, url).href);
-    await checkPortrait(relationship);
+    await checkPortrait(relationship, 8);
     await page.context().setOffline(false);
   }
 
@@ -88,7 +93,7 @@ try {
     const broken = failed ? await failed.newPage() : page;
     broken.setDefaultTimeout(15000);
     let aborted = 0;
-    await broken.route(/hair_male_tousled_front\.hair-plum/, (route) => {
+    await broken.route(/hair_male_mullet_back\.hair-plum/, (route) => {
       if (route.request().resourceType() !== 'image') return route.continue();
       aborted++;
       return route.abort();

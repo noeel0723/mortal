@@ -57,17 +57,24 @@ function AppearanceControls({ appearance, templateId, onChange }: {
   return <section className="panel appearance-panel">
     <header className="panel-header"><div><h2>Appearance</h2><p>Choose a part or palette to inspect its PNG coverage.</p></div></header>
     <div className="layer-form">
-      {avatarAppearanceFields.map(({ label, current, component, options }) => <label key={label}>{label}
-        <select aria-label={label} value={current(appearance)} onChange={(event) => {
-          const option = options.find(({ id }) => id === event.target.value);
-          if (option) onChange(option.apply(appearance));
-        }}>
-          {options.map(({ id, label: title, key }) => {
-            const missing = component && key && !Object.hasOwn(catalog?.[component] ?? {}, key);
-            return <option key={id} value={id}>{title}{missing ? ' · Missing PNG' : ''}</option>;
-          })}
-        </select>
-      </label>)}
+      {avatarAppearanceFields.map(({ label, current, component, options }) => {
+        const mapping = component ? catalog?.[component] ?? {} : {};
+        const available = (key?: string) => !component || !key || Object.hasOwn(mapping, key);
+        const createOption = ({ id, label: title, key }: typeof options[number]) =>
+          <option key={id} value={id}>{title}{available(key) ? '' : ' · Missing PNG'}</option>;
+        const pngHair = component === 'hair' ? options.filter(({ key }) => available(key)) : [];
+        return <label key={label}>{label}
+          <select aria-label={label} value={current(appearance)} onChange={(event) => {
+            const option = options.find(({ id }) => id === event.target.value);
+            if (option) onChange(option.apply(appearance));
+          }}>
+            {component === 'hair' ? <>
+              {pngHair.length > 0 && <optgroup label={`${avatarManifest.templates[templateId].label} PNG options`}>{pngHair.map(createOption)}</optgroup>}
+              <optgroup label="Procedural only">{options.filter(({ key }) => !available(key)).map(createOption)}</optgroup>
+            </> : options.map(createOption)}
+          </select>
+        </label>;
+      })}
     </div>
   </section>;
 }

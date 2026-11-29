@@ -1,7 +1,8 @@
 import type { City } from '../engine/types.ts';
 
+export const adultMalePackStyles = ['French Crop', 'Two Block', 'Taper Fade', 'Curtains', 'Low Fade', 'Mullet'] as const;
 export const newHairstyles = ['Buzz Cut', 'Side Part', 'Middle Part', 'Curly Hair', 'Wavy Hair', 'Pompadour',
-  'Long Layers', 'Braided Hair', 'Ponytail', 'Bun', 'Bald', 'Shaved'] as const;
+  'Long Layers', 'Braided Hair', 'Ponytail', 'Bun', 'Bald', 'Shaved', ...adultMalePackStyles] as const;
 export const facialHairOptions = ['Clean Shaven', 'Light Stubble', 'Heavy Stubble', 'Mustache', 'Goatee', 'Short Beard', 'Full Beard'] as const;
 export const eyebrowOptions = ['Classic', 'Straight', 'Arched'] as const;
 export const freckleOptions = ['None', 'Freckles'] as const;

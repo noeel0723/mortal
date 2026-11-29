@@ -2,6 +2,7 @@ import { Buffer } from 'node:buffer';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { avatarManifest } from '../src/portraits/avatarManifest.ts';
 import { avatarHairRamps, avatarIrisRamps, avatarSkinMidtones, avatarVariantFile } from '../src/portraits/avatarPalettes.ts';
+import { malePackFrames } from '../src/portraits/malePackFrames.ts';
 import { encodeRgba, readRgba } from './lib/avatar-png.mjs';
 
 const root = new URL('../assets/avatars/', import.meta.url);
@@ -30,7 +31,17 @@ function almondIris(x, y, r, g, b) {
   return (x >= 89 && x <= 130) || (x >= 300 && x <= 340);
 }
 
-const irisMasks = { 'male-almond-amber-eyes': almondIris };
+function sharpIris(x, y, r, g, b) {
+  const [left, top] = malePackFrames.eyes_male_sharp_amber;
+  const cx = left + x;
+  const cy = top + y;
+  const leftIris = cx >= 502 && cx <= 559 && cy >= 607 && cy <= 646;
+  const rightIris = cx >= 705 && cx <= 763 && cy >= 605 && cy <= 644;
+  return (leftIris || rightIris) && r >= 88 && r - g >= 18 && g - b >= 14 && r - b >= 44 &&
+    !(r >= 248 && g >= 216); // Keep the supplied catchlights and the dark pupil.
+}
+
+const irisMasks = { 'male-almond-amber-eyes': almondIris, 'male-sharp-amber-eyes': sharpIris };
 
 function recolor(id, width, source, palette, variant) {
   const pixels = new Uint8Array(source);

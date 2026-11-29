@@ -1,5 +1,6 @@
 import type { Appearance } from '../engine/appearance.ts';
 import type { AvatarPaletteAsset, AvatarPaletteFamily } from './avatarPalettes.ts';
+import { malePackFrames } from './malePackFrames.ts';
 
 export type AvatarPoint = readonly [x: number, y: number];
 export type AvatarSize = readonly [width: number, height: number];
@@ -89,6 +90,38 @@ const adultSize = [1254, 1254] as const;
 const hairPalette: AvatarPaletteAsset = { family: 'hair', original: 'Copper', variants: ['Ink', 'Chestnut', 'Honey', 'Ash', 'Plum'] };
 const eyePalette: AvatarPaletteAsset = { family: 'eye', original: 'Amber', variants: ['Brown', 'Blue', 'Green', 'Gray', 'Violet'] };
 const skinPalette: AvatarPaletteAsset = { family: 'skin', original: 0, variants: [1, 2, 3, 4, 5] };
+const maleAnchors = {
+  origin: [0, 0], crown: [626, 195], leftBrow: [516, 560], rightBrow: [736, 560],
+  leftEye: [526, 618], rightEye: [737, 618], bridge: [632, 609], nose: [626, 730], mouth: [626, 793],
+  leftLobe: [418, 705], rightLobe: [834, 705], chin: [626, 899],
+  neck: [626, 1011], leftCollar: [494, 963], rightCollar: [758, 963],
+} as const;
+
+const maleHairstyles = {
+  'Side Part': { frontHair: 'hair_male_side_part_front' },
+  'Buzz Cut': { frontHair: 'hair_male_buzz_cut_front' },
+  'French Crop': { frontHair: 'hair_male_french_crop_front' },
+  'Two Block': { frontHair: 'hair_male_two_block_front' },
+  'Taper Fade': { frontHair: 'hair_male_taper_fade_front' },
+  Curtains: { frontHair: 'hair_male_curtains_front' },
+  'Low Fade': { frontHair: 'hair_male_low_fade_front' },
+  Mullet: { frontHair: 'hair_male_mullet_front', backHair: 'hair_male_mullet_back' },
+} as const satisfies Partial<Record<Appearance['hair'], { frontHair: keyof typeof malePackFrames; backHair?: keyof typeof malePackFrames }>>;
+
+function preparedMaleLayer(id: keyof typeof malePackFrames, label: string, slot: AvatarSlot, anchor: AvatarAnchor,
+  sourceFile: string, palette?: AvatarPaletteAsset): AvatarLayerAsset {
+  const [x, y, width, height] = malePackFrames[id];
+  const [anchorX, anchorY] = maleAnchors[anchor];
+  return {
+    label, file: `layers/aligned/${id}.png`, sourceFile, size: [width, height],
+    slot, templates: ['adult-male'], anchor, pivot: [anchorX - x, anchorY - y], palette,
+  };
+}
+
+const maleHairPack = Object.fromEntries(Object.entries(maleHairstyles).flatMap(([label, group]) =>
+  (Object.entries(group) as ['frontHair' | 'backHair', keyof typeof malePackFrames][]).map(([slot, id]) =>
+    [id, preparedMaleLayer(id, slot === 'backHair' ? `${label} rear hair` : label, slot, 'crown', `layers/hair/${id}.png`, hairPalette)])));
+const blueLayersSource = 'layers/outfits/outfit_male_blue_layers.png';
 
 export const completeMaleFace = {
   eyebrows: 'male-classic-eyebrows',
@@ -117,12 +150,7 @@ export const avatarManifest: AvatarManifest = {
       size: adultSize,
       base: 'male-adult-head',
       reference: { file: 'references/male_reference.png', size: adultSize },
-      anchors: {
-        origin: [0, 0], crown: [626, 195], leftBrow: [516, 560], rightBrow: [736, 560],
-        leftEye: [526, 618], rightEye: [737, 618], bridge: [632, 609], nose: [626, 730], mouth: [626, 793],
-        leftLobe: [418, 705], rightLobe: [834, 705], chin: [626, 899],
-        neck: [626, 1011], leftCollar: [494, 963], rightCollar: [758, 963],
-      },
+      anchors: maleAnchors,
     },
     'adult-female': {
       label: 'Female adult',
@@ -138,6 +166,11 @@ export const avatarManifest: AvatarManifest = {
     },
   },
   layers: {
+    ...maleHairPack,
+    'male-sharp-amber-eyes': preparedMaleLayer('eyes_male_sharp_amber', 'Sharp amber', 'eyes', 'leftEye',
+      'layers/eyes/eyes_male_sharp_amber.png', eyePalette),
+    'male-blue-layers': preparedMaleLayer('outfit_male_blue_layers', 'Blue Layers', 'outfit', 'neck', blueLayersSource),
+    'male-blue-collar': preparedMaleLayer('collar_male_blue_layers', 'Blue Layers collar', 'collar', 'neck', blueLayersSource),
     'male-adult-head': {
       label: 'Male base head', file: 'references/male_adult_base.png', size: adultSize,
       slot: 'head', templates: ['adult-male'], anchor: 'origin', pivot: [0, 0], palette: skinPalette,
@@ -193,12 +226,16 @@ export const avatarManifest: AvatarManifest = {
       hair: {
         Tousled: { backHair: completeMaleAvatar.backHair, frontHair: completeMaleAvatar.frontHair },
         Bald: {},
+        ...maleHairstyles,
       },
-      eyes: { Almond: { eyes: completeMaleFace.eyes } },
+      eyes: { Almond: { eyes: completeMaleFace.eyes }, Sharp: { eyes: 'male-sharp-amber-eyes' } },
       eyebrows: { Classic: { eyebrows: completeMaleFace.eyebrows } },
       nose: { Button: { nose: completeMaleFace.nose } },
       mouth: { Natural: { mouth: completeMaleFace.mouth } },
-      outfit: { 0: { outfit: completeMaleAvatar.outfit, collar: completeMaleAvatar.collar } },
+      outfit: {
+        0: { outfit: completeMaleAvatar.outfit, collar: completeMaleAvatar.collar },
+        1: { outfit: 'male-blue-layers', collar: 'male-blue-collar' },
+      },
     },
   },
 };

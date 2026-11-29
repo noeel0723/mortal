@@ -31,11 +31,15 @@ try {
     assert.ok(await checkImage(layer, ...dimensions));
     assert.match(await layer.getAttribute('src'), /layers\/aligned\//);
     const toggle = page.getByRole('checkbox', { name: new RegExp(`^${label}\\b`) });
-    await toggle.uncheck();
+    const picker = page.locator('.inspector').getByRole('combobox', { name: label, exact: true });
+    const selected = await picker.count() ? await picker.inputValue() : undefined;
+    if (selected) await picker.selectOption('');
+    else await toggle.uncheck();
     assert.equal(await layer.count(), 0);
     assert.equal(await artboard.locator('img').count(), 8);
     assert.equal(await page.getByTestId('composition-44').locator('img').count(), 8);
-    await toggle.check();
+    if (selected) await picker.selectOption(selected);
+    else await toggle.check();
     assert.equal(await layer.count(), 1);
   }
   for (const size of [144, 44, 36]) {
@@ -92,6 +96,44 @@ try {
   await page.getByLabel('Preset').selectOption('modular');
   assert.match(await page.getByTestId('avatar-support').textContent(), /Fully supported/);
   assert.equal(await artboard.locator('img').count(), 9);
+  await page.getByLabel('Show anchors').uncheck();
+  const hairstyle = page.getByLabel('Hairstyle');
+  const hairPNG = hairstyle.locator('optgroup[label="Male adult PNG options"]');
+  const pack = [
+    ['Tousled', 'tousled'], ['Side Part', 'side_part'], ['Buzz Cut', 'buzz_cut'], ['French Crop', 'french_crop'],
+    ['Two Block', 'two_block'], ['Taper Fade', 'taper_fade'], ['Curtains', 'curtains'], ['Low Fade', 'low_fade'], ['Mullet', 'mullet'],
+  ];
+  assert.deepEqual(await hairPNG.locator('option').allTextContents(), ['Tousled', 'Buzz Cut', 'Side Part', 'Bald',
+    'French Crop', 'Two Block', 'Taper Fade', 'Curtains', 'Low Fade', 'Mullet']);
+  await page.getByLabel('Eye shape').selectOption('Sharp');
+  await page.getByLabel('Outfit', { exact: true }).selectOption('1');
+  const packColors = ['Ink', 'Chestnut', 'Copper', 'Honey', 'Ash', 'Plum'];
+  for (const [index, [label, fileName]] of pack.entries()) {
+    await hairstyle.selectOption(label);
+    await page.getByLabel('Hair color').selectOption(packColors[index % 6]);
+    await page.getByLabel('Eye color').selectOption('Blue');
+    await page.getByLabel('Skin tone').selectOption(String(index % 6));
+    assert.match(await page.getByTestId('avatar-support').textContent(), /Fully supported/);
+    const front = artboard.locator('[data-avatar-slot="frontHair"]');
+    const color = packColors[index % 6];
+    const suffix = color === 'Copper' ? '.png' : `.hair-${color.toLowerCase()}.png`;
+    assert.ok((await front.getAttribute('src')).includes(`hair_male_${fileName}_front${suffix}`));
+    await front.evaluate((img) => img.decode());
+    assert.match(await artboard.locator('[data-avatar-slot="eyes"]').getAttribute('src'), /sharp_amber\.eye-blue/);
+    assert.match(await artboard.locator('[data-avatar-slot="collar"]').getAttribute('src'), /collar_male_blue_layers/);
+    for (const size of [144, 44, 36]) {
+      const tile = page.getByTestId(`composition-${size}`);
+      await tile.locator('[data-avatar-slot="frontHair"]').evaluate((img) => img.decode());
+      assert.deepEqual(await tile.evaluate((node) => [node.clientWidth, node.clientHeight]), [size, size]);
+    }
+    if (label === 'Mullet') {
+      assert.ok((await artboard.locator('img').first().getAttribute('src')).includes(`mullet_back${suffix}`));
+      if (process.env.MORTAL_CAPTURE_AVATAR) await page.locator('.size-examples').screenshot({ path: '.expo/web-qa/male-pack-mullet-sizes.png' });
+    }
+  }
+  await hairstyle.selectOption('Tousled');
+  await page.getByLabel('Eye shape').selectOption('Almond');
+  await page.getByLabel('Outfit', { exact: true }).selectOption('0');
   await page.getByLabel('Hair color').selectOption('Plum');
   await page.getByLabel('Eye color').selectOption('Green');
   await page.getByLabel('Skin tone').selectOption('5');
@@ -122,10 +164,16 @@ try {
   assert.equal(await artboard.locator('[data-avatar-slot="frontHair"], [data-avatar-slot="backHair"]').count(), 0);
   await page.getByLabel('Eyewear', { exact: true }).selectOption('Prescription Frames');
   await page.getByText('No PNG mapping for glasses: Prescription Frames.').waitFor();
+  await page.getByLabel('Template').selectOption('adult-female');
+  await page.getByLabel('Preset').selectOption('modular');
+  assert.equal(await hairstyle.locator('optgroup[label$="PNG options"]').count(), 0);
+  await hairstyle.selectOption('Curtains');
+  assert.match(await page.getByTestId('avatar-support').textContent(), /procedural fallback/);
+  assert.equal(await artboard.locator('[data-avatar-slot="frontHair"]').count(), 0);
   await page.setViewportSize({ width: 320, height: 640 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth));
   assert.deepEqual(errors, []);
-  console.log('Avatar workbench passed for both templates, approved presets, layer/guide toggles, 1:1 display, 144px/44px/36px portraits, modular palettes, and missing mappings.');
+  console.log('Avatar workbench passed for all nine hairstyles plus Bald, both adult templates, Sharp Eyes, Blue Layers, palettes, and 144px/44px/36px portraits.');
 } finally {
   await browser.close();
 }
