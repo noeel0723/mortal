@@ -62,6 +62,45 @@ test('all sixteen male outfit choices resolve as fixed registered body and colla
   }
 });
 
+test('the three fitted collars cover both neck edges while leaving the chin and opening exposed', () => {
+  const refits = [
+    ['korean-tshirt', 947, 957],
+    ['ferrari-jacket', 930, 938],
+    ['white-sweatshirt', 939, 948],
+  ] as const;
+  for (const [outfit, minimumRim, maximumRim] of refits) {
+    const layer = playableAvatar({ ...maleAvatarDefaults, wear: { outfit } }, 25, 'man', fromDisk)!
+      .layers.find(({ slot }) => slot === 'collar')!;
+    const { x, y, width } = layer.frame;
+    const pixels = rgba(layer);
+    const alphaAt = (column: number, row: number) => row < y ? 0 : pixels[((row - y) * width + column - x) * 4 + 3]!;
+    const firstOpaque = (column: number) => {
+      for (let row = 880; row < 1000; row++) {
+        if (alphaAt(column, row) >= 128 && alphaAt(column, row + 3) >= 128) return row;
+      }
+      return Infinity;
+    };
+    for (const edge of [497, 754]) {
+      assert.ok(firstOpaque(edge) >= 900 && firstOpaque(edge) <= 922, `${outfit} contact at x=${edge}`);
+      for (let row = 925; row <= 960; row++) assert.ok(alphaAt(edge, row) >= 220, `${outfit} neck outline at ${edge},${row}`);
+    }
+    assert.ok(firstOpaque(626) >= minimumRim && firstOpaque(626) <= maximumRim, `${outfit} center rim`);
+    for (let skin = 0; skin < 6; skin++) {
+      for (const beard of ['Clean Shaven', 'Full Beard'] as const) {
+        const appearance = {
+          ...maleAvatarDefaults, skin, beard, hair: (['Side Part', 'Mullet', 'Low Fade'] as const)[skin % 3]!,
+          accessories: skin % 2 ? { hat: 'Fedora', glasses: 'Square Frames' } as const : undefined,
+        };
+        const base = playableAvatar(appearance, 25, 'man', fromDisk)!;
+        const dressed = playableAvatar({ ...appearance, wear: { outfit } }, 25, 'man', fromDisk)!;
+        const unaffected = (scene: typeof base) => scene.layers.filter(({ slot }) => slot !== 'outfit' && slot !== 'collar');
+        assert.deepEqual(unaffected(dressed), unaffected(base));
+        assert.deepEqual(dressed.layers.find(({ slot }) => slot === 'collar'), layer);
+      }
+    }
+  }
+});
+
 test('purchase, equip, reload and unequip preserve charges, ownership and the chosen basic index', () => {
   let life = createLife(16);
   life.character.age = 24;

@@ -150,7 +150,15 @@ Formal Suit and Blue Layers keep the approved runtime IDs, positions and derivat
 | `white-hoodie` | White Graphic Hoodie | `wardrobe_white_hoodie` | 930 → 1035 | .91 × .91 |
 | `white-sweatshirt` | White Quarter-Zip Sweatshirt | `wardrobe_white_sweatshirt` | 784 → 974 | .95 × .86 |
 
-The Korean shirt, Ferrari jacket, and white quarter-zip also use local neckline transforms. The center lift peaks at 36, 11, and 19 canvas pixels respectively. The collar opening narrows through each garment's inverse horizontal adjustment and its shaped contour hands the front fabric over the neck. The transforms fade out toward the shoulders and reach zero below y=1100. The other thirteen outfits retain their previous derivatives.
+The Korean shirt, Ferrari jacket, and white quarter-zip use separate collar landmarks measured on the fitted garment. On the approved head, the neck spans x=497–754 from y=850 through y=960, then flares to x=479–774 at y=980. The chin reaches about y=899 and its underside shadow ends near y=929. Formal Suit and Blue Layers reach the sides of the neck around y=916–924. The custom fits match those side contact points while allowing each garment its own center opening.
+
+| Outfit | Original issue | Refit |
+| --- | --- | --- |
+| Korean Striped Shirt & Tie | The folded collar met the neck too far inboard and left a deep gap above the tie. | The leaves meet both neck edges. The center rim and tie knot rise together to about y=951. The adjustment fades out by y=1112. |
+| Ferrari Racing Jacket | The standing collar sat inside the neck outline and only met its edges lower down. | The collar wraps around both sides with its zipper centered at y=934 along the upper rim. The adjustment fades out by y=1010, above the chest patches. |
+| White Quarter-Zip Sweatshirt | The upright ends sat inside the sides of the neck and left a stepped transition into the shoulders. | The ends reach the neck edges and the opening rolls down to y=943 at the gold zipper. The adjustment fades out by y=1080. |
+
+The script samples both passes from the original garment using nearest-neighbor sampling. An individual upper and lower contour assigns each visible pixel to one pass. Rear tips stay behind the neck while the front rim covers the lower outlines. Transparent source pixels form the opening. The other thirteen outfits retain their previous derivatives.
 
 The Spidey shirt starts lower and retains its neckline and chest pattern. The Basic, Itadori and Jester hoods are fitted open behind the head with their front folds across the lower neck. A hood worn over the head would require a separate compatible headwear asset. Outfit colors are fixed artwork.
 

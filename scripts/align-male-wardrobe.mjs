@@ -26,22 +26,67 @@ const fittings = {
   wardrobe_white_sweatshirt: [784, 974, .95, .86, 926],
 };
 
-// Local inverse transforms around the neck. The shoulder and lower artwork
-// keep their original fit. Each contour describes the crossover into the collar pass.
+// Measured on the adult male head: x=497..754 through y=850..960.
+// Each landmark maps [new X, prior X, prior rim Y, new rim Y].
+// The traced passes keep the prior fabric folds and separate the front rim
+// from the rear tips in the same coordinate space: [X, first Y, last Y].
 const necklineFits = {
-  wardrobe_korean_tshirt: { lift: 36, close: .18, contour: [[0, 940], [55, 932], [115, 914], [160, 938], [210, 978]] },
-  wardrobe_ferrari_jacket: { lift: 11, close: .16, contour: [[0, 940], [62, 923], [112, 913], [165, 938], [210, 960]] },
-  wardrobe_white_sweatshirt: { lift: 19, close: .14, contour: [[0, 949], [62, 934], [111, 918], [155, 939], [210, 970]] },
+  wardrobe_korean_tshirt: {
+    necklineEnd: 1112,
+    prior: [36, .18],
+    landmarks: [[446, 446, 990, 990], [492, 513, 921, 917], [514, 531, 920, 916], [548, 559, 928, 922],
+      [585, 591, 942, 932], [626, 626, 964, 951], [669, 663, 942, 932], [706, 695, 928, 922],
+      [739, 723, 920, 916], [759, 738, 921, 917], [804, 804, 990, 990]],
+    front: [[418, 991, 1080], [476, 953, 1095], [512, 915, 1102], [534, 922, 1102],
+      [572, 933, 1102], [625, 941, 1102], [680, 933, 1102], [718, 921, 1102], [740, 914, 1102],
+      [776, 953, 1095], [834, 991, 1080]],
+  },
+  wardrobe_ferrari_jacket: {
+    necklineEnd: 1010,
+    prior: [11, .16],
+    landmarks: [[456, 456, 972, 972], [492, 518, 915, 911], [512, 533, 918, 908], [540, 555, 921, 916],
+      [579, 586, 933, 924], [626, 626, 943, 934], [674, 667, 931, 923], [712, 697, 921, 915],
+      [739, 721, 917, 907], [758, 734, 915, 910], [795, 795, 969, 969]],
+    front: [[419, 986, 1086], [477, 949, 1096], [510, 913, 1102], [527, 917, 1102],
+      [567, 925, 1102], [625, 939, 1102], [683, 925, 1102], [724, 917, 1102],
+      [743, 913, 1102], [778, 949, 1096], [832, 986, 1086]],
+  },
+  wardrobe_white_sweatshirt: {
+    necklineEnd: 1080,
+    prior: [19, .14],
+    landmarks: [[442, 442, 1010, 1010], [491, 520, 925, 916], [512, 538, 927, 916], [541, 559, 933, 923],
+      [582, 591, 944, 931], [626, 626, 955, 943], [672, 664, 944, 932], [713, 695, 933, 923],
+      [741, 717, 928, 916], [761, 733, 925, 917], [807, 807, 1010, 1010]],
+    front: [[415, 991, 1086], [479, 971, 1096], [510, 918, 1102], [530, 925, 1102],
+      [569, 936, 1102], [625, 947, 1102], [684, 936, 1102], [721, 925, 1102],
+      [742, 919, 1102], [779, 971, 1096], [837, 991, 1086]],
+  },
 };
+
+function interpolateColumn(points, x) {
+  const index = points.findIndex(([column]) => column >= x);
+  if (index <= 0) return index === 0 && x === points[0][0] ? points[0].slice(1) : undefined;
+  const [left, ...a] = points[index - 1];
+  const [right, ...b] = points[index];
+  const fraction = (x - left) / (right - left);
+  return a.map((value, i) => value + (b[i] - value) * fraction);
+}
+
+function sampleNeckline(x, y, column, necklineEnd) {
+  // Warp only around the neckline. Both ends of the sampling window are fixed.
+  if (!column || y < 850 || y >= necklineEnd) return [x, y];
+  const [sampleX, oldRim, newRim] = column;
+  const taper = y < newRim ? (y - 850) / (newRim - 850) : (necklineEnd - y) / (necklineEnd - newRim);
+  const horizontal = taper * taper * (3 - 2 * taper);
+  return [x + (sampleX - x) * horizontal, y + (oldRim - newRim) * taper];
+}
 
 const unit = (value) => Math.min(1, Math.max(0, value));
 
-function collarEdge(contour, distance) {
-  if (distance > 210) return Infinity;
-  const index = contour.findIndex(([x], i) => i > 0 && distance <= x);
-  const [left, low] = contour[index - 1];
-  const [right, high] = contour[index];
-  return low + (high - low) * (distance - left) / (right - left);
+function samplePriorFit(x, y, [lift, close]) {
+  const offset = x - targetX;
+  const weight = unit((y - 855) / 72) * unit((1100 - y) / 124) * unit((218 - Math.abs(offset)) / 111);
+  return [x + offset * close * weight, y + lift * weight];
 }
 
 function garmentMask(source) {
@@ -95,23 +140,22 @@ for (const [name, [sourceY, targetY, scaleX, scaleY, collarY, rise = 0]] of Obje
   const body = new Uint8Array(source.length);
   const collar = new Uint8Array(source.length);
   const neck = necklineFits[name];
-  const collarEdges = Array.from({ length: canvas }, (_, x) => {
-    const distance = Math.abs(x - targetX);
-    return neck ? collarEdge(neck.contour, distance) :
-      distance <= 210 ? collarY - rise * Math.min(150, distance) : Infinity;
-  });
+  const columns = neck && Array.from({ length: canvas }, (_, x) => interpolateColumn(neck.landmarks, x));
+  const front = neck && Array.from({ length: canvas }, (_, x) => interpolateColumn(neck.front, x));
   let left = canvas, top = canvas, right = -1, bottom = -1;
   for (let y = 0; y < canvas; y++) {
-    const vertical = neck ? unit((y - 855) / 72) * unit((1100 - y) / 124) : 0;
     for (let x = 0; x < canvas; x++) {
-      const offset = x - targetX;
-      const weight = vertical * unit((218 - Math.abs(offset)) / 111);
-      const sx = Math.floor(sourceX + (offset * (1 + (neck?.close ?? 0) * weight) + .5) / scaleX);
-      const sy = Math.floor(sourceY + (y + .5 + (neck?.lift ?? 0) * weight - targetY) / scaleY);
+      const [priorX, priorY] = columns ? sampleNeckline(x, y, columns[x], neck.necklineEnd) : [x, y];
+      const [sampleX, sampleY] = neck ? samplePriorFit(priorX, priorY, neck.prior) : [x, y];
+      const sx = Math.floor(sourceX + (sampleX - targetX + .5) / scaleX);
+      const sy = Math.floor(sourceY + (sampleY + .5 - targetY) / scaleY);
       if (sx < 0 || sx >= canvas || sy < 0 || sy >= canvas) continue;
       const index = (sy * canvas + sx) * 4;
       if (source[index + 3] <= 1 || !nearFabric(keep, sx, sy)) continue;
-      const atCollar = y >= collarEdges[x] && y < 1102;
+      const distance = Math.abs(x - targetX);
+      const range = front?.[Math.round(priorX)];
+      const atCollar = front ? range && priorY >= range[0] && priorY < range[1] :
+        distance <= 210 && y >= collarY - rise * Math.min(150, distance) && y < 1102;
       const layer = atCollar ? collar : body;
       layer.set(source.subarray(index, index + 4), (y * canvas + x) * 4);
       left = Math.min(left, x);
