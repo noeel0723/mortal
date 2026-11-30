@@ -8,7 +8,9 @@ import { acknowledgeEvents, saveSlot, startBrowser, url } from './browserTestSup
 
 const browser = await startBrowser();
 try {
-  const page = await browser.newPage({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true });
+  const desktop = !!process.env.MORTAL_AVATAR_DESKTOP_ONLY;
+  const page = await browser.newPage(desktop ? { viewport: { width: 1180, height: 900 } } :
+    { viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true });
   page.setDefaultTimeout(12000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -48,9 +50,10 @@ try {
   await page.getByLabel('Hairstyle').selectOption('Bob');
   await page.getByLabel('Eye color').selectOption('Amber');
   const custom = { ...creationAppearance, hair: 'Bob', eyeColor: 'Amber' };
-  assert.equal(await preview.getAttribute('src'), portraitSrc(custom, 24, 'woman'));
+  await preview.and(page.locator('[data-avatar-renderer="png"]')).waitFor();
+  assert.match(await preview.locator('[data-avatar-slot="frontHair"]').getAttribute('src'), /hair_female_bob_front/);
   assert.equal(await birth.getAttribute('src'), portraitSrc(custom, 0, 'woman'));
-  if (process.env.MORTAL_CAPTURE_STYLE) await preview.screenshot({ path: '.expo/web-qa/avatar-in-game-320.png' });
+  if (process.env.MORTAL_CAPTURE_STYLE) await preview.screenshot({ path: '.expo/web-qa/female-wardrobe/game-creation.png' });
   await page.evaluate(saveSlot, { id, entry: { id, name: `${character.firstName} ${character.lastName}`,
     city: character.city, age: character.age, year: life.year, completed: false, revision: 0, updatedAt: Date.now(), payload: JSON.stringify(life) } });
   await page.goto(new URL(`#play/${id}/journal`, url).href);
@@ -100,7 +103,7 @@ try {
   await click('My Appearance');
   assert.equal(await page.getByRole('img', { name: 'Current portrait' }).getAttribute('src'), equippedPreview);
 
-  await page.setViewportSize({ width: 390, height: 844 });
+  if (!desktop) await page.setViewportSize({ width: 390, height: 844 });
   await click('Back to Activities');
   await click('Care Routine');
   await click('Oral Care');
@@ -125,7 +128,7 @@ try {
   if (process.env.MORTAL_CAPTURE_STYLE) await page.screenshot({ path: '.expo/web-qa/personal-style-history-390.png' });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.deepEqual(errors, []);
-  console.log('Personal Care browser passed at 320px and 390px (gender and age previews, salon, ledger, reload, care routine, body art, history).');
+  console.log(`Personal Care browser passed ${desktop ? 'on desktop' : 'at 320px and 390px'} (gender and age previews, salon, ledger, reload, care routine, body art, history).`);
 } finally {
   await browser.close();
 }

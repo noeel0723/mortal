@@ -1,5 +1,7 @@
 import { appearanceLinks, careClinicalLink, defaultChoice, personalStyleLinks, styleGroups, styleScreen, styleScreens, type StyleRow, type StyleScreen } from '../src/styleView';
 import { stylePreview, styleQuote } from '../src/engine/personalStyle';
+import { avatarManifest } from '../src/portraits/avatarManifest';
+import { portraitAge } from '../src/portraits/portrait';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { cinemaOptions, opensCinema, travelActivities, type ActivityControl } from '../src/activityView';
@@ -604,11 +606,13 @@ function StyleCarePage({ life, screen, go }: { life: Life; screen: StyleScreen; 
   const choice = selection?.row.choices[selection.index];
   const quote = choice && styleQuote(life, choice.action);
   const clinical = careClinicalLink(screen);
+  const femaleOutfits = life.character.gender === 'woman' && portraitAge(life.character.age) === 'adult' ?
+    avatarManifest.catalog['adult-female']?.outfit : undefined;
   return <>
     {screen === 'my-appearance' && <div className="profile-art">
       <Portrait appearance={life.character.appearance} age={life.character.age} gender={life.character.gender} label="Current portrait" large />
     </div>}
-    {styleGroups(life, screen).map(({ title, rows, values }) => <PageGroup key={title} title={title}>
+    {styleGroups(life, screen, femaleOutfits).map(({ title, rows, values }) => <PageGroup key={title} title={title}>
       {values && <Rows items={values.map((row, index) => ({ ...row, key: `${index}-${row.label}` }))} />}
       {rows?.map((row) => <MenuRow key={row.title} title={row.title} detail={row.detail} icon={row.icon} opensDialog
         onClick={() => select({ row, index: defaultChoice(life, row) })} />)}

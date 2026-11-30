@@ -129,8 +129,8 @@ test('all six female palettes resolve independently while recoloring only the fe
   }
 });
 
-test('female workbench rejects unsupported male parts and ordinary gameplay keeps the activation guard', () => {
-  for (const change of [{ hair: 'Curtains' }, { outfit: 1 }, { beard: 'Goatee' }, { accessories: { hat: 'Bucket Hat', glasses: 'None' } }] as const) {
+test('female resolution rejects unsupported male parts and shared callers preserve the opt-in boundary', () => {
+  for (const change of [{ hair: 'Curtains' }, { wear: { outfit: 'ferrari-jacket' } }, { beard: 'Goatee' }, { accessories: { hat: 'Bucket Hat', glasses: 'None' } }] as const) {
     const scene = resolveAvatarAppearance('adult-female', { ...femaleAvatarDefaults, ...change }, source);
     assert.equal(scene.issues.length, 1);
     assert.match(scene.issues[0]!, /No PNG mapping/);

@@ -370,6 +370,32 @@ try {
   await page.getByLabel('Template').selectOption('adult-female');
   await page.getByLabel('Preset').selectOption('modular');
   assert.equal(await basics.locator('option[value="0"]').textContent(), 'Formal Suit');
+  assert.deepEqual(await basics.locator('option').allTextContents(),
+    ['Formal Suit', 'Ribbon Blouse', 'Half-Zip', 'Hanni Layered Tee', 'Cherry Tank Top']);
+  const wardrobeChoices = outfit.locator('optgroup[label="Wardrobe Items"] option');
+  const femaleReady = await wardrobeChoices.evaluateAll((options) => options.filter((option) =>
+    !option.textContent.includes('Missing PNG')).map((option) => option.value));
+  assert.equal(femaleReady.length, 9);
+  const body = artboard.locator('[data-avatar-slot="upperBody"]');
+  const openChoices = new Set(['4', 'female-blue-dress', 'female-black-halter', 'female-off-shoulder', 'female-sports-bra']);
+  for (const choice of ['1', '2', '3', '4', ...femaleReady, '0']) {
+    await outfit.selectOption(choice);
+    assert.match(await page.getByTestId('avatar-support').textContent(), /Fully supported/);
+    assert.equal(await body.count(), openChoices.has(choice) ? 1 : 0);
+    if (openChoices.has(choice)) {
+      assert.match(await page.getByTestId('upper-body-requirement').textContent(), /required by this outfit/);
+      assert.ok((await body.getAttribute('style')).includes('clip-path: polygon'));
+      await body.evaluate((node) => node.decode());
+    }
+  }
+  await outfit.selectOption('4');
+  const bodyToggle = page.getByRole('checkbox', { name: /Upper body/ });
+  await bodyToggle.uncheck();
+  assert.equal(await body.count(), 0);
+  await bodyToggle.check();
+  assert.equal(await body.count(), 1);
+  await outfit.selectOption('0');
+  assert.equal(await body.count(), 0);
   assert.deepEqual(await hairstyle.locator('optgroup[label="Female adult PNG options"] option').evaluateAll((options) => options.map((option) => option.value)),
     ['Bob', 'Ponytail', 'Bun', 'Bald', 'Short Wolf Cut', 'Braided Shaggy Bob', 'Butterfly Bob', 'Two-Tone Long Layers']);
   for (const [label, value] of [

@@ -1,5 +1,5 @@
 import type { Appearance } from '../engine/appearance.ts';
-import { maleBasicOutfits, piercings, styleItems, tattoos } from '../data/personalStyle.ts';
+import { femaleBasicOutfits, femaleWardrobeArtwork, maleBasicOutfits, piercings, styleItems, tattoos } from '../data/personalStyle.ts';
 import type { StyleItem } from '../data/personalStyle.ts';
 import type { AvatarPaletteAsset, AvatarPaletteFamily } from './avatarPalettes.ts';
 import { malePackFrames } from './malePackFrames.ts';
@@ -9,6 +9,8 @@ import { maleAccessoryFrames } from './maleAccessoryFrames.ts';
 import { maleBodyArtFrames } from './maleBodyArtFrames.ts';
 import { femaleAvatarFrames, femaleEyeCenters } from './femaleAvatarFrames.ts';
 import { femaleCatalogFrames } from './femaleCatalogFrames.ts';
+import { femaleNeckJoin, femaleUpperBodyFrame } from './femaleUpperBodyFrame.ts';
+import { femaleWardrobeFrames } from './femaleWardrobeFrames.ts';
 
 export type AvatarPoint = readonly [x: number, y: number];
 export type HairBand = readonly [left: number, right: number, firstVisibleRow: number];
@@ -35,7 +37,7 @@ export const anchorLabels = {
 export type AvatarAnchor = keyof typeof anchorLabels;
 
 export const avatarSlots = [
-  'backHair', 'outfit', 'head', 'tattoo', 'collar', 'neckAccessory', 'makeup', 'freckles', 'eyebrows', 'eyes', 'nose', 'mouth',
+  'backHair', 'upperBody', 'outfit', 'head', 'tattoo', 'collar', 'neckAccessory', 'makeup', 'freckles', 'eyebrows', 'eyes', 'nose', 'mouth',
   'facialHair', 'earrings', 'piercing', 'glasses', 'frontHair', 'headwear',
 ] as const;
 export type AvatarSlot = typeof avatarSlots[number];
@@ -64,6 +66,7 @@ export type AvatarLayerAsset = {
   hairOffsets?: Readonly<Partial<Record<string, AvatarPoint>>>;
   necklaceOverCollar?: boolean;
   tuckedFile?: string;
+  upperBody?: { asset: string; exposedSkin: readonly AvatarPoint[]; neckJoin: number };
 };
 
 export const avatarComponentSlots = {
@@ -74,7 +77,7 @@ export const avatarComponentSlots = {
   nose: ['nose'],
   mouth: ['mouth'],
   beard: ['facialHair'],
-  outfit: ['outfit', 'collar'],
+  outfit: ['outfit', 'collar', 'upperBody'],
   hat: ['headwear'],
   glasses: ['glasses'],
   ear: ['earrings'],
@@ -88,7 +91,7 @@ export type AvatarComponent = keyof typeof avatarComponentSlots;
 export type AvatarCatalog = Partial<Record<AvatarComponent, Readonly<Record<string, AvatarSelection>>>>;
 
 export const avatarLayerPaletteFamilies: Partial<Record<AvatarSlot, AvatarPaletteFamily>> = {
-  head: 'skin', nose: 'skin', mouth: 'skin', freckles: 'skin',
+  head: 'skin', upperBody: 'skin', nose: 'skin', mouth: 'skin', freckles: 'skin',
   frontHair: 'hair', backHair: 'hair', eyebrows: 'hair', facialHair: 'hair',
   eyes: 'eye',
 };
@@ -314,7 +317,10 @@ function fittedFemaleLayer(id: keyof typeof femaleAvatarFrames, label: string, s
 }
 
 const femaleSuitSource = 'outfits/outfit_female_basic_formal_suit';
+const upperBodyId = 'body_female_adult_upper';
 const femaleLayers = {
+  [upperBodyId]: fittedLayer('adult-female', [upperBodyId, femaleUpperBodyFrame, 'Upper body skin', 'upperBody',
+    'neck', `layers/body/${upperBodyId}.png`, skinPalette]),
   [completeFemaleFace.eyebrows]: fittedFemaleLayer(completeFemaleFace.eyebrows, 'Classic eyebrows', 'eyebrows',
     'leftBrow', 'eyebrows/eyebrows_female_classic', hairPalette),
   [completeFemaleFace.eyes]: fittedFemaleLayer(completeFemaleFace.eyes, 'Almond amber', 'eyes',
@@ -330,6 +336,39 @@ const femaleLayers = {
   [completeFemaleAvatar.outfit]: fittedFemaleLayer(completeFemaleAvatar.outfit, 'Formal Suit', 'outfit', 'neck', femaleSuitSource),
   [completeFemaleAvatar.collar]: fittedFemaleLayer(completeFemaleAvatar.collar, 'Formal Suit collar', 'collar', 'neck', femaleSuitSource),
 };
+
+type FemaleOutfitArt = keyof typeof femaleWardrobeFrames;
+const femaleOutfits = [
+  [1, femaleBasicOutfits[1], 'basic_blouse'], [2, femaleBasicOutfits[2], 'basic_halfzip'],
+  [3, femaleBasicOutfits[3], 'basic_hanni'], [4, femaleBasicOutfits[4], 'basic_tanktop'],
+  ...(Object.keys(femaleWardrobeArtwork) as (keyof typeof femaleWardrobeArtwork)[]).map((id) =>
+    [id, styleItems[id].name, femaleWardrobeArtwork[id]] as const),
+] as const satisfies readonly (readonly [number | StyleItem, string, FemaleOutfitArt])[];
+
+// These apertures retain bare shoulders and trim lower torso outside the
+// garment. The garment and its strap pass cover everything inside the aperture.
+const femaleSkinApertures: Partial<Record<FemaleOutfitArt, readonly AvatarPoint[]>> = {
+  basic_tanktop: [[230, 930], [1024, 930], [1024, 1110], [935, 1254], [319, 1254], [230, 1110]],
+  wardrobe_dress: [[230, 930], [1024, 930], [1024, 1085], [960, 1123], [805, 1180], [449, 1180], [294, 1123], [230, 1085]],
+  wardrobe_halter_black: [[245, 930], [1009, 930], [1009, 1090], [954, 1180], [894, 1254], [360, 1254], [300, 1180], [245, 1090]],
+  wardrobe_off_shoulder: [[236, 930], [1018, 930], [1018, 1085], [964, 1158], [903, 1254], [351, 1254], [290, 1158], [236, 1085]],
+  wardrobe_sports_bra: [[238, 930], [1016, 930], [1016, 1080], [962, 1162], [919, 1254], [335, 1254], [292, 1162], [238, 1080]],
+};
+const femaleOutfitLayers: Record<string, AvatarLayerAsset> = {};
+const femaleOutfitChoices = Object.fromEntries(femaleOutfits.map(([choice, label, art]) => {
+  const outfit = `outfit_female_${art}`;
+  const source = `layers/outfits/${outfit}.png`;
+  const frame: { readonly body: readonly [number, number, number, number]; readonly collar?: readonly [number, number, number, number] } = femaleWardrobeFrames[art];
+  const layer = fittedLayer('adult-female', [outfit, frame.body, label, 'outfit', 'neck', source]);
+  const exposedSkin = femaleSkinApertures[art];
+  if (exposedSkin) layer.upperBody = { asset: upperBodyId, exposedSkin, neckJoin: femaleNeckJoin };
+  if (exposedSkin && art !== 'wardrobe_halter_black') layer.necklaceOverCollar = true;
+  femaleOutfitLayers[outfit] = layer;
+  if (!frame.collar) return [choice, { outfit }];
+  const collar = `collar_female_${art}`;
+  femaleOutfitLayers[collar] = fittedLayer('adult-female', [collar, frame.collar, `${label} collar`, 'collar', 'neck', source]);
+  return [choice, { outfit, collar }];
+}));
 
 type FemaleAssetId = keyof typeof femaleCatalogFrames;
 type FemaleFrame = { frame: readonly [number, number, number, number]; sourceFile: string; bands?: readonly HairBand[]; tucked?: boolean };
@@ -447,6 +486,7 @@ export const avatarManifest: AvatarManifest = {
   },
   layers: {
     ...femaleLayers,
+    ...femaleOutfitLayers,
     ...femalePackLayers,
     ...maleHairPack,
     ...outfitLayers,
@@ -513,7 +553,7 @@ export const avatarManifest: AvatarManifest = {
       hair: { Bob: { frontHair: completeFemaleAvatar.frontHair, backHair: completeFemaleAvatar.backHair }, Bald: {}, ...femaleHairstyles },
       ...femaleFaceCatalog,
       ...femaleAccessoryCatalog,
-      outfit: { 0: { outfit: completeFemaleAvatar.outfit, collar: completeFemaleAvatar.collar } },
+      outfit: { 0: { outfit: completeFemaleAvatar.outfit, collar: completeFemaleAvatar.collar }, ...femaleOutfitChoices },
     },
     'adult-male': {
       head: { base: { head: 'male-adult-head' } },

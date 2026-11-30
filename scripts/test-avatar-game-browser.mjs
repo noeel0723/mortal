@@ -32,7 +32,8 @@ try {
   const father = life.family.find(({ role }) => role === 'Father');
   const mother = life.family.find(({ role }) => role === 'Mother');
   mother.age = 39;
-  mother.appearance = { ...femaleAvatarDefaults };
+  mother.gender = 'woman';
+  mother.appearance = { ...femaleAvatarDefaults, outfit: 4 };
   father.appearance = { ...maleAvatarDefaults, hair: 'Low Fade', hairColor: 'Honey', eyes: 'Soft', eyeColor: 'Green', outfit: 1,
     skin: 3, background: 4, mouth: 'Full', beard: 'Short Beard', eyebrows: 'Straight', nose: 'Wide',
     accessories: { hat: 'Fedora', glasses: 'Cat-Eye Frames' }, wear: { outfit: 'manchester-united' } };
@@ -44,6 +45,11 @@ try {
   candidate.appearance = { ...maleAvatarDefaults, hair: 'Curtains', eyes: 'Soft', mouth: 'Small', beard: 'Goatee', freckles: 'Freckles' };
   life.social.people.push(candidate);
   ensureNpc(life, candidate);
+  const femaleCandidate = makeNpc(life, 'npc-female-avatar-browser-date', 22, 'Acquaintance', 'Riley Vale');
+  femaleCandidate.gender = 'woman';
+  femaleCandidate.appearance = { ...femaleAvatarDefaults, wear: { outfit: 'female-blue-dress' } };
+  life.social.people.push(femaleCandidate);
+  ensureNpc(life, femaleCandidate);
   const payload = JSON.stringify(life);
   decodeLife(payload);
   await page.goto(url);
@@ -81,9 +87,9 @@ try {
   const relationship = page.getByRole('button', { name: new RegExp(father.name) }).locator('.relationship-avatar .portrait');
   await checkPortrait(relationship, 11);
   const femaleRelationship = page.getByRole('button', { name: new RegExp(mother.name) })
-    .locator('.relationship-avatar');
-  await femaleRelationship.locator('img.portrait[src^="data:image/png"]').waitFor();
-  assert.equal(await femaleRelationship.locator('[data-avatar-slot]').count(), 0);
+    .locator('.relationship-avatar .portrait');
+  await checkPortrait(femaleRelationship, 9);
+  await checkLayer(femaleRelationship, 'upperBody', 'aligned', 'body_female_adult_upper');
   assert.equal(await relationship.evaluate((node) => node.offsetWidth), 44);
   assert.match(await relationship.locator('[data-avatar-slot="frontHair"]').getAttribute('src'), /hair-honey/);
   assert.match(await relationship.locator('[data-avatar-slot="eyes"]').getAttribute('src'), /soft_amber\.eye-green/);
@@ -94,6 +100,9 @@ try {
   const datingPortrait = page.getByRole('button', { name: candidate.name, exact: true }).locator('.portrait');
   await checkPortrait(datingPortrait, 10);
   await checkLayer(datingPortrait, 'facialHair', 'aligned', 'facial_hair_male_goatee');
+  const femaleDatingPortrait = page.getByRole('button', { name: femaleCandidate.name, exact: true }).locator('.portrait');
+  await checkPortrait(femaleDatingPortrait, 9);
+  await checkLayer(femaleDatingPortrait, 'outfit', 'aligned', 'outfit_female_wardrobe_dress');
   await page.goto(new URL(`#play/${id}/plastic-surgery`, url).href);
   await click('Nose Reshaping');
   const procedure = page.getByRole('img', { name: 'Requested shape preview' });
@@ -319,6 +328,77 @@ try {
     await page.context().setOffline(false);
   }
 
+  const femaleId = 'avatar-female-game';
+  const femaleLife = createLife(16);
+  const woman = femaleLife.character;
+  woman.age = 24;
+  woman.gender = 'woman';
+  woman.appearance = { ...femaleAvatarDefaults, outfit: 4, skin: 5 };
+  femaleLife.year += woman.age;
+  femaleLife.world = newWorld(femaleLife.seed, femaleLife.year, true);
+  postTransaction(femaleLife, 'Test savings', 50000, 'other');
+  await page.evaluate(saveSlot, { id: femaleId, entry: { id: femaleId, name: `${woman.firstName} ${woman.lastName}`,
+    city: woman.city, age: woman.age, year: femaleLife.year, completed: false, revision: 0, updatedAt: Date.now(), payload: JSON.stringify(femaleLife) } });
+  const femaleJournal = new URL(`#play/${femaleId}/journal`, url).href;
+  await page.goto(femaleJournal);
+  await checkPortrait(header, 9);
+  await checkLayer(header, 'upperBody', 'palettes', 'body_female_adult_upper.skin-5');
+  await click('Open my profile');
+  await checkPortrait(profile, 9);
+  if (process.env.MORTAL_CAPTURE_AVATAR) await profile.screenshot({ path: '.expo/web-qa/female-wardrobe/game-profile.png' });
+  await page.goto(new URL(`#play/${femaleId}/activities`, url).href);
+  await click('Change Hairstyle');
+  await page.getByLabel('Hairstyle').selectOption('Ponytail');
+  await checkPortrait(editor, 9);
+  await checkLayer(editor, 'frontHair', 'aligned', 'hair_female_ponytail_front');
+  await page.getByLabel('Hairstyle').selectOption('Sweep');
+  assert.match(await editor.getAttribute('src'), /^data:image\/png/);
+  await page.goto(new URL(`#play/${femaleId}/activities`, url).href);
+  await click('Wardrobe');
+  assert.equal(await page.getByRole('button', { name: 'Ferrari Racing Jacket', exact: true }).count(), 0);
+  await click('Change Basic Outfit');
+  await basic.getByLabel('Selection').selectOption({ label: 'Ribbon Blouse' });
+  await checkPortrait(basicPreview, 9);
+  await checkLayer(basicPreview, 'outfit', 'aligned', 'outfit_female_basic_blouse');
+  assert.equal(await basicPreview.locator('[data-avatar-slot="upperBody"]').count(), 0);
+  await click('Close Change Basic Outfit');
+  await click('Blue Dress');
+  const dress = page.getByRole('dialog', { name: 'Blue Dress' });
+  await checkPortrait(dress.getByRole('img', { name: 'Style preview' }), 9);
+  await click('Buy for Wardrobe');
+  await dress.waitFor({ state: 'hidden' });
+  await click('Blue Dress');
+  await click('Equip');
+  await dress.waitFor({ state: 'hidden' });
+  await page.reload();
+  await checkPortrait(header, 9);
+  await checkLayer(header, 'outfit', 'aligned', 'outfit_female_wardrobe_dress');
+  await page.goto(new URL(`#play/${femaleId}/activities`, url).href);
+  await click('Tattoo & Piercing');
+  await click('Fern Sprig');
+  await checkPortrait(fernPreview, 10);
+  await checkLayer(fernPreview, 'tattoo', 'aligned', 'tattoo_female_fern_sprig');
+  await page.goto(new URL(`#play/${femaleId}/activities`, url).href);
+  await click('Beauty & Grooming');
+  await click('Makeup & Styling');
+  await checkPortrait(makeupPreview, 10);
+  await checkLayer(makeupPreview, 'makeup', 'aligned', 'makeup_female_natural');
+  if (!process.env.MORTAL_TEST_OFFLINE) {
+    let cut = 0;
+    const bodyFile = /body_female_adult_upper\.skin-5/;
+    await page.route(bodyFile, (route) => {
+      if (route.request().resourceType() !== 'image') return route.continue();
+      cut++;
+      return route.abort();
+    });
+    await page.goto(femaleJournal);
+    await page.reload();
+    await header.locator('img.portrait[src^="data:image/png"]').waitFor();
+    await header.locator('[data-avatar-slot="head"]').waitFor({ state: 'detached' });
+    assert.ok(cut > 0);
+    await page.unroute(bodyFile);
+  }
+
   const failed = process.env.MORTAL_TEST_OFFLINE ?
     await browser.newContext({ serviceWorkers: 'block', storageState: await page.context().storageState({ indexedDB: true }) }) : undefined;
   try {
@@ -343,7 +423,7 @@ try {
     await failed?.close();
   }
   assert.deepEqual(errors, []);
-  console.log(`Game avatar passed in the header, My Profile, Relationships, Wardrobe, Body Art, Optometrist, and makeup, with purchase, equip, save/reload, unequip, and missing-collar fallback.${process.env.MORTAL_TEST_OFFLINE ? ' Production offline reload passed.' : ''}`);
+  console.log(`Male and female web avatars passed header, My Profile, Relationships, Dating, Wardrobe, Body Art and style previews, with purchase, equip, reload and missing-layer fallback.${process.env.MORTAL_TEST_OFFLINE ? ' Production offline reload passed.' : ''}`);
 } finally {
   await browser.close();
 }

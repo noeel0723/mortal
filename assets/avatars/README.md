@@ -32,7 +32,7 @@ For colorable slots, record the palette family, the Appearance value that matche
 3. Run `npm run avatars:coverage` to refresh the catalog report.
 4. With Vite running, run `npm run test:web:avatar-preview` and `npm run test:web:avatar-game`.
 
-The production web worker caches gameplay assets from `layers/aligned/` and `layers/palettes/` for offline play. The female prototype artwork is imported separately by the web workbench while approval is pending. Each variant is a reusable layer. Saving a life stores only its existing Appearance values. The procedural image cache remains bounded at 96 entries.
+The production web worker caches prepared male and female gameplay assets from `layers/aligned/` and `layers/palettes/` for offline play. The adult template base heads are included. Full reference portraits and uncropped clothing sources remain development assets. Each variant is a reusable layer. Saving a life stores only its existing Appearance values. The procedural image cache remains bounded at 96 entries.
 
 ## Complete Male Face preset
 
@@ -223,7 +223,7 @@ The supplied adult male catalog is complete. The coverage report identifies lega
 
 ## Adult female workbench prototype
 
-The Female adult template opens **Complete Female Avatar**. **Complete Female Face** uses the base head and four facial layers. **Modular Appearance** opens with the Copper Bob, Almond Amber eyes, Basic Formal Suit, Skin tone 1 and the Warm sand background. **Clean Base Head** isolates the template. The reference is still a 1200 px PNG, displayed at the same width as the composition, including the 1254 px inspection mode. Female gameplay uses the procedural portrait while visual approval is pending.
+The Female adult template opens **Complete Female Avatar**. **Complete Female Face** uses the base head and four facial layers. **Modular Appearance** opens with the Copper Bob, Almond Amber eyes, Basic Formal Suit, Skin tone 1 and the Warm sand background. **Clean Base Head** isolates the template. The reference is a 1200 px PNG, displayed at the same width as the composition, including the 1254 px inspection mode.
 
 All seven source files are 1254 × 1254, 8-bit RGBA. The table records visible source bounds at alpha ≥128. The aligned crop frames are generated in `src/portraits/femaleAvatarFrames.ts`.
 
@@ -260,4 +260,29 @@ Run `node scripts/align-female-avatar.mjs` followed by `node scripts/align-femal
 
 The pack adds 120 palette PNGs. Two-Tone Long Layers uses the six authored secondary pigments as a separate mask in both hair passes. Copper retains the source colors. Ink and Plum pair with Ash, Chestnut with Honey, Honey with Chestnut, and Ash with Ink. The existing Ponytail tie pixels retain their original color in every variant. Freckles, noses and mouths use all six skin tones and both cheek and nose shading remain visible through the makeup pass.
 
-The preview exposes all 28 reused designs. The suit naturally covers low necklaces and some neck tattoos. Six legacy headwear choices, the remaining female outfits, facial hair, and legacy hairstyle choices without fitted female artwork show Missing PNG. Adult female gameplay continues using its procedural portraits. Procedural hair uses existing silhouette fallbacks, and the new decorative ribbons leave the fallback hair unchanged. The production service worker excludes female workbench artwork. The existing save format and NPC hairstyle selection pool are unchanged.
+The preview exposes all 28 reused designs. The suit naturally covers low necklaces and some neck tattoos. Six legacy headwear choices, facial hair, and legacy hairstyle choices without fitted female artwork show Missing PNG. Procedural hair uses existing silhouette fallbacks, and decorative ribbons leave the fallback hair unchanged.
+
+## Adult female wardrobe and body fitting
+
+Run `node scripts/align-female-upper-body.mjs`, `node scripts/align-female-wardrobe.mjs`, `npm run avatars:palettes`, then `npm run avatars:coverage`. Both preparation scripts write cropped derivatives and measured frame metadata. They use 1254 × 1254 RGBA originals and retain the source files. The approved Formal Suit uses its existing derivatives.
+
+| Choice | Garment | Upper body | Fit |
+| --- | --- | --- | --- |
+| `0` | Formal Suit | Closed | Approved separate body and collar. |
+| `1` | Ribbon Blouse | Closed | Keeps the ribbon and collar in front of the neck. |
+| `2` | Half-Zip | Closed | Raises the blue and cream collar 3 px at the tips. |
+| `3` | Hanni Layered Tee | Closed | Uses 69% width and separate neckline and print landmarks. The blue sleeve layer remains visible at the frame edge. |
+| `4` | Cherry Tank Top | Open | Lowers the strap tips 15 px to rest on the shoulders. |
+| `female-bape-hoodie` | BAPE Hoodie | Closed | Retains the two collar sides, zipper, and front details. |
+| `female-blue-dress` | Blue Dress | Open | Lowers strap tips 21 px and limits skin near the sheer sleeve silhouette. |
+| `female-formal-shirt` | Formal Shirt & Tie | Closed | Places the folded collar above the original neck. |
+| `female-black-halter` | Black Halter | Open | Moves the strap tips from y=326 to y=943. A local width fit brings the straps onto the neck and preserves the V opening. |
+| `female-fur-hoodie` | Fur Collar Hoodie | Closed | Reframes the collar from y=473 to y=915 at 87% width. Only overlapping front fabric crosses the neck. |
+| `female-newjeans-jersey` | NewJeans Jersey | Closed | Preserves the dark neckline and logo. |
+| `female-off-shoulder` | Black Off-Shoulder | Open | Widens the garment 10% and raises its top 10 px. |
+| `female-sailor-tee` | Striped Sailor Tee | Closed | Preserves the layered collar, tie, and stripes. |
+| `female-sports-bra` | Sports Bra | Open | Lowers the strap tips 17 px onto the torso and fits the lower edge into the portrait crop. |
+
+The body joins the original head at y=930. The first body row shares the head's color and outline along the roughly 220 px neck. The next 38 rows transition into the calibrated shoulder and collarbone artwork. A shared lower crop carries the authored side outlines inward toward the bust. Each open garment has its own skin aperture. The five generated body variants use the head's skin palette transformation. In open outfits fabric renders over exposed-skin tattoos. The halter covers tucked jewelry, while low necklines allow chains and pendants to lie over skin or fabric. Closed outfits keep their original head and neck silhouette and use the front collar to cover skin and tucked jewelry.
+
+The web game opts into adult female PNG rendering for ages 18–44. The Wardrobe shows the five basic options and the nine paid female choices, alongside already-owned clothing. The shared renderer still requires every selected file to load and uses a complete procedural portrait for unsupported components, ages or failed image loads. Existing lives retain their selected IDs and ownership. Legacy NPC pools still produce hairstyles and accessories that require procedural fallback. The outfit decides whether to load `upperBody`, so the save format needs no new field.

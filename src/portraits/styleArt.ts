@@ -28,6 +28,9 @@ const wardrobeCuts: Record<OutfitId, Cut> = {
   'casual-tee': 'crew', 'ferrari-jacket': 'zip', 'itadori-hoodie': 'coat', 'jester-hoodie': 'zip',
   'korean-tshirt': 'blazer', 'leather-jacket': 'coat', 'manchester-united': 'crew', 'spidey-hoodie': 'coat',
   'spidey-shirt': 'crew', 'white-hoodie': 'coat', 'white-sweatshirt': 'zip',
+  'female-bape-hoodie': 'zip', 'female-blue-dress': 'wrap', 'female-formal-shirt': 'blazer', 'female-black-halter': 'wrap',
+  'female-fur-hoodie': 'coat', 'female-newjeans-jersey': 'crew', 'female-off-shoulder': 'wrap',
+  'female-sailor-tee': 'crew', 'female-sports-bra': 'crew',
 };
 const kind = (app: Appearance): OutfitId | undefined => app.wear?.outfit as OutfitId | undefined;
 

@@ -8,6 +8,13 @@ export const facialHairOptions = ['Clean Shaven', 'Light Stubble', 'Heavy Stubbl
 export const eyebrowOptions = ['Classic', 'Straight', 'Arched'] as const;
 export const freckleOptions = ['None', 'Freckles'] as const;
 export const maleBasicOutfits = ['Formal Suit', 'Blue Layers', 'Casual Tee', 'Denim Jacket', 'Hoodie'] as const;
+export const femaleBasicOutfits = ['Formal Suit', 'Ribbon Blouse', 'Half-Zip', 'Hanni Layered Tee', 'Cherry Tank Top'] as const;
+export const femaleWardrobeArtwork = {
+  'female-bape-hoodie': 'wardrobe_bape_hoodie', 'female-blue-dress': 'wardrobe_dress',
+  'female-formal-shirt': 'wardrobe_formal', 'female-black-halter': 'wardrobe_halter_black',
+  'female-fur-hoodie': 'wardrobe_hoodie', 'female-newjeans-jersey': 'wardrobe_newjeans',
+  'female-off-shoulder': 'wardrobe_off_shoulder', 'female-sailor-tee': 'wardrobe_shirt_tee', 'female-sports-bra': 'wardrobe_sports_bra',
+} as const;
 export type FacialHair = typeof facialHairOptions[number];
 
 export const routines = {
@@ -61,6 +68,15 @@ export const styleItems = {
   'silver-star-earrings': { name: 'Silver Star Earrings', slot: 'ear', group: 'Occasion', price: 1080, palette: [0x676c81, 0xa5b4cb, 0xecf5ff] },
   'heart-pendant': { name: 'Heart Pendant', slot: 'neck', group: 'Occasion', price: 1550, palette: [0x74798a, 0xb6b9cd, 0xf1ebef] },
   'velvet-choker': { name: 'Velvet Choker', slot: 'neck', group: 'Casual', price: 780, palette: [0x24212e, 0x403e50, 0x635f75] },
+  'female-bape-hoodie': { name: 'BAPE Hoodie', slot: 'outfit', group: 'Streetwear', price: 3500, palette: [0xa45c72, 0xe899a9, 0xffd2db] },
+  'female-blue-dress': { name: 'Blue Dress', slot: 'outfit', group: 'Occasion', price: 3300, palette: [0x252858, 0x48588f, 0xa3bbdf] },
+  'female-formal-shirt': { name: 'Formal Shirt & Tie', slot: 'outfit', group: 'Formal', price: 2450, palette: [0x6c6468, 0xc4bcb9, 0xf5ede2] },
+  'female-black-halter': { name: 'Black Halter', slot: 'outfit', group: 'Casual', price: 1750, palette: [0x19181d, 0x333238, 0x61585e] },
+  'female-fur-hoodie': { name: 'Fur Collar Hoodie', slot: 'outfit', group: 'Streetwear', price: 4200, palette: [0x262431, 0x4d4752, 0xe8d8c2] },
+  'female-newjeans-jersey': { name: 'NewJeans Jersey', slot: 'outfit', group: 'Sportswear', price: 2550, palette: [0x303c7b, 0x8b97c0, 0xe9e8f2] },
+  'female-off-shoulder': { name: 'Black Off-Shoulder', slot: 'outfit', group: 'Casual', price: 1950, palette: [0x17161b, 0x39343a, 0x69616a] },
+  'female-sailor-tee': { name: 'Striped Sailor Tee', slot: 'outfit', group: 'Casual', price: 1450, palette: [0x4b729d, 0x96b9d2, 0xe9dec6] },
+  'female-sports-bra': { name: 'Sports Bra', slot: 'outfit', group: 'Sportswear', price: 1550, palette: [0x1a1924, 0x434050, 0x7a7280] },
 } as const;
 export type StyleItem = keyof typeof styleItems;
 export type StyleSlot = typeof styleItems[StyleItem]['slot'];

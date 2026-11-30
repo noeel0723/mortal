@@ -16,7 +16,8 @@ const lines = [
   `${present.length} of ${paths.size} palette derivatives present (${(bytes / 1024 / 1024).toFixed(2)} MiB).`,
   'The six backgrounds are applied behind the layers as solid colors.', '',
   'Adult male gameplay uses the modular renderer from age 18 through 44 when every selected part is available.',
-  'The adult female Bob and Formal Suit prototype is available in the workbench. Female PNG gameplay activation is pending visual approval. Female, nonbinary, and other age-stage gameplay portraits use the procedural renderer.', '',
+  'Adult female web gameplay uses the modular renderer from age 18 through 44 for supported combinations. Fourteen outfits are available. Five fitted garments load the upper body and its selected skin tone.',
+  'Nonbinary, other age-stage and unsupported appearances use the complete procedural portrait.', '',
 ];
 for (const [templateId, catalog] of Object.entries(avatarManifest.catalog)) {
   lines.push(`## ${avatarManifest.templates[templateId].label}`, '',
@@ -27,8 +28,10 @@ for (const [templateId, catalog] of Object.entries(avatarManifest.catalog)) {
     const available = options.filter(({ key }) => key === undefined || (catalog[component]?.[key] &&
       Object.values(catalog[component][key]).every((id) => {
         const asset = avatarManifest.layers[id];
+        const upperBody = asset?.upperBody && avatarManifest.layers[asset.upperBody.asset];
         return asset?.templates.includes(templateId) && existsSync(new URL(asset.file, root)) &&
-          (!asset.tuckedFile || existsSync(new URL(asset.tuckedFile, root)));
+          (!asset.tuckedFile || existsSync(new URL(asset.tuckedFile, root))) &&
+          (!asset.upperBody || (!!upperBody?.templates.includes(templateId) && existsSync(new URL(upperBody.file, root))));
       })));
     lines.push(`| ${label} | ${ids(available)} | ${ids(options.filter((option) => !available.includes(option)))} |`);
   }

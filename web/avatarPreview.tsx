@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Appearance } from '../src/engine/appearance';
-import { outfitDefaults } from '../src/engine/personalStyle';
+import { femaleBasicOutfits } from '../src/data/personalStyle';
 import { anchorLabels, avatarManifest, avatarSlots, completeFemaleAvatar, completeFemaleFace, completeMaleAvatar, completeMaleFace,
   femaleAvatarDefaults, maleAvatarDefaults } from '../src/portraits/avatarManifest';
 import type { AvatarAnchor, AvatarSelection, AvatarSlot, AvatarTemplate, AvatarTemplateId } from '../src/portraits/avatarManifest';
@@ -15,15 +15,9 @@ import './avatarPreview.css';
 const references = import.meta.glob<string>('../assets/avatars/references/*_reference.png', {
   eager: true, import: 'default', query: '?url',
 });
-const femalePrototypeSources = import.meta.glob<string>([
-  '../assets/avatars/references/female_adult_base.png',
-  '../assets/avatars/layers/aligned/**/*_female_*.png',
-  '../assets/avatars/layers/palettes/**/*_female_*.png',
-  '../assets/avatars/layers/palettes/female_adult_base.skin-*.png',
-], { eager: true, import: 'default', query: '?url' });
-const previewAvatarSource = (file: string) => femalePrototypeSources[`../assets/avatars/${file}`] ?? webAvatarSource(file);
+const previewAvatarSource = webAvatarSource;
 const slotLabels: Record<AvatarSlot, string> = {
-  backHair: 'Back hair', outfit: 'Outfit', head: 'Base head', collar: 'Front collar', tattoo: 'Tattoo', makeup: 'Makeup',
+  backHair: 'Back hair', upperBody: 'Upper body', outfit: 'Outfit', head: 'Base head', collar: 'Front collar', tattoo: 'Tattoo', makeup: 'Makeup',
   freckles: 'Freckles', eyebrows: 'Eyebrows', eyes: 'Eyes', nose: 'Nose', mouth: 'Mouth', facialHair: 'Facial hair',
   neckAccessory: 'Neck accessory', earrings: 'Earrings', piercing: 'Piercing', glasses: 'Glasses', frontHair: 'Front hair', headwear: 'Headwear',
 };
@@ -76,7 +70,7 @@ function AppearanceControls({ appearance, templateId, onChange }: {
           let name = title;
           if (templateId === 'adult-female') {
             if (component === 'hair' && id === 'Bun') name = 'Natural Messy Bun';
-            if (basicOutfit !== undefined && !available(key)) name = outfitDefaults[basicOutfit]!;
+            if (basicOutfit !== undefined) name = femaleBasicOutfits[basicOutfit]!;
           }
           return <option key={id} value={id}>
             {name}
@@ -126,7 +120,7 @@ function TemplatePreview({ templateId, preset }: { templateId: AvatarTemplateId;
   const visibleScene = { ...scene, layers: visibleLayers.some(({ slot }) => slot === 'headwear') ? visibleLayers :
     visibleLayers.map((layer) => layer.clips === undefined ? layer : { ...layer, clips: undefined }) };
   const reference = references[`../assets/avatars/${template.reference.file}`];
-  const optionalSlots = avatarSlots.filter((slot) => slot !== 'head');
+  const optionalSlots = avatarSlots.filter((slot) => slot !== 'head' && slot !== 'upperBody');
   const unavailable = optionalSlots.filter((slot) => !assets.some(([, asset]) =>
     asset.slot === slot && asset.templates.includes(templateId) && previewAvatarSource(asset.file) !== undefined));
   const configured = optionalSlots.filter((slot) => !unavailable.includes(slot));
@@ -170,7 +164,9 @@ function TemplatePreview({ templateId, preset }: { templateId: AvatarTemplateId;
       {modular && <p className={issues.length ? 'problem' : 'supported'} role="status" data-testid="avatar-support">
         {issues.length ? 'Gameplay uses the procedural fallback.' : 'Fully supported by the PNG renderer.'}
       </p>}
-      {modular && templateId === 'adult-female' && <p className="problem">Female PNG gameplay activation awaits visual approval.</p>}
+      {modular && templateId === 'adult-female' && <p data-testid="upper-body-requirement">
+        {scene.layers.some(({ slot }) => slot === 'upperBody') ? 'Upper body skin required by this outfit.' : 'This outfit uses the base head and neck.'}
+      </p>}
       {issues.length > 0 && <ul className="problem">{issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
     </section>
 

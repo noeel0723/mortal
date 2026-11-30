@@ -15,6 +15,14 @@ npm run web
 
 Open [Mortal in your browser](http://127.0.0.1:5173). The site adapts to phone and desktop widths. For a phone on the same trusted Wi-Fi network, run `npm run web -- --host 0.0.0.0` and open the Network address printed by Vite.
 
+### Reuse the development server for web QA
+
+Browser test scripts connect to a running server. From a second PowerShell terminal, set `$env:MORTAL_WEB_URL = 'http://127.0.0.1:5173/'` if needed, then run `npm run test:web:avatar-preview` or the relevant `test:web:*` command. Set `$env:MORTAL_AVATAR_DESKTOP_ONLY = '1'` for desktop-only avatar and personal-style runs. The avatar workbench is available at [avatar-preview.html](http://127.0.0.1:5173/avatar-preview.html).
+
+If Vite reports another process for Mortal, check the reported URL and the process command line before acting. On Windows, `Get-CimInstance Win32_Process -Filter 'ProcessId=<PID>'` and `Get-NetTCPConnection -OwningProcess <PID> -State Listen` identify the executable and listener. Mortal's Vite lock records are in `node_modules/.vite/lock/`. They provide the project root, config path, URL and PID. Reuse a healthy server or stop it from its owning terminal with `Ctrl+C`. Vite normally removes records for dead processes on startup. Use the default port and command lock so the browser keeps the same save origin.
+
+When automation needs a temporary server, track its PID, process tree and actual URL. Run browser checks with that URL and stop the owned tree in `finally`, including failure, cancellation and timeout paths. Keep an existing user-owned server running. After creating new generated PNG files, allow Vite to refresh the asset modules before checking the workbench. If its glob still reflects the earlier filesystem snapshot, reload the asset module or restart Vite from the owning terminal.
+
 The browser stores its own lives in IndexedDB. Keep using the same address and browser profile to access them. Saves from Expo Go or a native install are kept in that app’s SQLite database. To make a backup or move a life between devices, open **Saved Lives**, choose **Export** next to the life, then select that JSON file with **Import Save** on the destination. The game validates files up to 4 MiB and puts each import in a new slot. Transfers work offline.
 
 Use `npm run build:web` to generate the static site in `dist/web`. Run `npm run preview:web` to test that build locally on the same port after stopping the development server. The built site can be served by any static host. On HTTPS or loopback, it caches the game after the first successful visit so it can reopen offline once the service worker takes control.

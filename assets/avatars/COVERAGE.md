@@ -2,11 +2,12 @@
 
 Regenerate with `npm run avatars:coverage`. The values in the tables are existing Appearance IDs.
 
-325 of 325 palette derivatives present (13.18 MiB).
+330 of 330 palette derivatives present (13.93 MiB).
 The six backgrounds are applied behind the layers as solid colors.
 
 Adult male gameplay uses the modular renderer from age 18 through 44 when every selected part is available.
-The adult female Bob and Formal Suit prototype is available in the workbench. Female PNG gameplay activation is pending visual approval. Female, nonbinary, and other age-stage gameplay portraits use the procedural renderer.
+Adult female web gameplay uses the modular renderer from age 18 through 44 for supported combinations. Fourteen outfits are available. Five fitted garments load the upper body and its selected skin tone.
+Nonbinary, other age-stage and unsupported appearances use the complete procedural portrait.
 
 ## Female adult
 
@@ -18,7 +19,7 @@ The adult female Bob and Formal Suit prototype is available in the workbench. Fe
 | Nose | `Button`, `Straight`, `Wide`, `Upturned` | — |
 | Mouth | `Natural`, `Smile`, `Full`, `Small` | — |
 | Facial hair | `Clean Shaven` | `Light Stubble`, `Heavy Stubble`, `Mustache`, `Goatee`, `Short Beard`, `Full Beard` |
-| Outfit | `0` | `1`, `2`, `3`, `4`, `canvas-crew`, `harbor-suit`, `track-zip`, `night-pass`, `shop-coat`, `festival-wrap`, `velvet-collar`, `casual-tee`, `ferrari-jacket`, `itadori-hoodie`, `jester-hoodie`, `korean-tshirt`, `leather-jacket`, `manchester-united`, `spidey-hoodie`, `spidey-shirt`, `white-hoodie`, `white-sweatshirt` |
+| Outfit | `0`, `1`, `2`, `3`, `4`, `female-bape-hoodie`, `female-blue-dress`, `female-formal-shirt`, `female-black-halter`, `female-fur-hoodie`, `female-newjeans-jersey`, `female-off-shoulder`, `female-sailor-tee`, `female-sports-bra` | `canvas-crew`, `harbor-suit`, `track-zip`, `night-pass`, `shop-coat`, `festival-wrap`, `velvet-collar`, `casual-tee`, `ferrari-jacket`, `itadori-hoodie`, `jester-hoodie`, `korean-tshirt`, `leather-jacket`, `manchester-united`, `spidey-hoodie`, `spidey-shirt`, `white-hoodie`, `white-sweatshirt` |
 | Headwear | `None`, `Fedora`, `Black Cap`, `White Cap`, `New Era Cap`, `ducati-cap`, `ferrari-racing-cap`, `monsters-university-cap`, `mugiwara-straw-hat`, `nba-snapback`, `spidey-cap`, `french-beret`, `ribbon-headband`, `ribbon-bow` | `Ferrari Edition Cap`, `Knit Beanie`, `Bucket Hat`, `Sun Hat`, `rain-crown`, `lookout-hat` |
 | Eyewear | `None`, `Tony Stark Glasses`, `Round Frames`, `Aviators`, `Square Frames`, `Cat-Eye Frames`, `Prescription Frames`, `tide-frames`, `dusk-frames`, `oval-gold-frames`, `rose-clear-frames` | — |
 | Earrings | `None`, `seed-earclips`, `kite-earclips`, `pearl-stud-earrings`, `silver-star-earrings` | — |
@@ -38,7 +39,7 @@ The adult female Bob and Formal Suit prototype is available in the workbench. Fe
 | Nose | `Button`, `Straight`, `Wide`, `Upturned` | — |
 | Mouth | `Natural`, `Smile`, `Full`, `Small` | — |
 | Facial hair | `Clean Shaven`, `Light Stubble`, `Heavy Stubble`, `Mustache`, `Goatee`, `Short Beard`, `Full Beard` | — |
-| Outfit | `0`, `1`, `2`, `3`, `4`, `casual-tee`, `ferrari-jacket`, `itadori-hoodie`, `jester-hoodie`, `korean-tshirt`, `leather-jacket`, `manchester-united`, `spidey-hoodie`, `spidey-shirt`, `white-hoodie`, `white-sweatshirt` | `canvas-crew`, `harbor-suit`, `track-zip`, `night-pass`, `shop-coat`, `festival-wrap`, `velvet-collar` |
+| Outfit | `0`, `1`, `2`, `3`, `4`, `casual-tee`, `ferrari-jacket`, `itadori-hoodie`, `jester-hoodie`, `korean-tshirt`, `leather-jacket`, `manchester-united`, `spidey-hoodie`, `spidey-shirt`, `white-hoodie`, `white-sweatshirt` | `canvas-crew`, `harbor-suit`, `track-zip`, `night-pass`, `shop-coat`, `festival-wrap`, `velvet-collar`, `female-bape-hoodie`, `female-blue-dress`, `female-formal-shirt`, `female-black-halter`, `female-fur-hoodie`, `female-newjeans-jersey`, `female-off-shoulder`, `female-sailor-tee`, `female-sports-bra` |
 | Headwear | `None`, `Fedora`, `Black Cap`, `White Cap`, `New Era Cap`, `ducati-cap`, `ferrari-racing-cap`, `monsters-university-cap`, `mugiwara-straw-hat`, `nba-snapback`, `spidey-cap` | `Ferrari Edition Cap`, `Knit Beanie`, `Bucket Hat`, `Sun Hat`, `rain-crown`, `lookout-hat`, `french-beret`, `ribbon-headband`, `ribbon-bow` |
 | Eyewear | `None`, `Tony Stark Glasses`, `Round Frames`, `Aviators`, `Square Frames`, `Cat-Eye Frames`, `Prescription Frames`, `tide-frames`, `dusk-frames` | `oval-gold-frames`, `rose-clear-frames` |
 | Earrings | `None`, `seed-earclips`, `kite-earclips` | `pearl-stud-earrings`, `silver-star-earrings` |
@@ -52,6 +53,6 @@ The adult female Bob and Formal Suit prototype is available in the workbench. Fe
 
 | Family | Original PNG color | Generated variants | Used by |
 | --- | --- | --- | --- |
+| skin | `0` | `1`, `2`, `3`, `4`, `5` | Upper body skin, Button nose, Natural mouth, Straight, Wide, Upturned, Small, Smile, Full, Freckles, Straight, Wide, Upturned, Smile, Full, Small, Freckles, Male base head, Button, Natural, Female base head |
 | hair | `Copper` | `Ink`, `Chestnut`, `Honey`, `Ash`, `Plum` | Classic eyebrows, Bob rear hair, Bob foreground hair, Ponytail front hair, Ponytail back hair, Short Wolf Cut front hair, Short Wolf Cut back hair, Natural Messy Bun front hair, Natural Messy Bun back hair, Braided Shaggy Bob front hair, Braided Shaggy Bob back hair, Butterfly Bob front hair, Butterfly Bob back hair, Two-Tone Long Layers front hair, Two-Tone Long Layers back hair, Straight, Arched, Side Part, Buzz Cut, French Crop, Two Block, Taper Fade, Curtains, Low Fade, Mullet, Mullet rear hair, Arched, Straight, Light Stubble, Heavy Stubble, Mustache, Goatee, Short Beard, Full Beard, Classic, Tousled rear hair, Tousled foreground hair |
 | eye | `Amber` | `Brown`, `Blue`, `Green`, `Gray`, `Violet` | Almond amber, Sharp, Round, Soft, Round, Soft, Sharp amber, Almond amber |
-| skin | `0` | `1`, `2`, `3`, `4`, `5` | Button nose, Natural mouth, Straight, Wide, Upturned, Small, Smile, Full, Freckles, Straight, Wide, Upturned, Smile, Full, Small, Freckles, Male base head, Button, Natural, Female base head |

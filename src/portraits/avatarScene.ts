@@ -1,17 +1,23 @@
 import type { Appearance } from '../engine/appearance.ts';
 import type { Gender } from '../engine/types.ts';
 import { avatarComponentSlots, avatarLayerPaletteFamilies, avatarManifest, avatarSlots } from './avatarManifest.ts';
-import type { AvatarComponent, AvatarManifest, AvatarSelection, AvatarSlot, AvatarTemplate, AvatarTemplateId, HairBand } from './avatarManifest.ts';
+import type { AvatarComponent, AvatarManifest, AvatarPoint, AvatarSelection, AvatarSlot, AvatarTemplate, AvatarTemplateId, HairBand } from './avatarManifest.ts';
 import { avatarBackgrounds, avatarVariantFile } from './avatarPalettes.ts';
 import type { AvatarPalettes } from './avatarPalettes.ts';
 import { portraitAge } from './portrait.ts';
 
 export type AvatarSource<T> = (file: string) => T | undefined;
 export type AvatarFrame = { x: number; y: number; width: number; height: number };
-export type AvatarLayer<T> = { id: string; slot: AvatarSlot; source: T; frame: AvatarFrame; clips?: AvatarFrame[] };
+export type AvatarLayer<T> = { id: string; slot: AvatarSlot; source: T; frame: AvatarFrame; clips?: AvatarFrame[]; clipShape?: readonly AvatarPoint[] };
 export type AvatarScene<T> = { template: AvatarTemplate; layers: AvatarLayer<T>[]; issues: string[]; background?: string };
 const tuckedNecklaceSlots = avatarSlots.flatMap((slot): AvatarSlot[] =>
   slot === 'neckAccessory' ? [] : slot === 'collar' ? ['neckAccessory', slot] : [slot]);
+// Open garments are above tattoo pigment so that opaque straps and fabric
+// cover it. Their neck cut also replaces the original flared lower neck.
+const openOutfitSlots = avatarSlots.flatMap((slot): AvatarSlot[] =>
+  slot === 'outfit' ? [] : slot === 'collar' ? ['outfit', slot] : [slot]);
+const tuckedOpenOutfitSlots = openOutfitSlots.flatMap((slot): AvatarSlot[] =>
+  slot === 'neckAccessory' ? [] : slot === 'outfit' ? ['neckAccessory', slot] : [slot]);
 
 function clipHair(frame: AvatarFrame, bands: readonly HairBand[]) {
   const right = frame.x + frame.width;
@@ -38,9 +44,11 @@ export function composeAvatar<T>(
   const issues: string[] = [];
   const necklace = selection.neckAccessory && manifest.layers[selection.neckAccessory];
   const outfit = selection.outfit && manifest.layers[selection.outfit];
+  const upper = outfit && outfit.templates.includes(templateId) ? outfit.upperBody : undefined;
   const tuckNecklace = !!(necklace && necklace.tuckedFile && outfit && !outfit.necklaceOverCollar);
-  for (const slot of tuckNecklace ? tuckedNecklaceSlots : avatarSlots) {
-    const id = selection[slot] ?? (slot === 'head' ? template.base : undefined);
+  const slots = upper ? (tuckNecklace ? tuckedOpenOutfitSlots : openOutfitSlots) : (tuckNecklace ? tuckedNecklaceSlots : avatarSlots);
+  for (const slot of slots) {
+    const id = slot === 'upperBody' ? upper?.asset : selection[slot] ?? (slot === 'head' ? template.base : undefined);
     if (!id) continue;
     const asset = manifest.layers[id];
     if (!asset || asset.slot !== slot || !asset.templates.includes(templateId)) {
@@ -74,7 +82,10 @@ export function composeAvatar<T>(
     const [pivotX, pivotY] = asset.pivot;
     const [width, height] = asset.size;
     const [dx, dy] = (selection.frontHair && asset.hairOffsets?.[selection.frontHair]) || [0, 0];
-    layers.push({ id, slot, source, frame: {
+    const [canvasWidth] = template.size;
+    const clipShape: AvatarLayer<T>['clipShape'] = slot === 'upperBody' ? upper?.exposedSkin : upper && slot === 'head' ?
+      [[0, 0], [canvasWidth, 0], [canvasWidth, upper.neckJoin], [0, upper.neckJoin]] : undefined;
+    layers.push({ id, slot, source, ...(clipShape && { clipShape }), frame: {
       x: targetX - pivotX * scale + dx, y: targetY - pivotY * scale + dy, width: width * scale, height: height * scale,
     } });
   }
@@ -172,12 +183,17 @@ export function avatarClipPath(frame: AvatarFrame, clips: readonly AvatarFrame[]
   return `polygon(${points.join(', ')})`;
 }
 
+export function avatarShapeClipPath(frame: AvatarFrame, points: readonly AvatarPoint[]) {
+  return `polygon(${points.map(([x, y]) => `${(x - frame.x) / frame.width * 100}% ${(y - frame.y) / frame.height * 100}%`).join(', ')})`;
+}
+
 export function playableAvatar<T>(
   appearance: Appearance, age: number, gender: Gender, sourceFor: AvatarSource<T>, manifest: AvatarManifest = avatarManifest,
+  includeAdultFemale = false,
 ) {
-  // The female catalog is workbench-only until the prototype is approved.
-  if (gender !== 'man' || portraitAge(age) !== 'adult') return undefined;
-  const templateId = 'adult-male';
+  if (portraitAge(age) !== 'adult') return undefined;
+  const templateId = gender === 'man' ? 'adult-male' : includeAdultFemale && gender === 'woman' ? 'adult-female' : undefined;
+  if (!templateId) return undefined;
   if (!manifest.catalog[templateId]) return undefined;
   const scene = resolveAvatarAppearance(templateId, appearance, sourceFor, manifest);
   return scene.issues.length ? undefined : scene;

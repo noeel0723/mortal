@@ -1,4 +1,4 @@
-import { facialHairOptions, maleBasicOutfits, piercings, routines, salonProviders, salonServices, styleItems, styleSlots, tattoos } from '../data/personalStyle.ts';
+import { facialHairOptions, femaleBasicOutfits, maleBasicOutfits, piercings, routines, salonProviders, salonServices, styleItems, styleSlots, tattoos } from '../data/personalStyle.ts';
 import { portraitAge } from '../portraits/portrait.ts';
 import type { CareHabit, FacialHair, SalonProvider, SalonService, StyleItem, StyleSlot } from '../data/personalStyle.ts';
 import { agingProfile, appearanceIssue, appearanceOptions, mergeAppearance, npcHairStyles } from './appearance.ts';
@@ -40,8 +40,11 @@ export type StyleAction = { type: 'personal-style' } & (
 export const styleHistoryLimit = 48;
 const bodyMedical = 'cosmetic-complication' as const;
 export const outfitDefaults = ['Ink Layers', 'Blue Layers', 'Green Knit', 'Plum Jacket', 'Rose Layers'];
-export const basicOutfitLabels = ({ age, gender }: Pick<Life['character'], 'age' | 'gender'>): readonly string[] =>
-  gender === 'man' && portraitAge(age) === 'adult' ? maleBasicOutfits : outfitDefaults;
+export function basicOutfitLabels({ age, gender }: Pick<Life['character'], 'age' | 'gender'>): readonly string[] {
+  if (portraitAge(age) !== 'adult') return outfitDefaults;
+  if (gender === 'man') return maleBasicOutfits;
+  return gender === 'woman' ? femaleBasicOutfits : outfitDefaults;
+}
 function state(life: Life) { return personalCareState(life).style ??= {}; }
 
 export function logStyle(life: Life, kind: StyleMilestone['kind'], detail: string) {

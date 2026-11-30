@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { decodeLife } from '../src/database/codec.ts';
-import { maleBasicOutfits, styleItems } from '../src/data/personalStyle.ts';
+import { femaleBasicOutfits, maleBasicOutfits, styleItems } from '../src/data/personalStyle.ts';
 import { createLife } from '../src/engine/create.ts';
 import { postTransaction } from '../src/engine/journal.ts';
 import { applyStyle, basicOutfitLabels, outfitDefaults, stylePreview, styleQuote } from '../src/engine/personalStyle.ts';
@@ -110,7 +110,7 @@ test('purchase, equip, reload and unequip preserve charges, ownership and the ch
   life.character.appearance = { ...maleAvatarDefaults, outfit: 3 };
   postTransaction(life, 'Test savings', 50000, 'other');
   assert.deepEqual(basicOutfitLabels(life.character), maleBasicOutfits);
-  assert.deepEqual(basicOutfitLabels({ age: 24, gender: 'woman' }), outfitDefaults);
+  assert.deepEqual(basicOutfitLabels({ age: 24, gender: 'woman' }), femaleBasicOutfits);
   assert.deepEqual(basicOutfitLabels({ age: 9, gender: 'man' }), outfitDefaults);
 
   const item = 'itadori-hoodie';

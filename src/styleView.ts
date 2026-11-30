@@ -1,4 +1,4 @@
-import { facialHairOptions, piercings, routines, salonLocation, salonProviders, salonServices, styleItems, tattoos } from './data/personalStyle';
+import { facialHairOptions, femaleWardrobeArtwork, piercings, routines, salonLocation, salonProviders, salonServices, styleItems, tattoos } from './data/personalStyle';
 import type { CareHabit, SalonProvider, SalonService, StyleItem } from './data/personalStyle';
 import { noAccessories } from './engine/appearance';
 import { basicOutfitLabels, serviceOptions, styleQuote } from './engine/personalStyle';
@@ -83,7 +83,7 @@ function catalogRows(life: Life, items: StyleItem[]): StyleRow[] {
 }
 
 const itemIds = Object.keys(styleItems) as StyleItem[];
-export function styleGroups(life: Life, screen: StyleScreen): StyleGroupView[] {
+export function styleGroups(life: Life, screen: StyleScreen, supportedOutfits?: Readonly<Record<string, unknown>>): StyleGroupView[] {
   const app = life.character.appearance;
   switch (screen) {
     case 'hygiene': return [{ title: 'Daily Care', rows: [routineRow(life, 'hygiene')] }];
@@ -117,11 +117,14 @@ export function styleGroups(life: Life, screen: StyleScreen): StyleGroupView[] {
     }] }];
     case 'wardrobe': {
       const outfits = basicOutfitLabels(life.character);
+      const owned = life.personalCare?.style?.owned;
+      const available = itemIds.filter((id) => styleItems[id].slot === 'outfit' &&
+        (owned?.[id] || (supportedOutfits ? Object.hasOwn(supportedOutfits, id) : !Object.hasOwn(femaleWardrobeArtwork, id))));
       return [
         { title: 'Basic Outfits', rows: [{ title: 'Change Basic Outfit', detail: app.wear?.outfit ? 'Optional outfit equipped' : outfits[app.outfit]!,
           icon: 'shirt', visual: true, choices: outfits.map((label, index) =>
             ({ label, action: { type: 'personal-style', change: 'outfit', index } })) }] },
-        { title: 'Clothing', rows: catalogRows(life, itemIds.filter((id) => styleItems[id].slot === 'outfit')) },
+        { title: 'Clothing', rows: catalogRows(life, available) },
       ];
     }
     case 'accessory-shop': return [{ title: 'Optional Accessories', rows: catalogRows(life, itemIds.filter((id) => styleItems[id].slot !== 'outfit')) }];
