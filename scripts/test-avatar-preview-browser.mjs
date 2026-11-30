@@ -164,7 +164,8 @@ try {
   assert.match(await page.getByTestId('avatar-support').textContent(), /Fully supported/);
   assert.equal(await artboard.locator('[data-avatar-slot="frontHair"], [data-avatar-slot="backHair"]').count(), 0);
   await page.getByLabel('Eyewear', { exact: true }).selectOption('Prescription Frames');
-  await page.getByText('No PNG mapping for glasses: Prescription Frames.').waitFor();
+  assert.match(await artboard.locator('[data-avatar-slot="glasses"]').getAttribute('src'), /basic_prescription/);
+  assert.match(await page.getByTestId('avatar-support').textContent(), /Fully supported/);
   await page.getByLabel('Eyewear', { exact: true }).selectOption('None');
   await hairstyle.selectOption('Side Part');
   const facialControls = [
@@ -314,6 +315,36 @@ try {
   }
   await outfit.selectOption('harbor-suit');
   await page.getByText('No PNG mapping for outfit: harbor-suit.').waitFor();
+  await outfit.selectOption('2');
+  const artChoices = [
+    ['Eyewear', ['Round Frames', 'Aviators', 'Prescription Frames', 'tide-frames', 'dusk-frames'], 'glasses'],
+    ['Tattoo', ['sprig', 'comet', 'waves'], 'tattoo'],
+    ['Piercing', ['stud', 'ring', 'gem'], 'piercing'],
+    ['Earrings', ['seed-earclips', 'kite-earclips'], 'earrings'],
+    ['Neck accessory', ['moon-chain', 'woven-chain'], 'neckAccessory'],
+    ['Makeup', ['On'], 'makeup'],
+  ];
+  for (const [label, values, slot] of artChoices) {
+    const select = page.getByLabel(label, { exact: true });
+    for (const value of values) {
+      await select.selectOption(value);
+      assert.ok(!(await select.locator('option:checked').textContent()).includes('Missing PNG'));
+      assert.match(await page.getByTestId('avatar-support').textContent(), /Fully supported/);
+      await artboard.locator(`img[data-avatar-slot="${slot}"]`).evaluate((img) => img.decode());
+    }
+  }
+  assert.equal(await page.getByLabel('Piercing', { exact: true }).inputValue(), '');
+  await page.getByLabel('Piercing', { exact: true }).selectOption('stud');
+  assert.equal(await page.getByLabel('Earrings', { exact: true }).inputValue(), 'None');
+  assert.equal(await artboard.locator('[data-avatar-slot="earrings"]').count(), 0);
+  assert.doesNotMatch(await artboard.locator('[data-avatar-slot="neckAccessory"]').getAttribute('src'), /_tucked/);
+  await outfit.selectOption('ferrari-jacket');
+  const layered = await artboard.locator('img').evaluateAll((images) => images.map((image) => image.dataset.avatarSlot));
+  assert.ok(layered.indexOf('tattoo') < layered.indexOf('collar'));
+  assert.ok(layered.indexOf('neckAccessory') < layered.indexOf('collar'));
+  assert.match(await artboard.locator('[data-avatar-slot="neckAccessory"]').getAttribute('src'), /_tucked/);
+  await page.getByLabel('Makeup', { exact: true }).selectOption('Off');
+  assert.equal(await artboard.locator('[data-avatar-slot="makeup"]').count(), 0);
   await page.getByLabel('Template').selectOption('adult-female');
   await page.getByLabel('Preset').selectOption('modular');
   assert.match(await basics.locator('option[value="0"]').textContent(), /Ink Layers.*Missing PNG/);
@@ -324,7 +355,7 @@ try {
   await page.setViewportSize({ width: 320, height: 640 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth));
   assert.deepEqual(errors, []);
-  console.log('Avatar workbench passed for both templates, hair, face, 16 outfits, 10 hats, 3 glasses, and 1254px/144px/44px/36px.');
+  console.log('Avatar workbench passed for both templates, 16 outfits, 10 hats, 8 glasses, jewelry, body art, and 1254px/144px/44px/36px.');
 } finally {
   await browser.close();
 }

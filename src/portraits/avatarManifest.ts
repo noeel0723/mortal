@@ -1,11 +1,12 @@
 import type { Appearance } from '../engine/appearance.ts';
-import { maleBasicOutfits, styleItems } from '../data/personalStyle.ts';
+import { maleBasicOutfits, piercings, styleItems, tattoos } from '../data/personalStyle.ts';
 import type { StyleItem } from '../data/personalStyle.ts';
 import type { AvatarPaletteAsset, AvatarPaletteFamily } from './avatarPalettes.ts';
 import { malePackFrames } from './malePackFrames.ts';
 import { maleFacialFrames } from './maleFacialFrames.ts';
 import { maleWardrobeFrames } from './maleWardrobeFrames.ts';
 import { maleAccessoryFrames } from './maleAccessoryFrames.ts';
+import { maleBodyArtFrames } from './maleBodyArtFrames.ts';
 
 export type AvatarPoint = readonly [x: number, y: number];
 export type HairBand = readonly [left: number, right: number, firstVisibleRow: number];
@@ -32,8 +33,8 @@ export const anchorLabels = {
 export type AvatarAnchor = keyof typeof anchorLabels;
 
 export const avatarSlots = [
-  'backHair', 'outfit', 'head', 'collar', 'tattoo', 'makeup', 'freckles', 'eyebrows', 'eyes', 'nose', 'mouth',
-  'facialHair', 'neckAccessory', 'earrings', 'piercing', 'glasses', 'frontHair', 'headwear',
+  'backHair', 'outfit', 'head', 'tattoo', 'collar', 'neckAccessory', 'makeup', 'freckles', 'eyebrows', 'eyes', 'nose', 'mouth',
+  'facialHair', 'earrings', 'piercing', 'glasses', 'frontHair', 'headwear',
 ] as const;
 export type AvatarSlot = typeof avatarSlots[number];
 export type AvatarSelection = Partial<Record<AvatarSlot, string>>;
@@ -58,6 +59,8 @@ export type AvatarLayerAsset = {
   scale?: number;
   palette?: AvatarPaletteAsset;
   hairOcclusion?: readonly HairBand[];
+  necklaceOverCollar?: boolean;
+  tuckedFile?: string;
 };
 
 export const avatarComponentSlots = {
@@ -148,11 +151,14 @@ const fittedOutfits = [
   ...(Object.keys(maleWardrobeArtwork) as (keyof typeof maleWardrobeArtwork)[]).map((id) =>
     [id, styleItems[id].name, maleWardrobeArtwork[id]] as const),
 ] as const;
-const outfitLayers = Object.fromEntries(fittedOutfits.flatMap(([, name, art]) =>
+const exposedNecklaces = new Set<number | StyleItem>([2, 'casual-tee', 'manchester-united', 'spidey-shirt']);
+const outfitLayers = Object.fromEntries(fittedOutfits.flatMap(([choice, name, art]) =>
   (['outfit', 'collar'] as const).map((slot) => {
     const id = `${slot}_male_${art}`;
-    return [id, fittedMaleLayer(id, maleWardrobeFrames[art], slot === 'collar' ? `${name} collar` : name,
-      slot, 'neck', `layers/outfits/outfit_male_${art}.png`)];
+    const layer = fittedMaleLayer(id, maleWardrobeFrames[art], slot === 'collar' ? `${name} collar` : name,
+      slot, 'neck', `layers/outfits/outfit_male_${art}.png`);
+    if (slot === 'outfit' && exposedNecklaces.has(choice)) layer.necklaceOverCollar = true;
+    return [id, layer];
   })));
 const outfitChoices = Object.fromEntries(fittedOutfits.map(([id, , art]) =>
   [id, { outfit: `outfit_male_${art}`, collar: `collar_male_${art}` }]));
@@ -173,13 +179,54 @@ const maleEyewear = {
   'Cat-Eye Frames': 'eyewear_male_basic_cat_eye',
   'Square Frames': 'eyewear_male_basic_square_frames',
   'Tony Stark Glasses': 'eyewear_male_basic_tony_stark',
+  'Round Frames': 'eyewear_male_basic_round_frames',
+  Aviators: 'eyewear_male_basic_aviators',
+  'Prescription Frames': 'eyewear_male_basic_prescription',
+  'tide-frames': 'eyewear_male_wardrobe_tide_frames',
+  'dusk-frames': 'eyewear_male_wardrobe_dusk_shades',
 } as const;
 const hatLayers = Object.fromEntries(Object.values(maleHeadwear).map(([id, label]) => {
   const { frame, bands } = maleAccessoryFrames[id];
   return [id, { ...fittedMaleLayer(id, frame, label, 'headwear', 'crown', `layers/headwear/${id}.png`), hairOcclusion: bands }];
 }));
 const glassesLayers = Object.fromEntries(Object.entries(maleEyewear).map(([label, id]) =>
-  [id, fittedMaleLayer(id, maleAccessoryFrames[id].frame, label, 'glasses', 'bridge', `layers/eyewear/${id}.png`)]));
+  [id, fittedMaleLayer(id, maleAccessoryFrames[id].frame, label === 'tide-frames' || label === 'dusk-frames' ? styleItems[label].name : label,
+    'glasses', 'bridge', `layers/eyewear/${id}.png`)]));
+
+function preparedBodyArt(slot: AvatarSlot, folder: string, anchor: AvatarAnchor,
+  options: Record<string, readonly [keyof typeof maleBodyArtFrames, string]>) {
+  const entries = Object.entries(options);
+  return {
+    layers: Object.fromEntries(entries.map(([, [id, label]]) => {
+      const layer = fittedMaleLayer(id, maleBodyArtFrames[id], label, slot, anchor, `layers/${folder}/${id}.png`);
+      if (slot === 'neckAccessory') layer.tuckedFile = `layers/aligned/${id}_tucked.png`;
+      return [id, layer];
+    })),
+    choices: Object.fromEntries(entries.map(([choice, [id]]) => [choice, { [slot]: id }])),
+  };
+}
+
+const earrings = preparedBodyArt('earrings', 'jewelry', 'leftLobe', {
+  'seed-earclips': ['jewelry_male_amber_ear_clips', styleItems['seed-earclips'].name],
+  'kite-earclips': ['jewelry_male_kite_ear_clips', styleItems['kite-earclips'].name],
+});
+const necklaces = preparedBodyArt('neckAccessory', 'jewelry', 'neck', {
+  'moon-chain': ['jewelry_male_moon_pendant', styleItems['moon-chain'].name],
+  'woven-chain': ['jewelry_male_woven_cord', styleItems['woven-chain'].name],
+});
+const ink = preparedBodyArt('tattoo', 'tattoos', 'neck', {
+  sprig: ['tattoo_male_fern_sprig', tattoos.sprig.name],
+  comet: ['tattoo_male_tiny_comet', tattoos.comet.name],
+  waves: ['tattoo_male_harbor_waves', tattoos.waves.name],
+});
+const earPiercings = preparedBodyArt('piercing', 'piercings', 'rightLobe', {
+  stud: ['piercing_male_silver_stud', piercings.stud.name],
+  ring: ['piercing_male_copper_ring', piercings.ring.name],
+  gem: ['piercing_male_blue_gem', piercings.gem.name],
+});
+const makeup = preparedBodyArt('makeup', 'makeup', 'nose', {
+  On: ['makeup_male_natural', 'Natural makeup'],
+});
 
 function preparedMaleFacialGroup(slot: AvatarSlot, anchor: AvatarAnchor, palette: AvatarPaletteAsset, folder: string,
   artwork: Record<string, keyof typeof maleFacialFrames>) {
@@ -259,6 +306,7 @@ export const avatarManifest: AvatarManifest = {
     ...outfitLayers,
     ...hatLayers,
     ...glassesLayers,
+    ...earrings.layers, ...necklaces.layers, ...ink.layers, ...earPiercings.layers, ...makeup.layers,
     ...eyes.layers, ...brows.layers, ...noses.layers, ...mouths.layers, ...beard.layers, ...freckles.layers,
     'male-sharp-amber-eyes': preparedMaleLayer('eyes_male_sharp_amber', 'Sharp amber', 'eyes', 'leftEye',
       'layers/eyes/eyes_male_sharp_amber.png', eyePalette),
@@ -329,6 +377,7 @@ export const avatarManifest: AvatarManifest = {
       freckles: freckles.choices,
       hat: Object.fromEntries(Object.entries(maleHeadwear).map(([key, [headwear]]) => [key, { headwear }])),
       glasses: Object.fromEntries(Object.entries(maleEyewear).map(([key, glasses]) => [key, { glasses }])),
+      ear: earrings.choices, neck: necklaces.choices, tattoo: ink.choices, piercing: earPiercings.choices, makeup: makeup.choices,
       outfit: {
         0: { outfit: completeMaleAvatar.outfit, collar: completeMaleAvatar.collar },
         1: { outfit: 'male-blue-layers', collar: 'male-blue-collar' },

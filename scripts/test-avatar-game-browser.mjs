@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { decodeLife } from '../src/database/codec.ts';
 import { createLife } from '../src/engine/create.ts';
+import { startIllness } from '../src/engine/health.ts';
 import { postTransaction } from '../src/engine/journal.ts';
 import { ensureNpc, makeNpc } from '../src/engine/npcs.ts';
 import { styleQuote } from '../src/engine/personalStyle.ts';
 import { newWorld } from '../src/engine/world.ts';
 import { maleAvatarDefaults } from '../src/portraits/avatarManifest.ts';
-import { saveSlot, startBrowser, url } from './browserTestSupport.mjs';
+import { acknowledgeEvents, saveSlot, startBrowser, url } from './browserTestSupport.mjs';
 
 const browser = await startBrowser();
 try {
@@ -33,6 +34,7 @@ try {
     accessories: { hat: 'Fedora', glasses: 'Cat-Eye Frames' }, wear: { outfit: 'manchester-united' } };
   life.world = newWorld(life.seed, life.year, true);
   postTransaction(life, 'Test savings', 50000, 'other');
+  startIllness(life, 'vision-limitation', undefined, undefined, false);
   const candidate = makeNpc(life, 'npc-avatar-browser-date', 22, 'Acquaintance', 'Robin Vale');
   candidate.gender = 'man';
   candidate.appearance = { ...maleAvatarDefaults, hair: 'Curtains', eyes: 'Soft', mouth: 'Small', beard: 'Goatee', freckles: 'Freckles' };
@@ -244,6 +246,71 @@ try {
     await page.context().setOffline(false);
   }
 
+  await page.goto(new URL(`#play/${id}/activities`, url).href);
+  await click('Doctors');
+  await click('Optometrist');
+  await click('Book Eye Exam');
+  await page.locator('dialog[data-life-event][open]').waitFor();
+  await acknowledgeEvents(page);
+  await click('Optometrist');
+  await click('Get Prescription Frames');
+  await page.locator('dialog[data-life-event][open]').waitFor();
+  await acknowledgeEvents(page);
+  await page.goto(new URL(`#play/${id}/accessories`, url).href);
+  assert.equal(await eyewear.locator('option[value="Prescription Frames"]').isDisabled(), false);
+  await eyewear.selectOption('Prescription Frames');
+  await checkPortrait(accessoryPreview, 13);
+  await checkLayer(accessoryPreview, 'glasses', 'aligned', 'eyewear_male_basic_prescription');
+  await click('Save Accessories');
+  await checkPortrait(header, 13);
+  assert.equal((await readLife()).character.appearance.accessories.glasses, 'Prescription Frames');
+  await click('Accessory Shop');
+  await click('Amber Ear Clips');
+  const amber = page.getByRole('dialog', { name: 'Amber Ear Clips' });
+  await checkPortrait(amber.getByRole('img', { name: 'Style preview' }), 14);
+  await click('Buy Accessory');
+  await amber.waitFor({ state: 'hidden' });
+  await click('Amber Ear Clips');
+  await click('Equip');
+  await amber.waitFor({ state: 'hidden' });
+  await page.goto(new URL(`#play/${id}/activities`, url).href);
+  await click('Tattoo & Piercing');
+  await click('Fern Sprig');
+  const fern = page.getByRole('dialog', { name: 'Fern Sprig' });
+  const fernPreview = fern.getByRole('img', { name: 'Style preview' });
+  await checkPortrait(fernPreview, 15);
+  await checkLayer(fernPreview, 'tattoo', 'aligned', 'tattoo_male_fern_sprig');
+  await click('Add Tattoo');
+  await page.locator('dialog[data-life-event][open]').waitFor();
+  await acknowledgeEvents(page);
+  await page.reload();
+  await checkPortrait(header, 15);
+  const updated = (await readLife()).character.appearance;
+  assert.deepEqual([updated.wear.ear, updated.tattoo], ['seed-earclips', 'sprig']);
+  await page.goto(new URL(`#play/${id}/activities`, url).href);
+  await click('Beauty & Grooming');
+  await click('Makeup & Styling');
+  const makeup = page.getByRole('dialog', { name: 'Makeup & Styling' });
+  const makeupPreview = makeup.getByRole('img', { name: 'Style preview' });
+  await checkPortrait(makeupPreview, 16);
+  await checkLayer(makeupPreview, 'makeup', 'aligned', 'makeup_male_natural');
+  await makeup.getByRole('button', { name: 'Makeup & Styling', exact: true }).click();
+  await makeup.waitFor({ state: 'hidden' });
+  await page.locator('dialog[data-life-event][open]').waitFor();
+  await acknowledgeEvents(page);
+  assert.equal((await readLife()).character.appearance.makeup, true);
+  await click('Open my profile');
+  await checkPortrait(profile, 16);
+  await checkLayer(profile, 'makeup', 'aligned', 'makeup_male_natural');
+  if (process.env.MORTAL_TEST_OFFLINE) {
+    await page.context().setOffline(true);
+    await page.reload();
+    await checkPortrait(header, 16);
+    await checkLayer(header, 'glasses', 'aligned', 'eyewear_male_basic_prescription');
+    await checkLayer(header, 'makeup', 'aligned', 'makeup_male_natural');
+    await page.context().setOffline(false);
+  }
+
   const failed = process.env.MORTAL_TEST_OFFLINE ?
     await browser.newContext({ serviceWorkers: 'block', storageState: await page.context().storageState({ indexedDB: true }) }) : undefined;
   try {
@@ -268,7 +335,7 @@ try {
     await failed?.close();
   }
   assert.deepEqual(errors, []);
-  console.log(`Game avatar passed in the header, My Profile, Relationships, Personal Care and Wardrobe, with purchase, equip, save/reload, unequip, and missing-collar fallback.${process.env.MORTAL_TEST_OFFLINE ? ' Production offline reload passed.' : ''}`);
+  console.log(`Game avatar passed in the header, My Profile, Relationships, Wardrobe, Body Art, Optometrist, and makeup, with purchase, equip, save/reload, unequip, and missing-collar fallback.${process.env.MORTAL_TEST_OFFLINE ? ' Production offline reload passed.' : ''}`);
 } finally {
   await browser.close();
 }

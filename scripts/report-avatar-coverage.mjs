@@ -27,7 +27,8 @@ for (const [templateId, catalog] of Object.entries(avatarManifest.catalog)) {
     const available = options.filter(({ key }) => key === undefined || (catalog[component]?.[key] &&
       Object.values(catalog[component][key]).every((id) => {
         const asset = avatarManifest.layers[id];
-        return asset?.templates.includes(templateId) && existsSync(new URL(asset.file, root));
+        return asset?.templates.includes(templateId) && existsSync(new URL(asset.file, root)) &&
+          (!asset.tuckedFile || existsSync(new URL(asset.tuckedFile, root)));
       })));
     lines.push(`| ${label} | ${ids(available)} | ${ids(options.filter((option) => !available.includes(option)))} |`);
   }

@@ -114,6 +114,15 @@ function TemplatePreview({ templateId, preset }: { templateId: AvatarTemplateId;
     asset.slot === slot && asset.templates.includes(templateId) && webAvatarSource(asset.file) !== undefined));
   const configured = optionalSlots.filter((slot) => !unavailable.includes(slot));
 
+  function selectLayer(slot: AvatarSlot, id?: string) {
+    setSelection((previous) => {
+      const next = { ...previous, [slot]: id };
+      if (id && slot === 'earrings') delete next.piercing;
+      if (id && slot === 'piercing') delete next.earrings;
+      return next;
+    });
+  }
+
   return <div className="workbench">
     <section className="panel composition">
       <header className="panel-header"><div><h2>Layer composition</h2><p>{width} × {height} px · Upper-left origin</p></div>
@@ -179,11 +188,11 @@ function TemplatePreview({ templateId, preset }: { templateId: AvatarTemplateId;
           const [id, asset] = options[0]!;
           if (options.length === 1) return <label className="base-choice" key={slot}>
             <input type="checkbox" checked={selection[slot] === id}
-              onChange={(event) => setSelection((previous) => ({ ...previous, [slot]: event.target.checked ? id : undefined }))} />
+              onChange={(event) => selectLayer(slot, event.target.checked ? id : undefined)} />
             {slotLabels[slot]} <code>{asset.label}</code>
           </label>;
           return <label key={slot}>{slotLabels[slot]}<select value={selection[slot] ?? ''}
-            onChange={(event) => setSelection((previous) => ({ ...previous, [slot]: event.target.value || undefined }))}>
+            onChange={(event) => selectLayer(slot, event.target.value || undefined)}>
             <option value="">Hidden</option>
             {options.map(([id, asset]) => <option key={id} value={id}>{asset.label}</option>)}
           </select></label>;

@@ -27,7 +27,7 @@ Map existing Appearance IDs to assets in the template’s `catalog`. See [COVERA
 
 For colorable slots, record the palette family, the Appearance value that matches the source colors, and the variants. Hair, brows, and future facial hair use the shared hair ramps. Heads, noses, and mouths use the matching skin-tone transform. Add an iris mask for each eye artwork that marks the iris pigment in crop-local coordinates and protects the pupils, catchlights, sclera, and eyelids. When adding artwork with multiple materials, isolate the recolorable pixels before using the shared generators. Backgrounds use the same six colors as procedural portraits. A swatch never changes the frame, alpha, or any layer outside its palette family.
 
-1. Run `node scripts/align-male-avatar-face.mjs` and `node scripts/align-male-avatar-bust.mjs` to regenerate the approved male derivatives when needed. Run `node scripts/align-male-avatar-pack.mjs` for the hairstyle pack, Sharp Eyes, and Blue Layers. Run `node scripts/align-male-facial-features.mjs` for the additional facial features, using the approved face and pack derivatives already in the checkout. Run `node scripts/align-male-wardrobe.mjs` for the remaining basics and purchasable outfits, and `node scripts/align-male-accessories.mjs` for adult male headwear and glasses. The preparation scripts produce cropped frames for the manifest.
+1. Run `node scripts/align-male-avatar-face.mjs` and `node scripts/align-male-avatar-bust.mjs` to regenerate the approved male derivatives when needed. Run `node scripts/align-male-avatar-pack.mjs` for the hairstyle pack, Sharp Eyes, and Blue Layers. Run `node scripts/align-male-facial-features.mjs` for the additional facial features, using the approved face and pack derivatives already in the checkout. Run `node scripts/align-male-wardrobe.mjs` for the remaining outfits, `node scripts/align-male-accessories.mjs` for headwear and glasses, and `node scripts/align-male-body-art.mjs` for jewelry, tattoos, piercings and makeup. The preparation scripts produce cropped frames for the manifest.
 2. Run `npm run avatars:palettes` to generate palette PNGs and `npm run avatars:palettes -- --check` to verify pixels and reproducibility.
 3. Run `npm run avatars:coverage` to refresh the catalog report.
 4. With Vite running, run `npm run test:web:avatar-preview` and `npm run test:web:avatar-game`.
@@ -166,7 +166,7 @@ The workbench separates Basic Outfits from Wardrobe Items and can show both dire
 
 ## Adult male headwear and glasses
 
-The thirteen originals are 1254 × 1254, 8-bit RGBA with no declared DPI. The preparation script keeps connected artwork and its neighboring soft edge before fitting with nearest-neighbor sampling. The table lists visible source bounds at alpha ≥128 and the attachment point used by that transform. The manifest stores the cropped frame relative to the adult male crown (626, 195) or eyewear bridge (632, 609).
+The 18 originals are 1254 × 1254, 8-bit RGBA. The first 13 layers use connected-art cleanup before fitting. The five smaller glasses ship with clean transparent surroundings, so their full source alpha is retained. The table lists the fitted attachment points and visible source bounds, measured at alpha ≥128 for the original group and ≥96 for the new glasses. The renderer uses the cropped frame relative to the adult male crown (626, 195) or eyewear bridge (632, 609).
 
 | Appearance ID | Source suffix after `headwear_male_` or `eyewear_male_` | Source bounds | Attachment from → to | X × Y |
 | --- | --- | --- | --- | --- |
@@ -183,7 +183,40 @@ The thirteen originals are 1254 × 1254, 8-bit RGBA with no declared DPI. The pr
 | Cat-Eye Frames | `basic_cat_eye` | (77,495)–(1176,867) | (626,609) → (632,609) | .413 × .37 |
 | Square Frames | `basic_square_frames` | (83,521)–(1170,888) | (626,622) → (632,609) | .419 × .37 |
 | Tony Stark Glasses | `basic_tony_stark` | (77,493)–(1176,866) | (626,616) → (632,609) | .406 × .36 |
+| Round Frames | `basic_round_frames` | (371,522)–(892,701) | (632,605) → (632,609) | .86 × .88 |
+| Aviators | `basic_aviators` | (371,528)–(892,707) | (632,606) → (632,609) | .84 × .90 |
+| Prescription Frames | `basic_prescription` | (371,546)–(892,689) | (632,607) → (632,609) | .85 × .91 |
+| `tide-frames` | `wardrobe_tide_frames` | (365,552)–(898,695) | (632,611) → (632,609) | .84 × .91 |
+| `dusk-frames` | `wardrobe_dusk_shades` | (371,534)–(892,689) | (632,606) → (632,609) | .83 × .90 |
 
 The fitted alpha silhouette of each hat defines horizontal regions with a first visible hair row. The scene intersects these bands with both hair layers and preserves strands below the brim. Web draws a CSS polygon on each existing hair image. Native crops the same image to the corresponding rectangles. Hair choice and palettes stay intact, and the Fedora and straw hat use a single brim pass. The clear Cat-Eye and Square lenses expose the underlying eyes. Tony Stark retains the supplied near-opaque blue tint and reflections.
 
-Use **Modular Appearance → Headwear** to compare Basic Headwear and Wardrobe Headwear. Toggle the headwear layer to compare masked and uncovered hair. The shop checks ownership in gameplay. The new Ferrari Racing Cap is separate from the legacy Ferrari Edition Cap. Prescription Frames and other options without supplied PNGs continue to use the procedural portrait. Prescription eligibility and lens effects remain in the optometrist flow.
+Use **Modular Appearance → Headwear** to compare Basic Headwear and Wardrobe Headwear. Toggle the headwear layer to compare masked and uncovered hair. The shop checks ownership in gameplay. The Ferrari Racing Cap is separate from the legacy Ferrari Edition Cap. The Round, Prescription, and Tide lenses have transparent centers. Aviators keep opaque green lenses. Dusk Shades keep their purple partial alpha and original reflections. Prescription eligibility and lens effects remain in the optometrist flow.
+
+## Adult male jewelry, body art, and makeup
+
+The 11 supplied sources use 1254 × 1254 RGBA canvases. Preparation crops their transparent margins and preserves detached details. Source paths and placement frames are registered under the existing Appearance IDs.
+
+| Appearance ID | Source filename | Placement |
+| --- | --- | --- |
+| `seed-earclips` | `jewelry_male_amber_ear_clips.png` | Left (418, 705) and right (834, 705) lobes |
+| `kite-earclips` | `jewelry_male_kite_ear_clips.png` | Same bilateral lobe placement |
+| `moon-chain` | `jewelry_male_moon_pendant.png` | Shifted 4 px down to follow the neck |
+| `woven-chain` | `jewelry_male_woven_cord.png` | Shifted 2 px down to meet the neck |
+| `sprig` | `tattoo_male_fern_sprig.png` | Left neck. Shifted 10 px left and 3 px down |
+| `comet` | `tattoo_male_tiny_comet.png` | Upper right neck beneath the jaw |
+| `waves` | `tattoo_male_harbor_waves.png` | Central base of the neck |
+| `stud` | `piercing_male_silver_stud.png` | Right lobe at (834, 705) |
+| `ring` | `piercing_male_copper_ring.png` | Right lobe. Shifted 4 px down with the hoop opening retained |
+| `gem` | `piercing_male_blue_gem.png` | Upper outer right ear at (882, 620) |
+| `On` | `makeup_male_natural.png` | Two cheek regions. Maximum alpha reduced from 31 to 22 and chroma softened |
+
+The workbench swaps earrings and piercings when a developer selects one of the two. Gameplay keeps using ownership and body-art validation. Foreground hair covers the jewelry wherever their pixels overlap. Tattoo and cheek alpha follow the head silhouette and blend over all six skin tones. Makeup sits under freckles and facial hair, and turning it off removes only its own layer.
+
+Tattoo goes above the head and below the front collar. Necklaces have an open pass for tees and jerseys, plus a tucked pass cropped to the skin silhouette and layered below the front collar for other garments. Raised collars can completely cover the ink or chain. Those choices still resolve as supported PNG attire. Outfit geometry remains in the existing body and collar assets.
+
+## Legacy choices and NPC appearance
+
+The supplied adult male catalog is complete. The coverage report identifies legacy hair, outfits, and hats still rendered procedurally when selected. The modular renderer applies to men ages 18–44. Custom Life shows a procedural birth portrait alongside the adult appearance preview and retains the selected IDs as the player ages.
+
+`generateAppearance()` picks from six original hairstyles. Five of the six fall back if retained into the adult male stage. `progressNpcStyle()` draws from all 24 hairstyles, so 14 of 24 hairstyle changes can select a legacy procedural option. Its optional hat roll can select two unsupported styles out of three. These are selection-pool odds, since the final render also depends on age and other equipped items. Template-aware automatic selection is deferred because those generation and progression paths also run outside the web avatar and across age stages. Existing NPCs keep their deterministic appearances.

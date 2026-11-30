@@ -22,7 +22,13 @@ const eyewear = {
   basic_cat_eye: [626, 609, 632, 609, .413, .37],
   basic_square_frames: [626, 622, 632, 609, .419, .37],
   basic_tony_stark: [626, 616, 632, 609, .406, .36],
+  basic_round_frames: [632, 605, 632, 609, .86, .88],
+  basic_aviators: [632, 606, 632, 609, .84, .90],
+  basic_prescription: [632, 607, 632, 609, .85, .91],
+  wardrobe_tide_frames: [632, 611, 632, 609, .84, .91],
+  wardrobe_dusk_shades: [632, 606, 632, 609, .83, .90],
 };
+const approvedEyewear = ['basic_cat_eye', 'basic_square_frames', 'basic_tony_stark'];
 
 function connectedArtwork(source, seedX, seedY) {
   const keep = new Uint8Array(canvas * canvas);
@@ -86,7 +92,8 @@ function prepare(kind, name, [sx, sy, x, y, scaleX, scaleY]) {
   const id = `${kind}_male_${name}`;
   const source = readRgba(new URL(`${kind}/${id}.png`, root), canvas);
   const mask = kind === 'headwear' ? connectedArtwork(source, 626, 450) :
-    connectedArtwork(source, name === 'basic_square_frames' ? 626 : 627, name === 'basic_cat_eye' ? 605 : 615);
+    approvedEyewear.includes(name) ?
+      connectedArtwork(source, name === 'basic_square_frames' ? 626 : 627, name === 'basic_cat_eye' ? 605 : 615) : undefined;
   const image = new Uint8Array(source.length);
   let left = canvas, top = canvas, right = -1, bottom = -1;
   for (let gy = 0; gy < canvas; gy++) {
@@ -96,7 +103,7 @@ function prepare(kind, name, [sx, sy, x, y, scaleX, scaleY]) {
       const px = Math.floor(sx + (gx + .5 - x) / scaleX);
       if (px < 0 || px >= canvas) continue;
       const index = (py * canvas + px) * 4;
-      if (source[index + 3] <= 1 || !isArtEdge(mask, px, py)) continue;
+      if (!source[index + 3] || (mask && (source[index + 3] <= 1 || !isArtEdge(mask, px, py)))) continue;
       image.set(source.subarray(index, index + 4), (gy * canvas + gx) * 4);
       left = Math.min(left, gx);
       top = Math.min(top, gy);

@@ -13,4 +13,9 @@ export const maleAccessoryFrames = {
   eyewear_male_basic_cat_eye: {"frame":[405,567,455,138]},
   eyewear_male_basic_square_frames: {"frame":[404,571,457,138]},
   eyewear_male_basic_tony_stark: {"frame":[409,564,447,136]},
+  eyewear_male_basic_round_frames: {"frame":[408,536,448,158]},
+  eyewear_male_basic_aviators: {"frame":[413,539,438,162]},
+  eyewear_male_basic_prescription: {"frame":[410,553,444,132]},
+  eyewear_male_wardrobe_tide_frames: {"frame":[408,555,448,131]},
+  eyewear_male_wardrobe_dusk_shades: {"frame":[415,544,434,141]},
 } as const;

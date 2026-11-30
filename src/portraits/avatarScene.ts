@@ -10,6 +10,8 @@ export type AvatarSource<T> = (file: string) => T | undefined;
 export type AvatarFrame = { x: number; y: number; width: number; height: number };
 export type AvatarLayer<T> = { id: string; slot: AvatarSlot; source: T; frame: AvatarFrame; clips?: AvatarFrame[] };
 export type AvatarScene<T> = { template: AvatarTemplate; layers: AvatarLayer<T>[]; issues: string[]; background?: string };
+const tuckedNecklaceSlots = avatarSlots.flatMap((slot): AvatarSlot[] =>
+  slot === 'neckAccessory' ? [] : slot === 'collar' ? ['neckAccessory', slot] : [slot]);
 
 function clipHair(frame: AvatarFrame, bands: readonly HairBand[]) {
   const right = frame.x + frame.width;
@@ -34,7 +36,10 @@ export function composeAvatar<T>(
   const template = manifest.templates[templateId];
   const layers: AvatarLayer<T>[] = [];
   const issues: string[] = [];
-  for (const slot of avatarSlots) {
+  const necklace = selection.neckAccessory && manifest.layers[selection.neckAccessory];
+  const outfit = selection.outfit && manifest.layers[selection.outfit];
+  const tuckNecklace = !!(necklace && necklace.tuckedFile && outfit && !outfit.necklaceOverCollar);
+  for (const slot of tuckNecklace ? tuckedNecklaceSlots : avatarSlots) {
     const id = selection[slot] ?? (slot === 'head' ? template.base : undefined);
     if (!id) continue;
     const asset = manifest.layers[id];
@@ -48,7 +53,7 @@ export function composeAvatar<T>(
       issues.push(`${asset.label} is missing its ${family} palette mapping.`);
       continue;
     }
-    let file = asset.file;
+    let file = slot === 'neckAccessory' && tuckNecklace ? asset.tuckedFile! : asset.file;
     if (palettes && palette) {
       const value = palettes[palette.family];
       if (value !== palette.original) {
