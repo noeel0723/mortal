@@ -4,7 +4,7 @@ import { avatarManifest } from '../src/portraits/avatarManifest.ts';
 import { avatarHairRamps, avatarIrisRamps, avatarSkinMidtones, avatarVariantFile } from '../src/portraits/avatarPalettes.ts';
 import { malePackFrames } from '../src/portraits/malePackFrames.ts';
 import { maleFacialFrames } from '../src/portraits/maleFacialFrames.ts';
-import { femaleAvatarFrames } from '../src/portraits/femaleAvatarFrames.ts';
+import { femaleAvatarFrames, femaleEyeCenters } from '../src/portraits/femaleAvatarFrames.ts';
 import { encodeRgba, readRgba } from './lib/avatar-png.mjs';
 import { maleSourceIris } from './lib/male-eye-layout.mjs';
 
@@ -56,8 +56,10 @@ const femaleIrisPigments = new Set([0x3e200f, 0x965120, 0xa3632c, 0x75401d, 0xc1
 function femaleAlmondIris(x, y, r, g, b) {
   const [left, top] = femaleAvatarFrames.eyes_female_almond_amber;
   const canvasX = left + x, canvasY = top + y;
+  const [leftPupil] = femaleEyeCenters.leftEye;
+  const [rightPupil] = femaleEyeCenters.rightEye;
   return canvasY >= 584 && canvasY <= 673 &&
-    ((canvasX >= 441 && canvasX <= 536) || (canvasX >= 719 && canvasX <= 814)) &&
+    ((canvasX >= leftPupil - 52 && canvasX <= leftPupil + 43) || (canvasX >= rightPupil - 42 && canvasX <= rightPupil + 53)) &&
     femaleIrisPigments.has(r << 16 | g << 8 | b);
 }
 

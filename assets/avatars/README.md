@@ -229,8 +229,8 @@ All seven source files are 1254 × 1254, 8-bit RGBA. The table records visible s
 
 | Source filename | Source bounds | Fitting |
 | --- | --- | --- |
-| `eyes_female_almond_amber.png` | (402,576)–(852,666) | The two pupils are at x=493 and x=761 with a center row of 614.5. Each eye scales 1.07 × 1.10 around its own pupil and lands at y=615. |
-| `eyebrows_female_classic.png` | (438,508)–(817,542) | Original placement and brow shape. Foreground Bob bangs can cover the upper edges. |
+| `eyes_female_almond_amber.png` | (402,576)–(852,666) | Source pupils at x=493 and x=761 retain the approved 1.07 × 1.10 per-eye scale. Each fitted eye translates 7 px inward to (500,615) and (754,615). |
+| `eyebrows_female_classic.png` | (438,508)–(817,542) | Original placement and brow shape. Guides at (497,526) and (758,526) mark the opaque-pixel centers. Foreground Bob bangs can cover the upper edges. |
 | `nose_female_button.png` | (606,713)–(647,736) | Original placement and partial alpha. |
 | `mouth_female_natural.png` | (582,783)–(671,806) | Original placement and partial alpha. |
 | `hair_female_bob_front.png` | (266,121)–(987,996) | Original crown, side locks, and bangs. |
@@ -238,5 +238,7 @@ All seven source files are 1254 × 1254, 8-bit RGBA. The table records visible s
 | `outfit_female_basic_formal_suit.png` | (198,942)–(1054,1253) | A local vertical fit lifts the collar sides by up to 6 px and lowers the tie join by up to 7 px. Body and collar have disjoint alpha and a shared crop. |
 
 The female neck spans about 220 pixels near the collar anchor. The front pass follows the collar around its sides and the shoulder flare. The suit keeps its source shoulder width and reaches the bottom row. Neutral features, lashes, and hair edges follow the individual component sources, whose linework differs slightly from the finished reference.
+
+The reference pupil spacing is about 254 px after scaling the 1200 px reference to the 1254 px workbench. The fitting study compared 254, 246, and 242 px against the previous 268 px. At canvas row y=700 the visible cheek skin measures about 458 px in the workbench and 440 px in the reference. The chosen 254 px spacing matches the measured pupil separation while retaining the supplied head and the approved 160 × 100 px eye footprints.
 
 The same palette ramps produce 35 female derivatives. Bob front, Bob back, and Classic Eyebrows share the six hair colors. A dedicated female iris mask uses nine authored iris pigment colors and bilateral bounds. The pale amber band along the lower iris follows the selected eye color. The pupil, neutral reflections, sclera, lid tint, and lashes keep their source RGB values. The female head midtone is approximately (246,195,160), close to the existing light calibration, so its Button Nose and Natural Mouth use the existing skin transform. The Formal Suit retains its fixed colors.

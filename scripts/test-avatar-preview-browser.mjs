@@ -84,7 +84,10 @@ try {
   assert.ok(await checkImage(head, 1254, 1254));
   assert.ok(await checkImage(reference, 1200, 1200));
   assert.match(await head.getAttribute('src'), /female_adult_base\.png/);
-  await page.getByRole('button', { name: /left eye center.*493, 615/i }).waitFor();
+  await page.getByRole('button', { name: /left eye center.*500, 615/i }).waitFor();
+  await page.getByRole('button', { name: /right eye center.*754, 615/i }).waitFor();
+  await page.getByRole('button', { name: /left brow.*497, 526/i }).waitFor();
+  await page.getByRole('button', { name: /right brow.*758, 526/i }).waitFor();
   assert.equal(await page.getByLabel('Preset').inputValue(), 'female-avatar');
   assert.deepEqual(await page.getByLabel('Preset').locator('option').allTextContents(),
     ['Clean Base Head', 'Complete Female Face', 'Complete Female Avatar', 'Modular Appearance']);

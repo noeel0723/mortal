@@ -40,11 +40,22 @@ test('female face and avatar presets register the seven supplied sources and ana
   const iris = read(eyes);
   const front = read(hair);
   const { leftEye, rightEye } = scene.template.anchors;
-  assert.equal(rightEye[0] - leftEye[0], 268);
+  assert.deepEqual([leftEye, rightEye], [[500, 615], [754, 615]]);
+  assert.equal(rightEye[0] - leftEye[0], 254);
+  assert.deepEqual([scene.template.anchors.leftBrow, scene.template.anchors.rightBrow], [[497, 526], [758, 526]]);
   for (const [x, y] of [leftEye, rightEye]) {
     assert.deepEqual(pixelAt(eyes, iris, x, y), [8, 6, 6, 255]);
     assert.equal(pixelAt(hair, front, x, y)[3], 0);
   }
+  const halves = [[403, 562], [692, 851]] as const;
+  for (const [first, last] of halves) {
+    let opaque = 0;
+    for (let y = 573; y < 673; y++) for (let x = first; x <= last; x++) {
+      if (pixelAt(eyes, iris, x, y)[3]) opaque++;
+    }
+    assert.equal(opaque, 13886);
+  }
+  assert.deepEqual(eyes.frame, { x: 403, y: 573, width: 449, height: 100 });
   const bob = resolveAvatarAppearance('adult-female', femaleAvatarDefaults, source);
   assert.ok(validAppearance(femaleAvatarDefaults));
   assert.deepEqual(bob.layers, scene.layers);
@@ -103,8 +114,8 @@ test('all six female palettes resolve independently while recoloring only the fe
       const x = p / 4 % layer.frame.width + layer.frame.x;
       const y = Math.floor(p / 4 / layer.frame.width) + layer.frame.y;
       assert.ok(y >= 584 && y <= 673);
-      if (x < 627) { assert.ok(x >= 441 && x <= 536); leftChanges++; }
-      else { assert.ok(x >= 719 && x <= 814); rightChanges++; }
+      if (x < 627) { assert.ok(x >= 448 && x <= 543); leftChanges++; }
+      else { assert.ok(x >= 712 && x <= 807); rightChanges++; }
     }
     assert.ok(leftChanges > 1800 && rightChanges > 1800);
     assert.ok(amberBandChanges > 0);

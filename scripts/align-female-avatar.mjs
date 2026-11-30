@@ -5,6 +5,7 @@ const root = new URL('../assets/avatars/layers/', import.meta.url);
 const output = new URL('aligned/', root);
 const canvas = 1254;
 const frames = {};
+const eyeCenters = { leftEye: [500, 615], rightEye: [754, 615] };
 
 function bounds(id, pixels) {
   let left = canvas, top = canvas, right = -1, bottom = -1;
@@ -38,11 +39,14 @@ function eyes() {
   const id = 'eyes_female_almond_amber';
   const original = source('eyes', id);
   const fitted = new Uint8Array(original.length);
-  // Each measured pupil is the center of its own nearest-neighbor transform.
+  // The approved scaling stays local to each eye. Moving its destination
+  // pupil by an integer translates the fitted pixels at the same scale.
   for (let y = 550; y < 690; y++) for (let x = 375; x < 880; x++) {
-    const pupilX = x < 627 ? 493 : 761;
-    const sx = Math.round(pupilX + (x - pupilX) / 1.07);
-    const sy = Math.round(614.5 + (y - 615) / 1.10);
+    const left = x < 627;
+    const sourcePupilX = left ? 493 : 761;
+    const [targetX, targetY] = left ? eyeCenters.leftEye : eyeCenters.rightEye;
+    const sx = Math.round(sourcePupilX + (x - targetX) / 1.07);
+    const sy = Math.round(614.5 + (y - targetY) / 1.10);
     const rgba = sample(original, sx, sy);
     if (rgba[3]) fitted.set(rgba, (y * canvas + x) * 4);
   }
@@ -100,6 +104,7 @@ for (const [folder, asset] of [
 suit();
 writeFileSync(new URL('../src/portraits/femaleAvatarFrames.ts', import.meta.url),
   '// Regenerate with node scripts/align-female-avatar.mjs. Values are x, y, width, height.\n' +
+  `export const femaleEyeCenters = { leftEye: [${eyeCenters.leftEye.join(', ')}], rightEye: [${eyeCenters.rightEye.join(', ')}] } as const;\n` +
   'export const femaleAvatarFrames = {\n' + Object.entries(frames).map(([id, frame]) => `  ${id}: [${frame.join(', ')}],\n`).join('') +
   '} as const;\n');
 console.log(frames);

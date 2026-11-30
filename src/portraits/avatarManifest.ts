@@ -7,7 +7,7 @@ import { maleFacialFrames } from './maleFacialFrames.ts';
 import { maleWardrobeFrames } from './maleWardrobeFrames.ts';
 import { maleAccessoryFrames } from './maleAccessoryFrames.ts';
 import { maleBodyArtFrames } from './maleBodyArtFrames.ts';
-import { femaleAvatarFrames } from './femaleAvatarFrames.ts';
+import { femaleAvatarFrames, femaleEyeCenters } from './femaleAvatarFrames.ts';
 
 export type AvatarPoint = readonly [x: number, y: number];
 export type HairBand = readonly [left: number, right: number, firstVisibleRow: number];
@@ -108,8 +108,8 @@ const maleAnchors = {
   neck: [626, 1011], leftCollar: [494, 963], rightCollar: [758, 963],
 } as const;
 const femaleAnchors = {
-  origin: [0, 0], crown: [627, 193], leftBrow: [493, 525], rightBrow: [761, 525],
-  leftEye: [493, 615], rightEye: [761, 615], bridge: [627, 603], nose: [627, 725], mouth: [627, 795],
+  origin: [0, 0], crown: [627, 193], leftBrow: [497, 526], rightBrow: [758, 526],
+  ...femaleEyeCenters, bridge: [627, 603], nose: [627, 725], mouth: [627, 795],
   leftLobe: [423, 702], rightLobe: [831, 702], chin: [627, 894],
   neck: [627, 1000], leftCollar: [515, 955], rightCollar: [739, 955],
 } as const;

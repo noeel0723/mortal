@@ -221,7 +221,7 @@ test('a shared layer is registered independently on both heads and paint order d
   const eyeFor = (result: typeof male) => result.layers.find(({ slot }) => slot === 'eyes')!;
   assert.equal(eyeFor(male).source, eyeFor(female).source);
   assert.deepEqual(eyeFor(male).frame, { x: 516, y: 613, width: 40, height: 30 });
-  assert.deepEqual(eyeFor(female).frame, { x: 483, y: 610, width: 40, height: 30 });
+  assert.deepEqual(eyeFor(female).frame, { x: 490, y: 610, width: 40, height: 30 });
   const wrongLayer = composeAvatar('adult-female', { eyes: 'male-adult-head' }, fixtureSource, fixtures);
   assert.equal(wrongLayer.layers.length, 1);
   assert.match(wrongLayer.issues[0]!, /incompatible/);
