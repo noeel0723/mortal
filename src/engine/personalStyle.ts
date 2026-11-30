@@ -1,7 +1,7 @@
 import { facialHairOptions, maleBasicOutfits, piercings, routines, salonProviders, salonServices, styleItems, styleSlots, tattoos } from '../data/personalStyle.ts';
 import { portraitAge } from '../portraits/portrait.ts';
 import type { CareHabit, FacialHair, SalonProvider, SalonService, StyleItem, StyleSlot } from '../data/personalStyle.ts';
-import { agingProfile, appearanceIssue, appearanceOptions, mergeAppearance } from './appearance.ts';
+import { agingProfile, appearanceIssue, appearanceOptions, mergeAppearance, npcHairStyles } from './appearance.ts';
 import type { Appearance } from './appearance.ts';
 import { recordNotice } from './eventNotices.ts';
 import { canStartIllness, startIllness } from './health.ts';
@@ -298,7 +298,7 @@ export function progressNpcStyle(life: Life, person: Contact, profile: NpcProfil
   }
   const random = npcRandom(life, `npc-style:${person.id}`, life.year);
   if (person.age >= 6 && random.next() < .06 + profile.traits.sociability / 950) {
-    const style = random.pick(appearanceOptions.hair.values);
+    const style = random.pick(npcHairStyles);
     appearance = { ...appearance, hair: style, outfit: random.integer(0, outfitDefaults.length - 1) };
     if (person.gender === 'man' && person.age >= 17 && npcRandom(life, `facial-hair-preference:${person.id}`).next() < .45) {
       appearance.beard = random.pick(facialHairOptions);

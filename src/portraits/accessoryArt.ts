@@ -14,6 +14,7 @@ const bucketEdge: readonly Point[] = [[18,20],[28,20],[52,20],[61,25],[62,28],[5
 const sunCrown: readonly Point[] = [[18,22],[22,14],[29,10],[41,9],[49,12],[53,17],[55,22]];
 const sunBrim: readonly Point[] = [[6,25],[16,21],[28,20],[45,20],[60,22],[66,25],[68,28],[62,31],[50,28],[28,28],[13,31],[7,29]];
 type WardrobeHat = { [K in keyof typeof styleItems]: typeof styleItems[K]['slot'] extends 'hat' ? K : never }[keyof typeof styleItems];
+type DecorativeHair = 'ribbon-headband' | 'ribbon-bow';
 const hats = {
   'Ferrari Edition Cap': { crown: capForm, brim: visor, color: [0x74313c, 0xc64543, 0xe87760] },
   'Knit Beanie': { crown: [[14,25],[15,18],[19,12],[24,8],[33,6],[42,6],[50,10],[54,14],[57,21],[58,25]],
@@ -33,10 +34,12 @@ const hats = {
   'mugiwara-straw-hat': { crown: sunCrown, brim: sunBrim, color: styleItems['mugiwara-straw-hat'].palette },
   'nba-snapback': { crown: capForm, brim: visor, color: styleItems['nba-snapback'].palette },
   'spidey-cap': { crown: capForm, brim: visor, color: styleItems['spidey-cap'].palette },
-} satisfies Record<Exclude<Accessories['hat'], 'None'> | WardrobeHat, Hat>;
+  'french-beret': { crown: sunCrown, brim: visor, color: styleItems['french-beret'].palette },
+} satisfies Record<Exclude<Accessories['hat'], 'None'> | Exclude<WardrobeHat, DecorativeHair>, Hat>;
 
 type Frame = { lens: readonly Point[]; rim: number; tint?: number; weight?: number; trim?: number };
-const frames = {
+type WardrobeGlasses = { [K in keyof typeof styleItems]: typeof styleItems[K]['slot'] extends 'glasses' ? K : never }[keyof typeof styleItems];
+const existingFrames = {
   'Tony Stark Glasses': { lens: [[20,30],[23,28.7],[33.7,28.9],[34.7,30.5],[33.8,36.8],[30.3,38.5],[24.9,38.2],[21,35.9]],
     rim: 0x54414c, tint: 0x406789, weight: .48, trim: 0xc8a477 },
   'Round Frames': { lens: [[21.3,30.4],[24,28.2],[30,28],[33.3,30],[34.5,34.4],[32.5,38],[29.5,39.5],[24.4,38.9],[21.3,36.5],[20.6,33.7]],
@@ -53,7 +56,12 @@ const frames = {
     rim: styleItems['tide-frames'].palette[0], trim: styleItems['tide-frames'].palette[1] },
   'dusk-frames': { lens: [[19.8,29.5],[23.1,28],[33.5,28],[34.8,29.8],[34.2,35.5],[31.7,37.7],[24,38],[20.9,35.7]],
     rim: styleItems['dusk-frames'].palette[0], tint: styleItems['dusk-frames'].palette[1], weight: .69, trim: styleItems['dusk-frames'].palette[2] },
-} satisfies Record<Exclude<Accessories['glasses'], 'None'> | 'tide-frames' | 'dusk-frames', Frame>;
+} as const;
+const frames = {
+  ...existingFrames,
+  'oval-gold-frames': { ...existingFrames['Round Frames'], rim: styleItems['oval-gold-frames'].palette[0], trim: styleItems['oval-gold-frames'].palette[1] },
+  'rose-clear-frames': { ...existingFrames['Cat-Eye Frames'], rim: styleItems['rose-clear-frames'].palette[0], trim: styleItems['rose-clear-frames'].palette[1] },
+} satisfies Record<Exclude<Accessories['glasses'], 'None'> | WardrobeGlasses, Frame>;
 
 export function drawHat(head: Surface, key: keyof typeof hats) {
   const { crown, brim, color: [deep, main, light] } = hats[key];

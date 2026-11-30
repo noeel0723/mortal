@@ -370,7 +370,8 @@ try {
   await page.getByLabel('Template').selectOption('adult-female');
   await page.getByLabel('Preset').selectOption('modular');
   assert.equal(await basics.locator('option[value="0"]').textContent(), 'Formal Suit');
-  assert.deepEqual(await hairstyle.locator('optgroup[label="Female adult PNG options"] option').allTextContents(), ['Bob', 'Bald']);
+  assert.deepEqual(await hairstyle.locator('optgroup[label="Female adult PNG options"] option').evaluateAll((options) => options.map((option) => option.value)),
+    ['Bob', 'Ponytail', 'Bun', 'Bald', 'Short Wolf Cut', 'Braided Shaggy Bob', 'Butterfly Bob', 'Two-Tone Long Layers']);
   for (const [label, value] of [
     ['Hairstyle', 'Bob'], ['Hair color', 'Copper'], ['Eye shape', 'Almond'], ['Eye color', 'Amber'],
     ['Eyebrows', 'Classic'], ['Nose', 'Button'], ['Mouth', 'Natural'], ['Skin tone', '0'], ['Facial hair', 'Clean Shaven'],
@@ -389,6 +390,26 @@ try {
     assert.match(await img.getAttribute('src'), pattern);
     await img.evaluate((node) => node.decode());
   }
+  for (const [field, value] of [
+    ['Hairstyle', 'Two-Tone Long Layers'], ['Eye shape', 'Sharp'], ['Eyebrows', 'Arched'], ['Nose', 'Wide'], ['Mouth', 'Full'],
+    ['Headwear', 'french-beret'], ['Eyewear', 'oval-gold-frames'], ['Neck accessory', 'heart-pendant'], ['Earrings', 'pearl-stud-earrings'],
+    ['Tattoo', 'comet'], ['Freckles', 'Freckles'], ['Makeup', 'On'],
+  ]) await page.getByLabel(field, { exact: true }).selectOption(value);
+  assert.match(await page.getByTestId('avatar-support').textContent(), /Fully supported/);
+  for (const [slot, file] of [
+    ['frontHair', 'two_tone_long_front.hair-honey'], ['eyes', 'sharp_amber.eye-violet'], ['mouth', 'full.skin-5'],
+    ['headwear', 'wardrobe_beret'], ['glasses', 'wardrobe_oval_gold'], ['neckAccessory', 'heart_pendant_tucked'], ['tattoo', 'female_tiny_comet'],
+  ]) {
+    const layer = artboard.locator(`[data-avatar-slot="${slot}"]`);
+    assert.ok((await layer.getAttribute('src')).includes(file));
+    await layer.evaluate((node) => node.decode());
+  }
+  assert.ok((await artboard.locator('[data-avatar-slot="frontHair"]').getAttribute('style')).includes('clip-path: polygon'));
+  await page.getByLabel('Headwear', { exact: true }).selectOption('ribbon-bow');
+  assert.ok(!(await artboard.locator('[data-avatar-slot="frontHair"]').getAttribute('style')).includes('clip-path'));
+  await page.getByLabel('Piercing', { exact: true }).selectOption('ring');
+  assert.equal(await artboard.locator('[data-avatar-slot="earrings"]').count(), 0);
+  assert.match(await artboard.locator('[data-avatar-slot="piercing"]').getAttribute('src'), /female_copper_ring/);
   await hairstyle.selectOption('Bald');
   assert.match(await page.getByTestId('avatar-support').textContent(), /Fully supported/);
   assert.equal(await artboard.locator('[data-avatar-slot="frontHair"],[data-avatar-slot="backHair"]').count(), 0);

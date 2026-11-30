@@ -64,10 +64,15 @@ test('new hair, facial options, tattoos, piercings and items render uniquely wit
     freckleOptions.map((freckles) => paint({ ...creationAppearance, freckles })),
     Object.keys(tattoos).map((tattoo) => paint({ ...creationAppearance, tattoo: tattoo as keyof typeof tattoos })),
     Object.keys(piercings).map((piercing) => paint({ ...creationAppearance, piercing: piercing as keyof typeof piercings })),
-    Object.entries(styleItems).map(([item, { slot }]) => paint({ ...creationAppearance, wear: { [slot]: item } })),
+    Object.entries(styleItems).filter(([item]) => item !== 'ribbon-headband' && item !== 'ribbon-bow')
+      .map(([item, { slot }]) => paint({ ...creationAppearance, wear: { [slot]: item } })),
     [paint(), paint({ ...creationAppearance, makeup: true })],
   ];
   for (const variants of sets) assert.equal(new Set(variants).size, variants.length);
+  for (const hat of ['ribbon-headband', 'ribbon-bow'] as const) {
+    const bun = { ...creationAppearance, hair: 'Bun' as const };
+    assert.equal(paint({ ...bun, wear: { hat } }), paint(bun));
+  }
   const beard = { ...creationAppearance, beard: 'Mustache' } as const;
   assert.equal(paint(beard, 15), paint(creationAppearance, 15));
   assert.notEqual(paint(beard, 16), paint(beard, 15));

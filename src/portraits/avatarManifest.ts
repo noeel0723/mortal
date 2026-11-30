@@ -8,6 +8,7 @@ import { maleWardrobeFrames } from './maleWardrobeFrames.ts';
 import { maleAccessoryFrames } from './maleAccessoryFrames.ts';
 import { maleBodyArtFrames } from './maleBodyArtFrames.ts';
 import { femaleAvatarFrames, femaleEyeCenters } from './femaleAvatarFrames.ts';
+import { femaleCatalogFrames } from './femaleCatalogFrames.ts';
 
 export type AvatarPoint = readonly [x: number, y: number];
 export type HairBand = readonly [left: number, right: number, firstVisibleRow: number];
@@ -60,6 +61,7 @@ export type AvatarLayerAsset = {
   scale?: number;
   palette?: AvatarPaletteAsset;
   hairOcclusion?: readonly HairBand[];
+  hairOffsets?: Readonly<Partial<Record<string, AvatarPoint>>>;
   necklaceOverCollar?: boolean;
   tuckedFile?: string;
 };
@@ -329,6 +331,103 @@ const femaleLayers = {
   [completeFemaleAvatar.collar]: fittedFemaleLayer(completeFemaleAvatar.collar, 'Formal Suit collar', 'collar', 'neck', femaleSuitSource),
 };
 
+type FemaleAssetId = keyof typeof femaleCatalogFrames;
+type FemaleFrame = { frame: readonly [number, number, number, number]; sourceFile: string; bands?: readonly HairBand[]; tucked?: boolean };
+
+function femaleCatalogLayer(id: string, label: string, slot: AvatarSlot, anchor: AvatarAnchor, palette?: AvatarPaletteAsset): AvatarLayerAsset {
+  if (!Object.hasOwn(femaleCatalogFrames, id)) throw Error(`No prepared female avatar layer for ${id}.`);
+  const { frame, sourceFile, bands, tucked }: FemaleFrame = femaleCatalogFrames[id as FemaleAssetId];
+  return {
+    ...fittedLayer('adult-female', [id, frame, label, slot, anchor, sourceFile, palette]),
+    ...(bands && { hairOcclusion: bands }),
+    ...(tucked && { tuckedFile: `layers/aligned/${id}_tucked.png` }),
+  };
+}
+
+const femalePackLayers: Record<string, AvatarLayerAsset> = {};
+function femaleGroup(slot: AvatarSlot, anchor: AvatarAnchor, artwork: Record<string, FemaleAssetId>, palette?: AvatarPaletteAsset) {
+  return Object.fromEntries(Object.entries(artwork).map(([choice, id]) => {
+    const item = styleItems[choice as StyleItem];
+    const label = item?.name ?? choice;
+    femalePackLayers[id] = femaleCatalogLayer(id, label, slot, anchor, palette);
+    return [choice, { [slot]: id }];
+  }));
+}
+
+function refitFemaleGroup(choices: Record<string, AvatarSelection>, layers: Record<string, AvatarLayerAsset>, slot: AvatarSlot) {
+  return Object.fromEntries(Object.entries(choices).map(([choice, selection]) => {
+    const maleId = selection[slot]!;
+    const id = maleId.replace('_male_', '_female_');
+    const { label, anchor } = layers[maleId]!;
+    femalePackLayers[id] = femaleCatalogLayer(id, label, slot, anchor);
+    return [choice, { [slot]: id }];
+  }));
+}
+
+const femaleHairstyles = Object.fromEntries(Object.entries({
+  Ponytail: 'ponytail', 'Short Wolf Cut': 'short_wolfcut', Bun: 'messy_bun', 'Braided Shaggy Bob': 'braided_bob',
+  'Butterfly Bob': 'butterfly_bob', 'Two-Tone Long Layers': 'two_tone_long',
+}).map(([choice, asset]) => [choice, Object.fromEntries((['frontHair', 'backHair'] as const).map((slot) => {
+  const pass = slot === 'frontHair' ? 'front' : 'back';
+  const id = `hair_female_${asset}_${pass}`;
+  const name = choice === 'Bun' ? 'Natural Messy Bun' : choice;
+  femalePackLayers[id] = femaleCatalogLayer(id, `${name} ${pass} hair`, slot, 'crown', hairPalette);
+  return [slot, id];
+}))]));
+
+const maleHatChoices = Object.fromEntries(Object.entries(maleHeadwear).map(([key, [headwear]]) => [key, { headwear }]));
+const maleGlassesChoices = Object.fromEntries(Object.entries(maleEyewear).map(([key, glasses]) => [key, { glasses }]));
+const femaleFaceCatalog = {
+  eyes: { Almond: { eyes: completeFemaleFace.eyes }, ...femaleGroup('eyes', 'leftEye', {
+    Sharp: 'eyes_female_sharp_amber', Round: 'eyes_female_round_amber', Soft: 'eyes_female_soft_amber',
+  }, eyePalette) },
+  eyebrows: { Classic: { eyebrows: completeFemaleFace.eyebrows }, ...femaleGroup('eyebrows', 'leftBrow', {
+    Straight: 'eyebrows_female_straight', Arched: 'eyebrows_female_arched',
+  }, hairPalette) },
+  nose: { Button: { nose: completeFemaleFace.nose }, ...femaleGroup('nose', 'nose', {
+    Straight: 'nose_female_straight', Wide: 'nose_female_wide', Upturned: 'nose_female_upturned',
+  }, skinPalette) },
+  mouth: { Natural: { mouth: completeFemaleFace.mouth }, ...femaleGroup('mouth', 'mouth', {
+    Small: 'mouth_female_small', Smile: 'mouth_female_smile', Full: 'mouth_female_full',
+  }, skinPalette) },
+  freckles: femaleGroup('freckles', 'bridge', { Freckles: 'freckles_female_natural' }, skinPalette),
+  makeup: femaleGroup('makeup', 'nose', { On: 'makeup_female_natural' }),
+} satisfies AvatarCatalog;
+const femaleAccessoryCatalog = {
+  hat: {
+    ...refitFemaleGroup(maleHatChoices, hatLayers, 'headwear'),
+    ...femaleGroup('headwear', 'crown', {
+      'french-beret': 'headwear_female_wardrobe_beret', 'ribbon-headband': 'headwear_female_wardrobe_headband',
+      'ribbon-bow': 'headwear_female_wardrobe_ribbon_bow',
+    }),
+  },
+  glasses: {
+    ...refitFemaleGroup(maleGlassesChoices, glassesLayers, 'glasses'),
+    ...femaleGroup('glasses', 'bridge', {
+      'oval-gold-frames': 'eyewear_female_wardrobe_oval_gold', 'rose-clear-frames': 'eyewear_female_wardrobe_rose_clear',
+    }),
+  },
+  ear: {
+    ...refitFemaleGroup(earrings.choices, earrings.layers, 'earrings'),
+    ...femaleGroup('earrings', 'leftLobe', {
+      'pearl-stud-earrings': 'jewelry_female_pearl_stud', 'silver-star-earrings': 'jewelry_female_silver_star',
+    }),
+  },
+  neck: {
+    ...refitFemaleGroup(necklaces.choices, necklaces.layers, 'neckAccessory'),
+    ...femaleGroup('neckAccessory', 'neck', {
+      'heart-pendant': 'jewelry_female_heart_pendant', 'velvet-choker': 'jewelry_female_velvet_choker',
+    }),
+  },
+  tattoo: refitFemaleGroup(ink.choices, ink.layers, 'tattoo'),
+  piercing: refitFemaleGroup(earPiercings.choices, earPiercings.layers, 'piercing'),
+} satisfies AvatarCatalog;
+femalePackLayers.headwear_female_wardrobe_ribbon_bow!.hairOffsets = {
+  hair_female_bob_front: [25, 31], hair_female_ponytail_front: [-25, 6], hair_female_messy_bun_front: [-28, -12],
+  hair_female_short_wolfcut_front: [23, 26], hair_female_braided_bob_front: [24, 32],
+  hair_female_butterfly_bob_front: [20, 25], hair_female_two_tone_long_front: [26, 26],
+};
+
 export const avatarManifest: AvatarManifest = {
   templates: {
     'adult-male': {
@@ -348,6 +447,7 @@ export const avatarManifest: AvatarManifest = {
   },
   layers: {
     ...femaleLayers,
+    ...femalePackLayers,
     ...maleHairPack,
     ...outfitLayers,
     ...hatLayers,
@@ -410,11 +510,9 @@ export const avatarManifest: AvatarManifest = {
   catalog: {
     'adult-female': {
       head: { base: { head: 'female-adult-head' } },
-      hair: { Bob: { frontHair: completeFemaleAvatar.frontHair, backHair: completeFemaleAvatar.backHair }, Bald: {} },
-      eyes: { Almond: { eyes: completeFemaleFace.eyes } },
-      eyebrows: { Classic: { eyebrows: completeFemaleFace.eyebrows } },
-      nose: { Button: { nose: completeFemaleFace.nose } },
-      mouth: { Natural: { mouth: completeFemaleFace.mouth } },
+      hair: { Bob: { frontHair: completeFemaleAvatar.frontHair, backHair: completeFemaleAvatar.backHair }, Bald: {}, ...femaleHairstyles },
+      ...femaleFaceCatalog,
+      ...femaleAccessoryCatalog,
       outfit: { 0: { outfit: completeFemaleAvatar.outfit, collar: completeFemaleAvatar.collar } },
     },
     'adult-male': {
@@ -430,8 +528,8 @@ export const avatarManifest: AvatarManifest = {
       mouth: { Natural: { mouth: completeMaleFace.mouth }, ...mouths.choices },
       beard: beard.choices,
       freckles: freckles.choices,
-      hat: Object.fromEntries(Object.entries(maleHeadwear).map(([key, [headwear]]) => [key, { headwear }])),
-      glasses: Object.fromEntries(Object.entries(maleEyewear).map(([key, glasses]) => [key, { glasses }])),
+      hat: maleHatChoices,
+      glasses: maleGlassesChoices,
       ear: earrings.choices, neck: necklaces.choices, tattoo: ink.choices, piercing: earPiercings.choices, makeup: makeup.choices,
       outfit: {
         0: { outfit: completeMaleAvatar.outfit, collar: completeMaleAvatar.collar },

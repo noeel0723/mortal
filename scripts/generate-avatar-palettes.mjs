@@ -5,6 +5,7 @@ import { avatarHairRamps, avatarIrisRamps, avatarSkinMidtones, avatarVariantFile
 import { malePackFrames } from '../src/portraits/malePackFrames.ts';
 import { maleFacialFrames } from '../src/portraits/maleFacialFrames.ts';
 import { femaleAvatarFrames, femaleEyeCenters } from '../src/portraits/femaleAvatarFrames.ts';
+import { femaleCatalogFrames } from '../src/portraits/femaleCatalogFrames.ts';
 import { encodeRgba, readRgba } from './lib/avatar-png.mjs';
 import { maleSourceIris } from './lib/male-eye-layout.mjs';
 
@@ -63,13 +64,25 @@ function femaleAlmondIris(x, y, r, g, b) {
     femaleIrisPigments.has(r << 16 | g << 8 | b);
 }
 
+function femalePackIris(shape, regions) {
+  const [left, top] = femaleCatalogFrames[`eyes_female_${shape}_amber`].frame;
+  return (x, y, r, g, b) => femaleIrisPigments.has(r << 16 | g << 8 | b) &&
+    regions.some(([x1, y1, x2, y2]) => left + x >= x1 && left + x <= x2 && top + y >= y1 && top + y <= y2);
+}
+
 const irisMasks = {
   'male-almond-amber-eyes': almondIris,
   'male-sharp-amber-eyes': sharpIris,
   eyes_male_round_amber: preparedEyeMask('round'),
   eyes_male_soft_amber: preparedEyeMask('soft'),
   eyes_female_almond_amber: femaleAlmondIris,
+  eyes_female_sharp_amber: femalePackIris('sharp', [[468, 596, 532, 647], [722, 596, 786, 647]]),
+  eyes_female_round_amber: femalePackIris('round', [[461, 576, 538, 660], [715, 576, 792, 660]]),
+  eyes_female_soft_amber: femalePackIris('soft', [[468, 583, 532, 653], [722, 583, 786, 653]]),
 };
+
+const longHairAccents = new Set([0x925659, 0xb97769, 0xd4937c, 0xe8ae92, 0xf5c5a7, 0xfbd9bc]);
+const secondaryHair = { Ink: 'Ash', Chestnut: 'Honey', Honey: 'Chestnut', Ash: 'Ink', Plum: 'Ash' };
 
 function recolor(id, width, source, palette, variant) {
   const pixels = new Uint8Array(source);
@@ -78,6 +91,8 @@ function recolor(id, width, source, palette, variant) {
   if (family === 'eye' && !iris) throw Error(`Add an iris mask for ${id} before generating variants.`);
   const ramp = family === 'hair' ? rampTable(avatarHairRamps[variant], [0, 28, 85, 145, 225]) :
     family === 'eye' ? rampTable(avatarIrisRamps[variant], [34, 73, 119, 178, 236]) : undefined;
+  const accent = id.startsWith('hair_female_two_tone_long_') ?
+    rampTable(avatarHairRamps[secondaryHair[variant]], [72, 113, 155, 195, 231]) : undefined;
   const ratios = family === 'skin' ? rgb(avatarSkinMidtones[variant]).map((value, index) =>
     value / rgb(avatarSkinMidtones[original])[index]) : undefined;
   for (let index = 0; index < pixels.length; index += 4) {
@@ -85,14 +100,18 @@ function recolor(id, width, source, palette, variant) {
     const r = source[index];
     const g = source[index + 1];
     const b = source[index + 2];
+    const pigment = r << 16 | g << 8 | b;
+    if (id === 'hair_female_ponytail_back' && pigment === 0x29242e) continue;
     const point = index / 4;
     if (family === 'eye' && !iris(point % width, Math.floor(point / width), r, g, b)) continue;
     const brightness = luma(r, g, b);
     if (ramp) {
-      pixels.set(ramp[Math.round(brightness)], index);
+      const colors = accent && longHairAccents.has(pigment) ? accent : ramp;
+      pixels.set(colors[Math.round(brightness)], index);
     } else {
       // Scale the freckle pigment with the underlying skin even for dark dots.
-      const weight = id === 'freckles_male_natural' ? .88 : .24 + .76 * clamp((brightness - 17) / 155, 1);
+      const weight = id === 'freckles_male_natural' || id === 'freckles_female_natural' ? .88 :
+        .24 + .76 * clamp((brightness - 17) / 155, 1);
       for (let channel = 0; channel < 3; channel++) {
         pixels[index + channel] = Math.round(clamp(source[index + channel] * (1 + (ratios[channel] - 1) * weight)));
       }

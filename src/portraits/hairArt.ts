@@ -1,5 +1,5 @@
 import type { Appearance } from '../engine/appearance.ts';
-import type { adultMalePackStyles } from '../data/personalStyle.ts';
+import type { adultFemalePackStyles, adultMalePackStyles } from '../data/personalStyle.ts';
 import type { Point } from './pixels.ts';
 import { mixColor } from './pixels.ts';
 import { inset, mirror } from './portraitSurface.ts';
@@ -7,11 +7,12 @@ import type { Shades, Surface } from './portraitSurface.ts';
 
 type Style = { cap: readonly Point[]; part: Point; texture?: 'short' | 'straight' | 'waves' | 'braids'; back?: readonly Point[] };
 
-type PackStyle = typeof adultMalePackStyles[number];
+type PackStyle = typeof adultMalePackStyles[number] | typeof adultFemalePackStyles[number];
 type ProceduralStyle = Exclude<Appearance['hair'], PackStyle>;
 const fallbackStyles: Record<PackStyle, ProceduralStyle> = {
   'French Crop': 'Crop', 'Two Block': 'Tousled', 'Taper Fade': 'Side Part',
   Curtains: 'Middle Part', 'Low Fade': 'Sweep', Mullet: 'Wavy Hair',
+  'Short Wolf Cut': 'Wavy Hair', 'Braided Shaggy Bob': 'Braided Hair', 'Butterfly Bob': 'Bob', 'Two-Tone Long Layers': 'Long Layers',
 };
 const proceduralStyle = (hair: Appearance['hair']): ProceduralStyle =>
   Object.hasOwn(fallbackStyles, hair) ? fallbackStyles[hair as PackStyle] : hair as ProceduralStyle;

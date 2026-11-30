@@ -48,7 +48,8 @@ export function portraitSrc(app: Appearance, age: number, gender: Gender = 'nonb
   const { width, height, offset, jaw, shoulders, collar } = silhouette;
   const { aging, wear } = app;
   const options = app.accessories ?? noAccessories;
-  const hat = (wear?.hat ?? options.hat) as Parameters<typeof drawHat>[1] | 'None';
+  const headwear = wear?.hat ?? options.hat;
+  const hat = headwear === 'ribbon-headband' || headwear === 'ribbon-bow' ? 'None' : headwear as Parameters<typeof drawHat>[1] | 'None';
   const glasses = (wear?.glasses ?? options.glasses) as Parameters<typeof drawGlasses>[1] | 'None';
   const steps = aging === undefined ? 0 : Math.max(0, Math.min(4, Math.floor((age - 39 - aging) / 8)));
   const gray = app.dyed ? 0 : aging === undefined ? (stage === 'elder' ? 3 : 0) : steps;

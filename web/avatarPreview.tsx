@@ -72,11 +72,17 @@ function AppearanceControls({ appearance, templateId, onChange }: {
       {avatarAppearanceFields.map(({ label, current, component, options }) => {
         const mapping = component ? catalog?.[component] ?? {} : {};
         const available = (key?: string) => !component || !key || Object.hasOwn(mapping, key);
-        const createOption = ({ id, label: title, key, basicOutfit }: typeof options[number]) =>
-          <option key={id} value={id}>
-            {templateId === 'adult-female' && basicOutfit !== undefined && !available(key) ? outfitDefaults[basicOutfit] : title}
+        const createOption = ({ id, label: title, key, basicOutfit }: typeof options[number]) => {
+          let name = title;
+          if (templateId === 'adult-female') {
+            if (component === 'hair' && id === 'Bun') name = 'Natural Messy Bun';
+            if (basicOutfit !== undefined && !available(key)) name = outfitDefaults[basicOutfit]!;
+          }
+          return <option key={id} value={id}>
+            {name}
             {available(key) ? '' : ' · Missing PNG'}
           </option>;
+        };
         const pngHair = component === 'hair' ? options.filter(({ key }) => available(key)) : [];
         return <label key={label}>{label}
           <select aria-label={label} value={current(appearance)} onChange={(event) => {

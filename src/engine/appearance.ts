@@ -1,13 +1,14 @@
 import { npcGivenNames } from '../data/npcNames.ts';
 import { genders } from '../data/veyra.ts';
-import { eyebrowOptions, facialHairOptions, freckleOptions, newHairstyles, piercings, styleItems, tattoos } from '../data/personalStyle.ts';
+import { adultFemalePackStyles, eyebrowOptions, facialHairOptions, freckleOptions, newHairstyles, piercings, styleItems, tattoos } from '../data/personalStyle.ts';
 import type { FacialHair, StyleItem, StyleSlot } from '../data/personalStyle.ts';
 import { seededRandom } from './random.ts';
 import type { Gender, Life } from './types.ts';
 
 const originalHair = ['Crop', 'Sweep', 'Tousled', 'Bob', 'Long', 'Tied'] as const;
+export const npcHairStyles = [...originalHair, ...newHairstyles] as const;
 export const appearanceOptions = {
-  hair: { label: 'Hairstyle', values: [...originalHair, ...newHairstyles] },
+  hair: { label: 'Hairstyle', values: [...npcHairStyles, ...adultFemalePackStyles] },
   hairColor: { label: 'Hair color', values: ['Ink', 'Chestnut', 'Copper', 'Honey', 'Ash', 'Plum'] },
   eyes: { label: 'Eye shape', values: ['Almond', 'Round', 'Sharp', 'Soft'] },
   eyeColor: { label: 'Eye color', values: ['Brown', 'Blue', 'Green', 'Gray', 'Amber', 'Violet'] },

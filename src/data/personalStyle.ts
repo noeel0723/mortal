@@ -1,6 +1,7 @@
 import type { City } from '../engine/types.ts';
 
 export const adultMalePackStyles = ['French Crop', 'Two Block', 'Taper Fade', 'Curtains', 'Low Fade', 'Mullet'] as const;
+export const adultFemalePackStyles = ['Short Wolf Cut', 'Braided Shaggy Bob', 'Butterfly Bob', 'Two-Tone Long Layers'] as const;
 export const newHairstyles = ['Buzz Cut', 'Side Part', 'Middle Part', 'Curly Hair', 'Wavy Hair', 'Pompadour',
   'Long Layers', 'Braided Hair', 'Ponytail', 'Bun', 'Bald', 'Shaved', ...adultMalePackStyles] as const;
 export const facialHairOptions = ['Clean Shaven', 'Light Stubble', 'Heavy Stubble', 'Mustache', 'Goatee', 'Short Beard', 'Full Beard'] as const;
@@ -51,6 +52,15 @@ export const styleItems = {
   'kite-earclips': { name: 'Kite Ear Clips', slot: 'ear', group: 'Streetwear', price: 820, palette: [0x366154, 0x59b891, 0xd8f5bb] },
   'moon-chain': { name: 'Moon Pendant', slot: 'neck', group: 'Premium', price: 2050, palette: [0x68628c, 0xb5bfdb, 0xf4edcd] },
   'woven-chain': { name: 'Woven Cord', slot: 'neck', group: 'Casual', price: 620, palette: [0x784925, 0xc38258, 0xffd194] },
+  'french-beret': { name: 'French Beret', slot: 'hat', group: 'Casual', price: 1250, palette: [0x22212f, 0x383849, 0x5b5c72] },
+  'ribbon-headband': { name: 'Ribbon Headband', slot: 'hat', group: 'Casual', price: 750, palette: [0x602234, 0xa43b50, 0xdf7785] },
+  'ribbon-bow': { name: 'Ribbon Bow', slot: 'hat', group: 'Occasion', price: 850, palette: [0x52172a, 0xa13750, 0xde7889] },
+  'oval-gold-frames': { name: 'Oval Gold Frames', slot: 'glasses', group: 'Formal', price: 1650, palette: [0x765035, 0xbc9259, 0xf3d8a4] },
+  'rose-clear-frames': { name: 'Rose Clear Frames', slot: 'glasses', group: 'Casual', price: 1420, palette: [0x875662, 0xc68c99, 0xf4c4c9] },
+  'pearl-stud-earrings': { name: 'Pearl Stud Earrings', slot: 'ear', group: 'Formal', price: 1350, palette: [0x85858f, 0xd7d4cc, 0xfff2da] },
+  'silver-star-earrings': { name: 'Silver Star Earrings', slot: 'ear', group: 'Occasion', price: 1080, palette: [0x676c81, 0xa5b4cb, 0xecf5ff] },
+  'heart-pendant': { name: 'Heart Pendant', slot: 'neck', group: 'Occasion', price: 1550, palette: [0x74798a, 0xb6b9cd, 0xf1ebef] },
+  'velvet-choker': { name: 'Velvet Choker', slot: 'neck', group: 'Casual', price: 780, palette: [0x24212e, 0x403e50, 0x635f75] },
 } as const;
 export type StyleItem = keyof typeof styleItems;
 export type StyleSlot = typeof styleItems[StyleItem]['slot'];

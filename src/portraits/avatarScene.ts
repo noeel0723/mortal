@@ -73,7 +73,10 @@ export function composeAvatar<T>(
     const [targetX, targetY] = template.anchors[asset.anchor];
     const [pivotX, pivotY] = asset.pivot;
     const [width, height] = asset.size;
-    layers.push({ id, slot, source, frame: { x: targetX - pivotX * scale, y: targetY - pivotY * scale, width: width * scale, height: height * scale } });
+    const [dx, dy] = (selection.frontHair && asset.hairOffsets?.[selection.frontHair]) || [0, 0];
+    layers.push({ id, slot, source, frame: {
+      x: targetX - pivotX * scale + dx, y: targetY - pivotY * scale + dy, width: width * scale, height: height * scale,
+    } });
   }
   const hat = layers.find(({ slot }) => slot === 'headwear');
   const bands = hat && manifest.layers[hat.id]?.hairOcclusion;
