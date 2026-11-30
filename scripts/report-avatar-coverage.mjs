@@ -1,7 +1,9 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { avatarManifest } from '../src/portraits/avatarManifest.ts';
+import { avatarManifest, avatarTemplateFor } from '../src/portraits/avatarManifest.ts';
 import { avatarAppearanceFields } from '../src/portraits/avatarOptions.ts';
 import { avatarVariantFile } from '../src/portraits/avatarPalettes.ts';
+import { webAvatarTemplateSupport } from '../src/portraits/avatarScene.ts';
+import { portraitAgeStages } from '../src/portraits/portraitAge.ts';
 
 const root = new URL('../assets/avatars/', import.meta.url);
 const destination = new URL('COVERAGE.md', root);
@@ -15,12 +17,30 @@ const lines = [
   'Regenerate with `npm run avatars:coverage`. The values in the tables are existing Appearance IDs.', '',
   `${present.length} of ${paths.size} palette derivatives present (${(bytes / 1024 / 1024).toFixed(2)} MiB).`,
   'The six backgrounds are applied behind the layers as solid colors.', '',
-  'Adult male gameplay uses the modular renderer from age 18 through 44 when every selected part is available.',
-  'Adult female web gameplay uses the modular renderer from age 18 through 44 for supported combinations. Fourteen outfits are available. Five fitted garments load the upper body and its selected skin tone.',
-  'Nonbinary, other age-stage and unsupported appearances use the complete procedural portrait.', '',
+  'Each PNG portrait requires compatible assets for its exact age and gender template. Unavailable stages, nonbinary characters, and unsupported combinations use the complete procedural portrait for their age.', '',
+  '## Web template availability', '',
+  '| Stage | Ages | Male | Female |',
+  '| --- | --- | --- | --- |',
 ];
-for (const [templateId, catalog] of Object.entries(avatarManifest.catalog)) {
-  lines.push(`## ${avatarManifest.templates[templateId].label}`, '',
+function cell(stage, gender) {
+  const id = avatarTemplateFor(stage, gender);
+  const template = avatarManifest.templates[id];
+  if (!template) return `\`${id}\` · planned, no PNG artwork`;
+  const base = avatarManifest.layers[template.base];
+  const hasBase = base?.slot === 'head' && base.templates.includes(id) && existsSync(new URL(base.file, root));
+  if (!avatarManifest.catalog[id] || !hasBase) return `\`${id}\` · registered, catalog or base incomplete`;
+  return `\`${id}\` · registered, ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'web opt-in pending'}`;
+}
+for (const [i, { id, label, from }] of portraitAgeStages.entries()) {
+  const next = portraitAgeStages[i + 1];
+  const ages = next ? `${from}–${next.from - 1}` : `${from}+`;
+  lines.push(`| ${label} | ${ages} | ${cell(id, 'man')} | ${cell(id, 'woman')} |`);
+}
+lines.push('');
+for (const [templateId, template] of Object.entries(avatarManifest.templates)) {
+  const catalog = avatarManifest.catalog[templateId];
+  if (!catalog) continue;
+  lines.push(`## ${template.label}`, '',
     '| Component | PNG-ready or intentionally bare | Missing artwork |',
     '| --- | --- | --- |');
   for (const { label, component, options } of avatarAppearanceFields) {

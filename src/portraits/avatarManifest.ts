@@ -1,4 +1,5 @@
 import type { Appearance } from '../engine/appearance.ts';
+import type { Gender } from '../engine/types.ts';
 import { femaleBasicOutfits, femaleWardrobeArtwork, maleBasicOutfits, piercings, styleItems, tattoos } from '../data/personalStyle.ts';
 import type { StyleItem } from '../data/personalStyle.ts';
 import type { AvatarPaletteAsset, AvatarPaletteFamily } from './avatarPalettes.ts';
@@ -11,11 +12,20 @@ import { femaleAvatarFrames, femaleEyeCenters } from './femaleAvatarFrames.ts';
 import { femaleCatalogFrames } from './femaleCatalogFrames.ts';
 import { femaleNeckJoin, femaleUpperBodyFrame } from './femaleUpperBodyFrame.ts';
 import { femaleWardrobeFrames } from './femaleWardrobeFrames.ts';
+import type { PortraitStage } from './portraitAge.ts';
 
 export type AvatarPoint = readonly [x: number, y: number];
 export type HairBand = readonly [left: number, right: number, firstVisibleRow: number];
 export type AvatarSize = readonly [width: number, height: number];
-export type AvatarTemplateId = 'adult-male' | 'adult-female';
+export type AvatarTemplateId = `${PortraitStage}-${'male' | 'female'}`;
+export const adultAvatarTemplates = ['adult-male', 'adult-female'] as const satisfies readonly AvatarTemplateId[];
+type AdultAvatarTemplateId = typeof adultAvatarTemplates[number];
+
+export function avatarTemplateFor(stage: PortraitStage, gender: Gender): AvatarTemplateId | undefined {
+  if (gender === 'man') return `${stage}-male`;
+  if (gender === 'woman') return `${stage}-female`;
+  return undefined;
+}
 
 export const anchorLabels = {
   origin: 'Canvas origin',
@@ -97,7 +107,7 @@ export const avatarLayerPaletteFamilies: Partial<Record<AvatarSlot, AvatarPalett
 };
 
 export type AvatarManifest = {
-  templates: Readonly<Record<AvatarTemplateId, AvatarTemplate>>;
+  templates: Readonly<Partial<Record<AvatarTemplateId, AvatarTemplate>>>;
   layers: Readonly<Record<string, AvatarLayerAsset>>;
   catalog: Readonly<Partial<Record<AvatarTemplateId, AvatarCatalog>>>;
 };
@@ -135,7 +145,7 @@ const preparedMaleFrames = { ...malePackFrames, ...maleFacialFrames };
 type LayerFit = [id: string, frame: readonly [number, number, number, number], label: string, slot: AvatarSlot,
   anchor: AvatarAnchor, sourceFile: string, palette?: AvatarPaletteAsset];
 
-function fittedLayer(template: AvatarTemplateId, [id, [x, y, width, height], label, slot, anchor, sourceFile, palette]: LayerFit): AvatarLayerAsset {
+function fittedLayer(template: AdultAvatarTemplateId, [id, [x, y, width, height], label, slot, anchor, sourceFile, palette]: LayerFit): AvatarLayerAsset {
   const [anchorX, anchorY] = (template === 'adult-male' ? maleAnchors : femaleAnchors)[anchor];
   return {
     label, file: `layers/aligned/${id}.png`, sourceFile, size: [width, height],

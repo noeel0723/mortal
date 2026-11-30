@@ -5,29 +5,18 @@ Regenerate with `npm run avatars:coverage`. The values in the tables are existin
 330 of 330 palette derivatives present (13.89 MiB).
 The six backgrounds are applied behind the layers as solid colors.
 
-Adult male gameplay uses the modular renderer from age 18 through 44 when every selected part is available.
-Adult female web gameplay uses the modular renderer from age 18 through 44 for supported combinations. Fourteen outfits are available. Five fitted garments load the upper body and its selected skin tone.
-Nonbinary, other age-stage and unsupported appearances use the complete procedural portrait.
+Each PNG portrait requires compatible assets for its exact age and gender template. Unavailable stages, nonbinary characters, and unsupported combinations use the complete procedural portrait for their age.
 
-## Female adult
+## Web template availability
 
-| Component | PNG-ready or intentionally bare | Missing artwork |
-| --- | --- | --- |
-| Hairstyle | `Bob`, `Ponytail`, `Bun`, `Bald`, `Short Wolf Cut`, `Braided Shaggy Bob`, `Butterfly Bob`, `Two-Tone Long Layers` | `Crop`, `Sweep`, `Tousled`, `Long`, `Tied`, `Buzz Cut`, `Side Part`, `Middle Part`, `Curly Hair`, `Wavy Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Shaved`, `French Crop`, `Two Block`, `Taper Fade`, `Curtains`, `Low Fade`, `Mullet` |
-| Eye shape | `Almond`, `Round`, `Sharp`, `Soft` | — |
-| Eyebrows | `Classic`, `Straight`, `Arched` | — |
-| Nose | `Button`, `Straight`, `Wide`, `Upturned` | — |
-| Mouth | `Natural`, `Smile`, `Full`, `Small` | — |
-| Facial hair | `Clean Shaven` | `Light Stubble`, `Heavy Stubble`, `Mustache`, `Goatee`, `Short Beard`, `Full Beard` |
-| Outfit | `0`, `1`, `2`, `3`, `4`, `female-bape-hoodie`, `female-blue-dress`, `female-formal-shirt`, `female-black-halter`, `female-fur-hoodie`, `female-newjeans-jersey`, `female-off-shoulder`, `female-sailor-tee`, `female-sports-bra` | `canvas-crew`, `harbor-suit`, `track-zip`, `night-pass`, `shop-coat`, `festival-wrap`, `velvet-collar`, `casual-tee`, `ferrari-jacket`, `itadori-hoodie`, `jester-hoodie`, `korean-tshirt`, `leather-jacket`, `manchester-united`, `spidey-hoodie`, `spidey-shirt`, `white-hoodie`, `white-sweatshirt` |
-| Headwear | `None`, `Fedora`, `Black Cap`, `White Cap`, `New Era Cap`, `ducati-cap`, `ferrari-racing-cap`, `monsters-university-cap`, `mugiwara-straw-hat`, `nba-snapback`, `spidey-cap`, `french-beret`, `ribbon-headband`, `ribbon-bow` | `Ferrari Edition Cap`, `Knit Beanie`, `Bucket Hat`, `Sun Hat`, `rain-crown`, `lookout-hat` |
-| Eyewear | `None`, `Tony Stark Glasses`, `Round Frames`, `Aviators`, `Square Frames`, `Cat-Eye Frames`, `Prescription Frames`, `tide-frames`, `dusk-frames`, `oval-gold-frames`, `rose-clear-frames` | — |
-| Earrings | `None`, `seed-earclips`, `kite-earclips`, `pearl-stud-earrings`, `silver-star-earrings` | — |
-| Neck accessory | `None`, `moon-chain`, `woven-chain`, `heart-pendant`, `velvet-choker` | — |
-| Makeup | `Off`, `On` | — |
-| Freckles | `None`, `Freckles` | — |
-| Tattoo | `(none)`, `sprig`, `comet`, `waves` | — |
-| Piercing | `(none)`, `stud`, `ring`, `gem` | — |
+| Stage | Ages | Male | Female |
+| --- | --- | --- | --- |
+| Infant | 0–2 | `infant-male` · planned, no PNG artwork | `infant-female` · planned, no PNG artwork |
+| Child | 3–11 | `child-male` · planned, no PNG artwork | `child-female` · planned, no PNG artwork |
+| Teen | 12–17 | `teen-male` · planned, no PNG artwork | `teen-female` · planned, no PNG artwork |
+| Adult | 18–44 | `adult-male` · registered, PNG for supported combinations | `adult-female` · registered, PNG for supported combinations |
+| Mature | 45–64 | `mature-male` · planned, no PNG artwork | `mature-female` · planned, no PNG artwork |
+| Elder | 65+ | `elder-male` · planned, no PNG artwork | `elder-female` · planned, no PNG artwork |
 
 ## Male adult
 
@@ -44,6 +33,26 @@ Nonbinary, other age-stage and unsupported appearances use the complete procedur
 | Eyewear | `None`, `Tony Stark Glasses`, `Round Frames`, `Aviators`, `Square Frames`, `Cat-Eye Frames`, `Prescription Frames`, `tide-frames`, `dusk-frames` | `oval-gold-frames`, `rose-clear-frames` |
 | Earrings | `None`, `seed-earclips`, `kite-earclips` | `pearl-stud-earrings`, `silver-star-earrings` |
 | Neck accessory | `None`, `moon-chain`, `woven-chain` | `heart-pendant`, `velvet-choker` |
+| Makeup | `Off`, `On` | — |
+| Freckles | `None`, `Freckles` | — |
+| Tattoo | `(none)`, `sprig`, `comet`, `waves` | — |
+| Piercing | `(none)`, `stud`, `ring`, `gem` | — |
+
+## Female adult
+
+| Component | PNG-ready or intentionally bare | Missing artwork |
+| --- | --- | --- |
+| Hairstyle | `Bob`, `Ponytail`, `Bun`, `Bald`, `Short Wolf Cut`, `Braided Shaggy Bob`, `Butterfly Bob`, `Two-Tone Long Layers` | `Crop`, `Sweep`, `Tousled`, `Long`, `Tied`, `Buzz Cut`, `Side Part`, `Middle Part`, `Curly Hair`, `Wavy Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Shaved`, `French Crop`, `Two Block`, `Taper Fade`, `Curtains`, `Low Fade`, `Mullet` |
+| Eye shape | `Almond`, `Round`, `Sharp`, `Soft` | — |
+| Eyebrows | `Classic`, `Straight`, `Arched` | — |
+| Nose | `Button`, `Straight`, `Wide`, `Upturned` | — |
+| Mouth | `Natural`, `Smile`, `Full`, `Small` | — |
+| Facial hair | `Clean Shaven` | `Light Stubble`, `Heavy Stubble`, `Mustache`, `Goatee`, `Short Beard`, `Full Beard` |
+| Outfit | `0`, `1`, `2`, `3`, `4`, `female-bape-hoodie`, `female-blue-dress`, `female-formal-shirt`, `female-black-halter`, `female-fur-hoodie`, `female-newjeans-jersey`, `female-off-shoulder`, `female-sailor-tee`, `female-sports-bra` | `canvas-crew`, `harbor-suit`, `track-zip`, `night-pass`, `shop-coat`, `festival-wrap`, `velvet-collar`, `casual-tee`, `ferrari-jacket`, `itadori-hoodie`, `jester-hoodie`, `korean-tshirt`, `leather-jacket`, `manchester-united`, `spidey-hoodie`, `spidey-shirt`, `white-hoodie`, `white-sweatshirt` |
+| Headwear | `None`, `Fedora`, `Black Cap`, `White Cap`, `New Era Cap`, `ducati-cap`, `ferrari-racing-cap`, `monsters-university-cap`, `mugiwara-straw-hat`, `nba-snapback`, `spidey-cap`, `french-beret`, `ribbon-headband`, `ribbon-bow` | `Ferrari Edition Cap`, `Knit Beanie`, `Bucket Hat`, `Sun Hat`, `rain-crown`, `lookout-hat` |
+| Eyewear | `None`, `Tony Stark Glasses`, `Round Frames`, `Aviators`, `Square Frames`, `Cat-Eye Frames`, `Prescription Frames`, `tide-frames`, `dusk-frames`, `oval-gold-frames`, `rose-clear-frames` | — |
+| Earrings | `None`, `seed-earclips`, `kite-earclips`, `pearl-stud-earrings`, `silver-star-earrings` | — |
+| Neck accessory | `None`, `moon-chain`, `woven-chain`, `heart-pendant`, `velvet-choker` | — |
 | Makeup | `Off`, `On` | — |
 | Freckles | `None`, `Freckles` | — |
 | Tattoo | `(none)`, `sprig`, `comet`, `waves` | — |

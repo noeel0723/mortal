@@ -3,7 +3,8 @@ import type { Appearance } from '../engine/appearance.ts';
 import type { Gender } from '../engine/types.ts';
 import { drawEarrings, drawGlasses, drawHat, drawNeckDetails } from './accessoryArt.ts';
 import { drawFace, skinPalette } from './faceArt.ts';
-import type { PortraitStage } from './faceArt.ts';
+import { portraitAge } from './portraitAge.ts';
+import type { PortraitStage } from './portraitAge.ts';
 import { avatarBackgrounds } from './avatarPalettes.ts';
 import { drawFringe, drawHairBehind } from './hairArt.ts';
 import { mixColor, pixelCanvas } from './pixels.ts';
@@ -11,6 +12,8 @@ import type { Point } from './pixels.ts';
 import { portraitSurface } from './portraitSurface.ts';
 import type { Shades } from './portraitSurface.ts';
 import { drawCollar, drawNeck, drawTorso } from './styleArt.ts';
+
+export { portraitAge } from './portraitAge.ts';
 
 export const portraitSize = 96;
 
@@ -30,15 +33,6 @@ const stages: Record<PortraitStage, { width: number; height: number; offset: num
   mature: { width: 1, height: 1, offset: 0, jaw: -.035, shoulders: 1, collar: 60 },
   elder: { width: .97, height: .98, offset: 1.4, jaw: -.08, shoulders: .92, collar: 60 },
 };
-
-export function portraitAge(age: number): PortraitStage {
-  if (age < 3) return 'infant';
-  if (age < 12) return 'child';
-  if (age < 18) return 'teen';
-  if (age < 45) return 'adult';
-  if (age < 65) return 'mature';
-  return 'elder';
-}
 
 const cache = new Map<string, string>();
 

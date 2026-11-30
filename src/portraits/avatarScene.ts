@@ -1,10 +1,11 @@
 import type { Appearance } from '../engine/appearance.ts';
 import type { Gender } from '../engine/types.ts';
-import { avatarComponentSlots, avatarLayerPaletteFamilies, avatarManifest, avatarSlots } from './avatarManifest.ts';
+import { adultAvatarTemplates, avatarComponentSlots, avatarLayerPaletteFamilies, avatarManifest, avatarSlots, avatarTemplateFor } from './avatarManifest.ts';
 import type { AvatarComponent, AvatarManifest, AvatarPoint, AvatarSelection, AvatarSlot, AvatarTemplate, AvatarTemplateId, HairBand } from './avatarManifest.ts';
 import { avatarBackgrounds, avatarVariantFile } from './avatarPalettes.ts';
 import type { AvatarPalettes } from './avatarPalettes.ts';
-import { portraitAge } from './portrait.ts';
+import { portraitAge } from './portraitAge.ts';
+import type { PortraitStage } from './portraitAge.ts';
 
 export type AvatarSource<T> = (file: string) => T | undefined;
 export type AvatarFrame = { x: number; y: number; width: number; height: number };
@@ -40,6 +41,7 @@ export function composeAvatar<T>(
   templateId: AvatarTemplateId, selection: AvatarSelection, sourceFor: AvatarSource<T>, manifest = avatarManifest, palettes?: AvatarPalettes,
 ): AvatarScene<T> {
   const template = manifest.templates[templateId];
+  if (!template) throw new Error(`Cannot compose unregistered avatar template ${templateId}.`);
   const layers: AvatarLayer<T>[] = [];
   const issues: string[] = [];
   const necklace = selection.neckAccessory && manifest.layers[selection.neckAccessory];
@@ -187,14 +189,38 @@ export function avatarShapeClipPath(frame: AvatarFrame, points: readonly AvatarP
   return `polygon(${points.map(([x, y]) => `${(x - frame.x) / frame.width * 100}% ${(y - frame.y) / frame.height * 100}%`).join(', ')})`;
 }
 
+const defaultAvatarTemplates = ['adult-male'] as const satisfies readonly AvatarTemplateId[];
+export type AvatarTemplateSupport = readonly AvatarTemplateId[];
+export const webAvatarTemplateSupport: AvatarTemplateSupport = adultAvatarTemplates;
+
+export type AvatarResolution<T> = { stage: PortraitStage } & (
+  { mode: 'png'; templateId: AvatarTemplateId; scene: AvatarScene<T> } |
+  { mode: 'procedural'; templateId?: AvatarTemplateId; issues: string[]; preview?: AvatarScene<T> }
+);
+
+/** Resolve exactly one age template. A fallback never borrows another stage's anatomy. */
+export function resolvePlayableAvatar<T>(
+  appearance: Appearance, age: number, gender: Gender, sourceFor: AvatarSource<T>, manifest: AvatarManifest = avatarManifest,
+  supported: AvatarTemplateSupport = defaultAvatarTemplates,
+): AvatarResolution<T> {
+  const stage = portraitAge(age);
+  const templateId = avatarTemplateFor(stage, gender);
+  if (!templateId) return { stage, mode: 'procedural', issues: ['No PNG template is assigned for this gender.'] };
+  if (!manifest.templates[templateId]) return { stage, templateId, mode: 'procedural', issues: [`Template ${templateId} is planned, with no registered artwork.`] };
+  if (!manifest.catalog[templateId]) return { stage, templateId, mode: 'procedural', issues: [`Template ${templateId} has no appearance catalog.`] };
+  if (!supported.includes(templateId)) return { stage, templateId, mode: 'procedural', issues: [`Renderer does not enable ${templateId}.`] };
+  const scene = resolveAvatarAppearance(templateId, appearance, sourceFor, manifest);
+  return scene.issues.length ? { stage, templateId, mode: 'procedural', issues: scene.issues, preview: scene } :
+    { stage, templateId, mode: 'png', scene };
+}
+
 export function playableAvatar<T>(
   appearance: Appearance, age: number, gender: Gender, sourceFor: AvatarSource<T>, manifest: AvatarManifest = avatarManifest,
-  includeAdultFemale = false,
+  capabilities: boolean | AvatarTemplateSupport = false,
 ) {
-  if (portraitAge(age) !== 'adult') return undefined;
-  const templateId = gender === 'man' ? 'adult-male' : includeAdultFemale && gender === 'woman' ? 'adult-female' : undefined;
-  if (!templateId) return undefined;
-  if (!manifest.catalog[templateId]) return undefined;
-  const scene = resolveAvatarAppearance(templateId, appearance, sourceFor, manifest);
-  return scene.issues.length ? undefined : scene;
+  // The original boolean opt-in still enables the two adult templates only.
+  const supported = typeof capabilities === 'boolean' ?
+    (capabilities ? adultAvatarTemplates : defaultAvatarTemplates) : capabilities;
+  const result = resolvePlayableAvatar(appearance, age, gender, sourceFor, manifest, supported);
+  return result.mode === 'png' ? result.scene : undefined;
 }

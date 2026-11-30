@@ -442,12 +442,48 @@ try {
   await hairstyle.selectOption('Curtains');
   assert.match(await page.getByTestId('avatar-support').textContent(), /procedural fallback/);
   assert.equal(await artboard.locator('[data-avatar-slot="frontHair"]').count(), 0);
+
+  await hairstyle.selectOption('Bob');
+  const rendering = page.getByTestId('avatar-rendering');
+  const availability = page.getByTestId('template-availability');
+  const age = page.getByRole('spinbutton', { name: 'Representative age' });
+  const stage = page.getByLabel('Age stage', { exact: true });
+  const procedural = page.getByTestId('procedural-portrait');
+  assert.equal(await rendering.textContent(), 'Modular PNG');
+  const adultLayers = await artboard.locator('img').evaluateAll((images) => images.map(({ src }) => src));
+  await stage.selectOption('teen');
+  assert.equal(await age.inputValue(), '15');
+  assert.equal(await page.getByLabel('Template').inputValue(), 'teen-female');
+  assert.match(await availability.textContent(), /Planned.*teen-female/);
+  assert.equal(await rendering.textContent(), 'Procedural fallback');
+  assert.match(await procedural.getAttribute('src'), /^data:image\/png/);
+  const teenPortrait = await procedural.getAttribute('src');
+  assert.equal(await artboard.locator('[data-avatar-slot]').count(), 0);
+  assert.equal(await page.getByLabel('Hair color', { exact: true }).inputValue(), 'Honey');
+  assert.equal(await page.getByLabel('Eye color', { exact: true }).inputValue(), 'Violet');
+  await age.fill('18');
+  assert.equal(await stage.inputValue(), 'adult');
+  assert.equal(await rendering.textContent(), 'Modular PNG');
+  assert.deepEqual(await artboard.locator('img').evaluateAll((images) => images.map(({ src }) => src)), adultLayers);
+  await age.fill('44');
+  assert.equal(await rendering.textContent(), 'Modular PNG');
+  await age.fill('45');
+  assert.match(await availability.textContent(), /Planned.*mature-female/);
+  assert.equal(await rendering.textContent(), 'Procedural fallback');
+  await age.fill('90');
+  assert.match(await availability.textContent(), /Planned.*elder-female/);
+  assert.notEqual(await procedural.getAttribute('src'), teenPortrait);
+  await page.getByLabel('Gender', { exact: true }).selectOption('nonbinary');
+  await stage.selectOption('adult');
+  assert.equal(await availability.textContent(), 'No template assigned');
+  assert.equal(await rendering.textContent(), 'Procedural fallback');
+  assert.equal(await artboard.locator('[data-avatar-slot]').count(), 0);
   if (!process.env.MORTAL_AVATAR_DESKTOP_ONLY) {
     await page.setViewportSize({ width: 320, height: 640 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth));
   }
   assert.deepEqual(errors, []);
-  console.log('Avatar workbench passed for the completed male catalog and both female presets, palettes, fallback, and 1254px/144px/44px/36px.');
+  console.log('Avatar workbench passed the adult catalogs, palettes, 1254px/144px/44px/36px, age transitions, and nonbinary fallback.');
 } finally {
   await browser.close();
 }

@@ -58,7 +58,7 @@ test('all facial IDs resolve independently and the existing choices are reused',
     assert.deepEqual(asset.templates, ['adult-male']);
     assert.deepEqual(asset.size, [width, height]);
     assert.ok(asset.sourceFile && sourceFor(asset.sourceFile));
-    const [ax, ay] = avatarManifest.templates['adult-male'].anchors[asset.anchor];
+    const [ax, ay] = avatarManifest.templates['adult-male']!.anchors[asset.anchor];
     assert.deepEqual([ax - asset.pivot[0], ay - asset.pivot[1]], [x, y]);
     assert.ok(sourceFor(asset.file));
   }

@@ -1,6 +1,7 @@
 import { styleItems } from '../data/personalStyle.ts';
 import type { Appearance } from '../engine/appearance.ts';
-import type { PortraitStage, Skin } from './faceArt.ts';
+import type { Skin } from './faceArt.ts';
+import type { PortraitStage } from './portraitAge.ts';
 import { mixColor } from './pixels.ts';
 import { inset, mirror } from './portraitSurface.ts';
 import type { Shades, Surface } from './portraitSurface.ts';

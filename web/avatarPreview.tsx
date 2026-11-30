@@ -1,13 +1,17 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Appearance } from '../src/engine/appearance';
-import { femaleBasicOutfits } from '../src/data/personalStyle';
-import { anchorLabels, avatarManifest, avatarSlots, completeFemaleAvatar, completeFemaleFace, completeMaleAvatar, completeMaleFace,
+import { genderLabels } from '../src/data/veyra';
+import { basicOutfitLabels } from '../src/engine/personalStyle';
+import type { Gender } from '../src/engine/types';
+import { anchorLabels, avatarManifest, avatarSlots, avatarTemplateFor, completeFemaleAvatar, completeFemaleFace, completeMaleAvatar, completeMaleFace,
   femaleAvatarDefaults, maleAvatarDefaults } from '../src/portraits/avatarManifest';
-import type { AvatarAnchor, AvatarSelection, AvatarSlot, AvatarTemplate, AvatarTemplateId } from '../src/portraits/avatarManifest';
+import type { AvatarAnchor, AvatarSelection, AvatarSlot, AvatarTemplateId } from '../src/portraits/avatarManifest';
 import { avatarAppearanceFields } from '../src/portraits/avatarOptions';
-import { composeAvatar, resolveAvatarAppearance } from '../src/portraits/avatarScene';
-import type { AvatarScene } from '../src/portraits/avatarScene';
+import { composeAvatar, resolveAvatarAppearance, resolvePlayableAvatar, webAvatarTemplateSupport } from '../src/portraits/avatarScene';
+import type { AvatarResolution, AvatarScene } from '../src/portraits/avatarScene';
+import { portraitSrc } from '../src/portraits/portrait';
+import { portraitAgeStages } from '../src/portraits/portraitAge';
 import { AvatarPngLayers } from './avatarPng';
 import { webAvatarSource } from './avatarSources';
 import './avatarPreview.css';
@@ -15,14 +19,16 @@ import './avatarPreview.css';
 const references = import.meta.glob<string>('../assets/avatars/references/*_reference.png', {
   eager: true, import: 'default', query: '?url',
 });
-const previewAvatarSource = webAvatarSource;
 const slotLabels: Record<AvatarSlot, string> = {
   backHair: 'Back hair', upperBody: 'Upper body', outfit: 'Outfit', head: 'Base head', collar: 'Front collar', tattoo: 'Tattoo', makeup: 'Makeup',
   freckles: 'Freckles', eyebrows: 'Eyebrows', eyes: 'Eyes', nose: 'Nose', mouth: 'Mouth', facialHair: 'Facial hair',
   neckAccessory: 'Neck accessory', earrings: 'Earrings', piercing: 'Piercing', glasses: 'Glasses', frontHair: 'Front hair', headwear: 'Headwear',
 };
 const anchors = (Object.keys(anchorLabels) as AvatarAnchor[]).filter((anchor) => anchor !== 'origin');
-const templates = Object.entries(avatarManifest.templates) as [AvatarTemplateId, AvatarTemplate][];
+const templateChoices = portraitAgeStages.flatMap((stage) => (['man', 'woman'] as const).map((gender) => {
+  const id = avatarTemplateFor(stage.id, gender)!;
+  return { id, gender, stage, label: avatarManifest.templates[id]?.label ?? `${genderLabels[gender]} ${stage.label.toLowerCase()} · planned` };
+}));
 const assets = Object.entries(avatarManifest.layers);
 
 const portraitSizes = [
@@ -31,19 +37,21 @@ const portraitSizes = [
   { label: 'Compact list', pixels: 36 },
 ] as const;
 
-function PortraitSizes({ scene, reference, label: subject }: { scene: AvatarScene<string>; reference: string | undefined; label: string }) {
+function PortraitSizes({ scene, reference, fallback, label: subject }: {
+  scene?: AvatarScene<string>; reference?: string; fallback?: string; label: string;
+}) {
   return <section className="panel portrait-sizes">
-    <header className="panel-header"><div><h2>Portrait sizes</h2><p>Composition on the left, original reference on the right.</p></div></header>
+    <header className="panel-header"><div><h2>Portrait sizes</h2>{reference && <p>Composition on the left, original reference on the right.</p>}</div></header>
     <div className="size-examples">
       {portraitSizes.map(({ label, pixels }) => <figure className="size-example" key={pixels}>
         <figcaption>{label} · {pixels}px</figcaption>
         <div className="size-pair">
           <div className="portrait-thumbnail" data-testid={`composition-${pixels}`} role="img" aria-label={`Composited ${subject} at ${pixels} pixels`}
-            style={{ width: pixels, height: pixels, background: scene.background }}>
-            <AvatarPngLayers scene={scene} />
+            style={{ width: pixels, height: pixels, background: scene?.background }}>
+            {scene ? <AvatarPngLayers scene={scene} /> : <img className="procedural-portrait" src={fallback} alt="" />}
           </div>
           {reference && <img className="portrait-thumbnail" src={reference} width={pixels} height={pixels}
-            alt={`${scene.template.label} reference at ${pixels} pixels`} />}
+            alt={`${scene?.template.label ?? subject} reference at ${pixels} pixels`} />}
         </div>
       </figure>)}
     </div>
@@ -56,22 +64,22 @@ const presetLayers: Record<PreviewPreset, AvatarSelection> = {
   'female-face': completeFemaleFace, 'female-avatar': completeFemaleAvatar, modular: {},
 };
 
-function AppearanceControls({ appearance, templateId, onChange }: {
-  appearance: Appearance; templateId: AvatarTemplateId; onChange: (appearance: Appearance) => void;
-}) {
-  const catalog = avatarManifest.catalog[templateId];
+type PreviewIdentity = { age: number; gender: Gender; appearance: Appearance; onChange: (appearance: Appearance) => void };
+
+function AppearanceControls({ appearance, age, gender, templateId, onChange }: PreviewIdentity & { templateId?: AvatarTemplateId }) {
+  const catalog = templateId ? avatarManifest.catalog[templateId] : undefined;
+  const template = templateId ? avatarManifest.templates[templateId] : undefined;
+  const outfits = basicOutfitLabels({ age, gender });
   return <section className="panel appearance-panel">
-    <header className="panel-header"><div><h2>Appearance</h2><p>Choose a part or palette to inspect its PNG coverage.</p></div></header>
+    <header className="panel-header"><div><h2>Appearance</h2><p>{catalog ? 'Choose a part or palette to inspect its PNG coverage.' : 'These choices carry across age stages.'}</p></div></header>
     <div className="layer-form">
       {avatarAppearanceFields.map(({ label, current, component, options }) => {
         const mapping = component ? catalog?.[component] ?? {} : {};
-        const available = (key?: string) => !component || !key || Object.hasOwn(mapping, key);
+        const available = (key?: string) => !catalog || !component || !key || Object.hasOwn(mapping, key);
         const createOption = ({ id, label: title, key, basicOutfit }: typeof options[number]) => {
           let name = title;
-          if (templateId === 'adult-female') {
-            if (component === 'hair' && id === 'Bun') name = 'Natural Messy Bun';
-            if (basicOutfit !== undefined) name = femaleBasicOutfits[basicOutfit]!;
-          }
+          if (templateId === 'adult-female' && component === 'hair' && id === 'Bun') name = 'Natural Messy Bun';
+          if (basicOutfit !== undefined) name = outfits[basicOutfit]!;
           return <option key={id} value={id}>
             {name}
             {available(key) ? '' : ' · Missing PNG'}
@@ -83,8 +91,8 @@ function AppearanceControls({ appearance, templateId, onChange }: {
             const option = options.find(({ id }) => id === event.target.value);
             if (option) onChange(option.apply(appearance));
           }}>
-            {component === 'hair' ? <>
-              {pngHair.length > 0 && <optgroup label={`${avatarManifest.templates[templateId].label} PNG options`}>{pngHair.map(createOption)}</optgroup>}
+            {component === 'hair' && template && catalog ? <>
+              {pngHair.length > 0 && <optgroup label={`${template.label} PNG options`}>{pngHair.map(createOption)}</optgroup>}
               <optgroup label="Procedural only">{options.filter(({ key }) => !available(key)).map(createOption)}</optgroup>
             </> : component === 'outfit' ? <>
               <optgroup label="Basic Outfits">{options.filter(({ basicOutfit }) => basicOutfit !== undefined).map(createOption)}</optgroup>
@@ -100,9 +108,10 @@ function AppearanceControls({ appearance, templateId, onChange }: {
   </section>;
 }
 
-function TemplatePreview({ templateId, preset }: { templateId: AvatarTemplateId; preset: PreviewPreset }) {
+function TemplatePreview({ templateId, preset, resolution, ...identity }: PreviewIdentity & {
+  templateId: AvatarTemplateId; preset: PreviewPreset; resolution: AvatarResolution<string>;
+}) {
   const [selection, setSelection] = useState<AvatarSelection>(presetLayers[preset]);
-  const [appearance, setAppearance] = useState(templateId === 'adult-female' ? femaleAvatarDefaults : maleAvatarDefaults);
   const [hiddenLayers, setHiddenLayers] = useState<ReadonlySet<AvatarSlot>>(new Set());
   const [baseVisible, setBaseVisible] = useState(true);
   const [guidesVisible, setGuidesVisible] = useState(true);
@@ -111,18 +120,20 @@ function TemplatePreview({ templateId, preset }: { templateId: AvatarTemplateId;
   const [focused, setFocused] = useState<AvatarAnchor | null>(null);
   const [imageErrors, setImageErrors] = useState<string[]>([]);
   const modular = preset === 'modular';
-  const scene = modular ? resolveAvatarAppearance(templateId, appearance, previewAvatarSource) : composeAvatar(templateId, selection, previewAvatarSource);
+  const scene = modular ? (resolution.mode === 'png' ? resolution.scene : resolution.preview ??
+    resolveAvatarAppearance(templateId, identity.appearance, webAvatarSource)) : composeAvatar(templateId, selection, webAvatarSource);
   const { template } = scene;
   const [width, height] = template.size;
   const visibleLayers = scene.layers.filter(({ slot }) => (baseVisible || slot !== 'head') && !hiddenLayers.has(slot));
   const visibleErrors = imageErrors.filter((id) => scene.layers.some((layer) => layer.id === id));
-  const issues = [...scene.issues, ...visibleErrors.map((id) => `Could not display ${id}.`)];
+  const issues = [...new Set([...scene.issues, ...(modular && resolution.mode === 'procedural' ? resolution.issues : []),
+    ...visibleErrors.map((id) => `Could not display ${id}.`)])];
   const visibleScene = { ...scene, layers: visibleLayers.some(({ slot }) => slot === 'headwear') ? visibleLayers :
     visibleLayers.map((layer) => layer.clips === undefined ? layer : { ...layer, clips: undefined }) };
   const reference = references[`../assets/avatars/${template.reference.file}`];
   const optionalSlots = avatarSlots.filter((slot) => slot !== 'head' && slot !== 'upperBody');
   const unavailable = optionalSlots.filter((slot) => !assets.some(([, asset]) =>
-    asset.slot === slot && asset.templates.includes(templateId) && previewAvatarSource(asset.file) !== undefined));
+    asset.slot === slot && asset.templates.includes(templateId) && webAvatarSource(asset.file) !== undefined));
   const configured = optionalSlots.filter((slot) => !unavailable.includes(slot));
 
   function selectLayer(slot: AvatarSlot, id?: string) {
@@ -161,9 +172,14 @@ function TemplatePreview({ templateId, preset }: { templateId: AvatarTemplateId;
           </div>}
         </div>
       </div>
+      <RenderStatus resolution={resolution} broken={modular && visibleErrors.length > 0} />
       {modular && <p className={issues.length ? 'problem' : 'supported'} role="status" data-testid="avatar-support">
         {issues.length ? 'Gameplay uses the procedural fallback.' : 'Fully supported by the PNG renderer.'}
       </p>}
+      {modular && issues.length > 0 && <figure className="fallback-sample">
+        <img className="portrait-thumbnail" width={96} height={96} src={portraitSrc(identity.appearance, identity.age, identity.gender)} alt="" />
+        <figcaption>Gameplay fallback</figcaption>
+      </figure>}
       {modular && templateId === 'adult-female' && <p data-testid="upper-body-requirement">
         {scene.layers.some(({ slot }) => slot === 'upperBody') ? 'Upper body skin required by this outfit.' : 'This outfit uses the base head and neck.'}
       </p>}
@@ -182,8 +198,8 @@ function TemplatePreview({ templateId, preset }: { templateId: AvatarTemplateId;
 
     {preset !== 'base' && <PortraitSizes scene={visibleScene} reference={reference} label={preset.endsWith('-face') ? 'face' : 'avatar'} />}
 
-    {modular && <AppearanceControls appearance={appearance} templateId={templateId}
-      onChange={(next) => { setAppearance(next); setImageErrors([]); }} />}
+    {modular && <AppearanceControls {...identity} templateId={templateId}
+      onChange={(next) => { identity.onChange(next); setImageErrors([]); }} />}
 
     <section className="panel inspector">
       <header className="panel-header"><div><h2>Layers</h2><p>{visibleLayers.length} visible · Back to front</p></div></header>
@@ -201,7 +217,7 @@ function TemplatePreview({ templateId, preset }: { templateId: AvatarTemplateId;
         </label>
         {configured.map((slot) => {
           const options = assets.filter(([, asset]) =>
-            asset.slot === slot && asset.templates.includes(templateId) && previewAvatarSource(asset.file) !== undefined);
+            asset.slot === slot && asset.templates.includes(templateId) && webAvatarSource(asset.file) !== undefined);
           const [id, asset] = options[0]!;
           if (options.length === 1) return <label className="base-choice" key={slot}>
             <input type="checkbox" checked={selection[slot] === id}
@@ -245,34 +261,95 @@ function TemplatePreview({ templateId, preset }: { templateId: AvatarTemplateId;
   </div>;
 }
 
+function RenderStatus({ resolution, broken = false }: { resolution: AvatarResolution<string>; broken?: boolean }) {
+  const id = resolution.templateId;
+  const availability = id && avatarManifest.templates[id] ? 'Registered' : id ? 'Planned · no artwork registered' : 'No template assigned';
+  return <dl className="render-status">
+    <div><dt>Template availability</dt><dd data-testid="template-availability">{availability}{id && <> · <code>{id}</code></>}</dd></div>
+    <div><dt>Gameplay rendering</dt><dd data-testid="avatar-rendering">{resolution.mode === 'png' && !broken ? 'Modular PNG' : 'Procedural fallback'}</dd></div>
+  </dl>;
+}
+
+function ProceduralPreview({ resolution, ...identity }: PreviewIdentity & { resolution: Extract<AvatarResolution<string>, { mode: 'procedural' }> }) {
+  const fallback = portraitSrc(identity.appearance, identity.age, identity.gender);
+  const registered = resolution.templateId && avatarManifest.templates[resolution.templateId];
+  return <div className="workbench procedural-workbench">
+    <section className="panel composition">
+      <header className="panel-header"><h2>Procedural portrait</h2></header>
+      <div className="frame-scroll">
+        <div className="artboard" data-testid="composition">
+          <img className="procedural-portrait" data-testid="procedural-portrait" src={fallback} alt={`Procedural portrait at age ${identity.age}`} />
+        </div>
+      </div>
+      <RenderStatus resolution={resolution} />
+      {registered && <ul className="problem">{resolution.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
+    </section>
+    <AppearanceControls {...identity} />
+    <PortraitSizes fallback={fallback} label="procedural portrait" />
+  </div>;
+}
+
 function App() {
-  const [template, setTemplate] = useState<AvatarTemplateId>('adult-male');
+  const [age, setAge] = useState(24);
+  const [gender, setGender] = useState<Gender>('man');
+  const [appearance, setAppearance] = useState(maleAvatarDefaults);
   const [preset, setPreset] = useState<PreviewPreset>('male-avatar');
+  const resolution = resolvePlayableAvatar(appearance, age, gender, webAvatarSource, avatarManifest, webAvatarTemplateSupport);
+  const template = resolution.templateId;
+  const registered = template && avatarManifest.templates[template] && avatarManifest.catalog[template];
+  const adult = resolution.stage === 'adult';
+  const effectivePreset = adult || preset === 'base' ? preset : 'modular';
+  const identity = { age, gender, appearance, onChange: setAppearance };
+
+  function selectGender(next: Gender) {
+    if (next === gender) return;
+    setGender(next);
+    setAppearance(next === 'woman' ? femaleAvatarDefaults : maleAvatarDefaults);
+    setPreset(next === 'woman' ? 'female-avatar' : next === 'man' ? 'male-avatar' : 'modular');
+  }
+
   return <main className="preview-shell">
     <header className="page-header">
-      <div><h1>Mortal Avatar Preview</h1><p>Inspect the adult PNG templates and alignment guides.</p></div>
+      <h1>Mortal Avatar Preview</h1>
       <div className="template-settings">
-        <label>Template<select value={template} onChange={(event) => {
-          const next = event.target.value as AvatarTemplateId;
-          setTemplate(next);
-          setPreset(next === 'adult-male' ? 'male-avatar' : 'female-avatar');
-        }}>
-          {templates.map(([id, entry]) => <option key={id} value={id}>{entry.label}</option>)}
+        <label>Gender<select aria-label="Gender" value={gender} onChange={(event) => selectGender(event.target.value as Gender)}>
+          {Object.entries(genderLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select></label>
-        <label>Preset<select value={preset} onChange={(event) => setPreset(event.target.value as PreviewPreset)}>
+        <label>Age stage<select aria-label="Age stage" value={resolution.stage} onChange={(event) => {
+          const next = portraitAgeStages.find(({ id }) => id === event.target.value);
+          if (next) setAge(next.previewAge);
+        }}>
+          {portraitAgeStages.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+        </select></label>
+        <label>Representative age<input type="number" min={0} step={1} value={age} onChange={(event) => {
+          const next = event.target.valueAsNumber;
+          if (Number.isSafeInteger(next) && next >= 0) setAge(next);
+        }} /></label>
+        <label>Template<select value={template ?? ''} onChange={(event) => {
+          const next = templateChoices.find(({ id }) => id === event.target.value);
+          if (!next) return;
+          selectGender(next.gender);
+          setAge(next.stage.previewAge);
+        }}>
+          {!template && <option value="">Procedural only</option>}
+          {templateChoices.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+        </select></label>
+        {registered && <label>Preset<select value={effectivePreset} onChange={(event) => setPreset(event.target.value as PreviewPreset)}>
           <option value="base">Clean Base Head</option>
-          {template === 'adult-male' ? <>
+          {template === 'adult-male' && <>
             <option value="male-face">Complete Male Face</option>
             <option value="male-avatar">Complete Male Avatar</option>
-          </> : <>
+          </>}
+          {template === 'adult-female' && <>
             <option value="female-face">Complete Female Face</option>
             <option value="female-avatar">Complete Female Avatar</option>
           </>}
           <option value="modular">Modular Appearance</option>
-        </select></label>
+        </select></label>}
       </div>
     </header>
-    <TemplatePreview key={`${template}/${preset}`} templateId={template} preset={preset} />
+    {registered && template ? <TemplatePreview key={`${template}/${effectivePreset}`} templateId={template} preset={effectivePreset}
+      resolution={resolution} {...identity} /> : resolution.mode === 'procedural' && <ProceduralPreview resolution={resolution} {...identity} />}
   </main>;
 }
 

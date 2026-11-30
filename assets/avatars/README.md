@@ -1,6 +1,6 @@
 # Avatar PNG templates
 
-The four PNGs under `references/` are the source of truth. The preview displays the two complete portraits beside the corresponding clean heads. Game composition uses the clean heads. Keep all four files at their original sizes and preserve their alpha and pixel edges.
+The four supplied adult PNGs under `references/` are the source of truth for adult artwork. The workbench displays the complete reference beside the composition. Game composition uses the clean heads. Keep the supplied files at their original sizes and preserve their alpha and pixel edges.
 
 | File | Source pixels | PNG color | Alpha behavior | Bounds at alpha ≥ 128 |
 | --- | --- | --- | --- | --- |
@@ -13,15 +13,23 @@ None of these PNGs declares a physical DPI in a pHYs chunk. Both heads have visi
 
 ## Preview
 
-Run `npm run web` and open `http://127.0.0.1:5173/avatar-preview.html`. Choose **Modular Appearance** to change parts, palettes, and the background independently. The status below the composition shows whether gameplay can use the PNG layers. The workbench lists missing mappings and missing or broken files. Toggle layers and guides independently, select an anchor to highlight it, or switch to 1:1 source pixels. The production build serves the game. The supplied finished references are only included in the development preview.
+Run `npm run web` and open `http://127.0.0.1:5173/avatar-preview.html`. Use **Gender**, **Age stage**, and **Representative age** to inspect the same appearance at stage boundaries. **Template** is a shortcut for a stage and gender. The workbench shows the exact template ID, registration status, and gameplay rendering mode. Planned templates and nonbinary selections display a complete procedural portrait at the chosen age. On a registered template, **Modular Appearance** exposes the selected components, palette swatches, and reasons for any procedural fallback. Toggle layers and anchors or switch to 1:1 pixels for alignment. Finished references remain exclusive to the development preview.
+
+## Lifespan resolution
+
+`src/portraits/portraitAge.ts` defines the age starts and representative workbench ages. The procedural and modular renderers use the same `portraitAge()`. The manifest can register `infant`, `child`, `teen`, `adult`, `mature`, and `elder` with `-male` or `-female`. A planned ID needs an independent template entry and appearance catalog before it can be enabled for web gameplay. [COVERAGE.md](COVERAGE.md) lists the currently registered templates, available choices, and missing artwork.
+
+`resolvePlayableAvatar()` checks the exact template ID, catalog, renderer allowlist, and selected layers or palette files in order. `playableAvatar()` exposes complete PNG scenes to gameplay. If a required image fails during browser loading, the web portrait component displays the full procedural image. Web gameplay currently enables `adult-male` and `adult-female`. The original boolean renderer opt-in still enables only those two adult IDs. A future stage can be registered for inspection before adding its ID to `webAvatarTemplateSupport`.
+
+The template resolver reads the character's saved `Appearance`. Skin, eyes, eyebrows, nose, mouth, hairstyle, dye, and equipment carry across age stages. Each template translates the same IDs into anatomy-specific artwork. The existing procedural renderer retains its graying and thinning behavior, including hair dye. Future mature and elder PNG art should use the existing aging profile and dye state for any aging-specific overlay or palette work. Template and asset choices require no save fields.
 
 ## Registering components
 
 The shared manifest lives in `src/portraits/avatarManifest.ts`. Both adult templates have a 1254 × 1254 canvas. Coordinates start at the upper-left canvas corner and are expressed in source pixels. Left and right refer to the viewer. The base heads use a 1:1 frame, centered near x=626–627 without scaling or cropping. Crown, earlobe, chin, and collar points follow the clean heads. Brow, eye, glasses, nose, and mouth placements are working guides aligned from the complete reference portraits.
 
-Keep supplied 8-bit RGBA PNGs under `assets/avatars/layers/<part>/` and use `layers/aligned/` for runtime derivatives. Preserve the supplied source files. Existing names are documented below and in `sourceFile` in the manifest. For a new asset, follow `<part>_<template>_<appearance-id>.png` with lowercase words separated by underscores. Use a 1254 × 1254 transparent source canvas so the artwork can be compared against the adult template at 1:1. A derivative may crop transparent padding when the manifest records its actual dimensions and the pivot relative to the crop.
+Keep supplied 8-bit RGBA PNGs under `assets/avatars/layers/<part>/` and use `layers/aligned/` for runtime derivatives. Preserve the supplied source files and existing adult paths. For new templates use `references/<male|female>_<stage>_base.png` for the clean head, `references/<male|female>_<stage>_reference.png` for the finished reference, and `<part>_<stage>_<male|female>_<appearance-id>.png` for layers. Use lowercase words separated by underscores and a 1254 × 1254 transparent source canvas. Register the actual canvas size and every measured anchor per template. A derivative may crop transparent padding when its recorded dimensions and pivot match the crop.
 
-For each layer, register a stable ID, slot, compatible template IDs, pixel size, target anchor, and source pivot. Placement is the anchor minus the pivot times the optional scale. Use `origin` and pivot `[0, 0]` for artwork aligned to the full canvas. A shared file uses the same pivot against the anchor on each template and should be reviewed on each before adding compatibility. Layers whose geometry only fits one template should list that template alone.
+For each layer, register a stable ID, slot, compatible template IDs, pixel size, target anchor, and source pivot. Placement is the anchor minus the pivot times the optional scale. Use `origin` and pivot `[0, 0]` for artwork aligned to the full canvas. A shared file uses the same pivot against the anchor on each template and should be reviewed on each before adding compatibility. Matching canvas dimensions alone do not establish compatibility. Layers whose geometry only fits one template should list that template alone.
 
 Map existing Appearance IDs to assets in the template’s `catalog`. See [COVERAGE.md](COVERAGE.md) for IDs and missing artwork. Slots live in `avatarComponentSlots` and paint order in `avatarSlots`. Group front and rear hair when both are required. Group an outfit and its collar if the collar overlaps the head or neck. Rear hair and clothes paint behind the head. The collar paints over the neck and eyewear paints beneath the front hair. A missing or incompatible selected group or failed PNG load sends the entire gameplay portrait to the procedural renderer. Keep the mapping absent until every required file is registered.
 
@@ -32,7 +40,26 @@ For colorable slots, record the palette family, the Appearance value that matche
 3. Run `npm run avatars:coverage` to refresh the catalog report.
 4. With Vite running, run `npm run test:web:avatar-preview` and `npm run test:web:avatar-game`.
 
-The production web worker caches prepared male and female gameplay assets from `layers/aligned/` and `layers/palettes/` for offline play. The adult template base heads are included. Full reference portraits and uncropped clothing sources remain development assets. Each variant is a reusable layer. Saving a life stores only its existing Appearance values. The procedural image cache remains bounded at 96 entries.
+The production web worker caches prepared gameplay assets from `layers/aligned/` and `layers/palettes/` and clean base heads matching `references/*_*_base.png`. Full reference portraits and uncropped clothing sources remain development assets. Each variant is a reusable layer. Saving a life stores only its existing Appearance values. The procedural image cache remains bounded at 96 entries.
+
+## First Teen Male and Teen Female prototypes
+
+Supply the following for **each** template on aligned 1254 × 1254 transparent 8-bit RGBA canvases. Start with a single supported combination per template. Suggested first IDs are `Almond` eyes, `Classic` eyebrows, `Button` nose, `Natural` mouth, `Tousled` hair for `teen-male`, `Bob` hair for `teen-female`, and basic outfit `0` built for teen anatomy.
+
+| Required asset | Male source | Female source |
+| --- | --- | --- |
+| Clean base head with neck | `male_teen_base.png` | `female_teen_base.png` |
+| Finished reference with the same framing | `male_teen_reference.png` | `female_teen_reference.png` |
+| Eyes | `eyes_teen_male_almond_amber.png` | `eyes_teen_female_almond_amber.png` |
+| Eyebrows | `eyebrows_teen_male_classic.png` | `eyebrows_teen_female_classic.png` |
+| Nose | `nose_teen_male_button.png` | `nose_teen_female_button.png` |
+| Mouth | `mouth_teen_male_natural.png` | `mouth_teen_female_natural.png` |
+| Hairstyle passes | `hair_teen_male_tousled_front.png`, plus `hair_teen_male_tousled_back.png` where needed | `hair_teen_female_bob_front.png`, plus `hair_teen_female_bob_back.png` where needed |
+| Basic outfit | `outfit_teen_male_basic_0.png` | `outfit_teen_female_basic_0.png` |
+
+Use `references/` for the head and complete reference. Put the component sources in their existing part folders. A top that requires an exposed upper body needs fitted `body_teen_male_upper.png` and `body_teen_female_upper.png` artwork for the relevant template. A closed first outfit can use its own body and front collar passes without an upper-body extension.
+
+Calibrate crown, eyes, brows, bridge, nose, mouth, earlobes, chin, neck, and shoulder/collar joins separately for each head. Align source layers in reproducible preparation scripts and keep hair, body, and collar passes disjoint where required. Generate five extra variants for the six supported hair, skin, and eye values on recolorable layers. Define a teen-specific iris mask before recoloring and inspect rim alpha around the neck, hair, and shoulders. Compare each complete composition with its reference at 1:1, 144 px, 44 px, and 36 px. Verify rendering at 12 and 17, procedural fallback outside the registered age or asset combinations, and an unchanged adult portrait at 18. Enable each teen template in web gameplay after that fitting and compatibility review.
 
 ## Complete Male Face preset
 

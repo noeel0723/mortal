@@ -7,14 +7,14 @@ import { useGame } from './browserStore';
 import { Button } from './ui';
 import { avatarLayerKey } from '../src/components/avatarLayerReadiness';
 import { avatarManifest } from '../src/portraits/avatarManifest';
-import { playableAvatar } from '../src/portraits/avatarScene';
+import { playableAvatar, webAvatarTemplateSupport } from '../src/portraits/avatarScene';
 import { WebAvatarPng } from './avatarPng';
 import { webAvatarSource } from './avatarSources';
 
 export function Portrait({ appearance, age, gender, label = '', large = false }: {
   appearance: Appearance; age: number; gender: Gender; label?: string; large?: boolean;
 }) {
-  const scene = playableAvatar(appearance, age, gender, webAvatarSource, avatarManifest, true);
+  const scene = playableAvatar(appearance, age, gender, webAvatarSource, avatarManifest, webAvatarTemplateSupport);
   const className = `portrait${large ? ' portrait--large' : ''}`;
   const src = portraitSrc(appearance, age, gender);
   if (!scene) return <img className={className} src={src} alt={label} width={portraitSize} height={portraitSize} />;

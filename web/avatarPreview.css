@@ -16,7 +16,9 @@ button { cursor: pointer; }
 .preview-shell { max-width: 1120px; padding: clamp(.8rem, 3vw, 2rem); margin: auto; }
 .page-header { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.3rem;}
 .page-header label, .layer-form > label:not(.base-choice) { display: grid; gap: .32rem; font-weight: 650; }
-select { min-height: 2.65rem; min-width: 9rem; padding: .35rem .65rem; background: #fff; border: 1px solid #a6c0d7; border-radius: .45rem; }
+select, input[type="number"] { min-height: 2.65rem; min-width: 9rem; max-width: 100%; padding: .35rem .65rem;
+  background: #fff; border: 1px solid #a6c0d7; border-radius: .45rem; color: inherit; font: inherit; }
+input[type="number"] { width: 9rem; }
 .workbench { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; align-items: start; }
 .panel { min-width: 0; background: #fff; border: 1px solid #cfdeed; border-radius: .75rem; overflow: hidden; }
 .panel-header { min-height: 4rem; padding: .75rem; display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem; align-items: center; border-bottom: 1px solid #dbe7f2; }
@@ -71,3 +73,9 @@ input[type="checkbox"] { min-width: 1rem; min-height: 1rem; }
   position: relative; flex: 0 0 auto; display: block; background: #edf4fa; border-radius: .52rem;
   overflow: hidden; image-rendering: pixelated; aspect-ratio: 1;
 }
+.procedural-portrait { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.procedural-workbench .appearance-panel { grid-column: auto; }
+.render-status { display: flex; flex-wrap: wrap; gap: .55rem 1.2rem; margin: 0; padding: .65rem .75rem; border-top: 1px solid #dbe7f2; }
+.render-status dt { font-size: .78rem; color: #4b6581; }
+.render-status dd { font-size: .85rem; margin: 0; }
+.fallback-sample { display: flex; gap: .55rem; align-items: center; margin: .55rem .75rem; font-size: .85rem; }

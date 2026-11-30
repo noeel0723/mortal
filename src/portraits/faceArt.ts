@@ -4,8 +4,8 @@ import { mixColor } from './pixels.ts';
 import type { Point } from './pixels.ts';
 import { inset, mirror } from './portraitSurface.ts';
 import type { Shades, Surface } from './portraitSurface.ts';
+import type { PortraitStage } from './portraitAge.ts';
 
-export type PortraitStage = 'infant' | 'child' | 'teen' | 'adult' | 'mature' | 'elder';
 export type Skin = { edge: number; shadow: number; blush: number; base: number; light: number };
 
 const skinTones = [
