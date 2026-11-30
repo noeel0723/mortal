@@ -101,6 +101,36 @@ test('the three fitted collars cover both neck edges while leaving the chin and 
   }
 });
 
+test('the Leather Jacket follows the neck on both sides and preserves the open V and zipper', () => {
+  const scene = playableAvatar({ ...maleAvatarDefaults, hair: 'Bald', wear: { outfit: 'leather-jacket' } }, 25, 'man', fromDisk)!;
+  const body = scene.layers.find(({ slot }) => slot === 'outfit')!;
+  const collar = scene.layers.find(({ slot }) => slot === 'collar')!;
+  const rear = rgba(body), front = rgba(collar);
+  const { x, y, width } = collar.frame;
+  const alpha = (pixels: Uint8Array, column: number, row: number) => pixels[((row - y) * width + column - x) * 4 + 3]!;
+  for (const edge of [497, 754]) {
+    assert.ok(alpha(rear, edge, 898) >= 220);
+    assert.equal(alpha(front, edge, 898), 0);
+    assert.ok(alpha(front, edge, 926) >= 220);
+  }
+  for (let row = 933; row <= 1028; row++) {
+    // Each front edge is one continuous run from the neck side into the V.
+    for (const edge of [497, 754]) {
+      const side = Math.sign(626 - edge);
+      let opening = false;
+      for (let column = edge; column !== 626; column += side) {
+        // Retain the original antialiased transition along the stepped fold.
+        const covered = alpha(front, column, row) >= 96;
+        assert.ok(!opening || !covered, `isolated collar pixel at ${column},${row}`);
+        opening ||= !covered;
+      }
+    }
+    assert.equal(alpha(front, 626, row), 0);
+  }
+  assert.ok(alpha(front, 626, 1042) >= 220);
+  assert.ok(alpha(rear, 626, 1145) >= 220);
+});
+
 test('purchase, equip, reload and unequip preserve charges, ownership and the chosen basic index', () => {
   let life = createLife(16);
   life.character.age = 24;

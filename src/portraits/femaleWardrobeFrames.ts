@@ -8,7 +8,7 @@ export const femaleWardrobeFrames = {
   wardrobe_dress: {"body":[238,977,778,277]},
   wardrobe_formal: {"body":[198,939,857,315],"collar":[428,942,398,151]},
   wardrobe_halter_black: {"body":[312,944,629,310]},
-  wardrobe_hoodie: {"body":[243,915,767,339],"collar":[428,960,398,133]},
+  wardrobe_hoodie: {"body":[243,915,767,339],"collar":[414,946,427,154]},
   wardrobe_newjeans: {"body":[207,946,839,308],"collar":[428,946,398,147]},
   wardrobe_off_shoulder: {"body":[317,1050,620,204]},
   wardrobe_shirt_tee: {"body":[198,945,857,309],"collar":[428,945,398,148]},

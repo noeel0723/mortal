@@ -23,11 +23,10 @@ for (let y = join; y < canvas; y++) {
   const sy = y - shift;
   const [left, right] = extent(source, sy);
   const blend = Math.min(1, (y - join) / 38);
-  // Bring the lower sides into the bust framing while carrying the authored
-  // arm outlines. A hard aperture would leave an unoutlined, diagonal edge.
-  const lowerInset = 116 * (Math.max(0, y - 1055) / 198) ** 2;
-  const fitLeft = Math.round(neckLeft * (1 - blend) + left * blend + lowerInset);
-  const fitRight = Math.round(neckRight * (1 - blend) + right * blend - lowerInset);
+  // Once the neck transition is complete, retain the source row's complete
+  // shoulder and upper-arm silhouette down to the canvas boundary.
+  const fitLeft = Math.round(neckLeft * (1 - blend) + left * blend);
+  const fitRight = Math.round(neckRight * (1 - blend) + right * blend);
   for (let x = fitLeft; x <= fitRight; x++) {
     const u = (x - fitLeft) / (fitRight - fitLeft);
     const from = offset(Math.round(left + u * (right - left)), sy);

@@ -9,6 +9,7 @@ import { postTransaction } from '../src/engine/journal.ts';
 import { applyStyle, styleQuote } from '../src/engine/personalStyle.ts';
 import { newWorld } from '../src/engine/world.ts';
 import { avatarManifest, femaleAvatarDefaults, maleAvatarDefaults } from '../src/portraits/avatarManifest.ts';
+import type { AvatarPoint } from '../src/portraits/avatarManifest.ts';
 import { playableAvatar } from '../src/portraits/avatarScene.ts';
 import type { AvatarLayer } from '../src/portraits/avatarScene.ts';
 import { femaleNeckJoin } from '../src/portraits/femaleUpperBodyFrame.ts';
@@ -24,6 +25,21 @@ const { readRgba } = createRequire(import.meta.url)('../scripts/lib/avatar-png.m
 function sample(layer: AvatarLayer<string>, x: number, y: number) {
   const index = ((y - layer.frame.y) * layer.frame.width + x - layer.frame.x) * 4;
   return index;
+}
+
+function alphaSampler(layer: AvatarLayer<string>) {
+  const { x, y, width, height } = layer.frame;
+  const pixels = readRgba(disk(layer.source), [width, height]);
+  return (column: number, row: number) => column < x || column >= x + width || row < y || row >= y + height ?
+    0 : pixels[sample(layer, column, row) + 3]!;
+}
+
+function insideAperture(points: readonly AvatarPoint[], x: number, y: number) {
+  return points.reduce((inside, [ax, ay], i) => {
+    const [bx, by] = points[(i + 1) % points.length]!;
+    if ((ay > y) === (by > y)) return inside;
+    return x < ax + (bx - ax) * (y - ay) / (by - ay) ? !inside : inside;
+  }, false);
 }
 
 const wardrobeIds = Object.keys(femaleWardrobeArtwork) as (keyof typeof femaleWardrobeArtwork)[];
@@ -73,6 +89,65 @@ test('the prepared neck and upper-body seam matches in all six skin tones', () =
       assert.deepEqual(b.subarray(below, below + 4), h.subarray(above, above + 4), `skin ${skin}, x=${x}`);
     }
   }
+});
+
+test('sleeveless outfits retain the authored upper arms through the bottom edge', () => {
+  const original = readRgba(disk('layers/body/body_female_adult_upper.png'), [1254, 1254]);
+  for (const outfit of [4, 'female-sports-bra', 'female-black-halter', 'female-off-shoulder'] as const) {
+    const scene = render(typeof outfit === 'number' ? { ...femaleAvatarDefaults, outfit } :
+      { ...femaleAvatarDefaults, wear: { outfit } })!;
+    const upperBody = scene.layers.find(({ slot }) => slot === 'upperBody')!;
+    const arm = alphaSampler(upperBody);
+    const fabric = alphaSampler(scene.layers.find(({ slot }) => slot === 'outfit')!);
+    for (let y = 1095; y < 1254; y++) {
+      // Both arms remain painted and exposed below the fabric's shoulder join.
+      for (const x of [290, 964]) {
+        assert.ok(arm(x, y) >= 220 && insideAperture(upperBody.clipShape!, x + .5, y + .5), `${outfit} arm at ${x},${y}`);
+        assert.ok(fabric(x, y) < 24, `${outfit} fabric should leave the arm at ${x},${y} exposed`);
+      }
+      for (let x = 250; x <= 1003; x++) {
+        // Below the seam blend, opaque outline and body geometry match the
+        // translated source on every row rather than retreating toward center.
+        const source = original[((y - 30) * 1254 + x) * 4 + 3]!;
+        assert.equal(arm(x, y) >= 128, source >= 128, `authored silhouette at ${x},${y}`);
+        if (source >= 128 && fabric(x, y) < 24) assert.ok(insideAperture(upperBody.clipShape!, x + .5, y + .5));
+      }
+    }
+  }
+});
+
+test('the Blue Dress shows the shoulders above the sleeves and covers skin below their join', () => {
+  const scene = render({ ...femaleAvatarDefaults, wear: { outfit: 'female-blue-dress' } })!;
+  const upperBody = scene.layers.find(({ slot }) => slot === 'upperBody')!;
+  const arm = alphaSampler(upperBody);
+  const fabric = alphaSampler(scene.layers.find(({ slot }) => slot === 'outfit')!);
+  for (const x of [286, 968]) {
+    assert.ok(arm(x, 1080) >= 220 && insideAperture(upperBody.clipShape!, x, 1080));
+    assert.ok(fabric(x, 1080) < 24);
+    assert.ok(fabric(x, 1145) >= 220);
+  }
+  for (const x of [264, 990]) {
+    assert.ok(arm(x, 1155) >= 220);
+    assert.equal(insideAperture(upperBody.clipShape!, x, 1155), false);
+  }
+});
+
+test('the Fur Collar Hoodie keeps the rear tips behind the neck and the lower flare behind front fabric', () => {
+  const scene = render({ ...femaleAvatarDefaults, wear: { outfit: 'female-fur-hoodie' } })!;
+  const fabric = alphaSampler(scene.layers.find(({ slot }) => slot === 'outfit')!);
+  const collar = alphaSampler(scene.layers.find(({ slot }) => slot === 'collar')!);
+  for (const x of [501, 753]) {
+    assert.ok(fabric(x, 929) >= 220);
+    assert.equal(collar(x, 929), 0);
+  }
+  for (const x of [517, 737]) assert.ok(collar(x, 950) >= 220);
+  assert.equal(collar(627, 975), 0);
+  assert.ok(collar(627, 1001) >= 220);
+  for (const x of [430, 824]) assert.ok(collar(x, 1024) >= 220);
+  for (let y = 912; y < 1100; y++) for (let x = 410; x < 844; x++) {
+    assert.ok(!fabric(x, y) || !collar(x, y), `duplicated fabric at ${x},${y}`);
+  }
+  assert.equal(scene.layers.some(({ slot }) => slot === 'upperBody'), false);
 });
 
 test('the web opt-in supports ages 18–44 with complete fallback on an unsupported or incomplete portrait', () => {

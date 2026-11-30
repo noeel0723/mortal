@@ -2,7 +2,7 @@
 
 Regenerate with `npm run avatars:coverage`. The values in the tables are existing Appearance IDs.
 
-330 of 330 palette derivatives present (13.93 MiB).
+330 of 330 palette derivatives present (13.89 MiB).
 The six backgrounds are applied behind the layers as solid colors.
 
 Adult male gameplay uses the modular renderer from age 18 through 44 when every selected part is available.

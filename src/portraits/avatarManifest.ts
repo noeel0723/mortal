@@ -345,14 +345,18 @@ const femaleOutfits = [
     [id, styleItems[id].name, femaleWardrobeArtwork[id]] as const),
 ] as const satisfies readonly (readonly [number | StyleItem, string, FemaleOutfitArt])[];
 
-// These apertures retain bare shoulders and trim lower torso outside the
-// garment. The garment and its strap pass cover everything inside the aperture.
+const femaleSkinAperture = (left: readonly AvatarPoint[]): readonly AvatarPoint[] =>
+  [...left, ...left.map(([x, y]) => [adultSize[0] - x, y] as const).reverse()];
+
+// Sleeveless openings follow the outside of the authored shoulder and arm.
+// The dress instead follows its sleeve join as the sleeves cover the arms.
 const femaleSkinApertures: Partial<Record<FemaleOutfitArt, readonly AvatarPoint[]>> = {
-  basic_tanktop: [[230, 930], [1024, 930], [1024, 1110], [935, 1254], [319, 1254], [230, 1110]],
-  wardrobe_dress: [[230, 930], [1024, 930], [1024, 1085], [960, 1123], [805, 1180], [449, 1180], [294, 1123], [230, 1085]],
-  wardrobe_halter_black: [[245, 930], [1009, 930], [1009, 1090], [954, 1180], [894, 1254], [360, 1254], [300, 1180], [245, 1090]],
-  wardrobe_off_shoulder: [[236, 930], [1018, 930], [1018, 1085], [964, 1158], [903, 1254], [351, 1254], [290, 1158], [236, 1085]],
-  wardrobe_sports_bra: [[238, 930], [1016, 930], [1016, 1080], [962, 1162], [919, 1254], [335, 1254], [292, 1162], [238, 1080]],
+  basic_tanktop: femaleSkinAperture([[490, 930], [352, 995], [268, 1040], [242, 1090], [244, 1170], [261, 1254]]),
+  wardrobe_dress: femaleSkinAperture([[461, 930], [315, 1000], [266, 1050], [244, 1098], [246, 1108],
+    [250, 1111], [270, 1118], [278, 1124], [291, 1165], [346, 1190], [383, 1254]]),
+  wardrobe_halter_black: femaleSkinAperture([[487, 930], [413, 980], [276, 1025], [242, 1090], [240, 1159], [264, 1254]]),
+  wardrobe_off_shoulder: femaleSkinAperture([[494, 930], [345, 1000], [267, 1041], [242, 1090], [242, 1180], [264, 1254]]),
+  wardrobe_sports_bra: femaleSkinAperture([[490, 930], [368, 990], [272, 1039], [241, 1095], [243, 1163], [260, 1254]]),
 };
 const femaleOutfitLayers: Record<string, AvatarLayerAsset> = {};
 const femaleOutfitChoices = Object.fromEntries(femaleOutfits.map(([choice, label, art]) => {

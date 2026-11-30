@@ -8,7 +8,7 @@ export const maleWardrobeFrames = {
   wardrobe_itadori_hoodie: [185, 828, 882, 426],
   wardrobe_jester_hoodie: [174, 738, 904, 516],
   wardrobe_korean_tshirt: [182, 884, 881, 370],
-  wardrobe_leather_jacket: [181, 875, 890, 379],
+  wardrobe_leather_jacket: [181, 874, 890, 380],
   wardrobe_manchester_united: [177, 851, 898, 403],
   wardrobe_spidey_hoodie: [183, 873, 886, 381],
   wardrobe_spidey_shirt: [173, 947, 906, 307],
