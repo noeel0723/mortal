@@ -31,7 +31,7 @@ input[type="checkbox"] { min-width: 1rem; min-height: 1rem; }
   background-image: conic-gradient(#e2eaf2 25%, #f4f6fa 0 50%, #e2eaf2 0 75%, #f4f6fa 0);
   background-size: 20px 20px;
 }
-.reference-image { display: block; width: calc(100% - 1.2rem); height: auto; border-radius: .4rem; margin: .6rem; image-rendering: pixelated; }
+.reference-image { display: block; width: 100%; height: auto; border-radius: .4rem; image-rendering: pixelated; }
 .guides { position: absolute; inset: 0; pointer-events: none; }
 .centerline, .eyeline { position: absolute; opacity: .66; }
 .centerline { top: 0; bottom: 0; border-left: 1px dashed #236eae; }

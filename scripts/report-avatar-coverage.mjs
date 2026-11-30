@@ -16,7 +16,7 @@ const lines = [
   `${present.length} of ${paths.size} palette derivatives present (${(bytes / 1024 / 1024).toFixed(2)} MiB).`,
   'The six backgrounds are applied behind the layers as solid colors.', '',
   'Adult male gameplay uses the modular renderer from age 18 through 44 when every selected part is available.',
-  'The adult female clean head is available in the workbench. Female, nonbinary, and other age-stage gameplay portraits currently use the procedural renderer.', '',
+  'The adult female Bob and Formal Suit prototype is available in the workbench. Female PNG gameplay activation is pending visual approval. Female, nonbinary, and other age-stage gameplay portraits use the procedural renderer.', '',
 ];
 for (const [templateId, catalog] of Object.entries(avatarManifest.catalog)) {
   lines.push(`## ${avatarManifest.templates[templateId].label}`, '',

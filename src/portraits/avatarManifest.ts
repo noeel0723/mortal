@@ -7,6 +7,7 @@ import { maleFacialFrames } from './maleFacialFrames.ts';
 import { maleWardrobeFrames } from './maleWardrobeFrames.ts';
 import { maleAccessoryFrames } from './maleAccessoryFrames.ts';
 import { maleBodyArtFrames } from './maleBodyArtFrames.ts';
+import { femaleAvatarFrames } from './femaleAvatarFrames.ts';
 
 export type AvatarPoint = readonly [x: number, y: number];
 export type HairBand = readonly [left: number, right: number, firstVisibleRow: number];
@@ -106,6 +107,12 @@ const maleAnchors = {
   leftLobe: [418, 705], rightLobe: [834, 705], chin: [626, 899],
   neck: [626, 1011], leftCollar: [494, 963], rightCollar: [758, 963],
 } as const;
+const femaleAnchors = {
+  origin: [0, 0], crown: [627, 193], leftBrow: [493, 525], rightBrow: [761, 525],
+  leftEye: [493, 615], rightEye: [761, 615], bridge: [627, 603], nose: [627, 725], mouth: [627, 795],
+  leftLobe: [423, 702], rightLobe: [831, 702], chin: [627, 894],
+  neck: [627, 1000], leftCollar: [515, 955], rightCollar: [739, 955],
+} as const;
 
 const maleHairstyles = {
   'Side Part': { frontHair: 'hair_male_side_part_front' },
@@ -120,13 +127,19 @@ const maleHairstyles = {
 
 const preparedMaleFrames = { ...malePackFrames, ...maleFacialFrames };
 
-function fittedMaleLayer(id: string, [x, y, width, height]: readonly [number, number, number, number],
-  label: string, slot: AvatarSlot, anchor: AvatarAnchor, sourceFile: string, palette?: AvatarPaletteAsset): AvatarLayerAsset {
-  const [anchorX, anchorY] = maleAnchors[anchor];
+type LayerFit = [id: string, frame: readonly [number, number, number, number], label: string, slot: AvatarSlot,
+  anchor: AvatarAnchor, sourceFile: string, palette?: AvatarPaletteAsset];
+
+function fittedLayer(template: AvatarTemplateId, [id, [x, y, width, height], label, slot, anchor, sourceFile, palette]: LayerFit): AvatarLayerAsset {
+  const [anchorX, anchorY] = (template === 'adult-male' ? maleAnchors : femaleAnchors)[anchor];
   return {
     label, file: `layers/aligned/${id}.png`, sourceFile, size: [width, height],
-    slot, templates: ['adult-male'], anchor, pivot: [anchorX - x, anchorY - y], palette,
+    slot, templates: [template], anchor, pivot: [anchorX - x, anchorY - y], palette,
   };
+}
+
+function fittedMaleLayer(...fit: LayerFit) {
+  return fittedLayer('adult-male', fit);
 }
 
 function preparedMaleLayer(id: keyof typeof preparedMaleFrames, label: string, slot: AvatarSlot, anchor: AvatarAnchor,
@@ -279,6 +292,43 @@ export const maleAvatarDefaults: Appearance = {
   skin: 0, background: 0, outfit: 0,
 };
 
+export const completeFemaleFace = {
+  eyebrows: 'eyebrows_female_classic', eyes: 'eyes_female_almond_amber',
+  nose: 'nose_female_button', mouth: 'mouth_female_natural',
+} as const satisfies AvatarSelection;
+export const completeFemaleAvatar = {
+  ...completeFemaleFace,
+  backHair: 'hair_female_bob_back', frontHair: 'hair_female_bob_front',
+  outfit: 'outfit_female_basic_formal_suit', collar: 'collar_female_basic_formal_suit',
+} as const satisfies AvatarSelection;
+export const femaleAvatarDefaults: Appearance = {
+  hair: 'Bob', hairColor: 'Copper', eyes: 'Almond', eyeColor: 'Amber', eyebrows: 'Classic',
+  nose: 'Button', mouth: 'Natural', skin: 0, background: 0, outfit: 0, beard: 'Clean Shaven',
+};
+
+function fittedFemaleLayer(id: keyof typeof femaleAvatarFrames, label: string, slot: AvatarSlot, anchor: AvatarAnchor,
+  sourceFile: string, palette?: AvatarPaletteAsset) {
+  return fittedLayer('adult-female', [id, femaleAvatarFrames[id], label, slot, anchor, `layers/${sourceFile}.png`, palette]);
+}
+
+const femaleSuitSource = 'outfits/outfit_female_basic_formal_suit';
+const femaleLayers = {
+  [completeFemaleFace.eyebrows]: fittedFemaleLayer(completeFemaleFace.eyebrows, 'Classic eyebrows', 'eyebrows',
+    'leftBrow', 'eyebrows/eyebrows_female_classic', hairPalette),
+  [completeFemaleFace.eyes]: fittedFemaleLayer(completeFemaleFace.eyes, 'Almond amber', 'eyes',
+    'leftEye', 'eyes/eyes_female_almond_amber', eyePalette),
+  [completeFemaleFace.nose]: fittedFemaleLayer(completeFemaleFace.nose, 'Button nose', 'nose',
+    'nose', 'noses/nose_female_button', skinPalette),
+  [completeFemaleFace.mouth]: fittedFemaleLayer(completeFemaleFace.mouth, 'Natural mouth', 'mouth',
+    'mouth', 'mouths/mouth_female_natural', skinPalette),
+  [completeFemaleAvatar.backHair]: fittedFemaleLayer(completeFemaleAvatar.backHair, 'Bob rear hair', 'backHair',
+    'crown', 'hair/hair_female_bob_back', hairPalette),
+  [completeFemaleAvatar.frontHair]: fittedFemaleLayer(completeFemaleAvatar.frontHair, 'Bob foreground hair', 'frontHair',
+    'crown', 'hair/hair_female_bob_front', hairPalette),
+  [completeFemaleAvatar.outfit]: fittedFemaleLayer(completeFemaleAvatar.outfit, 'Formal Suit', 'outfit', 'neck', femaleSuitSource),
+  [completeFemaleAvatar.collar]: fittedFemaleLayer(completeFemaleAvatar.collar, 'Formal Suit collar', 'collar', 'neck', femaleSuitSource),
+};
+
 export const avatarManifest: AvatarManifest = {
   templates: {
     'adult-male': {
@@ -293,15 +343,11 @@ export const avatarManifest: AvatarManifest = {
       size: adultSize,
       base: 'female-adult-head',
       reference: { file: 'references/female_reference.png', size: [1200, 1200] },
-      anchors: {
-        origin: [0, 0], crown: [627, 193], leftBrow: [493, 525], rightBrow: [761, 525],
-        leftEye: [493, 615], rightEye: [761, 615], bridge: [627, 603], nose: [627, 725], mouth: [627, 795],
-        leftLobe: [423, 702], rightLobe: [831, 702], chin: [627, 894],
-        neck: [627, 1000], leftCollar: [515, 955], rightCollar: [739, 955],
-      },
+      anchors: femaleAnchors,
     },
   },
   layers: {
+    ...femaleLayers,
     ...maleHairPack,
     ...outfitLayers,
     ...hatLayers,
@@ -358,10 +404,19 @@ export const avatarManifest: AvatarManifest = {
     },
     'female-adult-head': {
       label: 'Female base head', file: 'references/female_adult_base.png', size: adultSize,
-      slot: 'head', templates: ['adult-female'], anchor: 'origin', pivot: [0, 0],
+      slot: 'head', templates: ['adult-female'], anchor: 'origin', pivot: [0, 0], palette: skinPalette,
     },
   },
   catalog: {
+    'adult-female': {
+      head: { base: { head: 'female-adult-head' } },
+      hair: { Bob: { frontHair: completeFemaleAvatar.frontHair, backHair: completeFemaleAvatar.backHair }, Bald: {} },
+      eyes: { Almond: { eyes: completeFemaleFace.eyes } },
+      eyebrows: { Classic: { eyebrows: completeFemaleFace.eyebrows } },
+      nose: { Button: { nose: completeFemaleFace.nose } },
+      mouth: { Natural: { mouth: completeFemaleFace.mouth } },
+      outfit: { 0: { outfit: completeFemaleAvatar.outfit, collar: completeFemaleAvatar.collar } },
+    },
     'adult-male': {
       head: { base: { head: 'male-adult-head' } },
       hair: {

@@ -172,8 +172,9 @@ export function avatarClipPath(frame: AvatarFrame, clips: readonly AvatarFrame[]
 export function playableAvatar<T>(
   appearance: Appearance, age: number, gender: Gender, sourceFor: AvatarSource<T>, manifest: AvatarManifest = avatarManifest,
 ) {
-  if (gender === 'nonbinary' || portraitAge(age) !== 'adult') return undefined;
-  const templateId = gender === 'man' ? 'adult-male' : 'adult-female';
+  // The female catalog is workbench-only until the prototype is approved.
+  if (gender !== 'man' || portraitAge(age) !== 'adult') return undefined;
+  const templateId = 'adult-male';
   if (!manifest.catalog[templateId]) return undefined;
   const scene = resolveAvatarAppearance(templateId, appearance, sourceFor, manifest);
   return scene.issues.length ? undefined : scene;

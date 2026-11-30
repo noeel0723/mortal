@@ -27,16 +27,16 @@ Map existing Appearance IDs to assets in the template’s `catalog`. See [COVERA
 
 For colorable slots, record the palette family, the Appearance value that matches the source colors, and the variants. Hair, brows, and future facial hair use the shared hair ramps. Heads, noses, and mouths use the matching skin-tone transform. Add an iris mask for each eye artwork that marks the iris pigment in crop-local coordinates and protects the pupils, catchlights, sclera, and eyelids. When adding artwork with multiple materials, isolate the recolorable pixels before using the shared generators. Backgrounds use the same six colors as procedural portraits. A swatch never changes the frame, alpha, or any layer outside its palette family.
 
-1. Run `node scripts/align-male-avatar-face.mjs` and `node scripts/align-male-avatar-bust.mjs` to regenerate the approved male derivatives when needed. Run `node scripts/align-male-avatar-pack.mjs` for the hairstyle pack, Sharp Eyes, and Blue Layers. Run `node scripts/align-male-facial-features.mjs` for the additional facial features, using the approved face and pack derivatives already in the checkout. Run `node scripts/align-male-wardrobe.mjs` for the remaining outfits, `node scripts/align-male-accessories.mjs` for headwear and glasses, and `node scripts/align-male-body-art.mjs` for jewelry, tattoos, piercings and makeup. The preparation scripts produce cropped frames for the manifest.
+1. Run `node scripts/align-male-avatar-face.mjs` and `node scripts/align-male-avatar-bust.mjs` to regenerate the approved male derivatives when needed. Run `node scripts/align-male-avatar-pack.mjs` for the hairstyle pack, Sharp Eyes, and Blue Layers. Run `node scripts/align-male-facial-features.mjs` for the additional facial features, using the approved face and pack derivatives already in the checkout. Run `node scripts/align-male-wardrobe.mjs` for the remaining outfits, `node scripts/align-male-accessories.mjs` for headwear and glasses, and `node scripts/align-male-body-art.mjs` for jewelry, tattoos, piercings and makeup. Run `node scripts/align-female-avatar.mjs` for the female workbench prototype. The preparation scripts produce cropped frames for the manifest.
 2. Run `npm run avatars:palettes` to generate palette PNGs and `npm run avatars:palettes -- --check` to verify pixels and reproducibility.
 3. Run `npm run avatars:coverage` to refresh the catalog report.
 4. With Vite running, run `npm run test:web:avatar-preview` and `npm run test:web:avatar-game`.
 
-Web and native discover the same bundled files under `layers/aligned/` and `layers/palettes/`. Each variant is a reusable layer and the production web worker caches the bundled files for offline play. Saving a life stores only its existing Appearance values. The procedural image cache remains bounded at 96 entries.
+The production web worker caches gameplay assets from `layers/aligned/` and `layers/palettes/` for offline play. The female prototype artwork is imported separately by the web workbench while approval is pending. Each variant is a reusable layer. Saving a life stores only its existing Appearance values. The procedural image cache remains bounded at 96 entries.
 
 ## Complete Male Face preset
 
-The preset is for adult male alignment in the development preview. It shows the base plus eyes, eyebrows, nose, and mouth alongside the original finished portrait. Select **Base Head** to inspect the template alone. Each layer and each anchor marker has its own visibility control. The preview also renders the composition beside the reference at **144 px**, **44 px**, and **36 px**.
+The preset is for adult male alignment in the development preview. It shows the base plus eyes, eyebrows, nose, and mouth alongside the original finished portrait. Select **Clean Base Head** to inspect the template alone. Each layer and each anchor marker has its own visibility control. The preview also renders the composition beside the reference at **144 px**, **44 px**, and **36 px**.
 
 All four source components are 1254 × 1254, non-interlaced 8-bit RGBA with transparent surroundings. The files declare no physical DPI. The visible stepped contours typically hold at one x coordinate for 7–16 source rows, with a 23-row run on the outer left eyelid. Derivatives used by the renderer retain the same pixel density, with no scaling or recoloring. Visible bounds in the table use alpha ≥ 128. Coordinates and offsets refer to original source pixels, with left and right from the viewer’s perspective.
 
@@ -57,7 +57,7 @@ The face-only preset remains available for alignment alongside the full avatar p
 
 ## Complete Male Avatar prototype
 
-The development preview opens **Complete Male Avatar** for the male adult. **Complete Male Face** and **Base Head** remain available. The two hair passes, suit body, collar, head, and existing face layers each have their own toggle. The side-by-side view uses the original reference and exposes 1:1, 144 px, 44 px, and 36 px views.
+The development preview opens **Complete Male Avatar** for the male adult. **Complete Male Face** and **Clean Base Head** remain available. The two hair passes, suit body, collar, head, and existing face layers each have their own toggle. The side-by-side view uses the original reference and exposes 1:1, 144 px, 44 px, and 36 px views.
 
 All three supplied sources are non-interlaced 8-bit RGBA, 1254 × 1254, with partial alpha at some edges. None declares a physical DPI. The original contours are built from enlarged pixel steps. Representative edges hold for 12–15 rows on the rear hair, 13–16 on the foreground hair, and 12–15 on the shoulders. Transparent areas carry faint matte specks. The preparation script keeps adjacent soft edges and clears detached fringe pixels with almost no opacity.
 
@@ -93,7 +93,7 @@ Coordinates refer to the full source and destination canvas. Source bounds use a
 
 Sharp Eyes shifts the left eye by (+17, −60) and the right eye by (−5, −62) to place the pupils at the existing adult male anchors. Its iris mask uses separate bounds for each eye and preserves dark pupils, eyelids, sclera, and bright catchlights. Blue Layers is outfit `1` and its source is `outfit_male_basic_blue_layers.png`. It uses 96.1% horizontal scaling about source x=627, aligned to x=626, and keeps its original vertical position. The collar pass covers x=416–836 through y=1101. Both clothing passes share the same crop to keep the seam aligned at small sizes.
 
-The male catalog has nine hairstyles with artwork plus Bald. Copper for the new hairstyles and Amber for Sharp Eyes use the supplied source colors in the aligned derivatives. The remaining five colors are generated for each layer. Mullet reuses one hair color across both passes. Curtains and Middle Part retain separate IDs. The modular workbench groups hairstyles by the selected template's compatible PNG art. The female template currently has only the existing bare head preview. Other templates and ages use procedural portraits, with new IDs resolved through existing procedural styles.
+The male catalog has nine hairstyles with artwork plus Bald. Copper for the new hairstyles and Amber for Sharp Eyes use the supplied source colors in the aligned derivatives. The remaining five colors are generated for each layer. Mullet reuses one hair color across both passes. Curtains and Middle Part retain separate IDs. The modular workbench groups hairstyles by the selected template's compatible PNG art.
 
 ## Adult male facial features
 
@@ -220,3 +220,23 @@ Tattoo goes above the head and below the front collar. Necklaces have an open pa
 The supplied adult male catalog is complete. The coverage report identifies legacy hair, outfits, and hats still rendered procedurally when selected. The modular renderer applies to men ages 18–44. Custom Life shows a procedural birth portrait alongside the adult appearance preview and retains the selected IDs as the player ages.
 
 `generateAppearance()` picks from six original hairstyles. Five of the six fall back if retained into the adult male stage. `progressNpcStyle()` draws from all 24 hairstyles, so 14 of 24 hairstyle changes can select a legacy procedural option. Its optional hat roll can select two unsupported styles out of three. These are selection-pool odds, since the final render also depends on age and other equipped items. Template-aware automatic selection is deferred because those generation and progression paths also run outside the web avatar and across age stages. Existing NPCs keep their deterministic appearances.
+
+## Adult female workbench prototype
+
+The Female adult template opens **Complete Female Avatar**. **Complete Female Face** uses the base head and four facial layers. **Modular Appearance** opens with the Copper Bob, Almond Amber eyes, Basic Formal Suit, Skin tone 1 and the Warm sand background. **Clean Base Head** isolates the template. The reference is still a 1200 px PNG, displayed at the same width as the composition, including the 1254 px inspection mode. Female gameplay uses the procedural portrait while visual approval is pending.
+
+All seven source files are 1254 × 1254, 8-bit RGBA. The table records visible source bounds at alpha ≥128. The aligned crop frames are generated in `src/portraits/femaleAvatarFrames.ts`.
+
+| Source filename | Source bounds | Fitting |
+| --- | --- | --- |
+| `eyes_female_almond_amber.png` | (402,576)–(852,666) | The two pupils are at x=493 and x=761 with a center row of 614.5. Each eye scales 1.07 × 1.10 around its own pupil and lands at y=615. |
+| `eyebrows_female_classic.png` | (438,508)–(817,542) | Original placement and brow shape. Foreground Bob bangs can cover the upper edges. |
+| `nose_female_button.png` | (606,713)–(647,736) | Original placement and partial alpha. |
+| `mouth_female_natural.png` | (582,783)–(671,806) | Original placement and partial alpha. |
+| `hair_female_bob_front.png` | (266,121)–(987,996) | Original crown, side locks, and bangs. |
+| `hair_female_bob_back.png` | (386,620)–(867,901) | Original smaller inner-hair silhouette behind the head. |
+| `outfit_female_basic_formal_suit.png` | (198,942)–(1054,1253) | A local vertical fit lifts the collar sides by up to 6 px and lowers the tie join by up to 7 px. Body and collar have disjoint alpha and a shared crop. |
+
+The female neck spans about 220 pixels near the collar anchor. The front pass follows the collar around its sides and the shoulder flare. The suit keeps its source shoulder width and reaches the bottom row. Neutral features, lashes, and hair edges follow the individual component sources, whose linework differs slightly from the finished reference.
+
+The same palette ramps produce 35 female derivatives. Bob front, Bob back, and Classic Eyebrows share the six hair colors. A dedicated female iris mask uses nine authored iris pigment colors and bilateral bounds. The pale amber band along the lower iris follows the selected eye color. The pupil, neutral reflections, sclera, lid tint, and lashes keep their source RGB values. The female head midtone is approximately (246,195,160), close to the existing light calibration, so its Button Nose and Natural Mouth use the existing skin transform. The Formal Suit retains its fixed colors.

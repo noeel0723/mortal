@@ -85,7 +85,26 @@ try {
   assert.ok(await checkImage(reference, 1200, 1200));
   assert.match(await head.getAttribute('src'), /female_adult_base\.png/);
   await page.getByRole('button', { name: /left eye center.*493, 615/i }).waitFor();
-  await page.getByText('17 slots awaiting PNGs').waitFor();
+  assert.equal(await page.getByLabel('Preset').inputValue(), 'female-avatar');
+  assert.deepEqual(await page.getByLabel('Preset').locator('option').allTextContents(),
+    ['Clean Base Head', 'Complete Female Face', 'Complete Female Avatar', 'Modular Appearance']);
+  assert.deepEqual(await artboard.locator('img').evaluateAll((images) => images.map((img) => img.dataset.avatarSlot)),
+    ['backHair', 'outfit', 'head', 'collar', 'eyebrows', 'eyes', 'nose', 'mouth', 'frontHair']);
+  await page.getByLabel('Preset').selectOption('female-face');
+  assert.equal(await artboard.locator('img').count(), 5);
+  await page.getByLabel('Preset').selectOption('base');
+  assert.equal(await artboard.locator('img').count(), 1);
+  await page.getByLabel('Preset').selectOption('female-avatar');
+  await page.getByLabel('1:1 pixels').check();
+  assert.equal(await reference.evaluate((img) => img.clientWidth), 1254);
+  assert.equal(await reference.evaluate((img) => img.naturalWidth), 1200);
+  await page.getByLabel('1:1 pixels').uncheck();
+  assert.ok(Math.abs(await reference.evaluate((img) => img.clientWidth) - await artboard.evaluate((node) => node.clientWidth)) <= 1);
+  for (const size of [144, 44, 36]) {
+    const sample = page.getByTestId(`composition-${size}`);
+    assert.equal(await sample.evaluate((node) => node.clientWidth), size);
+    await sample.locator('[data-avatar-slot="frontHair"]').evaluate((img) => img.decode());
+  }
   if (process.env.MORTAL_CAPTURE_AVATAR) {
     await page.screenshot({ path: '.expo/web-qa/avatar-foundation-female-preview.png', fullPage: true });
     await page.getByLabel('Template').selectOption('adult-male');
@@ -347,15 +366,38 @@ try {
   assert.equal(await artboard.locator('[data-avatar-slot="makeup"]').count(), 0);
   await page.getByLabel('Template').selectOption('adult-female');
   await page.getByLabel('Preset').selectOption('modular');
-  assert.match(await basics.locator('option[value="0"]').textContent(), /Ink Layers.*Missing PNG/);
-  assert.equal(await hairstyle.locator('optgroup[label$="PNG options"]').count(), 0);
+  assert.equal(await basics.locator('option[value="0"]').textContent(), 'Formal Suit');
+  assert.deepEqual(await hairstyle.locator('optgroup[label="Female adult PNG options"] option').allTextContents(), ['Bob', 'Bald']);
+  for (const [label, value] of [
+    ['Hairstyle', 'Bob'], ['Hair color', 'Copper'], ['Eye shape', 'Almond'], ['Eye color', 'Amber'],
+    ['Eyebrows', 'Classic'], ['Nose', 'Button'], ['Mouth', 'Natural'], ['Skin tone', '0'], ['Facial hair', 'Clean Shaven'],
+    ['Outfit', '0'], ['Headwear', 'None'], ['Eyewear', 'None'], ['Freckles', 'None'], ['Makeup', 'Off'], ['Tattoo', ''], ['Piercing', ''],
+  ]) assert.equal(await page.getByLabel(label, { exact: true }).inputValue(), value);
+  assert.match(await page.getByTestId('avatar-support').textContent(), /Fully supported/);
+  await page.getByLabel('Hair color').selectOption('Honey');
+  await page.getByLabel('Eye color').selectOption('Violet');
+  await page.getByLabel('Skin tone').selectOption('5');
+  for (const [slot, pattern] of [
+    ['frontHair', /bob_front\.hair-honey/], ['backHair', /bob_back\.hair-honey/], ['eyebrows', /classic\.hair-honey/],
+    ['eyes', /almond_amber\.eye-violet/], ['head', /female_adult_base\.skin-5/],
+    ['nose', /button\.skin-5/], ['mouth', /natural\.skin-5/], ['collar', /collar_female_basic_formal_suit/],
+  ]) {
+    const img = artboard.locator(`img[data-avatar-slot="${slot}"]`);
+    assert.match(await img.getAttribute('src'), pattern);
+    await img.evaluate((node) => node.decode());
+  }
+  await hairstyle.selectOption('Bald');
+  assert.match(await page.getByTestId('avatar-support').textContent(), /Fully supported/);
+  assert.equal(await artboard.locator('[data-avatar-slot="frontHair"],[data-avatar-slot="backHair"]').count(), 0);
   await hairstyle.selectOption('Curtains');
   assert.match(await page.getByTestId('avatar-support').textContent(), /procedural fallback/);
   assert.equal(await artboard.locator('[data-avatar-slot="frontHair"]').count(), 0);
-  await page.setViewportSize({ width: 320, height: 640 });
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth));
+  if (!process.env.MORTAL_AVATAR_DESKTOP_ONLY) {
+    await page.setViewportSize({ width: 320, height: 640 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth));
+  }
   assert.deepEqual(errors, []);
-  console.log('Avatar workbench passed for both templates, 16 outfits, 10 hats, 8 glasses, jewelry, body art, and 1254px/144px/44px/36px.');
+  console.log('Avatar workbench passed for the completed male catalog and both female presets, palettes, fallback, and 1254px/144px/44px/36px.');
 } finally {
   await browser.close();
 }

@@ -7,12 +7,13 @@ import { postTransaction } from '../src/engine/journal.ts';
 import { ensureNpc, makeNpc } from '../src/engine/npcs.ts';
 import { styleQuote } from '../src/engine/personalStyle.ts';
 import { newWorld } from '../src/engine/world.ts';
-import { maleAvatarDefaults } from '../src/portraits/avatarManifest.ts';
+import { femaleAvatarDefaults, maleAvatarDefaults } from '../src/portraits/avatarManifest.ts';
 import { acknowledgeEvents, saveSlot, startBrowser, url } from './browserTestSupport.mjs';
 
 const browser = await startBrowser();
 try {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await browser.newPage(process.env.MORTAL_AVATAR_DESKTOP_ONLY ? { viewport: { width: 1180, height: 900 } } :
+    { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   page.setDefaultTimeout(30000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -29,6 +30,9 @@ try {
   life.year += character.age;
   life.family.forEach((person) => { person.age += character.age; });
   const father = life.family.find(({ role }) => role === 'Father');
+  const mother = life.family.find(({ role }) => role === 'Mother');
+  mother.age = 39;
+  mother.appearance = { ...femaleAvatarDefaults };
   father.appearance = { ...maleAvatarDefaults, hair: 'Low Fade', hairColor: 'Honey', eyes: 'Soft', eyeColor: 'Green', outfit: 1,
     skin: 3, background: 4, mouth: 'Full', beard: 'Short Beard', eyebrows: 'Straight', nose: 'Wide',
     accessories: { hat: 'Fedora', glasses: 'Cat-Eye Frames' }, wear: { outfit: 'manchester-united' } };
@@ -76,6 +80,10 @@ try {
   await page.goto(new URL(`#play/${id}/relationships`, url).href);
   const relationship = page.getByRole('button', { name: new RegExp(father.name) }).locator('.relationship-avatar .portrait');
   await checkPortrait(relationship, 11);
+  const femaleRelationship = page.getByRole('button', { name: new RegExp(mother.name) })
+    .locator('.relationship-avatar');
+  await femaleRelationship.locator('img.portrait[src^="data:image/png"]').waitFor();
+  assert.equal(await femaleRelationship.locator('[data-avatar-slot]').count(), 0);
   assert.equal(await relationship.evaluate((node) => node.offsetWidth), 44);
   assert.match(await relationship.locator('[data-avatar-slot="frontHair"]').getAttribute('src'), /hair-honey/);
   assert.match(await relationship.locator('[data-avatar-slot="eyes"]').getAttribute('src'), /soft_amber\.eye-green/);

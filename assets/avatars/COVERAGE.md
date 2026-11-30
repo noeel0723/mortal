@@ -2,11 +2,31 @@
 
 Regenerate with `npm run avatars:coverage`. The values in the tables are existing Appearance IDs.
 
-170 of 170 palette derivatives present (11.31 MiB).
+205 of 205 palette derivatives present (12.76 MiB).
 The six backgrounds are applied behind the layers as solid colors.
 
 Adult male gameplay uses the modular renderer from age 18 through 44 when every selected part is available.
-The adult female clean head is available in the workbench. Female, nonbinary, and other age-stage gameplay portraits currently use the procedural renderer.
+The adult female Bob and Formal Suit prototype is available in the workbench. Female PNG gameplay activation is pending visual approval. Female, nonbinary, and other age-stage gameplay portraits use the procedural renderer.
+
+## Female adult
+
+| Component | PNG-ready or intentionally bare | Missing artwork |
+| --- | --- | --- |
+| Hairstyle | `Bob`, `Bald` | `Crop`, `Sweep`, `Tousled`, `Long`, `Tied`, `Buzz Cut`, `Side Part`, `Middle Part`, `Curly Hair`, `Wavy Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Ponytail`, `Bun`, `Shaved`, `French Crop`, `Two Block`, `Taper Fade`, `Curtains`, `Low Fade`, `Mullet` |
+| Eye shape | `Almond` | `Round`, `Sharp`, `Soft` |
+| Eyebrows | `Classic` | `Straight`, `Arched` |
+| Nose | `Button` | `Straight`, `Wide`, `Upturned` |
+| Mouth | `Natural` | `Smile`, `Full`, `Small` |
+| Facial hair | `Clean Shaven` | `Light Stubble`, `Heavy Stubble`, `Mustache`, `Goatee`, `Short Beard`, `Full Beard` |
+| Outfit | `0` | `1`, `2`, `3`, `4`, `canvas-crew`, `harbor-suit`, `track-zip`, `night-pass`, `shop-coat`, `festival-wrap`, `velvet-collar`, `casual-tee`, `ferrari-jacket`, `itadori-hoodie`, `jester-hoodie`, `korean-tshirt`, `leather-jacket`, `manchester-united`, `spidey-hoodie`, `spidey-shirt`, `white-hoodie`, `white-sweatshirt` |
+| Headwear | `None` | `Ferrari Edition Cap`, `Knit Beanie`, `Bucket Hat`, `Fedora`, `Sun Hat`, `Black Cap`, `White Cap`, `New Era Cap`, `rain-crown`, `lookout-hat`, `ducati-cap`, `ferrari-racing-cap`, `monsters-university-cap`, `mugiwara-straw-hat`, `nba-snapback`, `spidey-cap` |
+| Eyewear | `None` | `Tony Stark Glasses`, `Round Frames`, `Aviators`, `Square Frames`, `Cat-Eye Frames`, `Prescription Frames`, `tide-frames`, `dusk-frames` |
+| Earrings | `None` | `seed-earclips`, `kite-earclips` |
+| Neck accessory | `None` | `moon-chain`, `woven-chain` |
+| Makeup | `Off` | `On` |
+| Freckles | `None` | `Freckles` |
+| Tattoo | `(none)` | `sprig`, `comet`, `waves` |
+| Piercing | `(none)` | `stud`, `ring`, `gem` |
 
 ## Male adult
 
@@ -32,6 +52,6 @@ The adult female clean head is available in the workbench. Female, nonbinary, an
 
 | Family | Original PNG color | Generated variants | Used by |
 | --- | --- | --- | --- |
-| hair | `Copper` | `Ink`, `Chestnut`, `Honey`, `Ash`, `Plum` | Side Part, Buzz Cut, French Crop, Two Block, Taper Fade, Curtains, Low Fade, Mullet, Mullet rear hair, Arched, Straight, Light Stubble, Heavy Stubble, Mustache, Goatee, Short Beard, Full Beard, Classic, Tousled rear hair, Tousled foreground hair |
-| eye | `Amber` | `Brown`, `Blue`, `Green`, `Gray`, `Violet` | Round, Soft, Sharp amber, Almond amber |
-| skin | `0` | `1`, `2`, `3`, `4`, `5` | Straight, Wide, Upturned, Smile, Full, Small, Freckles, Male base head, Button, Natural |
+| hair | `Copper` | `Ink`, `Chestnut`, `Honey`, `Ash`, `Plum` | Classic eyebrows, Bob rear hair, Bob foreground hair, Side Part, Buzz Cut, French Crop, Two Block, Taper Fade, Curtains, Low Fade, Mullet, Mullet rear hair, Arched, Straight, Light Stubble, Heavy Stubble, Mustache, Goatee, Short Beard, Full Beard, Classic, Tousled rear hair, Tousled foreground hair |
+| eye | `Amber` | `Brown`, `Blue`, `Green`, `Gray`, `Violet` | Almond amber, Round, Soft, Sharp amber, Almond amber |
+| skin | `0` | `1`, `2`, `3`, `4`, `5` | Button nose, Natural mouth, Straight, Wide, Upturned, Smile, Full, Small, Freckles, Male base head, Button, Natural, Female base head |

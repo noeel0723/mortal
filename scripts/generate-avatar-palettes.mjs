@@ -4,6 +4,7 @@ import { avatarManifest } from '../src/portraits/avatarManifest.ts';
 import { avatarHairRamps, avatarIrisRamps, avatarSkinMidtones, avatarVariantFile } from '../src/portraits/avatarPalettes.ts';
 import { malePackFrames } from '../src/portraits/malePackFrames.ts';
 import { maleFacialFrames } from '../src/portraits/maleFacialFrames.ts';
+import { femaleAvatarFrames } from '../src/portraits/femaleAvatarFrames.ts';
 import { encodeRgba, readRgba } from './lib/avatar-png.mjs';
 import { maleSourceIris } from './lib/male-eye-layout.mjs';
 
@@ -48,11 +49,24 @@ function preparedEyeMask(shape) {
   return (x, y, r, g, b) => maleSourceIris(shape, left + x, top + y, r, g, b);
 }
 
+// The pale amber band at the bottom is part of the iris ramp. The neutral
+// reflections, sclera, lid tint, lashes, and black pupil keep their source RGB.
+const femaleIrisPigments = new Set([0x3e200f, 0x965120, 0xa3632c, 0x75401d, 0xc17c33, 0xe0a24d, 0xf8d68d, 0xedb967, 0xfbe1a0]);
+
+function femaleAlmondIris(x, y, r, g, b) {
+  const [left, top] = femaleAvatarFrames.eyes_female_almond_amber;
+  const canvasX = left + x, canvasY = top + y;
+  return canvasY >= 584 && canvasY <= 673 &&
+    ((canvasX >= 441 && canvasX <= 536) || (canvasX >= 719 && canvasX <= 814)) &&
+    femaleIrisPigments.has(r << 16 | g << 8 | b);
+}
+
 const irisMasks = {
   'male-almond-amber-eyes': almondIris,
   'male-sharp-amber-eyes': sharpIris,
   eyes_male_round_amber: preparedEyeMask('round'),
   eyes_male_soft_amber: preparedEyeMask('soft'),
+  eyes_female_almond_amber: femaleAlmondIris,
 };
 
 function recolor(id, width, source, palette, variant) {
