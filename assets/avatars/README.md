@@ -19,7 +19,7 @@ Run `npm run web` and open `http://127.0.0.1:5173/avatar-preview.html`. Use **Ge
 
 `src/portraits/portraitAge.ts` defines the age starts and representative workbench ages. The procedural and modular renderers use the same `portraitAge()`. The manifest can register `infant`, `child`, `teen`, `adult`, `mature`, and `elder` with `-male` or `-female`. A planned ID needs an independent template entry and appearance catalog before it can be enabled for web gameplay. [COVERAGE.md](COVERAGE.md) lists the currently registered templates, available choices, and missing artwork.
 
-`resolvePlayableAvatar()` checks the exact template ID, catalog, renderer allowlist, and selected layers or palette files in order. `playableAvatar()` exposes complete PNG scenes to gameplay. If a required image fails during browser loading, the web portrait component displays the full procedural image. Web gameplay currently enables `adult-male` and `adult-female`. The original boolean renderer opt-in still enables only those two adult IDs. A future stage can be registered for inspection before adding its ID to `webAvatarTemplateSupport`.
+`resolvePlayableAvatar()` checks the exact template ID, catalog, renderer allowlist, and selected layers or palette files in order. `playableAvatar()` exposes complete PNG scenes to gameplay. If a required image fails during browser loading, the web portrait component displays the full procedural image. Web gameplay enables `adult-male`, `adult-female`, `teen-male`, and `teen-female`. The original boolean renderer opt-in still enables the two adult IDs. Child is registered for development inspection.
 
 The template resolver reads the character's saved `Appearance`. Skin, eyes, eyebrows, nose, mouth, hairstyle, dye, and equipment carry across age stages. Each template translates the same IDs into anatomy-specific artwork. The existing procedural renderer retains its graying and thinning behavior, including hair dye. Future mature and elder PNG art should use the existing aging profile and dye state for any aging-specific overlay or palette work. Template and asset choices require no save fields.
 
@@ -142,6 +142,12 @@ The pupil centers in the complete portrait are approximately (535,611) and (746,
 Run `node scripts/align-male-avatar-face.mjs` to regenerate the four derivatives in `layers/aligned/`. The script copies connected source pixels at integer offsets and crops the transparent margins. It drops alpha-1 matte specks, including tiny red, green, and yellow edge fragments, and detached low-alpha debris. The committed derivatives omit 1,093 nonzero-alpha pixels from the eyes, 913 from the brows, and 146 from the nose. All 1,677 nonzero-alpha mouth pixels are retained. The four source PNGs remain the inputs.
 
 The face-only preset remains available for alignment alongside the full avatar prototype.
+
+## Child Facial Calibration
+
+The Child stage covers ages 3–11. In `/avatar-preview.html`, select **Male child** or **Female child** for the representative age of 7. **Clean Base Head** and **Facial Calibration** support anatomy guides and the adjustable completed reference overlay. Facial Calibration also supports all 15 fitted selections, shared palettes, component bounds, independent layer visibility, and **Compare with Teen source**. The composition can be checked at 1:1, 144, 44 and 36 px.
+
+Rebuild the aligned files and metadata with `node scripts/align-child-facial-features.mjs`, then run `npm run avatars:palettes` and `npm run avatars:coverage`. The [Child facial audit](CHILD-FACIAL-AUDIT.md) records origin and placement, source palette calibrations, the complete reuse matrix and limits of the current fit. The manifest-backed web build excludes Child PNGs. Child gameplay uses procedural portraits while shared hair and outfits await fitting.
 
 ## Complete Male Avatar prototype
 

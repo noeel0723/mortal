@@ -45,6 +45,7 @@ function cell(stage, gender) {
   const hasBase = base?.slot === 'head' && base.templates.includes(id) && existsSync(new URL(base.file, root));
   if (!avatarManifest.catalog[id] || !hasBase) return `\`${id}\` · registered, catalog or base incomplete`;
   if (stage === 'teen') return `\`${id}\` · ${basicOutfits(id, avatarManifest.catalog[id])}/5 basic outfits · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
+  if (stage === 'child') return `\`${id}\` · facial calibration · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
   return `\`${id}\` · registered, ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'web opt-in pending'}`;
 }
 for (const [i, { id, label, from }] of portraitAgeStages.entries()) {
@@ -57,7 +58,15 @@ for (const [templateId, template] of Object.entries(avatarManifest.templates)) {
   const catalog = avatarManifest.catalog[templateId];
   if (!catalog) continue;
   const teen = templateId.startsWith('teen-');
+  const child = templateId.startsWith('child-');
   lines.push(`## ${template.label}`, '');
+  if (child) {
+    const features = ['eyes', 'eyebrows', 'nose', 'mouth'];
+    const fitted = features.reduce((total, slot) => total + Object.values(catalog[slot] ?? {})
+      .filter((group) => isPresent(templateId, group)).length, 0);
+    lines.push(`${fitted}/15 fitted facial features accompany the clean base. The five additional palette values per layer and six backgrounds are available in Facial Calibration.`,
+      'See the [Child facial audit](CHILD-FACIAL-AUDIT.md) for source dependencies, measurements and visual limitations.', '');
+  }
   if (teen) lines.push(
     'One clean base and 15 aligned facial feature PNGs, with five extra color variants per layer. The complete reference is separate.',
     `Facial Calibration supports all 192 facial shape combinations. Hairstyle Calibration supports ${Object.keys(catalog.hair ?? {}).length - 1} fitted styles and Bald. Complete Teen Avatar has ${basicOutfits(templateId, catalog)}/5 fitted basic outfits with separate body and front collar PNGs.`,
@@ -89,7 +98,8 @@ for (const { label, palette, templates, slot } of Object.values(avatarManifest.l
   const key = JSON.stringify(palette);
   const group = paletteGroups.get(key) ?? { ...palette, labels: [] };
   const teen = templates.some((id) => id.startsWith('teen-'));
-  const description = teen ? (slot === 'frontHair' || slot === 'backHair' ? 'Teen fitted hairstyles' : 'Teen facial layers') : label;
+  const child = templates.some((id) => id.startsWith('child-'));
+  const description = child ? 'Child facial layers' : teen ? (slot === 'frontHair' || slot === 'backHair' ? 'Teen fitted hairstyles' : 'Teen facial layers') : label;
   if (!group.labels.includes(description)) group.labels.push(description);
   paletteGroups.set(key, group);
 }

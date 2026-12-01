@@ -171,7 +171,8 @@ function resolveAvatarComponents<T>(
   const choices = avatarComponentChoices(appearance);
   const selection: AvatarSelection = {};
   const issues: string[] = [];
-  const inspect = templateId.startsWith('teen-');
+  const teen = templateId.startsWith('teen-');
+  const inspect = teen || templateId.startsWith('child-');
   const compatibility: AvatarCompatibilityDecision[] = [];
   for (const component of components ?? Object.keys(choices) as AvatarComponent[]) {
     const choice = choices[component];
@@ -181,7 +182,7 @@ function resolveAvatarComponents<T>(
     if (decision.status === 'omitted') continue;
     const slots: readonly AvatarSlot[] = avatarComponentSlots[component];
     const bareHead = component === 'hair' && choice === 'Bald';
-    const requiresCollar = inspect && component === 'outfit' && /^[0-4]$/.test(choice);
+    const requiresCollar = teen && component === 'outfit' && /^[0-4]$/.test(choice);
     if (!group || (!bareHead && !group[slots[0]!]) || (requiresCollar && !group.collar)) {
       if (group) {
         decision.status = 'invalid-asset';

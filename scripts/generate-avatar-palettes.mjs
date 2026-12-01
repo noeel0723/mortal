@@ -7,6 +7,7 @@ import { maleFacialFrames } from '../src/portraits/maleFacialFrames.ts';
 import { femaleAvatarFrames, femaleEyeCenters } from '../src/portraits/femaleAvatarFrames.ts';
 import { femaleCatalogFrames } from '../src/portraits/femaleCatalogFrames.ts';
 import { teenFacialFrames } from '../src/portraits/teenFacialFrames.ts';
+import { childFacialFrames } from '../src/portraits/childFacialFrames.ts';
 import { encodeRgba, readRgba } from './lib/avatar-png.mjs';
 import { maleSourceIris } from './lib/male-eye-layout.mjs';
 
@@ -73,17 +74,17 @@ function femalePackIris(shape, regions) {
 
 // The teen art contains many near-identical RGBs. Fit each mask to its
 // measured iris window and reject dark pupil, lid, and near-neutral pixels.
-function teenIrisMask(regions, x, y, r, g, b) {
+function fittedIrisMask(regions, x, y, r, g, b) {
   return r >= 76 && r - g >= 15 && g - b >= 12 && r - b >= 41 &&
     regions.some(([left, top, right, bottom]) => x >= left && x <= right && y >= top && y <= bottom);
 }
 
-const teenIrisMasks = Object.fromEntries(Object.values(teenFacialFrames).flatMap((frames) =>
+const fittedIrisMasks = Object.fromEntries([...Object.values(teenFacialFrames), ...Object.values(childFacialFrames)].flatMap((frames) =>
   Object.entries(frames).flatMap(([id, data]) => 'iris' in data ?
-    [[id, (x, y, r, g, b) => teenIrisMask(data.iris, x, y, r, g, b)]] : [])));
+    [[id, (x, y, r, g, b) => fittedIrisMask(data.iris, x, y, r, g, b)]] : [])));
 
 const irisMasks = {
-  ...teenIrisMasks,
+  ...fittedIrisMasks,
   'male-almond-amber-eyes': almondIris,
   'male-sharp-amber-eyes': sharpIris,
   eyes_male_round_amber: preparedEyeMask('round'),
@@ -167,7 +168,7 @@ for (const [id, asset] of Object.entries(avatarManifest.layers)) {
         }
       }
       if (!modified) throw Error(`Palette has no visible effect in ${target.pathname}`);
-    } else {
+    } else if (!existsSync(target) || !readFileSync(target).equals(encoded)) {
       writeFileSync(target, encoded);
     }
     count++;

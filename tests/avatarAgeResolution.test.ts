@@ -38,7 +38,12 @@ test('web lifespan boundaries select exact Teen and Adult anatomy and retain who
         assert.deepEqual(result.scene, resolveAvatarAppearance(id, appearance, fromDisk));
       } else {
         assert.equal(result.mode, 'procedural');
-        assert.match(result.issues.join(' '), /planned.*no registered artwork/);
+        if (stage === 'child') {
+          assert.ok(avatarManifest.templates[id]);
+          assert.match(result.issues.join(' '), /Renderer does not enable child-/);
+        } else {
+          assert.match(result.issues.join(' '), /planned.*no registered artwork/);
+        }
         assert.equal(result.preview, undefined);
         assert.match(portraitSrc(appearance, age, gender), /^data:image\/png;base64,/);
       }
