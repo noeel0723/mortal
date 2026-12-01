@@ -65,8 +65,9 @@ test('every adult hairstyle has an independently fitted Teen group under its exi
     const bald = resolveAvatarHairstyle(id, { ...appearance, hair: 'Bald' }, source);
     assert.deepEqual(bald.layers, resolveAvatarFace(id, appearance, source).layers);
     assert.deepEqual(bald.issues, []);
-    const at17 = resolvePlayableAvatar(appearance, 17, gender, () => assert.fail('Gameplay looked up a Teen hairstyle.'), avatarManifest, webAvatarTemplateSupport);
-    assert.equal(at17.mode, 'procedural');
+    const at17 = resolvePlayableAvatar(appearance, 17, gender, source, avatarManifest, webAvatarTemplateSupport);
+    assert.equal(at17.mode, 'png');
+    assert.equal(at17.templateId, id);
     assert.equal(resolvePlayableAvatar(appearance, 18, gender, source, avatarManifest, webAvatarTemplateSupport).mode, 'png');
   }
   assert.equal(rasterCount, 25);

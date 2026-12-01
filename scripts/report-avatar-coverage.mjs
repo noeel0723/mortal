@@ -3,6 +3,7 @@ import { avatarManifest, avatarTemplateFor } from '../src/portraits/avatarManife
 import { avatarVisualRule } from '../src/portraits/avatarCompatibility.ts';
 import { avatarAppearanceFields } from '../src/portraits/avatarOptions.ts';
 import { avatarVariantFile } from '../src/portraits/avatarPalettes.ts';
+import { webAvatarRuntimeFiles } from '../src/portraits/avatarRuntimeFiles.ts';
 import { webAvatarTemplateSupport } from '../src/portraits/avatarScene.ts';
 import { portraitAgeStages } from '../src/portraits/portraitAge.ts';
 
@@ -58,8 +59,9 @@ for (const [templateId, template] of Object.entries(avatarManifest.templates)) {
   const teen = templateId.startsWith('teen-');
   lines.push(`## ${template.label}`, '');
   if (teen) lines.push(
-    '16 original facial assets and 16 aligned PNGs, plus five extra color variants per layer. The complete reference is separate.',
+    'One clean base and 15 aligned facial feature PNGs, with five extra color variants per layer. The complete reference is separate.',
     `Facial Calibration supports all 192 facial shape combinations. Hairstyle Calibration supports ${Object.keys(catalog.hair ?? {}).length - 1} fitted styles and Bald. Complete Teen Avatar has ${basicOutfits(templateId, catalog)}/5 fitted basic outfits with separate body and front collar PNGs.`,
+    `The registered catalog references ${webAvatarRuntimeFiles(avatarManifest, [templateId]).length} runtime PNG paths including palettes. ${webAvatarTemplateSupport.includes(templateId) ? 'Web gameplay enables complete supported combinations.' : 'The workbench is the available PNG renderer for this template.'}`,
     'See the [facial pixel audit](TEEN-FACIAL-AUDIT.md), [hairstyle audit](TEEN-HAIRSTYLE-AUDIT.md), [outfit audit](TEEN-OUTFIT-AUDIT.md), and [visual compatibility report](TEEN-VISUAL-COMPATIBILITY.md).', '',
   );
   lines.push(

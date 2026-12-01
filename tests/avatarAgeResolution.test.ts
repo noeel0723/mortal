@@ -10,6 +10,7 @@ import { newWorld } from '../src/engine/world.ts';
 import { avatarManifest, femaleAvatarDefaults, maleAvatarDefaults } from '../src/portraits/avatarManifest.ts';
 import type { AvatarManifest, AvatarTemplateId } from '../src/portraits/avatarManifest.ts';
 import { playableAvatar, resolveAvatarAppearance, resolvePlayableAvatar, webAvatarTemplateSupport } from '../src/portraits/avatarScene.ts';
+import type { AvatarResolution } from '../src/portraits/avatarScene.ts';
 import { portraitSrc } from '../src/portraits/portrait.ts';
 import { portraitAge } from '../src/portraits/portraitAge.ts';
 
@@ -19,33 +20,30 @@ const boundaries = [
   [18, 'adult'], [44, 'adult'], [45, 'mature'], [64, 'mature'], [65, 'elder'], [90, 'elder'],
 ] as const;
 
-test('lifespan boundaries select the exact template and fall back before asset lookup when unregistered or preview-only', () => {
+test('web lifespan boundaries select exact Teen and Adult anatomy and retain whole fallback at other stages', () => {
+  assert.deepEqual(webAvatarTemplateSupport, ['adult-male', 'adult-female', 'teen-male', 'teen-female']);
   for (const [age, stage] of boundaries) {
     assert.equal(portraitAge(age), stage);
     for (const [gender, suffix, appearance] of [
       ['man', 'male', maleAvatarDefaults], ['woman', 'female', femaleAvatarDefaults],
     ] as const) {
-      const source = stage === 'adult' ? fromDisk : () => assert.fail('Tried to load PNG assets for a stage outside the gameplay allowlist.');
-      const result = resolvePlayableAvatar(appearance, age, gender, source, avatarManifest, webAvatarTemplateSupport);
+      const supported = stage === 'adult' || stage === 'teen';
+      const source = supported ? fromDisk : () => assert.fail('Tried to load PNG assets for a stage outside the gameplay allowlist.');
+      const result: AvatarResolution<string> = resolvePlayableAvatar(appearance, age, gender, source, avatarManifest, webAvatarTemplateSupport);
       const id = `${stage}-${suffix}` as const;
       assert.equal(result.templateId, id);
       assert.equal(result.stage, stage);
-      if (stage === 'adult') {
+      if (supported) {
         assert.equal(result.mode, 'png');
         assert.deepEqual(result.scene, resolveAvatarAppearance(id, appearance, fromDisk));
       } else {
         assert.equal(result.mode, 'procedural');
-        if (stage === 'teen') {
-          assert.ok(avatarManifest.templates[id]);
-          assert.deepEqual(result.issues, [`Renderer does not enable ${id}.`]);
-        } else {
-          assert.match(result.issues.join(' '), /planned.*no registered artwork/);
-        }
+        assert.match(result.issues.join(' '), /planned.*no registered artwork/);
         assert.equal(result.preview, undefined);
         assert.match(portraitSrc(appearance, age, gender), /^data:image\/png;base64,/);
       }
     }
-    const nonbinary = resolvePlayableAvatar(maleAvatarDefaults, age, 'nonbinary', () => assert.fail('Unexpected PNG lookup.'),
+    const nonbinary: AvatarResolution<string> = resolvePlayableAvatar(maleAvatarDefaults, age, 'nonbinary', () => assert.fail('Unexpected PNG lookup.'),
       avatarManifest, webAvatarTemplateSupport);
     assert.equal(nonbinary.mode, 'procedural');
     assert.equal(nonbinary.templateId, undefined);
@@ -112,7 +110,10 @@ test('an independently registered stage needs exact template compatibility and a
 });
 
 test('Age Up and reload preserve facial identity, dye, selected clothing, ownership and family IDs at stage changes', () => {
-  for (const age of [2, 11, 17, 44, 64]) {
+  for (const [age, beforeTemplate, afterTemplate] of [
+    [2, undefined, undefined], [11, undefined, 'teen-female'], [17, 'teen-female', 'adult-female'],
+    [44, 'adult-female', undefined], [64, undefined, undefined], [11, undefined, undefined], [17, undefined, 'adult-female'],
+  ] as const) {
     const life = createLife(16);
     life.character.age = age;
     life.character.gender = 'woman';
@@ -125,7 +126,9 @@ test('Age Up and reload preserve facial identity, dye, selected clothing, owners
     if (age >= 5) {
       postTransaction(life, 'Test savings', 50000, 'other');
       assert.equal(applyStyle(life, { type: 'personal-style', change: 'buy', item: 'french-beret' }), null);
-      assert.equal(applyStyle(life, { type: 'personal-style', change: 'wear', slot: 'hat', item: 'french-beret' }), null);
+      if ((age === 11 && !afterTemplate) || (age === 17 && !beforeTemplate)) {
+        assert.equal(applyStyle(life, { type: 'personal-style', change: 'wear', slot: 'hat', item: 'french-beret' }), null);
+      }
     }
     const before = decodeLife(JSON.stringify(life));
     const snapshot = JSON.stringify(before);
@@ -136,9 +139,12 @@ test('Age Up and reload preserve facial identity, dye, selected clothing, owners
     assert.deepEqual(after.character.appearance, before.character.appearance);
     assert.deepEqual(after.personalCare?.style?.owned, before.personalCare?.style?.owned);
     assert.deepEqual(after.family.map(({ id, role }) => [id, role]), before.family.map(({ id, role }) => [id, role]));
-    const scene = playableAvatar(after.character.appearance, after.character.age, after.character.gender, fromDisk,
-      avatarManifest, webAvatarTemplateSupport);
-    assert.equal(!!scene, age === 17);
+    for (const [saved, expected] of [[before, beforeTemplate], [after, afterTemplate]] as const) {
+      const { appearance, age, gender } = saved.character;
+      const rendering = resolvePlayableAvatar(appearance, age, gender, fromDisk, avatarManifest, webAvatarTemplateSupport);
+      assert.equal(rendering.mode, expected ? 'png' : 'procedural');
+      if (rendering.mode === 'png') assert.equal(rendering.templateId, expected);
+    }
     assert.equal(JSON.stringify(before), snapshot);
   }
 });

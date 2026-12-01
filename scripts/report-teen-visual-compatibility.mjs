@@ -4,14 +4,16 @@ import { appearanceOptions, generateAppearance } from '../src/engine/appearance.
 import { avatarVisualRules } from '../src/portraits/avatarCompatibility.ts';
 import { avatarManifest, hairstyleReviewedForTeenOutfit } from '../src/portraits/avatarManifest.ts';
 import { avatarAppearanceFields } from '../src/portraits/avatarOptions.ts';
+import { webAvatarRuntimeFiles } from '../src/portraits/avatarRuntimeFiles.ts';
 import { resolvePlayableAvatar, webAvatarTemplateSupport } from '../src/portraits/avatarScene.ts';
 import { teenOutfitFrames } from '../src/portraits/teenOutfitFrames.ts';
 
 const root = new URL('../assets/avatars/', import.meta.url);
 const destination = new URL('TEEN-VISUAL-COMPATIBILITY.md', root);
 const cache = new Map();
+const productionPaths = new Set(webAvatarRuntimeFiles());
 function fromDisk(file) {
-  if (!cache.has(file)) cache.set(file, existsSync(new URL(file, root)));
+  if (!cache.has(file)) cache.set(file, productionPaths.has(file) && existsSync(new URL(file, root)));
   return cache.get(file) ? file : undefined;
 }
 
@@ -55,7 +57,8 @@ for (const [id] of templates) {
 lines.push('',
   'Rejected fits include Long → Two-Tone Long Layers, which changes loose strand shape and adds a permanent streak pattern, and Tied → Ponytail, which changes the original short tied silhouette and tail length. Shaved → Buzz Cut leaves a fuller scalp silhouette. Curly Hair, Pompadour and Braided Hair lack a similarly textured or shaped fit. Assets fitted only to the other template require their own anatomy review.', '',
   '## Deterministic generated appearances', '',
-  'The sample uses seeds 1–' + samples + ' for each row. It calls the unchanged generator with identity `player` or `npc:<seed>`. The resolver is isolated at age 15 with the corresponding template temporarily passed as a test argument. Files are checked against local registered assets. Live Teen eligibility remains ' + (templates.some(([id]) => webAvatarTemplateSupport.includes(id)) ? 'enabled' : 'disabled') + '.',
+  'The sample uses seeds 1–' + samples + ' for each row. It calls the existing generator with identity `player` or `npc:<seed>` and uses the gameplay resolver at age 15. A file counts only when the production catalog includes it and it exists locally.',
+  'Teen templates enabled by the web renderer · ' + show(templates.filter(([id]) => webAvatarTemplateSupport.includes(id)).map(([id]) => id)) + '.',
   'The sample measures automatic Appearance values. It does not simulate salon choices, equipped cosmetics, owned wardrobe items or browser decode failures.', '',
   '| Template | Identity | Samples | Exact PNG | Substitute PNG | Procedural | Fallback reasons (counts) |',
   '| --- | --- | ---: | ---: | ---: | ---: | --- |');
@@ -66,7 +69,7 @@ for (const [id, gender] of templates) {
     const failures = new Map();
     for (let seed = 1; seed <= samples; seed++) {
       const appearance = generateAppearance(seed, identity === 'player' ? identity : 'npc:' + seed);
-      const result = resolvePlayableAvatar(appearance, 15, gender, fromDisk, avatarManifest, [id]);
+      const result = resolvePlayableAvatar(appearance, 15, gender, fromDisk, avatarManifest, webAvatarTemplateSupport);
       if (result.mode === 'png') {
         if (result.scene.compatibility?.some(({ status }) => status === 'substituted')) substituted++;
         else exact++;
@@ -102,13 +105,9 @@ for (const { component, label, options } of avatarAppearanceFields) {
 const wardrobe = Object.entries(styleItems).filter(([, item]) => item.slot === 'outfit').map(([id]) => id);
 lines.push('| Equipped wardrobe | ' + show(wardrobe) + ' | Retain fallback until the exact garment is fitted. Open garments require dedicated Teen upper-body art and garment-specific apertures. |');
 
-lines.push('', '## Web activation checklist', '',
-  '1. Review the five fitted garments per template and agree on a fallback target for the generated hairstyles still missing. Prioritize exact or shape-faithful Long and Tied fits, then Teen bridge alignment for prescription frames and crown alignment for headwear.',
-  '2. Review the shared resolver in `src/portraits/avatarScene.ts` and explicitly enable the approved Teen templates in `webAvatarTemplateSupport`. Remove the matching production asset exclusions in `web/avatarSources.ts` only for approved assets. Inspect build output and the offline precache in `vite.config.ts` and `web/offline.js`, including version changes and a cold offline launch.',
-  '3. Exercise the common `web/portraits.tsx` and `web/avatarPng.tsx` paths in character headers, My Profile, relationships, Personal Style and wardrobe previews. Use the fitted basic outfit names where the web Personal Style and wardrobe previews show PNG artwork. Verify that network errors, corrupt files and unsupported equipped pieces switch the entire portrait to procedural rendering.',
-  '4. Test custom creation and seeded creation (`src/engine/create.ts`), NPC generation (`appearance.ts`, `npcs.ts`, school, workplace and library), age transitions at 12 and 18, and save/reload (`src/database/codec.ts`). Check that stored appearance, hair color, accessories, and wardrobe ownership survive every transition. Recheck Adult, nonbinary and unsupported-age portraits.',
-  '',
-  'Basic outfit readiness covers ten silhouettes at the reviewed hair pairings. Purchased garments, equipped cosmetics, and unresolved hairstyles still need explicit support or complete procedural fallback. Garments exposing more than the clean neck require supplied `body_teen_male_upper.png` or `body_teen_female_upper.png` with a measured neckline. No gameplay allowlist or save changes are required for this development phase.', '',
+lines.push('', '## Production validation and remaining coverage', '',
+  'See the [Teen web release audit](TEEN-WEB-RELEASE.md) for gameplay entry points, source and precache behavior, lifespan transitions, storage invariants, and the Child asset handoff.',
+  'Purchased garments, equipped cosmetics and unresolved hairstyles use complete procedural fallback. Garments exposing more than the clean neck require supplied `body_teen_male_upper.png` or `body_teen_female_upper.png` with a measured neckline.', '',
 );
 const report = lines.join('\n');
 if (process.argv.includes('--check')) {

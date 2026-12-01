@@ -143,15 +143,18 @@ test('Teen eye variants recolor iris pigment while preserving pupil, sclera and 
   }
 });
 
-test('Teen face catalogs diagnose invalid IDs and missing files without granting gameplay support', () => {
+test('web gameplay uses complete Teen faces from age 12 through 17 and diagnoses missing or invalid choices', () => {
   for (const [sex, gender] of [['male', 'man'], ['female', 'woman']] as const) {
     const id = `teen-${sex}` as const;
     const appearance = defaults[sex];
     for (const age of [12, 15, 17]) {
-      const result = resolvePlayableAvatar(appearance, age, gender, () => assert.fail('Gameplay looked up a Teen PNG.'), avatarManifest, webAvatarTemplateSupport);
-      assert.deepEqual(result, { mode: 'procedural', stage: 'teen', templateId: id, issues: [`Renderer does not enable ${id}.`] });
+      const result = resolvePlayableAvatar(appearance, age, gender, source, avatarManifest, webAvatarTemplateSupport);
+      assert.equal(result.mode, 'png');
+      assert.equal(result.stage, 'teen');
+      assert.equal(result.templateId, id);
+      assert.ok(result.scene.layers.some(({ slot }) => slot === 'collar'));
     }
-    const optedIn = resolvePlayableAvatar({ ...appearance, wear: { outfit: 'leather-jacket' } }, 15, gender, source, avatarManifest, [id]);
+    const optedIn = resolvePlayableAvatar({ ...appearance, wear: { outfit: 'leather-jacket' } }, 15, gender, source, avatarManifest, webAvatarTemplateSupport);
     assert.equal(optedIn.mode, 'procedural');
     assert.match(optedIn.issues.join(' '), /No PNG mapping for outfit/);
     const missing = resolveAvatarFace(id, { ...appearance, mouth: 'Full' }, (file) => file.includes('_full') ? undefined : source(file));

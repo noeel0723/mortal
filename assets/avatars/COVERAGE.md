@@ -13,7 +13,7 @@ Each PNG portrait requires compatible assets for its exact age and gender templa
 | --- | --- | --- | --- |
 | Infant | 0–2 | `infant-male` · planned, no PNG artwork | `infant-female` · planned, no PNG artwork |
 | Child | 3–11 | `child-male` · planned, no PNG artwork | `child-female` · planned, no PNG artwork |
-| Teen | 12–17 | `teen-male` · 5/5 basic outfits · procedural gameplay | `teen-female` · 5/5 basic outfits · procedural gameplay |
+| Teen | 12–17 | `teen-male` · 5/5 basic outfits · PNG for supported combinations | `teen-female` · 5/5 basic outfits · PNG for supported combinations |
 | Adult | 18–44 | `adult-male` · registered, PNG for supported combinations | `adult-female` · registered, PNG for supported combinations |
 | Mature | 45–64 | `mature-male` · planned, no PNG artwork | `mature-female` · planned, no PNG artwork |
 | Elder | 65+ | `elder-male` · planned, no PNG artwork | `elder-female` · planned, no PNG artwork |
@@ -60,8 +60,9 @@ Each PNG portrait requires compatible assets for its exact age and gender templa
 
 ## Male teen
 
-16 original facial assets and 16 aligned PNGs, plus five extra color variants per layer. The complete reference is separate.
+One clean base and 15 aligned facial feature PNGs, with five extra color variants per layer. The complete reference is separate.
 Facial Calibration supports all 192 facial shape combinations. Hairstyle Calibration supports 9 fitted styles and Bald. Complete Teen Avatar has 5/5 fitted basic outfits with separate body and front collar PNGs.
+The registered catalog references 172 runtime PNG paths including palettes. Web gameplay enables complete supported combinations.
 See the [facial pixel audit](TEEN-FACIAL-AUDIT.md), [hairstyle audit](TEEN-HAIRSTYLE-AUDIT.md), [outfit audit](TEEN-OUTFIT-AUDIT.md), and [visual compatibility report](TEEN-VISUAL-COMPATIBILITY.md).
 
 | Component | PNG-ready or intentionally bare | Approved visual substitute | Missing artwork |
@@ -84,8 +85,9 @@ See the [facial pixel audit](TEEN-FACIAL-AUDIT.md), [hairstyle audit](TEEN-HAIRS
 
 ## Female teen
 
-16 original facial assets and 16 aligned PNGs, plus five extra color variants per layer. The complete reference is separate.
+One clean base and 15 aligned facial feature PNGs, with five extra color variants per layer. The complete reference is separate.
 Facial Calibration supports all 192 facial shape combinations. Hairstyle Calibration supports 7 fitted styles and Bald. Complete Teen Avatar has 5/5 fitted basic outfits with separate body and front collar PNGs.
+The registered catalog references 190 runtime PNG paths including palettes. Web gameplay enables complete supported combinations.
 See the [facial pixel audit](TEEN-FACIAL-AUDIT.md), [hairstyle audit](TEEN-HAIRSTYLE-AUDIT.md), [outfit audit](TEEN-OUTFIT-AUDIT.md), and [visual compatibility report](TEEN-VISUAL-COMPATIBILITY.md).
 
 | Component | PNG-ready or intentionally bare | Approved visual substitute | Missing artwork |

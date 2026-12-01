@@ -7,7 +7,7 @@ import type { Gender } from '../src/engine/types';
 import { anchorLabels, avatarManifest, avatarSlots, avatarTemplateFor, completeFemaleAvatar, completeFemaleFace, completeMaleAvatar, completeMaleFace,
   femaleAvatarDefaults, hairstyleNeedsOutfitReview, hairstyleReviewedForTeenOutfit, maleAvatarDefaults } from '../src/portraits/avatarManifest';
 import type { AvatarAnchor, AvatarComponent, AvatarSelection, AvatarSlot, AvatarTemplateId } from '../src/portraits/avatarManifest';
-import { avatarAppearanceFields } from '../src/portraits/avatarOptions';
+import { avatarAppearanceFields, fittedTeenOutfitLabels } from '../src/portraits/avatarOptions';
 import { resolveVisualMapping } from '../src/portraits/avatarCompatibility';
 import { avatarFaceComponents, avatarFramePercent, avatarHairstyleComponents, avatarPrototypeComponents, composeAvatar, resolveAvatarAppearance,
   resolveAvatarFace, resolveAvatarHairstyle, resolveAvatarPrototype, resolvePlayableAvatar, webAvatarTemplateSupport } from '../src/portraits/avatarScene';
@@ -23,6 +23,7 @@ const references = import.meta.glob<string>('../assets/avatars/references/*_refe
 });
 // Teen raster passes are available to the workbench without entering the gameplay asset list.
 const teenPreviewPngs = import.meta.glob<string>([
+  '../assets/avatars/references/*_teen_base.png',
   '../assets/avatars/layers/aligned/*_teen_*.png',
   '../assets/avatars/layers/palettes/*_teen_*.png',
 ], { eager: true, import: 'default', query: '?url' });
@@ -84,7 +85,7 @@ function AppearanceControls({ appearance, age, gender, templateId, onChange, fie
   { templateId?: AvatarTemplateId; fields?: ReadonlySet<AvatarComponent> }) {
   const catalog = templateId ? avatarManifest.catalog[templateId] : undefined;
   const template = templateId ? avatarManifest.templates[templateId] : undefined;
-  const outfits = basicOutfitLabels({ age, gender });
+  const outfits = fittedTeenOutfitLabels(templateId) ?? basicOutfitLabels({ age, gender });
   return <section className="panel appearance-panel">
     <header className="panel-header"><div><h2>Appearance</h2><p>{catalog ? 'Choose a part or palette to inspect its PNG coverage.' : 'These choices carry across age stages.'}</p></div></header>
     <div className="layer-form">
@@ -101,10 +102,7 @@ function AppearanceControls({ appearance, age, gender, templateId, onChange, fie
         const createOption = ({ id, label: title, key, basicOutfit }: typeof options[number]) => {
           let name = title;
           if (templateId === 'adult-female' && component === 'hair' && id === 'Bun') name = 'Natural Messy Bun';
-          if (basicOutfit !== undefined) {
-            const fitted = templateId?.startsWith('teen-') ? catalog?.outfit?.[basicOutfit]?.outfit : undefined;
-            name = (fitted ? avatarManifest.layers[fitted]?.label : undefined) ?? outfits[basicOutfit]!;
-          }
+          if (basicOutfit !== undefined) name = outfits[basicOutfit]!;
           const match = decision(key);
           return <option key={id} value={id}>
             {name}
@@ -233,10 +231,11 @@ function TemplatePreview({ templateId, preset, resolution, ...identity }: Previe
           </div>}
         </div>
       </div>
-      <RenderStatus resolution={resolution} broken={modular && visibleErrors.length > 0} />
+      <RenderStatus resolution={resolution} broken={resolution.mode === 'png' &&
+        resolution.scene.layers.some(({ id }) => visibleErrors.includes(id))} />
       {teenPreview && <p className={issues.length ? 'problem' : 'supported'} role="status" data-testid="avatar-support">
         {issues.length ? 'Teen preview has missing or incompatible layers.' :
-          prototype ? 'Complete Teen prototype · Preview only.' :
+          prototype ? 'Complete Teen composition · Developer workbench.' :
             hairstyle ? 'Hairstyle prototype · Preview only. Open Complete Teen Avatar to see the fitted outfit.' :
               'Facial prototype · Preview only. Open Hairstyle Calibration to see fitted hair.'}
       </p>}
@@ -375,9 +374,11 @@ function TemplatePreview({ templateId, preset, resolution, ...identity }: Previe
 function RenderStatus({ resolution, broken = false }: { resolution: AvatarResolution<string>; broken?: boolean }) {
   const id = resolution.templateId;
   const availability = id && avatarManifest.templates[id] ? 'Registered' : id ? 'Planned · no artwork registered' : 'No template assigned';
+  const teenMapping = resolution.mode === 'png' && resolution.stage === 'teen' ?
+    (resolution.scene.compatibility?.some(({ status }) => status === 'substituted') ? ' · Substituted' : ' · Exact') : '';
   return <dl className="render-status">
     <div><dt>Template availability</dt><dd data-testid="template-availability">{availability}{id && <> · <code>{id}</code></>}</dd></div>
-    <div><dt>Gameplay rendering</dt><dd data-testid="avatar-rendering">{resolution.mode === 'png' && !broken ? 'Modular PNG' : 'Procedural fallback'}</dd></div>
+    <div><dt>Gameplay rendering</dt><dd data-testid="avatar-rendering">{resolution.mode === 'png' && !broken ? `Modular PNG${teenMapping}` : 'Procedural fallback'}</dd></div>
   </dl>;
 }
 

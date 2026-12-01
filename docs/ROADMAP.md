@@ -1,5 +1,26 @@
 # Mortal roadmap
 
+## Lifespan avatar sequence
+
+1. Adult Avatar System
+2. Age Progression Architecture
+3. Teen Facial System
+4. Shared Hairstyle System
+5. Teen Basic Outfit System
+6. Teen Gameplay Activation
+7. Child Avatar System
+8. Infant Avatar System
+9. Mature Avatar System
+10. Elder Avatar System
+11. Shared Wardrobe and Accessories
+12. NPC Appearance Generation V2
+13. Genetic Inheritance System
+14. Complete Lifespan Integration and Optimization
+15. Full Development Save Reset
+16. Fresh World and Gameplay Testing
+
+Phase 4.14 validates web gameplay through step 6. The Child milestone starts with approved anatomical guides and a development-only composition. The save reset is scheduled after lifespan foundations, generation, inheritance, and integration, before fresh-world testing. [Teen web release audit](../assets/avatars/TEEN-WEB-RELEASE.md)
+
 ## Phase 1 · Playable core
 
 The application includes random and custom lives, a persistent journal, age progression, 50 contextual event templates, mandatory decisions and delayed consequences, and local save slots. Basic school, family, activities, bank, milestones, and the life summary connect to the same simulation state.

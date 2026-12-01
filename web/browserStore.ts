@@ -2,9 +2,24 @@ import { decodeLife } from '../src/database/codec.ts';
 import { summarize } from '../src/database/repository.ts';
 import type { createRepository, SaveSummary, Slot } from '../src/database/repository.ts';
 import type { Life } from '../src/engine/types.ts';
+import { validAppearance } from '../src/engine/appearance.ts';
+import { genders } from '../src/data/veyra.ts';
 import { createGameStore } from '../src/stores/gameState.ts';
 
 type SaveRecord = SaveSummary & { payload: string };
+type SavedPortrait = Pick<Life['character'], 'age' | 'gender' | 'appearance'>;
+
+function readPortrait(payload: string): SavedPortrait | undefined {
+  try {
+    const { character } = JSON.parse(payload) as { character?: Partial<SavedPortrait> };
+    if (character && typeof character.age === 'number' && Number.isInteger(character.age) && character.age >= 0 &&
+      character.gender && genders.includes(character.gender) && validAppearance(character.appearance)) {
+      return { age: character.age, gender: character.gender, appearance: character.appearance };
+    }
+  } catch {
+    // The list can still show initials for an unreadable record.
+  }
+}
 
 function request<T>(operation: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -13,7 +28,7 @@ function request<T>(operation: IDBRequest<T>): Promise<T> {
   });
 }
 
-async function openRepository(): Promise<ReturnType<typeof createRepository>> {
+async function openRepository(): Promise<ReturnType<typeof createRepository> & { portraits: () => Promise<Map<string, SavedPortrait>> }> {
   if (!window.indexedDB) throw new Error('This browser doesn’t support Mortal’s local saves.');
   const opening = indexedDB.open('mortal-web', 1);
   opening.onupgradeneeded = () => {
@@ -41,6 +56,15 @@ async function openRepository(): Promise<ReturnType<typeof createRepository>> {
   }
 
   return {
+    portraits: () => transaction('lives', 'readonly', async (store) => {
+      const rows: SaveRecord[] = await request(store.getAll());
+      const portraits = new Map<string, SavedPortrait>();
+      for (const { id, payload } of rows) {
+        const portrait = readPortrait(payload);
+        if (portrait) portraits.set(id, portrait);
+      }
+      return portraits;
+    }),
     list: () => transaction('lives', 'readonly', async (store) => {
       const rows: SaveRecord[] = await request(store.getAll());
       return rows.sort((a, b) => b.updatedAt - a.updatedAt || b.id.localeCompare(a.id))
@@ -81,10 +105,16 @@ async function openRepository(): Promise<ReturnType<typeof createRepository>> {
 
 let repository: Promise<Awaited<ReturnType<typeof openRepository>>> | undefined;
 
-export const useGame = createGameStore(() => {
+function browserRepository() {
   repository ??= openRepository().catch((error: unknown) => {
     repository = undefined;
     throw error;
   });
   return repository;
-});
+}
+
+export async function readSavedPortraits() {
+  return (await browserRepository()).portraits();
+}
+
+export const useGame = createGameStore(browserRepository);

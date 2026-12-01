@@ -77,8 +77,9 @@ test('a saved wardrobe item and equipped cosmetics survive strict Teen fallback 
     ['outfit', 'hat', 'glasses']);
   assert.equal(preview.layers.some(({ slot }) => slot === 'outfit'), false);
   assert.equal(resolvePlayableAvatar(loaded.character.appearance, 15, 'man', fromDisk, avatarManifest, [id]).mode, 'procedural');
-  assert.equal(resolvePlayableAvatar(appearance, 15, 'man', () => assert.fail('Loaded development-only assets'),
+  assert.equal(resolvePlayableAvatar(loaded.character.appearance, 15, 'man', fromDisk,
     avatarManifest, webAvatarTemplateSupport).mode, 'procedural');
+  assert.equal(resolvePlayableAvatar(appearance, 15, 'man', fromDisk, avatarManifest, webAvatarTemplateSupport).mode, 'png');
   assert.equal(JSON.stringify(loaded), before);
   assert.deepEqual(loaded.personalCare?.style?.owned, owned);
   assert.deepEqual(loaded.character.appearance, life.character.appearance);

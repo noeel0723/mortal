@@ -40,7 +40,7 @@ For colorable slots, record the palette family, the Appearance value that matche
 3. Run `npm run avatars:coverage` to refresh the catalog report.
 4. With Vite running, run `npm run test:web:avatar-preview` and `npm run test:web:avatar-game`.
 
-The production web worker caches prepared gameplay assets (excluding preview-only Teen layers) from `layers/aligned/` and `layers/palettes/` and clean base heads matching `references/*_*_base.png`. Full reference portraits and uncropped clothing sources remain development assets. Each variant is a reusable layer. Saving a life stores only its existing Appearance values. The procedural image cache remains bounded at 96 entries.
+The web build collects each runtime file reached by the approved gameplay catalogs, including base heads, prepared layers, palette variants, and dependent garment passes. The service worker precaches the emitted build. Full reference portraits and uncropped clothing sources remain development assets. Each variant is a reusable layer. Saving a life stores only its existing Appearance values. The procedural image cache holds up to 96 entries.
 
 ## Teen facial calibration
 
@@ -63,7 +63,7 @@ Both Teen templates use 1254 × 1254 canvases. The baseline contains 32 usable f
 3. Open `/avatar-preview.html` in the running Vite project. In **Template**, select **Male teen** or **Female teen**, then **Facial Calibration**. A fresh template uses Almond/Amber, Classic/Copper, Button, Natural, and Skin tone 1 (Appearance value 0). The alternative **Clean Base Head** preset shows the underlying head.
 4. Review at 1:1 source scale and in the 144 px, 44 px, and 36 px previews. Switch off anchors for a clean comparison. **Show bounds**, per-layer checkboxes, and **Reference overlay** make small offsets visible.
 
-Sources, cleaned layer files, catalog registration, and preview availability are verified separately. Teen gameplay at ages 12–17 uses complete procedural portraits. The web gameplay source list and allowlist include the approved adult art. Appearance IDs and save data are shared across ages.
+Sources, cleaned layer files, catalog registration, preview availability, and production eligibility are verified separately. Compatible Teen and Adult appearances use the corresponding PNG anatomy in web gameplay. A missing or unsupported component gives the character a complete procedural portrait for their age. Appearance IDs and save data are shared across ages.
 
 ### Calibrated coordinates
 
@@ -113,13 +113,13 @@ Tousled uses scale (0.96, 0.86) and Bob uses (0.94, 0.86), with the fitted crown
 
 ## Complete Teen basic outfits
 
-Both Teen templates use the existing basic outfit indices 0–4. The original prototypes are **Raglan Crewneck** and **Hanni Layered Tee**. The other four choices per template have their own fitted visual representation and workbench label. Gameplay retains the existing labels while it uses procedural portraits. The same Appearance index can use different underlying artwork at another age. Purchased wardrobe choices remain separate and still use the procedural portrait where unsupported.
+Both Teen templates use the existing basic outfit indices 0–4. The original prototypes are **Raglan Crewneck** and **Hanni Layered Tee**. The other four choices per template have their own fitted artwork. The workbench and web wardrobe show the age-specific names. The same Appearance index can use different artwork at another age. Purchased wardrobe choices remain separate and use the procedural portrait where unsupported.
 
 The preparation script samples each original garment once with nearest-neighbor, using a fitted shoulder width, piecewise vertical registration and local shoulder lift. Both passes share the same transform. The garment body sits over rear hair and behind the head, while the front collar covers overlapping neck pixels. Indices 1–4 constrain the local neck flare to the opening traced from their own garment alpha. [The outfit audit](TEEN-OUTFIT-AUDIT.md) lists the 30 Adult source garments, the exact fits and the runtime frames.
 
 1. Run `node scripts/align-teen-outfits.mjs` to regenerate both passes, the frames, and the audit. Add `--check` to verify every output. Update `npm run avatars:coverage` and `node scripts/report-teen-visual-compatibility.mjs` after catalog changes.
 2. Open `/avatar-preview.html`, select a Teen template, then choose **Complete Teen Avatar**. The **Basic Outfits** selector, **Compare with source garment**, **Visual compatibility** table, and individual garment and hair pass toggles work alongside the reference, guides and 1:1, 144, 44 and 36 px previews.
-3. Inspect the [compatibility and readiness report](TEEN-VISUAL-COMPATIBILITY.md) for the 90 reviewed hair/outfit pairs, age-specific substitutions and generated Appearance coverage. Teen gameplay uses procedural portraits. Garments exposing the shoulders still require `body_teen_male_upper.png` or `body_teen_female_upper.png` artwork with a garment-specific aperture.
+3. Inspect the [compatibility report](TEEN-VISUAL-COMPATIBILITY.md) for the 90 reviewed hair/outfit pairs, age-specific substitutions and seeded Appearance coverage. Run `npm run build:web` followed by `npm run test:web:teen-activation` to verify gameplay and offline portraits. The [Teen release audit](TEEN-WEB-RELEASE.md) documents readiness and the requirements for Child assets.
 
 
 ## Complete Male Face preset

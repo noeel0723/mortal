@@ -485,7 +485,7 @@ try {
   assert.match(await procedural.getAttribute('src'), /^data:image\/png/);
   for (const sex of ['male', 'female']) {
     await page.getByLabel('Template').selectOption(`teen-${sex}`);
-    assert.equal(await rendering.textContent(), 'Procedural fallback');
+    assert.equal(await rendering.textContent(), 'Modular PNG · Exact');
     for (const [field, value] of [
       ['Eye shape', 'Sharp'], ['Eyebrows', 'Arched'], ['Nose', 'Upturned'], ['Mouth', 'Full'],
       ['Eye color', 'Green'], ['Hair color', 'Honey'], ['Skin tone', '5'], ['Background', '4'],
@@ -535,7 +535,7 @@ try {
   ]) {
     await page.getByLabel('Template').selectOption(`teen-${sex}`);
     assert.equal(await page.getByLabel('Preset').inputValue(), 'teen-hair');
-    assert.equal(await rendering.textContent(), 'Procedural fallback');
+    assert.equal(await rendering.textContent(), 'Modular PNG · Exact');
     const styles = page.getByLabel('Hairstyle', { exact: true });
     await styles.selectOption(style);
     await page.getByLabel('Hair color', { exact: true }).selectOption('Ink');
@@ -581,6 +581,7 @@ try {
     assert.equal(await artboard.locator('[data-avatar-slot="frontHair"], [data-avatar-slot="backHair"]').count(), 0);
     assert.match(await page.getByTestId('avatar-support').textContent(), /Preview only/);
     await styles.selectOption('Curly Hair');
+    assert.equal(await rendering.textContent(), 'Procedural fallback');
     assert.match(await styles.locator('option:checked').textContent(), /Missing PNG/);
     assert.ok(await page.getByText('No PNG mapping for hair: Curly Hair.').isVisible());
     assert.equal(await artboard.locator('[data-avatar-slot]').count(), 5);
@@ -598,8 +599,8 @@ try {
     await outfit.selectOption('0');
     assert.equal(await outfit.locator('option:checked').textContent(), labels[0]);
     await style.selectOption(initialHair);
-    assert.match(await page.getByTestId('avatar-support').textContent(), /Complete Teen prototype.*Preview only/);
-    assert.equal(await rendering.textContent(), 'Procedural fallback');
+    assert.match(await page.getByTestId('avatar-support').textContent(), /Complete Teen composition.*Developer workbench/);
+    assert.equal(await rendering.textContent(), 'Modular PNG · Exact');
     await page.getByLabel('Skin tone', { exact: true }).selectOption('5');
     await page.getByLabel('Hair color', { exact: true }).selectOption('Ink');
     await page.getByLabel('Eye color', { exact: true }).selectOption('Violet');
@@ -659,7 +660,9 @@ try {
     const row = page.getByRole('row').filter({ hasText: requested }).filter({ hasText: 'substituted' });
     assert.match(await row.textContent(), new RegExp(fitted));
     assert.equal(await style.inputValue(), requested);
+    assert.equal(await rendering.textContent(), 'Modular PNG · Substituted');
     await outfit.selectOption('leather-jacket');
+    assert.equal(await rendering.textContent(), 'Procedural fallback');
     assert.match(await page.getByTestId('avatar-support').textContent(), /missing or incompatible layers/);
     assert.ok(await page.getByText('No PNG mapping for outfit: leather-jacket.').isVisible());
     assert.equal(await page.getByText('Hair occlusion checked with this basic outfit.').count(), 0);

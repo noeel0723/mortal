@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { defineConfig } from 'vite';
+import { fileURLToPath } from 'node:url';
+import { defineConfig, normalizePath } from 'vite';
+import { webAvatarRuntimeFiles } from './src/portraits/avatarRuntimeFiles.ts';
+
+const avatarSourcesId = 'virtual:mortal-avatar-sources';
+const resolvedAvatarSourcesId = '\0' + avatarSourcesId;
+let serveAvatarFiles = false;
 
 export default defineConfig({
   root: 'web',
@@ -18,6 +24,23 @@ export default defineConfig({
     },
   },
   plugins: [{
+    name: 'mortal-avatar-sources',
+    configResolved(config) {
+      serveAvatarFiles = config.command === 'serve';
+    },
+    resolveId(id) {
+      if (id === avatarSourcesId) return resolvedAvatarSourcesId;
+    },
+    load(id) {
+      if (id !== resolvedAvatarSourcesId) return;
+      const files = webAvatarRuntimeFiles();
+      const paths = files.map((file) => normalizePath(fileURLToPath(new URL(`./assets/avatars/${file}`, import.meta.url))));
+      if (serveAvatarFiles) return `export default ${JSON.stringify(Object.fromEntries(files.map((file, index) =>
+        [file, '/@fs/' + paths[index]])))};`;
+      const imports = paths.map((path, index) => `import asset${index} from ${JSON.stringify(path + '?url')};`);
+      return `${imports.join('\n')}\nexport default {${files.map((file, index) => `${JSON.stringify(file)}: asset${index}`).join(',')}};`;
+    },
+  }, {
     name: 'mortal-offline',
     apply: 'build',
     generateBundle: {

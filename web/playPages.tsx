@@ -65,7 +65,7 @@ import { useGame } from './browserStore';
 import { activitySkillCategories, annualTrainingSummary, skillCategory, skillDetails, skillGroups } from '../src/skillView';
 import { cityFromSlug, cityReport, compareCities, currentNews, industryReport, relocationDescription, worldHistory, worldOverview, worldReports } from '../src/worldView';
 import { Achievements, Settings } from './menu';
-import { AppearancePage, Portrait } from './portraits';
+import { AppearancePage, Portrait, webTeenOutfitLabels } from './portraits';
 import { GiftPicker } from './giftPicker';
 import { DetailDialog } from './detailDialog';
 import { DatingDialog, DatingProfileForm } from './datingDialog';
@@ -612,7 +612,7 @@ function StyleCarePage({ life, screen, go }: { life: Life; screen: StyleScreen; 
     {screen === 'my-appearance' && <div className="profile-art">
       <Portrait appearance={life.character.appearance} age={life.character.age} gender={life.character.gender} label="Current portrait" large />
     </div>}
-    {styleGroups(life, screen, femaleOutfits).map(({ title, rows, values }) => <PageGroup key={title} title={title}>
+    {styleGroups(life, screen, femaleOutfits, webTeenOutfitLabels(life.character)).map(({ title, rows, values }) => <PageGroup key={title} title={title}>
       {values && <Rows items={values.map((row, index) => ({ ...row, key: `${index}-${row.label}` }))} />}
       {rows?.map((row) => <MenuRow key={row.title} title={row.title} detail={row.detail} icon={row.icon} opensDialog
         onClick={() => select({ row, index: defaultChoice(life, row) })} />)}

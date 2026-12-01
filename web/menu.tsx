@@ -1,13 +1,13 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { backgrounds, backgroundLabels, cities, country, defaultBirthYear, firstBirthYear, genders, genderLabels, lastBirthYear, talents, talentLabels } from '../src/data/veyra';
 import type { ProfileInput, Talent } from '../src/engine/types';
 import { creationAppearance } from '../src/engine/appearance';
 import { en } from '../src/i18n/en';
-import { useGame } from './browserStore';
+import { readSavedPortraits, useGame } from './browserStore';
 import { maxPortableBytes, portableSizeError } from '../src/database/portableSave';
 import { Button, Feedback, Heading, Icon, Mark, Rows } from './ui';
-import { PortraitEditor } from './portraits';
+import { Portrait, PortraitEditor } from './portraits';
 
 export function Welcome({ onOpen, navigate }: { onOpen: (id: string) => void; navigate: (page: string) => void }) {
   const { ready, saves, busy, problem, initialize } = useGame();
@@ -125,6 +125,16 @@ export function SavedLives({ open }: { open: (id: string) => void }) {
   const { saves, busy, problem, notice, remove, importSave, exportSave } = useGame();
   const picker = useRef<HTMLInputElement>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [portraits, setPortraits] = useState<Awaited<ReturnType<typeof readSavedPortraits>>>();
+  useEffect(() => {
+    let current = true;
+    if (saves.length) void readSavedPortraits().then((result) => {
+      if (current) setPortraits(result);
+    }).catch(() => {
+      if (current) setPortraits(undefined);
+    });
+    return () => { current = false; };
+  }, [saves]);
   async function deleteLife(id: string) {
     if (await remove(id)) setDeleting(null);
   }
@@ -154,7 +164,8 @@ export function SavedLives({ open }: { open: (id: string) => void }) {
       <section className="surface saves-list" aria-label="Saved lives">
         {!saves.length && <p>Start a new life and it will appear here.</p>}
         {saves.map((save) => <div className="save-row" key={save.id}>
-          <div className="initials">{save.name.split(/\s+/).filter(Boolean).map((part) => Array.from(part)[0]).slice(0, 2).join('')}</div>
+          <div className="initials" aria-hidden="true">{portraits?.has(save.id) ? <Portrait {...portraits.get(save.id)!} /> :
+            save.name.split(/\s+/).filter(Boolean).map((part) => Array.from(part)[0]).slice(0, 2).join('')}</div>
           <div className="save-name"><strong>{save.name}</strong><span>{save.completed ? 'Completed' : en.age(save.age)} · {save.city} · {save.year}</span></div>
           <div className="save-controls">
             <Button icon={save.completed ? 'history' : 'continue'} onClick={() => open(save.id)} disabled={busy}>Open</Button>

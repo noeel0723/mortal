@@ -3,10 +3,17 @@ import type { StyleItem, StyleSlot } from '../data/personalStyle.ts';
 import { accessoryOptions, appearanceOptions, facialDetails, noAccessories } from '../engine/appearance.ts';
 import type { Appearance } from '../engine/appearance.ts';
 import type { AvatarComponent } from './avatarManifest.ts';
+import { teenOutfitFrames } from './teenOutfitFrames.ts';
 import { avatarBackgroundLabels, avatarSkinTones } from './avatarPalettes.ts';
 
 type Option = { id: string; label: string; key?: string; basicOutfit?: number; basicAccessory?: boolean; apply: (appearance: Appearance) => Appearance };
 type Field = { label: string; component?: AvatarComponent; options: Option[]; current: (appearance: Appearance) => string };
+
+export function fittedTeenOutfitLabels(templateId?: string) {
+  if (templateId === 'teen-male' || templateId === 'teen-female') {
+    return Object.values(teenOutfitFrames[templateId]).map(({ label }) => label);
+  }
+}
 
 function field<K extends keyof Appearance>(
   id: K, label: string, values: readonly Appearance[K][], component?: AvatarComponent, labels?: readonly string[],

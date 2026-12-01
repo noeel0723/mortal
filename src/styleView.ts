@@ -83,7 +83,9 @@ function catalogRows(life: Life, items: StyleItem[]): StyleRow[] {
 }
 
 const itemIds = Object.keys(styleItems) as StyleItem[];
-export function styleGroups(life: Life, screen: StyleScreen, supportedOutfits?: Readonly<Record<string, unknown>>): StyleGroupView[] {
+export function styleGroups(life: Life, screen: StyleScreen, supportedOutfits?: Readonly<Record<string, unknown>>,
+  basicLabels: readonly string[] = basicOutfitLabels(life.character),
+): StyleGroupView[] {
   const app = life.character.appearance;
   switch (screen) {
     case 'hygiene': return [{ title: 'Daily Care', rows: [routineRow(life, 'hygiene')] }];
@@ -116,13 +118,12 @@ export function styleGroups(life: Life, screen: StyleScreen, supportedOutfits?: 
       choices: facialHairOptions.map((beard) => ({ label: beard, action: { type: 'personal-style', change: 'beard', beard } })),
     }] }];
     case 'wardrobe': {
-      const outfits = basicOutfitLabels(life.character);
       const owned = life.personalCare?.style?.owned;
       const available = itemIds.filter((id) => styleItems[id].slot === 'outfit' &&
         (owned?.[id] || (supportedOutfits ? Object.hasOwn(supportedOutfits, id) : !Object.hasOwn(femaleWardrobeArtwork, id))));
       return [
-        { title: 'Basic Outfits', rows: [{ title: 'Change Basic Outfit', detail: app.wear?.outfit ? 'Optional outfit equipped' : outfits[app.outfit]!,
-          icon: 'shirt', visual: true, choices: outfits.map((label, index) =>
+        { title: 'Basic Outfits', rows: [{ title: 'Change Basic Outfit', detail: app.wear?.outfit ? 'Optional outfit equipped' : basicLabels[app.outfit]!,
+          icon: 'shirt', visual: true, choices: basicLabels.map((label, index) =>
             ({ label, action: { type: 'personal-style', change: 'outfit', index } })) }] },
         { title: 'Clothing', rows: catalogRows(life, available) },
       ];
@@ -157,7 +158,7 @@ export function styleGroups(life: Life, screen: StyleScreen, supportedOutfits?: 
       return [{ title: 'Current Style', values: [
         { label: 'Hair', value: `${app.hair} · ${app.hairColor}` },
         { label: 'Facial Hair', value: app.beard ?? 'Clean Shaven' },
-        { label: 'Outfit', value: equipped('outfit', basicOutfitLabels(life.character)[app.outfit]!) },
+        { label: 'Outfit', value: equipped('outfit', basicLabels[app.outfit]!) },
         { label: 'Hat', value: equipped('hat', accessories.hat) },
         { label: 'Eyewear', value: equipped('glasses', accessories.glasses) },
         { label: 'Earwear', value: app.piercing ? piercings[app.piercing].name : equipped('ear', 'None') },

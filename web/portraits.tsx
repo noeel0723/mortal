@@ -6,19 +6,26 @@ import { portraitSize, portraitSrc } from '../src/portraits/portrait';
 import { useGame } from './browserStore';
 import { Button } from './ui';
 import { avatarLayerKey } from '../src/components/avatarLayerReadiness';
-import { avatarManifest } from '../src/portraits/avatarManifest';
-import { playableAvatar, webAvatarTemplateSupport } from '../src/portraits/avatarScene';
+import { avatarManifest, avatarTemplateFor } from '../src/portraits/avatarManifest';
+import { fittedTeenOutfitLabels } from '../src/portraits/avatarOptions';
+import { portraitAge } from '../src/portraits/portraitAge';
+import { resolvePlayableAvatar, webAvatarTemplateSupport } from '../src/portraits/avatarScene';
 import { WebAvatarPng } from './avatarPng';
 import { webAvatarSource } from './avatarSources';
+
+export function webTeenOutfitLabels({ age, gender }: Pick<Life['character'], 'age' | 'gender'>) {
+  const id = avatarTemplateFor(portraitAge(age), gender);
+  return id && webAvatarTemplateSupport.includes(id) ? fittedTeenOutfitLabels(id) : undefined;
+}
 
 export function Portrait({ appearance, age, gender, label = '', large = false }: {
   appearance: Appearance; age: number; gender: Gender; label?: string; large?: boolean;
 }) {
-  const scene = playableAvatar(appearance, age, gender, webAvatarSource, avatarManifest, webAvatarTemplateSupport);
+  const avatar = resolvePlayableAvatar(appearance, age, gender, webAvatarSource, avatarManifest, webAvatarTemplateSupport);
   const className = `portrait${large ? ' portrait--large' : ''}`;
   const src = portraitSrc(appearance, age, gender);
-  if (!scene) return <img className={className} src={src} alt={label} width={portraitSize} height={portraitSize} />;
-  return <WebAvatarPng key={avatarLayerKey(scene.layers)} scene={scene} label={label} className={className}
+  if (avatar.mode === 'procedural') return <img className={className} src={src} alt={label} width={portraitSize} height={portraitSize} data-avatar-renderer="procedural" />;
+  return <WebAvatarPng key={avatarLayerKey(avatar.scene.layers)} scene={avatar.scene} templateId={avatar.templateId} label={label} className={className}
     fallback={<img className={className} src={src} alt="" width={portraitSize} height={portraitSize} style={{ width: '100%' }} />} />;
 }
 

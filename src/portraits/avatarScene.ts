@@ -64,7 +64,7 @@ export function composeAvatar<T>(
       continue;
     }
     if (!asset.size.every((value) => Number.isInteger(value) && value > 0) ||
-        !template.anchors[asset.anchor] || !asset.pivot.every(Number.isFinite) ||
+        !template.anchors[asset.anchor]?.every(Number.isFinite) || !asset.pivot.every(Number.isFinite) ||
         (asset.scale !== undefined && (!Number.isFinite(asset.scale) || asset.scale <= 0))) {
       issues.push(`Invalid PNG frame: ${id}.`);
       continue;
@@ -250,7 +250,7 @@ export function avatarShapeClipPath(frame: AvatarFrame, points: readonly AvatarP
 
 const defaultAvatarTemplates = ['adult-male'] as const satisfies readonly AvatarTemplateId[];
 export type AvatarTemplateSupport = readonly AvatarTemplateId[];
-export const webAvatarTemplateSupport: AvatarTemplateSupport = adultAvatarTemplates;
+export const webAvatarTemplateSupport: AvatarTemplateSupport = [...adultAvatarTemplates, 'teen-male', 'teen-female'];
 
 export type AvatarResolution<T> = { stage: PortraitStage } & (
   { mode: 'png'; templateId: AvatarTemplateId; scene: AvatarScene<T> } |

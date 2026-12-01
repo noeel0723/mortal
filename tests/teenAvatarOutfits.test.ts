@@ -153,7 +153,10 @@ test('only the reviewed hair and outfit pairings are marked checked, and missing
       assert.ok(hairstyleReviewedForTeenOutfit(id, String(index), style));
       assert.equal(hairstyleReviewedForTeenOutfit(id, 'leather-jacket', style), false);
       assert.equal(hairstyleReviewedForTeenOutfit(adult, String(index), style), false);
-      assert.deepEqual(resolveAvatarPrototype(id, { ...appearance, outfit: index, hair: style }, fromDisk).issues, []);
+      const gameplay = resolvePlayableAvatar({ ...appearance, outfit: index, hair: style }, 15, gender, fromDisk,
+        avatarManifest, webAvatarTemplateSupport);
+      assert.equal(gameplay.mode, 'png');
+      assert.equal(gameplay.templateId, id);
       reviewed++;
     }
     const unknown = resolveAvatarPrototype(id, { ...appearance, wear: { outfit: 'leather-jacket' } }, fromDisk);
@@ -164,8 +167,9 @@ test('only the reviewed hair and outfit pairings are marked checked, and missing
     const wrong = composeAvatar(adult, { outfit: fit.layers[0].id }, fromDisk);
     assert.match(wrong.issues.join(), /incompatible/);
     for (const age of [12, 17]) {
-      const gameplay = resolvePlayableAvatar(appearance, age, gender, () => assert.fail('Gameplay loaded Teen garment PNGs.'), avatarManifest, webAvatarTemplateSupport);
-      assert.equal(gameplay.mode, 'procedural');
+      const gameplay = resolvePlayableAvatar(appearance, age, gender, fromDisk, avatarManifest, webAvatarTemplateSupport);
+      assert.equal(gameplay.mode, 'png');
+      assert.equal(gameplay.templateId, id);
     }
     assert.equal(resolvePlayableAvatar(appearance, 18, gender, fromDisk, avatarManifest, webAvatarTemplateSupport).mode, 'png');
   }

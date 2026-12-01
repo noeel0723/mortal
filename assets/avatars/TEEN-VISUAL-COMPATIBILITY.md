@@ -44,7 +44,8 @@ Rejected fits include Long → Two-Tone Long Layers, which changes loose strand 
 
 ## Deterministic generated appearances
 
-The sample uses seeds 1–2000 for each row. It calls the unchanged generator with identity `player` or `npc:<seed>`. The resolver is isolated at age 15 with the corresponding template temporarily passed as a test argument. Files are checked against local registered assets. Live Teen eligibility remains disabled.
+The sample uses seeds 1–2000 for each row. It calls the existing generator with identity `player` or `npc:<seed>` and uses the gameplay resolver at age 15. A file counts only when the production catalog includes it and it exists locally.
+Teen templates enabled by the web renderer · `teen-male`, `teen-female`.
 The sample measures automatic Appearance values. It does not simulate salon choices, equipped cosmetics, owned wardrobe items or browser decode failures.
 
 | Template | Identity | Samples | Exact PNG | Substitute PNG | Procedural | Fallback reasons (counts) |
@@ -71,11 +72,7 @@ Equipped purchased wardrobe selections remain separate from the basic indices. T
 | Piercing | `stud`, `ring`, `gem` | Fit Adult piercing artwork to Teen landmarks and check ear covers. Strict fallback today. |
 | Equipped wardrobe | `canvas-crew`, `harbor-suit`, `track-zip`, `night-pass`, `shop-coat`, `festival-wrap`, `velvet-collar`, `casual-tee`, `ferrari-jacket`, `itadori-hoodie`, `jester-hoodie`, `korean-tshirt`, `leather-jacket`, `manchester-united`, `spidey-hoodie`, `spidey-shirt`, `white-hoodie`, `white-sweatshirt`, `female-bape-hoodie`, `female-blue-dress`, `female-formal-shirt`, `female-black-halter`, `female-fur-hoodie`, `female-newjeans-jersey`, `female-off-shoulder`, `female-sailor-tee`, `female-sports-bra` | Retain fallback until the exact garment is fitted. Open garments require dedicated Teen upper-body art and garment-specific apertures. |
 
-## Web activation checklist
+## Production validation and remaining coverage
 
-1. Review the five fitted garments per template and agree on a fallback target for the generated hairstyles still missing. Prioritize exact or shape-faithful Long and Tied fits, then Teen bridge alignment for prescription frames and crown alignment for headwear.
-2. Review the shared resolver in `src/portraits/avatarScene.ts` and explicitly enable the approved Teen templates in `webAvatarTemplateSupport`. Remove the matching production asset exclusions in `web/avatarSources.ts` only for approved assets. Inspect build output and the offline precache in `vite.config.ts` and `web/offline.js`, including version changes and a cold offline launch.
-3. Exercise the common `web/portraits.tsx` and `web/avatarPng.tsx` paths in character headers, My Profile, relationships, Personal Style and wardrobe previews. Use the fitted basic outfit names where the web Personal Style and wardrobe previews show PNG artwork. Verify that network errors, corrupt files and unsupported equipped pieces switch the entire portrait to procedural rendering.
-4. Test custom creation and seeded creation (`src/engine/create.ts`), NPC generation (`appearance.ts`, `npcs.ts`, school, workplace and library), age transitions at 12 and 18, and save/reload (`src/database/codec.ts`). Check that stored appearance, hair color, accessories, and wardrobe ownership survive every transition. Recheck Adult, nonbinary and unsupported-age portraits.
-
-Basic outfit readiness covers ten silhouettes at the reviewed hair pairings. Purchased garments, equipped cosmetics, and unresolved hairstyles still need explicit support or complete procedural fallback. Garments exposing more than the clean neck require supplied `body_teen_male_upper.png` or `body_teen_female_upper.png` with a measured neckline. No gameplay allowlist or save changes are required for this development phase.
+See the [Teen web release audit](TEEN-WEB-RELEASE.md) for gameplay entry points, source and precache behavior, lifespan transitions, storage invariants, and the Child asset handoff.
+Purchased garments, equipped cosmetics and unresolved hairstyles use complete procedural fallback. Garments exposing more than the clean neck require supplied `body_teen_male_upper.png` or `body_teen_female_upper.png` with a measured neckline.
