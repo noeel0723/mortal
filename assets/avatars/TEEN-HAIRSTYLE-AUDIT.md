@@ -47,7 +47,7 @@ The Teen preview uses backHair → head and face → frontHair. Current adult br
 | Butterfly Bob | Other template only · requires a compatible fit or dedicated art | Fitted · outfit-specific occlusion |
 | Two-Tone Long Layers | Other template only · requires a compatible fit or dedicated art | Fitted · outfit-specific occlusion |
 
-Every raster pass used a Teen-specific fit. Bald uses an empty group. The [outfit audit](TEEN-OUTFIT-AUDIT.md) records which long hair, ponytails, and neckline locks have been checked with basic outfit 0. Other pairings need individual occlusion review.
+Every raster pass used a Teen-specific fit. Bald uses an empty group. The [visual compatibility report](TEEN-VISUAL-COMPATIBILITY.md) records the review per basic outfit and the explicit hairstyle substitutions. Each new garment needs its own occlusion review.
 
 ## Source and runtime inventory
 

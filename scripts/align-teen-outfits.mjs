@@ -1,29 +1,10 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { avatarManifest } from '../src/portraits/avatarManifest.ts';
 import { encodeRgba, readRgba } from './lib/avatar-png.mjs';
+import { fits } from './lib/teen-outfit-fits.mjs';
 
 const root = new URL('../assets/avatars/', import.meta.url);
 const check = process.argv.includes('--check');
-const fits = {
-  'teen-male': {
-    adult: 'adult-male', choice: '2', label: 'Raglan Crewneck', scaleX: .768, sourceCenter: 627,
-    rows: [[812, 916], [913, 981], [1254, 1254]],
-    shoulderLift: [[0, 0], [103, 0], [117, 7], [135, 19], [151, 15], [174, 0]],
-    hairChecks: { Mullet: 'The two rear locks stay behind the neck and remain visible above the raglan shoulders.' },
-  },
-  'teen-female': {
-    adult: 'adult-female', choice: '3', label: 'Hanni Layered Tee', scaleX: .74, sourceCenter: 627,
-    rows: [[521, 925], [598, 981], [1015, 1254]],
-    shoulderLift: [[0, 0], [98, 0], [110, 13], [132, 30], [156, 27], [180, 15], [203, 0]],
-    hairChecks: {
-      Ponytail: 'The tail stays behind the right shoulder, with the tip visible beside the sleeve.',
-      'Short Wolf Cut': 'The rear ends frame the neck above the sleeves and the crew rim stays visible.',
-      'Braided Shaggy Bob': 'The braid stays in front and the lower locks meet the shoulders without a break.',
-      'Butterfly Bob': 'The swept ends stay outside the opening and retain their outline over the shoulders.',
-      'Two-Tone Long Layers': 'The rear curtain sits behind the tee. The two front locks cross the fabric and reach the portrait edge.',
-    },
-  },
-};
 const inventory = {
   'adult-male': {
     0: ['Formal · shirt, tie and blazer', 'Refit collar points and keep the tie centered.'],
@@ -173,14 +154,33 @@ function crop(pixels, canvasWidth, [left, top, width, height]) {
   return encodeRgba(width, height, cropped, true);
 }
 
+function neckOpening(center, width, rim, cloth) {
+  // Preserve the head and the connected skin opening. The flared lower neck
+  // is cropped only where a raised rim separates it from that opening.
+  const edges = [[0, 0], [width, 0]];
+  const left = [], right = [];
+  let previous = [0, width];
+  for (let y = 885; y < rim; y++) {
+    let x1 = center;
+    let x2 = center;
+    while (x1 > 0 && cloth(x1, y) < 128) x1--;
+    while (x2 < width - 1 && cloth(x2, y) < 128) x2++;
+    if (x2 === width - 1) x2 = width;
+    if (x1 !== previous[0]) left.push([previous[0], y], [x1, y]);
+    if (x2 !== previous[1]) right.push([previous[1], y], [x2, y]);
+    previous = [x1, x2];
+  }
+  return [...edges, ...right, [previous[1], rim], [previous[0], rim], ...left.reverse()];
+}
+
 const measuredRows = [880, 901, 912, 923, 944, 964, 981, 997];
 const fmt = (values) => values.join(', ');
 const audit = [
   '# Shared adult garment audit and Teen fitting',
   '',
-  'Regenerate with `node scripts/align-teen-outfits.mjs`. Add `--check` to verify metadata, the audit, and the four prepared PNGs.',
+  'Regenerate with `node scripts/align-teen-outfits.mjs`. Add `--check` to verify metadata, the audit, and the prepared garment PNGs.',
   'There are 30 Adult source garments. Source canvases and core alpha bounds are measured from the decoded originals. Adult runtime frames use the current manifest placement (x, y, width, height).',
-  'Closed silhouettes are future fitting candidates. Open garments with an Adult upper-body extension need a Teen equivalent and an aperture. Only the two fittings listed below were prepared for this phase.',
+  'Open garments with an Adult upper-body extension need a Teen equivalent and an aperture. Sources used for the fitted basic wardrobe are identified alongside other closed-neckline fitting candidates.',
   '',
   '## Adult source inventory and reuse classification',
   '',
@@ -205,19 +205,22 @@ for (const [adultId, descriptions] of Object.entries(inventory)) {
       const [x, y] = adult.anchors[layer.anchor];
       return `${slot} [${fmt([x - layer.pivot[0], y - layer.pivot[1], ...layer.size])}]`;
     }).join(' / ');
-    audit.push(`| ${adultId} · ${/^\d+$/.test(id) ? 'basic ' + id : 'wardrobe ' + id} | \`${file.split('/').at(-1)}\` · ${size.join('×')} · ${fmt(bb)} | ${frame}${outfit.upperBody ? ' / Adult upper body + skin aperture' : ''} | ${description[0]} | ${description[1]} |`);
+    const used = fits.find((fit) => fit.adult === adultId && fit.choice === id);
+    const review = used ? `Fitted for ${used.template} basic ${used.index}. ${description[1]}` : description[1];
+    audit.push(`| ${adultId} · ${/^\d+$/.test(id) ? 'basic ' + id : 'wardrobe ' + id} | \`${file.split('/').at(-1)}\` · ${size.join('×')} · ${fmt(bb)} | ${frame}${outfit.upperBody ? ' / Adult upper body + skin aperture' : ''} | ${description[0]} | ${review} |`);
   }
 }
 const unclassified = readdirSync(new URL('layers/outfits/', root)).filter((file) => file.endsWith('.png') && !sources.has(`layers/outfits/${file}`));
 if (unclassified.length) throw Error(`Unclassified wardrobe files: ${unclassified.join(', ')}.`);
 
 audit.push('', '## Teen prototypes', '',
-  'Basic index 0 is the existing Teen default slot. It uses an age-specific representation from Adult basic clothing. This mapping grants no wardrobe inventory.',
+  'Basic indices 0–4 use explicit age-specific visual representations. Sources from the Adult wardrobe supply artwork only. The Teen basic slots grant no wardrobe ownership.',
   'The transform samples the raw PNG once with nearest-neighbor. Horizontal scaling fits the shoulders. Vertical reference rows fit the rim and torso. Symmetric lift affects the area beside the neck only and reaches zero at y1045.',
-  'Body and collar are complementary. The front pass contains only fabric over visible neck pixels; the garment body sits behind the head and in front of rear hair. Skin and garments keep separate PNGs with their original colors. The clean head is unchanged.',
+  'Body and collar are complementary. Basic 1–4 use a garment-specific aperture traced from the central neck opening. Above the neckline the head retains its original geometry. The head pixels outside the connected opening and below the closed rim are cropped only for that garment. Basic 0 retains its original raster and composition.',
   '');
 const generated = {};
-for (const [templateId, fit] of Object.entries(fits)) {
+for (const { template: templateId, index, ...layout } of fits) {
+  const fit = { ...layout, sourceCenter: 627 };
   const target = avatarManifest.templates[templateId];
   const [width, height] = target.size;
   const sex = templateId.slice(5);
@@ -233,7 +236,7 @@ for (const [templateId, fit] of Object.entries(fits)) {
   const passed = prepare(pixels, size, head, target, fit);
   const layers = Object.entries(passed).map(([slot, raster]) => {
     const frame = bounds(raster, target.size);
-    const id = `${slot}_teen_${sex}_basic_0`;
+    const id = `${slot}_teen_${sex}_basic_${index}`;
     write(new URL(`layers/aligned/${id}.png`, root), crop(raster, width, frame));
     return { id, slot, frame };
   });
@@ -253,28 +256,31 @@ for (const [templateId, fit] of Object.entries(fits)) {
     const index = (y * width + center) * 4;
     return reference[index + 3] >= 128 && reference[index] < 130;
   });
-  if (necklineY >= 997 || !cloth(center, height - 1)) throw Error('Prototype collar or bottom is disconnected.');
+  if (!necklineY || necklineY >= 997 || !cloth(center, height - 1)) throw Error('Prototype collar or bottom is disconnected.');
+  const neckAperture = index === 0 ? undefined : neckOpening(center, width, necklineY, cloth);
   const shoulders = [1010, 1050, 1100, 1160, 1253].map((y) => `y${y}: ${fmt(opaqueRow(head, width, y, (x) => cloth(x, y) >= 128))}`);
   const sourceShoulders = [fit.rows[1][0], fit.rows.at(-1)[0] - 1].map((y) => `y${y}: ${fmt(opaqueRow(pixels, size[0], y))}`);
   audit.push(
-    `### ${target.label} · ${fit.label}`, '',
-    `- Adult source: \`${sourceFile}\` (basic ${fit.choice}). Torso width probe (first/last fabric x): ${sourceShoulders.join(' / ')}.`,
+    `### ${target.label} · basic ${index} · ${fit.label}`, '',
+    `- Adult source: \`${sourceFile}\` (${/^\d+$/.test(fit.choice) ? "Adult basic " : "Adult wardrobe "}${fit.choice}). Torso width probe (first/last fabric x): ${sourceShoulders.join(' / ')}.`,
     `- Teen clean head neck probes (first/last x at α≥128): ${measuredRows.map((y) => `y${y}: ${fmt(opaqueRow(head, width, y))}`).join(' / ')}.`,
     `- Chin (${fmt(target.anchors.chin)}), neck anchor (${fmt(target.anchors.neck)}), provisional collar guides (${fmt(target.anchors.leftCollar)}) and (${fmt(target.anchors.rightCollar)}). The fitted front opening begins at center y${necklineY}; the reference starts around y${refRimY}. The reference includes shoulder and neck artwork below the clean head.`,
     `- X scale ${fit.scaleX} about source x${fit.sourceCenter} to target x${center}. Source → target rows: ${fit.rows.map(([a, b]) => `${a} → ${b}`).join(', ')}. Lift (distance from center, px): ${fit.shoulderLift.map((pair) => `[${fmt(pair)}]`).join(', ')}.`,
     `- Fitted shoulders (first/last x of solid fabric): ${shoulders.join(' / ')}. The opening overlaps solid neck in each of ${shared} center columns and the torso reaches the bottom edge.`,
-    '- Checked hairstyle pairings with basic 0, inspected in Copper and Ink on the lightest and darkest skin palettes:',
-    ...Object.entries(fit.hairChecks).map(([style, result]) => `  - ${style}. ${result}`), '',
+    `- ${neckAperture ? `Local head aperture has ${neckAperture.length} vertices. Its lower edge follows the center rim y${necklineY}.` : 'Original basic 0 composition and neck coverage retained.'}`,
+    'See the visual compatibility report for reviewed hairstyle pairings.', '',
     '| Runtime ID | Slot | Frame | Neck pivot |',
     '| --- | --- | --- | --- |',
     ...layers.map(({ id, slot, frame }) => `| \`${id}\` | ${slot} | ${fmt(frame)} | ${fmt(target.anchors.neck.map((value, axis) => value - frame[axis]))} |`), '',
   );
-  generated[templateId] = { label: fit.label, sourceFile, scaleX: fit.scaleX, sourceCenter: fit.sourceCenter,
-    rows: fit.rows, shoulderLift: fit.shoulderLift, necklineY, checkedHair: Object.keys(fit.hairChecks), layers };
+  generated[templateId] ??= {};
+  generated[templateId][index] = { label: fit.label, sourceFile, scaleX: fit.scaleX, sourceCenter: fit.sourceCenter,
+    rows: fit.rows, shoulderLift: fit.shoulderLift, necklineY, ...(neckAperture && { neckAperture }), layers };
 }
-audit.push('These previews do not validate any other Teen outfit. Open-neckline designs still need dedicated upper-body art and individually verified apertures.', '');
-const entry = Object.entries(generated).map(([id, data]) => `  '${id}': ${JSON.stringify(data)},`).join('\n');
+audit.push('Open-neckline designs need dedicated upper-body art and individually verified apertures.', '');
+const entry = Object.entries(generated).map(([id, wardrobe]) =>
+  `  '${id}': {\n${Object.entries(wardrobe).map(([index, data]) => `    ${index}: ${JSON.stringify(data)},`).join('\n')}\n  },`).join('\n');
 write(new URL('../src/portraits/teenOutfitFrames.ts', import.meta.url),
   `// Generated by scripts/align-teen-outfits.mjs.\nexport const teenOutfitFrames = {\n${entry}\n} as const;\n`);
 write(new URL('TEEN-OUTFIT-AUDIT.md', root), audit.join('\n'));
-console.log(`${check ? 'Verified' : 'Prepared'} four Teen garment passes and audited ${sources.size} Adult outfits.`);
+console.log(`${check ? 'Verified' : 'Prepared'} ${fits.length * 2} Teen garment passes and audited ${sources.size} Adult outfits.`);

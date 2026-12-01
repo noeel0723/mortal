@@ -103,6 +103,11 @@ input[type="checkbox"] { min-width: 1rem; min-height: 1rem; }
 
 .fit-note { margin: .65rem .85rem; }
 
+.compatibility-table { overflow-x: auto; padding: .65rem; }
+.compatibility-table table { border-collapse: collapse; width: 100%; font-size: .83rem; text-align: left; }
+.compatibility-table :is(th, td) { padding: .4rem; vertical-align: top; border-bottom: 1px solid #dbe7f2; }
+.compatibility-table code { display: block; overflow-wrap: anywhere; }
+
 .workbench--facial .composition .panel-header,
 .workbench--facial .reference .panel-header {
   display: grid;

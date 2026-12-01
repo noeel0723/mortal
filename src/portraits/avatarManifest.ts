@@ -16,6 +16,7 @@ import type { PortraitStage } from './portraitAge.ts';
 import { teenFacialAnchors, teenFacialFrames } from './teenFacialFrames.ts';
 import { teenHairstyleFrames } from './teenHairstyleFrames.ts';
 import { teenOutfitFrames } from './teenOutfitFrames.ts';
+import { teenOutfitReviews } from './teenOutfitReviews.ts';
 
 export type AvatarPoint = readonly [x: number, y: number];
 export type HairBand = readonly [left: number, right: number, firstVisibleRow: number];
@@ -80,6 +81,7 @@ export type AvatarLayerAsset = {
   necklaceOverCollar?: boolean;
   tuckedFile?: string;
   upperBody?: { asset: string; exposedSkin: readonly AvatarPoint[]; neckJoin: number };
+  neckAperture?: readonly AvatarPoint[];
 };
 
 export const avatarComponentSlots = {
@@ -648,17 +650,17 @@ const hairstyleFits: Readonly<Partial<Record<AvatarTemplateId, TemplateHairFits>
 type OutfitFit = {
   label: string;
   sourceFile: string;
-  checkedHair: readonly Appearance['hair'][];
+  neckAperture?: readonly AvatarPoint[];
   layers: readonly { id: string; slot: 'outfit' | 'collar'; frame: readonly [number, number, number, number] }[];
 };
-const outfitFits: Readonly<Partial<Record<AvatarTemplateId, OutfitFit>>> = teenOutfitFrames;
+const outfitFits: Readonly<Partial<Record<AvatarTemplateId, Readonly<Record<string, OutfitFit>>>>> = teenOutfitFrames;
 
 export function hairstyleNeedsOutfitReview(templateId: AvatarTemplateId, style: Appearance['hair']) {
   return hairstyleFits[templateId]?.[style]?.outfitReview ?? false;
 }
 
 export function hairstyleReviewedForTeenOutfit(templateId: AvatarTemplateId, outfit: string, style: Appearance['hair']) {
-  return outfit === '0' && (outfitFits[templateId]?.checkedHair.includes(style) ?? false);
+  return teenOutfitReviews[templateId]?.[outfit]?.includes(style) ?? false;
 }
 
 const fittedTeenLayers: Record<string, AvatarLayerAsset> = {};
@@ -679,17 +681,20 @@ const fittedTeenCatalogs = Object.fromEntries((Object.entries(hairstyleFits) as 
       }
       hair[style] = group;
     }
-    const fit = outfitFits[templateId];
-    const outfit: AvatarSelection = {};
-    if (fit) for (const { id, slot, frame: [x, y, width, height] } of fit.layers) {
-      fittedTeenLayers[id] = {
-        label: slot === 'outfit' ? fit.label : `${fit.label} collar`, sourceFile: fit.sourceFile,
-        file: `layers/aligned/${id}.png`, slot, templates: [templateId], size: [width, height], anchor: 'neck',
-        pivot: [neckX - x, neckY - y],
-      };
-      outfit[slot] = id;
-    }
-    return [templateId, { ...baseManifest.catalog[templateId], hair, ...(fit && { outfit: { 0: outfit } }) }];
+    const outfit = Object.fromEntries(Object.entries(outfitFits[templateId] ?? {}).map(([index, fit]) => {
+      const group: AvatarSelection = {};
+      for (const { id, slot, frame: [x, y, width, height] } of fit.layers) {
+        fittedTeenLayers[id] = {
+          label: slot === 'outfit' ? fit.label : `${fit.label} collar`, sourceFile: fit.sourceFile,
+          file: `layers/aligned/${id}.png`, slot, templates: [templateId], size: [width, height], anchor: 'neck',
+          pivot: [neckX - x, neckY - y],
+          ...(slot === 'outfit' && fit.neckAperture && { neckAperture: fit.neckAperture }),
+        };
+        group[slot] = id;
+      }
+      return [index, group];
+    }));
+    return [templateId, { ...baseManifest.catalog[templateId], hair, outfit }];
   }));
 
 export const avatarManifest: AvatarManifest = {

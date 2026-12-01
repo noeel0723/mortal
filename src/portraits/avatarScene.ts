@@ -6,11 +6,16 @@ import { avatarBackgrounds, avatarVariantFile } from './avatarPalettes.ts';
 import type { AvatarPalettes } from './avatarPalettes.ts';
 import { portraitAge } from './portraitAge.ts';
 import type { PortraitStage } from './portraitAge.ts';
+import { resolveVisualMapping } from './avatarCompatibility.ts';
+import type { AvatarCompatibilityDecision } from './avatarCompatibility.ts';
 
 export type AvatarSource<T> = (file: string) => T | undefined;
 export type AvatarFrame = { x: number; y: number; width: number; height: number };
 export type AvatarLayer<T> = { id: string; slot: AvatarSlot; source: T; frame: AvatarFrame; clips?: AvatarFrame[]; clipShape?: readonly AvatarPoint[] };
-export type AvatarScene<T> = { template: AvatarTemplate; layers: AvatarLayer<T>[]; issues: string[]; background?: string };
+export type AvatarScene<T> = {
+  template: AvatarTemplate; layers: AvatarLayer<T>[]; issues: string[]; background?: string;
+  compatibility?: readonly AvatarCompatibilityDecision[];
+};
 const tuckedNecklaceSlots = avatarSlots.flatMap((slot): AvatarSlot[] =>
   slot === 'neckAccessory' ? [] : slot === 'collar' ? ['neckAccessory', slot] : [slot]);
 // Open garments are above tattoo pigment so that opaque straps and fabric
@@ -47,6 +52,7 @@ export function composeAvatar<T>(
   const necklace = selection.neckAccessory && manifest.layers[selection.neckAccessory];
   const outfit = selection.outfit && manifest.layers[selection.outfit];
   const upper = outfit && outfit.templates.includes(templateId) ? outfit.upperBody : undefined;
+  const neckAperture = outfit && outfit.templates.includes(templateId) ? outfit.neckAperture : undefined;
   const tuckNecklace = !!(necklace && necklace.tuckedFile && outfit && !outfit.necklaceOverCollar);
   const slots = upper ? (tuckNecklace ? tuckedOpenOutfitSlots : openOutfitSlots) : (tuckNecklace ? tuckedNecklaceSlots : avatarSlots);
   for (const slot of slots) {
@@ -55,6 +61,12 @@ export function composeAvatar<T>(
     const asset = manifest.layers[id];
     if (!asset || asset.slot !== slot || !asset.templates.includes(templateId)) {
       issues.push(`${id} is incompatible with ${template.label} in ${slot}.`);
+      continue;
+    }
+    if (!asset.size.every((value) => Number.isInteger(value) && value > 0) ||
+        !template.anchors[asset.anchor] || !asset.pivot.every(Number.isFinite) ||
+        (asset.scale !== undefined && (!Number.isFinite(asset.scale) || asset.scale <= 0))) {
+      issues.push(`Invalid PNG frame: ${id}.`);
       continue;
     }
     const palette = asset.palette;
@@ -86,7 +98,7 @@ export function composeAvatar<T>(
     const [dx, dy] = (selection.frontHair && asset.hairOffsets?.[selection.frontHair]) || [0, 0];
     const [canvasWidth] = template.size;
     const clipShape: AvatarLayer<T>['clipShape'] = slot === 'upperBody' ? upper?.exposedSkin : upper && slot === 'head' ?
-      [[0, 0], [canvasWidth, 0], [canvasWidth, upper.neckJoin], [0, upper.neckJoin]] : undefined;
+      [[0, 0], [canvasWidth, 0], [canvasWidth, upper.neckJoin], [0, upper.neckJoin]] : slot === 'head' ? neckAperture : undefined;
     layers.push({ id, slot, source, ...(clipShape && { clipShape }), frame: {
       x: targetX - pivotX * scale + dx, y: targetY - pivotY * scale + dy, width: width * scale, height: height * scale,
     } });
@@ -142,7 +154,7 @@ export function resolveAvatarHairstyle<T>(
 export function resolveAvatarPrototype<T>(
   templateId: AvatarTemplateId, appearance: Appearance, sourceFor: AvatarSource<T>, manifest = avatarManifest,
 ): AvatarScene<T> {
-  return resolveAvatarComponents(templateId, appearance, sourceFor, manifest, avatarPrototypeComponents);
+  return resolveAvatarAppearance(templateId, appearance, sourceFor, manifest);
 }
 
 export function resolveAvatarAppearance<T>(
@@ -159,19 +171,29 @@ function resolveAvatarComponents<T>(
   const choices = avatarComponentChoices(appearance);
   const selection: AvatarSelection = {};
   const issues: string[] = [];
+  const inspect = templateId.startsWith('teen-');
+  const compatibility: AvatarCompatibilityDecision[] = [];
   for (const component of components ?? Object.keys(choices) as AvatarComponent[]) {
     const choice = choices[component];
     if (choice === undefined) continue;
-    const mappings = catalog?.[component];
-    const group = mappings && Object.hasOwn(mappings, choice) ? mappings[choice] : undefined;
+    const { group, decision } = resolveVisualMapping(templateId, component, choice, catalog?.[component]);
+    if (inspect) compatibility.push(decision);
+    if (decision.status === 'omitted') continue;
     const slots: readonly AvatarSlot[] = avatarComponentSlots[component];
     const bareHead = component === 'hair' && choice === 'Bald';
-    if (!group || (!bareHead && !group[slots[0]!])) {
+    const requiresCollar = inspect && component === 'outfit' && /^[0-4]$/.test(choice);
+    if (!group || (!bareHead && !group[slots[0]!]) || (requiresCollar && !group.collar)) {
+      if (group) {
+        decision.status = 'invalid-asset';
+        decision.reason = 'The catalog group is missing a required layer.';
+      }
       issues.push(`No PNG mapping for ${component}: ${choice}.`);
       continue;
     }
     for (const [slot, id] of Object.entries(group) as [AvatarSlot, string][]) {
-      if (!slots.includes(slot)) {
+      if (!slots.includes(slot) || typeof id !== 'string' || !id) {
+        decision.status = 'invalid-asset';
+        decision.reason = 'The catalog group contains an invalid layer assignment.';
         issues.push(`${component}: ${choice} cannot use the ${slot} slot.`);
       } else {
         selection[slot] = id;
@@ -183,10 +205,18 @@ function resolveAvatarComponents<T>(
   const scene = composeAvatar(templateId, selection, sourceFor, manifest, {
     hair: appearance.hairColor, eye: appearance.eyeColor, skin: appearance.skin,
   });
+  const composedIds = inspect ? new Set(scene.layers.map(({ id }) => id)) : undefined;
+  if (composedIds) for (const decision of compatibility) {
+    if ((decision.status === 'exact' || decision.status === 'substituted') && decision.assetIds.some((id) => !composedIds.has(id))) {
+      decision.status = 'invalid-asset';
+      decision.reason = 'One or more mapped PNGs could not compose. See the renderer issues.';
+    }
+  }
   return {
     ...scene,
     background: color === undefined ? undefined : `#${color.toString(16).padStart(6, '0')}`,
     issues: [...issues, ...scene.issues],
+    ...(inspect && { compatibility }),
   };
 }
 

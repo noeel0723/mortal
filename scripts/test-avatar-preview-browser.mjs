@@ -580,22 +580,23 @@ try {
     await styles.selectOption('Bald');
     assert.equal(await artboard.locator('[data-avatar-slot="frontHair"], [data-avatar-slot="backHair"]').count(), 0);
     assert.match(await page.getByTestId('avatar-support').textContent(), /Preview only/);
-    await styles.selectOption('Crop');
+    await styles.selectOption('Curly Hair');
     assert.match(await styles.locator('option:checked').textContent(), /Missing PNG/);
-    assert.ok(await page.getByText('No PNG mapping for hair: Crop.').isVisible());
+    assert.ok(await page.getByText('No PNG mapping for hair: Curly Hair.').isVisible());
     assert.equal(await artboard.locator('[data-avatar-slot]').count(), 5);
   }
   await page.getByLabel('Preset').selectOption('teen-avatar');
-  for (const [sex, label, initialHair, reviewed] of [
-    ['male', 'Raglan Crewneck', 'Tousled', ['Mullet']],
-    ['female', 'Hanni Layered Tee', 'Bob', ['Ponytail', 'Short Wolf Cut', 'Braided Shaggy Bob', 'Butterfly Bob', 'Two-Tone Long Layers']],
+  for (const [sex, labels, initialHair, reviewed] of [
+    ['male', ['Raglan Crewneck', 'Blue Layers', 'Graphite Sports Tee', 'Denim Jacket', 'Ivory Quarter-Zip'], 'Tousled', ['Mullet']],
+    ['female', ['Hanni Layered Tee', 'Layered Sailor Tee', 'Blue Half-Zip', 'NewJeans Jersey', 'Ribbon Blouse'], 'Bob',
+      ['Ponytail', 'Short Wolf Cut', 'Braided Shaggy Bob', 'Butterfly Bob', 'Two-Tone Long Layers']],
   ]) {
     await page.getByLabel('Template').selectOption(`teen-${sex}`);
     assert.equal(await page.getByLabel('Preset').inputValue(), 'teen-avatar');
     const outfit = page.getByLabel('Outfit', { exact: true });
     const style = page.getByLabel('Hairstyle', { exact: true });
     await outfit.selectOption('0');
-    assert.equal(await outfit.locator('option:checked').textContent(), label);
+    assert.equal(await outfit.locator('option:checked').textContent(), labels[0]);
     await style.selectOption(initialHair);
     assert.match(await page.getByTestId('avatar-support').textContent(), /Complete Teen prototype.*Preview only/);
     assert.equal(await rendering.textContent(), 'Procedural fallback');
@@ -637,9 +638,30 @@ try {
       assert.equal(await fitted.evaluate((node) => node.offsetWidth), size);
       await fitted.locator('[data-avatar-slot="collar"]').evaluate((img) => img.decode());
     }
-    await outfit.selectOption('1');
+    for (let index = 1; index <= 4; index++) {
+      await outfit.selectOption(String(index));
+      assert.equal(await outfit.locator('option:checked').textContent(), labels[index]);
+      for (const slot of ['outfit', 'collar']) {
+        const layer = artboard.locator(`[data-avatar-slot="${slot}"]`);
+        assert.ok((await layer.getAttribute('src')).includes(`${slot}_teen_${sex}_basic_${index}.png`));
+        await layer.evaluate((img) => img.decode());
+      }
+      assert.match(await artboard.locator('[data-avatar-slot="head"]').evaluate((img) => getComputedStyle(img).clipPath), /^polygon/);
+      assert.ok(await page.getByText('Hair occlusion checked with this basic outfit.').isVisible());
+    }
+    const source = page.getByRole('checkbox', { name: 'Compare with source garment' });
+    await source.check();
+    await page.getByTestId('source-garment').evaluate((img) => img.decode());
+    await source.uncheck();
+    const requested = sex === 'male' ? 'Sweep' : 'Wavy Hair';
+    const fitted = sex === 'male' ? 'Side Part' : 'Short Wolf Cut';
+    await style.selectOption(requested);
+    const row = page.getByRole('row').filter({ hasText: requested }).filter({ hasText: 'substituted' });
+    assert.match(await row.textContent(), new RegExp(fitted));
+    assert.equal(await style.inputValue(), requested);
+    await outfit.selectOption('leather-jacket');
     assert.match(await page.getByTestId('avatar-support').textContent(), /missing or incompatible layers/);
-    assert.ok(await page.getByText('No PNG mapping for outfit: 1.').isVisible());
+    assert.ok(await page.getByText('No PNG mapping for outfit: leather-jacket.').isVisible());
     assert.equal(await page.getByText('Hair occlusion checked with this basic outfit.').count(), 0);
     assert.equal(await artboard.locator('[data-avatar-slot="outfit"], [data-avatar-slot="collar"]').count(), 0);
   }

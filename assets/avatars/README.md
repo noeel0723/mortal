@@ -101,7 +101,7 @@ An Appearance hairstyle ID identifies the design across age stages. The catalog 
 
 - **Teen Male:** Tousled, Side Part, Buzz Cut, French Crop, Two Block, Taper Fade, Curtains, Low Fade, Mullet, and Bald.
 - **Teen Female:** Bob, Ponytail, Short Wolf Cut, Bun, Braided Shaggy Bob, Butterfly Bob, Two-Tone Long Layers, and Bald.
-- **Outfit-dependent:** Mullet, Ponytail, Short Wolf Cut, Braided Shaggy Bob, Butterfly Bob, and Two-Tone Long Layers. Their occlusion has been reviewed with basic outfit 0 on the matching Teen template. Other outfit fits need individual review.
+- **Outfit-dependent:** Mullet, Ponytail, Short Wolf Cut, Braided Shaggy Bob, Butterfly Bob, and Two-Tone Long Layers. Their occlusion is recorded separately for each reviewed basic outfit. See the [visual compatibility matrix](TEEN-VISUAL-COMPATIBILITY.md).
 
 The original art and adult frames stay in place. Teen passes are cropped derivatives in `layers/aligned/` with frame metadata in `src/portraits/teenHairstyleFrames.ts`. Copper uses the fitted raster. Five extra variants for each of the 25 passes retain the existing hair palette, including the two-tone streaks and the neutral Ponytail tie. Eyebrow color follows the same Appearance value. Bald uses an empty group and needs no PNG. IDs with missing artwork stay visible in the workbench diagnostics.
 
@@ -111,15 +111,15 @@ Tousled uses scale (0.96, 0.86) and Bob uses (0.94, 0.86), with the fitted crown
 2. Run `npm run avatars:palettes`, `npm run avatars:palettes -- --check`, and `npm run avatars:coverage`.
 3. In `/avatar-preview.html`, select either Teen template and **Hairstyle Calibration**. Use **Compare with adult source** to inspect the original adult placement, or use **Reference overlay** to compare against the supplied complete Teen reference. Toggle front and rear hair independently in **Layers** and inspect at 1:1, 144 px, 44 px, and 36 px. **Facial Calibration** remains available for a clean comparison.
 
-## Complete Teen outfit prototypes
+## Complete Teen basic outfits
 
-Both Teen templates map existing basic index 0 to one closed crew-neck outfit. The male fitting uses Adult basic 2 Casual Tee, labeled **Raglan Crewneck** in the workbench. The female fitting uses Adult basic 3 **Hanni Layered Tee**. These are age-specific representations of the existing default slot. Owned wardrobe items keep their original IDs and eligibility.
+Both Teen templates use the existing basic outfit indices 0–4. The original prototypes are **Raglan Crewneck** and **Hanni Layered Tee**. The other four choices per template have their own fitted visual representation and workbench label. Gameplay retains the existing labels while it uses procedural portraits. The same Appearance index can use different underlying artwork at another age. Purchased wardrobe choices remain separate and still use the procedural portrait where unsupported.
 
-The preparation script samples each original garment once with nearest-neighbor. It fits the shoulder width, maps the raw rim to the clean Teen neck, and lifts the outer shoulder edge locally to cover the original neck flare. Both passes share the same transformation. The garment body paints over rear hair and behind the head. The front pass covers pixels where the fabric overlaps the neck. The fitted rim leaves skin visible above the collar while the clean head stays available in other presets. [The outfit audit](TEEN-OUTFIT-AUDIT.md) includes all 30 Adult garments, the exact rows and transforms, and the six tested hairstyle combinations.
+The preparation script samples each original garment once with nearest-neighbor, using a fitted shoulder width, piecewise vertical registration and local shoulder lift. Both passes share the same transform. The garment body sits over rear hair and behind the head, while the front collar covers overlapping neck pixels. Indices 1–4 constrain the local neck flare to the opening traced from their own garment alpha. [The outfit audit](TEEN-OUTFIT-AUDIT.md) lists the 30 Adult source garments, the exact fits and the runtime frames.
 
-1. Run `node scripts/align-teen-outfits.mjs` to regenerate both body and collar passes, frame metadata, and the audit. Add `--check` to verify all outputs. Run `npm run avatars:coverage` after preparation.
-2. Open `/avatar-preview.html`, choose a Teen template, then choose **Complete Teen Avatar**. Select the fitted outfit from **Basic Outfits**. Toggle **Outfit** and **Front collar** in **Layers** to inspect the seam. The complete reference and 1:1, 144, 44, and 36 px views share the face and hairstyle controls.
-3. Teen gameplay continues to use procedural portraits. The desktop workbench can be reviewed with these four development-only garment PNGs. As new garments are fitted, repeat neckline and hairstyle occlusion review with their own shape. A garment exposing the shoulders will need `body_teen_male_upper.png` or `body_teen_female_upper.png` artwork and an individually fitted skin aperture.
+1. Run `node scripts/align-teen-outfits.mjs` to regenerate both passes, the frames, and the audit. Add `--check` to verify every output. Update `npm run avatars:coverage` and `node scripts/report-teen-visual-compatibility.mjs` after catalog changes.
+2. Open `/avatar-preview.html`, select a Teen template, then choose **Complete Teen Avatar**. The **Basic Outfits** selector, **Compare with source garment**, **Visual compatibility** table, and individual garment and hair pass toggles work alongside the reference, guides and 1:1, 144, 44 and 36 px previews.
+3. Inspect the [compatibility and readiness report](TEEN-VISUAL-COMPATIBILITY.md) for the 90 reviewed hair/outfit pairs, age-specific substitutions and generated Appearance coverage. Teen gameplay uses procedural portraits. Garments exposing the shoulders still require `body_teen_male_upper.png` or `body_teen_female_upper.png` artwork with a garment-specific aperture.
 
 
 ## Complete Male Face preset

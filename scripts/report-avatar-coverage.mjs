@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { avatarManifest, avatarTemplateFor } from '../src/portraits/avatarManifest.ts';
+import { avatarVisualRule } from '../src/portraits/avatarCompatibility.ts';
 import { avatarAppearanceFields } from '../src/portraits/avatarOptions.ts';
 import { avatarVariantFile } from '../src/portraits/avatarPalettes.ts';
 import { webAvatarTemplateSupport } from '../src/portraits/avatarScene.ts';
@@ -12,6 +13,19 @@ const paths = new Set(Object.values(avatarManifest.layers).flatMap(({ file, pale
 const present = [...paths].filter((path) => existsSync(new URL(path, root)));
 const bytes = present.reduce((total, path) => total + statSync(new URL(path, root)).size, 0);
 const ids = (options) => options.map(({ id }) => `\`${id || '(none)'}\``).join(', ') || '—';
+function isPresent(templateId, group) {
+  return !!group && Object.values(group).every((id) => {
+    const asset = avatarManifest.layers[id];
+    const upperBody = asset?.upperBody && avatarManifest.layers[asset.upperBody.asset];
+    return asset?.templates.includes(templateId) && existsSync(new URL(asset.file, root)) &&
+      (!asset.tuckedFile || existsSync(new URL(asset.tuckedFile, root))) &&
+      (!asset.upperBody || (!!upperBody?.templates.includes(templateId) && existsSync(new URL(upperBody.file, root))));
+  });
+}
+function basicOutfits(templateId, catalog) {
+  return Object.entries(catalog.outfit ?? {}).filter(([id, group]) =>
+    /^[0-4]$/.test(id) && group.outfit && group.collar && isPresent(templateId, group)).length;
+}
 const lines = [
   '# Avatar asset coverage', '',
   'Regenerate with `npm run avatars:coverage`. The values in the tables are existing Appearance IDs.', '',
@@ -29,7 +43,7 @@ function cell(stage, gender) {
   const base = avatarManifest.layers[template.base];
   const hasBase = base?.slot === 'head' && base.templates.includes(id) && existsSync(new URL(base.file, root));
   if (!avatarManifest.catalog[id] || !hasBase) return `\`${id}\` · registered, catalog or base incomplete`;
-  if (stage === 'teen') return `\`${id}\` · complete prototype preview · procedural gameplay`;
+  if (stage === 'teen') return `\`${id}\` · ${basicOutfits(id, avatarManifest.catalog[id])}/5 basic outfits · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
   return `\`${id}\` · registered, ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'web opt-in pending'}`;
 }
 for (const [i, { id, label, from }] of portraitAgeStages.entries()) {
@@ -41,26 +55,26 @@ lines.push('');
 for (const [templateId, template] of Object.entries(avatarManifest.templates)) {
   const catalog = avatarManifest.catalog[templateId];
   if (!catalog) continue;
+  const teen = templateId.startsWith('teen-');
   lines.push(`## ${template.label}`, '');
-  if (templateId.startsWith('teen-')) lines.push(
+  if (teen) lines.push(
     '16 original facial assets and 16 aligned PNGs, plus five extra color variants per layer. The complete reference is separate.',
-    `Facial Calibration supports all 192 facial shape combinations. Hairstyle Calibration supports ${Object.keys(catalog.hair ?? {}).length - 1} fitted styles and Bald. Complete Teen Avatar adds basic outfit 0, using separate body and front collar PNGs.`,
-    'See the [facial pixel audit](TEEN-FACIAL-AUDIT.md), [hairstyle audit](TEEN-HAIRSTYLE-AUDIT.md), and [outfit audit](TEEN-OUTFIT-AUDIT.md) for source measurements and compatibility.', '',
+    `Facial Calibration supports all 192 facial shape combinations. Hairstyle Calibration supports ${Object.keys(catalog.hair ?? {}).length - 1} fitted styles and Bald. Complete Teen Avatar has ${basicOutfits(templateId, catalog)}/5 fitted basic outfits with separate body and front collar PNGs.`,
+    'See the [facial pixel audit](TEEN-FACIAL-AUDIT.md), [hairstyle audit](TEEN-HAIRSTYLE-AUDIT.md), [outfit audit](TEEN-OUTFIT-AUDIT.md), and [visual compatibility report](TEEN-VISUAL-COMPATIBILITY.md).', '',
   );
   lines.push(
-    '| Component | PNG-ready or intentionally bare | Missing artwork |',
-    '| --- | --- | --- |');
+    `| Component | PNG-ready or intentionally bare |${teen ? ' Approved visual substitute |' : ''} Missing artwork |`,
+    `| --- | --- |${teen ? ' --- |' : ''} --- |`);
   for (const { label, component, options } of avatarAppearanceFields) {
     if (!component) continue;
-    const available = options.filter(({ key }) => key === undefined || (catalog[component]?.[key] &&
-      Object.values(catalog[component][key]).every((id) => {
-        const asset = avatarManifest.layers[id];
-        const upperBody = asset?.upperBody && avatarManifest.layers[asset.upperBody.asset];
-        return asset?.templates.includes(templateId) && existsSync(new URL(asset.file, root)) &&
-          (!asset.tuckedFile || existsSync(new URL(asset.tuckedFile, root))) &&
-          (!asset.upperBody || (!!upperBody?.templates.includes(templateId) && existsSync(new URL(upperBody.file, root))));
-      })));
-    lines.push(`| ${label} | ${ids(available)} | ${ids(options.filter((option) => !available.includes(option)))} |`);
+    const available = options.filter(({ key }) => key === undefined || isPresent(templateId, catalog[component]?.[key]));
+    const substitutes = options.filter((option) => !available.includes(option)).flatMap((option) => {
+      const rule = avatarVisualRule(templateId, component, option.key ?? '');
+      return rule && 'substitute' in rule && isPresent(templateId, catalog[component]?.[rule.substitute]) ? [[option, rule.substitute]] : [];
+    });
+    const missing = options.filter((option) => !available.includes(option) && !substitutes.some(([requested]) => requested === option));
+    const replacements = substitutes.map(([requested, replacement]) => `${requested.id} → ${replacement}`).join(', ') || '—';
+    lines.push(`| ${label} | ${ids(available)} |${teen ? ` ${replacements} |` : ''} ${ids(missing)} |`);
   }
   lines.push('');
 }
