@@ -32,7 +32,7 @@ The Teen preview uses backHair → head and face → frontHair. Current adult br
 | Pompadour | Missing source artwork | Missing source artwork |
 | Long Layers | Missing source artwork | Missing source artwork |
 | Braided Hair | Missing source artwork | Missing source artwork |
-| Ponytail | Other template only · requires a compatible fit or dedicated art | Fitted · outfit occlusion pending |
+| Ponytail | Other template only · requires a compatible fit or dedicated art | Fitted · outfit-specific occlusion |
 | Bun | Other template only · requires a compatible fit or dedicated art | Fitted |
 | Bald | Intentional bare head | Intentional bare head |
 | Shaved | Missing source artwork | Missing source artwork |
@@ -41,13 +41,13 @@ The Teen preview uses backHair → head and face → frontHair. Current adult br
 | Taper Fade | Fitted | Other template only · requires a compatible fit or dedicated art |
 | Curtains | Fitted | Other template only · requires a compatible fit or dedicated art |
 | Low Fade | Fitted | Other template only · requires a compatible fit or dedicated art |
-| Mullet | Fitted · outfit occlusion pending | Other template only · requires a compatible fit or dedicated art |
-| Short Wolf Cut | Other template only · requires a compatible fit or dedicated art | Fitted · outfit occlusion pending |
-| Braided Shaggy Bob | Other template only · requires a compatible fit or dedicated art | Fitted · outfit occlusion pending |
-| Butterfly Bob | Other template only · requires a compatible fit or dedicated art | Fitted · outfit occlusion pending |
-| Two-Tone Long Layers | Other template only · requires a compatible fit or dedicated art | Fitted · outfit occlusion pending |
+| Mullet | Fitted · outfit-specific occlusion | Other template only · requires a compatible fit or dedicated art |
+| Short Wolf Cut | Other template only · requires a compatible fit or dedicated art | Fitted · outfit-specific occlusion |
+| Braided Shaggy Bob | Other template only · requires a compatible fit or dedicated art | Fitted · outfit-specific occlusion |
+| Butterfly Bob | Other template only · requires a compatible fit or dedicated art | Fitted · outfit-specific occlusion |
+| Two-Tone Long Layers | Other template only · requires a compatible fit or dedicated art | Fitted · outfit-specific occlusion |
 
-No raster pass had an identical Teen fit. Bald uses an empty group. Long hair, ponytails, and locks that reach the neckline are provisional until fitted outfits are available.
+Every raster pass used a Teen-specific fit. Bald uses an empty group. The [outfit audit](TEEN-OUTFIT-AUDIT.md) records which long hair, ponytails, and neckline locks have been checked with basic outfit 0. Other pairings need individual occlusion review.
 
 ## Source and runtime inventory
 

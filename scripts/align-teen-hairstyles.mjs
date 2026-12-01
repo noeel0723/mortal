@@ -163,14 +163,14 @@ const table = [
     const status = (id) => {
       if (choice === 'Bald') return 'Intentional bare head';
       const { styles, sourceTemplate } = layouts[id];
-      if (styles[choice]) return styles[choice].outfitReview ? 'Fitted · outfit occlusion pending' : 'Fitted';
+      if (styles[choice]) return styles[choice].outfitReview ? 'Fitted · outfit-specific occlusion' : 'Fitted';
       const other = Object.values(layouts).find((layout) => avatarManifest.catalog[layout.sourceTemplate].hair[choice]);
       return other && other.sourceTemplate !== sourceTemplate ? 'Other template only · requires a compatible fit or dedicated art' : 'Missing source artwork';
     };
     return `| ${choice} | ${status('teen-male')} | ${status('teen-female')} |`;
   }),
   '',
-  'No raster pass had an identical Teen fit. Bald uses an empty group. Long hair, ponytails, and locks that reach the neckline are provisional until fitted outfits are available.',
+  'Every raster pass used a Teen-specific fit. Bald uses an empty group. The [outfit audit](TEEN-OUTFIT-AUDIT.md) records which long hair, ponytails, and neckline locks have been checked with basic outfit 0. Other pairings need individual occlusion review.',
   '',
   '## Source and runtime inventory',
   '',

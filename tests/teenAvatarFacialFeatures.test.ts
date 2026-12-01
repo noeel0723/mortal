@@ -151,7 +151,7 @@ test('Teen face catalogs diagnose invalid IDs and missing files without granting
       const result = resolvePlayableAvatar(appearance, age, gender, () => assert.fail('Gameplay looked up a Teen PNG.'), avatarManifest, webAvatarTemplateSupport);
       assert.deepEqual(result, { mode: 'procedural', stage: 'teen', templateId: id, issues: [`Renderer does not enable ${id}.`] });
     }
-    const optedIn = resolvePlayableAvatar(appearance, 15, gender, source, avatarManifest, [id]);
+    const optedIn = resolvePlayableAvatar({ ...appearance, outfit: 1 }, 15, gender, source, avatarManifest, [id]);
     assert.equal(optedIn.mode, 'procedural');
     assert.match(optedIn.issues.join(' '), /No PNG mapping for outfit/);
     const missing = resolveAvatarFace(id, { ...appearance, mouth: 'Full' }, (file) => file.includes('_full') ? undefined : source(file));

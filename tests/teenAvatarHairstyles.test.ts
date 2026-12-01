@@ -125,7 +125,7 @@ test('Teen hairstyle diagnostics retain the face and reject incompatible and mis
     const incompatible = composeAvatar(template, { backHair: maleBack }, source);
     assert.match(incompatible.issues.join(' '), /incompatible/);
   }
-  const missingOutfit = resolvePlayableAvatar(appearance, 15, 'man', source, avatarManifest, ['teen-male']);
+  const missingOutfit = resolvePlayableAvatar({ ...appearance, outfit: 1 }, 15, 'man', source, avatarManifest, ['teen-male']);
   assert.equal(missingOutfit.mode, 'procedural');
   assert.match(missingOutfit.issues.join(' '), /No PNG mapping for outfit/);
 });

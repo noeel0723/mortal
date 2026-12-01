@@ -29,7 +29,7 @@ function cell(stage, gender) {
   const base = avatarManifest.layers[template.base];
   const hasBase = base?.slot === 'head' && base.templates.includes(id) && existsSync(new URL(base.file, root));
   if (!avatarManifest.catalog[id] || !hasBase) return `\`${id}\` · registered, catalog or base incomplete`;
-  if (stage === 'teen') return `\`${id}\` · face and hairstyle preview · procedural gameplay`;
+  if (stage === 'teen') return `\`${id}\` · complete prototype preview · procedural gameplay`;
   return `\`${id}\` · registered, ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'web opt-in pending'}`;
 }
 for (const [i, { id, label, from }] of portraitAgeStages.entries()) {
@@ -44,8 +44,8 @@ for (const [templateId, template] of Object.entries(avatarManifest.templates)) {
   lines.push(`## ${template.label}`, '');
   if (templateId.startsWith('teen-')) lines.push(
     '16 original facial assets and 16 aligned PNGs, plus five extra color variants per layer. The complete reference is separate.',
-    `Facial Calibration supports all 192 facial shape combinations. Hairstyle Calibration supports ${Object.keys(catalog.hair ?? {}).length - 1} fitted styles and Bald. Production eligibility awaits Teen outfits and occlusion review.`,
-    'See the [facial pixel audit](TEEN-FACIAL-AUDIT.md) and [hairstyle audit](TEEN-HAIRSTYLE-AUDIT.md) for sources, transformations, and the compatibility matrix.', '',
+    `Facial Calibration supports all 192 facial shape combinations. Hairstyle Calibration supports ${Object.keys(catalog.hair ?? {}).length - 1} fitted styles and Bald. Complete Teen Avatar adds basic outfit 0, using separate body and front collar PNGs.`,
+    'See the [facial pixel audit](TEEN-FACIAL-AUDIT.md), [hairstyle audit](TEEN-HAIRSTYLE-AUDIT.md), and [outfit audit](TEEN-OUTFIT-AUDIT.md) for source measurements and compatibility.', '',
   );
   lines.push(
     '| Component | PNG-ready or intentionally bare | Missing artwork |',

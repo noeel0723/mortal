@@ -5,11 +5,11 @@ import { genderLabels } from '../src/data/veyra';
 import { basicOutfitLabels } from '../src/engine/personalStyle';
 import type { Gender } from '../src/engine/types';
 import { anchorLabels, avatarManifest, avatarSlots, avatarTemplateFor, completeFemaleAvatar, completeFemaleFace, completeMaleAvatar, completeMaleFace,
-  femaleAvatarDefaults, hairstyleNeedsOutfitReview, maleAvatarDefaults } from '../src/portraits/avatarManifest';
+  femaleAvatarDefaults, hairstyleNeedsOutfitReview, hairstyleReviewedForTeenOutfit, maleAvatarDefaults } from '../src/portraits/avatarManifest';
 import type { AvatarAnchor, AvatarComponent, AvatarSelection, AvatarSlot, AvatarTemplateId } from '../src/portraits/avatarManifest';
 import { avatarAppearanceFields } from '../src/portraits/avatarOptions';
-import { avatarFaceComponents, avatarFramePercent, avatarHairstyleComponents, composeAvatar, resolveAvatarAppearance,
-  resolveAvatarFace, resolveAvatarHairstyle, resolvePlayableAvatar, webAvatarTemplateSupport } from '../src/portraits/avatarScene';
+import { avatarFaceComponents, avatarFramePercent, avatarHairstyleComponents, avatarPrototypeComponents, composeAvatar, resolveAvatarAppearance,
+  resolveAvatarFace, resolveAvatarHairstyle, resolveAvatarPrototype, resolvePlayableAvatar, webAvatarTemplateSupport } from '../src/portraits/avatarScene';
 import type { AvatarResolution, AvatarScene } from '../src/portraits/avatarScene';
 import { portraitSrc } from '../src/portraits/portrait';
 import { portraitAgeStages } from '../src/portraits/portraitAge';
@@ -28,6 +28,7 @@ const teenPreviewPngs = import.meta.glob<string>([
 const previewSource = (path: string) => teenPreviewPngs[`../assets/avatars/${path}`] ?? webAvatarSource(path);
 const faceFields = new Set<AvatarComponent>(avatarFaceComponents);
 const hairstyleFields = new Set<AvatarComponent>(avatarHairstyleComponents);
+const prototypeFields = new Set<AvatarComponent>(avatarPrototypeComponents);
 const slotLabels: Record<AvatarSlot, string> = {
   backHair: 'Back hair', upperBody: 'Upper body', outfit: 'Outfit', head: 'Base head', collar: 'Front collar', tattoo: 'Tattoo', makeup: 'Makeup',
   freckles: 'Freckles', eyebrows: 'Eyebrows', eyes: 'Eyes', nose: 'Nose', mouth: 'Mouth', facialHair: 'Facial hair',
@@ -67,10 +68,10 @@ function PortraitSizes({ scene, reference, fallback, label: subject }: {
   </section>;
 }
 
-type PreviewPreset = 'base' | 'male-face' | 'male-avatar' | 'female-face' | 'female-avatar' | 'modular' | 'teen-face' | 'teen-hair';
+type PreviewPreset = 'base' | 'male-face' | 'male-avatar' | 'female-face' | 'female-avatar' | 'modular' | 'teen-face' | 'teen-hair' | 'teen-avatar';
 const presetLayers: Record<PreviewPreset, AvatarSelection> = {
   base: {}, 'male-face': completeMaleFace, 'male-avatar': completeMaleAvatar,
-  'female-face': completeFemaleFace, 'female-avatar': completeFemaleAvatar, modular: {}, 'teen-face': {}, 'teen-hair': {},
+  'female-face': completeFemaleFace, 'female-avatar': completeFemaleAvatar, modular: {}, 'teen-face': {}, 'teen-hair': {}, 'teen-avatar': {},
 };
 
 type PreviewIdentity = { age: number; gender: Gender; appearance: Appearance; onChange: (appearance: Appearance) => void };
@@ -90,7 +91,10 @@ function AppearanceControls({ appearance, age, gender, templateId, onChange, fie
         const createOption = ({ id, label: title, key, basicOutfit }: typeof options[number]) => {
           let name = title;
           if (templateId === 'adult-female' && component === 'hair' && id === 'Bun') name = 'Natural Messy Bun';
-          if (basicOutfit !== undefined) name = outfits[basicOutfit]!;
+          if (basicOutfit !== undefined) {
+            const fitted = templateId?.startsWith('teen-') && key ? mapping[key]?.outfit : undefined;
+            name = (fitted ? avatarManifest.layers[fitted]?.label : undefined) ?? outfits[basicOutfit]!;
+          }
           return <option key={id} value={id}>
             {name}
             {available(key) ? '' : ' · Missing PNG'}
@@ -136,10 +140,12 @@ function TemplatePreview({ templateId, preset, resolution, ...identity }: Previe
   const modular = preset === 'modular';
   const faceOnly = preset === 'teen-face';
   const hairstyle = preset === 'teen-hair';
-  const teenPreview = faceOnly || hairstyle;
+  const prototype = preset === 'teen-avatar';
+  const teenPreview = faceOnly || hairstyle || prototype;
   const usesAppearance = modular || teenPreview;
   const scene = faceOnly ? resolveAvatarFace(templateId, identity.appearance, previewSource) :
-    hairstyle ? resolveAvatarHairstyle(templateId, identity.appearance, previewSource) :
+    prototype ? resolveAvatarPrototype(templateId, identity.appearance, previewSource) :
+      hairstyle ? resolveAvatarHairstyle(templateId, identity.appearance, previewSource) :
       modular ? (resolution.mode === 'png' ? resolution.scene : resolution.preview ??
       resolveAvatarAppearance(templateId, identity.appearance, webAvatarSource)) : composeAvatar(templateId, selection, previewSource);
   const { template } = scene;
@@ -158,6 +164,8 @@ function TemplatePreview({ templateId, preset, resolution, ...identity }: Previe
   const unavailable = optionalSlots.filter((slot) => !assets.some(([, asset]) =>
     asset.slot === slot && asset.templates.includes(templateId) && previewSource(asset.file) !== undefined));
   const configured = optionalSlots.filter((slot) => !unavailable.includes(slot));
+  const outfitChoice = identity.appearance.wear?.outfit ?? String(identity.appearance.outfit);
+  const checkedHairstyle = prototype && !issues.length && hairstyleReviewedForTeenOutfit(templateId, outfitChoice, identity.appearance.hair);
 
   function selectLayer(slot: AvatarSlot, id?: string) {
     setSelection((previous) => {
@@ -206,11 +214,13 @@ function TemplatePreview({ templateId, preset, resolution, ...identity }: Previe
       <RenderStatus resolution={resolution} broken={modular && visibleErrors.length > 0} />
       {teenPreview && <p className={issues.length ? 'problem' : 'supported'} role="status" data-testid="avatar-support">
         {issues.length ? 'Teen preview has missing or incompatible layers.' :
-          hairstyle ? 'Hairstyle prototype · Preview only. Teen outfits are still required for gameplay.' :
-            'Facial prototype · Preview only. Open Hairstyle Calibration to see fitted hair.'}
+          prototype ? 'Complete Teen prototype · Preview only.' :
+            hairstyle ? 'Hairstyle prototype · Preview only. Open Complete Teen Avatar to see the fitted outfit.' :
+              'Facial prototype · Preview only. Open Hairstyle Calibration to see fitted hair.'}
       </p>}
-      {hairstyle && hairstyleNeedsOutfitReview(templateId, identity.appearance.hair) &&
-        <p className="fit-note">This hairstyle still needs an outfit occlusion check.</p>}
+      {(hairstyle || prototype) && hairstyleNeedsOutfitReview(templateId, identity.appearance.hair) &&
+        <p className="fit-note">{checkedHairstyle ?
+          'Hair occlusion checked with this basic outfit.' : 'This hairstyle still needs an outfit occlusion check.'}</p>}
       {modular && <p className={issues.length ? 'problem' : 'supported'} role="status" data-testid="avatar-support">
         {issues.length ? 'Gameplay uses the procedural fallback.' : 'Fully supported by the PNG renderer.'}
       </p>}
@@ -251,7 +261,8 @@ function TemplatePreview({ templateId, preset, resolution, ...identity }: Previe
 
     {preset !== 'base' && <PortraitSizes scene={visibleScene} reference={reference} label={preset.endsWith('-face') ? 'face' : 'avatar'} />}
 
-    {usesAppearance && <AppearanceControls {...identity} templateId={templateId} fields={faceOnly ? faceFields : hairstyle ? hairstyleFields : undefined}
+    {usesAppearance && <AppearanceControls {...identity} templateId={templateId}
+      fields={faceOnly ? faceFields : hairstyle ? hairstyleFields : prototype ? prototypeFields : undefined}
       onChange={(next) => { identity.onChange(next); setImageErrors([]); }} />}
 
     <section className="panel inspector">
@@ -352,15 +363,15 @@ function App() {
   const registered = template && avatarManifest.templates[template] && avatarManifest.catalog[template];
   const adult = resolution.stage === 'adult';
   const effectivePreset = preset === 'base' ? 'base' :
-    adult ? (preset === 'teen-face' || preset === 'teen-hair' ? 'modular' : preset) :
-      (preset === 'teen-hair' ? 'teen-hair' : 'teen-face');
+    adult ? (preset.startsWith('teen-') ? 'modular' : preset) :
+      (preset === 'teen-hair' || preset === 'teen-avatar' ? preset : 'teen-face');
   const identity = { age, gender, appearance, onChange: setAppearance };
 
   function selectGender(next: Gender, teen = resolution.stage === 'teen') {
     if (next === gender) return;
     setGender(next);
     setAppearance(next === 'woman' ? femaleAvatarDefaults : maleAvatarDefaults);
-    setPreset((current) => teen && current === 'teen-hair' ? current :
+    setPreset((current) => teen && (current === 'teen-hair' || current === 'teen-avatar') ? current :
       next === 'woman' ? 'female-avatar' : next === 'man' ? 'male-avatar' : 'modular');
   }
 
@@ -403,6 +414,7 @@ function App() {
           {adult ? <option value="modular">Modular Appearance</option> : <>
             <option value="teen-face">Facial Calibration</option>
             <option value="teen-hair">Hairstyle Calibration</option>
+            <option value="teen-avatar">Complete Teen Avatar</option>
           </>}
         </select></label>}
       </div>
