@@ -674,7 +674,7 @@ try {
     assert.equal(await rendering.textContent(), 'Procedural fallback');
     assert.match(await availability.textContent(), new RegExp(`Registered.*child-${sex}`));
     const preset = page.getByLabel('Preset');
-    assert.deepEqual(await preset.locator('option').allTextContents(), ['Clean Base Head', 'Facial Calibration']);
+    assert.deepEqual(await preset.locator('option').allTextContents(), ['Clean Base Head', 'Facial Calibration', 'Hairstyle Calibration']);
     assert.equal(await preset.inputValue(), 'child-face');
     assert.match(await page.getByTestId('avatar-support').textContent(), /Development only/);
     assert.equal(await artboard.locator('img[data-avatar-slot]').count(), 5);
@@ -724,6 +724,67 @@ try {
       await sample.locator('img').evaluateAll((images) => Promise.all(images.map((image) => image.decode())));
     }
   }
+  for (const [sex, defaultStyle, unsupported, other] of [
+    ['male', 'Tousled', 'Sweep', 'Buzz Cut'], ['female', 'Bob', 'Wavy Hair', 'Ponytail'],
+  ]) {
+    await page.getByLabel('Template').selectOption(`child-${sex}`);
+    await page.getByLabel('Preset').selectOption('child-hair');
+    assert.equal(await rendering.textContent(), 'Procedural fallback');
+    assert.equal(await age.inputValue(), '7');
+    assert.match(await page.getByTestId('avatar-support').textContent(), /Child hairstyle calibration · Development only/);
+    assert.equal(await page.getByLabel('Outfit', { exact: true }).count(), 0);
+    const style = page.getByLabel('Hairstyle', { exact: true });
+    assert.equal(await style.inputValue(), defaultStyle);
+    assert.match(await reference.getAttribute('src'), new RegExp(`${sex}_child_reference`));
+    await page.getByLabel('Hair color', { exact: true }).selectOption('Plum');
+    await page.getByLabel('Eye shape', { exact: true }).selectOption('Sharp');
+    await page.getByLabel('Eyebrows', { exact: true }).selectOption('Straight');
+    await style.selectOption(other);
+    const slots = await artboard.locator('img[data-avatar-slot]').evaluateAll((images) => images.map((image) => image.dataset.avatarSlot));
+    assert.deepEqual(slots, [
+      ...(sex === 'female' ? ['backHair'] : []), 'head', 'eyebrows', 'eyes', 'nose', 'mouth', 'frontHair',
+    ]);
+    for (const [slot, file] of [['frontHair', `hair_child_${sex}_.*hair-plum`], ['eyebrows', 'straight.hair-plum'], ['eyes', 'sharp_amber']]) {
+      const layer = artboard.locator(`[data-avatar-slot="${slot}"]`);
+      assert.match(await layer.getAttribute('src'), new RegExp(file));
+      await layer.evaluate((image) => image.decode());
+    }
+    const styles = style.locator('optgroup').first().locator('option');
+    for (const choice of await styles.evaluateAll((options) => options.map((option) => option.value))) {
+      await style.selectOption(choice);
+      assert.equal(await artboard.locator('[data-avatar-slot="frontHair"]').count(), choice === 'Bald' ? 0 : 1);
+      await artboard.locator('img').evaluateAll((elements) => Promise.all(elements.map((image) => image.decode())));
+      assert.match(await page.getByTestId('compatibility-hair').textContent(), /exact/);
+    }
+    await style.selectOption(defaultStyle);
+    for (const [slot, label] of [['backHair', 'Back hair'], ['frontHair', 'Front hair']]) {
+      const toggle = page.locator('.inspector').getByRole('checkbox', { name: new RegExp(`^${label}`) });
+      await toggle.uncheck();
+      assert.equal(await artboard.locator(`[data-avatar-slot="${slot}"]`).count(), 0);
+      await toggle.check();
+    }
+    await page.getByRole('checkbox', { name: 'Show bounds' }).check();
+    assert.equal(await artboard.locator('.component-bounds[title="Front hair"], .component-bounds[title="Back hair"]').count(), 2);
+    const comparison = page.getByLabel('Hair comparison', { exact: true });
+    for (const stage of ['adult', 'teen']) {
+      await comparison.selectOption(stage);
+      await page.getByTestId(`${stage}-hair-source`).locator('[data-avatar-slot="frontHair"]').evaluate((image) => image.decode());
+      assert.ok(await page.getByRole('slider', { name: /Reference overlay/ }).isDisabled());
+    }
+    await comparison.selectOption('reference');
+    await page.getByRole('checkbox', { name: '1:1 pixels' }).check();
+    assert.equal(await artboard.evaluate((node) => node.clientWidth), 1254);
+    for (const size of [144, 44, 36]) {
+      const sample = page.getByTestId(`composition-${size}`);
+      assert.equal(await sample.evaluate((node) => node.clientWidth), size);
+      await sample.locator('[data-avatar-slot="frontHair"]').evaluate((image) => image.decode());
+    }
+    await style.selectOption(unsupported);
+    assert.match(await style.locator('option:checked').textContent(), /Missing PNG/);
+    assert.match(await page.getByTestId('compatibility-hair').textContent(), /unresolved/);
+    assert.match(await page.getByTestId('avatar-support').textContent(), /missing or incompatible/);
+    assert.equal(await artboard.locator('[data-avatar-slot="frontHair"]').count(), 0);
+  }
   await page.getByLabel('Gender', { exact: true }).selectOption('nonbinary');
   await stage.selectOption('adult');
   assert.equal(await availability.textContent(), 'No template assigned');
@@ -735,7 +796,7 @@ try {
   }
   assert.deepEqual(errors, []);
   assert.deepEqual(failedPngs, []);
-  console.log('Avatar workbench passed Adult and Teen catalogs and Child Facial Calibration, with palettes, layer toggles, comparisons, portrait sizes and gameplay fallback.');
+  console.log('Avatar workbench passed Adult and Teen catalogs, Child Facial and Hairstyle Calibration, palettes, layer toggles, comparisons, portrait sizes and gameplay fallback.');
 } finally {
   await browser.close();
 }

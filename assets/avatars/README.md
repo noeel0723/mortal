@@ -147,6 +147,10 @@ The face-only preset remains available for alignment alongside the full avatar p
 
 The Child stage covers ages 3–11. In `/avatar-preview.html`, select **Male child** or **Female child** for the representative age of 7. **Clean Base Head** and **Facial Calibration** support anatomy guides and the adjustable completed reference overlay. Facial Calibration also supports all 15 fitted selections, shared palettes, component bounds, independent layer visibility, and **Compare with Teen source**. The composition can be checked at 1:1, 144, 44 and 36 px.
 
+**Hairstyle Calibration** adds fitted hairstyles and Bald, with the same facial options, shared eyebrow and hair colors, and separate front and rear layer toggles. The **Hair comparison** control switches among the completed Child reference, prepared Adult source fit, and Teen source fit. Unsupported hairstyle IDs remain visible with compatibility diagnostics.
+
+Run `node scripts/align-child-hairstyles.mjs` to prepare Child hair passes from cleaned Adult artwork. Then run `npm run avatars:palettes` and `npm run avatars:coverage`. The preparation script supports `--check` for raster, metadata and audit reproducibility. The Child production renderer still uses procedural portraits for the entire stage. Garment-dependent hair checks await fitted Child clothing. See the [Child hairstyle audit](CHILD-HAIRSTYLE-AUDIT.md).
+
 Rebuild the aligned files and metadata with `node scripts/align-child-facial-features.mjs`, then run `npm run avatars:palettes` and `npm run avatars:coverage`. The [Child facial audit](CHILD-FACIAL-AUDIT.md) records origin and placement, source palette calibrations, the complete reuse matrix and limits of the current fit. The manifest-backed web build excludes Child PNGs. Child gameplay uses procedural portraits while shared hair and outfits await fitting.
 
 ## Complete Male Avatar prototype

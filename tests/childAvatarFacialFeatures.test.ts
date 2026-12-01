@@ -19,7 +19,8 @@ const { readRgba } = createRequire(import.meta.url)('../scripts/lib/avatar-png.m
   readRgba: (url: URL, size: readonly [number, number]) => Uint8Array;
 };
 const approved = new Set(webAvatarRuntimeFiles());
-const workbench = new Set(sexes.flatMap((sex) => webAvatarRuntimeFiles(avatarManifest, [`child-${sex}`])));
+const workbench = new Set(sexes.flatMap((sex) => webAvatarRuntimeFiles(avatarManifest, [`child-${sex}`]))
+  .filter((file) => !file.includes('/hair_child_')));
 const source = (file: string) => workbench.has(file) ? file : undefined;
 
 test('all four original PNGs decode and Child bases preserve the approved geometry and visible pixels', () => {

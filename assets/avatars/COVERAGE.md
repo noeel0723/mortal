@@ -2,7 +2,7 @@
 
 Regenerate with `npm run avatars:coverage`. The values in the tables are existing Appearance IDs.
 
-775 of 775 palette derivatives present (26.42 MiB).
+900 of 900 palette derivatives present (34.43 MiB).
 The six backgrounds are applied behind the layers as solid colors.
 
 Each PNG portrait requires compatible assets for its exact age and gender template. Unavailable stages, nonbinary characters, and unsupported combinations use the complete procedural portrait for their age.
@@ -12,7 +12,7 @@ Each PNG portrait requires compatible assets for its exact age and gender templa
 | Stage | Ages | Male | Female |
 | --- | --- | --- | --- |
 | Infant | 0–2 | `infant-male` · planned, no PNG artwork | `infant-female` · planned, no PNG artwork |
-| Child | 3–11 | `child-male` · facial calibration · procedural gameplay | `child-female` · facial calibration · procedural gameplay |
+| Child | 3–11 | `child-male` · facial calibration · 9 fitted hairstyles · procedural gameplay | `child-female` · facial calibration · 7 fitted hairstyles · procedural gameplay |
 | Teen | 12–17 | `teen-male` · 5/5 basic outfits · PNG for supported combinations | `teen-female` · 5/5 basic outfits · PNG for supported combinations |
 | Adult | 18–44 | `adult-male` · registered, PNG for supported combinations | `adult-female` · registered, PNG for supported combinations |
 | Mature | 45–64 | `mature-male` · planned, no PNG artwork | `mature-female` · planned, no PNG artwork |
@@ -85,12 +85,13 @@ See the [facial pixel audit](TEEN-FACIAL-AUDIT.md), [hairstyle audit](TEEN-HAIRS
 
 ## Male child
 
-15/15 fitted facial features accompany the clean base. The five additional palette values per layer and six backgrounds are available in Facial Calibration.
-See the [Child facial audit](CHILD-FACIAL-AUDIT.md) for source dependencies, measurements and visual limitations.
+15/15 fitted facial features accompany the clean base. Hairstyle Calibration adds 9 fitted styles and Bald, with independent facial choices and the existing palette values.
+The workbench catalog references 162 runtime PNG paths including palettes. Child clothing needs its own fit and occlusion validation.
+See the [Child facial audit](CHILD-FACIAL-AUDIT.md) and [Child hairstyle audit](CHILD-HAIRSTYLE-AUDIT.md) for source dependencies, measurements and visual limitations.
 
 | Component | PNG-ready or intentionally bare | Missing artwork |
 | --- | --- | --- |
-| Hairstyle | — | `Crop`, `Sweep`, `Tousled`, `Bob`, `Long`, `Tied`, `Buzz Cut`, `Side Part`, `Middle Part`, `Curly Hair`, `Wavy Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Ponytail`, `Bun`, `Bald`, `Shaved`, `French Crop`, `Two Block`, `Taper Fade`, `Curtains`, `Low Fade`, `Mullet`, `Short Wolf Cut`, `Braided Shaggy Bob`, `Butterfly Bob`, `Two-Tone Long Layers` |
+| Hairstyle | `Tousled`, `Buzz Cut`, `Side Part`, `Bald`, `French Crop`, `Two Block`, `Taper Fade`, `Curtains`, `Low Fade`, `Mullet` | `Crop`, `Sweep`, `Bob`, `Long`, `Tied`, `Middle Part`, `Curly Hair`, `Wavy Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Ponytail`, `Bun`, `Shaved`, `Short Wolf Cut`, `Braided Shaggy Bob`, `Butterfly Bob`, `Two-Tone Long Layers` |
 | Eye shape | `Almond`, `Round`, `Sharp`, `Soft` | — |
 | Eyebrows | `Classic`, `Straight`, `Arched` | — |
 | Nose | `Button`, `Straight`, `Wide`, `Upturned` | — |
@@ -133,12 +134,13 @@ See the [facial pixel audit](TEEN-FACIAL-AUDIT.md), [hairstyle audit](TEEN-HAIRS
 
 ## Female child
 
-15/15 fitted facial features accompany the clean base. The five additional palette values per layer and six backgrounds are available in Facial Calibration.
-See the [Child facial audit](CHILD-FACIAL-AUDIT.md) for source dependencies, measurements and visual limitations.
+15/15 fitted facial features accompany the clean base. Hairstyle Calibration adds 7 fitted styles and Bald, with independent facial choices and the existing palette values.
+The workbench catalog references 180 runtime PNG paths including palettes. Child clothing needs its own fit and occlusion validation.
+See the [Child facial audit](CHILD-FACIAL-AUDIT.md) and [Child hairstyle audit](CHILD-HAIRSTYLE-AUDIT.md) for source dependencies, measurements and visual limitations.
 
 | Component | PNG-ready or intentionally bare | Missing artwork |
 | --- | --- | --- |
-| Hairstyle | — | `Crop`, `Sweep`, `Tousled`, `Bob`, `Long`, `Tied`, `Buzz Cut`, `Side Part`, `Middle Part`, `Curly Hair`, `Wavy Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Ponytail`, `Bun`, `Bald`, `Shaved`, `French Crop`, `Two Block`, `Taper Fade`, `Curtains`, `Low Fade`, `Mullet`, `Short Wolf Cut`, `Braided Shaggy Bob`, `Butterfly Bob`, `Two-Tone Long Layers` |
+| Hairstyle | `Bob`, `Ponytail`, `Bun`, `Bald`, `Short Wolf Cut`, `Braided Shaggy Bob`, `Butterfly Bob`, `Two-Tone Long Layers` | `Crop`, `Sweep`, `Tousled`, `Long`, `Tied`, `Buzz Cut`, `Side Part`, `Middle Part`, `Curly Hair`, `Wavy Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Shaved`, `French Crop`, `Two Block`, `Taper Fade`, `Curtains`, `Low Fade`, `Mullet` |
 | Eye shape | `Almond`, `Round`, `Sharp`, `Soft` | — |
 | Eyebrows | `Classic`, `Straight`, `Arched` | — |
 | Nose | `Button`, `Straight`, `Wide`, `Upturned` | — |
@@ -160,4 +162,4 @@ See the [Child facial audit](CHILD-FACIAL-AUDIT.md) for source dependencies, mea
 | --- | --- | --- | --- |
 | skin | `0` | `1`, `2`, `3`, `4`, `5` | Teen facial layers, Child facial layers, Upper body skin, Button nose, Natural mouth, Straight, Wide, Upturned, Small, Smile, Full, Freckles, Male base head, Button, Natural, Female base head |
 | eye | `Amber` | `Brown`, `Blue`, `Green`, `Gray`, `Violet` | Teen facial layers, Child facial layers, Almond amber, Sharp, Round, Soft, Sharp amber |
-| hair | `Copper` | `Ink`, `Chestnut`, `Honey`, `Ash`, `Plum` | Teen facial layers, Child facial layers, Classic eyebrows, Bob rear hair, Bob foreground hair, Ponytail front hair, Ponytail back hair, Short Wolf Cut front hair, Short Wolf Cut back hair, Natural Messy Bun front hair, Natural Messy Bun back hair, Braided Shaggy Bob front hair, Braided Shaggy Bob back hair, Butterfly Bob front hair, Butterfly Bob back hair, Two-Tone Long Layers front hair, Two-Tone Long Layers back hair, Straight, Arched, Side Part, Buzz Cut, French Crop, Two Block, Taper Fade, Curtains, Low Fade, Mullet, Mullet rear hair, Light Stubble, Heavy Stubble, Mustache, Goatee, Short Beard, Full Beard, Classic, Tousled rear hair, Tousled foreground hair, Teen fitted hairstyles |
+| hair | `Copper` | `Ink`, `Chestnut`, `Honey`, `Ash`, `Plum` | Teen facial layers, Child facial layers, Classic eyebrows, Bob rear hair, Bob foreground hair, Ponytail front hair, Ponytail back hair, Short Wolf Cut front hair, Short Wolf Cut back hair, Natural Messy Bun front hair, Natural Messy Bun back hair, Braided Shaggy Bob front hair, Braided Shaggy Bob back hair, Butterfly Bob front hair, Butterfly Bob back hair, Two-Tone Long Layers front hair, Two-Tone Long Layers back hair, Straight, Arched, Side Part, Buzz Cut, French Crop, Two Block, Taper Fade, Curtains, Low Fade, Mullet, Mullet rear hair, Light Stubble, Heavy Stubble, Mustache, Goatee, Short Beard, Full Beard, Classic, Tousled rear hair, Tousled foreground hair, Teen fitted hairstyles, Child fitted hairstyles |
