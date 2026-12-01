@@ -29,7 +29,7 @@ function cell(stage, gender) {
   const base = avatarManifest.layers[template.base];
   const hasBase = base?.slot === 'head' && base.templates.includes(id) && existsSync(new URL(base.file, root));
   if (!avatarManifest.catalog[id] || !hasBase) return `\`${id}\` · registered, catalog or base incomplete`;
-  if (stage === 'teen') return `\`${id}\` · registered, facial preview only · procedural gameplay`;
+  if (stage === 'teen') return `\`${id}\` · face and hairstyle preview · procedural gameplay`;
   return `\`${id}\` · registered, ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'web opt-in pending'}`;
 }
 for (const [i, { id, label, from }] of portraitAgeStages.entries()) {
@@ -44,8 +44,8 @@ for (const [templateId, template] of Object.entries(avatarManifest.templates)) {
   lines.push(`## ${template.label}`, '');
   if (templateId.startsWith('teen-')) lines.push(
     '16 original facial assets and 16 aligned PNGs, plus five extra color variants per layer. The complete reference is separate.',
-    'Facial Calibration supports all 192 facial shape combinations. Production eligibility awaits fitted hair and outfits.',
-    'See the [pixel audit](TEEN-FACIAL-AUDIT.md) for source inventory and per-layer placement.', '',
+    `Facial Calibration supports all 192 facial shape combinations. Hairstyle Calibration supports ${Object.keys(catalog.hair ?? {}).length - 1} fitted styles and Bald. Production eligibility awaits Teen outfits and occlusion review.`,
+    'See the [facial pixel audit](TEEN-FACIAL-AUDIT.md) and [hairstyle audit](TEEN-HAIRSTYLE-AUDIT.md) for sources, transformations, and the compatibility matrix.', '',
   );
   lines.push(
     '| Component | PNG-ready or intentionally bare | Missing artwork |',
@@ -68,11 +68,12 @@ lines.push('## Palette files', '',
   '| Family | Original PNG color | Generated variants | Used by |',
   '| --- | --- | --- | --- |');
 const paletteGroups = new Map();
-for (const { label, palette, templates } of Object.values(avatarManifest.layers)) {
+for (const { label, palette, templates, slot } of Object.values(avatarManifest.layers)) {
   if (!palette) continue;
   const key = JSON.stringify(palette);
   const group = paletteGroups.get(key) ?? { ...palette, labels: [] };
-  const description = templates.some((id) => id.startsWith('teen-')) ? 'Teen facial layers' : label;
+  const teen = templates.some((id) => id.startsWith('teen-'));
+  const description = teen ? (slot === 'frontHair' || slot === 'backHair' ? 'Teen fitted hairstyles' : 'Teen facial layers') : label;
   if (!group.labels.includes(description)) group.labels.push(description);
   paletteGroups.set(key, group);
 }

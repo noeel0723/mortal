@@ -14,6 +14,7 @@ import { femaleNeckJoin, femaleUpperBodyFrame } from './femaleUpperBodyFrame.ts'
 import { femaleWardrobeFrames } from './femaleWardrobeFrames.ts';
 import type { PortraitStage } from './portraitAge.ts';
 import { teenFacialAnchors, teenFacialFrames } from './teenFacialFrames.ts';
+import { teenHairstyleFrames } from './teenHairstyleFrames.ts';
 
 export type AvatarPoint = readonly [x: number, y: number];
 export type HairBand = readonly [left: number, right: number, firstVisibleRow: number];
@@ -516,7 +517,7 @@ femalePackLayers.headwear_female_wardrobe_ribbon_bow!.hairOffsets = {
   hair_female_butterfly_bob_front: [20, 25], hair_female_two_tone_long_front: [26, 26],
 };
 
-export const avatarManifest: AvatarManifest = {
+const baseManifest: AvatarManifest = {
   templates: {
     'adult-male': {
       label: 'Male adult',
@@ -630,4 +631,47 @@ export const avatarManifest: AvatarManifest = {
       },
     },
   },
+};
+
+type HairstyleFit = {
+  outfitReview: boolean;
+  layers: readonly {
+    id: string;
+    slot: 'frontHair' | 'backHair';
+    adultAsset: string;
+    frame: readonly [number, number, number, number];
+  }[];
+};
+type TemplateHairFits = Readonly<Partial<Record<Appearance['hair'], HairstyleFit>>>;
+const hairstyleFits: Readonly<Partial<Record<AvatarTemplateId, TemplateHairFits>>> = teenHairstyleFrames;
+
+export function hairstyleNeedsOutfitReview(templateId: AvatarTemplateId, style: Appearance['hair']) {
+  return hairstyleFits[templateId]?.[style]?.outfitReview ?? false;
+}
+
+const fittedHairLayers: Record<string, AvatarLayerAsset> = {};
+const fittedHairCatalogs = Object.fromEntries((Object.entries(hairstyleFits) as [AvatarTemplateId, TemplateHairFits][])
+  .map(([templateId, styles]) => {
+    const [crownX, crownY] = baseManifest.templates[templateId]!.anchors.crown;
+    const hair: Record<string, AvatarSelection> = { Bald: {} };
+    for (const [style, fit] of Object.entries(styles)) {
+      const group: AvatarSelection = {};
+      for (const { id, slot, adultAsset, frame: [x, y, width, height] } of fit.layers) {
+        const source = baseManifest.layers[adultAsset]!;
+        fittedHairLayers[id] = {
+          label: source.label, sourceFile: source.sourceFile, file: `layers/aligned/${id}.png`,
+          slot, templates: [templateId], size: [width, height], anchor: 'crown', pivot: [crownX - x, crownY - y],
+          palette: source.palette,
+        };
+        group[slot] = id;
+      }
+      hair[style] = group;
+    }
+    return [templateId, { ...baseManifest.catalog[templateId], hair }];
+  }));
+
+export const avatarManifest: AvatarManifest = {
+  ...baseManifest,
+  layers: { ...baseManifest.layers, ...fittedHairLayers },
+  catalog: { ...baseManifest.catalog, ...fittedHairCatalogs },
 };

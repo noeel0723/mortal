@@ -5,10 +5,11 @@ import { genderLabels } from '../src/data/veyra';
 import { basicOutfitLabels } from '../src/engine/personalStyle';
 import type { Gender } from '../src/engine/types';
 import { anchorLabels, avatarManifest, avatarSlots, avatarTemplateFor, completeFemaleAvatar, completeFemaleFace, completeMaleAvatar, completeMaleFace,
-  femaleAvatarDefaults, maleAvatarDefaults } from '../src/portraits/avatarManifest';
+  femaleAvatarDefaults, hairstyleNeedsOutfitReview, maleAvatarDefaults } from '../src/portraits/avatarManifest';
 import type { AvatarAnchor, AvatarComponent, AvatarSelection, AvatarSlot, AvatarTemplateId } from '../src/portraits/avatarManifest';
 import { avatarAppearanceFields } from '../src/portraits/avatarOptions';
-import { avatarFaceComponents, avatarFramePercent, composeAvatar, resolveAvatarAppearance, resolveAvatarFace, resolvePlayableAvatar, webAvatarTemplateSupport } from '../src/portraits/avatarScene';
+import { avatarFaceComponents, avatarFramePercent, avatarHairstyleComponents, composeAvatar, resolveAvatarAppearance,
+  resolveAvatarFace, resolveAvatarHairstyle, resolvePlayableAvatar, webAvatarTemplateSupport } from '../src/portraits/avatarScene';
 import type { AvatarResolution, AvatarScene } from '../src/portraits/avatarScene';
 import { portraitSrc } from '../src/portraits/portrait';
 import { portraitAgeStages } from '../src/portraits/portraitAge';
@@ -19,12 +20,14 @@ import './avatarPreview.css';
 const references = import.meta.glob<string>('../assets/avatars/references/*_reference.png', {
   eager: true, import: 'default', query: '?url',
 });
+// Teen raster passes are available to the workbench without entering the gameplay asset list.
 const teenPreviewPngs = import.meta.glob<string>([
   '../assets/avatars/layers/aligned/*_teen_*.png',
   '../assets/avatars/layers/palettes/*_teen_*.png',
 ], { eager: true, import: 'default', query: '?url' });
 const previewSource = (path: string) => teenPreviewPngs[`../assets/avatars/${path}`] ?? webAvatarSource(path);
 const faceFields = new Set<AvatarComponent>(avatarFaceComponents);
+const hairstyleFields = new Set<AvatarComponent>(avatarHairstyleComponents);
 const slotLabels: Record<AvatarSlot, string> = {
   backHair: 'Back hair', upperBody: 'Upper body', outfit: 'Outfit', head: 'Base head', collar: 'Front collar', tattoo: 'Tattoo', makeup: 'Makeup',
   freckles: 'Freckles', eyebrows: 'Eyebrows', eyes: 'Eyes', nose: 'Nose', mouth: 'Mouth', facialHair: 'Facial hair',
@@ -64,23 +67,23 @@ function PortraitSizes({ scene, reference, fallback, label: subject }: {
   </section>;
 }
 
-type PreviewPreset = 'base' | 'male-face' | 'male-avatar' | 'female-face' | 'female-avatar' | 'modular' | 'teen-face';
+type PreviewPreset = 'base' | 'male-face' | 'male-avatar' | 'female-face' | 'female-avatar' | 'modular' | 'teen-face' | 'teen-hair';
 const presetLayers: Record<PreviewPreset, AvatarSelection> = {
   base: {}, 'male-face': completeMaleFace, 'male-avatar': completeMaleAvatar,
-  'female-face': completeFemaleFace, 'female-avatar': completeFemaleAvatar, modular: {}, 'teen-face': {},
+  'female-face': completeFemaleFace, 'female-avatar': completeFemaleAvatar, modular: {}, 'teen-face': {}, 'teen-hair': {},
 };
 
 type PreviewIdentity = { age: number; gender: Gender; appearance: Appearance; onChange: (appearance: Appearance) => void };
 
-function AppearanceControls({ appearance, age, gender, templateId, onChange, faceOnly = false }: PreviewIdentity &
-  { templateId?: AvatarTemplateId; faceOnly?: boolean }) {
+function AppearanceControls({ appearance, age, gender, templateId, onChange, fields }: PreviewIdentity &
+  { templateId?: AvatarTemplateId; fields?: ReadonlySet<AvatarComponent> }) {
   const catalog = templateId ? avatarManifest.catalog[templateId] : undefined;
   const template = templateId ? avatarManifest.templates[templateId] : undefined;
   const outfits = basicOutfitLabels({ age, gender });
   return <section className="panel appearance-panel">
     <header className="panel-header"><div><h2>Appearance</h2><p>{catalog ? 'Choose a part or palette to inspect its PNG coverage.' : 'These choices carry across age stages.'}</p></div></header>
     <div className="layer-form">
-      {avatarAppearanceFields.filter(({ component }) => !faceOnly || !component || faceFields.has(component))
+      {avatarAppearanceFields.filter(({ component }) => !fields || !component || fields.has(component))
         .map(({ label, current, component, options }) => {
         const mapping = component ? catalog?.[component] ?? {} : {};
         const available = (key?: string) => !catalog || !component || !key || Object.hasOwn(mapping, key);
@@ -129,10 +132,15 @@ function TemplatePreview({ templateId, preset, resolution, ...identity }: Previe
   const [imageErrors, setImageErrors] = useState<string[]>([]);
   const [boundsVisible, setBoundsVisible] = useState(false);
   const [referenceOpacity, setReferenceOpacity] = useState(0);
+  const [compareAdult, setCompareAdult] = useState(false);
   const modular = preset === 'modular';
   const faceOnly = preset === 'teen-face';
+  const hairstyle = preset === 'teen-hair';
+  const teenPreview = faceOnly || hairstyle;
+  const usesAppearance = modular || teenPreview;
   const scene = faceOnly ? resolveAvatarFace(templateId, identity.appearance, previewSource) :
-    modular ? (resolution.mode === 'png' ? resolution.scene : resolution.preview ??
+    hairstyle ? resolveAvatarHairstyle(templateId, identity.appearance, previewSource) :
+      modular ? (resolution.mode === 'png' ? resolution.scene : resolution.preview ??
       resolveAvatarAppearance(templateId, identity.appearance, webAvatarSource)) : composeAvatar(templateId, selection, previewSource);
   const { template } = scene;
   const [width, height] = template.size;
@@ -143,6 +151,9 @@ function TemplatePreview({ templateId, preset, resolution, ...identity }: Previe
   const visibleScene = { ...scene, layers: visibleLayers.some(({ slot }) => slot === 'headwear') ? visibleLayers :
     visibleLayers.map((layer) => layer.clips === undefined ? layer : { ...layer, clips: undefined }) };
   const reference = references[`../assets/avatars/${template.reference.file}`];
+  const adultTemplate = avatarTemplateFor('adult', identity.gender);
+  const adultSource = hairstyle && compareAdult && adultTemplate ?
+    resolveAvatarHairstyle(adultTemplate, identity.appearance, webAvatarSource) : undefined;
   const optionalSlots = avatarSlots.filter((slot) => slot !== 'head' && slot !== 'upperBody');
   const unavailable = optionalSlots.filter((slot) => !assets.some(([, asset]) =>
     asset.slot === slot && asset.templates.includes(templateId) && previewSource(asset.file) !== undefined));
@@ -157,13 +168,13 @@ function TemplatePreview({ templateId, preset, resolution, ...identity }: Previe
     });
   }
 
-  return <div className={faceOnly ? 'workbench workbench--facial' : 'workbench'}>
+  return <div className={teenPreview ? 'workbench workbench--facial' : 'workbench'}>
     <section className="panel composition">
       <header className="panel-header"><div><h2>Layer composition</h2><p>{width} × {height} px · Upper-left origin</p></div>
         <div className="options">
           <label><input type="checkbox" checked={guidesVisible} onChange={(event) => setGuidesVisible(event.target.checked)} /> Show anchors</label>
           <label><input type="checkbox" checked={actualSize} onChange={(event) => setActualSize(event.target.checked)} /> 1:1 pixels</label>
-          {faceOnly && <label><input type="checkbox" checked={boundsVisible}
+          {teenPreview && <label><input type="checkbox" checked={boundsVisible}
             onChange={(event) => setBoundsVisible(event.target.checked)} /> Show bounds</label>}
         </div>
       </header>
@@ -172,7 +183,7 @@ function TemplatePreview({ templateId, preset, resolution, ...identity }: Previe
           style={{ aspectRatio: `${width} / ${height}`, width: actualSize ? width : undefined, background: scene.background }}>
           <AvatarPngLayers key={visibleLayers.map(({ source }) => source).join('|')} scene={visibleScene} onError={(id) =>
             setImageErrors((previous) => previous.includes(id) ? previous : [...previous, id])} />
-          {faceOnly && reference && referenceOpacity > 0 && <img className="reference-overlay"
+          {teenPreview && reference && !adultSource && referenceOpacity > 0 && <img className="reference-overlay"
             src={reference} style={{ opacity: referenceOpacity / 100 }} alt="" />}
           {boundsVisible && <div className="guides" aria-hidden="true">
             {visibleLayers.filter(({ slot }) => slot !== 'head').map(({ id, frame, slot }) =>
@@ -193,10 +204,13 @@ function TemplatePreview({ templateId, preset, resolution, ...identity }: Previe
         </div>
       </div>
       <RenderStatus resolution={resolution} broken={modular && visibleErrors.length > 0} />
-      {faceOnly && <p className={issues.length ? 'problem' : 'supported'} role="status" data-testid="avatar-support">
-        {issues.length ? 'Facial preview has missing or incompatible layers.' :
-          'Facial prototype · Preview only. Teen hairstyles and outfits are still required for gameplay.'}
+      {teenPreview && <p className={issues.length ? 'problem' : 'supported'} role="status" data-testid="avatar-support">
+        {issues.length ? 'Teen preview has missing or incompatible layers.' :
+          hairstyle ? 'Hairstyle prototype · Preview only. Teen outfits are still required for gameplay.' :
+            'Facial prototype · Preview only. Open Hairstyle Calibration to see fitted hair.'}
       </p>}
+      {hairstyle && hairstyleNeedsOutfitReview(templateId, identity.appearance.hair) &&
+        <p className="fit-note">This hairstyle still needs an outfit occlusion check.</p>}
       {modular && <p className={issues.length ? 'problem' : 'supported'} role="status" data-testid="avatar-support">
         {issues.length ? 'Gameplay uses the procedural fallback.' : 'Fully supported by the PNG renderer.'}
       </p>}
@@ -211,30 +225,39 @@ function TemplatePreview({ templateId, preset, resolution, ...identity }: Previe
     </section>
 
     <section className="panel reference">
-      <header className="panel-header"><div><h2>Complete reference</h2>
-        <p>{template.reference.size.join(' × ')} px · Art direction</p></div>
-        {faceOnly && reference && <label className="reference-opacity">Reference overlay
-          <input type="range" min="0" max="100" value={referenceOpacity}
+      <header className="panel-header"><div><h2>{adultSource ? 'Adult source fit' : 'Complete reference'}</h2>
+        <p>{adultSource ? `${adultSource.template.size.join(' × ')} px · Original adult placement` : `${template.reference.size.join(' × ')} px · Art direction`}</p></div>
+        {teenPreview && reference && <label className="reference-opacity">Reference overlay
+          <input type="range" min="0" max="100" value={referenceOpacity} disabled={Boolean(adultSource)}
             onChange={(event) => setReferenceOpacity(event.target.valueAsNumber)} />
           <output>{referenceOpacity}%</output>
         </label>}
       </header>
-      {reference ? <div className={`frame-scroll${actualSize ? ' frame-scroll--native' : ''}`}>
+      {adultSource ? <div className={`frame-scroll${actualSize ? ' frame-scroll--native' : ''}`}>
+        <div className="artboard checker" data-testid="adult-hair-source"
+          style={{ aspectRatio: adultSource.template.size.join(' / '), width: actualSize ? width : undefined, background: scene.background }}>
+          <AvatarPngLayers scene={adultSource} />
+        </div>
+        {adultSource.issues.length > 0 && <ul className="problem">{adultSource.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
+      </div> : reference ? <div className={`frame-scroll${actualSize ? ' frame-scroll--native' : ''}`}>
         <img className="reference-image checker" src={reference} width={template.reference.size[0]}
-          height={template.reference.size[1]} style={{ width: actualSize ? width : undefined, background: faceOnly ? scene.background : undefined }}
+          height={template.reference.size[1]} style={{ width: actualSize ? width : undefined, background: teenPreview ? scene.background : undefined }}
           alt={`${template.label} complete reference`} />
       </div> : <p className="problem">Reference PNG is unavailable.</p>}
+      {hairstyle && <label className="base-choice fit-note">
+        <input type="checkbox" checked={compareAdult} onChange={(event) => setCompareAdult(event.target.checked)} /> Compare with adult source
+      </label>}
     </section>
 
     {preset !== 'base' && <PortraitSizes scene={visibleScene} reference={reference} label={preset.endsWith('-face') ? 'face' : 'avatar'} />}
 
-    {(modular || faceOnly) && <AppearanceControls {...identity} templateId={templateId} faceOnly={faceOnly}
+    {usesAppearance && <AppearanceControls {...identity} templateId={templateId} fields={faceOnly ? faceFields : hairstyle ? hairstyleFields : undefined}
       onChange={(next) => { identity.onChange(next); setImageErrors([]); }} />}
 
     <section className="panel inspector">
       <header className="panel-header"><div><h2>Layers</h2><p>{visibleLayers.length} visible · Back to front</p></div></header>
       <div className="layer-form">
-        {modular || faceOnly ? scene.layers.map(({ slot, source }) => <label className="base-choice" key={slot}>
+        {usesAppearance ? scene.layers.map(({ slot, source }) => <label className="base-choice" key={slot}>
           <input type="checkbox" checked={!hiddenLayers.has(slot)} onChange={(event) => {
             const next = new Set(hiddenLayers);
             if (event.target.checked) next.delete(slot);
@@ -329,14 +352,16 @@ function App() {
   const registered = template && avatarManifest.templates[template] && avatarManifest.catalog[template];
   const adult = resolution.stage === 'adult';
   const effectivePreset = preset === 'base' ? 'base' :
-    adult ? (preset === 'teen-face' ? 'modular' : preset) : 'teen-face';
+    adult ? (preset === 'teen-face' || preset === 'teen-hair' ? 'modular' : preset) :
+      (preset === 'teen-hair' ? 'teen-hair' : 'teen-face');
   const identity = { age, gender, appearance, onChange: setAppearance };
 
-  function selectGender(next: Gender) {
+  function selectGender(next: Gender, teen = resolution.stage === 'teen') {
     if (next === gender) return;
     setGender(next);
     setAppearance(next === 'woman' ? femaleAvatarDefaults : maleAvatarDefaults);
-    setPreset(next === 'woman' ? 'female-avatar' : next === 'man' ? 'male-avatar' : 'modular');
+    setPreset((current) => teen && current === 'teen-hair' ? current :
+      next === 'woman' ? 'female-avatar' : next === 'man' ? 'male-avatar' : 'modular');
   }
 
   return <main className="preview-shell">
@@ -359,7 +384,7 @@ function App() {
         <label>Template<select aria-label="Template" value={template ?? ''} onChange={(event) => {
           const next = templateChoices.find(({ id }) => id === event.target.value);
           if (!next) return;
-          selectGender(next.gender);
+          selectGender(next.gender, next.stage.id === 'teen');
           setAge(next.stage.previewAge);
         }}>
           {!template && <option value="">Procedural only</option>}
@@ -375,7 +400,10 @@ function App() {
             <option value="female-face">Complete Female Face</option>
             <option value="female-avatar">Complete Female Avatar</option>
           </>}
-          {adult ? <option value="modular">Modular Appearance</option> : <option value="teen-face">Facial Calibration</option>}
+          {adult ? <option value="modular">Modular Appearance</option> : <>
+            <option value="teen-face">Facial Calibration</option>
+            <option value="teen-hair">Hairstyle Calibration</option>
+          </>}
         </select></label>}
       </div>
     </header>

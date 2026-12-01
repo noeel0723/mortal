@@ -142,11 +142,14 @@ for (const [id, asset] of Object.entries(avatarManifest.layers)) {
   if (!palette?.variants.length) continue;
   const source = readRgba(new URL(file, root), size);
   const [width, height] = size;
+  // The same artwork keeps material-specific palette rules after a template refit.
+  const artworkId = asset.slot === 'frontHair' || asset.slot === 'backHair' ?
+    asset.sourceFile?.split('/').at(-1)?.replace(/\.png$/, '') ?? id : id;
   for (const variant of palette.variants) {
     const target = new URL(avatarVariantFile(file, palette.family, variant), root);
     if (outputs.has(target.href)) throw Error(`Duplicate palette output: ${target.pathname}`);
     outputs.add(target.href);
-    const recolored = recolor(id, width, source, palette, variant);
+    const recolored = recolor(artworkId, width, source, palette, variant);
     const encoded = encodeRgba(width, height, recolored, true);
     if (check) {
       if (!existsSync(target) || !readFileSync(target).equals(encoded)) throw Error(`Regenerate ${target.pathname}`);

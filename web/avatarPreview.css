@@ -101,6 +101,8 @@ input[type="checkbox"] { min-width: 1rem; min-height: 1rem; }
   font-size: .86rem;
 }
 
+.fit-note { margin: .65rem .85rem; }
+
 .workbench--facial .composition .panel-header,
 .workbench--facial .reference .panel-header {
   display: grid;

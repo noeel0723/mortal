@@ -124,11 +124,18 @@ export function avatarComponentChoices(appearance: Appearance): Record<AvatarCom
 }
 
 export const avatarFaceComponents = ['head', 'eyes', 'eyebrows', 'nose', 'mouth'] as const satisfies readonly AvatarComponent[];
+export const avatarHairstyleComponents = [...avatarFaceComponents, 'hair'] as const satisfies readonly AvatarComponent[];
 
 export function resolveAvatarFace<T>(
   templateId: AvatarTemplateId, appearance: Appearance, sourceFor: AvatarSource<T>, manifest = avatarManifest,
 ): AvatarScene<T> {
   return resolveAvatarComponents(templateId, appearance, sourceFor, manifest, avatarFaceComponents);
+}
+
+export function resolveAvatarHairstyle<T>(
+  templateId: AvatarTemplateId, appearance: Appearance, sourceFor: AvatarSource<T>, manifest = avatarManifest,
+): AvatarScene<T> {
+  return resolveAvatarComponents(templateId, appearance, sourceFor, manifest, avatarHairstyleComponents);
 }
 
 export function resolveAvatarAppearance<T>(

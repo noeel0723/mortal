@@ -95,18 +95,23 @@ Coordinates use the upper-left origin and the viewer’s left/right. Measured la
 - No facial component was scaled. The four male eye assets share the same source pupil positions and receive the same independent translations, (−1, −1) and (+1, +1). The female eye assets already match their measured pupil coordinates. The spacing is 200 px for Teen Male and 205 px for Teen Female. The two Sharp sources each have exactly two connected eye components and preserve their corner sclera. Each shape has two Teen-specific iris windows with pigment gating, so the dark pupil, neutral highlights, and sclera keep their source colors.
 - The nose variants align to the tip shadow, so the larger silhouettes extend upward by different amounts. Straight retains the original cross-shaped bridge. Round and Soft are easiest to distinguish at full size by the upper contour and lower white band. Their silhouettes are subtle at 44 px and 36 px.
 
-### Next sources for complete Teen avatars
+## Teen hairstyle calibration
 
-Supply 1254 × 1254 transparent 8-bit RGBA artwork fitted against the clean heads. Start with one outfit and hair choice per template and verify their framing beside the established references.
+An Appearance hairstyle ID identifies the design across age stages. The catalog looks up its fitted front and rear layers for the exact template. The preparation script reuses the clean adult layers, reads their placement from the adult manifest, and anchors the new fit to the calibrated Teen crown. The observed differences in scalp width, temple shape, ear positions, and brow clearance give each style its own horizontal and vertical scales. Every paired pass uses the same transform. [The shared hair audit](TEEN-HAIRSTYLE-AUDIT.md) lists all 25 source layers, measured frames, transforms, and missing IDs.
 
-| Part | Teen Male | Teen Female |
-| --- | --- | --- |
-| Front hair | hair_teen_male_tousled_front.png | hair_teen_female_bob_front.png |
-| Rear hair where required | hair_teen_male_tousled_back.png | hair_teen_female_bob_back.png |
-| Basic outfit index 0 | outfit_teen_male_basic_0.png | outfit_teen_female_basic_0.png |
-| Upper body when a neckline exposes shoulders | body_teen_male_upper.png | body_teen_female_upper.png |
+- **Teen Male:** Tousled, Side Part, Buzz Cut, French Crop, Two Block, Taper Fade, Curtains, Low Fade, Mullet, and Bald.
+- **Teen Female:** Bob, Ponytail, Short Wolf Cut, Bun, Braided Shaggy Bob, Butterfly Bob, Two-Tone Long Layers, and Bald.
+- **Outfit-dependent:** Mullet, Ponytail, Short Wolf Cut, Braided Shaggy Bob, Butterfly Bob, and Two-Tone Long Layers. Their scalp and face fit is available in the workbench. The neck and shoulder interaction needs a review on fitted garments.
 
-Put the hair in `layers/hair/` and the outfits in `layers/outfits/`. Fit an outfit body and front collar pass when the neckline overlaps the neck. Align both silhouettes and verify fallback at ages 12 and 17 and the adult transition at 18 before considering gameplay activation.
+The original art and adult frames stay in place. Teen passes are cropped derivatives in `layers/aligned/` with frame metadata in `src/portraits/teenHairstyleFrames.ts`. Copper uses the fitted raster. Five extra variants for each of the 25 passes retain the existing hair palette, including the two-tone streaks and the neutral Ponytail tie. Eyebrow color follows the same Appearance value. Bald uses an empty group and needs no PNG. IDs with missing artwork stay visible in the workbench diagnostics.
+
+Tousled uses scale (0.96, 0.86) and Bob uses (0.94, 0.86), with the fitted crown offset 10 px upward for both. The prototype retains the adult Tousled’s long bangs and the adult Bob’s straighter fringe. Two-Tone Long Layers compresses above the cheeks and uses a shared lower scale below adult y680 so its cropped locks still reach the bottom of the portrait.
+
+1. Run `node scripts/align-teen-hairstyles.mjs` to prepare both templates and regenerate the audit. Add `--check` to verify the outputs.
+2. Run `npm run avatars:palettes`, `npm run avatars:palettes -- --check`, and `npm run avatars:coverage`.
+3. In `/avatar-preview.html`, select either Teen template and **Hairstyle Calibration**. Use **Compare with adult source** to inspect the original adult placement, or use **Reference overlay** to compare against the supplied complete Teen reference. Toggle front and rear hair independently in **Layers** and inspect at 1:1, 144 px, 44 px, and 36 px. **Facial Calibration** remains available for a clean comparison.
+
+Teen gameplay uses the procedural fallback and the production web source list excludes preview PNGs. To complete the prototype, supply 1254 × 1254 transparent 8-bit RGBA outfits `outfit_teen_male_basic_0.png` and `outfit_teen_female_basic_0.png` under `layers/outfits/`. Fit front collar passes if they overlap the neck. A garment exposing the shoulders also needs `body_teen_male_upper.png` or `body_teen_female_upper.png`, as appropriate. Validate provisional hairstyles against these outfits before considering gameplay activation.
 
 
 ## Complete Male Face preset
