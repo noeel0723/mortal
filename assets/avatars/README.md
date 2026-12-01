@@ -153,7 +153,7 @@ The Child stage covers ages 3–11. In `/avatar-preview.html`, select **Male chi
 
 Run `node scripts/align-child-facial-features.mjs`, `node scripts/align-child-hairstyles.mjs`, or `node scripts/align-child-outfits.mjs` to regenerate the corresponding fitted assets and audit. Each supports `--check`. Face and hairstyle changes may require `npm run avatars:palettes`. Run `npm run avatars:coverage` after adding assets. See the [facial audit](CHILD-FACIAL-AUDIT.md), [hairstyle audit](CHILD-HAIRSTYLE-AUDIT.md), and [outfit audit](CHILD-OUTFIT-AUDIT.md) for the fitting records.
 
-The manifest-backed production build excludes all Child PNGs. Ages 3–11 use procedural portraits in gameplay. Run `node scripts/report-child-outfit-readiness.mjs` to audit installed PNGs and generated appearances with an isolated renderer opt-in.
+The manifest-backed production build excludes all Child PNGs. Ages 3–11 use procedural portraits in gameplay. Child production activation is planned for final lifespan integration. Run `node scripts/report-child-outfit-readiness.mjs` to audit installed PNGs and generated appearances with isolated renderer eligibility. The [Child technical validation](CHILD-TECHNICAL-VALIDATION.md) covers persisted identity at lifespan boundaries and the source artwork required for the Infant foundation.
 
 ## Complete Male Avatar prototype
 

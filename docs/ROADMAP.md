@@ -8,18 +8,18 @@
 4. Shared Hairstyle System
 5. Teen Basic Outfit System
 6. Teen Gameplay Activation
-7. Child Avatar System
-8. Infant Avatar System
-9. Mature Avatar System
-10. Elder Avatar System
+7. Child Avatar Foundation and Technical Validation
+8. Infant Avatar Foundation
+9. Mature Avatar Foundation
+10. Elder Avatar Foundation
 11. Shared Wardrobe and Accessories
 12. NPC Appearance Generation V2
 13. Genetic Inheritance System
-14. Complete Lifespan Integration and Optimization
+14. Complete Lifespan Integration, Production Activation, and Optimization
 15. Full Development Save Reset
 16. Fresh World and Gameplay Testing
 
-Phase 4.14 validates web gameplay through step 6. The Child milestone starts with approved anatomical guides and a development-only composition. The save reset is scheduled after lifespan foundations, generation, inheritance, and integration, before fresh-world testing. [Teen web release audit](../assets/avatars/TEEN-WEB-RELEASE.md)
+Adult and Teen remain available in web gameplay. Phase 5.6 validates the Child foundation in the workbench and through isolated age-transition fixtures. Infant is the next foundation, followed by Mature and Elder. Complete all age-specific foundations before broad gameplay integration, NPC Appearance Generation V2, genetic inheritance, and the development save reset. Child production activation belongs to step 14. The reset follows integration and precedes fresh-world testing. [Teen web release audit](../assets/avatars/TEEN-WEB-RELEASE.md) · [Child technical validation and Infant source requirements](../assets/avatars/CHILD-TECHNICAL-VALIDATION.md)
 
 ## Phase 1 · Playable core
 
