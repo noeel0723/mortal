@@ -16,6 +16,7 @@ import type { PortraitStage } from './portraitAge.ts';
 import { teenFacialAnchors, teenFacialFrames } from './teenFacialFrames.ts';
 import { childFacialAnchors, childFacialFrames } from './childFacialFrames.ts';
 import { infantFacialAnchors, infantFacialFrames } from './infantFacialFrames.ts';
+import { infantHairstyleFrames } from './infantHairstyleFrames.ts';
 import { teenHairstyleFrames } from './teenHairstyleFrames.ts';
 import { childHairstyleFrames } from './childHairstyleFrames.ts';
 import { teenOutfitFrames } from './teenOutfitFrames.ts';
@@ -647,15 +648,17 @@ const baseManifest: AvatarManifest = {
 
 type HairstyleFit = {
   outfitReview: boolean;
-  layers: readonly {
+  comparison?: { templateId: AvatarTemplateId; style: Appearance['hair'] };
+  layers: readonly ({
     id: string;
     slot: 'frontHair' | 'backHair';
-    adultAsset: string;
     frame: readonly [number, number, number, number];
-  }[];
+  } & ({ adultAsset: string } | { sourceFile: string }))[];
 };
 type TemplateHairFits = Readonly<Partial<Record<Appearance['hair'], HairstyleFit>>>;
-const hairstyleFits: Readonly<Partial<Record<AvatarTemplateId, TemplateHairFits>>> = { ...teenHairstyleFrames, ...childHairstyleFrames };
+const hairstyleFits: Readonly<Partial<Record<AvatarTemplateId, TemplateHairFits>>> = {
+  ...teenHairstyleFrames, ...childHairstyleFrames, ...infantHairstyleFrames,
+};
 type OutfitFit = {
   label: string;
   sourceFile: string;
@@ -673,6 +676,10 @@ export function hairstyleNeedsOutfitReview(templateId: AvatarTemplateId, style: 
   return hairstyleFits[templateId]?.[style]?.outfitReview ?? false;
 }
 
+export function hairstyleArtworkComparison(templateId: AvatarTemplateId, style: Appearance['hair']) {
+  return hairstyleFits[templateId]?.[style]?.comparison;
+}
+
 export function hairstyleReviewedForTeenOutfit(templateId: AvatarTemplateId, outfit: string, style: Appearance['hair']) {
   return teenOutfitReviews[templateId]?.[outfit]?.includes(style) ?? false;
 }
@@ -688,12 +695,14 @@ const fittedCatalogs = Object.fromEntries((Object.entries(hairstyleFits) as [Ava
     const hair: Record<string, AvatarSelection> = { Bald: {} };
     for (const [style, fit] of Object.entries(styles)) {
       const group: AvatarSelection = {};
-      for (const { id, slot, adultAsset, frame: [x, y, width, height] } of fit.layers) {
-        const source = baseManifest.layers[adultAsset]!;
+      for (const layer of fit.layers) {
+        const { id, slot, frame: [x, y, width, height] } = layer;
+        const original = 'adultAsset' in layer ? baseManifest.layers[layer.adultAsset] : undefined;
         fittedLayers[id] = {
-          label: source.label, sourceFile: source.sourceFile, file: `layers/aligned/${id}.png`,
+          label: templateId.startsWith('infant-') ? `${style} ${slot === 'frontHair' ? 'front' : 'rear'} hair` : original!.label,
+          sourceFile: 'sourceFile' in layer ? layer.sourceFile : original?.sourceFile, file: `layers/aligned/${id}.png`,
           slot, templates: [templateId], size: [width, height], anchor: 'crown', pivot: [crownX - x, crownY - y],
-          palette: source.palette,
+          palette: 'sourceFile' in layer ? hairPalette : original?.palette,
         };
         group[slot] = id;
       }

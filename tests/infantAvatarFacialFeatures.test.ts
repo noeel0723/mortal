@@ -23,7 +23,8 @@ const { readRgba } = createRequire(import.meta.url)('../scripts/lib/avatar-png.m
   readRgba: (url: URL, size: readonly [number, number]) => Uint8Array;
 };
 const canvas = [1254, 1254] as const;
-const workbench = new Set(webAvatarRuntimeFiles(avatarManifest, ['infant-male', 'infant-female']));
+const workbench = new Set(webAvatarRuntimeFiles(avatarManifest, ['infant-male', 'infant-female'])
+  .filter((file) => !file.includes('/hair_infant_')));
 const source = (file: string) => workbench.has(file) ? file : undefined;
 const defaultFace = { ...creationAppearance, skin: 0, eyeColor: 'Amber', hairColor: 'Copper' } as const;
 const originalHashes = {
@@ -193,7 +194,7 @@ test('Infant gameplay never requests registered development assets and always fa
       assert.equal(game.templateId, templateId);
       assert.equal(game.mode, 'procedural');
     }
-    const unsupported = resolvePlayableAvatar(defaultFace, 1, gender, source, avatarManifest, [templateId]);
+    const unsupported = resolvePlayableAvatar({ ...defaultFace, hair: 'Bald' }, 1, gender, source, avatarManifest, [templateId]);
     assert.equal(unsupported.mode, 'procedural');
     assert.equal(unsupported.preview?.layers.some(({ slot }) => slot === 'outfit' || slot === 'frontHair'), false);
   }

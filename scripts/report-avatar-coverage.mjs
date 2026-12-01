@@ -47,7 +47,7 @@ function cell(stage, gender) {
   const base = avatarManifest.layers[template.base];
   const hasBase = base?.slot === 'head' && base.templates.includes(id) && existsSync(new URL(base.file, root));
   if (!avatarManifest.catalog[id] || !hasBase) return `\`${id}\` · registered, catalog or base incomplete`;
-  if (stage === 'infant') return `\`${id}\` · facial calibration · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
+  if (stage === 'infant') return `\`${id}\` · face and hairstyle calibration · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
   if (stage === 'teen' || stage === 'child') return `\`${id}\` · ${basicOutfits(id, avatarManifest.catalog[id])}/5 basic outfits · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
   return `\`${id}\` · registered, ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'web opt-in pending'}`;
 }
@@ -68,7 +68,8 @@ for (const [templateId, template] of Object.entries(avatarManifest.templates)) {
     const counts = ['eyes', 'eyebrows', 'nose', 'mouth'].map((slot) =>
       Object.values(catalog[slot] ?? {}).filter((group) => isPresent(templateId, group)).length);
     lines.push(`${counts.reduce((total, count) => total + count, 0)}/15 fitted or recovered features accompany the clean base. Facial Calibration supports ${counts.reduce((total, count) => total * count, 1)} shape combinations.`,
-      `The workbench catalog references ${webAvatarRuntimeFiles(avatarManifest, [templateId]).length} runtime PNG paths including palettes. See the [Infant facial audit](INFANT-FACIAL-AUDIT.md) for sources, rejected options and measurements.`, '');
+      `Hairstyle Calibration adds ${fittedHairCount(templateId, catalog)} fitted or recovered styles and Bald. The workbench catalog references ${webAvatarRuntimeFiles(avatarManifest, [templateId]).length} runtime PNG paths including palettes.`,
+      'See the [Infant facial audit](INFANT-FACIAL-AUDIT.md) and [hairstyle audit](INFANT-HAIRSTYLE-AUDIT.md) for sources, rejected options and measurements.', '');
   }
   if (child) {
     const features = ['eyes', 'eyebrows', 'nose', 'mouth'];
@@ -114,7 +115,8 @@ for (const { label, palette, templates, slot } of Object.values(avatarManifest.l
   const child = templates.some((id) => id.startsWith('child-'));
   const infant = templates.some((id) => id.startsWith('infant-'));
   const hairstyle = slot === 'frontHair' || slot === 'backHair';
-  const description = infant ? 'Infant facial layers' : child ? (hairstyle ? 'Child fitted hairstyles' : 'Child facial layers') :
+  const description = infant ? (hairstyle ? 'Infant fitted hairstyles' : 'Infant facial layers') :
+    child ? (hairstyle ? 'Child fitted hairstyles' : 'Child facial layers') :
     teen ? (hairstyle ? 'Teen fitted hairstyles' : 'Teen facial layers') : label;
   if (!group.labels.includes(description)) group.labels.push(description);
   paletteGroups.set(key, group);

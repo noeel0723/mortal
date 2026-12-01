@@ -161,7 +161,9 @@ Select **Male infant** or **Female infant** in `/avatar-preview.html` to inspect
 
 Both Infant templates have 14 supported feature choices. Sharp Eyes are unresolved. The [Infant facial audit](INFANT-FACIAL-AUDIT.md) records the preserved source hashes, alpha cleanup, measured and provisional anchors, rejected fits, and exact layer dependencies.
 
-Run `node scripts/align-infant-facial-features.mjs`, `npm run avatars:palettes`, and `npm run avatars:coverage` to regenerate the Infant derivatives. Asset preparation and palette generation support `--check`. Infant gameplay at ages 0–2 uses the complete procedural portrait. Infant hairstyles and garments are deferred, and the production asset map excludes the Infant PNGs.
+**Hairstyle Calibration** adds Tousled, Crop, Sweep, and Bald on both templates. Tousled uses pigment isolated from the corresponding Infant reference. Crop and Sweep reuse fitted Adult artwork. The same hair color controls the eyebrows and hair layers. Use **Adult artwork comparison** for the prepared Adult artwork, or view the completed reference and variable-opacity overlay. The Female Tousled rear wisps can be toggled separately. See the [Infant hairstyle audit](INFANT-HAIRSTYLE-AUDIT.md) for source masks, fitting measurements, and the basic outfit requirements.
+
+Run `node scripts/align-infant-facial-features.mjs`, `node scripts/align-infant-hairstyles.mjs`, `npm run avatars:palettes`, and `npm run avatars:coverage` to regenerate the Infant derivatives. Asset preparation and palette generation support `--check`. Infant gameplay at ages 0–2 uses the complete procedural portrait. Infant garments are deferred, and the production asset map excludes the Infant PNGs.
 
 ## Complete Male Avatar prototype
 
