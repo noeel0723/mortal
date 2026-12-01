@@ -24,7 +24,7 @@ const { readRgba } = createRequire(import.meta.url)('../scripts/lib/avatar-png.m
 };
 const canvas = [1254, 1254] as const;
 const workbench = new Set(webAvatarRuntimeFiles(avatarManifest, ['infant-male', 'infant-female'])
-  .filter((file) => !file.includes('/hair_infant_')));
+  .filter((file) => !/\/(hair|outfit|collar)_infant_/.test(file)));
 const source = (file: string) => workbench.has(file) ? file : undefined;
 const defaultFace = { ...creationAppearance, skin: 0, eyeColor: 'Amber', hairColor: 'Copper' } as const;
 const originalHashes = {

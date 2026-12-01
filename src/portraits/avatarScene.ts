@@ -171,14 +171,13 @@ function resolveAvatarComponents<T>(
   const choices = avatarComponentChoices(appearance);
   const selection: AvatarSelection = {};
   const issues: string[] = [];
-  const fittedYouth = templateId.startsWith('teen-') || templateId.startsWith('child-');
-  const inspect = fittedYouth || templateId.startsWith('infant-');
+  const fittedYouth = /^(teen|child|infant)-/.test(templateId);
   const compatibility: AvatarCompatibilityDecision[] = [];
   for (const component of components ?? Object.keys(choices) as AvatarComponent[]) {
     const choice = choices[component];
     if (choice === undefined) continue;
     const { group, decision } = resolveVisualMapping(templateId, component, choice, catalog?.[component]);
-    if (inspect) compatibility.push(decision);
+    if (fittedYouth) compatibility.push(decision);
     if (decision.status === 'omitted') continue;
     const slots: readonly AvatarSlot[] = avatarComponentSlots[component];
     const bareHead = component === 'hair' && choice === 'Bald';
@@ -206,7 +205,7 @@ function resolveAvatarComponents<T>(
   const scene = composeAvatar(templateId, selection, sourceFor, manifest, {
     hair: appearance.hairColor, eye: appearance.eyeColor, skin: appearance.skin,
   });
-  const composedIds = inspect ? new Set(scene.layers.map(({ id }) => id)) : undefined;
+  const composedIds = fittedYouth ? new Set(scene.layers.map(({ id }) => id)) : undefined;
   if (composedIds) for (const decision of compatibility) {
     if ((decision.status === 'exact' || decision.status === 'substituted') && decision.assetIds.some((id) => !composedIds.has(id))) {
       decision.status = 'invalid-asset';
@@ -217,7 +216,7 @@ function resolveAvatarComponents<T>(
     ...scene,
     background: color === undefined ? undefined : `#${color.toString(16).padStart(6, '0')}`,
     issues: [...issues, ...scene.issues],
-    ...(inspect && { compatibility }),
+    ...(fittedYouth && { compatibility }),
   };
 }
 

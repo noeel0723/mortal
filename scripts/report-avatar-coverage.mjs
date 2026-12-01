@@ -47,7 +47,7 @@ function cell(stage, gender) {
   const base = avatarManifest.layers[template.base];
   const hasBase = base?.slot === 'head' && base.templates.includes(id) && existsSync(new URL(base.file, root));
   if (!avatarManifest.catalog[id] || !hasBase) return `\`${id}\` · registered, catalog or base incomplete`;
-  if (stage === 'infant') return `\`${id}\` · face and hairstyle calibration · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
+  if (stage === 'infant') return `\`${id}\` · ${basicOutfits(id, avatarManifest.catalog[id])} basic outfit · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
   if (stage === 'teen' || stage === 'child') return `\`${id}\` · ${basicOutfits(id, avatarManifest.catalog[id])}/5 basic outfits · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
   return `\`${id}\` · registered, ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'web opt-in pending'}`;
 }
@@ -68,8 +68,8 @@ for (const [templateId, template] of Object.entries(avatarManifest.templates)) {
     const counts = ['eyes', 'eyebrows', 'nose', 'mouth'].map((slot) =>
       Object.values(catalog[slot] ?? {}).filter((group) => isPresent(templateId, group)).length);
     lines.push(`${counts.reduce((total, count) => total + count, 0)}/15 fitted or recovered features accompany the clean base. Facial Calibration supports ${counts.reduce((total, count) => total * count, 1)} shape combinations.`,
-      `Hairstyle Calibration adds ${fittedHairCount(templateId, catalog)} fitted or recovered styles and Bald. The workbench catalog references ${webAvatarRuntimeFiles(avatarManifest, [templateId]).length} runtime PNG paths including palettes.`,
-      'See the [Infant facial audit](INFANT-FACIAL-AUDIT.md) and [hairstyle audit](INFANT-HAIRSTYLE-AUDIT.md) for sources, rejected options and measurements.', '');
+      `Hairstyle Calibration adds ${fittedHairCount(templateId, catalog)} fitted or recovered styles and Bald. Complete Infant Avatar has ${basicOutfits(templateId, catalog)} basic outfit with body and front collar PNGs. The workbench catalog references ${webAvatarRuntimeFiles(avatarManifest, [templateId]).length} runtime PNG paths including palettes.`,
+      'See the [Infant facial audit](INFANT-FACIAL-AUDIT.md), [hairstyle audit](INFANT-HAIRSTYLE-AUDIT.md), and [outfit audit](INFANT-OUTFIT-AUDIT.md) for sources, rejected options and measurements.', '');
   }
   if (child) {
     const features = ['eyes', 'eyebrows', 'nose', 'mouth'];

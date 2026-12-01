@@ -11,7 +11,7 @@ Each PNG portrait requires compatible assets for its exact age and gender templa
 
 | Stage | Ages | Male | Female |
 | --- | --- | --- | --- |
-| Infant | 0–2 | `infant-male` · face and hairstyle calibration · procedural gameplay | `infant-female` · face and hairstyle calibration · procedural gameplay |
+| Infant | 0–2 | `infant-male` · 1 basic outfit · procedural gameplay | `infant-female` · 1 basic outfit · procedural gameplay |
 | Child | 3–11 | `child-male` · 5/5 basic outfits · procedural gameplay | `child-female` · 5/5 basic outfits · procedural gameplay |
 | Teen | 12–17 | `teen-male` · 5/5 basic outfits · PNG for supported combinations | `teen-female` · 5/5 basic outfits · PNG for supported combinations |
 | Adult | 18–44 | `adult-male` · registered, PNG for supported combinations | `adult-female` · registered, PNG for supported combinations |
@@ -110,8 +110,8 @@ See the [Child facial audit](CHILD-FACIAL-AUDIT.md), [Child hairstyle audit](CHI
 ## Male infant
 
 14/15 fitted or recovered features accompany the clean base. Facial Calibration supports 144 shape combinations.
-Hairstyle Calibration adds 3 fitted or recovered styles and Bald. The workbench catalog references 108 runtime PNG paths including palettes.
-See the [Infant facial audit](INFANT-FACIAL-AUDIT.md) and [hairstyle audit](INFANT-HAIRSTYLE-AUDIT.md) for sources, rejected options and measurements.
+Hairstyle Calibration adds 3 fitted or recovered styles and Bald. Complete Infant Avatar has 1 basic outfit with body and front collar PNGs. The workbench catalog references 110 runtime PNG paths including palettes.
+See the [Infant facial audit](INFANT-FACIAL-AUDIT.md), [hairstyle audit](INFANT-HAIRSTYLE-AUDIT.md), and [outfit audit](INFANT-OUTFIT-AUDIT.md) for sources, rejected options and measurements.
 
 | Component | PNG-ready or intentionally bare | Missing artwork |
 | --- | --- | --- |
@@ -121,7 +121,7 @@ See the [Infant facial audit](INFANT-FACIAL-AUDIT.md) and [hairstyle audit](INFA
 | Nose | `Button`, `Straight`, `Wide`, `Upturned` | — |
 | Mouth | `Natural`, `Smile`, `Full`, `Small` | — |
 | Facial hair | `Clean Shaven` | `Light Stubble`, `Heavy Stubble`, `Mustache`, `Goatee`, `Short Beard`, `Full Beard` |
-| Outfit | — | `0`, `1`, `2`, `3`, `4`, `canvas-crew`, `harbor-suit`, `track-zip`, `night-pass`, `shop-coat`, `festival-wrap`, `velvet-collar`, `casual-tee`, `ferrari-jacket`, `itadori-hoodie`, `jester-hoodie`, `korean-tshirt`, `leather-jacket`, `manchester-united`, `spidey-hoodie`, `spidey-shirt`, `white-hoodie`, `white-sweatshirt`, `female-bape-hoodie`, `female-blue-dress`, `female-formal-shirt`, `female-black-halter`, `female-fur-hoodie`, `female-newjeans-jersey`, `female-off-shoulder`, `female-sailor-tee`, `female-sports-bra` |
+| Outfit | `0` | `1`, `2`, `3`, `4`, `canvas-crew`, `harbor-suit`, `track-zip`, `night-pass`, `shop-coat`, `festival-wrap`, `velvet-collar`, `casual-tee`, `ferrari-jacket`, `itadori-hoodie`, `jester-hoodie`, `korean-tshirt`, `leather-jacket`, `manchester-united`, `spidey-hoodie`, `spidey-shirt`, `white-hoodie`, `white-sweatshirt`, `female-bape-hoodie`, `female-blue-dress`, `female-formal-shirt`, `female-black-halter`, `female-fur-hoodie`, `female-newjeans-jersey`, `female-off-shoulder`, `female-sailor-tee`, `female-sports-bra` |
 | Headwear | `None` | `Ferrari Edition Cap`, `Knit Beanie`, `Bucket Hat`, `Fedora`, `Sun Hat`, `Black Cap`, `White Cap`, `New Era Cap`, `rain-crown`, `lookout-hat`, `ducati-cap`, `ferrari-racing-cap`, `monsters-university-cap`, `mugiwara-straw-hat`, `nba-snapback`, `spidey-cap`, `french-beret`, `ribbon-headband`, `ribbon-bow` |
 | Eyewear | `None` | `Tony Stark Glasses`, `Round Frames`, `Aviators`, `Square Frames`, `Cat-Eye Frames`, `Prescription Frames`, `tide-frames`, `dusk-frames`, `oval-gold-frames`, `rose-clear-frames` |
 | Earrings | `None` | `seed-earclips`, `kite-earclips`, `pearl-stud-earrings`, `silver-star-earrings` |
@@ -183,8 +183,8 @@ See the [Child facial audit](CHILD-FACIAL-AUDIT.md), [Child hairstyle audit](CHI
 ## Female infant
 
 14/15 fitted or recovered features accompany the clean base. Facial Calibration supports 144 shape combinations.
-Hairstyle Calibration adds 3 fitted or recovered styles and Bald. The workbench catalog references 114 runtime PNG paths including palettes.
-See the [Infant facial audit](INFANT-FACIAL-AUDIT.md) and [hairstyle audit](INFANT-HAIRSTYLE-AUDIT.md) for sources, rejected options and measurements.
+Hairstyle Calibration adds 3 fitted or recovered styles and Bald. Complete Infant Avatar has 1 basic outfit with body and front collar PNGs. The workbench catalog references 116 runtime PNG paths including palettes.
+See the [Infant facial audit](INFANT-FACIAL-AUDIT.md), [hairstyle audit](INFANT-HAIRSTYLE-AUDIT.md), and [outfit audit](INFANT-OUTFIT-AUDIT.md) for sources, rejected options and measurements.
 
 | Component | PNG-ready or intentionally bare | Missing artwork |
 | --- | --- | --- |
@@ -194,7 +194,7 @@ See the [Infant facial audit](INFANT-FACIAL-AUDIT.md) and [hairstyle audit](INFA
 | Nose | `Button`, `Straight`, `Wide`, `Upturned` | — |
 | Mouth | `Natural`, `Smile`, `Full`, `Small` | — |
 | Facial hair | `Clean Shaven` | `Light Stubble`, `Heavy Stubble`, `Mustache`, `Goatee`, `Short Beard`, `Full Beard` |
-| Outfit | — | `0`, `1`, `2`, `3`, `4`, `canvas-crew`, `harbor-suit`, `track-zip`, `night-pass`, `shop-coat`, `festival-wrap`, `velvet-collar`, `casual-tee`, `ferrari-jacket`, `itadori-hoodie`, `jester-hoodie`, `korean-tshirt`, `leather-jacket`, `manchester-united`, `spidey-hoodie`, `spidey-shirt`, `white-hoodie`, `white-sweatshirt`, `female-bape-hoodie`, `female-blue-dress`, `female-formal-shirt`, `female-black-halter`, `female-fur-hoodie`, `female-newjeans-jersey`, `female-off-shoulder`, `female-sailor-tee`, `female-sports-bra` |
+| Outfit | `0` | `1`, `2`, `3`, `4`, `canvas-crew`, `harbor-suit`, `track-zip`, `night-pass`, `shop-coat`, `festival-wrap`, `velvet-collar`, `casual-tee`, `ferrari-jacket`, `itadori-hoodie`, `jester-hoodie`, `korean-tshirt`, `leather-jacket`, `manchester-united`, `spidey-hoodie`, `spidey-shirt`, `white-hoodie`, `white-sweatshirt`, `female-bape-hoodie`, `female-blue-dress`, `female-formal-shirt`, `female-black-halter`, `female-fur-hoodie`, `female-newjeans-jersey`, `female-off-shoulder`, `female-sailor-tee`, `female-sports-bra` |
 | Headwear | `None` | `Ferrari Edition Cap`, `Knit Beanie`, `Bucket Hat`, `Fedora`, `Sun Hat`, `Black Cap`, `White Cap`, `New Era Cap`, `rain-crown`, `lookout-hat`, `ducati-cap`, `ferrari-racing-cap`, `monsters-university-cap`, `mugiwara-straw-hat`, `nba-snapback`, `spidey-cap`, `french-beret`, `ribbon-headband`, `ribbon-bow` |
 | Eyewear | `None` | `Tony Stark Glasses`, `Round Frames`, `Aviators`, `Square Frames`, `Cat-Eye Frames`, `Prescription Frames`, `tide-frames`, `dusk-frames`, `oval-gold-frames`, `rose-clear-frames` |
 | Earrings | `None` | `seed-earclips`, `kite-earclips`, `pearl-stud-earrings`, `silver-star-earrings` |

@@ -17,6 +17,8 @@ import { teenFacialAnchors, teenFacialFrames } from './teenFacialFrames.ts';
 import { childFacialAnchors, childFacialFrames } from './childFacialFrames.ts';
 import { infantFacialAnchors, infantFacialFrames } from './infantFacialFrames.ts';
 import { infantHairstyleFrames } from './infantHairstyleFrames.ts';
+import { infantOutfitFrames } from './infantOutfitFrames.ts';
+import { infantOutfitReviews } from './infantOutfitReviews.ts';
 import { teenHairstyleFrames } from './teenHairstyleFrames.ts';
 import { childHairstyleFrames } from './childHairstyleFrames.ts';
 import { teenOutfitFrames } from './teenOutfitFrames.ts';
@@ -665,7 +667,9 @@ type OutfitFit = {
   neckAperture?: readonly AvatarPoint[];
   layers: readonly { id: string; slot: 'outfit' | 'collar'; frame: readonly [number, number, number, number] }[];
 };
-const outfitFits: Readonly<Partial<Record<AvatarTemplateId, Readonly<Record<string, OutfitFit>>>>> = { ...teenOutfitFrames, ...childOutfitFrames };
+const outfitFits: Readonly<Partial<Record<AvatarTemplateId, Readonly<Record<string, OutfitFit>>>>> = {
+  ...teenOutfitFrames, ...childOutfitFrames, ...infantOutfitFrames,
+};
 
 export function fittedBasicOutfitLabels(templateId?: AvatarTemplateId) {
   const fits = templateId && outfitFits[templateId];
@@ -685,7 +689,8 @@ export function hairstyleReviewedForTeenOutfit(templateId: AvatarTemplateId, out
 }
 
 export function hairstyleReviewedForOutfit(templateId: AvatarTemplateId, outfit: string, style: Appearance['hair']) {
-  return childOutfitReviews[templateId]?.[outfit]?.includes(style) ?? hairstyleReviewedForTeenOutfit(templateId, outfit, style);
+  return infantOutfitReviews[templateId]?.[outfit]?.includes(style) ??
+    childOutfitReviews[templateId]?.[outfit]?.includes(style) ?? hairstyleReviewedForTeenOutfit(templateId, outfit, style);
 }
 
 const fittedLayers: Record<string, AvatarLayerAsset> = {};

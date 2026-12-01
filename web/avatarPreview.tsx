@@ -74,11 +74,11 @@ function PortraitSizes({ scene, reference, fallback, label: subject }: {
 }
 
 type PreviewPreset = 'base' | 'male-face' | 'male-avatar' | 'female-face' | 'female-avatar' | 'modular' | 'teen-face' | 'teen-hair' |
-  'teen-avatar' | 'child-face' | 'child-hair' | 'child-avatar' | 'infant-face' | 'infant-hair';
+  'teen-avatar' | 'child-face' | 'child-hair' | 'child-avatar' | 'infant-face' | 'infant-hair' | 'infant-avatar';
 const presetLayers: Record<PreviewPreset, AvatarSelection> = {
   base: {}, 'male-face': completeMaleFace, 'male-avatar': completeMaleAvatar,
   'female-face': completeFemaleFace, 'female-avatar': completeFemaleAvatar, modular: {}, 'teen-face': {}, 'teen-hair': {}, 'teen-avatar': {}, 'child-face': {},
-  'child-hair': {}, 'child-avatar': {}, 'infant-face': {}, 'infant-hair': {},
+  'child-hair': {}, 'child-avatar': {}, 'infant-face': {}, 'infant-hair': {}, 'infant-avatar': {},
 };
 
 type PreviewIdentity = { age: number; gender: Gender; appearance: Appearance; onChange: (appearance: Appearance) => void };
@@ -159,7 +159,7 @@ function TemplatePreview({ templateId, preset, resolution, ...identity }: Previe
   const infant = templateId.startsWith('infant-');
   const faceOnly = preset === 'teen-face' || preset === 'child-face' || preset === 'infant-face';
   const hairstyle = preset === 'teen-hair' || preset === 'child-hair' || preset === 'infant-hair';
-  const prototype = preset === 'teen-avatar' || preset === 'child-avatar';
+  const prototype = preset === 'teen-avatar' || preset === 'child-avatar' || preset === 'infant-avatar';
   const calibration = infant || child || faceOnly || hairstyle || prototype;
   const usesAppearance = modular || faceOnly || hairstyle || prototype;
   const scene = faceOnly ? resolveAvatarFace(templateId, identity.appearance, previewSource) :
@@ -205,7 +205,8 @@ function TemplatePreview({ templateId, preset, resolution, ...identity }: Previe
     (hairstyle || prototype) && hairstyleNeedsOutfitReview(templateId, identity.appearance.hair);
   const sourceOutfitId = scene.layers.find(({ slot }) => slot === 'outfit')?.id;
   const sourceOutfitFile = sourceOutfitId ? avatarManifest.layers[sourceOutfitId]?.sourceFile : undefined;
-  const sourceGarment = prototype && compareSource && sourceOutfitFile ? garmentSources[`../assets/avatars/${sourceOutfitFile}`] : undefined;
+  const originalGarment = sourceOutfitFile && garmentSources[`../assets/avatars/${sourceOutfitFile}`];
+  const sourceGarment = prototype && compareSource ? originalGarment : undefined;
   const comparingSource = Boolean(comparison || sourceGarment);
 
   function selectLayer(slot: AvatarSlot, id?: string) {
@@ -256,7 +257,7 @@ function TemplatePreview({ templateId, preset, resolution, ...identity }: Previe
         resolution.scene.layers.some(({ id }) => visibleErrors.includes(id))} />
       {calibration && <p className={issues.length ? 'problem' : 'supported'} role="status" data-testid="avatar-support">
         {issues.length ? `${infant ? 'Infant' : child ? 'Child' : 'Teen'} preview has missing or incompatible layers.` :
-          infant ? `Infant ${hairstyle ? 'hairstyle calibration' : faceOnly ? 'facial calibration' : 'clean base'} · Development only.` :
+          infant ? `Infant ${prototype ? 'complete composition' : hairstyle ? 'hairstyle calibration' : faceOnly ? 'facial calibration' : 'clean base'} · Development only.` :
           child ? `Child ${prototype ? 'complete composition' : hairstyle ? 'hairstyle calibration' : faceOnly ? 'facial calibration' : 'clean base'} · Development only.` :
           prototype ? 'Complete Teen composition · Developer workbench.' :
             hairstyle ? 'Hairstyle prototype · Preview only. Open Complete Teen Avatar to see the fitted outfit.' :
@@ -319,7 +320,7 @@ function TemplatePreview({ templateId, preset, resolution, ...identity }: Previe
       {(child || infant) && faceOnly && <label className="base-choice fit-note">
         <input type="checkbox" checked={compareSource} onChange={(event) => setCompareSource(event.target.checked)} /> {infant ? 'Compare with Child fitting' : 'Compare with Teen source'}
       </label>}
-      {prototype && sourceOutfitFile && <label className="base-choice fit-note">
+      {prototype && originalGarment && <label className="base-choice fit-note">
         <input type="checkbox" checked={compareSource} onChange={(event) => setCompareSource(event.target.checked)} /> Compare with source garment
       </label>}
     </section>
@@ -453,7 +454,8 @@ function App() {
   const child = resolution.stage === 'child';
   const effectivePreset = preset === 'base' ? 'base' :
     adult ? (/^(teen|child|infant)-/.test(preset) ? 'modular' : preset) :
-      infant ? (preset === 'infant-hair' ? preset : 'infant-face') : child ? (preset === 'child-hair' || preset === 'child-avatar' ? preset : 'child-face') :
+      infant ? (preset === 'infant-hair' || preset === 'infant-avatar' ? preset : 'infant-face') :
+        child ? (preset === 'child-hair' || preset === 'child-avatar' ? preset : 'child-face') :
       (preset === 'teen-hair' || preset === 'teen-avatar' ? preset : 'teen-face');
   const identity = { age, gender, appearance: previewAppearance, onChange: infant ? setInfantAppearance : setAppearance };
 
@@ -462,7 +464,7 @@ function App() {
     setGender(next);
     setAppearance(next === 'woman' ? femaleAvatarDefaults : maleAvatarDefaults);
     setInfantAppearance(infantFaceDefaults);
-    setPreset((current) => ((targetStage === 'infant' && current === 'infant-hair') ||
+    setPreset((current) => ((targetStage === 'infant' && (current === 'infant-hair' || current === 'infant-avatar')) ||
       (targetStage === 'teen' && (current === 'teen-hair' || current === 'teen-avatar')) ||
       (targetStage === 'child' && (current === 'child-hair' || current === 'child-avatar'))) ? current :
       next === 'woman' ? 'female-avatar' : next === 'man' ? 'male-avatar' : 'modular');
@@ -507,6 +509,7 @@ function App() {
           {adult ? <option value="modular">Modular Appearance</option> : infant ? <>
             <option value="infant-face">Facial Calibration</option>
             <option value="infant-hair">Hairstyle Calibration</option>
+            <option value="infant-avatar">Complete Infant Avatar</option>
           </> : child ? <>
             <option value="child-face">Facial Calibration</option>
             <option value="child-hair">Hairstyle Calibration</option>

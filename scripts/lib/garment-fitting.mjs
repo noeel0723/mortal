@@ -22,11 +22,11 @@ export function opaqueRow(pixels, width, y, accepts = (_, index) => pixels[index
   return xs.length ? [xs[0], xs.at(-1)] : [];
 }
 
-function fabricMask(source, [width, height], centerX, lowerEdge) {
+function fabricMask(source, [width, height], centerX, seedY) {
   const mask = new Uint8Array(width * height);
   const queue = new Int32Array(mask.length);
-  const initial = (lowerEdge - 1) * width + centerX;
-  if (source[initial * 4 + 3] < 128) throw Error('The garment center must touch the selected torso crop.');
+  const initial = seedY * width + centerX;
+  if (!(source[initial * 4 + 3] >= 128)) throw Error('The garment seed must be on solid center fabric.');
   mask[initial] = 1;
   queue[0] = initial;
   let end = 1;
@@ -68,7 +68,8 @@ export function prepare(source, sourceSize, head, target, fit) {
   const [fadeStart, fadeEnd] = fit.shoulderFade ?? [966, 1045];
   const inverseRows = fit.rows.map(([input, output]) => [output, input]);
   const edge = fit.rows.at(-1)[0];
-  const mask = fabricMask(source, sourceSize, fit.sourceCenter, edge);
+  // A reference portrait can have a transparent margin below the intact hem.
+  const mask = fabricMask(source, sourceSize, fit.sourceCenter, fit.sourceSeedY ?? edge - 1);
   const body = new Uint8Array(width * height * 4);
   const collar = new Uint8Array(body.length);
   for (let x = 0; x < width; x++) {

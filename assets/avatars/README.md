@@ -155,7 +155,7 @@ Run `node scripts/align-child-facial-features.mjs`, `node scripts/align-child-ha
 
 The manifest-backed production build excludes all Child PNGs. Ages 3–11 use procedural portraits in gameplay. Child production activation is planned for final lifespan integration. Run `node scripts/report-child-outfit-readiness.mjs` to audit installed PNGs and generated appearances with isolated renderer eligibility. The [Child technical validation](CHILD-TECHNICAL-VALIDATION.md) covers persisted identity at lifespan boundaries and the source artwork required for the Infant foundation.
 
-## Infant facial calibration
+## Infant avatar calibration
 
 Select **Male infant** or **Female infant** in `/avatar-preview.html` to inspect the age-1 prototype. **Facial Calibration** starts with the original skin, Almond eyes in Amber, Classic eyebrows in Copper, Button Nose, and Natural Mouth. **Clean Base Head** exposes the independent anatomy. The completed reference and its adjustable overlay use the same 1254 px coordinate system. Use **Compare with Child fitting** to see the same appearance on Child anatomy. The workbench exposes all six palette values per family, 144/44/36 px samples, guides, bounds, and layer visibility.
 
@@ -163,7 +163,9 @@ Both Infant templates have 14 supported feature choices. Sharp Eyes are unresolv
 
 **Hairstyle Calibration** adds Tousled, Crop, Sweep, and Bald on both templates. Tousled uses pigment isolated from the corresponding Infant reference. Crop and Sweep reuse fitted Adult artwork. The same hair color controls the eyebrows and hair layers. Use **Adult artwork comparison** for the prepared Adult artwork, or view the completed reference and variable-opacity overlay. The Female Tousled rear wisps can be toggled separately. See the [Infant hairstyle audit](INFANT-HAIRSTYLE-AUDIT.md) for source masks, fitting measurements, and the basic outfit requirements.
 
-Run `node scripts/align-infant-facial-features.mjs`, `node scripts/align-infant-hairstyles.mjs`, `npm run avatars:palettes`, and `npm run avatars:coverage` to regenerate the Infant derivatives. Asset preparation and palette generation support `--check`. Infant gameplay at ages 0–2 uses the complete procedural portrait. Infant garments are deferred, and the production asset map excludes the Infant PNGs.
+**Complete Infant Avatar** adds Charcoal Crewneck at basic index 0. Each template uses a separately fitted body and front collar recovered from its completed reference. The reference panel, overlay, anatomical guides, and layer toggles support collar and hair inspection. Indices 1–4 and wardrobe garments remain visible as unresolved choices. The [Infant outfit audit](INFANT-OUTFIT-AUDIT.md) records the aperture, original silhouette, and per-hairstyle compatibility.
+
+Run `node scripts/align-infant-facial-features.mjs`, `node scripts/align-infant-hairstyles.mjs`, `node scripts/align-infant-outfits.mjs`, `npm run avatars:palettes`, and `npm run avatars:coverage` to regenerate the Infant derivatives. Asset preparation and palette generation support `--check`. Infant gameplay at ages 0–2 uses the complete procedural portrait, and the production asset map excludes the Infant PNGs.
 
 ## Complete Male Avatar prototype
 

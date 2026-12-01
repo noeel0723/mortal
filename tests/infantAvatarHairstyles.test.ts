@@ -19,7 +19,8 @@ const choices = ['Bald', 'Tousled', 'Crop', 'Sweep'] as const;
 const { readRgba } = createRequire(import.meta.url)('../scripts/lib/avatar-png.mjs') as {
   readRgba: (url: URL, size: readonly [number, number]) => Uint8Array;
 };
-const workbench = new Set(webAvatarRuntimeFiles(avatarManifest, ['infant-male', 'infant-female']));
+const workbench = new Set(webAvatarRuntimeFiles(avatarManifest, ['infant-male', 'infant-female'])
+  .filter((file) => !/\/(outfit|collar)_infant_/.test(file)));
 const source = (file: string) => workbench.has(file) ? file : undefined;
 const base = { ...creationAppearance, skin: 0, hairColor: 'Copper', eyeColor: 'Amber' } as const;
 
@@ -159,6 +160,7 @@ test('Infant hair palettes preserve every alpha value and all seven passes stay 
     }
     const fit = resolvePlayableAvatar({ ...base, hair: 'Tousled' }, 1, gender, source, avatarManifest, [`infant-${sex}`]);
     assert.equal(fit.mode, 'procedural');
-    assert.match(fit.issues.join(' '), /No PNG mapping for outfit/);
+    assert.match(fit.issues.join(' '), /Missing PNG:.*outfit_infant_.*_basic_0/);
+    assert.equal(fit.preview?.compatibility?.find(({ component }) => component === 'outfit')?.status, 'invalid-asset');
   }
 });
