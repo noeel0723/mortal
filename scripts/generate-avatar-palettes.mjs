@@ -8,6 +8,7 @@ import { femaleAvatarFrames, femaleEyeCenters } from '../src/portraits/femaleAva
 import { femaleCatalogFrames } from '../src/portraits/femaleCatalogFrames.ts';
 import { teenFacialFrames } from '../src/portraits/teenFacialFrames.ts';
 import { childFacialFrames } from '../src/portraits/childFacialFrames.ts';
+import { infantFacialFrames } from '../src/portraits/infantFacialFrames.ts';
 import { encodeRgba, readRgba } from './lib/avatar-png.mjs';
 import { maleSourceIris } from './lib/male-eye-layout.mjs';
 
@@ -79,7 +80,7 @@ function fittedIrisMask(regions, x, y, r, g, b) {
     regions.some(([left, top, right, bottom]) => x >= left && x <= right && y >= top && y <= bottom);
 }
 
-const fittedIrisMasks = Object.fromEntries([...Object.values(teenFacialFrames), ...Object.values(childFacialFrames)].flatMap((frames) =>
+const fittedIrisMasks = Object.fromEntries([teenFacialFrames, childFacialFrames, infantFacialFrames].flatMap(Object.values).flatMap((frames) =>
   Object.entries(frames).flatMap(([id, data]) => 'iris' in data ?
     [[id, (x, y, r, g, b) => fittedIrisMask(data.iris, x, y, r, g, b)]] : [])));
 

@@ -42,9 +42,9 @@ test('web lifespan boundaries select exact Teen and Adult anatomy and retain who
         assert.deepEqual(result.scene, resolveAvatarAppearance(id, appearance, fromDisk));
       } else {
         assert.equal(result.mode, 'procedural');
-        if (stage === 'child') {
+        if (stage === 'child' || stage === 'infant') {
           assert.ok(avatarManifest.templates[id]);
-          assert.match(result.issues.join(' '), /Renderer does not enable child-/);
+          assert.match(result.issues.join(' '), new RegExp(`Renderer does not enable ${stage}-`));
         } else {
           assert.match(result.issues.join(' '), /planned.*no registered artwork/);
         }
@@ -233,7 +233,7 @@ for (const { age, stages, cases } of transitionFixtures) {
         const id = `${stage}-${suffix}` as const;
         const { appearance, age: savedAge } = saved.character;
         const result: AvatarResolution<string> = resolvePlayableAvatar(appearance, savedAge, gender,
-          stage === 'infant' ? () => assert.fail('Infant requested a PNG without a registered template.') : fromDisk,
+          stage === 'infant' ? () => assert.fail('Infant requested a PNG outside fixture eligibility.') : fromDisk,
           avatarManifest, childTransitionTemplates);
         assert.equal(result.stage, stage);
         assert.equal(result.templateId, id);

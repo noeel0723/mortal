@@ -15,6 +15,7 @@ import { femaleWardrobeFrames } from './femaleWardrobeFrames.ts';
 import type { PortraitStage } from './portraitAge.ts';
 import { teenFacialAnchors, teenFacialFrames } from './teenFacialFrames.ts';
 import { childFacialAnchors, childFacialFrames } from './childFacialFrames.ts';
+import { infantFacialAnchors, infantFacialFrames } from './infantFacialFrames.ts';
 import { teenHairstyleFrames } from './teenHairstyleFrames.ts';
 import { childHairstyleFrames } from './childHairstyleFrames.ts';
 import { teenOutfitFrames } from './teenOutfitFrames.ts';
@@ -133,7 +134,7 @@ type FittedFacialFrame = {
   choice?: string;
 };
 type Sex = 'male' | 'female';
-function facialCatalog(stage: 'teen' | 'child', sex: Sex, anchors: AvatarTemplate['anchors'],
+function facialCatalog(stage: 'teen' | 'child' | 'infant', sex: Sex, anchors: AvatarTemplate['anchors'],
   frames: Readonly<Record<string, FittedFacialFrame>>) {
   const id = `${stage}-${sex}` as const;
   const base = `${sex}_${stage}_base`;
@@ -161,6 +162,7 @@ function facialCatalog(stage: 'teen' | 'child', sex: Sex, anchors: AvatarTemplat
 const fittedFacialCatalogs = (['male', 'female'] as const).flatMap((sex) => [
   facialCatalog('teen', sex, teenFacialAnchors[sex], teenFacialFrames[sex]),
   facialCatalog('child', sex, childFacialAnchors[sex], childFacialFrames[sex]),
+  facialCatalog('infant', sex, infantFacialAnchors[sex], infantFacialFrames[sex]),
 ]);
 const maleAnchors = {
   origin: [0, 0], crown: [626, 195], leftBrow: [516, 560], rightBrow: [736, 560],

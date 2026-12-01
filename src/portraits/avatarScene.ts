@@ -172,7 +172,7 @@ function resolveAvatarComponents<T>(
   const selection: AvatarSelection = {};
   const issues: string[] = [];
   const fittedYouth = templateId.startsWith('teen-') || templateId.startsWith('child-');
-  const inspect = fittedYouth;
+  const inspect = fittedYouth || templateId.startsWith('infant-');
   const compatibility: AvatarCompatibilityDecision[] = [];
   for (const component of components ?? Object.keys(choices) as AvatarComponent[]) {
     const choice = choices[component];

@@ -19,7 +19,7 @@ Run `npm run web` and open `http://127.0.0.1:5173/avatar-preview.html`. Use **Ge
 
 `src/portraits/portraitAge.ts` defines the age starts and representative workbench ages. The procedural and modular renderers use the same `portraitAge()`. The manifest can register `infant`, `child`, `teen`, `adult`, `mature`, and `elder` with `-male` or `-female`. A planned ID needs an independent template entry and appearance catalog before it can be enabled for web gameplay. [COVERAGE.md](COVERAGE.md) lists the currently registered templates, available choices, and missing artwork.
 
-`resolvePlayableAvatar()` checks the exact template ID, catalog, renderer allowlist, and selected layers or palette files in order. `playableAvatar()` exposes complete PNG scenes to gameplay. If a required image fails during browser loading, the web portrait component displays the full procedural image. Web gameplay enables `adult-male`, `adult-female`, `teen-male`, and `teen-female`. The original boolean renderer opt-in still enables the two adult IDs. Child is registered for development inspection.
+`resolvePlayableAvatar()` checks the exact template ID, catalog, renderer allowlist, and selected layers or palette files in order. `playableAvatar()` exposes complete PNG scenes to gameplay. If a required image fails during browser loading, the web portrait component displays the full procedural image. Web gameplay enables `adult-male`, `adult-female`, `teen-male`, and `teen-female`. The original boolean renderer opt-in still enables the two adult IDs. Child and Infant are registered for development inspection.
 
 The template resolver reads the character's saved `Appearance`. Skin, eyes, eyebrows, nose, mouth, hairstyle, dye, and equipment carry across age stages. Each template translates the same IDs into anatomy-specific artwork. The existing procedural renderer retains its graying and thinning behavior, including hair dye. Future mature and elder PNG art should use the existing aging profile and dye state for any aging-specific overlay or palette work. Template and asset choices require no save fields.
 
@@ -154,6 +154,14 @@ The Child stage covers ages 3–11. In `/avatar-preview.html`, select **Male chi
 Run `node scripts/align-child-facial-features.mjs`, `node scripts/align-child-hairstyles.mjs`, or `node scripts/align-child-outfits.mjs` to regenerate the corresponding fitted assets and audit. Each supports `--check`. Face and hairstyle changes may require `npm run avatars:palettes`. Run `npm run avatars:coverage` after adding assets. See the [facial audit](CHILD-FACIAL-AUDIT.md), [hairstyle audit](CHILD-HAIRSTYLE-AUDIT.md), and [outfit audit](CHILD-OUTFIT-AUDIT.md) for the fitting records.
 
 The manifest-backed production build excludes all Child PNGs. Ages 3–11 use procedural portraits in gameplay. Child production activation is planned for final lifespan integration. Run `node scripts/report-child-outfit-readiness.mjs` to audit installed PNGs and generated appearances with isolated renderer eligibility. The [Child technical validation](CHILD-TECHNICAL-VALIDATION.md) covers persisted identity at lifespan boundaries and the source artwork required for the Infant foundation.
+
+## Infant facial calibration
+
+Select **Male infant** or **Female infant** in `/avatar-preview.html` to inspect the age-1 prototype. **Facial Calibration** starts with the original skin, Almond eyes in Amber, Classic eyebrows in Copper, Button Nose, and Natural Mouth. **Clean Base Head** exposes the independent anatomy. The completed reference and its adjustable overlay use the same 1254 px coordinate system. Use **Compare with Child fitting** to see the same appearance on Child anatomy. The workbench exposes all six palette values per family, 144/44/36 px samples, guides, bounds, and layer visibility.
+
+Both Infant templates have 14 supported feature choices. Sharp Eyes are unresolved. The [Infant facial audit](INFANT-FACIAL-AUDIT.md) records the preserved source hashes, alpha cleanup, measured and provisional anchors, rejected fits, and exact layer dependencies.
+
+Run `node scripts/align-infant-facial-features.mjs`, `npm run avatars:palettes`, and `npm run avatars:coverage` to regenerate the Infant derivatives. Asset preparation and palette generation support `--check`. Infant gameplay at ages 0–2 uses the complete procedural portrait. Infant hairstyles and garments are deferred, and the production asset map excludes the Infant PNGs.
 
 ## Complete Male Avatar prototype
 

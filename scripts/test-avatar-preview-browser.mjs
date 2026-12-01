@@ -849,6 +849,70 @@ try {
     assert.equal(await artboard.locator('[data-avatar-slot="outfit"], [data-avatar-slot="collar"]').count(), 0);
   }
   assert.equal(reviewedChildPairs, 90);
+  for (const sex of ['male', 'female']) {
+    await page.getByLabel('Template').selectOption(`infant-${sex}`);
+    assert.equal(await age.inputValue(), '1');
+    assert.equal(await rendering.textContent(), 'Procedural fallback');
+    assert.match(await availability.textContent(), new RegExp(`Registered.*infant-${sex}`));
+    const preset = page.getByLabel('Preset');
+    assert.deepEqual(await preset.locator('option').allTextContents(), ['Clean Base Head', 'Facial Calibration']);
+    assert.equal(await preset.inputValue(), 'infant-face');
+    assert.match(await page.getByTestId('avatar-support').textContent(), /Infant facial calibration · Development only/);
+    assert.ok(await checkImage(reference, 1254, 1254));
+    assert.match(await reference.getAttribute('src'), new RegExp(`${sex}_infant_reference`));
+    assert.equal(await page.getByLabel('Hairstyle', { exact: true }).count(), 0);
+    assert.equal(await page.getByLabel('Outfit', { exact: true }).count(), 0);
+    for (const [field, value] of [
+      ['Eye shape', 'Almond'], ['Eye color', 'Amber'], ['Eyebrows', 'Classic'], ['Hair color', 'Copper'],
+      ['Nose', 'Button'], ['Mouth', 'Natural'], ['Skin tone', '0'],
+    ]) assert.equal(await page.getByLabel(field, { exact: true }).inputValue(), value);
+    await preset.selectOption('base');
+    assert.equal(await artboard.locator('img[data-avatar-slot]').count(), 1);
+    assert.ok(await checkImage(head, 1254, 1254));
+    await preset.selectOption('infant-face');
+    for (const [field, value] of [
+      ['Eye shape', 'Round'], ['Eyebrows', 'Arched'], ['Nose', 'Upturned'], ['Mouth', 'Small'],
+      ['Eye color', 'Violet'], ['Hair color', 'Honey'], ['Skin tone', '5'], ['Background', '4'],
+    ]) await page.getByLabel(field, { exact: true }).selectOption(value);
+    for (const [slot, filename] of [
+      ['head', 'base.skin-5'], ['eyebrows', 'arched.hair-honey'], ['eyes', 'round_amber.eye-violet'],
+      ['nose', 'upturned.skin-5'], ['mouth', 'small.skin-5'],
+    ]) {
+      const layer = artboard.locator(`img[data-avatar-slot="${slot}"]`);
+      await layer.evaluate((image) => image.decode());
+      const src = await layer.getAttribute('src');
+      assert.ok(src.includes('_infant_') && src.includes(filename), src);
+      assert.match(await page.getByTestId(`compatibility-${slot}`).textContent(), /exact/);
+    }
+    await page.getByRole('checkbox', { name: 'Show bounds' }).check();
+    assert.equal(await artboard.locator('.component-bounds').count(), 4);
+    assert.equal(await artboard.locator('[data-anchor="leftEye"]').count(), 1);
+    await page.getByRole('slider', { name: /Reference overlay/ }).fill('40');
+    assert.equal(await artboard.locator('.reference-overlay').evaluate((image) => getComputedStyle(image).opacity), '0.4');
+    const comparison = page.getByRole('checkbox', { name: 'Compare with Child fitting' });
+    await comparison.check();
+    const childEye = page.getByTestId('child-face-source').locator('[data-avatar-slot="eyes"]');
+    await childEye.evaluate((image) => image.decode());
+    assert.match(await childEye.getAttribute('src'), /eyes_child_.*round_amber\.eye-violet/);
+    assert.equal(await artboard.locator('.reference-overlay').count(), 0);
+    await comparison.uncheck();
+    const eyesLayer = page.locator('.inspector').getByRole('checkbox', { name: /^Eyes / });
+    await eyesLayer.uncheck();
+    assert.equal(await artboard.locator('[data-avatar-slot="eyes"]').count(), 0);
+    await eyesLayer.check();
+    await page.getByRole('checkbox', { name: '1:1 pixels' }).check();
+    assert.deepEqual(await artboard.evaluate((element) => [element.clientWidth, element.clientHeight]), [1254, 1254]);
+    for (const size of [144, 44, 36]) {
+      const sample = page.getByTestId(`composition-${size}`);
+      assert.equal(await sample.evaluate((element) => element.offsetWidth), size);
+      await sample.locator('img').evaluateAll((images) => Promise.all(images.map((image) => image.decode())));
+    }
+    const shape = page.getByLabel('Eye shape', { exact: true });
+    assert.match(await shape.locator('option[value="Sharp"]').textContent(), /Missing PNG/);
+    await shape.selectOption('Sharp');
+    assert.match(await page.getByTestId('compatibility-eyes').textContent(), /unresolved/);
+    assert.equal(await artboard.locator('[data-avatar-slot="eyes"]').count(), 0);
+  }
   await page.getByLabel('Gender', { exact: true }).selectOption('nonbinary');
   await stage.selectOption('adult');
   assert.equal(await availability.textContent(), 'No template assigned');
@@ -860,7 +924,7 @@ try {
   }
   assert.deepEqual(errors, []);
   assert.deepEqual(failedPngs, []);
-  console.log('Avatar workbench passed Adult and Teen catalogs, all Child calibration modes and 90 Child hair and outfit combinations, compatibility diagnostics and gameplay fallback.');
+  console.log('Avatar workbench passed Adult, Teen, Child and Infant calibration, all 90 Child hair and outfit combinations, compatibility diagnostics and gameplay fallback.');
 } finally {
   await browser.close();
 }
