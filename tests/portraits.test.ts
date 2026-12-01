@@ -5,10 +5,14 @@ import { eventById } from '../src/data/events.ts';
 import { adultMalePackStyles } from '../src/data/personalStyle.ts';
 import { genders } from '../src/data/veyra.ts';
 import { appearanceOptions, creationAppearance, generateAppearance } from '../src/engine/appearance.ts';
+import type { Appearance } from '../src/engine/appearance.ts';
 import { createLife } from '../src/engine/create.ts';
 import { currentClass } from '../src/engine/school.ts';
 import { advance } from '../src/engine/simulation.ts';
+import { drawFringe, drawHairBehind } from '../src/portraits/hairArt.ts';
+import { pixelCanvas } from '../src/portraits/pixels.ts';
 import { portraitAge, portraitSize, portraitSrc } from '../src/portraits/portrait.ts';
+import { portraitSurface } from '../src/portraits/portraitSurface.ts';
 import type { Action, Life } from '../src/engine/types.ts';
 
 function act(life: Life, action: Action) {
@@ -102,5 +106,34 @@ test('the same layered portrait changes across life stages and hair colors stay 
     const legacy = field === 'hair' ? values.filter((value) => !(adultMalePackStyles as readonly string[]).includes(value)) : values;
     const variants = legacy.map((value) => portraitSrc({ ...creationAppearance, [field]: value }, 24));
     assert.equal(new Set(variants).size, legacy.length, `${field} procedural options look distinct`);
+  }
+});
+
+test('female pack procedural styles have independent silhouettes with color removed', () => {
+  function silhouette(hair: Appearance['hair']) {
+    const canvas = pixelCanvas(80, 0);
+    const surface = portraitSurface({ ...canvas, polygon: (points) => canvas.polygon(points, 0xffffff) }, (point) => point);
+    const palette = [0x752435, 0xb44949, 0xec7e64] as const;
+    drawHairBehind(hair, surface, palette, false, false);
+    drawFringe(hair, surface, palette, false, false, 0);
+    return canvas.png();
+  }
+  const styles = [
+    'Short Wolf Cut', 'Wavy Hair', 'Braided Shaggy Bob', 'Braided Hair', 'Butterfly Bob', 'Bob',
+    'Two-Tone Long Layers', 'Long Layers',
+  ] as const;
+  assert.equal(new Set(styles.map(silhouette)).size, styles.length);
+});
+
+test('the male pack intentionally shares six procedural fallback styles', () => {
+  const aliases = {
+    'French Crop': 'Crop', 'Two Block': 'Tousled', 'Taper Fade': 'Side Part',
+    Curtains: 'Middle Part', 'Low Fade': 'Sweep', Mullet: 'Wavy Hair',
+  } as const satisfies Record<typeof adultMalePackStyles[number], Appearance['hair']>;
+  for (const hair of adultMalePackStyles) {
+    for (const age of [8, 14, 24, 70]) {
+      assert.equal(portraitSrc({ ...creationAppearance, hair }, age, 'man'),
+        portraitSrc({ ...creationAppearance, hair: aliases[hair] }, age, 'man'), `${hair} at age ${age}`);
+    }
   }
 });

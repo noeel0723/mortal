@@ -36,9 +36,24 @@ Nonbinary characters and unsupported combinations use the procedural renderer fo
 2. Run `npm run build:web` and `npm run test:web:teen-activation`. The production scenario uses a temporary HTTP server and fresh browser contexts. It exercises Age Up, Saved Lives, class and relationship portraits, wardrobe previews, legacy import, offline reload, and missing, corrupt, delayed, or rejected image decodes. Set `MORTAL_TEEN_SCREENSHOTS` to a writable directory to retain portrait screenshots.
 3. For the actual service-worker update scenario, point `MORTAL_BASELINE_WEB` at a web build of `ac5a6f7`. The test installs the old worker, switches the same origin to the new build, waits for the new worker to activate, verifies retirement of the old cache, and checks that the existing save payload and revision still match.
 
-The release run verified the worker upgrade, byte-identical save payload and revision, offline Teen and Adult portraits, and whole-portrait fallback while a layer was delayed or after it failed. The serial unit run passed 288 of 289 tests. The existing procedural hair assertion still reports 18 distinct silhouettes for 22 options.
+The release run verified the worker upgrade, byte-identical save payload and revision, offline Teen and Adult portraits, and whole-portrait fallback while a layer was delayed or after it failed.
 
 In one local production run, the seven classroom portraits settled in 969 ms from navigation, including three PNG portraits. The measurement includes routing and local asset reads. Every visible PNG portrait still creates multiple image elements and decode readiness callbacks. Large NPC directories and cold precache installation remain areas to measure in the later optimization phase.
+
+## Procedural hairstyle regression
+
+The `hair procedural options look distinct` assertion in `tests/portraits.test.ts` reproduced at both `ac5a6f7` and `f6d262b` before the fix. The Adult Female catalog commit `a8d2a02` routed four new IDs to existing procedural styles without giving them independent geometry. The assertion already excluded the six documented Adult Male pack approximations. The four extra aliases made it count 18 distinct portraits out of 22.
+
+| Appearance ID | Previous procedural mapping | Corrected procedural silhouette |
+| --- | --- | --- |
+| Short Wolf Cut | Wavy Hair | Short nape with layered, choppy sides and an open center part |
+| Braided Shaggy Bob | Braided Hair | Jagged bob with one diagonal braid along the side part |
+| Butterfly Bob | Bob | Center-parted bob with outward-curved tips and side layers |
+| Two-Tone Long Layers | Long Layers | Longer tapered locks and two accent streaks derived from the selected palette |
+
+The original uniqueness assertion now passes at 22 of 22. A separate mask test confirms the four updated styles differ geometrically from their former counterparts. The six existing male pack aliases intentionally provide familiar fallback shapes when their modular PNG layers cannot be composed. Exact equality is tested across Child, Teen, Adult and Elder rendering for French Crop → Crop, Two Block → Tousled, Taper Fade → Side Part, Curtains → Middle Part, Low Fade → Sweep, and Mullet → Wavy Hair.
+
+The before-and-after comparison covered all 28 hairstyle IDs at ages 8, 14, 24 and 70 for all three genders. Only the four corrected IDs changed in those samples. Typecheck, lint, all 291 unit tests, the web build, Avatar Game browser assertions, and the default Teen production browser assertions passed. The Teen run verified age transitions, save import, offline reload and complete fallback on image failure.
 
 ## Child Avatar System handoff
 

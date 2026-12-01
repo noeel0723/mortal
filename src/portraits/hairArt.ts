@@ -1,18 +1,25 @@
 import type { Appearance } from '../engine/appearance.ts';
-import type { adultFemalePackStyles, adultMalePackStyles } from '../data/personalStyle.ts';
+import type { adultMalePackStyles } from '../data/personalStyle.ts';
 import type { Point } from './pixels.ts';
 import { mixColor } from './pixels.ts';
 import { inset, mirror } from './portraitSurface.ts';
 import type { Shades, Surface } from './portraitSurface.ts';
 
-type Style = { cap: readonly Point[]; part: Point; texture?: 'short' | 'straight' | 'waves' | 'braids'; back?: readonly Point[] };
+type Style = {
+  cap: readonly Point[];
+  part: Point;
+  texture?: 'short' | 'straight' | 'waves';
+  back?: readonly Point[];
+  braids?: 'pair' | 'side';
+  streaks?: readonly (readonly Point[])[];
+};
 
-type PackStyle = typeof adultMalePackStyles[number] | typeof adultFemalePackStyles[number];
+type PackStyle = typeof adultMalePackStyles[number];
 type ProceduralStyle = Exclude<Appearance['hair'], PackStyle>;
+// These six pack IDs use their original procedural approximations when a PNG cannot be rendered.
 const fallbackStyles: Record<PackStyle, ProceduralStyle> = {
   'French Crop': 'Crop', 'Two Block': 'Tousled', 'Taper Fade': 'Side Part',
   Curtains: 'Middle Part', 'Low Fade': 'Sweep', Mullet: 'Wavy Hair',
-  'Short Wolf Cut': 'Wavy Hair', 'Braided Shaggy Bob': 'Braided Hair', 'Butterfly Bob': 'Bob', 'Two-Tone Long Layers': 'Long Layers',
 };
 const proceduralStyle = (hair: Appearance['hair']): ProceduralStyle =>
   Object.hasOwn(fallbackStyles, hair) ? fallbackStyles[hair as PackStyle] : hair as ProceduralStyle;
@@ -49,7 +56,7 @@ const hairStyles: Record<Exclude<ProceduralStyle, 'Bald'>, Style> = {
   'Long Layers': { part: [39, 13],
     back: [[14,25],[24,16],[49,16],[56,22],[57,42],[61,59],[64,66],[58,70],[49,68],[46,63],[23,63],[19,71],[11,69],[9,62],[13,53]],
     cap: [[12,53],[15,43],[14,28],[17,20],[22,13],[29,10],[38,8],[47,11],[53,15],[58,24],[57,35],[55,46],[59,54],[61,62],[54,66],[49,64],[52,56],[49,51],[47,45],[49,34],[47,26],[42,21],[39,18],[31,25],[25,29],[21,37],[22,45],[20,53],[19,62],[14,67],[11,61]] },
-  'Braided Hair': { part: [36, 13], texture: 'braids',
+  'Braided Hair': { part: [36, 13], braids: 'pair',
     cap: [[17,35],[16,24],[20,17],[27,12],[34,10],[37,12],[43,10],[49,13],[53,17],[56,23],[55,33],[52,37],[50,31],[47,25],[40,20],[36,16],[32,20],[27,24],[23,29],[22,35],[19,38]] },
   Ponytail: { part: [31, 15],
     back: [[46,17],[53,11],[60,13],[66,19],[68,27],[66,37],[63,46],[63,57],[61,64],[56,65],[53,62],[55,48],[57,36],[58,27],[54,21],[51,23]],
@@ -59,6 +66,22 @@ const hairStyles: Record<Exclude<ProceduralStyle, 'Bald'>, Style> = {
     cap: [[17,37],[16,25],[20,17],[27,12],[38,11],[46,12],[52,16],[55,22],[55,29],[51,37],[49,31],[46,25],[40,23],[35,22],[29,24],[24,27],[21,34]] },
   Shaved: { part: [36, 15], texture: 'short',
     cap: [[18,26],[20,19],[26,13],[34,11],[42,11],[49,15],[53,20],[54,25],[47,20],[41,18],[30,19],[25,22],[21,27]] },
+  'Short Wolf Cut': { part: [36, 11], texture: 'waves',
+    back: [[16,24],[24,17],[48,16],[56,25],[55,39],[60,47],[55,51],[59,53],[51,56],[46,52],[25,52],[21,56],[15,54],[17,51],[12,50],[16,42]],
+    cap: [[15,38],[15,26],[18,17],[24,11],[32,8],[36,10],[41,8],[48,10],[54,15],[57,23],[57,35],[55,38],[58,45],[60,49],[55,48],[56,53],[51,51],[49,53],[50,46],[50,36],[46,30],[41,26],[36,18],[32,24],[28,28],[22,33],[22,41],[25,50],[23,53],[19,51],[17,53],[16,49],[12,49],[15,43]] },
+  'Braided Shaggy Bob': { part: [34, 14], braids: 'side',
+    back: [[14,28],[22,18],[50,17],[58,27],[58,45],[62,54],[57,54],[58,58],[50,59],[46,54],[25,54],[22,59],[15,57],[10,59],[14,51]],
+    cap: [[13,42],[14,25],[19,16],[26,10],[34,8],[44,8],[51,12],[56,18],[58,27],[58,42],[58,48],[61,52],[56,51],[59,56],[54,54],[51,58],[47,56],[50,48],[51,38],[48,32],[44,31],[41,26],[40,35],[37,32],[36,26],[32,21],[28,22],[24,27],[22,33],[21,44],[23,53],[25,56],[21,57],[17,55],[13,58],[15,53],[11,53],[14,48]] },
+  'Butterfly Bob': { part: [38, 12], texture: 'straight',
+    back: [[15,26],[23,16],[48,16],[57,25],[58,41],[57,49],[62,53],[59,56],[51,58],[45,53],[28,53],[22,58],[13,55],[11,52],[16,50]],
+    cap: [[13,39],[14,23],[18,16],[24,11],[31,8],[38,10],[43,8],[50,11],[56,16],[59,24],[59,41],[56,46],[52,52],[54,54],[60,53],[57,58],[51,60],[46,58],[45,54],[48,49],[51,42],[51,35],[47,32],[42,29],[39,24],[36,28],[34,31],[34,28],[27,32],[22,36],[21,43],[24,49],[27,54],[26,58],[22,60],[16,58],[12,54],[18,55],[20,52],[16,47]] },
+  'Two-Tone Long Layers': { part: [35, 12], texture: 'straight',
+    back: [[15,27],[22,17],[49,17],[57,23],[58,42],[57,54],[61,64],[64,70],[65,74],[55,74],[46,68],[47,56],[24,56],[24,68],[18,74],[10,74],[11,68],[14,59],[13,47]],
+    cap: [[14,36],[14,23],[18,16],[24,11],[32,8],[39,9],[46,8],[52,11],[58,18],[59,26],[59,39],[57,50],[56,57],[58,65],[61,72],[65,74],[56,74],[50,71],[46,66],[49,62],[50,55],[50,45],[51,37],[47,30],[42,25],[39,22],[39,34],[36,38],[36,29],[34,23],[31,20],[27,23],[23,30],[21,38],[22,48],[23,56],[21,62],[19,67],[22,72],[25,74],[17,74],[13,70],[12,64],[14,58],[13,48],[12,42]],
+    streaks: [
+      [[31,17],[27,19],[22,24],[19,30],[17,37],[17,44],[18,51],[18,57],[17,62]],
+      [[39,16],[45,19],[50,24],[54,32],[54,41],[53,49],[52,57],[52,62]],
+    ] },
 };
 
 function hairOutline(hair: Shades) { return mixColor(hair[0], 0x190d1c, .63); }
@@ -81,7 +104,7 @@ export function drawHairBehind(hair: Appearance['hair'], head: Surface, palette:
 export function drawFringe(hair: Appearance['hair'], head: Surface, palette: Shades, infant: boolean, hat: boolean, thinning: number) {
   const style = proceduralStyle(hair);
   if (style === 'Bald') return;
-  const { cap, part: [px, py], texture } = hairStyles[style];
+  const { cap, part: [px, py], texture, braids, streaks } = hairStyles[style];
   const [shade, main, light] = palette;
   const edge = hairOutline(palette);
   if (infant) {
@@ -126,14 +149,20 @@ export function drawFringe(hair: Appearance['hair'], head: Surface, palette: Sha
         head.stroke([[x - 1,snug(y + 2)],[x,snug(y)],[x + 2,snug(y - 1)],[x + 4,snug(y + 1)]], light);
       }
     }
+    for (const streak of streaks ?? []) {
+      const points = streak.map(([x, y]): Point => [x, snug(y)]);
+      head.stroke(points, mixColor(main, light, .82), 4.1);
+      head.stroke(points, mixColor(light, 0xffe6c9, .35), 1.55);
+    }
     if (thinning) {
       head.stroke([[px - 4,partY + 1],[px,partY + 1.5],[px + 1,partY + 5]], mixColor(light, 0xb48572, .30), .8 + thinning * .35);
     }
   });
-  if (texture === 'braids') {
+  if (braids) {
     const braid: Point[] = [[17,30],[22,29],[24,37],[22,44],[23,52],[21,61],[18,65],[15,63],[17,56],[16,50],[17,42]];
-    for (const flip of [false, true]) {
-      const plot = (points: readonly Point[]) => flip ? mirror(points) : points;
+    for (const flip of braids === 'side' ? [false] : [false, true]) {
+      const plot = (points: readonly Point[]) => braids === 'side' ?
+        points.map(([x, y]): Point => [x + 10 - (y - 30) * .37, snug(14 + (y - 30) * .71)]) : flip ? mirror(points) : points;
       head.shape(plot(braid), edge);
       head.shape(plot(inset(braid, 20, 47, .78, .98)), shade);
       head.clip(plot(braid), () => {
@@ -141,7 +170,7 @@ export function drawFringe(hair: Appearance['hair'], head: Surface, palette: Sha
           head.shape(plot([[17,y],[22,y+1],[23,y+4],[18,y+3]]), main);
           head.shape(plot([[18,y],[21.5,y+1],[20,y+2],[17,y+1]]), light);
         }
-        head.shape(plot([[15,59],[23,59],[22,61],[15,61]]), 0x957262);
+        if (braids === 'pair') head.shape(plot([[15,59],[23,59],[22,61],[15,61]]), 0x957262);
       });
     }
   }
