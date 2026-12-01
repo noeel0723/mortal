@@ -13,6 +13,7 @@ import { femaleCatalogFrames } from './femaleCatalogFrames.ts';
 import { femaleNeckJoin, femaleUpperBodyFrame } from './femaleUpperBodyFrame.ts';
 import { femaleWardrobeFrames } from './femaleWardrobeFrames.ts';
 import type { PortraitStage } from './portraitAge.ts';
+import { teenFacialAnchors, teenFacialFrames } from './teenFacialFrames.ts';
 
 export type AvatarPoint = readonly [x: number, y: number];
 export type HairBand = readonly [left: number, right: number, firstVisibleRow: number];
@@ -116,6 +117,40 @@ const adultSize = [1254, 1254] as const;
 const hairPalette: AvatarPaletteAsset = { family: 'hair', original: 'Copper', variants: ['Ink', 'Chestnut', 'Honey', 'Ash', 'Plum'] };
 const eyePalette: AvatarPaletteAsset = { family: 'eye', original: 'Amber', variants: ['Brown', 'Blue', 'Green', 'Gray', 'Violet'] };
 const skinPalette: AvatarPaletteAsset = { family: 'skin', original: 0, variants: [1, 2, 3, 4, 5] };
+const teenSize = [1254, 1254] as const;
+type TeenFacialFrame = {
+  source: string;
+  slot: 'head' | 'eyes' | 'eyebrows' | 'nose' | 'mouth';
+  anchor: AvatarAnchor;
+  frame: readonly [number, number, number, number];
+  choice?: string;
+};
+const teenFacialCatalogs = (['male', 'female'] as const).map((sex) => {
+  const id = `teen-${sex}` as const;
+  const anchors = teenFacialAnchors[sex];
+  const base = `${sex}_teen_base`;
+  const template: AvatarTemplate = {
+    label: sex === 'male' ? 'Male teen' : 'Female teen',
+    size: teenSize, base, anchors,
+    reference: { file: `references/${sex}_teen_reference.png`, size: teenSize },
+  };
+  const catalog: AvatarCatalog = { head: { base: { head: base } } };
+  const layers: Record<string, AvatarLayerAsset> = {};
+  const frames: Readonly<Record<string, TeenFacialFrame>> = teenFacialFrames[sex];
+  for (const [assetId, { source, slot, anchor, frame: [x, y, width, height], choice }] of Object.entries(frames)) {
+    const [anchorX, anchorY] = anchors[anchor];
+    const label = choice ?? `${template.label} base head`;
+    layers[assetId] = {
+      label, sourceFile: source, file: `layers/aligned/${assetId}.png`,
+      slot, anchor, size: [width, height], templates: [id], pivot: [anchorX - x, anchorY - y],
+      palette: slot === 'eyes' ? eyePalette : slot === 'eyebrows' ? hairPalette : skinPalette,
+    };
+    if (choice && slot !== 'head') {
+      catalog[slot] = { ...catalog[slot], [choice]: { [slot]: assetId } };
+    }
+  }
+  return { id, template, catalog, layers };
+});
 const maleAnchors = {
   origin: [0, 0], crown: [626, 195], leftBrow: [516, 560], rightBrow: [736, 560],
   leftEye: [526, 618], rightEye: [737, 618], bridge: [632, 609], nose: [626, 730], mouth: [626, 793],
@@ -497,8 +532,10 @@ export const avatarManifest: AvatarManifest = {
       reference: { file: 'references/female_reference.png', size: [1200, 1200] },
       anchors: femaleAnchors,
     },
+    ...Object.fromEntries(teenFacialCatalogs.map(({ id, template }) => [id, template])),
   },
   layers: {
+    ...Object.fromEntries(teenFacialCatalogs.flatMap(({ layers }) => Object.entries(layers))),
     ...femaleLayers,
     ...femaleOutfitLayers,
     ...femalePackLayers,
@@ -562,6 +599,7 @@ export const avatarManifest: AvatarManifest = {
     },
   },
   catalog: {
+    ...Object.fromEntries(teenFacialCatalogs.map(({ id, catalog }) => [id, catalog])),
     'adult-female': {
       head: { base: { head: 'female-adult-head' } },
       hair: { Bob: { frontHair: completeFemaleAvatar.frontHair, backHair: completeFemaleAvatar.backHair }, Bald: {}, ...femaleHairstyles },

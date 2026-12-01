@@ -19,13 +19,13 @@ const boundaries = [
   [18, 'adult'], [44, 'adult'], [45, 'mature'], [64, 'mature'], [65, 'elder'], [90, 'elder'],
 ] as const;
 
-test('all lifespan boundaries select the exact age and gender template and fall back before asset lookup when unregistered', () => {
+test('lifespan boundaries select the exact template and fall back before asset lookup when unregistered or preview-only', () => {
   for (const [age, stage] of boundaries) {
     assert.equal(portraitAge(age), stage);
     for (const [gender, suffix, appearance] of [
       ['man', 'male', maleAvatarDefaults], ['woman', 'female', femaleAvatarDefaults],
     ] as const) {
-      const source = stage === 'adult' ? fromDisk : () => assert.fail('Tried to borrow PNG assets for a planned template.');
+      const source = stage === 'adult' ? fromDisk : () => assert.fail('Tried to load PNG assets for a stage outside the gameplay allowlist.');
       const result = resolvePlayableAvatar(appearance, age, gender, source, avatarManifest, webAvatarTemplateSupport);
       const id = `${stage}-${suffix}` as const;
       assert.equal(result.templateId, id);
@@ -35,7 +35,12 @@ test('all lifespan boundaries select the exact age and gender template and fall 
         assert.deepEqual(result.scene, resolveAvatarAppearance(id, appearance, fromDisk));
       } else {
         assert.equal(result.mode, 'procedural');
-        assert.match(result.issues.join(' '), /planned.*no registered artwork/);
+        if (stage === 'teen') {
+          assert.ok(avatarManifest.templates[id]);
+          assert.deepEqual(result.issues, [`Renderer does not enable ${id}.`]);
+        } else {
+          assert.match(result.issues.join(' '), /planned.*no registered artwork/);
+        }
         assert.equal(result.preview, undefined);
         assert.match(portraitSrc(appearance, age, gender), /^data:image\/png;base64,/);
       }
@@ -65,7 +70,7 @@ test('an independently registered stage needs exact template compatibility and a
   const { head, eyes, eyebrows, nose, mouth, outfit } = avatarManifest.catalog['adult-female']!;
   const baseSelections = { head, eyes, eyebrows, nose, mouth, outfit };
   // Test-only registration deliberately uses a different frame and anchor.
-  // The production manifest has zero teen artwork or synthetic coordinates.
+  // This synthetic fixture supplies complete outfit and hair mappings to exercise the explicit opt-in.
   const aliases = new Map<string, string>();
   const layers = { ...avatarManifest.layers };
   for (const choices of Object.values(baseSelections)) for (const group of Object.values(choices!)) {

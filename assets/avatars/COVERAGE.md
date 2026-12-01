@@ -2,7 +2,7 @@
 
 Regenerate with `npm run avatars:coverage`. The values in the tables are existing Appearance IDs.
 
-330 of 330 palette derivatives present (13.89 MiB).
+490 of 490 palette derivatives present (17.08 MiB).
 The six backgrounds are applied behind the layers as solid colors.
 
 Each PNG portrait requires compatible assets for its exact age and gender template. Unavailable stages, nonbinary characters, and unsupported combinations use the complete procedural portrait for their age.
@@ -13,7 +13,7 @@ Each PNG portrait requires compatible assets for its exact age and gender templa
 | --- | --- | --- | --- |
 | Infant | 0–2 | `infant-male` · planned, no PNG artwork | `infant-female` · planned, no PNG artwork |
 | Child | 3–11 | `child-male` · planned, no PNG artwork | `child-female` · planned, no PNG artwork |
-| Teen | 12–17 | `teen-male` · planned, no PNG artwork | `teen-female` · planned, no PNG artwork |
+| Teen | 12–17 | `teen-male` · registered, facial preview only · procedural gameplay | `teen-female` · registered, facial preview only · procedural gameplay |
 | Adult | 18–44 | `adult-male` · registered, PNG for supported combinations | `adult-female` · registered, PNG for supported combinations |
 | Mature | 45–64 | `mature-male` · planned, no PNG artwork | `mature-female` · planned, no PNG artwork |
 | Elder | 65+ | `elder-male` · planned, no PNG artwork | `elder-female` · planned, no PNG artwork |
@@ -58,10 +58,58 @@ Each PNG portrait requires compatible assets for its exact age and gender templa
 | Tattoo | `(none)`, `sprig`, `comet`, `waves` | — |
 | Piercing | `(none)`, `stud`, `ring`, `gem` | — |
 
+## Male teen
+
+16 original facial assets and 16 aligned PNGs, plus five extra color variants per layer. The complete reference is separate.
+Facial Calibration supports all 192 facial shape combinations. Production eligibility awaits fitted hair and outfits.
+See the [pixel audit](TEEN-FACIAL-AUDIT.md) for source inventory and per-layer placement.
+
+| Component | PNG-ready or intentionally bare | Missing artwork |
+| --- | --- | --- |
+| Hairstyle | — | `Crop`, `Sweep`, `Tousled`, `Bob`, `Long`, `Tied`, `Buzz Cut`, `Side Part`, `Middle Part`, `Curly Hair`, `Wavy Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Ponytail`, `Bun`, `Bald`, `Shaved`, `French Crop`, `Two Block`, `Taper Fade`, `Curtains`, `Low Fade`, `Mullet`, `Short Wolf Cut`, `Braided Shaggy Bob`, `Butterfly Bob`, `Two-Tone Long Layers` |
+| Eye shape | `Almond`, `Round`, `Sharp`, `Soft` | — |
+| Eyebrows | `Classic`, `Straight`, `Arched` | — |
+| Nose | `Button`, `Straight`, `Wide`, `Upturned` | — |
+| Mouth | `Natural`, `Smile`, `Full`, `Small` | — |
+| Facial hair | `Clean Shaven` | `Light Stubble`, `Heavy Stubble`, `Mustache`, `Goatee`, `Short Beard`, `Full Beard` |
+| Outfit | — | `0`, `1`, `2`, `3`, `4`, `canvas-crew`, `harbor-suit`, `track-zip`, `night-pass`, `shop-coat`, `festival-wrap`, `velvet-collar`, `casual-tee`, `ferrari-jacket`, `itadori-hoodie`, `jester-hoodie`, `korean-tshirt`, `leather-jacket`, `manchester-united`, `spidey-hoodie`, `spidey-shirt`, `white-hoodie`, `white-sweatshirt`, `female-bape-hoodie`, `female-blue-dress`, `female-formal-shirt`, `female-black-halter`, `female-fur-hoodie`, `female-newjeans-jersey`, `female-off-shoulder`, `female-sailor-tee`, `female-sports-bra` |
+| Headwear | `None` | `Ferrari Edition Cap`, `Knit Beanie`, `Bucket Hat`, `Fedora`, `Sun Hat`, `Black Cap`, `White Cap`, `New Era Cap`, `rain-crown`, `lookout-hat`, `ducati-cap`, `ferrari-racing-cap`, `monsters-university-cap`, `mugiwara-straw-hat`, `nba-snapback`, `spidey-cap`, `french-beret`, `ribbon-headband`, `ribbon-bow` |
+| Eyewear | `None` | `Tony Stark Glasses`, `Round Frames`, `Aviators`, `Square Frames`, `Cat-Eye Frames`, `Prescription Frames`, `tide-frames`, `dusk-frames`, `oval-gold-frames`, `rose-clear-frames` |
+| Earrings | `None` | `seed-earclips`, `kite-earclips`, `pearl-stud-earrings`, `silver-star-earrings` |
+| Neck accessory | `None` | `moon-chain`, `woven-chain`, `heart-pendant`, `velvet-choker` |
+| Makeup | `Off` | `On` |
+| Freckles | `None` | `Freckles` |
+| Tattoo | `(none)` | `sprig`, `comet`, `waves` |
+| Piercing | `(none)` | `stud`, `ring`, `gem` |
+
+## Female teen
+
+16 original facial assets and 16 aligned PNGs, plus five extra color variants per layer. The complete reference is separate.
+Facial Calibration supports all 192 facial shape combinations. Production eligibility awaits fitted hair and outfits.
+See the [pixel audit](TEEN-FACIAL-AUDIT.md) for source inventory and per-layer placement.
+
+| Component | PNG-ready or intentionally bare | Missing artwork |
+| --- | --- | --- |
+| Hairstyle | — | `Crop`, `Sweep`, `Tousled`, `Bob`, `Long`, `Tied`, `Buzz Cut`, `Side Part`, `Middle Part`, `Curly Hair`, `Wavy Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Ponytail`, `Bun`, `Bald`, `Shaved`, `French Crop`, `Two Block`, `Taper Fade`, `Curtains`, `Low Fade`, `Mullet`, `Short Wolf Cut`, `Braided Shaggy Bob`, `Butterfly Bob`, `Two-Tone Long Layers` |
+| Eye shape | `Almond`, `Round`, `Sharp`, `Soft` | — |
+| Eyebrows | `Classic`, `Straight`, `Arched` | — |
+| Nose | `Button`, `Straight`, `Wide`, `Upturned` | — |
+| Mouth | `Natural`, `Smile`, `Full`, `Small` | — |
+| Facial hair | `Clean Shaven` | `Light Stubble`, `Heavy Stubble`, `Mustache`, `Goatee`, `Short Beard`, `Full Beard` |
+| Outfit | — | `0`, `1`, `2`, `3`, `4`, `canvas-crew`, `harbor-suit`, `track-zip`, `night-pass`, `shop-coat`, `festival-wrap`, `velvet-collar`, `casual-tee`, `ferrari-jacket`, `itadori-hoodie`, `jester-hoodie`, `korean-tshirt`, `leather-jacket`, `manchester-united`, `spidey-hoodie`, `spidey-shirt`, `white-hoodie`, `white-sweatshirt`, `female-bape-hoodie`, `female-blue-dress`, `female-formal-shirt`, `female-black-halter`, `female-fur-hoodie`, `female-newjeans-jersey`, `female-off-shoulder`, `female-sailor-tee`, `female-sports-bra` |
+| Headwear | `None` | `Ferrari Edition Cap`, `Knit Beanie`, `Bucket Hat`, `Fedora`, `Sun Hat`, `Black Cap`, `White Cap`, `New Era Cap`, `rain-crown`, `lookout-hat`, `ducati-cap`, `ferrari-racing-cap`, `monsters-university-cap`, `mugiwara-straw-hat`, `nba-snapback`, `spidey-cap`, `french-beret`, `ribbon-headband`, `ribbon-bow` |
+| Eyewear | `None` | `Tony Stark Glasses`, `Round Frames`, `Aviators`, `Square Frames`, `Cat-Eye Frames`, `Prescription Frames`, `tide-frames`, `dusk-frames`, `oval-gold-frames`, `rose-clear-frames` |
+| Earrings | `None` | `seed-earclips`, `kite-earclips`, `pearl-stud-earrings`, `silver-star-earrings` |
+| Neck accessory | `None` | `moon-chain`, `woven-chain`, `heart-pendant`, `velvet-choker` |
+| Makeup | `Off` | `On` |
+| Freckles | `None` | `Freckles` |
+| Tattoo | `(none)` | `sprig`, `comet`, `waves` |
+| Piercing | `(none)` | `stud`, `ring`, `gem` |
+
 ## Palette files
 
 | Family | Original PNG color | Generated variants | Used by |
 | --- | --- | --- | --- |
-| skin | `0` | `1`, `2`, `3`, `4`, `5` | Upper body skin, Button nose, Natural mouth, Straight, Wide, Upturned, Small, Smile, Full, Freckles, Straight, Wide, Upturned, Smile, Full, Small, Freckles, Male base head, Button, Natural, Female base head |
-| hair | `Copper` | `Ink`, `Chestnut`, `Honey`, `Ash`, `Plum` | Classic eyebrows, Bob rear hair, Bob foreground hair, Ponytail front hair, Ponytail back hair, Short Wolf Cut front hair, Short Wolf Cut back hair, Natural Messy Bun front hair, Natural Messy Bun back hair, Braided Shaggy Bob front hair, Braided Shaggy Bob back hair, Butterfly Bob front hair, Butterfly Bob back hair, Two-Tone Long Layers front hair, Two-Tone Long Layers back hair, Straight, Arched, Side Part, Buzz Cut, French Crop, Two Block, Taper Fade, Curtains, Low Fade, Mullet, Mullet rear hair, Arched, Straight, Light Stubble, Heavy Stubble, Mustache, Goatee, Short Beard, Full Beard, Classic, Tousled rear hair, Tousled foreground hair |
-| eye | `Amber` | `Brown`, `Blue`, `Green`, `Gray`, `Violet` | Almond amber, Sharp, Round, Soft, Round, Soft, Sharp amber, Almond amber |
+| skin | `0` | `1`, `2`, `3`, `4`, `5` | Teen facial layers, Upper body skin, Button nose, Natural mouth, Straight, Wide, Upturned, Small, Smile, Full, Freckles, Male base head, Button, Natural, Female base head |
+| eye | `Amber` | `Brown`, `Blue`, `Green`, `Gray`, `Violet` | Teen facial layers, Almond amber, Sharp, Round, Soft, Sharp amber |
+| hair | `Copper` | `Ink`, `Chestnut`, `Honey`, `Ash`, `Plum` | Teen facial layers, Classic eyebrows, Bob rear hair, Bob foreground hair, Ponytail front hair, Ponytail back hair, Short Wolf Cut front hair, Short Wolf Cut back hair, Natural Messy Bun front hair, Natural Messy Bun back hair, Braided Shaggy Bob front hair, Braided Shaggy Bob back hair, Butterfly Bob front hair, Butterfly Bob back hair, Two-Tone Long Layers front hair, Two-Tone Long Layers back hair, Straight, Arched, Side Part, Buzz Cut, French Crop, Two Block, Taper Fade, Curtains, Low Fade, Mullet, Mullet rear hair, Light Stubble, Heavy Stubble, Mustache, Goatee, Short Beard, Full Beard, Classic, Tousled rear hair, Tousled foreground hair |

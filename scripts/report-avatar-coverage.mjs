@@ -29,6 +29,7 @@ function cell(stage, gender) {
   const base = avatarManifest.layers[template.base];
   const hasBase = base?.slot === 'head' && base.templates.includes(id) && existsSync(new URL(base.file, root));
   if (!avatarManifest.catalog[id] || !hasBase) return `\`${id}\` · registered, catalog or base incomplete`;
+  if (stage === 'teen') return `\`${id}\` · registered, facial preview only · procedural gameplay`;
   return `\`${id}\` · registered, ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'web opt-in pending'}`;
 }
 for (const [i, { id, label, from }] of portraitAgeStages.entries()) {
@@ -40,7 +41,13 @@ lines.push('');
 for (const [templateId, template] of Object.entries(avatarManifest.templates)) {
   const catalog = avatarManifest.catalog[templateId];
   if (!catalog) continue;
-  lines.push(`## ${template.label}`, '',
+  lines.push(`## ${template.label}`, '');
+  if (templateId.startsWith('teen-')) lines.push(
+    '16 original facial assets and 16 aligned PNGs, plus five extra color variants per layer. The complete reference is separate.',
+    'Facial Calibration supports all 192 facial shape combinations. Production eligibility awaits fitted hair and outfits.',
+    'See the [pixel audit](TEEN-FACIAL-AUDIT.md) for source inventory and per-layer placement.', '',
+  );
+  lines.push(
     '| Component | PNG-ready or intentionally bare | Missing artwork |',
     '| --- | --- | --- |');
   for (const { label, component, options } of avatarAppearanceFields) {
@@ -61,11 +68,12 @@ lines.push('## Palette files', '',
   '| Family | Original PNG color | Generated variants | Used by |',
   '| --- | --- | --- | --- |');
 const paletteGroups = new Map();
-for (const { label, palette } of Object.values(avatarManifest.layers)) {
+for (const { label, palette, templates } of Object.values(avatarManifest.layers)) {
   if (!palette) continue;
   const key = JSON.stringify(palette);
   const group = paletteGroups.get(key) ?? { ...palette, labels: [] };
-  group.labels.push(label);
+  const description = templates.some((id) => id.startsWith('teen-')) ? 'Teen facial layers' : label;
+  if (!group.labels.includes(description)) group.labels.push(description);
   paletteGroups.set(key, group);
 }
 for (const { family, original, variants, labels } of paletteGroups.values()) {

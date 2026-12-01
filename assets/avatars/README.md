@@ -40,26 +40,74 @@ For colorable slots, record the palette family, the Appearance value that matche
 3. Run `npm run avatars:coverage` to refresh the catalog report.
 4. With Vite running, run `npm run test:web:avatar-preview` and `npm run test:web:avatar-game`.
 
-The production web worker caches prepared gameplay assets from `layers/aligned/` and `layers/palettes/` and clean base heads matching `references/*_*_base.png`. Full reference portraits and uncropped clothing sources remain development assets. Each variant is a reusable layer. Saving a life stores only its existing Appearance values. The procedural image cache remains bounded at 96 entries.
+The production web worker caches prepared gameplay assets (excluding preview-only Teen layers) from `layers/aligned/` and `layers/palettes/` and clean base heads matching `references/*_*_base.png`. Full reference portraits and uncropped clothing sources remain development assets. Each variant is a reusable layer. Saving a life stores only its existing Appearance values. The procedural image cache remains bounded at 96 entries.
 
-## First Teen Male and Teen Female prototypes
+## Teen facial calibration
 
-Supply the following for **each** template on aligned 1254 × 1254 transparent 8-bit RGBA canvases. Start with a single supported combination per template. Suggested first IDs are `Almond` eyes, `Classic` eyebrows, `Button` nose, `Natural` mouth, `Tousled` hair for `teen-male`, `Bob` hair for `teen-female`, and basic outfit `0` built for teen anatomy.
+Both Teen templates use 1254 × 1254 canvases. The baseline contains 32 usable facial PNGs and two complete reference portraits. [The source audit](TEEN-FACIAL-AUDIT.md) records every filename, source alpha bounds at four thresholds, connected components, RGB characteristics, the prepared frame, and the exact source and destination attachment points. The preparation script validates dimensions and rejects duplicate files or unexpected Teen facial sources.
 
-| Required asset | Male source | Female source |
+| Part | Each Teen template |
+| --- | --- |
+| Source head and finished reference | One clean head and one complete reference |
+| Eyes | Almond, Round, Sharp, Soft |
+| Eyebrows | Classic, Straight, Arched |
+| Noses | Button, Straight, Wide, Upturned |
+| Mouths | Natural, Smile, Full, Small |
+| Prepared output | 16 aligned runtime PNGs, including the full-canvas cleaned head |
+| Palettes | Six eye colors, six eyebrow colors via Hair color, six skin tones for head/nose/mouth, and six solid backgrounds |
+
+### Inspect and reproduce
+
+1. Run `node scripts/align-teen-facial-features.mjs` to rebuild layers, frame metadata, and the pixel audit. Add `--check` to verify their output.
+2. Run `npm run avatars:palettes`, `npm run avatars:palettes -- --check`, and `npm run avatars:coverage`.
+3. Open `/avatar-preview.html` in the running Vite project. In **Template**, select **Male teen** or **Female teen**, then **Facial Calibration**. A fresh template uses Almond/Amber, Classic/Copper, Button, Natural, and Skin tone 1 (Appearance value 0). The alternative **Clean Base Head** preset shows the underlying head.
+4. Review at 1:1 source scale and in the 144 px, 44 px, and 36 px previews. Switch off anchors for a clean comparison. **Show bounds**, per-layer checkboxes, and **Reference overlay** make small offsets visible.
+
+Sources, cleaned layer files, catalog registration, and preview availability are verified separately. Teen gameplay at ages 12–17 uses complete procedural portraits. The web gameplay source list and allowlist include the approved adult art. Appearance IDs and save data are shared across ages.
+
+### Calibrated coordinates
+
+Coordinates use the upper-left origin and the viewer’s left/right. Measured landmarks follow the visible base or reference. Working guides are inferred where hair or clothing hides the attachment, and may be refined when the corresponding assets arrive.
+
+| Landmark | Teen Male | Teen Female | Basis |
+| --- | --- | --- | --- |
+| Origin | 0, 0 | 0, 0 | Canvas |
+| Crown | 627, 235 | 626, 245 | Visible clean scalp |
+| Left brow | 529, 527 | 525, 524 | Classic source core and visible reference brow fragments |
+| Right brow | 727, 527 | 730, 524 | Classic source core and visible reference brow fragments |
+| Left pupil | 528, 587 | 525, 601 | Reference dark pupil sample |
+| Right pupil | 728, 589 | 730, 602 | Reference dark pupil sample |
+| Eyewear bridge | 628, 577 | 628, 591 | Working guide from pupil midpoint |
+| Nose tip | 626, 697 | 626, 706 | Button tip shadow and reference centerline |
+| Mouth center | 626, 750 | 626, 757 | Natural lip line |
+| Left earlobe | 445, 710 | 449, 718 | Clean-head lower ear contour |
+| Right earlobe | 806, 710 | 802, 718 | Clean-head lower ear contour |
+| Chin | 626, 846 | 626, 846 | Chin-to-neck shadow |
+| Neck | 627, 999 | 626, 999 | Lower clean-neck center; clothing attachment provisional |
+| Left collar | 518, 911 | 532, 912 | Provisional around clean-neck flare |
+| Right collar | 735, 911 | 721, 912 | Provisional around clean-neck flare |
+
+### Source cleanup and limits
+
+- Both clean heads retain their full canvas and original placement. Local alpha cleanup drops isolated soft artifacts outside the silhouette. The brows and several noses also had disconnected low-alpha pixels far beyond the visible feature. Crops preserve the intended artwork and its immediate edge alpha.
+- Male Upturned Nose had 755,474 nonzero-alpha pixels across the full canvas. Anatomical isolation and removal of neutral background pixels left 624 in a 39 × 22 derivative. The original shading and the usable edge ramp remain in the prepared file.
+- Female source **Straight** rises 23 px from the left outer endpoint to its top contour on the alpha-128 scan. Source **Arched** rises 13 px and uses a longer flat shelf. The workbench maps these files to **Arched** and **Straight**, respectively. Classic and the original filenames are preserved.
+- No facial component was scaled. The four male eye assets share the same source pupil positions and receive the same independent translations, (−1, −1) and (+1, +1). The female eye assets already match their measured pupil coordinates. The spacing is 200 px for Teen Male and 205 px for Teen Female. The two Sharp sources each have exactly two connected eye components and preserve their corner sclera. Each shape has two Teen-specific iris windows with pigment gating, so the dark pupil, neutral highlights, and sclera keep their source colors.
+- The nose variants align to the tip shadow, so the larger silhouettes extend upward by different amounts. Straight retains the original cross-shaped bridge. Round and Soft are easiest to distinguish at full size by the upper contour and lower white band. Their silhouettes are subtle at 44 px and 36 px.
+
+### Next sources for complete Teen avatars
+
+Supply 1254 × 1254 transparent 8-bit RGBA artwork fitted against the clean heads. Start with one outfit and hair choice per template and verify their framing beside the established references.
+
+| Part | Teen Male | Teen Female |
 | --- | --- | --- |
-| Clean base head with neck | `male_teen_base.png` | `female_teen_base.png` |
-| Finished reference with the same framing | `male_teen_reference.png` | `female_teen_reference.png` |
-| Eyes | `eyes_teen_male_almond_amber.png` | `eyes_teen_female_almond_amber.png` |
-| Eyebrows | `eyebrows_teen_male_classic.png` | `eyebrows_teen_female_classic.png` |
-| Nose | `nose_teen_male_button.png` | `nose_teen_female_button.png` |
-| Mouth | `mouth_teen_male_natural.png` | `mouth_teen_female_natural.png` |
-| Hairstyle passes | `hair_teen_male_tousled_front.png`, plus `hair_teen_male_tousled_back.png` where needed | `hair_teen_female_bob_front.png`, plus `hair_teen_female_bob_back.png` where needed |
-| Basic outfit | `outfit_teen_male_basic_0.png` | `outfit_teen_female_basic_0.png` |
+| Front hair | hair_teen_male_tousled_front.png | hair_teen_female_bob_front.png |
+| Rear hair where required | hair_teen_male_tousled_back.png | hair_teen_female_bob_back.png |
+| Basic outfit index 0 | outfit_teen_male_basic_0.png | outfit_teen_female_basic_0.png |
+| Upper body when a neckline exposes shoulders | body_teen_male_upper.png | body_teen_female_upper.png |
 
-Use `references/` for the head and complete reference. Put the component sources in their existing part folders. A top that requires an exposed upper body needs fitted `body_teen_male_upper.png` and `body_teen_female_upper.png` artwork for the relevant template. A closed first outfit can use its own body and front collar passes without an upper-body extension.
+Put the hair in `layers/hair/` and the outfits in `layers/outfits/`. Fit an outfit body and front collar pass when the neckline overlaps the neck. Align both silhouettes and verify fallback at ages 12 and 17 and the adult transition at 18 before considering gameplay activation.
 
-Calibrate crown, eyes, brows, bridge, nose, mouth, earlobes, chin, neck, and shoulder/collar joins separately for each head. Align source layers in reproducible preparation scripts and keep hair, body, and collar passes disjoint where required. Generate five extra variants for the six supported hair, skin, and eye values on recolorable layers. Define a teen-specific iris mask before recoloring and inspect rim alpha around the neck, hair, and shoulders. Compare each complete composition with its reference at 1:1, 144 px, 44 px, and 36 px. Verify rendering at 12 and 17, procedural fallback outside the registered age or asset combinations, and an unchanged adult portrait at 18. Enable each teen template in web gameplay after that fitting and compatibility review.
 
 ## Complete Male Face preset
 

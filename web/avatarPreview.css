@@ -79,3 +79,32 @@ input[type="checkbox"] { min-width: 1rem; min-height: 1rem; }
 .render-status dt { font-size: .78rem; color: #4b6581; }
 .render-status dd { font-size: .85rem; margin: 0; }
 .fallback-sample { display: flex; gap: .55rem; align-items: center; margin: .55rem .75rem; font-size: .85rem; }
+.reference-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.component-bounds {
+  position: absolute;
+  border: 1px dashed #116392;
+}
+
+.reference-opacity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem .75rem;
+  font-size: .86rem;
+}
+
+.workbench--facial .composition .panel-header,
+.workbench--facial .reference .panel-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  min-height: 6.4rem;
+}

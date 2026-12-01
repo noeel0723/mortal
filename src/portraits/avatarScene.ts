@@ -123,14 +123,29 @@ export function avatarComponentChoices(appearance: Appearance): Record<AvatarCom
   };
 }
 
+export const avatarFaceComponents = ['head', 'eyes', 'eyebrows', 'nose', 'mouth'] as const satisfies readonly AvatarComponent[];
+
+export function resolveAvatarFace<T>(
+  templateId: AvatarTemplateId, appearance: Appearance, sourceFor: AvatarSource<T>, manifest = avatarManifest,
+): AvatarScene<T> {
+  return resolveAvatarComponents(templateId, appearance, sourceFor, manifest, avatarFaceComponents);
+}
+
 export function resolveAvatarAppearance<T>(
   templateId: AvatarTemplateId, appearance: Appearance, sourceFor: AvatarSource<T>, manifest = avatarManifest,
+): AvatarScene<T> {
+  return resolveAvatarComponents(templateId, appearance, sourceFor, manifest);
+}
+
+function resolveAvatarComponents<T>(
+  templateId: AvatarTemplateId, appearance: Appearance, sourceFor: AvatarSource<T>, manifest: AvatarManifest,
+  components?: readonly AvatarComponent[],
 ): AvatarScene<T> {
   const catalog = manifest.catalog[templateId];
   const choices = avatarComponentChoices(appearance);
   const selection: AvatarSelection = {};
   const issues: string[] = [];
-  for (const component of Object.keys(choices) as AvatarComponent[]) {
+  for (const component of components ?? Object.keys(choices) as AvatarComponent[]) {
     const choice = choices[component];
     if (choice === undefined) continue;
     const mappings = catalog?.[component];
