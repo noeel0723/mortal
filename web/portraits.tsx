@@ -6,8 +6,7 @@ import { portraitSize, portraitSrc } from '../src/portraits/portrait';
 import { useGame } from './browserStore';
 import { Button } from './ui';
 import { avatarLayerKey } from '../src/components/avatarLayerReadiness';
-import { avatarManifest, avatarTemplateFor } from '../src/portraits/avatarManifest';
-import { fittedTeenOutfitLabels } from '../src/portraits/avatarOptions';
+import { avatarManifest, avatarTemplateFor, fittedBasicOutfitLabels } from '../src/portraits/avatarManifest';
 import { portraitAge } from '../src/portraits/portraitAge';
 import { resolvePlayableAvatar, webAvatarTemplateSupport } from '../src/portraits/avatarScene';
 import { WebAvatarPng } from './avatarPng';
@@ -15,7 +14,8 @@ import { webAvatarSource } from './avatarSources';
 
 export function webTeenOutfitLabels({ age, gender }: Pick<Life['character'], 'age' | 'gender'>) {
   const id = avatarTemplateFor(portraitAge(age), gender);
-  return id && webAvatarTemplateSupport.includes(id) ? fittedTeenOutfitLabels(id) : undefined;
+  const labels = id && webAvatarTemplateSupport.includes(id) ? fittedBasicOutfitLabels(id) : undefined;
+  return labels?.every((label) => label !== undefined) ? labels : undefined;
 }
 
 export function Portrait({ appearance, age, gender, label = '', large = false }: {

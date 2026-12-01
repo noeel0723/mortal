@@ -5,6 +5,12 @@ type VisualRules = Partial<Record<AvatarTemplateId,
   Partial<Record<AvatarComponent, Readonly<Record<string, VisualRule>>>>>>;
 
 export const avatarVisualRules: VisualRules = {
+  'child-male': {
+    hair: {
+      Crop: { substitute: 'French Crop', reason: 'The fitted Child crop keeps the short sides and compact forward fringe.' },
+      Sweep: { substitute: 'Side Part', reason: 'The fitted Child side part keeps the diagonal forelock and exposed forehead.' },
+    },
+  },
   'teen-male': {
     hair: {
       Crop: { substitute: 'French Crop', reason: 'Short sides and a compact forward fringe preserve the crop silhouette.' },

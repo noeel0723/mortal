@@ -99,7 +99,7 @@ test('all fitted styles, Bald, and unsupported choices resolve with explicit Chi
     assert.deepEqual(bald.issues, []);
     assert.equal(bald.layers.length, 5);
     assert.equal(bald.compatibility?.find(({ component }) => component === 'hair')?.status, 'exact');
-    const hair = sex === 'male' ? 'Sweep' : 'Wavy Hair';
+    const hair = sex === 'male' ? 'Middle Part' : 'Wavy Hair';
     const unsupported = resolveAvatarHairstyle(id, { ...creationAppearance, hair }, source);
     assert.equal(unsupported.compatibility?.find(({ component }) => component === 'hair')?.status, 'unresolved');
     assert.equal(unsupported.layers.length, 5);
@@ -145,7 +145,7 @@ test('Child hair palettes preserve every alpha channel and source-specific neutr
 
 test('Child assets stay outside production and age 3–11 portraits still use the whole procedural renderer', () => {
   assert.deepEqual(webAvatarTemplateSupport, ['adult-male', 'adult-female', 'teen-male', 'teen-female']);
-  assert.equal(workbench.size, 342);
+  assert.equal([...workbench].filter((path) => !/\/(outfit|collar)_child_/.test(path)).length, 342);
   const production = webAvatarRuntimeFiles();
   for (const path of production) assert.ok(!workbench.has(path), path);
   for (const sex of sexes) for (const age of [3, 7, 11]) {

@@ -22,7 +22,7 @@ The initial Tousled and Bob fits preserve crown coverage, ear placement, and the
 | Crop | No exact source artwork | No exact source artwork |
 | Sweep | No exact source artwork | No exact source artwork |
 | Tousled | Fitted | Artwork fitted for the other template |
-| Bob | Artwork fitted for the other template | Fitted · garment occlusion pending |
+| Bob | Artwork fitted for the other template | Fitted · review with each garment |
 | Long | No exact source artwork | No exact source artwork |
 | Tied | No exact source artwork | No exact source artwork |
 | Buzz Cut | Fitted | Artwork fitted for the other template |
@@ -33,7 +33,7 @@ The initial Tousled and Bob fits preserve crown coverage, ear placement, and the
 | Pompadour | No exact source artwork | No exact source artwork |
 | Long Layers | No exact source artwork | No exact source artwork |
 | Braided Hair | No exact source artwork | No exact source artwork |
-| Ponytail | Artwork fitted for the other template | Fitted · garment occlusion pending |
+| Ponytail | Artwork fitted for the other template | Fitted · review with each garment |
 | Bun | Artwork fitted for the other template | Fitted |
 | Bald | Intentional bare head | Intentional bare head |
 | Shaved | No exact source artwork | No exact source artwork |
@@ -42,11 +42,11 @@ The initial Tousled and Bob fits preserve crown coverage, ear placement, and the
 | Taper Fade | Fitted | Artwork fitted for the other template |
 | Curtains | Fitted | Artwork fitted for the other template |
 | Low Fade | Fitted | Artwork fitted for the other template |
-| Mullet | Fitted · garment occlusion pending | Artwork fitted for the other template |
-| Short Wolf Cut | Artwork fitted for the other template | Fitted · garment occlusion pending |
-| Braided Shaggy Bob | Artwork fitted for the other template | Fitted · garment occlusion pending |
-| Butterfly Bob | Artwork fitted for the other template | Fitted · garment occlusion pending |
-| Two-Tone Long Layers | Artwork fitted for the other template | Fitted · garment occlusion pending |
+| Mullet | Fitted · review with each garment | Artwork fitted for the other template |
+| Short Wolf Cut | Artwork fitted for the other template | Fitted · review with each garment |
+| Braided Shaggy Bob | Artwork fitted for the other template | Fitted · review with each garment |
+| Butterfly Bob | Artwork fitted for the other template | Fitted · review with each garment |
+| Two-Tone Long Layers | Artwork fitted for the other template | Fitted · review with each garment |
 
 ## Transform inventory
 
@@ -107,6 +107,6 @@ Original bounds use alpha ≥128 and include a SHA-256 prefix. Runtime frames in
 
 Open `/avatar-preview.html`, select Male child or Female child, and choose Hairstyle Calibration. Choose Copper and skin tone 1 for the prototype comparison, then use Hair comparison to switch among the completed Child reference, Adult source fit, and Teen source fit. Hide either hair pass in Layers to inspect the overlap. Use 1:1 pixels and the 144, 44, and 36 px samples to check readability.
 
-The reviewed fits cover all 16 exact Adult/Teen candidates. Bald is available without a PNG. Legacy IDs with no exact artwork remain unresolved. There are no Child hairstyle substitutions. Any additional styles need compatible fitted source artwork before registration.
+The reviewed fits cover all 16 exact Adult/Teen candidates. Bald is available without a PNG. The Child Male workbench also resolves Crop to French Crop and Sweep to Side Part. Other unavailable IDs remain unresolved.
 
-Garment-specific occlusion is provisional for Mullet, Bob, Ponytail, Short Wolf Cut, Braided Shaggy Bob, Butterfly Bob, and Two-Tone Long Layers. The Two-Tone ends are cropped intentionally at the canvas bottom and need shoulder and collar review. Start the next phase with one closed-neckline existing crewneck or layered tee per Child template. Measure around the approved neck and earlobes, fit the garment body and front collar independently, then validate all seven pending hairstyles with both garment passes. Child production remains procedural and these PNGs are workbench-only.
+Mullet, Bob, Ponytail, Short Wolf Cut, Braided Shaggy Bob, Butterfly Bob, and Two-Tone Long Layers passed the garment-specific review with basic indices 0–4 for their corresponding Child templates. The Two-Tone ends reach the canvas bottom as intended. Additional garments still need individual review. See the [Child outfit audit](CHILD-OUTFIT-AUDIT.md) for the complete pairing matrix. Child production remains procedural.

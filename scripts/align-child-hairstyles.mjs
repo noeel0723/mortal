@@ -206,7 +206,7 @@ write(new URL('../src/portraits/childHairstyleFrames.ts', import.meta.url),
 const spec = (sex, choice) => {
   if (choice === 'Bald') return 'Intentional bare head';
   const fit = generated[`child-${sex}`][choice];
-  if (fit) return fit.outfitReview ? 'Fitted · garment occlusion pending' : 'Fitted';
+  if (fit) return fit.outfitReview ? 'Fitted · review with each garment' : 'Fitted';
   if (teenHairstyleFrames[`teen-${sex}`][choice]) return 'Unfitted';
   return sexes.some((item) => teenHairstyleFrames[`teen-${item}`][choice]) ?
     'Artwork fitted for the other template' : 'No exact source artwork';
@@ -241,8 +241,8 @@ const report = [
   `${inventory.size} source passes audited. ${outputs.size} Child hairstyle layers prepared. The fitted Copper artwork and ${outputs.size * 5} additional palette PNGs use the existing palette pipeline.`, '',
   '## Workbench and remaining fits', '',
   'Open `/avatar-preview.html`, select Male child or Female child, and choose Hairstyle Calibration. Choose Copper and skin tone 1 for the prototype comparison, then use Hair comparison to switch among the completed Child reference, Adult source fit, and Teen source fit. Hide either hair pass in Layers to inspect the overlap. Use 1:1 pixels and the 144, 44, and 36 px samples to check readability.', '',
-  'The reviewed fits cover all 16 exact Adult/Teen candidates. Bald is available without a PNG. Legacy IDs with no exact artwork remain unresolved. There are no Child hairstyle substitutions. Any additional styles need compatible fitted source artwork before registration.', '',
-  'Garment-specific occlusion is provisional for Mullet, Bob, Ponytail, Short Wolf Cut, Braided Shaggy Bob, Butterfly Bob, and Two-Tone Long Layers. The Two-Tone ends are cropped intentionally at the canvas bottom and need shoulder and collar review. Start the next phase with one closed-neckline existing crewneck or layered tee per Child template. Measure around the approved neck and earlobes, fit the garment body and front collar independently, then validate all seven pending hairstyles with both garment passes. Child production remains procedural and these PNGs are workbench-only.', '',
+  'The reviewed fits cover all 16 exact Adult/Teen candidates. Bald is available without a PNG. The Child Male workbench also resolves Crop to French Crop and Sweep to Side Part. Other unavailable IDs remain unresolved.', '',
+  'Mullet, Bob, Ponytail, Short Wolf Cut, Braided Shaggy Bob, Butterfly Bob, and Two-Tone Long Layers passed the garment-specific review with basic indices 0–4 for their corresponding Child templates. The Two-Tone ends reach the canvas bottom as intended. Additional garments still need individual review. See the [Child outfit audit](CHILD-OUTFIT-AUDIT.md) for the complete pairing matrix. Child production remains procedural.', '',
 ];
 write(new URL('CHILD-HAIRSTYLE-AUDIT.md', root), report.join('\n'));
 console.log(`${check ? 'Verified' : 'Prepared'} ${outputs.size} Child hair layers from ${inventory.size} audited Adult/Teen source passes.`);

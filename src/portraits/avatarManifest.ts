@@ -18,7 +18,9 @@ import { childFacialAnchors, childFacialFrames } from './childFacialFrames.ts';
 import { teenHairstyleFrames } from './teenHairstyleFrames.ts';
 import { childHairstyleFrames } from './childHairstyleFrames.ts';
 import { teenOutfitFrames } from './teenOutfitFrames.ts';
+import { childOutfitFrames } from './childOutfitFrames.ts';
 import { teenOutfitReviews } from './teenOutfitReviews.ts';
+import { childOutfitReviews } from './childOutfitReviews.ts';
 
 export type AvatarPoint = readonly [x: number, y: number];
 export type HairBand = readonly [left: number, right: number, firstVisibleRow: number];
@@ -658,7 +660,12 @@ type OutfitFit = {
   neckAperture?: readonly AvatarPoint[];
   layers: readonly { id: string; slot: 'outfit' | 'collar'; frame: readonly [number, number, number, number] }[];
 };
-const outfitFits: Readonly<Partial<Record<AvatarTemplateId, Readonly<Record<string, OutfitFit>>>>> = teenOutfitFrames;
+const outfitFits: Readonly<Partial<Record<AvatarTemplateId, Readonly<Record<string, OutfitFit>>>>> = { ...teenOutfitFrames, ...childOutfitFrames };
+
+export function fittedBasicOutfitLabels(templateId?: AvatarTemplateId) {
+  const fits = templateId && outfitFits[templateId];
+  return fits ? Array.from({ length: 5 }, (_, index) => fits[index]?.label) : undefined;
+}
 
 export function hairstyleNeedsOutfitReview(templateId: AvatarTemplateId, style: Appearance['hair']) {
   return hairstyleFits[templateId]?.[style]?.outfitReview ?? false;
@@ -666,6 +673,10 @@ export function hairstyleNeedsOutfitReview(templateId: AvatarTemplateId, style: 
 
 export function hairstyleReviewedForTeenOutfit(templateId: AvatarTemplateId, outfit: string, style: Appearance['hair']) {
   return teenOutfitReviews[templateId]?.[outfit]?.includes(style) ?? false;
+}
+
+export function hairstyleReviewedForOutfit(templateId: AvatarTemplateId, outfit: string, style: Appearance['hair']) {
+  return childOutfitReviews[templateId]?.[outfit]?.includes(style) ?? hairstyleReviewedForTeenOutfit(templateId, outfit, style);
 }
 
 const fittedLayers: Record<string, AvatarLayerAsset> = {};

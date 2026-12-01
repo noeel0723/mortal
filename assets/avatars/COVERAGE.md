@@ -12,7 +12,7 @@ Each PNG portrait requires compatible assets for its exact age and gender templa
 | Stage | Ages | Male | Female |
 | --- | --- | --- | --- |
 | Infant | 0–2 | `infant-male` · planned, no PNG artwork | `infant-female` · planned, no PNG artwork |
-| Child | 3–11 | `child-male` · facial calibration · 9 fitted hairstyles · procedural gameplay | `child-female` · facial calibration · 7 fitted hairstyles · procedural gameplay |
+| Child | 3–11 | `child-male` · 5/5 basic outfits · procedural gameplay | `child-female` · 5/5 basic outfits · procedural gameplay |
 | Teen | 12–17 | `teen-male` · 5/5 basic outfits · PNG for supported combinations | `teen-female` · 5/5 basic outfits · PNG for supported combinations |
 | Adult | 18–44 | `adult-male` · registered, PNG for supported combinations | `adult-female` · registered, PNG for supported combinations |
 | Mature | 45–64 | `mature-male` · planned, no PNG artwork | `mature-female` · planned, no PNG artwork |
@@ -86,26 +86,26 @@ See the [facial pixel audit](TEEN-FACIAL-AUDIT.md), [hairstyle audit](TEEN-HAIRS
 ## Male child
 
 15/15 fitted facial features accompany the clean base. Hairstyle Calibration adds 9 fitted styles and Bald, with independent facial choices and the existing palette values.
-The workbench catalog references 162 runtime PNG paths including palettes. Child clothing needs its own fit and occlusion validation.
-See the [Child facial audit](CHILD-FACIAL-AUDIT.md) and [Child hairstyle audit](CHILD-HAIRSTYLE-AUDIT.md) for source dependencies, measurements and visual limitations.
+Complete Child Avatar has 5/5 fitted basics with body and collar PNGs. The workbench catalog references 172 runtime PNG paths including palettes.
+See the [Child facial audit](CHILD-FACIAL-AUDIT.md), [Child hairstyle audit](CHILD-HAIRSTYLE-AUDIT.md), and [Child outfit audit](CHILD-OUTFIT-AUDIT.md) for source dependencies, measurements and visual limitations.
 
-| Component | PNG-ready or intentionally bare | Missing artwork |
-| --- | --- | --- |
-| Hairstyle | `Tousled`, `Buzz Cut`, `Side Part`, `Bald`, `French Crop`, `Two Block`, `Taper Fade`, `Curtains`, `Low Fade`, `Mullet` | `Crop`, `Sweep`, `Bob`, `Long`, `Tied`, `Middle Part`, `Curly Hair`, `Wavy Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Ponytail`, `Bun`, `Shaved`, `Short Wolf Cut`, `Braided Shaggy Bob`, `Butterfly Bob`, `Two-Tone Long Layers` |
-| Eye shape | `Almond`, `Round`, `Sharp`, `Soft` | — |
-| Eyebrows | `Classic`, `Straight`, `Arched` | — |
-| Nose | `Button`, `Straight`, `Wide`, `Upturned` | — |
-| Mouth | `Natural`, `Smile`, `Full`, `Small` | — |
-| Facial hair | `Clean Shaven` | `Light Stubble`, `Heavy Stubble`, `Mustache`, `Goatee`, `Short Beard`, `Full Beard` |
-| Outfit | — | `0`, `1`, `2`, `3`, `4`, `canvas-crew`, `harbor-suit`, `track-zip`, `night-pass`, `shop-coat`, `festival-wrap`, `velvet-collar`, `casual-tee`, `ferrari-jacket`, `itadori-hoodie`, `jester-hoodie`, `korean-tshirt`, `leather-jacket`, `manchester-united`, `spidey-hoodie`, `spidey-shirt`, `white-hoodie`, `white-sweatshirt`, `female-bape-hoodie`, `female-blue-dress`, `female-formal-shirt`, `female-black-halter`, `female-fur-hoodie`, `female-newjeans-jersey`, `female-off-shoulder`, `female-sailor-tee`, `female-sports-bra` |
-| Headwear | `None` | `Ferrari Edition Cap`, `Knit Beanie`, `Bucket Hat`, `Fedora`, `Sun Hat`, `Black Cap`, `White Cap`, `New Era Cap`, `rain-crown`, `lookout-hat`, `ducati-cap`, `ferrari-racing-cap`, `monsters-university-cap`, `mugiwara-straw-hat`, `nba-snapback`, `spidey-cap`, `french-beret`, `ribbon-headband`, `ribbon-bow` |
-| Eyewear | `None` | `Tony Stark Glasses`, `Round Frames`, `Aviators`, `Square Frames`, `Cat-Eye Frames`, `Prescription Frames`, `tide-frames`, `dusk-frames`, `oval-gold-frames`, `rose-clear-frames` |
-| Earrings | `None` | `seed-earclips`, `kite-earclips`, `pearl-stud-earrings`, `silver-star-earrings` |
-| Neck accessory | `None` | `moon-chain`, `woven-chain`, `heart-pendant`, `velvet-choker` |
-| Makeup | `Off` | `On` |
-| Freckles | `None` | `Freckles` |
-| Tattoo | `(none)` | `sprig`, `comet`, `waves` |
-| Piercing | `(none)` | `stud`, `ring`, `gem` |
+| Component | PNG-ready or intentionally bare | Approved visual substitute | Missing artwork |
+| --- | --- | --- | --- |
+| Hairstyle | `Tousled`, `Buzz Cut`, `Side Part`, `Bald`, `French Crop`, `Two Block`, `Taper Fade`, `Curtains`, `Low Fade`, `Mullet` | Crop → French Crop, Sweep → Side Part | `Bob`, `Long`, `Tied`, `Middle Part`, `Curly Hair`, `Wavy Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Ponytail`, `Bun`, `Shaved`, `Short Wolf Cut`, `Braided Shaggy Bob`, `Butterfly Bob`, `Two-Tone Long Layers` |
+| Eye shape | `Almond`, `Round`, `Sharp`, `Soft` | — | — |
+| Eyebrows | `Classic`, `Straight`, `Arched` | — | — |
+| Nose | `Button`, `Straight`, `Wide`, `Upturned` | — | — |
+| Mouth | `Natural`, `Smile`, `Full`, `Small` | — | — |
+| Facial hair | `Clean Shaven` | — | `Light Stubble`, `Heavy Stubble`, `Mustache`, `Goatee`, `Short Beard`, `Full Beard` |
+| Outfit | `0`, `1`, `2`, `3`, `4` | — | `canvas-crew`, `harbor-suit`, `track-zip`, `night-pass`, `shop-coat`, `festival-wrap`, `velvet-collar`, `casual-tee`, `ferrari-jacket`, `itadori-hoodie`, `jester-hoodie`, `korean-tshirt`, `leather-jacket`, `manchester-united`, `spidey-hoodie`, `spidey-shirt`, `white-hoodie`, `white-sweatshirt`, `female-bape-hoodie`, `female-blue-dress`, `female-formal-shirt`, `female-black-halter`, `female-fur-hoodie`, `female-newjeans-jersey`, `female-off-shoulder`, `female-sailor-tee`, `female-sports-bra` |
+| Headwear | `None` | — | `Ferrari Edition Cap`, `Knit Beanie`, `Bucket Hat`, `Fedora`, `Sun Hat`, `Black Cap`, `White Cap`, `New Era Cap`, `rain-crown`, `lookout-hat`, `ducati-cap`, `ferrari-racing-cap`, `monsters-university-cap`, `mugiwara-straw-hat`, `nba-snapback`, `spidey-cap`, `french-beret`, `ribbon-headband`, `ribbon-bow` |
+| Eyewear | `None` | — | `Tony Stark Glasses`, `Round Frames`, `Aviators`, `Square Frames`, `Cat-Eye Frames`, `Prescription Frames`, `tide-frames`, `dusk-frames`, `oval-gold-frames`, `rose-clear-frames` |
+| Earrings | `None` | — | `seed-earclips`, `kite-earclips`, `pearl-stud-earrings`, `silver-star-earrings` |
+| Neck accessory | `None` | — | `moon-chain`, `woven-chain`, `heart-pendant`, `velvet-choker` |
+| Makeup | `Off` | — | `On` |
+| Freckles | `None` | — | `Freckles` |
+| Tattoo | `(none)` | — | `sprig`, `comet`, `waves` |
+| Piercing | `(none)` | — | `stud`, `ring`, `gem` |
 
 ## Female teen
 
@@ -135,26 +135,26 @@ See the [facial pixel audit](TEEN-FACIAL-AUDIT.md), [hairstyle audit](TEEN-HAIRS
 ## Female child
 
 15/15 fitted facial features accompany the clean base. Hairstyle Calibration adds 7 fitted styles and Bald, with independent facial choices and the existing palette values.
-The workbench catalog references 180 runtime PNG paths including palettes. Child clothing needs its own fit and occlusion validation.
-See the [Child facial audit](CHILD-FACIAL-AUDIT.md) and [Child hairstyle audit](CHILD-HAIRSTYLE-AUDIT.md) for source dependencies, measurements and visual limitations.
+Complete Child Avatar has 5/5 fitted basics with body and collar PNGs. The workbench catalog references 190 runtime PNG paths including palettes.
+See the [Child facial audit](CHILD-FACIAL-AUDIT.md), [Child hairstyle audit](CHILD-HAIRSTYLE-AUDIT.md), and [Child outfit audit](CHILD-OUTFIT-AUDIT.md) for source dependencies, measurements and visual limitations.
 
-| Component | PNG-ready or intentionally bare | Missing artwork |
-| --- | --- | --- |
-| Hairstyle | `Bob`, `Ponytail`, `Bun`, `Bald`, `Short Wolf Cut`, `Braided Shaggy Bob`, `Butterfly Bob`, `Two-Tone Long Layers` | `Crop`, `Sweep`, `Tousled`, `Long`, `Tied`, `Buzz Cut`, `Side Part`, `Middle Part`, `Curly Hair`, `Wavy Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Shaved`, `French Crop`, `Two Block`, `Taper Fade`, `Curtains`, `Low Fade`, `Mullet` |
-| Eye shape | `Almond`, `Round`, `Sharp`, `Soft` | — |
-| Eyebrows | `Classic`, `Straight`, `Arched` | — |
-| Nose | `Button`, `Straight`, `Wide`, `Upturned` | — |
-| Mouth | `Natural`, `Smile`, `Full`, `Small` | — |
-| Facial hair | `Clean Shaven` | `Light Stubble`, `Heavy Stubble`, `Mustache`, `Goatee`, `Short Beard`, `Full Beard` |
-| Outfit | — | `0`, `1`, `2`, `3`, `4`, `canvas-crew`, `harbor-suit`, `track-zip`, `night-pass`, `shop-coat`, `festival-wrap`, `velvet-collar`, `casual-tee`, `ferrari-jacket`, `itadori-hoodie`, `jester-hoodie`, `korean-tshirt`, `leather-jacket`, `manchester-united`, `spidey-hoodie`, `spidey-shirt`, `white-hoodie`, `white-sweatshirt`, `female-bape-hoodie`, `female-blue-dress`, `female-formal-shirt`, `female-black-halter`, `female-fur-hoodie`, `female-newjeans-jersey`, `female-off-shoulder`, `female-sailor-tee`, `female-sports-bra` |
-| Headwear | `None` | `Ferrari Edition Cap`, `Knit Beanie`, `Bucket Hat`, `Fedora`, `Sun Hat`, `Black Cap`, `White Cap`, `New Era Cap`, `rain-crown`, `lookout-hat`, `ducati-cap`, `ferrari-racing-cap`, `monsters-university-cap`, `mugiwara-straw-hat`, `nba-snapback`, `spidey-cap`, `french-beret`, `ribbon-headband`, `ribbon-bow` |
-| Eyewear | `None` | `Tony Stark Glasses`, `Round Frames`, `Aviators`, `Square Frames`, `Cat-Eye Frames`, `Prescription Frames`, `tide-frames`, `dusk-frames`, `oval-gold-frames`, `rose-clear-frames` |
-| Earrings | `None` | `seed-earclips`, `kite-earclips`, `pearl-stud-earrings`, `silver-star-earrings` |
-| Neck accessory | `None` | `moon-chain`, `woven-chain`, `heart-pendant`, `velvet-choker` |
-| Makeup | `Off` | `On` |
-| Freckles | `None` | `Freckles` |
-| Tattoo | `(none)` | `sprig`, `comet`, `waves` |
-| Piercing | `(none)` | `stud`, `ring`, `gem` |
+| Component | PNG-ready or intentionally bare | Approved visual substitute | Missing artwork |
+| --- | --- | --- | --- |
+| Hairstyle | `Bob`, `Ponytail`, `Bun`, `Bald`, `Short Wolf Cut`, `Braided Shaggy Bob`, `Butterfly Bob`, `Two-Tone Long Layers` | — | `Crop`, `Sweep`, `Tousled`, `Long`, `Tied`, `Buzz Cut`, `Side Part`, `Middle Part`, `Curly Hair`, `Wavy Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Shaved`, `French Crop`, `Two Block`, `Taper Fade`, `Curtains`, `Low Fade`, `Mullet` |
+| Eye shape | `Almond`, `Round`, `Sharp`, `Soft` | — | — |
+| Eyebrows | `Classic`, `Straight`, `Arched` | — | — |
+| Nose | `Button`, `Straight`, `Wide`, `Upturned` | — | — |
+| Mouth | `Natural`, `Smile`, `Full`, `Small` | — | — |
+| Facial hair | `Clean Shaven` | — | `Light Stubble`, `Heavy Stubble`, `Mustache`, `Goatee`, `Short Beard`, `Full Beard` |
+| Outfit | `0`, `1`, `2`, `3`, `4` | — | `canvas-crew`, `harbor-suit`, `track-zip`, `night-pass`, `shop-coat`, `festival-wrap`, `velvet-collar`, `casual-tee`, `ferrari-jacket`, `itadori-hoodie`, `jester-hoodie`, `korean-tshirt`, `leather-jacket`, `manchester-united`, `spidey-hoodie`, `spidey-shirt`, `white-hoodie`, `white-sweatshirt`, `female-bape-hoodie`, `female-blue-dress`, `female-formal-shirt`, `female-black-halter`, `female-fur-hoodie`, `female-newjeans-jersey`, `female-off-shoulder`, `female-sailor-tee`, `female-sports-bra` |
+| Headwear | `None` | — | `Ferrari Edition Cap`, `Knit Beanie`, `Bucket Hat`, `Fedora`, `Sun Hat`, `Black Cap`, `White Cap`, `New Era Cap`, `rain-crown`, `lookout-hat`, `ducati-cap`, `ferrari-racing-cap`, `monsters-university-cap`, `mugiwara-straw-hat`, `nba-snapback`, `spidey-cap`, `french-beret`, `ribbon-headband`, `ribbon-bow` |
+| Eyewear | `None` | — | `Tony Stark Glasses`, `Round Frames`, `Aviators`, `Square Frames`, `Cat-Eye Frames`, `Prescription Frames`, `tide-frames`, `dusk-frames`, `oval-gold-frames`, `rose-clear-frames` |
+| Earrings | `None` | — | `seed-earclips`, `kite-earclips`, `pearl-stud-earrings`, `silver-star-earrings` |
+| Neck accessory | `None` | — | `moon-chain`, `woven-chain`, `heart-pendant`, `velvet-choker` |
+| Makeup | `Off` | — | `On` |
+| Freckles | `None` | — | `Freckles` |
+| Tattoo | `(none)` | — | `sprig`, `comet`, `waves` |
+| Piercing | `(none)` | — | `stud`, `ring`, `gem` |
 
 ## Palette files
 

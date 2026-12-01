@@ -47,8 +47,7 @@ function cell(stage, gender) {
   const base = avatarManifest.layers[template.base];
   const hasBase = base?.slot === 'head' && base.templates.includes(id) && existsSync(new URL(base.file, root));
   if (!avatarManifest.catalog[id] || !hasBase) return `\`${id}\` · registered, catalog or base incomplete`;
-  if (stage === 'teen') return `\`${id}\` · ${basicOutfits(id, avatarManifest.catalog[id])}/5 basic outfits · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
-  if (stage === 'child') return `\`${id}\` · facial calibration · ${fittedHairCount(id, avatarManifest.catalog[id])} fitted hairstyles · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
+  if (stage === 'teen' || stage === 'child') return `\`${id}\` · ${basicOutfits(id, avatarManifest.catalog[id])}/5 basic outfits · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
   return `\`${id}\` · registered, ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'web opt-in pending'}`;
 }
 for (const [i, { id, label, from }] of portraitAgeStages.entries()) {
@@ -69,8 +68,8 @@ for (const [templateId, template] of Object.entries(avatarManifest.templates)) {
       .filter((group) => isPresent(templateId, group)).length, 0);
     const hair = fittedHairCount(templateId, catalog);
     lines.push(`${fitted}/15 fitted facial features accompany the clean base. Hairstyle Calibration adds ${hair} fitted styles and Bald, with independent facial choices and the existing palette values.`,
-      `The workbench catalog references ${webAvatarRuntimeFiles(avatarManifest, [templateId]).length} runtime PNG paths including palettes. Child clothing needs its own fit and occlusion validation.`,
-      'See the [Child facial audit](CHILD-FACIAL-AUDIT.md) and [Child hairstyle audit](CHILD-HAIRSTYLE-AUDIT.md) for source dependencies, measurements and visual limitations.', '');
+      `Complete Child Avatar has ${basicOutfits(templateId, catalog)}/5 fitted basics with body and collar PNGs. The workbench catalog references ${webAvatarRuntimeFiles(avatarManifest, [templateId]).length} runtime PNG paths including palettes.`,
+      'See the [Child facial audit](CHILD-FACIAL-AUDIT.md), [Child hairstyle audit](CHILD-HAIRSTYLE-AUDIT.md), and [Child outfit audit](CHILD-OUTFIT-AUDIT.md) for source dependencies, measurements and visual limitations.', '');
   }
   if (teen) lines.push(
     'One clean base and 15 aligned facial feature PNGs, with five extra color variants per layer. The complete reference is separate.',
@@ -78,9 +77,10 @@ for (const [templateId, template] of Object.entries(avatarManifest.templates)) {
     `The registered catalog references ${webAvatarRuntimeFiles(avatarManifest, [templateId]).length} runtime PNG paths including palettes. ${webAvatarTemplateSupport.includes(templateId) ? 'Web gameplay enables complete supported combinations.' : 'The workbench is the available PNG renderer for this template.'}`,
     'See the [facial pixel audit](TEEN-FACIAL-AUDIT.md), [hairstyle audit](TEEN-HAIRSTYLE-AUDIT.md), [outfit audit](TEEN-OUTFIT-AUDIT.md), and [visual compatibility report](TEEN-VISUAL-COMPATIBILITY.md).', '',
   );
+  const reportsSubstitutes = child || teen;
   lines.push(
-    `| Component | PNG-ready or intentionally bare |${teen ? ' Approved visual substitute |' : ''} Missing artwork |`,
-    `| --- | --- |${teen ? ' --- |' : ''} --- |`);
+    `| Component | PNG-ready or intentionally bare |${reportsSubstitutes ? ' Approved visual substitute |' : ''} Missing artwork |`,
+    `| --- | --- |${reportsSubstitutes ? ' --- |' : ''} --- |`);
   for (const { label, component, options } of avatarAppearanceFields) {
     if (!component) continue;
     const available = options.filter(({ key }) => key === undefined || isPresent(templateId, catalog[component]?.[key]));
@@ -90,7 +90,7 @@ for (const [templateId, template] of Object.entries(avatarManifest.templates)) {
     });
     const missing = options.filter((option) => !available.includes(option) && !substitutes.some(([requested]) => requested === option));
     const replacements = substitutes.map(([requested, replacement]) => `${requested.id} → ${replacement}`).join(', ') || '—';
-    lines.push(`| ${label} | ${ids(available)} |${teen ? ` ${replacements} |` : ''} ${ids(missing)} |`);
+    lines.push(`| ${label} | ${ids(available)} |${reportsSubstitutes ? ` ${replacements} |` : ''} ${ids(missing)} |`);
   }
   lines.push('');
 }
