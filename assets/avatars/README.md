@@ -167,6 +167,8 @@ Both Infant templates have 14 supported feature choices. Sharp Eyes are unresolv
 
 Run `node scripts/align-infant-facial-features.mjs`, `node scripts/align-infant-hairstyles.mjs`, `node scripts/align-infant-outfits.mjs`, `npm run avatars:palettes`, and `npm run avatars:coverage` to regenerate the Infant derivatives. Asset preparation and palette generation support `--check`. Infant gameplay at ages 0–2 uses the complete procedural portrait, and the production asset map excludes the Infant PNGs.
 
+The [Infant technical validation](INFANT-TECHNICAL-VALIDATION.md) records the age 0–2 and age 2 → 3 fixtures, seeded compatibility results, visual limits, and Mature artwork requirements. Run `node scripts/report-infant-readiness.mjs` to reproduce the seeded and asset audit. Use `--inventory` to list every runtime PNG and `--verify-build` after `npm run build:web` to check the emitted production map and offline precache.
+
 ## Complete Male Avatar prototype
 
 The development preview opens **Complete Male Avatar** for the male adult. **Complete Male Face** and **Clean Base Head** remain available. The two hair passes, suit body, collar, head, and existing face layers each have their own toggle. The side-by-side view uses the original reference and exposes 1:1, 144 px, 44 px, and 36 px views.

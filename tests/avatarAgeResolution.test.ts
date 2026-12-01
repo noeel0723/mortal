@@ -19,6 +19,7 @@ import { portraitAge } from '../src/portraits/portraitAge.ts';
 
 const fromDisk = (file: string) => existsSync(new URL(`../assets/avatars/${file}`, import.meta.url)) ? file : undefined;
 const childTransitionTemplates = [...webAvatarTemplateSupport, 'child-male', 'child-female'] as const satisfies readonly AvatarTemplateId[];
+const infantTransitionTemplates = [...childTransitionTemplates, 'infant-male', 'infant-female'] as const satisfies readonly AvatarTemplateId[];
 const boundaries = [
   [0, 'infant'], [2, 'infant'], [3, 'child'], [11, 'child'], [12, 'teen'], [17, 'teen'],
   [18, 'adult'], [44, 'adult'], [45, 'mature'], [64, 'mature'], [65, 'elder'], [90, 'elder'],
@@ -160,13 +161,13 @@ test('Age Up and reload preserve facial identity, dye, selected clothing, owners
 
 type FixtureGender = 'man' | 'woman';
 
-function childTransitionFixture(age: number, gender: FixtureGender, hair: Appearance['hair'], wearHat = false) {
+function avatarTransitionFixture(age: number, gender: FixtureGender, changes: Partial<Appearance>, wearHat = false) {
   const life = createLife(16);
   const base = gender === 'man' ? maleAvatarDefaults : femaleAvatarDefaults;
   life.character.age = age;
   life.character.gender = gender;
-  life.character.appearance = { ...base, hair, hairColor: 'Plum', dyed: true, skin: 4, eyes: 'Round', eyeColor: 'Green',
-    eyebrows: 'Arched', nose: 'Wide', mouth: 'Small', outfit: age % 5, beard: undefined };
+  life.character.appearance = { ...base, hairColor: 'Plum', dyed: true, skin: 4, eyes: 'Round', eyeColor: 'Green',
+    eyebrows: 'Arched', nose: 'Wide', mouth: 'Small', outfit: age % 5, beard: undefined, ...changes };
   life.year += age;
   life.family.forEach((person) => { person.age += age; });
   life.world = newWorld(life.seed, life.year, true);
@@ -225,7 +226,7 @@ for (const { age, stages, cases } of transitionFixtures) {
   test(`Age ${age} → ${age + 1} selects exact stage anatomy under fixture-only Child eligibility`, () => {
     for (const { gender, hair, selected } of cases) {
       const suffix = gender === 'man' ? 'male' : 'female';
-      const before = childTransitionFixture(age, gender, hair);
+      const before = avatarTransitionFixture(age, gender, { hair });
       const after = ageFixtureAndReload(before);
       const headIds: string[] = [];
       for (const [index, saved] of [before, after].entries()) {
@@ -273,7 +274,7 @@ test('Age Up re-evaluates unsupported hair and equipped wardrobe without copying
     { age: 11, hair: 'Wavy Hair', wearHat: false, modes: ['procedural', 'png'], diagnostic: 'hair' },
     { age: 17, hair: 'Bob', wearHat: true, modes: ['procedural', 'png'], diagnostic: 'hat' },
   ] as const) {
-    const before = childTransitionFixture(age, 'woman', hair, wearHat);
+    const before = avatarTransitionFixture(age, 'woman', { hair }, wearHat);
     const after = ageFixtureAndReload(before);
     const render = (life: Life) => resolvePlayableAvatar(life.character.appearance, life.character.age, 'woman', fromDisk,
       avatarManifest, childTransitionTemplates);
@@ -296,7 +297,7 @@ test('Age Up re-evaluates unsupported hair and equipped wardrobe without copying
 });
 
 test('Child destination falls back as a whole for missing passes, incompatible layers, or invalid pivots', () => {
-  const before = childTransitionFixture(2, 'woman', 'Bob');
+  const before = avatarTransitionFixture(2, 'woman', { hair: 'Bob' });
   const { character: { age, appearance, gender } } = ageFixtureAndReload(before);
   const id = 'child-female';
   for (const [missing, part] of [['/hair_child_female_bob_back', 'hair'], ['/collar_child_female_basic_', 'outfit']] as const) {
@@ -327,4 +328,146 @@ test('Child destination falls back as a whole for missing passes, incompatible l
   assert.match(misplaced.issues.join(' '), /Invalid PNG frame/);
   assert.equal(misplaced.preview?.compatibility?.find(({ component }) => component === 'eyes')?.status, 'invalid-asset');
   assert.equal(playableAvatar(appearance, age, gender, fromDisk, invalidPivot, childTransitionTemplates), undefined);
+});
+
+function infantFixturePortrait(life: Life, source = fromDisk, manifest = avatarManifest): AvatarResolution<string> {
+  const { appearance, age, gender } = life.character;
+  return resolvePlayableAvatar(appearance, age, gender, source, manifest, infantTransitionTemplates);
+}
+
+test('Infant ages 0, 1 and 2 keep their exact anatomy and Bald transitions to Child for both genders', () => {
+  for (const [gender, suffix] of [['man', 'male'], ['woman', 'female']] as const) {
+    const infant = `infant-${suffix}` as const;
+    const child = `child-${suffix}` as const;
+    let life = avatarTransitionFixture(0, gender, { outfit: 0, hair: 'Bald' });
+    const first = infantFixturePortrait(life);
+    assert.equal(first.mode, 'png');
+    assert.equal(first.templateId, infant);
+    for (const age of [0, 1, 2]) {
+      const snapshot = exportPortableLife(life);
+      assert.equal(life.character.age, age);
+      assert.deepEqual(infantFixturePortrait(life), first);
+      assert.equal(exportPortableLife(life), snapshot);
+      life = ageFixtureAndReload(life);
+    }
+    const next = infantFixturePortrait(life);
+    assert.equal(next.mode, 'png');
+    assert.equal(next.templateId, child);
+    assert.equal(next.scene.template, avatarManifest.templates[child]);
+    assert.ok(next.scene.layers.every(({ id }) => avatarManifest.layers[id]?.templates.includes(child)));
+    assert.equal(next.scene.compatibility?.find(({ component }) => component === 'hair')?.status, 'exact');
+    assert.ok(next.scene.layers.every(({ slot }) => slot !== 'frontHair' && slot !== 'backHair'));
+    assert.equal(life.character.appearance.hair, 'Bald');
+  }
+});
+
+test('Age 2 → 3 resolves Infant Crop and Sweep independently from the approved Child Male visual substitutes', () => {
+  for (const [hair, childVisual] of [['Crop', 'French Crop'], ['Sweep', 'Side Part']] as const) {
+    const before = avatarTransitionFixture(2, 'man', { hair, outfit: 0 });
+    const original = exportPortableLife(before);
+    const after = ageFixtureAndReload(before);
+    for (const [life, id, resolved] of [[before, 'infant-male', hair], [after, 'child-male', childVisual]] as const) {
+      const snapshot = exportPortableLife(life);
+      const result = infantFixturePortrait(life);
+      assert.equal(result.mode, 'png');
+      assert.equal(result.templateId, id);
+      const decision = result.scene.compatibility?.find(({ component }) => component === 'hair');
+      assert.equal(decision?.requested, hair);
+      assert.equal(decision?.resolved, resolved);
+      assert.equal(decision?.status, id === 'infant-male' ? 'exact' : 'substituted');
+      assert.equal(result.scene.layers.find(({ slot }) => slot === 'frontHair')?.id, avatarManifest.catalog[id]?.hair?.[resolved]?.frontHair);
+      assert.equal(life.character.appearance.hair, hair);
+      assert.equal(exportPortableLife(life), snapshot);
+    }
+    assert.equal(exportPortableLife(before), original);
+  }
+});
+
+test('Age 2 → 3 can lose a hairstyle mapping or gain Sharp Eyes and an existing outfit index', () => {
+  const cases = [
+    { gender: 'woman', changes: { outfit: 0, hair: 'Tousled' }, blocked: 'hair', afterSupported: false },
+    ...(['man', 'woman'] as const).flatMap((gender) => [
+      { gender, changes: { outfit: 0, hair: 'Bald', eyes: 'Sharp' }, blocked: 'eyes', afterSupported: true },
+      { gender, changes: { outfit: 4, hair: 'Bald' }, blocked: 'outfit', afterSupported: true },
+    ] as const),
+  ] as const;
+  for (const { gender, changes, blocked, afterSupported } of cases) {
+    const suffix = gender === 'man' ? 'male' : 'female';
+    const before = avatarTransitionFixture(2, gender, changes);
+    const after = ageFixtureAndReload(before);
+    for (const [life, stage, supported] of [[before, 'infant', !afterSupported], [after, 'child', afterSupported]] as const) {
+      const id = `${stage}-${suffix}` as const;
+      const snapshot = exportPortableLife(life);
+      const result = infantFixturePortrait(life);
+      assert.equal(result.templateId, id);
+      assert.equal(result.mode, supported ? 'png' : 'procedural');
+      const { appearance, age } = life.character;
+      assert.equal(appearance.hair, changes.hair);
+      assert.equal(appearance.outfit, changes.outfit);
+      if ('eyes' in changes) assert.equal(appearance.eyes, changes.eyes);
+      if (result.mode === 'procedural') {
+        assert.equal(result.preview?.compatibility?.find(({ component }) => component === blocked)?.status, 'unresolved');
+        assert.equal(playableAvatar(appearance, age, gender, fromDisk, avatarManifest, infantTransitionTemplates), undefined);
+        assert.match(portraitSrc(appearance, age, gender), /^data:image\/png;base64,/);
+      } else {
+        assert.equal(result.scene.compatibility?.find(({ component }) => component === blocked)?.status, 'exact');
+        assert.ok(result.scene.layers.every(({ id: asset }) => avatarManifest.layers[asset]?.templates.includes(id)));
+      }
+      assert.equal(exportPortableLife(life), snapshot);
+    }
+  }
+});
+
+test('Infant fixture rejects unsupported cosmetics and accessories with a whole procedural portrait', () => {
+  for (const gender of ['man', 'woman'] as const) for (const [changes, component, portable] of [
+    [{ accessories: { hat: 'Knit Beanie', glasses: 'None' } }, 'hat', true],
+    [{ accessories: { hat: 'None', glasses: 'Aviators' } }, 'glasses', true],
+    [{ freckles: 'Freckles' }, 'freckles', true],
+    [{ wear: { ear: 'pearl-stud-earrings' } }, 'ear', false],
+    [{ makeup: true }, 'makeup', false],
+  ] as const) {
+    const life = avatarTransitionFixture(2, gender, { outfit: 0, hair: 'Bald', ...(portable && changes) });
+    // Wardrobe ownership and salon services have minimum ages in the portable codec.
+    // Test those selections directly in memory without treating them as valid Infant saves.
+    if (!portable) life.character.appearance = { ...life.character.appearance, ...changes };
+    const snapshot = structuredClone(life);
+    const result = infantFixturePortrait(life);
+    assert.equal(result.mode, 'procedural');
+    assert.equal(result.preview?.compatibility?.find((decision) => decision.component === component)?.status, 'unresolved');
+    assert.equal(playableAvatar(life.character.appearance, 2, gender, fromDisk, avatarManifest, infantTransitionTemplates), undefined);
+    assert.deepEqual(life, snapshot);
+  }
+});
+
+test('missing Infant or destination Child passes, invalid frames, and foreign anatomy fail whole under test-only eligibility', () => {
+  const life = avatarTransitionFixture(2, 'woman', { outfit: 0, hair: 'Tousled' });
+  const child = ageFixtureAndReload(avatarTransitionFixture(2, 'woman', { outfit: 0, hair: 'Bald' }));
+  const id = 'infant-female';
+  const eyes = avatarManifest.catalog[id]!.eyes!;
+  const round = eyes.Round!.eyes!;
+  const malformed = (patch: Partial<(typeof avatarManifest.layers)[string]>): AvatarManifest => ({
+    ...avatarManifest, layers: { ...avatarManifest.layers, [round]: { ...avatarManifest.layers[round]!, ...patch } },
+  });
+  const incompatible: AvatarManifest = { ...avatarManifest, catalog: { ...avatarManifest.catalog, [id]: {
+    ...avatarManifest.catalog[id], eyes: { ...eyes, Round: avatarManifest.catalog['infant-male']!.eyes!.Round! },
+  } } };
+  for (const [saved, component, match, missingPath, manifest] of [
+    [life, 'hair', /Missing PNG/, '/hair_infant_female_tousled_front', avatarManifest],
+    [life, 'hair', /Missing PNG/, '/hair_infant_female_tousled_back', avatarManifest],
+    [life, 'outfit', /Missing PNG/, '/collar_infant_female_basic_0', avatarManifest],
+    [child, 'outfit', /Missing PNG/, '/collar_child_female_basic_0', avatarManifest],
+    [life, 'eyes', /Invalid PNG frame/, undefined, malformed({ size: [0, 1254] })],
+    [life, 'eyes', /Invalid PNG frame/, undefined, malformed({ pivot: [Number.NaN, 0] })],
+    [life, 'eyes', /incompatible.*eyes/, undefined, incompatible],
+  ] as const) {
+    const snapshot = exportPortableLife(saved);
+    const source = (path: string) => missingPath && path.includes(missingPath) ? undefined : fromDisk(path);
+    const result = infantFixturePortrait(saved, source, manifest);
+    assert.equal(result.mode, 'procedural');
+    assert.match(result.issues.join(' '), match);
+    assert.equal(result.preview?.compatibility?.find((decision) => decision.component === component)?.status, 'invalid-asset');
+    const { appearance, age, gender } = saved.character;
+    assert.equal(playableAvatar(appearance, age, gender, source, manifest, infantTransitionTemplates), undefined);
+    assert.equal(exportPortableLife(saved), snapshot);
+  }
 });

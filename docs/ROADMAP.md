@@ -9,7 +9,7 @@
 5. Teen Basic Outfit System
 6. Teen Gameplay Activation
 7. Child Avatar Foundation and Technical Validation
-8. Infant Avatar Foundation
+8. Infant Avatar Foundation and Technical Validation
 9. Mature Avatar Foundation
 10. Elder Avatar Foundation
 11. Shared Wardrobe and Accessories
@@ -19,7 +19,7 @@
 15. Full Development Save Reset
 16. Fresh World and Gameplay Testing
 
-Adult and Teen remain available in web gameplay. Phase 5.6 validates the Child foundation in the workbench and through isolated age-transition fixtures. Infant is the next foundation, followed by Mature and Elder. Complete all age-specific foundations before broad gameplay integration, NPC Appearance Generation V2, genetic inheritance, and the development save reset. Child production activation belongs to step 14. The reset follows integration and precedes fresh-world testing. [Teen web release audit](../assets/avatars/TEEN-WEB-RELEASE.md) · [Child technical validation and Infant source requirements](../assets/avatars/CHILD-TECHNICAL-VALIDATION.md)
+Adult and Teen remain available in web gameplay. Phases 5.6 and 6.6 validate the Child and Infant foundations in the workbench and through isolated age-transition fixtures. Mature is the next foundation at ages 45–64, with age 55 proposed for calibration, followed by Elder. Complete all age-specific foundations before broad gameplay integration, NPC Appearance Generation V2, genetic inheritance, and the development save reset. Child and Infant production activation belongs to step 14. The reset follows integration and precedes fresh-world testing. [Teen web release audit](../assets/avatars/TEEN-WEB-RELEASE.md) · [Child technical validation](../assets/avatars/CHILD-TECHNICAL-VALIDATION.md) · [Infant technical validation and Mature handoff](../assets/avatars/INFANT-TECHNICAL-VALIDATION.md)
 
 ## Phase 1 · Playable core
 

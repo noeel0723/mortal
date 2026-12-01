@@ -67,9 +67,12 @@ for (const [templateId, template] of Object.entries(avatarManifest.templates)) {
   if (infant) {
     const counts = ['eyes', 'eyebrows', 'nose', 'mouth'].map((slot) =>
       Object.values(catalog[slot] ?? {}).filter((group) => isPresent(templateId, group)).length);
-    lines.push(`${counts.reduce((total, count) => total + count, 0)}/15 fitted or recovered features accompany the clean base. Facial Calibration supports ${counts.reduce((total, count) => total * count, 1)} shape combinations.`,
-      `Hairstyle Calibration adds ${fittedHairCount(templateId, catalog)} fitted or recovered styles and Bald. Complete Infant Avatar has ${basicOutfits(templateId, catalog)} basic outfit with body and front collar PNGs. The workbench catalog references ${webAvatarRuntimeFiles(avatarManifest, [templateId]).length} runtime PNG paths including palettes.`,
-      'See the [Infant facial audit](INFANT-FACIAL-AUDIT.md), [hairstyle audit](INFANT-HAIRSTYLE-AUDIT.md), and [outfit audit](INFANT-OUTFIT-AUDIT.md) for sources, rejected options and measurements.', '');
+    const faces = counts.reduce((total, count) => total * count, 1);
+    const hair = Object.values(catalog.hair ?? {}).filter((group) => isPresent(templateId, group)).length;
+    const outfits = basicOutfits(templateId, catalog);
+    lines.push(`${counts.reduce((total, count) => total + count, 0)}/15 fitted or recovered features accompany the clean base. Facial Calibration supports ${faces} shape combinations.`,
+      `Complete Infant Avatar combines ${hair} hairstyle choices and ${outfits} basic outfit with ${faces} faces for ${faces * hair * outfits} complete shape combinations. The workbench catalog references ${webAvatarRuntimeFiles(avatarManifest, [templateId]).length} runtime PNG paths including palettes.`,
+      'See the [Infant technical validation](INFANT-TECHNICAL-VALIDATION.md) for seeded coverage, transition fixtures and production exclusion, and the [facial audit](INFANT-FACIAL-AUDIT.md), [hairstyle audit](INFANT-HAIRSTYLE-AUDIT.md) and [outfit audit](INFANT-OUTFIT-AUDIT.md) for fitting measurements.', '');
   }
   if (child) {
     const features = ['eyes', 'eyebrows', 'nose', 'mouth'];

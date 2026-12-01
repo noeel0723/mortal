@@ -110,8 +110,8 @@ See the [Child facial audit](CHILD-FACIAL-AUDIT.md), [Child hairstyle audit](CHI
 ## Male infant
 
 14/15 fitted or recovered features accompany the clean base. Facial Calibration supports 144 shape combinations.
-Hairstyle Calibration adds 3 fitted or recovered styles and Bald. Complete Infant Avatar has 1 basic outfit with body and front collar PNGs. The workbench catalog references 110 runtime PNG paths including palettes.
-See the [Infant facial audit](INFANT-FACIAL-AUDIT.md), [hairstyle audit](INFANT-HAIRSTYLE-AUDIT.md), and [outfit audit](INFANT-OUTFIT-AUDIT.md) for sources, rejected options and measurements.
+Complete Infant Avatar combines 4 hairstyle choices and 1 basic outfit with 144 faces for 576 complete shape combinations. The workbench catalog references 110 runtime PNG paths including palettes.
+See the [Infant technical validation](INFANT-TECHNICAL-VALIDATION.md) for seeded coverage, transition fixtures and production exclusion, and the [facial audit](INFANT-FACIAL-AUDIT.md), [hairstyle audit](INFANT-HAIRSTYLE-AUDIT.md) and [outfit audit](INFANT-OUTFIT-AUDIT.md) for fitting measurements.
 
 | Component | PNG-ready or intentionally bare | Missing artwork |
 | --- | --- | --- |
@@ -183,8 +183,8 @@ See the [Child facial audit](CHILD-FACIAL-AUDIT.md), [Child hairstyle audit](CHI
 ## Female infant
 
 14/15 fitted or recovered features accompany the clean base. Facial Calibration supports 144 shape combinations.
-Hairstyle Calibration adds 3 fitted or recovered styles and Bald. Complete Infant Avatar has 1 basic outfit with body and front collar PNGs. The workbench catalog references 116 runtime PNG paths including palettes.
-See the [Infant facial audit](INFANT-FACIAL-AUDIT.md), [hairstyle audit](INFANT-HAIRSTYLE-AUDIT.md), and [outfit audit](INFANT-OUTFIT-AUDIT.md) for sources, rejected options and measurements.
+Complete Infant Avatar combines 4 hairstyle choices and 1 basic outfit with 144 faces for 576 complete shape combinations. The workbench catalog references 116 runtime PNG paths including palettes.
+See the [Infant technical validation](INFANT-TECHNICAL-VALIDATION.md) for seeded coverage, transition fixtures and production exclusion, and the [facial audit](INFANT-FACIAL-AUDIT.md), [hairstyle audit](INFANT-HAIRSTYLE-AUDIT.md) and [outfit audit](INFANT-OUTFIT-AUDIT.md) for fitting measurements.
 
 | Component | PNG-ready or intentionally bare | Missing artwork |
 | --- | --- | --- |
