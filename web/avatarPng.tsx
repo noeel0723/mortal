@@ -49,7 +49,8 @@ function PigmentedHair({ base, passes, style, onLoad, onError }: LayerCallbacks 
     });
     return () => { active = false; };
   }, [base, passes, onLoad, onError]);
-  return <canvas ref={canvas} data-avatar-slot={base.slot} data-gray-levels={passes.map(({ pigment }) => pigment!.level).join(',')}
+  return <canvas ref={canvas} data-avatar-slot={base.slot} data-gray-levels={[...new Set(passes.map(({ pigment }) => pigment!.level))].join(',')}
+    data-elder-pigment={passes.some(({ pigment }) => pigment?.elder) || undefined}
     style={style} aria-hidden="true" />;
 }
 

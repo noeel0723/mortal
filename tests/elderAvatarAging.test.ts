@@ -43,7 +43,7 @@ test('Elder references preserve their supplied PNGs and shared facial registrati
       assert.equal(template.size, avatarManifest.templates[stage]?.size);
     }
     const catalog = avatarManifest.catalog[elder]!;
-    assert.deepEqual(Object.keys(catalog).sort(), ['eyebrows', 'eyes', 'head', 'mouth', 'nose']);
+    assert.deepEqual(catalog, avatarManifest.catalog[mature]);
     for (const part of ['head', 'eyes', 'eyebrows', 'nose', 'mouth'] as const) {
       assert.deepEqual(catalog[part], avatarManifest.catalog[adult]?.[part]);
       for (const group of Object.values(catalog[part]!)) for (const id of Object.values(group)) {
@@ -142,23 +142,10 @@ test('Elder production stays procedural and isolated complete scenes reject inco
     assert.equal(resolvePlayableAvatar(appearance, 75, gender, () => assert.fail('Elder production attempted a PNG request'), avatarManifest,
       webAvatarTemplateSupport).mode, 'procedural');
     assert.match(portraitSrc(appearance, 75, gender), /^data:image\/png;base64,/);
-    const own = webAvatarRuntimeFiles(avatarManifest, [elder]).filter((file) => !production.has(file));
-    assert.equal(own.length, 6);
-    assert.ok(own.every((file) => /aging_elder_/.test(file) && source(file)));
-    const facialOnly = resolvePlayableAvatar(appearance, 75, gender, source, avatarManifest, [elder]);
-    assert.equal(facialOnly.mode, 'procedural');
-    assert.match(facialOnly.issues.join(' '), /No PNG mapping for outfit/);
-
-    // A local wardrobe fixture isolates the mandatory aging failure from the
-    // deliberately unregistered Elder outfits and hairstyles.
-    const formal = avatarManifest.catalog[adult]!.outfit!['0']!;
-    const fixtureLayers = { ...avatarManifest.layers };
-    for (const id of Object.values(formal)) fixtureLayers[id] = { ...fixtureLayers[id]!, templates: [adult, elder] };
-    const fixture: AvatarManifest = {
-      ...avatarManifest, layers: fixtureLayers, catalog: {
-        ...avatarManifest.catalog, [elder]: { ...avatarManifest.catalog[elder], outfit: { 0: formal }, hair: { Bald: {} } },
-      },
-    };
+    const ageFiles = webAvatarRuntimeFiles(avatarManifest, [elder]).filter((file) => /aging_elder_/.test(file));
+    assert.equal(ageFiles.length, 6);
+    assert.ok(ageFiles.every((file) => !production.has(file) && source(file)));
+    const fixture: AvatarManifest = avatarManifest;
     const resolve = (manifest = fixture, lookup = source) => resolvePlayableAvatar(appearance, 75, gender, lookup, manifest, [elder]);
     assert.equal(resolve().mode, 'png');
     const missing = resolve(fixture, (file) => file.includes('aging_elder_') ? undefined : source(file));

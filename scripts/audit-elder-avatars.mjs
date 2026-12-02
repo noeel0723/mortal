@@ -109,12 +109,12 @@ if (process.argv.includes('--verify-build')) {
   const productionPaths = webAvatarRuntimeFiles();
   const elderPaths = webAvatarRuntimeFiles(avatarManifest, ['elder-male', 'elder-female']);
   const developmentPaths = elderPaths.filter((path) => !productionPaths.includes(path));
-  assert.ok(developmentPaths.length > 0 && developmentPaths.every((file) => /aging_elder_/.test(file)));
+  assert.ok(developmentPaths.length > 0 && developmentPaths.every((file) => /aging_elder_|^layers\/pigment\//.test(file)));
   const previewPaths = [...Object.values(report).map(({ file }) => file),
     ...readdirSync(new URL('diagnostics/elder/', root)).filter((name) => name.endsWith('.png'))
       .map((name) => `diagnostics/elder/${name}`)];
   console.log('Production and precache audit:', auditAvatarBuild({
     root, productionPaths, developmentPaths: [...developmentPaths, ...previewPaths],
-    developmentName: /aging_elder|elder_reference|avatar-preview/,
+    developmentName: /aging_elder|elder_reference|\.elder-gray-4|avatar-preview/,
   }));
 }

@@ -54,7 +54,7 @@ function cell(stage, gender) {
   const hasBase = base?.slot === 'head' && base.templates.includes(id) && existsSync(new URL(base.file, root));
   if (!avatarManifest.catalog[id] || !hasBase) return `\`${id}\` · registered, catalog or base incomplete`;
   if (stage === 'mature') return `\`${id}\` · [complete workbench](MATURE-TECHNICAL-VALIDATION.md), ${preparedAgeDetail(id, template)}/6 aging palettes · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
-  if (stage === 'elder') return `\`${id}\` · [Facial Calibration](ELDER-AGING-AUDIT.md), ${preparedAgeDetail(id, template)}/6 aging palettes · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
+  if (stage === 'elder') return `\`${id}\` · [complete workbench](ELDER-TECHNICAL-VALIDATION.md), ${preparedAgeDetail(id, template)}/6 aging palettes · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
   if (stage === 'infant') return `\`${id}\` · ${basicOutfits(id, avatarManifest.catalog[id])} basic outfit · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
   if (stage === 'teen' || stage === 'child') return `\`${id}\` · ${basicOutfits(id, avatarManifest.catalog[id])}/5 basic outfits · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
   return `\`${id}\` · registered, ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'web opt-in pending'}`;
@@ -72,25 +72,24 @@ for (const [templateId, template] of Object.entries(avatarManifest.templates)) {
   const child = templateId.startsWith('child-');
   const infant = templateId.startsWith('infant-');
   lines.push(`## ${template.label}`, '');
-  if (templateId.startsWith('elder-')) {
-    const counts = ['eyes', 'eyebrows', 'nose', 'mouth'].map((slot) =>
-      Object.values(catalog[slot] ?? {}).filter((group) => isPresent(templateId, group)).length);
-    lines.push(`The shared Adult clean head and ${counts.reduce((sum, count) => sum + count, 0)} facial features resolve ${counts.reduce((product, count) => product * count, 1)} facial shapes.`,
-      `${preparedAgeDetail(templateId, template)}/6 skin tones have a prepared required aging layer. Hair, outfits and accessories await Elder fitting.`,
-      'See the [anatomy audit](ELDER-ANATOMY-AUDIT.md) and [aging audit](ELDER-AGING-AUDIT.md).', '');
-  }
-  if (templateId.startsWith('mature-')) {
+  if (/^(mature|elder)-/.test(templateId)) {
+    const elder = templateId.startsWith('elder-');
+    const stage = elder ? 'Elder' : 'Mature';
     const counts = ['eyes', 'eyebrows', 'nose', 'mouth'].map((slot) =>
       Object.values(catalog[slot] ?? {}).filter((group) => isPresent(templateId, group)).length);
     const shapes = counts.reduce((total, count) => total * count, 1);
     const styles = Object.values(catalog.hair ?? {}).filter((group) => isPresent(templateId, group)).length;
     const garments = Object.entries(catalog.outfit ?? {}).filter(([, group]) => isPresent(templateId, group));
     const basic = garments.filter(([choice]) => /^[0-4]$/.test(choice)).length;
-    const pigmentPaths = webAvatarRuntimeFiles(avatarManifest, [templateId]).filter((file) => file.startsWith('layers/pigment/'));
+    const runtimePaths = webAvatarRuntimeFiles(avatarManifest, [templateId]);
+    const pigmentPaths = runtimePaths.filter((file) => /\.gray-[1-4]\.png$/.test(file));
     const pigmentPresent = pigmentPaths.filter((file) => existsSync(new URL(file, root))).length;
+    const extra = runtimePaths.filter((file) => file.endsWith('.elder-gray-4.png') && existsSync(new URL(file, root))).length;
+    const audit = elder ? '[integration audit](ELDER-INTEGRATION-AUDIT.md) and [technical validation](ELDER-TECHNICAL-VALIDATION.md)' :
+      '[outfit audit](MATURE-OUTFIT-AUDIT.md) and [technical validation](MATURE-TECHNICAL-VALIDATION.md)';
     lines.push(`The Adult clean head and ${counts.reduce((total, count) => total + count, 0)} prepared Adult facial features retain their shared runtime IDs. Facial Calibration supports ${shapes} shapes.`,
-      `Hairstyle Calibration shares ${styles} Adult choices including Bald, for ${shapes * styles} facial and hairstyle combinations. ${pigmentPresent}/${pigmentPaths.length} cropped gray pigment passes are present.`,
-      `Complete Mature Avatar shares ${basic}/5 basic outfits and ${garments.length - basic} purchased choices, for ${styles * basic} basic outfit/hair pairings and ${shapes * styles * basic} complete basic shapes. See the [outfit audit](MATURE-OUTFIT-AUDIT.md) and [technical validation](MATURE-TECHNICAL-VALIDATION.md).`,
+      `The workbench shares ${styles} Adult hairstyles including Bald, for ${shapes * styles} facial and hairstyle combinations. ${pigmentPresent}/${pigmentPaths.length} shared gray pigment passes are present.${elder ? ` ${extra} Elder level-4 extension present.` : ''}`,
+      `Complete ${stage} Avatar shares ${basic}/5 basic outfits and ${garments.length - basic} purchased choices, for ${styles * basic} basic outfit/hair pairings and ${shapes * styles * basic} complete basic shapes. See the ${audit}.`,
       `${preparedAgeDetail(templateId, template)}/6 prepared skin variants for the required aging layer.`, '');
   }
   if (infant) {

@@ -1,5 +1,5 @@
 import { avatarManifest } from './avatarManifest.ts';
-import { grayPigmentFile } from './avatarHairPigmentation.ts';
+import { elderGrayPigmentFile, grayPigmentFile } from './avatarHairPigmentation.ts';
 import type { AvatarManifest } from './avatarManifest.ts';
 import { avatarVariantFile } from './avatarPalettes.ts';
 import { webAvatarTemplateSupport } from './avatarScene.ts';
@@ -30,6 +30,7 @@ export function webAvatarRuntimeFiles(
       if (template.hairPigmentation) for (const [level] of asset.grayPigment ?? []) {
         files.add(grayPigmentFile(id, level));
       }
+      if (template.hairPigmentation && template.elderGray4?.[id]) files.add(elderGrayPigmentFile(id));
     }
   }
   return [...files].sort();

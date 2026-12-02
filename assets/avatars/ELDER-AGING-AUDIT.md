@@ -1,5 +1,7 @@
 # Elder facial aging overlays
 
+This audit records the facial foundation from Phase 8.2–8.4. The following phase added hair, garments and accessories. See the [complete catalog audit](ELDER-INTEGRATION-AUDIT.md) and [technical validation](ELDER-TECHNICAL-VALIDATION.md).
+
 Phase 8.2–8.4 registers `elder-male` and `elder-female` for the web workbench. Both reuse the corresponding Adult and Mature anatomy directly. The 15 existing facial choices per template yield 192 combinations each, or 384 total. The Elder templates own their required skin-palette layer in the existing `aging` slot immediately after the head. Brows, eyes, nose, lips, cosmetics and equipment use the existing paint order. The production allowlist is still Adult and Teen. See the [measurement and source audit](ELDER-ANATOMY-AUDIT.md).
 
 ## Extraction and fitting

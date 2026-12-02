@@ -4,34 +4,11 @@ import { grayPigmentFile } from '../src/portraits/avatarHairPigmentation.ts';
 import { encodeRgba, readRgba } from './lib/avatar-png.mjs';
 import { bounds, saveFitted } from './lib/facial-fitting.mjs';
 import { matureHairStrands } from './lib/mature-hair-strands.mjs';
+import { eligibleHair, pigmentGrid as grid, snapPigment as snap, strandStrength } from './lib/hair-pigment.mjs';
 
 const root = new URL('../assets/avatars/', import.meta.url);
 const check = process.argv.includes('--check');
 if (!check) mkdirSync(new URL('layers/pigment/', root), { recursive: true });
-const dedicatedAccents = new Set([0x925659, 0xb97769, 0xd4937c, 0xe8ae92, 0xf5c5a7, 0xfbd9bc]);
-const grid = 5;
-const snap = (value) => Math.floor(value / grid) * grid + Math.floor(grid / 2);
-
-function strandStrength(x, y, radius, points) {
-  let strength = 0;
-  for (let i = 1; i < points.length; i++) {
-    const [ax, ay] = points[i - 1], [bx, by] = points[i];
-    const dx = bx - ax, dy = by - ay;
-    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
-    const position = (i - 1 + t) / (points.length - 1);
-    const localRadius = radius * Math.min(1, 0.35 + 5 * Math.min(position, 1 - position));
-    const distance = Math.hypot(ax + t * dx - x, ay + t * dy - y);
-    strength = Math.max(strength, 1 - distance / localRadius);
-  }
-  return strength;
-}
-
-function isHair(r, g, b, a, preserveAccents) {
-  // Sample core hair pigment. Runtime source-atop also preserves the alpha of near-opaque painted pixels.
-  // Keep deep outlines, near-neutral fixtures, bright peach edge pixels and the original two-tone accent ramp.
-  return a >= 245 && r >= 100 && r <= 239 && r - g >= 28 && r - b >= 26 &&
-    (!preserveAccents || !dedicatedAccents.has(r << 16 | g << 8 | b));
-}
 
 function sampleStrands(assetId, template, asset, strands) {
   const [width, height] = asset.size;
@@ -51,7 +28,7 @@ function sampleStrands(assetId, template, asset, strands) {
       if (rank[at] && rank[at] < level) continue;
       const i = at * 4;
       const [r, g, b, a] = source.subarray(i, i + 4);
-      if (!isHair(r, g, b, a, assetId.includes('two_tone'))) continue;
+      if (!eligibleHair(r, g, b, a, assetId.includes('two_tone'))) continue;
       const strength = strandStrength(snap(ox + x), snap(oy + y), radius, points);
       if (strength <= 0) continue;
       rank[at] = level;

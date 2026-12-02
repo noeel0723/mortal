@@ -12,14 +12,14 @@
 8. Infant Avatar Foundation and Technical Validation
 9. Mature Avatar Foundation
 10. Elder Avatar Foundation
-11. Shared Wardrobe and Accessories
+11. Cross-age Appearance Compatibility, Shared Wardrobe and Accessories
 12. NPC Appearance Generation V2
 13. Genetic Inheritance System
 14. Complete Lifespan Integration, Production Activation, and Optimization
 15. Full Development Save Reset
 16. Fresh World and Gameplay Testing
 
-Adult and Teen are available in web gameplay. The Child, Infant, and Mature foundations are available in the workbench and tested through isolated age-transition fixtures. Mature covers ages 45–64, with age 55 for calibration. Elder covers ages 65 and above and now has both age-75 facial templates, shared anatomy, and six skin-aware aging variants per template in the workbench. Next, fit the shared hairstyles, gray pigment, garments and accessories before Elder technical validation. Complete the age-specific foundations before broad gameplay integration, NPC Appearance Generation V2, genetic inheritance, and the development save reset. Infant, Child, Mature and Elder production activation belongs to step 14. The reset follows integration and precedes fresh-world testing. [Teen web release audit](../assets/avatars/TEEN-WEB-RELEASE.md) · [Child technical validation](../assets/avatars/CHILD-TECHNICAL-VALIDATION.md) · [Infant technical validation](../assets/avatars/INFANT-TECHNICAL-VALIDATION.md) · [Mature technical validation](../assets/avatars/MATURE-TECHNICAL-VALIDATION.md) · [Elder facial validation and fitting handoff](../assets/avatars/ELDER-AGING-AUDIT.md)
+All 12 male and female anatomical templates have basic avatar foundations in the web workbench. Phase 8.5–8.7 completed Elder's shared hairstyles, gray pigment, garments and accessories, and tested the Mature-to-Elder birthday and save round trip. Adult and Teen remain available in web gameplay. Next, specify cross-age representations and fallback rules for persistent hairstyle, wardrobe and cosmetic choices before NPC Appearance Generation V2 and genetic inheritance. Infant, Child, Mature and Elder production activation belongs to step 14. The development save reset follows integration and precedes fresh-world testing. [Teen web release audit](../assets/avatars/TEEN-WEB-RELEASE.md) · [Child technical validation](../assets/avatars/CHILD-TECHNICAL-VALIDATION.md) · [Infant technical validation](../assets/avatars/INFANT-TECHNICAL-VALIDATION.md) · [Mature technical validation](../assets/avatars/MATURE-TECHNICAL-VALIDATION.md) · [Elder technical validation and cross-age handoff](../assets/avatars/ELDER-TECHNICAL-VALIDATION.md)
 
 ## Phase 1 · Playable core
 

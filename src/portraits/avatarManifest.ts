@@ -1,7 +1,8 @@
 import type { Appearance } from '../engine/appearance.ts';
-import type { HairPigmentPass } from './avatarHairPigmentation.ts';
+import type { HairPigmentCrop, HairPigmentPass } from './avatarHairPigmentation.ts';
 import { matureAgingFrames } from './matureAgingFrames.ts';
 import { elderAgingFrames } from './elderAgingFrames.ts';
+import { elderHairPigmentFrames } from './elderHairPigmentFrames.ts';
 import { matureHairPigmentFrames } from './matureHairPigmentFrames.ts';
 import { matureFemaleHeadwearRequiringHair, matureWardrobeChoices } from './matureWardrobe.ts';
 import type { Gender } from '../engine/types.ts';
@@ -69,7 +70,7 @@ export const avatarSlots = [
 ] as const;
 export type AvatarSlot = typeof avatarSlots[number];
 export type AvatarSelection = Partial<Record<AvatarSlot, string>>;
-type OutfitDependencies = { collar?: string; upperBody?: string };
+type OutfitDependencies = { collar?: string; upperBody?: string; neckAperture?: boolean };
 
 export type AvatarTemplate = {
   label: string;
@@ -77,6 +78,7 @@ export type AvatarTemplate = {
   base: string;
   aging?: string;
   hairPigmentation?: boolean;
+  elderGray4?: Readonly<Record<string, HairPigmentCrop | null>>;
   outfitDependencies?: Readonly<Record<string, OutfitDependencies>>;
   headwearRequiringHair?: readonly string[];
   reference: { file: string; size: AvatarSize };
@@ -779,7 +781,8 @@ for (const sex of ['male', 'female'] as const) {
       if (group.outfit) {
         const upperBody = layers[group.outfit]?.upperBody?.asset;
         if (upperBody) shareLayer(upperBody);
-        outfitDependencies[group.outfit] = { collar: group.collar, upperBody };
+        outfitDependencies[group.outfit] = { collar: group.collar, upperBody,
+          ...(layers[group.outfit]?.neckAperture && { neckAperture: true }) };
       }
       return [choice, group];
     }));
@@ -795,31 +798,31 @@ for (const sex of ['male', 'female'] as const) {
 
 for (const sex of ['male', 'female'] as const) {
   const id = `elder-${sex}` as const;
-  const adultId = `adult-${sex}` as const;
-  const adult = baseManifest.templates[adultId]!;
-  const adultCatalog = baseManifest.catalog[adultId]!;
+  const matureId = `mature-${sex}` as const;
+  const mature = templates[matureId]!;
+  const reviewed = catalog[matureId]!;
   const aging = `aging_elder_${sex}`;
   const [x, y, width, height] = elderAgingFrames[sex];
+  const elderGray4 = Object.fromEntries(Object.values(reviewed.hair ?? {}).flatMap((choice) =>
+    Object.values(choice).map((assetId) => [assetId, elderHairPigmentFrames[assetId] ?? null])));
   templates[id] = {
-    ...adult, label: sex === 'male' ? 'Male elder' : 'Female elder', aging,
-    reference: { file: `references/${sex}_elder_reference.png`, size: adult.size },
+    ...mature, label: sex === 'male' ? 'Male elder' : 'Female elder', aging, elderGray4,
+    reference: { file: `references/${sex}_elder_reference.png`, size: mature.size },
   };
   layers[aging] = {
     label: 'Elder aging detail', file: `layers/aligned/${aging}.png`, sourceFile: templates[id].reference.file,
     size: [width, height], slot: 'aging', templates: [id], anchor: 'origin', pivot: [-x, -y], palette: skinPalette,
   };
-  const shared: AvatarCatalog = {};
-  for (const [slot, choices] of Object.entries(adultFaceChoices) as [keyof typeof adultFaceChoices, readonly string[]][]) {
-    shared[slot] = Object.fromEntries(choices.map((choice) => {
-      const group = adultCatalog[slot]?.[choice];
-      const assetId = group?.[slot];
-      const asset = assetId && layers[assetId];
-      if (!group || !asset || !asset.templates.includes(adultId)) throw Error(`Missing verified Adult face mapping for ${id} ${slot}: ${choice}`);
-      layers[assetId] = { ...asset, templates: [...asset.templates, id] };
-      return [choice, group];
-    }));
+  // Elder uses the corresponding Mature geometry, including its fitted collars,
+  // hair offsets and open-neckline dependencies. Keep explicit template assignments.
+  const shared = new Set(Object.values(reviewed).flatMap((choices) => Object.values(choices).flatMap(Object.values)));
+  for (const assetId of shared) {
+    const asset = layers[assetId];
+    if (!asset?.templates.includes(matureId)) throw Error(`Missing verified Mature layer for ${id}: ${assetId}`);
+    layers[assetId] = { ...asset, templates: [...asset.templates, id] };
+    if (asset.upperBody) shared.add(asset.upperBody.asset);
   }
-  catalog[id] = shared;
+  catalog[id] = reviewed;
 }
 
 export const avatarManifest: AvatarManifest = { templates, layers, catalog };

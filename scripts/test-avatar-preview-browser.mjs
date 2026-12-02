@@ -785,6 +785,64 @@ try {
     assert.equal(await artboard.locator('[data-avatar-slot]').count(), 1);
     await study.selectOption('face');
     assert.equal(await aging.count(), 1);
+    await study.selectOption('complete');
+    const control = (name) => page.getByRole('combobox', { name, exact: true });
+    const support = page.getByTestId('elder-support');
+    const gray = page.getByTestId('gray-level');
+    const elderAge = page.getByRole('spinbutton', { name: 'Elder preview age' });
+    const front = artboard.locator('canvas[data-avatar-slot="frontHair"]');
+    const extra = front.and(artboard.locator('[data-elder-pigment="true"][data-pigment-ready="true"]'));
+    assert.equal(await elderAge.inputValue(), '75');
+    assert.match(await support.textContent(), /Fully supported/);
+    assert.equal(await gray.textContent(), 'Gray level 4 / 4');
+    await extra.waitFor();
+    for (const [age, rank] of [[65, 3], [70, 3], [71, 4], [82, 4], [90, 4]]) {
+      await elderAge.fill(String(age));
+      assert.equal(await gray.textContent(), `Gray level ${rank} / 4`);
+      assert.equal(await front.and(artboard.locator('[data-elder-pigment="true"]')).count(), rank === 4 ? 1 : 0);
+    }
+    await control('Aging profile').selectOption('');
+    assert.equal(await gray.textContent(), 'Gray level 3 / 4');
+    await control('Aging profile').selectOption('11');
+    await elderAge.fill('75');
+    assert.equal(await gray.textContent(), 'Gray level 3 / 4');
+    await elderAge.fill('82');
+    assert.equal(await gray.textContent(), 'Gray level 4 / 4');
+    await control('Headwear').selectOption('nba-snapback');
+    await control('Hair color').selectOption('Ash');
+    await extra.waitFor();
+    const clip = await front.evaluate((node) => getComputedStyle(node).clipPath);
+    assert.match(clip, /polygon\(/);
+    const dyed = page.getByRole('checkbox', { name: 'Dyed hair' });
+    await dyed.check();
+    assert.equal(await gray.textContent(), 'Gray level 0 / 4');
+    assert.equal(await front.count(), 0);
+    assert.equal(await artboard.locator('img[data-avatar-slot="frontHair"]').evaluate((node) => getComputedStyle(node).clipPath), clip);
+    await dyed.uncheck();
+    await control('Outfit').selectOption(sex === 'male' ? 'leather-jacket' : 'female-black-halter');
+    await control('Neck accessory').selectOption(sex === 'male' ? 'moon-chain' : 'heart-pendant');
+    assert.equal(await artboard.locator('[data-avatar-slot="upperBody"]').count(), sex === 'female' ? 1 : 0);
+    assert.equal(await artboard.locator('[data-avatar-slot="collar"]').count(), sex === 'male' ? 1 : 0);
+    assert.match(await artboard.locator('[data-avatar-slot="neckAccessory"]').getAttribute('src'), /_tucked\.png$/);
+    const rear = page.getByRole('checkbox', { name: 'Back hair', exact: true });
+    await rear.uncheck();
+    assert.equal(await artboard.locator('[data-avatar-slot="backHair"]').count(), 0);
+    await rear.check();
+    await comparison.selectOption('mature');
+    assert.equal(await panel.locator('[data-avatar-slot="outfit"]').count(), 1);
+    assert.equal(await panel.locator('[data-elder-pigment]').count(), 0);
+    await comparison.selectOption('adult');
+    assert.equal(await panel.locator('[data-avatar-slot="aging"]').count(), 0);
+    if (sex === 'female') {
+      await control('Headwear').selectOption('ribbon-bow');
+      await control('Hairstyle').selectOption('Bald');
+      assert.match(await support.textContent(), /Incomplete modular scene/);
+      assert.match(await artboard.locator('..').locator('..').textContent(), /requires fitted hair/);
+      assert.equal(await control('Headwear').inputValue(), 'ribbon-bow');
+    }
+    await control('Hairstyle').selectOption('Crop');
+    assert.match(await page.getByTestId('compatibility-hair').textContent(), /Crop.*unresolved/);
+    assert.equal(await rendering.textContent(), 'Procedural fallback');
   }
   for (const sex of ['male', 'female']) {
     await page.getByLabel('Template').selectOption(`teen-${sex}`);
@@ -1385,9 +1443,20 @@ try {
     await corrupted.locator('[data-avatar-slot]').first().waitFor({ state: 'detached' });
     assert.equal(await fixture.getAttribute('data-avatar-renderer'), 'procedural');
   }
+  const mountElder = (mode) => page.evaluate(async ({ fixtureUrl, mode }) => {
+    (await import(fixtureUrl)).mountElderReadiness(mode);
+  }, { fixtureUrl, mode });
+  const elderFixture = page.getByRole('img', { name: 'Elder readiness fixture' });
+  await mountElder('valid');
+  await elderFixture.and(page.locator('[data-avatar-renderer="png"]')).waitFor();
+  assert.equal(await elderFixture.locator('[data-elder-pigment="true"][data-pigment-ready="true"]').count(), 1);
+  await mountElder('corrupt-pigment');
+  await elderFixture.locator('[data-fixture-fallback]').waitFor();
+  await elderFixture.locator('[data-avatar-slot]').first().waitFor({ state: 'detached' });
+  assert.equal(await elderFixture.getAttribute('data-avatar-renderer'), 'procedural');
   assert.deepEqual(errors, []);
   assert.deepEqual(failedPngs, []);
-  console.log('Avatar workbench passed Adult, Teen, Child, Infant and Mature regressions, both Elder facial catalogs and diagnostics, and delayed/corrupt PNG fallback.');
+  console.log('Avatar workbench passed all six stages, Complete Elder gray progression, layered outfits and accessory diagnostics, and delayed/corrupt PNG fallback.');
 } finally {
   await browser.close();
 }

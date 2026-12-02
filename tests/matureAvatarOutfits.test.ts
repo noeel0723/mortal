@@ -35,16 +35,15 @@ test('Mature preserves reviewed Adult wardrobe IDs, artwork, dependencies and it
     const adultCatalog = avatarManifest.catalog[adult]!;
     const reviewed = avatarManifest.catalog[mature]!;
     assert.deepEqual(reviewed, adultCatalog);
-    for (const [part, group] of Object.entries(reviewed)) for (const choice of Object.values(group)) {
-      const templates = ['head', 'eyes', 'eyebrows', 'nose', 'mouth'].includes(part)
-        ? [adult, mature, adult.replace('adult-', 'elder-')] : [adult, mature];
+    const templates = [adult, mature, adult.replace('adult-', 'elder-')];
+    for (const group of Object.values(reviewed)) for (const choice of Object.values(group)) {
       for (const id of Object.values(choice)) assert.deepEqual(avatarManifest.layers[id]?.templates, templates);
     }
     for (const [index, garment] of Object.entries(reviewed.outfit!)) {
       const art = avatarManifest.layers[garment.outfit!]!;
       assert.deepEqual(avatarManifest.templates[mature]?.outfitDependencies?.[garment.outfit!],
         { collar: garment.collar, upperBody: art.upperBody?.asset }, index);
-      if (art.upperBody) assert.deepEqual(avatarManifest.layers[art.upperBody.asset]?.templates, [adult, mature]);
+      if (art.upperBody) assert.deepEqual(avatarManifest.layers[art.upperBody.asset]?.templates, templates);
     }
   }
 });

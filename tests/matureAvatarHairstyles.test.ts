@@ -31,7 +31,7 @@ test('Adult hairstyles share exact assets, palettes and frames with Mature and p
     for (const [hair, choice] of Object.entries(matureStyles)) {
       for (const id of Object.values(choice)) {
         const asset = avatarManifest.layers[id]!;
-        assert.deepEqual(asset.templates, [adult, mature]);
+        assert.deepEqual(asset.templates, [adult, mature, adult.replace('adult-', 'elder-')]);
         assert.ok(asset.grayPigment);
         paths.add(asset.file);
         if (asset.sourceFile) paths.add(asset.sourceFile);

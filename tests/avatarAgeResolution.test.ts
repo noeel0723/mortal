@@ -4,7 +4,9 @@ import { test } from 'node:test';
 import { decodeLife } from '../src/database/codec.ts';
 import { exportPortableLife, importPortableLife } from '../src/database/portableSave.ts';
 import type { Appearance } from '../src/engine/appearance.ts';
+import { agingProfile } from '../src/engine/appearance.ts';
 import { createLife } from '../src/engine/create.ts';
+import { playerPatient } from '../src/engine/healthTypes.ts';
 import { postTransaction } from '../src/engine/journal.ts';
 import { applyStyle } from '../src/engine/personalStyle.ts';
 import { advance } from '../src/engine/simulation.ts';
@@ -187,9 +189,9 @@ function avatarIdentity(life: Life) {
   };
 }
 
-function ageFixtureAndReload(before: Life) {
+function ageFixtureAndReload(before: Life, expectedAppearance = before.character.appearance) {
   const original = exportPortableLife(before);
-  const identity = structuredClone(avatarIdentity(before));
+  const identity = structuredClone({ ...avatarIdentity(before), appearance: expectedAppearance });
   const result = advance(before, { type: 'age' });
   assert.ok(result.life, result.error);
   assert.equal(result.life.character.age, before.character.age + 1);
@@ -204,8 +206,8 @@ function ageFixtureAndReload(before: Life) {
   return reloaded;
 }
 
-test('Adult → Mature → Elder uses exact stage geometry or complete fallback while Age Up and portable reload preserve equipped identity', () => {
-  const eligibility = [...webAvatarTemplateSupport, 'mature-male', 'mature-female'] as const;
+test('Adult → Mature → Elder replaces aging layers while Age Up and portable reload preserve equipped identity', () => {
+  const eligibility = [...webAvatarTemplateSupport, 'mature-male', 'mature-female', 'elder-male', 'elder-female'] as const;
   for (const gender of ['man', 'woman'] as const) for (const age of [44, 64]) for (const dyed of [true, undefined] as const) {
     const male = gender === 'man';
     const sex = male ? 'male' : 'female';
@@ -239,15 +241,53 @@ test('Adult → Mature → Elder uses exact stage geometry or complete fallback 
       assert.equal(portraitAging(45, 'mature', after.character.appearance).gray, 0);
     } else {
       assert.equal(first.scene.layers.some(({ pigment }) => !!pigment), !dyed);
-      assert.equal(second.mode, 'procedural');
+      assert.equal(second.mode, 'png');
       assert.equal(second.templateId, `elder-${sex}`);
-      assert.equal(second.preview, undefined);
-      assert.match(portraitSrc(after.character.appearance, 65, gender), /^data:image\/png;base64,/);
+      assert.equal(second.scene.template.anchors, first.scene.template.anchors);
+      assert.deepEqual(second.scene.layers.filter(({ slot }) => slot !== 'aging'), first.scene.layers.filter(({ slot }) => slot !== 'aging'));
+      assert.deepEqual(second.scene.layers.filter(({ slot }) => slot === 'aging').map(({ id }) => id), [`aging_elder_${sex}`]);
+      assert.equal(portraitAging(65, 'elder', after.character.appearance).gray, dyed ? 0 : 3);
+      assert.equal(resolvePlayableAvatar(after.character.appearance, 65, gender, () => assert.fail('Production requested an Elder image'),
+        avatarManifest, webAvatarTemplateSupport).mode, 'procedural');
     }
     const mature = age === 44 ? after : before;
     const off = resolvePlayableAvatar(mature.character.appearance, mature.character.age, gender,
       () => assert.fail('Production requested a Mature image'), avatarManifest, webAvatarTemplateSupport);
     assert.equal(off.mode, 'procedural');
+  }
+});
+
+test('The Elder birthday preserves saved choices while the engine initializes a missing legacy aging profile', () => {
+  for (const gender of ['man', 'woman'] as const) for (const hair of ['Bald', 'Crop', gender === 'man' ? 'Tousled' : 'Bob'] as const) {
+    const sex = gender === 'man' ? 'male' : 'female';
+    const before = avatarTransitionFixture(64, gender, { hair, aging: undefined, dyed: undefined });
+    assert.equal(before.character.appearance.aging, undefined);
+    const aging = agingProfile(before.seed, playerPatient);
+    const after = ageFixtureAndReload(before, { ...before.character.appearance, aging });
+    assert.equal(after.character.appearance.aging, aging);
+    const mature = `mature-${sex}` as const, elder = `elder-${sex}` as const;
+    const look = (life: Life, lookup = fromDisk) => resolvePlayableAvatar(life.character.appearance, life.character.age,
+      gender, lookup, avatarManifest, [mature, elder]);
+    const first = look(before), second = look(after);
+    assert.equal(second.templateId, elder);
+    if (hair === 'Crop') {
+      assert.equal(first.mode, 'procedural');
+      assert.equal(second.mode, 'procedural');
+      assert.match(second.issues.join(' '), /No PNG mapping for hair: Crop/);
+      assert.equal(after.character.appearance.hair, 'Crop');
+      continue;
+    }
+    assert.equal(first.mode, 'png');
+    assert.equal(second.mode, 'png');
+    assert.ok(first.scene.layers.every(({ pigment }) => !pigment));
+    const ranks = [...new Set(second.scene.layers.flatMap(({ pigment }) => pigment ? [pigment.level] : []))];
+    assert.deepEqual(ranks, hair === 'Bald' ? [] :
+      Array.from({ length: portraitAging(65, 'elder', { aging }).gray }, (_, index) => index + 1));
+    assert.equal(before.character.appearance.aging, undefined);
+    assert.deepEqual(look(after), second);
+    const missing = look(after, (file) => file.includes('aging_elder_') ? undefined : fromDisk(file));
+    assert.equal(missing.mode, 'procedural');
+    assert.match(missing.issues.join(' '), /Missing PNG.*aging_elder/);
   }
 });
 
