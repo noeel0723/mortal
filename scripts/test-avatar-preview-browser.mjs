@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { avatarManifest } from '../src/portraits/avatarManifest.ts';
 import { grayPigmentFile } from '../src/portraits/avatarHairPigmentation.ts';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { startBrowser, url } from './browserTestSupport.mjs';
 
 const browser = await startBrowser();
@@ -662,6 +663,70 @@ try {
     assert.match(await gray.textContent(), /Bald/);
     assert.equal(await artboard.locator('[data-avatar-slot$="Hair"]').count(), 0);
     assert.equal(await artboard.locator('[data-avatar-slot="aging"]').count(), 1);
+    await hair.selectOption(sex === 'male' ? 'Mullet' : 'Ponytail');
+    await study.selectOption('complete');
+    assert.equal(await age.inputValue(), '64');
+    assert.equal(await gray.textContent(), 'Gray level 3 / 4');
+    const support = page.getByTestId('mature-support');
+    assert.match(await support.textContent(), /Fully supported/);
+    const choose = (name) => page.getByRole('combobox', { name, exact: true });
+    const outfit = choose('Outfit');
+    const bySlot = (slot) => artboard.locator(`[data-avatar-slot="${slot}"]`);
+    const known = sex === 'male' ? ['Formal Suit', 'Blue Layers', 'Casual Tee', 'Denim Jacket', 'Hoodie'] :
+      ['Formal Suit', 'Ribbon Blouse', 'Half-Zip', 'Hanni Layered Tee', 'Cherry Tank Top'];
+    assert.deepEqual((await outfit.locator('optgroup[label="Basic Outfits"] option').allTextContents()).map((label) => label.trim()), known);
+    for (const index of ['0', '1', '2', '3', '4']) {
+      await outfit.selectOption(index);
+      assert.equal(await bySlot('outfit').count(), 1);
+      const open = sex === 'female' && index === '4';
+      assert.equal(await bySlot('upperBody').count(), open ? 1 : 0);
+      assert.equal(await bySlot('collar').count(), open ? 0 : 1);
+      assert.equal((await head.evaluate((element) => getComputedStyle(element).clipPath)) !== 'none', open);
+    }
+    await outfit.selectOption(sex === 'male' ? 'leather-jacket' : 'female-black-halter');
+    await choose('Neck accessory').selectOption(sex === 'male' ? 'moon-chain' : 'heart-pendant');
+    assert.match(await bySlot('neckAccessory').getAttribute('src'), /_tucked\.png/);
+    await choose('Headwear').selectOption(sex === 'male' ? 'nba-snapback' : 'french-beret');
+    await choose('Eyewear').selectOption('tide-frames');
+    if (sex === 'male') await choose('Facial hair').selectOption('Full Beard');
+    else await choose('Makeup').selectOption('On');
+    await front.and(artboard.locator('[data-pigment-ready="true"]')).waitFor();
+    const clip = await front.evaluate((canvas) => getComputedStyle(canvas).clipPath);
+    assert.match(clip, /polygon\(/);
+    assert.equal(await bySlot('headwear').count(), 1);
+    const order = await artboard.locator('[data-avatar-slot]').evaluateAll((layers) => layers.map((node) => node.dataset.avatarSlot));
+    assert.equal(order.indexOf('aging'), order.indexOf('head') + 1);
+    assert.ok(order.indexOf('glasses') > order.indexOf('aging') && order.at(-1) === 'headwear');
+    await dyed.check();
+    assert.equal(await front.count(), 0);
+    assert.equal(await bySlot('frontHair').evaluate((image) => getComputedStyle(image).clipPath), clip);
+    await dyed.uncheck();
+    await referenceSelect.selectOption('adult-hair');
+    assert.equal(await page.getByTestId('hair-comparison').locator('[data-avatar-slot="outfit"]').count(), 1);
+    assert.equal(await page.getByTestId('hair-comparison').locator('[data-avatar-slot="aging"]').count(), 0);
+    await page.getByRole('checkbox', { name: 'Runtime aging' }).uncheck();
+    assert.equal(await bySlot('aging').count(), 0);
+    await page.getByRole('checkbox', { name: 'Runtime aging' }).check();
+    await page.getByRole('checkbox', { name: '1:1 pixels' }).check();
+    assert.deepEqual(await artboard.evaluate((board) => [board.offsetWidth, board.offsetHeight]), [1254, 1254]);
+    for (const size of [144, 44, 36]) {
+      const thumbnail = page.getByTestId(`composition-${size}`);
+      assert.equal(await thumbnail.evaluate((node) => node.offsetWidth), size);
+      assert.equal(await thumbnail.locator('[data-avatar-slot="aging"]').count(), 1);
+      await thumbnail.locator('canvas[data-pigment-ready="true"]').first().waitFor();
+    }
+    if (sex === 'female') {
+      await choose('Headwear').selectOption('ribbon-bow');
+      await hair.selectOption('Bald');
+      assert.match(await support.textContent(), /Incomplete modular scene/);
+      assert.match(await artboard.locator('..').locator('..').textContent(), /requires fitted hair/i);
+      assert.equal(await choose('Headwear').inputValue(), 'ribbon-bow');
+      assert.equal(await bySlot('headwear').count(), 0);
+    }
+    await choose('Headwear').selectOption('Sun Hat');
+    assert.match(await support.textContent(), /Incomplete modular scene/);
+    assert.equal(await choose('Headwear').inputValue(), 'Sun Hat');
+    assert.equal(await rendering.textContent(), 'Procedural fallback');
   }
   await age.fill('90');
   assert.match(await availability.textContent(), /Planned.*elder-female/);
@@ -1236,9 +1301,37 @@ try {
     await page.setViewportSize({ width: 320, height: 640 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth));
   }
+  const fixtureUrl = '/@fs/' + fileURLToPath(new URL('fixtures/mature-avatar-readiness.ts', import.meta.url)).replaceAll('\\', '/');
+  const mount = (mode) => page.evaluate(async ({ fixtureUrl, mode }) => {
+    (await import(fixtureUrl)).mountMatureReadiness(mode);
+  }, { fixtureUrl, mode });
+  const pending = Promise.withResolvers();
+  await page.route('**/mature-fixture-delayed-collar.png', async (route) => {
+    await pending.promise;
+    await route.fulfill({ contentType: 'image/png', body: readFileSync(new URL(
+      '../assets/avatars/layers/aligned/collar_male_wardrobe_leather_jacket.png', import.meta.url)) });
+  });
+  const fixture = page.getByRole('img', { name: 'Mature readiness fixture' });
+  try {
+    await Promise.all([page.waitForRequest('**/mature-fixture-delayed-collar.png', { timeout: 15_000 }), mount('delayed')]);
+    await fixture.locator('[data-fixture-fallback]').waitFor();
+    assert.equal(await fixture.getAttribute('data-avatar-renderer'), 'procedural');
+    assert.equal(await fixture.locator(':scope > span').evaluate((node) => getComputedStyle(node).opacity), '0');
+  } finally {
+    pending.resolve();
+  }
+  await page.locator('[data-fixture-mode="delayed"] [data-avatar-renderer="png"]').waitFor();
+  assert.equal(await fixture.locator('[data-fixture-fallback]').count(), 0);
+  for (const mode of ['corrupt-garment', 'corrupt-pigment']) {
+    await mount(mode);
+    const corrupted = page.locator(`[data-fixture-mode="${mode}"]`);
+    await corrupted.locator('[data-fixture-fallback]').waitFor();
+    await corrupted.locator('[data-avatar-slot]').first().waitFor({ state: 'detached' });
+    assert.equal(await fixture.getAttribute('data-avatar-renderer'), 'procedural');
+  }
   assert.deepEqual(errors, []);
   assert.deepEqual(failedPngs, []);
-  console.log('Avatar workbench passed Adult, Teen, Child and Infant calibration, all 90 Child and eight Infant hair and outfit pairs, Mature comparisons and six skin tints, compatibility diagnostics and gameplay fallback.');
+  console.log('Avatar workbench passed the Adult, Teen, Child and Infant regressions, Complete Mature wardrobe and pigmented headwear, and delayed/corrupt PNG fallback.');
 } finally {
   await browser.close();
 }

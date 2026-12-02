@@ -53,7 +53,7 @@ function cell(stage, gender) {
   const base = avatarManifest.layers[template.base];
   const hasBase = base?.slot === 'head' && base.templates.includes(id) && existsSync(new URL(base.file, root));
   if (!avatarManifest.catalog[id] || !hasBase) return `\`${id}\` · registered, catalog or base incomplete`;
-  if (stage === 'mature') return `\`${id}\` · [facial and hairstyle calibration](MATURE-HAIRSTYLE-AUDIT.md), ${preparedAgeDetail(id, template)}/6 aging palettes · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
+  if (stage === 'mature') return `\`${id}\` · [complete workbench](MATURE-TECHNICAL-VALIDATION.md), ${preparedAgeDetail(id, template)}/6 aging palettes · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
   if (stage === 'infant') return `\`${id}\` · ${basicOutfits(id, avatarManifest.catalog[id])} basic outfit · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
   if (stage === 'teen' || stage === 'child') return `\`${id}\` · ${basicOutfits(id, avatarManifest.catalog[id])}/5 basic outfits · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
   return `\`${id}\` · registered, ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'web opt-in pending'}`;
@@ -76,11 +76,14 @@ for (const [templateId, template] of Object.entries(avatarManifest.templates)) {
       Object.values(catalog[slot] ?? {}).filter((group) => isPresent(templateId, group)).length);
     const shapes = counts.reduce((total, count) => total * count, 1);
     const styles = Object.values(catalog.hair ?? {}).filter((group) => isPresent(templateId, group)).length;
+    const garments = Object.entries(catalog.outfit ?? {}).filter(([, group]) => isPresent(templateId, group));
+    const basic = garments.filter(([choice]) => /^[0-4]$/.test(choice)).length;
     const pigmentPaths = webAvatarRuntimeFiles(avatarManifest, [templateId]).filter((file) => file.startsWith('layers/pigment/'));
     const pigmentPresent = pigmentPaths.filter((file) => existsSync(new URL(file, root))).length;
     lines.push(`The Adult clean head and ${counts.reduce((total, count) => total + count, 0)} prepared Adult facial features retain their shared runtime IDs. Facial Calibration supports ${shapes} shapes.`,
       `Hairstyle Calibration shares ${styles} Adult choices including Bald, for ${shapes * styles} facial and hairstyle combinations. ${pigmentPresent}/${pigmentPaths.length} cropped gray pigment passes are present.`,
-      `${preparedAgeDetail(templateId, template)}/6 prepared skin variants for the required aging layer. See the [hairstyle audit](MATURE-HAIRSTYLE-AUDIT.md) and [aging audit](MATURE-AGING-AUDIT.md) for garment and accessory follow-up.`, '');
+      `Complete Mature Avatar shares ${basic}/5 basic outfits and ${garments.length - basic} purchased choices, for ${styles * basic} basic outfit/hair pairings and ${shapes * styles * basic} complete basic shapes. See the [outfit audit](MATURE-OUTFIT-AUDIT.md) and [technical validation](MATURE-TECHNICAL-VALIDATION.md).`,
+      `${preparedAgeDetail(templateId, template)}/6 prepared skin variants for the required aging layer.`, '');
   }
   if (infant) {
     const counts = ['eyes', 'eyebrows', 'nose', 'mouth'].map((slot) =>

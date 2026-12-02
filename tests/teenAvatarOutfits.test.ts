@@ -43,7 +43,7 @@ test('all ten Teen basics resolve their labeled fitted passes while preserving t
     const template = avatarManifest.templates[id]!;
     const source = avatarManifest.layers[avatarManifest.catalog[adult]!.outfit![adultChoice]!.outfit!]!;
     assert.equal(teenOutfitFrames[id][0].sourceFile, source.sourceFile);
-    assert.deepEqual(source.templates, [adult]);
+    assert.deepEqual(source.templates, [adult, adult.replace('adult-', 'mature-')]);
     assert.deepEqual(Object.keys(avatarManifest.catalog[id]!.outfit!), indices.map(String));
     assert.equal(basicOutfitLabels({ age: 15, gender })[index], outfitDefaults[index]);
     const fittedBody = avatarManifest.catalog[id]!.outfit![index]!.outfit!;

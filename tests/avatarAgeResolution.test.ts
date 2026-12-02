@@ -16,6 +16,7 @@ import { playableAvatar, resolveAvatarAppearance, resolvePlayableAvatar, webAvat
 import type { AvatarResolution } from '../src/portraits/avatarScene.ts';
 import { portraitSrc } from '../src/portraits/portrait.ts';
 import { portraitAge } from '../src/portraits/portraitAge.ts';
+import { portraitAging } from '../src/portraits/portraitAging.ts';
 
 const fromDisk = (file: string) => existsSync(new URL(`../assets/avatars/${file}`, import.meta.url)) ? file : undefined;
 const childTransitionTemplates = [...webAvatarTemplateSupport, 'child-male', 'child-female'] as const satisfies readonly AvatarTemplateId[];
@@ -206,6 +207,53 @@ function ageFixtureAndReload(before: Life) {
   assert.equal(exportPortableLife(before), original);
   return reloaded;
 }
+
+test('Adult → Mature → Elder uses exact stage geometry or complete fallback while Age Up and portable reload preserve equipped identity', () => {
+  const eligibility = [...webAvatarTemplateSupport, 'mature-male', 'mature-female'] as const;
+  for (const gender of ['man', 'woman'] as const) for (const age of [44, 64]) for (const dyed of [true, undefined] as const) {
+    const male = gender === 'man';
+    const sex = male ? 'male' : 'female';
+    const before = avatarTransitionFixture(age, gender, {
+      hair: male ? 'Mullet' : 'Ponytail', aging: 0, dyed, beard: male ? 'Short Beard' : undefined,
+      freckles: 'Freckles',
+    });
+    const items = [
+      ['outfit', male ? 'leather-jacket' : 'female-black-halter'],
+      ['hat', 'nba-snapback'], ['glasses', male ? 'tide-frames' : 'rose-clear-frames'],
+      ['neck', male ? 'moon-chain' : 'heart-pendant'], ['ear', 'seed-earclips'],
+    ] as const;
+    for (const [slot, item] of items) {
+      assert.equal(applyStyle(before, { type: 'personal-style', change: 'buy', item }), null, item);
+      assert.equal(applyStyle(before, { type: 'personal-style', change: 'wear', slot, item }), null, item);
+    }
+    assert.equal(applyStyle(before, { type: 'personal-style', change: 'tattoo', design: 'comet' }), null);
+    const after = ageFixtureAndReload(before);
+    const resolve = ({ character }: Life) =>
+      resolvePlayableAvatar(character.appearance, character.age, gender, fromDisk, avatarManifest, eligibility);
+    const first = resolve(before);
+    const second = resolve(after);
+    assert.equal(first.mode, 'png');
+    assert.equal(first.templateId, `${age === 44 ? 'adult' : 'mature'}-${sex}`);
+    if (age === 44) {
+      assert.equal(second.mode, 'png');
+      assert.equal(second.templateId, `mature-${sex}`);
+      assert.equal(second.scene.template.anchors, first.scene.template.anchors);
+      assert.deepEqual(second.scene.layers.filter(({ slot }) => slot !== 'aging'), first.scene.layers);
+      assert.ok(second.scene.layers.some(({ slot }) => slot === 'aging'));
+      assert.equal(portraitAging(45, 'mature', after.character.appearance).gray, 0);
+    } else {
+      assert.equal(first.scene.layers.some(({ pigment }) => !!pigment), !dyed);
+      assert.equal(second.mode, 'procedural');
+      assert.equal(second.templateId, `elder-${sex}`);
+      assert.equal(second.preview, undefined);
+      assert.match(portraitSrc(after.character.appearance, 65, gender), /^data:image\/png;base64,/);
+    }
+    const mature = age === 44 ? after : before;
+    const off = resolvePlayableAvatar(mature.character.appearance, mature.character.age, gender,
+      () => assert.fail('Production requested a Mature image'), avatarManifest, webAvatarTemplateSupport);
+    assert.equal(off.mode, 'procedural');
+  }
+});
 
 const transitionFixtures = [
   { age: 2, stages: ['infant', 'child'], cases: [

@@ -140,18 +140,11 @@ test('Pigment crops stay within their original hair pixels, preserve paired fram
 });
 
 test('Opt-in Mature resolution requires the aging declaration, its palette and each active pigment source', () => {
-  for (const { adult, mature, appearance, gender } of fixtures) {
+  for (const { mature, appearance, gender } of fixtures) {
     const matureTemplate = avatarManifest.templates[mature]!;
     const aging = matureTemplate.aging!;
     const agingAsset = avatarManifest.layers[aging]!;
-    const adultGarment = avatarManifest.catalog[adult]!.outfit!['0']!.outfit!;
-    const outfit = 'mature-fixture-outfit';
-    const fixture: AvatarManifest = {
-      ...avatarManifest,
-      layers: { ...avatarManifest.layers, [outfit]: { ...avatarManifest.layers[adultGarment]!, templates: [mature] } },
-      catalog: { ...avatarManifest.catalog,
-        [mature]: { ...avatarManifest.catalog[mature], outfit: { 0: { outfit } } } },
-    };
+    const fixture: AvatarManifest = avatarManifest;
     const app = Object.freeze({ ...appearance, aging: 0, skin: 5 });
     assert.equal(resolvePlayableAvatar(app, 64, gender, available, fixture, webAvatarTemplateSupport).mode, 'procedural');
     const resolve = (manifest = fixture, source = available, age = 64, dyed?: true) =>

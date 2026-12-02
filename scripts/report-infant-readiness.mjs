@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
-import { Buffer } from 'node:buffer';
-import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { generateAppearance } from '../src/engine/appearance.ts';
 import { avatarManifest, hairstyleReviewedForOutfit } from '../src/portraits/avatarManifest.ts';
 import { avatarVariantFile } from '../src/portraits/avatarPalettes.ts';
 import { webAvatarRuntimeFiles } from '../src/portraits/avatarRuntimeFiles.ts';
 import { resolvePlayableAvatar, webAvatarTemplateSupport } from '../src/portraits/avatarScene.ts';
 import { readRgba } from './lib/avatar-png.mjs';
+import { auditAvatarBuild } from './lib/avatar-build-audit.mjs';
 
 const root = new URL('../assets/avatars/', import.meta.url);
 const templates = [['infant-male', 'man'], ['infant-female', 'woman']];
@@ -90,43 +89,9 @@ function seededCoverage(id, gender) {
 }
 
 function auditBuild() {
-  const dist = new URL('../dist/web/', import.meta.url);
-  const serviceWorker = readFileSync(new URL('sw.js', dist), 'utf8');
-  const list = serviceWorker.match(/^const files = (.*);$/m);
-  assert.ok(list, 'Missing precache file list in the built service worker.');
-  const precache = JSON.parse(list[1]);
-  const keys = new Set(), cachedImageHashes = new Set();
-  const hash = (data) => createHash('sha256').update(data).digest('hex');
-  for (const path of precache) {
-    const data = readFileSync(new URL(path, dist));
-    if (path.endsWith('.png')) cachedImageHashes.add(hash(data));
-    if (!path.endsWith('.js')) continue;
-    const code = data.toString('utf8');
-    for (const [, key] of code.matchAll(/["']((?:layers|references)\/[^"'\\]+\.png)["']\s*:/g)) keys.add(key);
-    for (const [, png] of code.matchAll(/data:image\/png;base64,([A-Za-z0-9+/]+=*)/g)) {
-      cachedImageHashes.add(hash(Buffer.from(png, 'base64')));
-    }
-  }
-  assert.deepEqual([...keys].sort(), productionPaths, 'Unexpected asset keys in the built production map.');
-  const developmentName = /_(?:child|infant)_|avatar-preview/;
-  assert.ok(precache.every((file) => !developmentName.test(file)), 'A workbench asset URL was precached.');
-  assert.ok(readdirSync(new URL('assets/', dist)).every((file) => !developmentName.test(file)), 'A workbench PNG was emitted.');
-
-  const fileHash = (file) => hash(readFileSync(new URL(file, root)));
-  const activeHashes = new Set(productionPaths.map(fileHash));
-  for (const file of productionPaths) assert.ok(cachedImageHashes.has(fileHash(file)), `Missing production PNG bytes for ${file}`);
-  const shared = [];
-  for (const file of developmentPaths) {
-    assert.ok(!keys.has(file), `Development-only production map key ${file}`);
-    const digest = fileHash(file);
-    if (activeHashes.has(digest)) shared.push(file);
-    else assert.ok(!cachedImageHashes.has(digest), `Development-only precached PNG bytes for ${file}`);
-  }
+  const { shared, ...build } = auditAvatarBuild({ root, productionPaths, developmentPaths, developmentName: /_(?:child|infant)_|avatar-preview/ });
   return {
-    productionMapKeys: keys.size,
-    developmentPathsExcluded: developmentPaths.length,
-    developmentOnlyHashesExcluded: developmentPaths.length - shared.length,
-    sharedContentAlreadyInProduction: shared.length,
+    ...build, sharedContentAlreadyInProduction: shared.length,
     infantSharedContentAlreadyInProduction: shared.filter((path) => infantPaths.includes(path)).length,
   };
 }

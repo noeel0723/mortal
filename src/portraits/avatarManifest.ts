@@ -2,6 +2,7 @@ import type { Appearance } from '../engine/appearance.ts';
 import type { HairPigmentPass } from './avatarHairPigmentation.ts';
 import { matureAgingFrames } from './matureAgingFrames.ts';
 import { matureHairPigmentFrames } from './matureHairPigmentFrames.ts';
+import { matureFemaleHeadwearRequiringHair, matureWardrobeChoices } from './matureWardrobe.ts';
 import type { Gender } from '../engine/types.ts';
 import { femaleBasicOutfits, femaleWardrobeArtwork, maleBasicOutfits, piercings, styleItems, tattoos } from '../data/personalStyle.ts';
 import type { StyleItem } from '../data/personalStyle.ts';
@@ -67,6 +68,7 @@ export const avatarSlots = [
 ] as const;
 export type AvatarSlot = typeof avatarSlots[number];
 export type AvatarSelection = Partial<Record<AvatarSlot, string>>;
+type OutfitDependencies = { collar?: string; upperBody?: string };
 
 export type AvatarTemplate = {
   label: string;
@@ -74,6 +76,8 @@ export type AvatarTemplate = {
   base: string;
   aging?: string;
   hairPigmentation?: boolean;
+  outfitDependencies?: Readonly<Record<string, OutfitDependencies>>;
+  headwearRequiringHair?: readonly string[];
   reference: { file: string; size: AvatarSize };
   anchors: Readonly<Record<AvatarAnchor, AvatarPoint>>;
 };
@@ -749,8 +753,10 @@ for (const sex of ['male', 'female'] as const) {
   const adultCatalog = baseManifest.catalog[adultId]!;
   const aging = `aging_mature_${sex}`;
   const [x, y, width, height] = matureAgingFrames[sex];
+  const outfitDependencies: Record<string, OutfitDependencies> = {};
   templates[id] = {
-    ...adult, label: sex === 'male' ? 'Male mature' : 'Female mature', aging, hairPigmentation: true,
+    ...adult, label: sex === 'male' ? 'Male mature' : 'Female mature', aging, hairPigmentation: true, outfitDependencies,
+    ...(sex === 'female' && { headwearRequiringHair: matureFemaleHeadwearRequiringHair }),
     reference: { file: `references/${sex}_mature_reference.png`, size: adult.size },
   };
   layers[aging] = {
@@ -759,24 +765,29 @@ for (const sex of ['male', 'female'] as const) {
     anchor: 'origin', pivot: [-x, -y], palette: skinPalette,
   };
   const shared: AvatarCatalog = {};
-  for (const [component, choices] of Object.entries(matureFaceChoices)) {
-    const part = component as keyof typeof matureFaceChoices;
+  function shareLayer(assetId: string) {
+    const asset = layers[assetId];
+    if (!asset?.templates.includes(adultId)) throw Error(`Missing verified Adult layer for ${id}: ${assetId}`);
+    if (!asset.templates.includes(id)) layers[assetId] = { ...asset, templates: [...asset.templates, id] };
+  }
+  for (const [part, choices] of Object.entries({ ...matureFaceChoices, ...matureWardrobeChoices[sex] }) as [AvatarComponent, readonly string[]][]) {
     shared[part] = Object.fromEntries(choices.map((choice) => {
       const group = adultCatalog[part]?.[choice];
-      const layer = group?.[part];
-      if (!group || !layer || !layers[layer]?.templates.includes(adultId)) {
-        throw Error(`Missing verified Adult layer for ${id} ${part}: ${choice}`);
+      if (!group?.[avatarComponentSlots[part][0]]) throw Error(`Missing verified Adult mapping for ${id} ${part}: ${choice}`);
+      for (const assetId of Object.values(group)) shareLayer(assetId);
+      if (group.outfit) {
+        const upperBody = layers[group.outfit]?.upperBody?.asset;
+        if (upperBody) shareLayer(upperBody);
+        outfitDependencies[group.outfit] = { collar: group.collar, upperBody };
       }
-      const asset = layers[layer];
-      layers[layer] = { ...asset, templates: [...asset.templates, id] };
       return [choice, group];
     }));
   }
   shared.hair = Object.fromEntries(Object.entries(adultCatalog.hair ?? {}).filter(([style, group]) =>
     style === 'Bald' || (Object.values(group).length > 0 && Object.values(group).every((assetId) => Object.hasOwn(matureHairPigmentFrames, assetId)))));
   for (const group of Object.values(shared.hair)) for (const assetId of Object.values(group)) {
-    const asset = layers[assetId]!;
-    layers[assetId] = { ...asset, templates: [...asset.templates, id], grayPigment: matureHairPigmentFrames[assetId] };
+    shareLayer(assetId);
+    layers[assetId] = { ...layers[assetId]!, grayPigment: matureHairPigmentFrames[assetId] };
   }
   catalog[id] = shared;
 }

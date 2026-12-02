@@ -37,8 +37,7 @@ test('female face and avatar presets register the seven supplied sources and ana
   assert.deepEqual(scene.layers.map(({ slot }) => slot), ['backHair', 'outfit', 'head', 'collar', 'eyebrows', 'eyes', 'nose', 'mouth', 'frontHair']);
   const supplied = scene.layers.flatMap(({ id }) => {
     const asset = avatarManifest.layers[id]!;
-    const shared = ['head', 'eyes', 'eyebrows', 'nose', 'mouth', 'backHair', 'frontHair'].includes(asset.slot);
-    assert.deepEqual(asset.templates, shared ? ['adult-female', 'mature-female'] : ['adult-female']);
+    assert.deepEqual(asset.templates, ['adult-female', 'mature-female']);
     return asset.sourceFile ? [asset.sourceFile] : [];
   });
   assert.equal(new Set(supplied).size, 7);
@@ -153,8 +152,7 @@ test('all supplied and reused female components have their own supported layer m
   for (const [id, { sourceFile }] of frames) {
     assert.ok(ids.has(id), id);
     const asset = avatarManifest.layers[id]!;
-    const shared = ['eyes', 'eyebrows', 'nose', 'mouth', 'backHair', 'frontHair'].includes(asset.slot);
-    assert.deepEqual(asset.templates, shared ? ['adult-female', 'mature-female'] : ['adult-female']);
+    assert.deepEqual(asset.templates, ['adult-female', 'mature-female']);
     assert.equal(asset.sourceFile, sourceFile);
     assert.ok(existsSync(disk(sourceFile)) && existsSync(disk(asset.file)), id);
   }

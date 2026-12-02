@@ -15,7 +15,7 @@ Each PNG portrait requires compatible assets for its exact age and gender templa
 | Child | 3–11 | `child-male` · 5/5 basic outfits · procedural gameplay | `child-female` · 5/5 basic outfits · procedural gameplay |
 | Teen | 12–17 | `teen-male` · 5/5 basic outfits · PNG for supported combinations | `teen-female` · 5/5 basic outfits · PNG for supported combinations |
 | Adult | 18–44 | `adult-male` · registered, PNG for supported combinations | `adult-female` · registered, PNG for supported combinations |
-| Mature | 45–64 | `mature-male` · [facial and hairstyle calibration](MATURE-HAIRSTYLE-AUDIT.md), 6/6 aging palettes · procedural gameplay | `mature-female` · [facial and hairstyle calibration](MATURE-HAIRSTYLE-AUDIT.md), 6/6 aging palettes · procedural gameplay |
+| Mature | 45–64 | `mature-male` · [complete workbench](MATURE-TECHNICAL-VALIDATION.md), 6/6 aging palettes · procedural gameplay | `mature-female` · [complete workbench](MATURE-TECHNICAL-VALIDATION.md), 6/6 aging palettes · procedural gameplay |
 | Elder | 65+ | `elder-male` · planned, no PNG artwork | `elder-female` · planned, no PNG artwork |
 
 ## Male adult
@@ -208,7 +208,8 @@ See the [Infant technical validation](INFANT-TECHNICAL-VALIDATION.md) for seeded
 
 The Adult clean head and 15 prepared Adult facial features retain their shared runtime IDs. Facial Calibration supports 192 shapes.
 Hairstyle Calibration shares 10 Adult choices including Bald, for 1920 facial and hairstyle combinations. 38/38 cropped gray pigment passes are present.
-6/6 prepared skin variants for the required aging layer. See the [hairstyle audit](MATURE-HAIRSTYLE-AUDIT.md) and [aging audit](MATURE-AGING-AUDIT.md) for garment and accessory follow-up.
+Complete Mature Avatar shares 5/5 basic outfits and 11 purchased choices, for 50 basic outfit/hair pairings and 9600 complete basic shapes. See the [outfit audit](MATURE-OUTFIT-AUDIT.md) and [technical validation](MATURE-TECHNICAL-VALIDATION.md).
+6/6 prepared skin variants for the required aging layer.
 
 | Component | PNG-ready or intentionally bare | Missing artwork |
 | --- | --- | --- |
@@ -217,22 +218,23 @@ Hairstyle Calibration shares 10 Adult choices including Bald, for 1920 facial an
 | Eyebrows | `Classic`, `Straight`, `Arched` | — |
 | Nose | `Button`, `Straight`, `Wide`, `Upturned` | — |
 | Mouth | `Natural`, `Smile`, `Full`, `Small` | — |
-| Facial hair | `Clean Shaven` | `Light Stubble`, `Heavy Stubble`, `Mustache`, `Goatee`, `Short Beard`, `Full Beard` |
-| Outfit | — | `0`, `1`, `2`, `3`, `4`, `canvas-crew`, `harbor-suit`, `track-zip`, `night-pass`, `shop-coat`, `festival-wrap`, `velvet-collar`, `casual-tee`, `ferrari-jacket`, `itadori-hoodie`, `jester-hoodie`, `korean-tshirt`, `leather-jacket`, `manchester-united`, `spidey-hoodie`, `spidey-shirt`, `white-hoodie`, `white-sweatshirt`, `female-bape-hoodie`, `female-blue-dress`, `female-formal-shirt`, `female-black-halter`, `female-fur-hoodie`, `female-newjeans-jersey`, `female-off-shoulder`, `female-sailor-tee`, `female-sports-bra` |
-| Headwear | `None` | `Ferrari Edition Cap`, `Knit Beanie`, `Bucket Hat`, `Fedora`, `Sun Hat`, `Black Cap`, `White Cap`, `New Era Cap`, `rain-crown`, `lookout-hat`, `ducati-cap`, `ferrari-racing-cap`, `monsters-university-cap`, `mugiwara-straw-hat`, `nba-snapback`, `spidey-cap`, `french-beret`, `ribbon-headband`, `ribbon-bow` |
-| Eyewear | `None` | `Tony Stark Glasses`, `Round Frames`, `Aviators`, `Square Frames`, `Cat-Eye Frames`, `Prescription Frames`, `tide-frames`, `dusk-frames`, `oval-gold-frames`, `rose-clear-frames` |
-| Earrings | `None` | `seed-earclips`, `kite-earclips`, `pearl-stud-earrings`, `silver-star-earrings` |
-| Neck accessory | `None` | `moon-chain`, `woven-chain`, `heart-pendant`, `velvet-choker` |
-| Makeup | `Off` | `On` |
-| Freckles | `None` | `Freckles` |
-| Tattoo | `(none)` | `sprig`, `comet`, `waves` |
-| Piercing | `(none)` | `stud`, `ring`, `gem` |
+| Facial hair | `Clean Shaven`, `Light Stubble`, `Heavy Stubble`, `Mustache`, `Goatee`, `Short Beard`, `Full Beard` | — |
+| Outfit | `0`, `1`, `2`, `3`, `4`, `casual-tee`, `ferrari-jacket`, `itadori-hoodie`, `jester-hoodie`, `korean-tshirt`, `leather-jacket`, `manchester-united`, `spidey-hoodie`, `spidey-shirt`, `white-hoodie`, `white-sweatshirt` | `canvas-crew`, `harbor-suit`, `track-zip`, `night-pass`, `shop-coat`, `festival-wrap`, `velvet-collar`, `female-bape-hoodie`, `female-blue-dress`, `female-formal-shirt`, `female-black-halter`, `female-fur-hoodie`, `female-newjeans-jersey`, `female-off-shoulder`, `female-sailor-tee`, `female-sports-bra` |
+| Headwear | `None`, `Fedora`, `Black Cap`, `White Cap`, `New Era Cap`, `ducati-cap`, `ferrari-racing-cap`, `monsters-university-cap`, `mugiwara-straw-hat`, `nba-snapback`, `spidey-cap` | `Ferrari Edition Cap`, `Knit Beanie`, `Bucket Hat`, `Sun Hat`, `rain-crown`, `lookout-hat`, `french-beret`, `ribbon-headband`, `ribbon-bow` |
+| Eyewear | `None`, `Tony Stark Glasses`, `Round Frames`, `Aviators`, `Square Frames`, `Cat-Eye Frames`, `Prescription Frames`, `tide-frames`, `dusk-frames` | `oval-gold-frames`, `rose-clear-frames` |
+| Earrings | `None`, `seed-earclips`, `kite-earclips` | `pearl-stud-earrings`, `silver-star-earrings` |
+| Neck accessory | `None`, `moon-chain`, `woven-chain` | `heart-pendant`, `velvet-choker` |
+| Makeup | `Off`, `On` | — |
+| Freckles | `None`, `Freckles` | — |
+| Tattoo | `(none)`, `sprig`, `comet`, `waves` | — |
+| Piercing | `(none)`, `stud`, `ring`, `gem` | — |
 
 ## Female mature
 
 The Adult clean head and 15 prepared Adult facial features retain their shared runtime IDs. Facial Calibration supports 192 shapes.
 Hairstyle Calibration shares 8 Adult choices including Bald, for 1536 facial and hairstyle combinations. 41/41 cropped gray pigment passes are present.
-6/6 prepared skin variants for the required aging layer. See the [hairstyle audit](MATURE-HAIRSTYLE-AUDIT.md) and [aging audit](MATURE-AGING-AUDIT.md) for garment and accessory follow-up.
+Complete Mature Avatar shares 5/5 basic outfits and 9 purchased choices, for 40 basic outfit/hair pairings and 7680 complete basic shapes. See the [outfit audit](MATURE-OUTFIT-AUDIT.md) and [technical validation](MATURE-TECHNICAL-VALIDATION.md).
+6/6 prepared skin variants for the required aging layer.
 
 | Component | PNG-ready or intentionally bare | Missing artwork |
 | --- | --- | --- |
@@ -242,15 +244,15 @@ Hairstyle Calibration shares 8 Adult choices including Bald, for 1536 facial and
 | Nose | `Button`, `Straight`, `Wide`, `Upturned` | — |
 | Mouth | `Natural`, `Smile`, `Full`, `Small` | — |
 | Facial hair | `Clean Shaven` | `Light Stubble`, `Heavy Stubble`, `Mustache`, `Goatee`, `Short Beard`, `Full Beard` |
-| Outfit | — | `0`, `1`, `2`, `3`, `4`, `canvas-crew`, `harbor-suit`, `track-zip`, `night-pass`, `shop-coat`, `festival-wrap`, `velvet-collar`, `casual-tee`, `ferrari-jacket`, `itadori-hoodie`, `jester-hoodie`, `korean-tshirt`, `leather-jacket`, `manchester-united`, `spidey-hoodie`, `spidey-shirt`, `white-hoodie`, `white-sweatshirt`, `female-bape-hoodie`, `female-blue-dress`, `female-formal-shirt`, `female-black-halter`, `female-fur-hoodie`, `female-newjeans-jersey`, `female-off-shoulder`, `female-sailor-tee`, `female-sports-bra` |
-| Headwear | `None` | `Ferrari Edition Cap`, `Knit Beanie`, `Bucket Hat`, `Fedora`, `Sun Hat`, `Black Cap`, `White Cap`, `New Era Cap`, `rain-crown`, `lookout-hat`, `ducati-cap`, `ferrari-racing-cap`, `monsters-university-cap`, `mugiwara-straw-hat`, `nba-snapback`, `spidey-cap`, `french-beret`, `ribbon-headband`, `ribbon-bow` |
-| Eyewear | `None` | `Tony Stark Glasses`, `Round Frames`, `Aviators`, `Square Frames`, `Cat-Eye Frames`, `Prescription Frames`, `tide-frames`, `dusk-frames`, `oval-gold-frames`, `rose-clear-frames` |
-| Earrings | `None` | `seed-earclips`, `kite-earclips`, `pearl-stud-earrings`, `silver-star-earrings` |
-| Neck accessory | `None` | `moon-chain`, `woven-chain`, `heart-pendant`, `velvet-choker` |
-| Makeup | `Off` | `On` |
-| Freckles | `None` | `Freckles` |
-| Tattoo | `(none)` | `sprig`, `comet`, `waves` |
-| Piercing | `(none)` | `stud`, `ring`, `gem` |
+| Outfit | `0`, `1`, `2`, `3`, `4`, `female-bape-hoodie`, `female-blue-dress`, `female-formal-shirt`, `female-black-halter`, `female-fur-hoodie`, `female-newjeans-jersey`, `female-off-shoulder`, `female-sailor-tee`, `female-sports-bra` | `canvas-crew`, `harbor-suit`, `track-zip`, `night-pass`, `shop-coat`, `festival-wrap`, `velvet-collar`, `casual-tee`, `ferrari-jacket`, `itadori-hoodie`, `jester-hoodie`, `korean-tshirt`, `leather-jacket`, `manchester-united`, `spidey-hoodie`, `spidey-shirt`, `white-hoodie`, `white-sweatshirt` |
+| Headwear | `None`, `Fedora`, `Black Cap`, `White Cap`, `New Era Cap`, `ducati-cap`, `ferrari-racing-cap`, `monsters-university-cap`, `mugiwara-straw-hat`, `nba-snapback`, `spidey-cap`, `french-beret`, `ribbon-headband`, `ribbon-bow` | `Ferrari Edition Cap`, `Knit Beanie`, `Bucket Hat`, `Sun Hat`, `rain-crown`, `lookout-hat` |
+| Eyewear | `None`, `Tony Stark Glasses`, `Round Frames`, `Aviators`, `Square Frames`, `Cat-Eye Frames`, `Prescription Frames`, `tide-frames`, `dusk-frames`, `oval-gold-frames`, `rose-clear-frames` | — |
+| Earrings | `None`, `seed-earclips`, `kite-earclips`, `pearl-stud-earrings`, `silver-star-earrings` | — |
+| Neck accessory | `None`, `moon-chain`, `woven-chain`, `heart-pendant`, `velvet-choker` | — |
+| Makeup | `Off`, `On` | — |
+| Freckles | `None`, `Freckles` | — |
+| Tattoo | `(none)`, `sprig`, `comet`, `waves` | — |
+| Piercing | `(none)`, `stud`, `ring`, `gem` | — |
 
 ## Palette files
 

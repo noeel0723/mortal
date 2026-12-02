@@ -28,8 +28,9 @@ test('Mature shares only verified Adult face assets and preserves all 384 facial
     assert.equal(matureTemplate.size, adultTemplate.size);
     assert.equal(matureTemplate.base, adultTemplate.base);
     const catalog = avatarManifest.catalog[mature]!;
-    assert.deepEqual(Object.keys(catalog).sort(), ['eyebrows', 'eyes', 'hair', 'head', 'mouth', 'nose']);
-    for (const group of Object.values(catalog)) {
+    for (const part of ['head', 'eyes', 'eyebrows', 'nose', 'mouth'] as const) {
+      const group = catalog[part]!;
+      assert.deepEqual(group, avatarManifest.catalog[adult]?.[part]);
       for (const mapping of Object.values(group)) for (const id of Object.values(mapping)) {
         assert.deepEqual(avatarManifest.layers[id]?.templates, [adult, mature]);
       }
@@ -114,23 +115,11 @@ test('Template-owned aging is mandatory under isolated eligibility and Mature an
     assert.equal(result.mode, 'procedural');
     assert.equal(resolvePlayableAvatar(defaults, 65, gender, fromDisk, avatarManifest, webAvatarTemplateSupport).mode, 'procedural');
     assert.deepEqual(composeAvatar(adult, { aging }, fromDisk).layers.map(({ slot }) => slot), ['head']);
-    const incomplete = resolvePlayableAvatar(defaults, 55, gender, fromDisk, avatarManifest, [mature]);
-    assert.equal(incomplete.mode, 'procedural');
-    assert.match(incomplete.issues.join(' '), /No PNG mapping for outfit/);
-
-    // A complete test-only garment proves that failure is caused by the aging layer itself.
-    const adultGarment = avatarManifest.catalog[adult]!.outfit!['0']!.outfit!;
-    const outfit = 'test-mature-outfit';
-    const manifest: AvatarManifest = {
-      ...avatarManifest,
-      layers: { ...avatarManifest.layers, [outfit]: { ...avatarManifest.layers[adultGarment]!, templates: [mature] } },
-      catalog: { ...avatarManifest.catalog, [mature]: { ...avatarManifest.catalog[mature],
-        hair: { Bald: {} }, outfit: { 0: { outfit } } } },
-    };
     const appearance = { ...defaults, hair: 'Bald' as const, skin: 5 };
-    const resolve = (fixture = manifest, source = fromDisk) => resolvePlayableAvatar(appearance, 55, gender, source, fixture, [mature]);
+    const resolve = (fixture: AvatarManifest = avatarManifest, source = fromDisk) =>
+      resolvePlayableAvatar(appearance, 55, gender, source, fixture, [mature]);
     assert.equal(resolve().mode, 'png');
-    const missing = resolve(manifest, (file) => file.includes(aging) ? undefined : fromDisk(file));
+    const missing = resolve(avatarManifest, (file) => file.includes(aging) ? undefined : fromDisk(file));
     assert.equal(missing.mode, 'procedural');
     assert.match(missing.issues.join(' '), /Missing PNG:.*aging_mature.*skin-5/);
     for (const invalid of [
@@ -139,7 +128,7 @@ test('Template-owned aging is mandatory under isolated eligibility and Mature an
       { ...asset, palette: undefined },
       { ...asset, size: [0, 0] as const },
     ]) {
-      const rejected = resolve({ ...manifest, layers: { ...manifest.layers, [aging]: invalid } });
+      const rejected = resolve({ ...avatarManifest, layers: { ...avatarManifest.layers, [aging]: invalid } });
       assert.equal(rejected.mode, 'procedural');
       assert.match(rejected.issues.join(' '), /aging_mature|skin palette/);
     }

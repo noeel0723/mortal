@@ -55,6 +55,7 @@ export function composeAvatar<T>(
   if (!template) throw new Error(`Cannot compose unregistered avatar template ${templateId}.`);
   const layers: AvatarLayer<T>[] = [];
   const issues: string[] = [];
+  const mature = templateId.startsWith('mature-');
   if (/^(mature|elder)-/.test(templateId) && !template.aging) {
     issues.push(`Missing required age-detail layer for ${template.label}.`);
   }
@@ -62,9 +63,29 @@ export function composeAvatar<T>(
   const outfit = selection.outfit && manifest.layers[selection.outfit];
   const upper = outfit && outfit.templates.includes(templateId) ? outfit.upperBody : undefined;
   const neckAperture = outfit && outfit.templates.includes(templateId) ? outfit.neckAperture : undefined;
+  if (mature && selection.outfit) {
+    const required = template.outfitDependencies?.[selection.outfit];
+    if (!required) issues.push(`Missing outfit dependency registration for ${selection.outfit}.`);
+    else {
+      if (required.collar && selection.collar !== required.collar) issues.push(`Missing required collar ${required.collar} for ${selection.outfit}.`);
+      if (required.upperBody && (!upper || upper.asset !== required.upperBody ||
+        !Number.isFinite(upper.neckJoin) || upper.neckJoin < 1 || upper.neckJoin >= template.size[1] ||
+        !Array.isArray(upper.exposedSkin) || upper.exposedSkin.length < 3 ||
+        !upper.exposedSkin.every((point) => Array.isArray(point) && point.length === 2 && point.every(Number.isFinite)))) {
+        issues.push(`Missing or invalid required upper-body fit ${required.upperBody} for ${selection.outfit}.`);
+      }
+    }
+  }
+  if (mature && gray && (selection.frontHair || selection.backHair) && !template.hairPigmentation) {
+    issues.push(`Missing required hair pigmentation registration for ${template.label}.`);
+  }
+  const unsupportedHeadwear = selection.headwear && !selection.frontHair &&
+    template.headwearRequiringHair?.includes(selection.headwear);
+  if (unsupportedHeadwear) issues.push(`${manifest.layers[selection.headwear!]?.label ?? selection.headwear} requires fitted hair.`);
   const tuckNecklace = !!(necklace && necklace.tuckedFile && outfit && !outfit.necklaceOverCollar);
   const slots = upper ? (tuckNecklace ? tuckedOpenOutfitSlots : openOutfitSlots) : (tuckNecklace ? tuckedNecklaceSlots : avatarSlots);
   for (const slot of slots) {
+    if (slot === 'headwear' && unsupportedHeadwear) continue;
     const id = slot === 'aging' ? template.aging :
       slot === 'upperBody' ? upper?.asset : selection[slot] ?? (slot === 'head' ? template.base : undefined);
     if (id === undefined) continue;
@@ -118,19 +139,19 @@ export function composeAvatar<T>(
       [[0, 0], [canvasWidth, 0], [canvasWidth, upper.neckJoin], [0, upper.neckJoin]] : slot === 'head' ? neckAperture : undefined;
     layers.push({ id, slot, source, ...(clipShape && { clipShape }), frame });
     if (!gray || !template.hairPigmentation || (slot !== 'frontHair' && slot !== 'backHair')) continue;
-    if (!asset.grayPigment) {
+    if (!asset.grayPigment || (slot === 'frontHair' && ![1, 2, 3, 4].every((rank) => asset.grayPigment?.some(([level]) => level === rank)))) {
       issues.push(`No gray pigment mapping for ${id}.`);
       continue;
     }
     const seen = new Set<number>();
     for (const [level, x, y, w, h] of asset.grayPigment) {
-      if (level > gray) continue;
-      if (![level, x, y, w, h].every(Number.isInteger) || level < 1 || seen.has(level) ||
+      if (![level, x, y, w, h].every(Number.isInteger) || level < 1 || level > 4 || seen.has(level) ||
           x < 0 || y < 0 || w < 1 || h < 1 || x + w > width || y + h > height) {
         issues.push(`Invalid gray pigment frame: ${id} at level ${level}.`);
         continue;
       }
       seen.add(level);
+      if (level > gray) continue;
       const path = grayPigmentFile(id, level);
       const pigmentSource = sourceFor(path);
       if (pigmentSource === undefined) {
@@ -213,12 +234,14 @@ function resolveAvatarComponents<T>(
   const selection: AvatarSelection = {};
   const issues: string[] = [];
   const fittedYouth = /^(teen|child|infant)-/.test(templateId);
+  const mature = templateId.startsWith('mature-');
+  const reportCompatibility = fittedYouth || mature;
   const compatibility: AvatarCompatibilityDecision[] = [];
   for (const component of components ?? Object.keys(choices) as AvatarComponent[]) {
     const choice = choices[component];
     if (choice === undefined) continue;
     const { group, decision } = resolveVisualMapping(templateId, component, choice, catalog?.[component]);
-    if (fittedYouth) compatibility.push(decision);
+    if (reportCompatibility) compatibility.push(decision);
     if (decision.status === 'omitted') continue;
     const slots: readonly AvatarSlot[] = avatarComponentSlots[component];
     const bareHead = component === 'hair' && choice === 'Bald';
@@ -243,11 +266,12 @@ function resolveAvatarComponents<T>(
   }
   const color = avatarBackgrounds[appearance.background];
   if (color === undefined) issues.push(`No background palette for ${appearance.background}.`);
-  const gray = age !== undefined && manifest.templates[templateId]?.hairPigmentation ? portraitAging(age, portraitAge(age), appearance).gray : 0;
+  const gray = age !== undefined && (mature || manifest.templates[templateId]?.hairPigmentation) ?
+    portraitAging(age, portraitAge(age), appearance).gray : 0;
   const scene = composeAvatar(templateId, selection, sourceFor, manifest, {
     hair: appearance.hairColor, eye: appearance.eyeColor, skin: appearance.skin,
   }, gray);
-  const composedIds = fittedYouth ? new Set(scene.layers.map(({ id }) => id)) : undefined;
+  const composedIds = reportCompatibility ? new Set(scene.layers.map(({ id }) => id)) : undefined;
   if (composedIds) for (const decision of compatibility) {
     if ((decision.status === 'exact' || decision.status === 'substituted') && decision.assetIds.some((id) => !composedIds.has(id))) {
       decision.status = 'invalid-asset';
@@ -258,7 +282,7 @@ function resolveAvatarComponents<T>(
     ...scene,
     background: color === undefined ? undefined : `#${color.toString(16).padStart(6, '0')}`,
     issues: [...issues, ...scene.issues],
-    ...(fittedYouth && { compatibility }),
+    ...(reportCompatibility && { compatibility }),
   };
 }
 

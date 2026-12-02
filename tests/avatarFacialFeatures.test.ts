@@ -55,8 +55,7 @@ test('all facial IDs resolve independently and the existing choices are reused',
   assert.equal(Object.keys(maleFacialFrames).length, 17);
   for (const [id, [x, y, width, height]] of Object.entries(maleFacialFrames)) {
     const asset = avatarManifest.layers[id]!;
-    const shared = ['eyes', 'eyebrows', 'nose', 'mouth'].includes(asset.slot);
-    assert.deepEqual(asset.templates, shared ? ['adult-male', 'mature-male'] : ['adult-male']);
+    assert.deepEqual(asset.templates, ['adult-male', 'mature-male']);
     assert.deepEqual(asset.size, [width, height]);
     assert.ok(asset.sourceFile && sourceFor(asset.sourceFile));
     const [ax, ay] = avatarManifest.templates['adult-male']!.anchors[asset.anchor];

@@ -46,7 +46,7 @@ test('all sixteen source files have adult-male mappings, and the new glasses pre
     for (const [key, id] of Object.entries(added[component])) {
       assert.ok(Object.values(catalog[component]![key]!).includes(id));
       const asset = avatarManifest.layers[id]!;
-      assert.deepEqual(asset.templates, ['adult-male']);
+      assert.deepEqual(asset.templates, ['adult-male', 'mature-male']);
       assert.match(asset.sourceFile ?? '', new RegExp(`/${id}\\.png$`));
       assert.ok(source(asset.sourceFile!));
       assert.ok(source(asset.file));
