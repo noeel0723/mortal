@@ -30,6 +30,12 @@ function basicOutfits(templateId, catalog) {
 function fittedHairCount(templateId, catalog) {
   return Object.entries(catalog.hair ?? {}).filter(([id, group]) => id !== 'Bald' && isPresent(templateId, group)).length;
 }
+function preparedAgeDetail(templateId, template) {
+  const asset = avatarManifest.layers[template.aging];
+  return asset?.slot === 'aging' && asset.palette?.family === 'skin' && asset.templates.includes(templateId) ?
+    [asset.file, ...asset.palette.variants.map((variant) => avatarVariantFile(asset.file, 'skin', variant))]
+      .filter((path) => existsSync(new URL(path, root))).length : 0;
+}
 const lines = [
   '# Avatar asset coverage', '',
   'Regenerate with `npm run avatars:coverage`. The values in the tables are existing Appearance IDs.', '',
@@ -43,13 +49,11 @@ const lines = [
 function cell(stage, gender) {
   const id = avatarTemplateFor(stage, gender);
   const template = avatarManifest.templates[id];
-  if (!template && stage === 'mature' && existsSync(new URL(`references/${gender === 'man' ? 'male' : 'female'}_mature_reference.png`, root))) {
-    return `\`${id}\` · [reference study](MATURE-ANATOMY-AUDIT.md), procedural gameplay`;
-  }
   if (!template) return `\`${id}\` · planned, no PNG artwork`;
   const base = avatarManifest.layers[template.base];
   const hasBase = base?.slot === 'head' && base.templates.includes(id) && existsSync(new URL(base.file, root));
   if (!avatarManifest.catalog[id] || !hasBase) return `\`${id}\` · registered, catalog or base incomplete`;
+  if (stage === 'mature') return `\`${id}\` · [registered facial calibration](MATURE-AGING-AUDIT.md), ${preparedAgeDetail(id, template)}/6 aging palettes · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
   if (stage === 'infant') return `\`${id}\` · ${basicOutfits(id, avatarManifest.catalog[id])} basic outfit · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
   if (stage === 'teen' || stage === 'child') return `\`${id}\` · ${basicOutfits(id, avatarManifest.catalog[id])}/5 basic outfits · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
   return `\`${id}\` · registered, ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'web opt-in pending'}`;
@@ -67,6 +71,12 @@ for (const [templateId, template] of Object.entries(avatarManifest.templates)) {
   const child = templateId.startsWith('child-');
   const infant = templateId.startsWith('infant-');
   lines.push(`## ${template.label}`, '');
+  if (templateId.startsWith('mature-')) {
+    const counts = ['eyes', 'eyebrows', 'nose', 'mouth'].map((slot) =>
+      Object.values(catalog[slot] ?? {}).filter((group) => isPresent(templateId, group)).length);
+    lines.push(`The Adult clean head and ${counts.reduce((total, count) => total + count, 0)} prepared Adult facial features retain their shared runtime IDs. Facial Calibration supports ${counts.reduce((total, count) => total * count, 1)} shapes.`,
+      `${preparedAgeDetail(templateId, template)}/6 prepared skin variants for the required aging layer. Hair, garments and accessories have no Mature mappings in this phase. See the [aging audit](MATURE-AGING-AUDIT.md).`, '');
+  }
   if (infant) {
     const counts = ['eyes', 'eyebrows', 'nose', 'mouth'].map((slot) =>
       Object.values(catalog[slot] ?? {}).filter((group) => isPresent(templateId, group)).length);

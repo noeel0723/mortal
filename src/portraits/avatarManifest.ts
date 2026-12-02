@@ -1,4 +1,5 @@
 import type { Appearance } from '../engine/appearance.ts';
+import { matureAgingFrames } from './matureAgingFrames.ts';
 import type { Gender } from '../engine/types.ts';
 import { femaleBasicOutfits, femaleWardrobeArtwork, maleBasicOutfits, piercings, styleItems, tattoos } from '../data/personalStyle.ts';
 import type { StyleItem } from '../data/personalStyle.ts';
@@ -59,7 +60,7 @@ export const anchorLabels = {
 export type AvatarAnchor = keyof typeof anchorLabels;
 
 export const avatarSlots = [
-  'backHair', 'upperBody', 'outfit', 'head', 'tattoo', 'collar', 'neckAccessory', 'makeup', 'freckles', 'eyebrows', 'eyes', 'nose', 'mouth',
+  'backHair', 'upperBody', 'outfit', 'head', 'aging', 'tattoo', 'collar', 'neckAccessory', 'makeup', 'freckles', 'eyebrows', 'eyes', 'nose', 'mouth',
   'facialHair', 'earrings', 'piercing', 'glasses', 'frontHair', 'headwear',
 ] as const;
 export type AvatarSlot = typeof avatarSlots[number];
@@ -69,6 +70,7 @@ export type AvatarTemplate = {
   label: string;
   size: AvatarSize;
   base: string;
+  aging?: string;
   reference: { file: string; size: AvatarSize };
   anchors: Readonly<Record<AvatarAnchor, AvatarPoint>>;
 };
@@ -114,7 +116,7 @@ export type AvatarComponent = keyof typeof avatarComponentSlots;
 export type AvatarCatalog = Partial<Record<AvatarComponent, Readonly<Record<string, AvatarSelection>>>>;
 
 export const avatarLayerPaletteFamilies: Partial<Record<AvatarSlot, AvatarPaletteFamily>> = {
-  head: 'skin', upperBody: 'skin', nose: 'skin', mouth: 'skin', freckles: 'skin',
+  head: 'skin', aging: 'skin', upperBody: 'skin', nose: 'skin', mouth: 'skin', freckles: 'skin',
   frontHair: 'hair', backHair: 'hair', eyebrows: 'hair', facialHair: 'hair',
   eyes: 'eye',
 };
@@ -729,8 +731,44 @@ const fittedCatalogs = Object.fromEntries((Object.entries(hairstyleFits) as [Ava
     return [templateId, { ...baseManifest.catalog[templateId], hair, outfit }];
   }));
 
-export const avatarManifest: AvatarManifest = {
-  ...baseManifest,
-  layers: { ...baseManifest.layers, ...fittedLayers },
-  catalog: { ...baseManifest.catalog, ...fittedCatalogs },
-};
+const matureFaceChoices = {
+  head: ['base'], eyes: ['Almond', 'Round', 'Sharp', 'Soft'], eyebrows: ['Classic', 'Straight', 'Arched'],
+  nose: ['Button', 'Straight', 'Wide', 'Upturned'], mouth: ['Natural', 'Smile', 'Full', 'Small'],
+} as const;
+const templates = { ...baseManifest.templates };
+const layers = { ...baseManifest.layers, ...fittedLayers };
+const catalog = { ...baseManifest.catalog, ...fittedCatalogs };
+for (const sex of ['male', 'female'] as const) {
+  const adultId = `adult-${sex}` as const;
+  const id = `mature-${sex}` as const;
+  const adult = baseManifest.templates[adultId]!;
+  const adultCatalog = baseManifest.catalog[adultId]!;
+  const aging = `aging_mature_${sex}`;
+  const [x, y, width, height] = matureAgingFrames[sex];
+  templates[id] = {
+    ...adult, label: sex === 'male' ? 'Male mature' : 'Female mature', aging,
+    reference: { file: `references/${sex}_mature_reference.png`, size: adult.size },
+  };
+  layers[aging] = {
+    label: 'Mature aging detail', file: `layers/aligned/${aging}.png`,
+    sourceFile: templates[id].reference.file, size: [width, height], slot: 'aging', templates: [id],
+    anchor: 'origin', pivot: [-x, -y], palette: skinPalette,
+  };
+  const shared: AvatarCatalog = {};
+  for (const [component, choices] of Object.entries(matureFaceChoices)) {
+    const part = component as keyof typeof matureFaceChoices;
+    shared[part] = Object.fromEntries(choices.map((choice) => {
+      const group = adultCatalog[part]?.[choice];
+      const layer = group?.[part];
+      if (!group || !layer || !layers[layer]?.templates.includes(adultId)) {
+        throw Error(`Missing verified Adult layer for ${id} ${part}: ${choice}`);
+      }
+      const asset = layers[layer];
+      layers[layer] = { ...asset, templates: [...asset.templates, id] };
+      return [choice, group];
+    }));
+  }
+  catalog[id] = shared;
+}
+
+export const avatarManifest: AvatarManifest = { templates, layers, catalog };

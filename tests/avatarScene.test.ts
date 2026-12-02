@@ -170,12 +170,12 @@ test('all adult male hairstyles combine independently with both eye shapes and o
   assert.equal(playableAvatar({ ...packed, hair: 'Middle Part' }, 24, 'man', diskSource), undefined);
 });
 
-test('new prepared layers match their registered source frames and only fit the male template', () => {
+test('prepared male pack frames keep their alignment and only the eyes are shared with Mature', () => {
   for (const [name, [x, y, width, height]] of Object.entries(malePackFrames)) {
     const entry = Object.entries(avatarManifest.layers).find(([, { file }]) => file === `layers/aligned/${name}.png`);
     assert.ok(entry, name);
     const [id, asset] = entry;
-    assert.deepEqual(asset.templates, ['adult-male']);
+    assert.deepEqual(asset.templates, asset.slot === 'eyes' ? ['adult-male', 'mature-male'] : ['adult-male']);
     const result = composeAvatar('adult-male', { [asset.slot]: id }, diskSource);
     assert.deepEqual(result.issues, []);
     assert.deepEqual(result.layers.find((layer) => layer.id === id)?.frame, { x, y, width, height });

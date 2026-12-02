@@ -56,8 +56,13 @@ export function composeAvatar<T>(
   const tuckNecklace = !!(necklace && necklace.tuckedFile && outfit && !outfit.necklaceOverCollar);
   const slots = upper ? (tuckNecklace ? tuckedOpenOutfitSlots : openOutfitSlots) : (tuckNecklace ? tuckedNecklaceSlots : avatarSlots);
   for (const slot of slots) {
-    const id = slot === 'upperBody' ? upper?.asset : selection[slot] ?? (slot === 'head' ? template.base : undefined);
-    if (!id) continue;
+    const id = slot === 'aging' ? template.aging :
+      slot === 'upperBody' ? upper?.asset : selection[slot] ?? (slot === 'head' ? template.base : undefined);
+    if (id === undefined) continue;
+    if (!id) {
+      if (slot === 'aging') issues.push(`Invalid age-detail layer for ${template.label}.`);
+      continue;
+    }
     const asset = manifest.layers[id];
     if (!asset || asset.slot !== slot || !asset.templates.includes(templateId)) {
       issues.push(`${id} is incompatible with ${template.label} in ${slot}.`);
@@ -71,7 +76,7 @@ export function composeAvatar<T>(
     }
     const palette = asset.palette;
     const family = avatarLayerPaletteFamilies[slot];
-    if (palettes && family && palette?.family !== family) {
+    if ((palettes || slot === 'aging') && family && palette?.family !== family) {
       issues.push(`${asset.label} is missing its ${family} palette mapping.`);
       continue;
     }
@@ -96,12 +101,16 @@ export function composeAvatar<T>(
     const [pivotX, pivotY] = asset.pivot;
     const [width, height] = asset.size;
     const [dx, dy] = (selection.frontHair && asset.hairOffsets?.[selection.frontHair]) || [0, 0];
-    const [canvasWidth] = template.size;
+    const frame = { x: targetX - pivotX * scale + dx, y: targetY - pivotY * scale + dy, width: width * scale, height: height * scale };
+    const [canvasWidth, canvasHeight] = template.size;
+    if (slot === 'aging' && (frame.x < 0 || frame.y < 0 ||
+      frame.x + frame.width > canvasWidth || frame.y + frame.height > canvasHeight)) {
+      issues.push(`Invalid PNG frame: ${id} extends outside the template.`);
+      continue;
+    }
     const clipShape: AvatarLayer<T>['clipShape'] = slot === 'upperBody' ? upper?.exposedSkin : upper && slot === 'head' ?
       [[0, 0], [canvasWidth, 0], [canvasWidth, upper.neckJoin], [0, upper.neckJoin]] : slot === 'head' ? neckAperture : undefined;
-    layers.push({ id, slot, source, ...(clipShape && { clipShape }), frame: {
-      x: targetX - pivotX * scale + dx, y: targetY - pivotY * scale + dy, width: width * scale, height: height * scale,
-    } });
+    layers.push({ id, slot, source, ...(clipShape && { clipShape }), frame });
   }
   const hat = layers.find(({ slot }) => slot === 'headwear');
   const bands = hat && manifest.layers[hat.id]?.hairOcclusion;

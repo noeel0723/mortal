@@ -1,5 +1,7 @@
 # Mature anatomy and aging overlay audit
 
+This records the Phase 7.2 feasibility baseline. See the [Phase 7.3 aging audit](MATURE-AGING-AUDIT.md) for the registered facial templates and fitted runtime overlays.
+
 Phase 7.2 uses Adult artwork to study the Mature stage at representative age 55. The technical baseline is b3c69dd8a812160c99ad1a21754bd6dc5fd38e67. Both Mature references arrived as new source files in that checkout. The study has no registered Mature anatomy, no gameplay asset mappings, and no production or precache PNGs.
 
 ## Source inventory and pixel audit

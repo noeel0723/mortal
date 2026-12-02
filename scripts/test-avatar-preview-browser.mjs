@@ -478,7 +478,7 @@ try {
   await age.fill('44');
   assert.equal(await rendering.textContent(), 'Modular PNG');
   await age.fill('45');
-  assert.match(await availability.textContent(), /Planned.*mature-female/);
+  assert.match(await availability.textContent(), /Registered.*mature-female/);
   assert.equal(await rendering.textContent(), 'Procedural fallback');
   for (const sex of ['male', 'female']) {
     await page.getByLabel('Template').selectOption(`mature-${sex}`);
@@ -493,7 +493,42 @@ try {
     assert.equal(compositionBox.y, referenceBox.y);
     const study = page.getByRole('combobox', { name: 'Study composition' });
     const referenceSelect = page.getByRole('combobox', { name: 'Comparison reference' });
-    assert.equal(await study.inputValue(), 'study');
+    assert.equal(await study.inputValue(), 'face');
+    assert.match(await availability.textContent(), new RegExp(`Registered.*mature-${sex}`));
+    assert.deepEqual(await artboard.locator('img[data-avatar-slot]').evaluateAll((layers) =>
+      layers.map((layer) => layer.dataset.avatarSlot)), ['head', 'aging', 'eyebrows', 'eyes', 'nose', 'mouth']);
+    const runtimeAging = artboard.locator('[data-avatar-slot="aging"]');
+    const ageFile = await runtimeAging.getAttribute('src');
+    assert.match(ageFile, new RegExp(`aging_mature_${sex}\\.png`));
+    await runtimeAging.evaluate((image) => image.decode());
+    assert.match(await page.getByRole('table').last().textContent(), new RegExp(`aging_mature_${sex}`));
+    const agingToggle = page.getByRole('checkbox', { name: 'Runtime aging' });
+    await agingToggle.uncheck();
+    assert.equal(await runtimeAging.count(), 0);
+    await agingToggle.check();
+    assert.equal(await runtimeAging.count(), 1);
+    for (const skin of ['0', '1', '2', '3', '4', '5']) {
+      await page.getByLabel('Skin tone', { exact: true }).selectOption(skin);
+      assert.match(await runtimeAging.getAttribute('src'), skin === '0' ?
+        /layers\/aligned\/aging_mature_/ : new RegExp(`aging_mature_${sex}\\.skin-${skin}\\.png`));
+      await runtimeAging.evaluate((image) => image.decode());
+    }
+    for (const [field, value] of [['Eye shape', 'Round'], ['Eyebrows', 'Arched'], ['Nose', 'Wide'], ['Mouth', 'Full']]) {
+      await page.getByRole('combobox', { name: field, exact: true }).selectOption(value);
+    }
+    assert.equal(await runtimeAging.count(), 1);
+    const identity = (await artboard.locator('img[data-avatar-slot]').evaluateAll((layers) =>
+      layers.filter(({ dataset }) => dataset.avatarSlot !== 'aging').map(({ src }) => src)));
+    await study.selectOption('adult-face');
+    assert.equal(await runtimeAging.count(), 0);
+    assert.deepEqual(await artboard.locator('img[data-avatar-slot]').evaluateAll((layers) => layers.map(({ src }) => src)), identity);
+    await study.selectOption('face');
+    for (const size of [144, 44, 36]) {
+      const thumbnail = page.getByTestId(`composition-${size}`);
+      assert.equal(await thumbnail.evaluate((node) => node.offsetWidth), size);
+      assert.equal(await thumbnail.locator('[data-avatar-slot="aging"]').count(), 1);
+    }
+    await study.selectOption('study');
     const masks = artboard.locator('[data-age-detail]');
     assert.equal(await masks.count(), 3);
     const stacks = await artboard.locator('[data-age-detail], img[data-avatar-slot]').evaluateAll(

@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { avatarManifest } from '../src/portraits/avatarManifest.ts';
-import { avatarHairRamps, avatarIrisRamps, avatarSkinMidtones, avatarVariantFile } from '../src/portraits/avatarPalettes.ts';
+import { ageShadowRgb, avatarHairRamps, avatarIrisRamps, avatarSkinMidtones, avatarVariantFile } from '../src/portraits/avatarPalettes.ts';
 import { malePackFrames } from '../src/portraits/malePackFrames.ts';
 import { maleFacialFrames } from '../src/portraits/maleFacialFrames.ts';
 import { femaleAvatarFrames, femaleEyeCenters } from '../src/portraits/femaleAvatarFrames.ts';
@@ -99,8 +99,15 @@ const irisMasks = {
 const longHairAccents = new Set([0x925659, 0xb97769, 0xd4937c, 0xe8ae92, 0xf5c5a7, 0xfbd9bc]);
 const secondaryHair = { Ink: 'Ash', Chestnut: 'Honey', Honey: 'Chestnut', Ash: 'Ink', Plum: 'Ash' };
 
-function recolor(id, width, source, palette, variant) {
+function recolor(id, slot, width, source, palette, variant) {
   const pixels = new Uint8Array(source);
+  if (slot === 'aging') {
+    const color = ageShadowRgb(variant);
+    for (let index = 0; index < pixels.length; index += 4) {
+      if (source[index + 3]) pixels.set(color, index);
+    }
+    return pixels;
+  }
   const { family, original } = palette;
   const iris = irisMasks[id];
   if (family === 'eye' && !iris) throw Error(`Add an iris mask for ${id} before generating variants.`);
@@ -151,7 +158,7 @@ for (const [id, asset] of Object.entries(avatarManifest.layers)) {
     const target = new URL(avatarVariantFile(file, palette.family, variant), root);
     if (outputs.has(target.href)) throw Error(`Duplicate palette output: ${target.pathname}`);
     outputs.add(target.href);
-    const recolored = recolor(artworkId, width, source, palette, variant);
+    const recolored = recolor(artworkId, asset.slot, width, source, palette, variant);
     const encoded = encodeRgba(width, height, recolored, true);
     if (check) {
       if (!existsSync(target) || !readFileSync(target).equals(encoded)) throw Error(`Regenerate ${target.pathname}`);

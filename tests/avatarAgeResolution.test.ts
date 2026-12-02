@@ -43,7 +43,7 @@ test('web lifespan boundaries select exact Teen and Adult anatomy and retain who
         assert.deepEqual(result.scene, resolveAvatarAppearance(id, appearance, fromDisk));
       } else {
         assert.equal(result.mode, 'procedural');
-        if (stage === 'child' || stage === 'infant') {
+        if (stage === 'child' || stage === 'infant' || stage === 'mature') {
           assert.ok(avatarManifest.templates[id]);
           assert.match(result.issues.join(' '), new RegExp(`Renderer does not enable ${stage}-`));
         } else {

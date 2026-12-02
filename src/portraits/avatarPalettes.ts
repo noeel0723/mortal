@@ -36,3 +36,8 @@ export const avatarIrisRamps: Record<AvatarPalettes['eye'], Ramp> = {
   Violet: [0x21142e, 0x4b315f, 0x7d5597, 0xb187c7, 0xe4c3ee],
 };
 export const avatarSkinMidtones = [0xf5c19f, 0xeeb38f, 0xd99c73, 0xbc815c, 0x975f4c, 0x7c4c42] as const;
+
+export function ageShadowRgb(tone: number) {
+  const midtone = avatarSkinMidtones[tone] ?? avatarSkinMidtones[0];
+  return [16, 8, 0].map((shift) => Math.round(((midtone >> shift) & 255) * 0.68));
+}

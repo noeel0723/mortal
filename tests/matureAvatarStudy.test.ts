@@ -59,7 +59,7 @@ test('Mature preview age does not change stage boundaries or production eligibil
     const result = resolvePlayableAvatar(Object.freeze({ ...maleAvatarDefaults }), 55, gender, (file) => file);
     assert.equal(result.mode, 'procedural');
     assert.equal(result.templateId, gender === 'man' ? 'mature-male' : 'mature-female');
-    assert.equal(avatarManifest.templates[result.templateId], undefined);
+    assert.ok(avatarManifest.templates[result.templateId]?.aging);
   }
   assert.ok(webAvatarRuntimeFiles().every((file) => !/mature|diagnostics/.test(file)));
 });

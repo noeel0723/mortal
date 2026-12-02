@@ -1,4 +1,4 @@
-import { avatarSkinMidtones } from '../src/portraits/avatarPalettes.ts';
+import { ageShadowRgb } from '../src/portraits/avatarPalettes.ts';
 import type { AvatarAnchor, AvatarPoint } from '../src/portraits/avatarManifest';
 
 type MatureLandmark = Pick<Record<AvatarAnchor, AvatarPoint>, 'leftEye' | 'rightEye' | 'nose' | 'mouth' | 'chin'>;
@@ -17,7 +17,5 @@ export const ageDetailRegions = [
 ] as const;
 
 export function ageShadowColor(tone: number) {
-  const midtone = avatarSkinMidtones[tone] ?? avatarSkinMidtones[0];
-  const channels = [16, 8, 0].map((shift) => Math.round(((midtone >> shift) & 255) * 0.68));
-  return `rgb(${channels.join(', ')})`;
+  return `rgb(${ageShadowRgb(tone).join(', ')})`;
 }
