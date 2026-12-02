@@ -15,7 +15,7 @@ None of these PNGs declares a physical DPI in a pHYs chunk. Both heads have visi
 
 Run `npm run web` and open `http://127.0.0.1:5173/avatar-preview.html`. Use **Gender**, **Age stage**, and **Representative age** to inspect the same appearance at stage boundaries. **Template** is a shortcut for a stage and gender. The workbench shows the exact template ID, registration status, and gameplay rendering mode. On a registered template, **Modular Appearance** exposes the selected components, palette swatches, and reasons for any procedural fallback. Toggle layers and anchors or switch to 1:1 pixels for alignment. Finished references remain exclusive to the development preview.
 
-The Mature entries open age-55 Facial Calibration with shared Adult anatomy and a required, skin-aware aging PNG. The workbench compares the same Adult face with aging on or off, gives access to both original references, and retains the earlier diagnostic mask study. Mature gameplay remains procedural. See the [Mature aging audit](MATURE-AGING-AUDIT.md) and [anatomy measurements](MATURE-ANATOMY-AUDIT.md).
+The Mature entries open age-55 Facial Calibration with shared Adult anatomy and a required, skin-aware aging PNG. **Mature Hairstyle Calibration** shares the matching Adult choices, with age 45–64, aging profile, dye, palette and original-versus-pigmented controls. The workbench retains both completed references and the earlier diagnostic study. Mature gameplay remains procedural. See the [Mature hairstyle audit](MATURE-HAIRSTYLE-AUDIT.md), [aging audit](MATURE-AGING-AUDIT.md) and [anatomy measurements](MATURE-ANATOMY-AUDIT.md).
 
 ## Lifespan resolution
 

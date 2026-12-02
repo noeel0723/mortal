@@ -28,7 +28,7 @@ test('Mature shares only verified Adult face assets and preserves all 384 facial
     assert.equal(matureTemplate.size, adultTemplate.size);
     assert.equal(matureTemplate.base, adultTemplate.base);
     const catalog = avatarManifest.catalog[mature]!;
-    assert.deepEqual(Object.keys(catalog).sort(), ['eyebrows', 'eyes', 'head', 'mouth', 'nose']);
+    assert.deepEqual(Object.keys(catalog).sort(), ['eyebrows', 'eyes', 'hair', 'head', 'mouth', 'nose']);
     for (const group of Object.values(catalog)) {
       for (const mapping of Object.values(group)) for (const id of Object.values(mapping)) {
         assert.deepEqual(avatarManifest.layers[id]?.templates, [adult, mature]);
@@ -57,7 +57,7 @@ test('All six aging tones preserve sparse alpha and avoid the Adult facial varia
     const agingId = template.aging!;
     const asset = avatarManifest.layers[agingId]!;
     const runtime = webAvatarRuntimeFiles(avatarManifest, [mature]);
-    const newPaths = runtime.filter((file) => !production.has(file));
+    const newPaths = runtime.filter((file) => !production.has(file) && !file.startsWith('layers/pigment/'));
     assert.equal(newPaths.length, 6);
     assert.ok(newPaths.every((file) => file.includes(agingId) && fromDisk(file)));
     assert.deepEqual(asset.templates, [mature]);

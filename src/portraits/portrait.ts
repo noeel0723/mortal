@@ -8,6 +8,7 @@ import type { PortraitStage } from './portraitAge.ts';
 import { avatarBackgrounds } from './avatarPalettes.ts';
 import { drawFringe, drawHairBehind } from './hairArt.ts';
 import { mixColor, pixelCanvas } from './pixels.ts';
+import { portraitAging } from './portraitAging.ts';
 import type { Point } from './pixels.ts';
 import { portraitSurface } from './portraitSurface.ts';
 import type { Shades } from './portraitSurface.ts';
@@ -40,14 +41,12 @@ export function portraitSrc(app: Appearance, age: number, gender: Gender = 'nonb
   const stage = portraitAge(age);
   const silhouette = stages[stage];
   const { width, height, offset, jaw, shoulders, collar } = silhouette;
-  const { aging, wear } = app;
+  const { wear } = app;
   const options = app.accessories ?? noAccessories;
   const headwear = wear?.hat ?? options.hat;
   const hat = headwear === 'ribbon-headband' || headwear === 'ribbon-bow' ? 'None' : headwear as Parameters<typeof drawHat>[1] | 'None';
   const glasses = (wear?.glasses ?? options.glasses) as Parameters<typeof drawGlasses>[1] | 'None';
-  const steps = aging === undefined ? 0 : Math.max(0, Math.min(4, Math.floor((age - 39 - aging) / 8)));
-  const gray = app.dyed ? 0 : aging === undefined ? (stage === 'elder' ? 3 : 0) : steps;
-  const thinning = aging !== undefined && aging % 3 !== 0 && steps >= 2 ? steps - 1 : 0;
+  const { steps, gray, thinning } = portraitAging(age, stage, app);
   const beard = !!app.beard && app.beard !== 'Clean Shaven' && age >= 16;
 
   const key = [stage, gender, app.skin, app.background, app.outfit, app.hair, app.hairColor, app.eyes, app.eyeColor, app.nose, app.mouth,

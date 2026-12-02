@@ -15,7 +15,7 @@ Each PNG portrait requires compatible assets for its exact age and gender templa
 | Child | 3–11 | `child-male` · 5/5 basic outfits · procedural gameplay | `child-female` · 5/5 basic outfits · procedural gameplay |
 | Teen | 12–17 | `teen-male` · 5/5 basic outfits · PNG for supported combinations | `teen-female` · 5/5 basic outfits · PNG for supported combinations |
 | Adult | 18–44 | `adult-male` · registered, PNG for supported combinations | `adult-female` · registered, PNG for supported combinations |
-| Mature | 45–64 | `mature-male` · [registered facial calibration](MATURE-AGING-AUDIT.md), 6/6 aging palettes · procedural gameplay | `mature-female` · [registered facial calibration](MATURE-AGING-AUDIT.md), 6/6 aging palettes · procedural gameplay |
+| Mature | 45–64 | `mature-male` · [facial and hairstyle calibration](MATURE-HAIRSTYLE-AUDIT.md), 6/6 aging palettes · procedural gameplay | `mature-female` · [facial and hairstyle calibration](MATURE-HAIRSTYLE-AUDIT.md), 6/6 aging palettes · procedural gameplay |
 | Elder | 65+ | `elder-male` · planned, no PNG artwork | `elder-female` · planned, no PNG artwork |
 
 ## Male adult
@@ -207,11 +207,12 @@ See the [Infant technical validation](INFANT-TECHNICAL-VALIDATION.md) for seeded
 ## Male mature
 
 The Adult clean head and 15 prepared Adult facial features retain their shared runtime IDs. Facial Calibration supports 192 shapes.
-6/6 prepared skin variants for the required aging layer. Hair, garments and accessories have no Mature mappings in this phase. See the [aging audit](MATURE-AGING-AUDIT.md).
+Hairstyle Calibration shares 10 Adult choices including Bald, for 1920 facial and hairstyle combinations. 38/38 cropped gray pigment passes are present.
+6/6 prepared skin variants for the required aging layer. See the [hairstyle audit](MATURE-HAIRSTYLE-AUDIT.md) and [aging audit](MATURE-AGING-AUDIT.md) for garment and accessory follow-up.
 
 | Component | PNG-ready or intentionally bare | Missing artwork |
 | --- | --- | --- |
-| Hairstyle | — | `Crop`, `Sweep`, `Tousled`, `Bob`, `Long`, `Tied`, `Buzz Cut`, `Side Part`, `Middle Part`, `Curly Hair`, `Wavy Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Ponytail`, `Bun`, `Bald`, `Shaved`, `French Crop`, `Two Block`, `Taper Fade`, `Curtains`, `Low Fade`, `Mullet`, `Short Wolf Cut`, `Braided Shaggy Bob`, `Butterfly Bob`, `Two-Tone Long Layers` |
+| Hairstyle | `Tousled`, `Buzz Cut`, `Side Part`, `Bald`, `French Crop`, `Two Block`, `Taper Fade`, `Curtains`, `Low Fade`, `Mullet` | `Crop`, `Sweep`, `Bob`, `Long`, `Tied`, `Middle Part`, `Curly Hair`, `Wavy Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Ponytail`, `Bun`, `Shaved`, `Short Wolf Cut`, `Braided Shaggy Bob`, `Butterfly Bob`, `Two-Tone Long Layers` |
 | Eye shape | `Almond`, `Round`, `Sharp`, `Soft` | — |
 | Eyebrows | `Classic`, `Straight`, `Arched` | — |
 | Nose | `Button`, `Straight`, `Wide`, `Upturned` | — |
@@ -230,11 +231,12 @@ The Adult clean head and 15 prepared Adult facial features retain their shared r
 ## Female mature
 
 The Adult clean head and 15 prepared Adult facial features retain their shared runtime IDs. Facial Calibration supports 192 shapes.
-6/6 prepared skin variants for the required aging layer. Hair, garments and accessories have no Mature mappings in this phase. See the [aging audit](MATURE-AGING-AUDIT.md).
+Hairstyle Calibration shares 8 Adult choices including Bald, for 1536 facial and hairstyle combinations. 41/41 cropped gray pigment passes are present.
+6/6 prepared skin variants for the required aging layer. See the [hairstyle audit](MATURE-HAIRSTYLE-AUDIT.md) and [aging audit](MATURE-AGING-AUDIT.md) for garment and accessory follow-up.
 
 | Component | PNG-ready or intentionally bare | Missing artwork |
 | --- | --- | --- |
-| Hairstyle | — | `Crop`, `Sweep`, `Tousled`, `Bob`, `Long`, `Tied`, `Buzz Cut`, `Side Part`, `Middle Part`, `Curly Hair`, `Wavy Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Ponytail`, `Bun`, `Bald`, `Shaved`, `French Crop`, `Two Block`, `Taper Fade`, `Curtains`, `Low Fade`, `Mullet`, `Short Wolf Cut`, `Braided Shaggy Bob`, `Butterfly Bob`, `Two-Tone Long Layers` |
+| Hairstyle | `Bob`, `Ponytail`, `Bun`, `Bald`, `Short Wolf Cut`, `Braided Shaggy Bob`, `Butterfly Bob`, `Two-Tone Long Layers` | `Crop`, `Sweep`, `Tousled`, `Long`, `Tied`, `Buzz Cut`, `Side Part`, `Middle Part`, `Curly Hair`, `Wavy Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Shaved`, `French Crop`, `Two Block`, `Taper Fade`, `Curtains`, `Low Fade`, `Mullet` |
 | Eye shape | `Almond`, `Round`, `Sharp`, `Soft` | — |
 | Eyebrows | `Classic`, `Straight`, `Arched` | — |
 | Nose | `Button`, `Straight`, `Wide`, `Upturned` | — |

@@ -50,7 +50,7 @@ test('every adult hairstyle has an independently fitted Teen group under its exi
         const layer = composition.layers.find(({ id: layerId }) => layerId === assetId)!;
         assert.equal(teenCatalog[choice]?.[slot], assetId);
         assert.deepEqual(asset.templates, [id]);
-        assert.deepEqual(adultLayer.templates, [adult]);
+        assert.deepEqual(adultLayer.templates, [adult, adult.replace('adult-', 'mature-')]);
         assert.equal(asset.sourceFile, adultLayer.sourceFile);
         assert.equal(asset.palette, adultLayer.palette);
         assert.equal(asset.palette?.family, 'hair');

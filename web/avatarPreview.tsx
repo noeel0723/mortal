@@ -16,6 +16,7 @@ import { avatarFaceComponents, avatarFramePercent, avatarHairstyleComponents, av
 import type { AvatarResolution, AvatarScene } from '../src/portraits/avatarScene';
 import { portraitSrc } from '../src/portraits/portrait';
 import { portraitAge, portraitAgeStages } from '../src/portraits/portraitAge';
+import { portraitAging } from '../src/portraits/portraitAging';
 import { AvatarPngLayers } from './avatarPng';
 import { webAvatarSource } from './avatarSources';
 import { ageDetailRegions, ageShadowColor, matureStudyLandmarks } from './matureStudy';
@@ -28,6 +29,7 @@ const references = import.meta.glob<string>('../assets/avatars/references/*_refe
 const calibrationPngs = import.meta.glob<string>([
   '../assets/avatars/layers/aligned/*_{infant,child,teen,mature}_*.png',
   '../assets/avatars/layers/palettes/*_{infant,child,teen,mature}_*.png',
+  '../assets/avatars/layers/pigment/*.png',
 ], { eager: true, import: 'default', query: '?url' });
 const garmentSources = import.meta.glob<string>('../assets/avatars/layers/outfits/*.png', {
   eager: true, import: 'default', query: '?url',
@@ -59,13 +61,15 @@ const portraitSizes = [
   { label: 'Compact list', pixels: 36 },
 ] as const;
 
-function PortraitSizes({ scene, reference, fallback, label: subject, renderLayers, referenceBackground }: {
+function PortraitSizes({ scene, reference, comparisonScene, fallback, label: subject, renderLayers, referenceBackground }: {
   scene?: AvatarScene<string>; reference?: string; fallback?: string; label: string;
+  comparisonScene?: AvatarScene<string>;
   renderLayers?: (scene: AvatarScene<string>) => ReactNode;
   referenceBackground?: string;
 }) {
   return <section className="panel portrait-sizes">
-    <header className="panel-header"><div><h2>Portrait sizes</h2>{reference && <p>Composition on the left, original reference on the right.</p>}</div></header>
+    <header className="panel-header"><div><h2>Portrait sizes</h2>{(reference || comparisonScene) &&
+      <p>Composition on the left, selected comparison on the right.</p>}</div></header>
     <div className="size-examples">
       {portraitSizes.map(({ label, pixels }) => <figure className="size-example" key={pixels}>
         <figcaption>{label} · {pixels}px</figcaption>
@@ -76,6 +80,10 @@ function PortraitSizes({ scene, reference, fallback, label: subject, renderLayer
           </div>
           {reference && <img className="portrait-thumbnail" src={reference} width={pixels} height={pixels} style={{ backgroundColor: referenceBackground }}
             alt={`${scene?.template.label ?? subject} reference at ${pixels} pixels`} />}
+          {comparisonScene && <div className="portrait-thumbnail" role="img" aria-label={`Comparison at ${pixels} pixels`}
+            style={{ width: pixels, height: pixels, background: comparisonScene.background }}>
+            <AvatarPngLayers scene={comparisonScene} />
+          </div>}
         </div>
       </figure>)}
     </div>
@@ -418,23 +426,26 @@ function TemplatePreview({ templateId, preset, resolution, ...identity }: Previe
   </div>;
 }
 
-function MaturePreview({ sex, reference, resolution }: {
-  sex: 'male' | 'female'; reference: string; resolution: AvatarResolution<string>;
+function MaturePreview({ sex, reference, resolution, age, onAge }: {
+  sex: 'male' | 'female'; reference: string; resolution: AvatarResolution<string>; age: number; onAge: (age: number) => void;
 }) {
-  const [appearance, setAppearance] = useState(sex === 'male' ? maleAvatarDefaults : femaleAvatarDefaults);
+  const [appearance, setAppearance] = useState<Appearance>({ ...(sex === 'male' ? maleAvatarDefaults : femaleAvatarDefaults), aging: 4 });
   const [subject, setSubject] = useState('face');
-  const [compareMature, setCompareMature] = useState(true);
+  const [comparisonMode, setComparisonMode] = useState('mature');
   const [opacity, setOpacity] = useState(0);
   const [guides, setGuides] = useState(false);
+  const [showFrames, setShowFrames] = useState(false);
   const [nativeSize, setNativeSize] = useState(false);
   const [hidden, setHidden] = useState<string[]>([]);
   const adultId = `adult-${sex}` as const;
   const matureId = `mature-${sex}` as const;
   const adultTemplate = avatarManifest.templates[adultId]!;
   const assembledAdult = subject === 'adult' || subject === 'study';
-  const registeredFace = subject === 'face' || subject === 'base';
-  const templateId = registeredFace ? matureId : adultId;
-  const assembled = (assembledAdult ? resolveAvatarAppearance : resolveAvatarFace)(templateId, appearance, previewSource);
+  const hairstyle = subject === 'hair';
+  const templateId = subject === 'face' || subject === 'base' || hairstyle ? matureId : adultId;
+  const resolve = hairstyle ? resolveAvatarHairstyle : assembledAdult ? resolveAvatarAppearance : resolveAvatarFace;
+  const assembled = resolve(templateId, appearance, previewSource, avatarManifest, age);
+  const { gray } = portraitAging(age, 'mature', appearance);
   const landmarks = Object.entries(matureStudyLandmarks[sex]) as [AvatarAnchor, readonly [number, number]][];
   const selectedLayers = assembled.layers.filter(({ slot }) => subject !== 'base' || slot === 'head');
   const showHeadwear = selectedLayers.some(({ slot }) => slot === 'headwear' && !hidden.includes(slot));
@@ -443,7 +454,12 @@ function MaturePreview({ sex, reference, resolution }: {
     !hidden.includes(slot) && (slot !== 'aging' || !hidden.includes('head'))).map((layer) => ({
     ...layer, clips: showHeadwear ? layer.clips : undefined, clipShape: showOutfit ? layer.clipShape : undefined,
   })) };
-  const comparison = compareMature ? reference : references[`../assets/avatars/${adultTemplate.reference.file}`];
+  const compareMature = comparisonMode === 'mature';
+  const comparisonScene = hairstyle && comparisonMode === 'original-hair' ?
+    { ...scene, layers: scene.layers.filter(({ pigment }) => !pigment) } :
+    hairstyle && comparisonMode === 'adult-hair' ?
+      resolveAvatarHairstyle(adultId, appearance, previewSource) : undefined;
+  const comparison = comparisonScene ? undefined : compareMature ? reference : references[`../assets/avatars/${adultTemplate.reference.file}`];
   const [width, height] = scene.template.size;
   const boardStyle = { width: nativeSize ? width : undefined, aspectRatio: width / height };
   const details = ageDetailRegions.filter(({ id }) => !hidden.includes(id));
@@ -464,9 +480,15 @@ function MaturePreview({ sex, reference, resolution }: {
   return <div className="workbench workbench--facial">
     <section className="panel composition">
       <header className="panel-header">
-        <div><h2>Mature facial workbench</h2><p>Representative age 55 · Development preview</p></div>
-        <select aria-label="Study composition" value={subject} onChange={(event) => setSubject(event.target.value)}>
+        <div><h2>Mature avatar workbench</h2><p>Age {age} · Development preview</p></div>
+        <select aria-label="Study composition" value={subject} onChange={(event) => {
+          const next = event.target.value;
+          setSubject(next);
+          if (next === 'hair') setComparisonMode('original-hair');
+          else if (comparisonMode.endsWith('-hair')) setComparisonMode('mature');
+        }}>
           <option value="face">Mature Facial Calibration</option>
+          <option value="hair">Mature Hairstyle Calibration</option>
           <option value="base">Reused Adult Clean Base Head</option>
           <option value="adult-face">Adult face · same appearance</option>
           <option value="adult">Assembled Adult modular portrait</option>
@@ -476,7 +498,10 @@ function MaturePreview({ sex, reference, resolution }: {
       <div className={`frame-scroll${nativeSize ? ' frame-scroll--native' : ''}`}>
         <div className="artboard" data-testid="composition" style={{ ...boardStyle, backgroundColor: scene.background }}>
           {renderLayers(scene)}
-          {opacity > 0 && <img src={comparison} className="reference-overlay" alt="" style={{ opacity: opacity / 100 }} />}
+          {opacity > 0 && comparison && <img src={comparison} className="reference-overlay" alt="" style={{ opacity: opacity / 100 }} />}
+          {opacity > 0 && comparisonScene && <div className="reference-overlay" style={{ opacity: opacity / 100 }}>
+            <AvatarPngLayers scene={comparisonScene} />
+          </div>}
           {guides && <div className="guides" aria-hidden="true">
             {anchors.map((key, i) => {
               const [x, y] = adultTemplate.anchors[key];
@@ -485,11 +510,16 @@ function MaturePreview({ sex, reference, resolution }: {
             {compareMature && landmarks.map(([key, [x, y]]) =>
               <span className="marker marker--mature" key={key} title={anchorLabels[key]} style={{ left: `${x / width * 100}%`, top: `${y / height * 100}%` }} />)}
           </div>}
+          {hairstyle && showFrames && <div className="guides" aria-hidden="true">
+            {scene.layers.filter(({ slot }) => slot === 'backHair' || slot === 'frontHair').map(({ frame, id }) =>
+              <span key={id} className="component-bounds" style={avatarFramePercent(frame, scene.template)} />)}
+          </div>}
         </div>
       </div>
       <div className="options mature-study-options">
         <label><input type="checkbox" checked={guides} onChange={(event) => setGuides(event.target.checked)} /> Show anchors</label>
         <label><input type="checkbox" checked={nativeSize} onChange={(event) => setNativeSize(event.target.checked)} /> 1:1 pixels</label>
+        {hairstyle && <label><input type="checkbox" checked={showFrames} onChange={(event) => setShowFrames(event.target.checked)} /> Show hair frames</label>}
         <label className="reference-opacity">Reference overlay
           <input type="range" min={0} max={100} value={opacity} onChange={(event) => setOpacity(event.target.valueAsNumber)} />
           {opacity}%
@@ -501,25 +531,45 @@ function MaturePreview({ sex, reference, resolution }: {
     </section>
     <section className="panel reference">
       <header className="panel-header">
-        <div><h2>Completed reference</h2><p>{compareMature ? '1254 × 1254 source pixels' :
+        <div><h2>{comparisonScene ? 'Same appearance' : 'Completed reference'}</h2><p>{comparisonScene ? 'Shared Adult hair geometry' : compareMature ? '1254 × 1254 source pixels' :
           `${adultTemplate.reference.size.join(' × ')} source pixels · scaled to the Adult canvas`}</p></div>
-        <select aria-label="Comparison reference" value={compareMature ? 'mature' : 'adult'} onChange={(event) => setCompareMature(event.target.value === 'mature')}>
+        <select aria-label="Comparison reference" value={comparisonMode} onChange={(event) => setComparisonMode(event.target.value)}>
           <option value="mature">Original Mature reference</option>
           <option value="adult">Original Adult reference</option>
+          {hairstyle && <>
+            <option value="original-hair">Original unpigmented hair</option>
+            <option value="adult-hair">Adult hairstyle · same appearance</option>
+          </>}
         </select>
       </header>
       <div className={`frame-scroll${nativeSize ? ' frame-scroll--native' : ''}`}>
-        <img className="reference-image" data-testid="reference-image" src={comparison}
+        {comparisonScene ? <div className="artboard" data-testid="hair-comparison" style={{ ...boardStyle, backgroundColor: comparisonScene.background }}>
+          <AvatarPngLayers scene={comparisonScene} />
+        </div> : <img className="reference-image" data-testid="reference-image" src={comparison}
           alt={compareMature ? 'Original Mature reference' : 'Original Adult reference'}
-          style={{ ...boardStyle, backgroundColor: scene.background }} />
+          style={{ ...boardStyle, backgroundColor: scene.background }} />}
       </div>
     </section>
+    {hairstyle && <section className="panel appearance-panel">
+      <header className="panel-header"><h2>Hair pigmentation</h2><p data-testid="gray-level">Gray level {gray} / 4{appearance.hair === 'Bald' ? ' · Bald' : ''}</p></header>
+      <div className="layer-form">
+        <label>Mature preview age · {age}<input aria-label="Mature preview age" type="range" min={45} max={64} value={age}
+          onChange={(event) => onAge(event.target.valueAsNumber)} /></label>
+        <label>Aging profile<select value={appearance.aging ?? ''} onChange={(event) =>
+          setAppearance({ ...appearance, aging: event.target.value === '' ? undefined : Number(event.target.value) })}>
+          <option value="">Undefined</option>
+          {Array.from({ length: 12 }, (_, profile) => <option key={profile}>{profile}</option>)}
+        </select></label>
+        <label className="base-choice"><input type="checkbox" checked={!!appearance.dyed}
+          onChange={(event) => setAppearance({ ...appearance, dyed: event.target.checked ? true : undefined })} /> Dyed hair</label>
+      </div>
+    </section>}
     <section className="panel inspector">
       <header className="panel-header"><div><h2>Layer visibility</h2>
         {subject === 'study' && <p>Diagnostic samples on an Adult portrait. Includes the unapproved forehead region.</p>}</div></header>
       <div className="layer-form">
         {[
-          ...selectedLayers.map(({ slot }) => ({ id: slot, label: slotLabels[slot] })),
+          ...[...new Set(selectedLayers.map(({ slot }) => slot))].map((slot) => ({ id: slot, label: slotLabels[slot] })),
           ...(subject === 'study' ? ageDetailRegions : []),
         ].map(({ id, label }) =>
           <label className="base-choice" key={id}><input type="checkbox" checked={!hidden.includes(id)}
@@ -544,18 +594,19 @@ function MaturePreview({ sex, reference, resolution }: {
       <div className="compatibility-table">
         <table>
           <thead><tr><th>Layer</th><th>Frame x, y / width × height</th><th>Anchor</th><th>Pivot</th></tr></thead>
-          <tbody>{selectedLayers.map(({ id, slot, frame }) => {
-            const { anchor, pivot } = avatarManifest.layers[id]!;
-            return <tr key={id}><th scope="row">{slotLabels[slot]}<code>{id}</code></th>
+          <tbody>{selectedLayers.map(({ id, slot, frame, pigment }) => {
+            const { anchor, pivot } = avatarManifest.layers[pigment?.parent ?? id]!;
+            return <tr key={id}><th scope="row">{pigment ? `${slotLabels[slot]} gray pass ${pigment.level}` : slotLabels[slot]}<code>{id}</code></th>
               <td>{frame.x}, {frame.y} / {frame.width} × {frame.height}</td>
-              <td>{anchorLabels[anchor]}</td><td>{pivot.join(', ')}</td></tr>;
+              <td>{anchorLabels[anchor]}</td><td>{pigment ? scene.template.anchors[anchor].map((p, i) => p - (i === 0 ? frame.x : frame.y)).join(', ') : pivot.join(', ')}</td></tr>;
           })}</tbody>
         </table>
       </div>
     </section>
-    <AppearanceControls appearance={appearance} onChange={setAppearance} templateId={templateId} age={assembledAdult ? 24 : 55}
-      gender={sex === 'male' ? 'man' : 'woman'} fields={assembledAdult ? undefined : faceFields} />
-    <PortraitSizes scene={scene} reference={comparison} label="Mature portrait study" renderLayers={renderLayers} referenceBackground={scene.background} />
+    <AppearanceControls appearance={appearance} onChange={setAppearance} templateId={templateId} age={assembledAdult ? 24 : age}
+      gender={sex === 'male' ? 'man' : 'woman'} fields={assembledAdult ? undefined : hairstyle ? hairstyleFields : faceFields} />
+    <PortraitSizes scene={scene} reference={comparison} comparisonScene={comparisonScene}
+      label="Mature portrait study" renderLayers={renderLayers} referenceBackground={scene.background} />
   </div>;
 }
 
@@ -674,7 +725,7 @@ function App() {
         </select></label>}
       </div>
     </header>
-    {studySex && studyReference ? <MaturePreview key={studySex} sex={studySex} reference={studyReference} resolution={resolution} /> :
+    {studySex && studyReference ? <MaturePreview key={studySex} sex={studySex} reference={studyReference} resolution={resolution} age={age} onAge={setAge} /> :
       registered && template ? <TemplatePreview key={`${template}/${effectivePreset}`} templateId={template} preset={effectivePreset}
       resolution={resolution} {...identity} /> : resolution.mode === 'procedural' && <ProceduralPreview resolution={resolution} {...identity} />}
   </main>;

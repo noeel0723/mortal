@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { AvatarLayer } from '../portraits/avatarScene';
 
 export function useAvatarLayerReadiness(count: number) {
@@ -7,8 +7,8 @@ export function useAvatarLayerReadiness(count: number) {
   return {
     failed,
     ready: !failed && loaded.size === count,
-    didLoad: (id: string) => setLoaded((previous) => previous.has(id) ? previous : new Set([...previous, id])),
-    didFail: () => setFailed(true),
+    didLoad: useCallback((id: string) => setLoaded((previous) => previous.has(id) ? previous : new Set([...previous, id])), []),
+    didFail: useCallback(() => setFailed(true), []),
   };
 }
 

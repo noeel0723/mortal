@@ -1,5 +1,7 @@
 # Mature anatomy and aging overlays
 
+This records Phase 7.3 facial work. See the [Mature hairstyle audit](MATURE-HAIRSTYLE-AUDIT.md) for Phase 7.5 hair support and the current workbench controls.
+
 Phase 7.3 follows feasibility baseline `b1cd0413a28266a4d3c6f9e749fa0bb116fb6138` and registers `mature-male` and `mature-female` for facial calibration at preview age 55. Both reuse the corresponding 1254 × 1254 Adult clean head, anchors, palette files and face artwork. Mature represents ages 45–64. The production web allowlist still contains Adult and Teen. Mature gameplay displays the complete procedural portrait.
 
 ## Anatomical decision

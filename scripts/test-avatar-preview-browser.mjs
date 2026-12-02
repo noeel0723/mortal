@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { avatarManifest } from '../src/portraits/avatarManifest.ts';
+import { grayPigmentFile } from '../src/portraits/avatarHairPigmentation.ts';
 import { execFileSync } from 'node:child_process';
 import { startBrowser, url } from './browserTestSupport.mjs';
 
@@ -14,7 +17,7 @@ try {
   page.on('response', (response) => {
     if (response.status() >= 400 && new URL(response.url()).pathname.endsWith('.png')) failedPngs.push(response.url());
   });
-  await page.goto(new URL('avatar-preview.html', url).href);
+  await page.goto(new URL('avatar-preview.html', url).href, { waitUntil: 'domcontentloaded', timeout: 60_000 });
   await page.getByRole('heading', { name: 'Mortal Avatar Preview' }).waitFor();
   const artboard = page.getByTestId('composition');
   const head = artboard.locator('img[data-avatar-slot="head"]');
@@ -572,6 +575,93 @@ try {
     await study.selectOption('adult');
     assert.equal(await masks.count(), 0);
     assert.ok(await artboard.locator('img[data-avatar-slot]').count() > 1);
+    await study.selectOption('hair');
+    await page.getByRole('checkbox', { name: '1:1 pixels' }).uncheck();
+    await page.getByRole('slider', { name: /Reference overlay/ }).fill('0');
+    const range = page.getByRole('slider', { name: 'Mature preview age' });
+    const profile = page.getByRole('combobox', { name: 'Aging profile' });
+    const hair = page.getByRole('combobox', { name: 'Hairstyle', exact: true });
+    const color = page.getByRole('combobox', { name: 'Hair color', exact: true });
+    const dyed = page.getByRole('checkbox', { name: 'Dyed hair' });
+    const front = artboard.locator('canvas[data-avatar-slot="frontHair"]');
+    const gray = page.getByTestId('gray-level');
+    assert.equal(await referenceSelect.inputValue(), 'original-hair');
+    assert.equal(await profile.inputValue(), '4');
+    assert.equal(await gray.textContent(), 'Gray level 1 / 4');
+    await front.and(artboard.locator('[data-pigment-ready="true"]')).waitFor();
+    await range.fill('45');
+    assert.equal(await age.inputValue(), '45');
+    assert.equal(await front.count(), 0);
+    await profile.selectOption('0');
+    await range.fill('64');
+    assert.equal(await age.inputValue(), '64');
+    assert.equal(await gray.textContent(), 'Gray level 3 / 4');
+    for (const palette of ['Copper', 'Ink', 'Chestnut', 'Honey', 'Ash', 'Plum']) {
+      await color.selectOption(palette);
+      await front.and(artboard.locator('[data-pigment-ready="true"]')).waitFor();
+      assert.equal(await front.getAttribute('data-gray-levels'), '1,2,3');
+    }
+    const originalHair = page.getByTestId('hair-comparison').locator('img[data-avatar-slot="frontHair"]');
+    const adultSource = await originalHair.getAttribute('src');
+    const style = sex === 'male' ? 'Tousled' : 'Bob';
+    const assetId = avatarManifest.catalog[`adult-${sex}`].hair[style].frontHair;
+    const crops = avatarManifest.layers[assetId].grayPigment.filter(([level]) => level <= 3).map(([level, x, y]) => ({
+      x, y, source: 'data:image/png;base64,' +
+        readFileSync(new URL('../assets/avatars/' + grayPigmentFile(assetId, level), import.meta.url)).toString('base64'),
+    }));
+    const pixelChanges = await front.evaluate(async (canvas, { adultSource, crops }) => {
+      const original = new Image();
+      original.src = adultSource;
+      await original.decode();
+      const scratch = document.createElement('canvas');
+      scratch.width = canvas.width;
+      scratch.height = canvas.height;
+      const ctx = scratch.getContext('2d');
+      ctx.drawImage(original, 0, 0);
+      const raw = ctx.getImageData(0, 0, scratch.width, scratch.height).data;
+      ctx.clearRect(0, 0, scratch.width, scratch.height);
+      for (const { x, y, source } of crops) {
+        const mask = new Image();
+        mask.src = source;
+        await mask.decode();
+        ctx.drawImage(mask, x, y);
+      }
+      const mask = ctx.getImageData(0, 0, scratch.width, scratch.height).data;
+      const actual = canvas.getContext('2d').getImageData(0, 0, scratch.width, scratch.height).data;
+      let alpha = 0, outside = 0, inside = 0;
+      for (let i = 0; i < raw.length; i += 4) {
+        if (raw[i + 3] !== actual[i + 3]) alpha++;
+        if (raw[i] === actual[i] && raw[i + 1] === actual[i + 1] && raw[i + 2] === actual[i + 2]) continue;
+        if (mask[i + 3]) inside++;
+        else outside++;
+      }
+      return { alpha, outside, inside };
+    }, { adultSource, crops });
+    assert.equal(pixelChanges.alpha, 0, 'Pigmentation must preserve original alpha, including Male alpha 253');
+    assert.equal(pixelChanges.outside, 0, 'RGB outside the active strand crops must be identical');
+    assert.ok(pixelChanges.inside > 100);
+    await dyed.check();
+    assert.equal(await gray.textContent(), 'Gray level 0 / 4');
+    assert.equal(await front.count(), 0);
+    assert.equal(await artboard.locator('img[data-avatar-slot="frontHair"]').getAttribute('src'), adultSource);
+    await dyed.uncheck();
+    await profile.selectOption('');
+    assert.equal(await gray.textContent(), 'Gray level 0 / 4');
+    await profile.selectOption('0');
+    await hair.selectOption(sex === 'male' ? 'Mullet' : 'Ponytail');
+    await artboard.locator('canvas[data-avatar-slot="backHair"][data-pigment-ready="true"]').waitFor();
+    const rear = page.getByRole('checkbox', { name: 'Back hair', exact: true });
+    await rear.uncheck();
+    assert.equal(await artboard.locator('[data-avatar-slot="backHair"]').count(), 0);
+    await rear.check();
+    await page.getByRole('checkbox', { name: 'Show hair frames' }).check();
+    assert.ok(await artboard.locator('.component-bounds').count() >= 2);
+    await referenceSelect.selectOption('adult-hair');
+    assert.equal(await page.getByTestId('hair-comparison').locator('[data-avatar-slot="aging"]').count(), 0);
+    await hair.selectOption('Bald');
+    assert.match(await gray.textContent(), /Bald/);
+    assert.equal(await artboard.locator('[data-avatar-slot$="Hair"]').count(), 0);
+    assert.equal(await artboard.locator('[data-avatar-slot="aging"]').count(), 1);
   }
   await age.fill('90');
   assert.match(await availability.textContent(), /Planned.*elder-female/);

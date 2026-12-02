@@ -1,5 +1,7 @@
 import type { Appearance } from '../engine/appearance.ts';
+import type { HairPigmentPass } from './avatarHairPigmentation.ts';
 import { matureAgingFrames } from './matureAgingFrames.ts';
+import { matureHairPigmentFrames } from './matureHairPigmentFrames.ts';
 import type { Gender } from '../engine/types.ts';
 import { femaleBasicOutfits, femaleWardrobeArtwork, maleBasicOutfits, piercings, styleItems, tattoos } from '../data/personalStyle.ts';
 import type { StyleItem } from '../data/personalStyle.ts';
@@ -71,6 +73,7 @@ export type AvatarTemplate = {
   size: AvatarSize;
   base: string;
   aging?: string;
+  hairPigmentation?: boolean;
   reference: { file: string; size: AvatarSize };
   anchors: Readonly<Record<AvatarAnchor, AvatarPoint>>;
 };
@@ -86,6 +89,7 @@ export type AvatarLayerAsset = {
   pivot: AvatarPoint;
   scale?: number;
   palette?: AvatarPaletteAsset;
+  grayPigment?: readonly HairPigmentPass[];
   hairOcclusion?: readonly HairBand[];
   hairOffsets?: Readonly<Partial<Record<string, AvatarPoint>>>;
   necklaceOverCollar?: boolean;
@@ -746,7 +750,7 @@ for (const sex of ['male', 'female'] as const) {
   const aging = `aging_mature_${sex}`;
   const [x, y, width, height] = matureAgingFrames[sex];
   templates[id] = {
-    ...adult, label: sex === 'male' ? 'Male mature' : 'Female mature', aging,
+    ...adult, label: sex === 'male' ? 'Male mature' : 'Female mature', aging, hairPigmentation: true,
     reference: { file: `references/${sex}_mature_reference.png`, size: adult.size },
   };
   layers[aging] = {
@@ -767,6 +771,12 @@ for (const sex of ['male', 'female'] as const) {
       layers[layer] = { ...asset, templates: [...asset.templates, id] };
       return [choice, group];
     }));
+  }
+  shared.hair = Object.fromEntries(Object.entries(adultCatalog.hair ?? {}).filter(([style, group]) =>
+    style === 'Bald' || (Object.values(group).length > 0 && Object.values(group).every((assetId) => Object.hasOwn(matureHairPigmentFrames, assetId)))));
+  for (const group of Object.values(shared.hair)) for (const assetId of Object.values(group)) {
+    const asset = layers[assetId]!;
+    layers[assetId] = { ...asset, templates: [...asset.templates, id], grayPigment: matureHairPigmentFrames[assetId] };
   }
   catalog[id] = shared;
 }

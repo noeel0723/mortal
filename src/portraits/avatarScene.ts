@@ -1,17 +1,22 @@
 import type { Appearance } from '../engine/appearance.ts';
 import type { Gender } from '../engine/types.ts';
+import { grayPigmentFile } from './avatarHairPigmentation.ts';
 import { adultAvatarTemplates, avatarComponentSlots, avatarLayerPaletteFamilies, avatarManifest, avatarSlots, avatarTemplateFor } from './avatarManifest.ts';
 import type { AvatarComponent, AvatarManifest, AvatarPoint, AvatarSelection, AvatarSlot, AvatarTemplate, AvatarTemplateId, HairBand } from './avatarManifest.ts';
 import { avatarBackgrounds, avatarVariantFile } from './avatarPalettes.ts';
 import type { AvatarPalettes } from './avatarPalettes.ts';
 import { portraitAge } from './portraitAge.ts';
+import { portraitAging } from './portraitAging.ts';
 import type { PortraitStage } from './portraitAge.ts';
 import { resolveVisualMapping } from './avatarCompatibility.ts';
 import type { AvatarCompatibilityDecision } from './avatarCompatibility.ts';
 
 export type AvatarSource<T> = (file: string) => T | undefined;
 export type AvatarFrame = { x: number; y: number; width: number; height: number };
-export type AvatarLayer<T> = { id: string; slot: AvatarSlot; source: T; frame: AvatarFrame; clips?: AvatarFrame[]; clipShape?: readonly AvatarPoint[] };
+export type AvatarLayer<T> = {
+  id: string; slot: AvatarSlot; source: T; frame: AvatarFrame; clips?: AvatarFrame[]; clipShape?: readonly AvatarPoint[];
+  pigment?: { parent: string; level: number };
+};
 export type AvatarScene<T> = {
   template: AvatarTemplate; layers: AvatarLayer<T>[]; issues: string[]; background?: string;
   compatibility?: readonly AvatarCompatibilityDecision[];
@@ -44,11 +49,15 @@ function clipHair(frame: AvatarFrame, bands: readonly HairBand[]) {
 
 export function composeAvatar<T>(
   templateId: AvatarTemplateId, selection: AvatarSelection, sourceFor: AvatarSource<T>, manifest = avatarManifest, palettes?: AvatarPalettes,
+  gray = 0,
 ): AvatarScene<T> {
   const template = manifest.templates[templateId];
   if (!template) throw new Error(`Cannot compose unregistered avatar template ${templateId}.`);
   const layers: AvatarLayer<T>[] = [];
   const issues: string[] = [];
+  if (/^(mature|elder)-/.test(templateId) && !template.aging) {
+    issues.push(`Missing required age-detail layer for ${template.label}.`);
+  }
   const necklace = selection.neckAccessory && manifest.layers[selection.neckAccessory];
   const outfit = selection.outfit && manifest.layers[selection.outfit];
   const upper = outfit && outfit.templates.includes(templateId) ? outfit.upperBody : undefined;
@@ -59,10 +68,7 @@ export function composeAvatar<T>(
     const id = slot === 'aging' ? template.aging :
       slot === 'upperBody' ? upper?.asset : selection[slot] ?? (slot === 'head' ? template.base : undefined);
     if (id === undefined) continue;
-    if (!id) {
-      if (slot === 'aging') issues.push(`Invalid age-detail layer for ${template.label}.`);
-      continue;
-    }
+    if (!id) continue;
     const asset = manifest.layers[id];
     if (!asset || asset.slot !== slot || !asset.templates.includes(templateId)) {
       issues.push(`${id} is incompatible with ${template.label} in ${slot}.`);
@@ -111,6 +117,31 @@ export function composeAvatar<T>(
     const clipShape: AvatarLayer<T>['clipShape'] = slot === 'upperBody' ? upper?.exposedSkin : upper && slot === 'head' ?
       [[0, 0], [canvasWidth, 0], [canvasWidth, upper.neckJoin], [0, upper.neckJoin]] : slot === 'head' ? neckAperture : undefined;
     layers.push({ id, slot, source, ...(clipShape && { clipShape }), frame });
+    if (!gray || !template.hairPigmentation || (slot !== 'frontHair' && slot !== 'backHair')) continue;
+    if (!asset.grayPigment) {
+      issues.push(`No gray pigment mapping for ${id}.`);
+      continue;
+    }
+    const seen = new Set<number>();
+    for (const [level, x, y, w, h] of asset.grayPigment) {
+      if (level > gray) continue;
+      if (![level, x, y, w, h].every(Number.isInteger) || level < 1 || seen.has(level) ||
+          x < 0 || y < 0 || w < 1 || h < 1 || x + w > width || y + h > height) {
+        issues.push(`Invalid gray pigment frame: ${id} at level ${level}.`);
+        continue;
+      }
+      seen.add(level);
+      const path = grayPigmentFile(id, level);
+      const pigmentSource = sourceFor(path);
+      if (pigmentSource === undefined) {
+        issues.push(`Missing PNG: ${path}`);
+        continue;
+      }
+      layers.push({
+        id: `${id}.gray-${level}`, slot, source: pigmentSource, pigment: { parent: id, level },
+        frame: { x: frame.x + x * scale, y: frame.y + y * scale, width: w * scale, height: h * scale },
+      });
+    }
   }
   const hat = layers.find(({ slot }) => slot === 'headwear');
   const bands = hat && manifest.layers[hat.id]?.hairOcclusion;
@@ -155,9 +186,9 @@ export function resolveAvatarFace<T>(
 }
 
 export function resolveAvatarHairstyle<T>(
-  templateId: AvatarTemplateId, appearance: Appearance, sourceFor: AvatarSource<T>, manifest = avatarManifest,
+  templateId: AvatarTemplateId, appearance: Appearance, sourceFor: AvatarSource<T>, manifest = avatarManifest, age?: number,
 ): AvatarScene<T> {
-  return resolveAvatarComponents(templateId, appearance, sourceFor, manifest, avatarHairstyleComponents);
+  return resolveAvatarComponents(templateId, appearance, sourceFor, manifest, avatarHairstyleComponents, age);
 }
 
 export function resolveAvatarPrototype<T>(
@@ -167,14 +198,15 @@ export function resolveAvatarPrototype<T>(
 }
 
 export function resolveAvatarAppearance<T>(
-  templateId: AvatarTemplateId, appearance: Appearance, sourceFor: AvatarSource<T>, manifest = avatarManifest,
+  templateId: AvatarTemplateId, appearance: Appearance, sourceFor: AvatarSource<T>, manifest = avatarManifest, age?: number,
 ): AvatarScene<T> {
-  return resolveAvatarComponents(templateId, appearance, sourceFor, manifest);
+  return resolveAvatarComponents(templateId, appearance, sourceFor, manifest, undefined, age);
 }
 
 function resolveAvatarComponents<T>(
   templateId: AvatarTemplateId, appearance: Appearance, sourceFor: AvatarSource<T>, manifest: AvatarManifest,
   components?: readonly AvatarComponent[],
+  age?: number,
 ): AvatarScene<T> {
   const catalog = manifest.catalog[templateId];
   const choices = avatarComponentChoices(appearance);
@@ -211,9 +243,10 @@ function resolveAvatarComponents<T>(
   }
   const color = avatarBackgrounds[appearance.background];
   if (color === undefined) issues.push(`No background palette for ${appearance.background}.`);
+  const gray = age !== undefined && manifest.templates[templateId]?.hairPigmentation ? portraitAging(age, portraitAge(age), appearance).gray : 0;
   const scene = composeAvatar(templateId, selection, sourceFor, manifest, {
     hair: appearance.hairColor, eye: appearance.eyeColor, skin: appearance.skin,
-  });
+  }, gray);
   const composedIds = fittedYouth ? new Set(scene.layers.map(({ id }) => id)) : undefined;
   if (composedIds) for (const decision of compatibility) {
     if ((decision.status === 'exact' || decision.status === 'substituted') && decision.assetIds.some((id) => !composedIds.has(id))) {
@@ -277,7 +310,7 @@ export function resolvePlayableAvatar<T>(
   if (!manifest.templates[templateId]) return { stage, templateId, mode: 'procedural', issues: [`Template ${templateId} is planned, with no registered artwork.`] };
   if (!manifest.catalog[templateId]) return { stage, templateId, mode: 'procedural', issues: [`Template ${templateId} has no appearance catalog.`] };
   if (!supported.includes(templateId)) return { stage, templateId, mode: 'procedural', issues: [`Renderer does not enable ${templateId}.`] };
-  const scene = resolveAvatarAppearance(templateId, appearance, sourceFor, manifest);
+  const scene = resolveAvatarAppearance(templateId, appearance, sourceFor, manifest, age);
   return scene.issues.length ? { stage, templateId, mode: 'procedural', issues: scene.issues, preview: scene } :
     { stage, templateId, mode: 'png', scene };
 }
