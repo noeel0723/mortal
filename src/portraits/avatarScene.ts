@@ -235,7 +235,7 @@ function resolveAvatarComponents<T>(
   const issues: string[] = [];
   const fittedYouth = /^(teen|child|infant)-/.test(templateId);
   const mature = templateId.startsWith('mature-');
-  const reportCompatibility = fittedYouth || mature;
+  const reportCompatibility = fittedYouth || mature || templateId.startsWith('elder-');
   const compatibility: AvatarCompatibilityDecision[] = [];
   for (const component of components ?? Object.keys(choices) as AvatarComponent[]) {
     const choice = choices[component];

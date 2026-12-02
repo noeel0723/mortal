@@ -1,0 +1,1584 @@
+{
+  "male": {
+    "file": "references/male_elder_reference.png",
+    "size": [
+      1254,
+      1254
+    ],
+    "png": "non-interlaced 8-bit RGBA",
+    "physicalDensity": null,
+    "bytes": 949515,
+    "sha256": "ce6a415f621976e3f77d7a02f48e3913fd235bc47063825f25e028f763c71514",
+    "bounds": "0,19,1239,1253 / 174,97,1082,1253 / 175,98,1081,1253 / 176,98,1080,1253",
+    "alpha": "1245 / 678817 / 275 / 106",
+    "components": "2199 (661831, 1530, 1011) / 1 (642346)",
+    "commonColors": "#2f2f31, #2e2e30, #2f2e31",
+    "edgeColors": "#090909, #0a0a0a, #080808",
+    "flatNeighborRgb": "17%",
+    "adultReference": {
+      "file": "references/male_reference.png",
+      "size": [
+        1254,
+        1254
+      ]
+    },
+    "measures": {
+      "leftEye": {
+        "modular": [
+          526,
+          618
+        ],
+        "mature": [
+          534,
+          610
+        ],
+        "elder": [
+          534,
+          611
+        ],
+        "fromModular": [
+          8,
+          -7
+        ],
+        "fromMature": [
+          0,
+          1
+        ]
+      },
+      "rightEye": {
+        "modular": [
+          737,
+          618
+        ],
+        "mature": [
+          746,
+          611
+        ],
+        "elder": [
+          746,
+          610
+        ],
+        "fromModular": [
+          9,
+          -8
+        ],
+        "fromMature": [
+          0,
+          -1
+        ]
+      },
+      "nose": {
+        "modular": [
+          626,
+          730
+        ],
+        "mature": [
+          634,
+          722
+        ],
+        "elder": [
+          634,
+          724
+        ],
+        "fromModular": [
+          8,
+          -6
+        ],
+        "fromMature": [
+          0,
+          2
+        ]
+      },
+      "mouth": {
+        "modular": [
+          626,
+          793
+        ],
+        "mature": [
+          633,
+          789
+        ],
+        "elder": [
+          634,
+          788
+        ],
+        "fromModular": [
+          8,
+          -5
+        ],
+        "fromMature": [
+          1,
+          -1
+        ]
+      },
+      "chin": {
+        "modular": [
+          626,
+          899
+        ],
+        "mature": [
+          634,
+          890
+        ],
+        "elder": [
+          632,
+          892
+        ],
+        "fromModular": [
+          6,
+          -7
+        ],
+        "fromMature": [
+          -2,
+          2
+        ]
+      }
+    },
+    "aperture": {
+      "leftEye": {
+        "adult": [
+          452,
+          599,
+          592,
+          656
+        ],
+        "mature": [
+          472,
+          611,
+          579,
+          643
+        ],
+        "elder": [
+          442,
+          583,
+          579,
+          640
+        ]
+      },
+      "rightEye": {
+        "adult": [
+          672,
+          599,
+          810,
+          656
+        ],
+        "mature": [
+          700,
+          603,
+          802,
+          643
+        ],
+        "elder": [
+          700,
+          597,
+          839,
+          641
+        ]
+      }
+    },
+    "skin": {
+      "cheek": [
+        251,
+        202,
+        170
+      ],
+      "center": [
+        252,
+        208,
+        178
+      ],
+      "neck": [
+        234,
+        161,
+        127
+      ]
+    },
+    "scanlines": [
+      {
+        "y": 450,
+        "baseSkin": [
+          382,
+          870
+        ],
+        "matureSkin": [
+          707,
+          747
+        ],
+        "elderSkin": [
+          707,
+          751
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          273,
+          978
+        ],
+        "elderSilhouette": [
+          270,
+          979
+        ]
+      },
+      {
+        "y": 500,
+        "baseSkin": [
+          382,
+          870
+        ],
+        "matureSkin": [
+          529,
+          790
+        ],
+        "elderSkin": [
+          511,
+          800
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          272,
+          997
+        ],
+        "elderSilhouette": [
+          271,
+          970
+        ]
+      },
+      {
+        "y": 575,
+        "baseSkin": [
+          396,
+          856
+        ],
+        "matureSkin": [
+          450,
+          812
+        ],
+        "elderSkin": [
+          449,
+          824
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          282,
+          954
+        ],
+        "elderSilhouette": [
+          273,
+          956
+        ]
+      },
+      {
+        "y": 615,
+        "baseSkin": [
+          355,
+          897
+        ],
+        "matureSkin": [
+          370,
+          895
+        ],
+        "elderSkin": [
+          370,
+          894
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          324,
+          934
+        ],
+        "elderSilhouette": [
+          326,
+          934
+        ]
+      },
+      {
+        "y": 650,
+        "baseSkin": [
+          354,
+          897
+        ],
+        "matureSkin": [
+          370,
+          895
+        ],
+        "elderSkin": [
+          370,
+          894
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          355,
+          907
+        ],
+        "elderSilhouette": [
+          357,
+          907
+        ]
+      },
+      {
+        "y": 675,
+        "baseSkin": [
+          368,
+          883
+        ],
+        "matureSkin": [
+          382,
+          883
+        ],
+        "elderSkin": [
+          382,
+          882
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          368,
+          896
+        ],
+        "elderSilhouette": [
+          369,
+          895
+        ]
+      },
+      {
+        "y": 700,
+        "baseSkin": [
+          396,
+          856
+        ],
+        "matureSkin": [
+          406,
+          860
+        ],
+        "elderSkin": [
+          407,
+          858
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          391,
+          874
+        ],
+        "elderSilhouette": [
+          392,
+          873
+        ]
+      },
+      {
+        "y": 720,
+        "baseSkin": [
+          410,
+          842
+        ],
+        "matureSkin": [
+          432,
+          834
+        ],
+        "elderSkin": [
+          432,
+          833
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          417,
+          849
+        ],
+        "elderSilhouette": [
+          416,
+          849
+        ]
+      },
+      {
+        "y": 750,
+        "baseSkin": [
+          458,
+          793
+        ],
+        "matureSkin": [
+          475,
+          793
+        ],
+        "elderSkin": [
+          475,
+          791
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          436,
+          829
+        ],
+        "elderSilhouette": [
+          437,
+          826
+        ]
+      },
+      {
+        "y": 775,
+        "baseSkin": [
+          466,
+          784
+        ],
+        "matureSkin": [
+          485,
+          785
+        ],
+        "elderSkin": [
+          475,
+          790
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          458,
+          809
+        ],
+        "elderSilhouette": [
+          436,
+          808
+        ]
+      },
+      {
+        "y": 800,
+        "baseSkin": [
+          483,
+          766
+        ],
+        "matureSkin": [
+          499,
+          771
+        ],
+        "elderSkin": [
+          497,
+          768
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          463,
+          789
+        ],
+        "elderSilhouette": [
+          456,
+          808
+        ]
+      },
+      {
+        "y": 825,
+        "baseSkin": [
+          513,
+          739
+        ],
+        "matureSkin": [
+          528,
+          737
+        ],
+        "elderSkin": [
+          527,
+          738
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          483,
+          780
+        ],
+        "elderSilhouette": [
+          482,
+          781
+        ]
+      },
+      {
+        "y": 850,
+        "baseSkin": [
+          513,
+          739
+        ],
+        "matureSkin": [
+          521,
+          743
+        ],
+        "elderSkin": [
+          515,
+          748
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          504,
+          763
+        ],
+        "elderSilhouette": [
+          500,
+          768
+        ]
+      },
+      {
+        "y": 875,
+        "baseSkin": [
+          512,
+          739
+        ],
+        "matureSkin": [
+          521,
+          743
+        ],
+        "elderSkin": [
+          515,
+          748
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          510,
+          755
+        ],
+        "elderSilhouette": [
+          504,
+          759
+        ]
+      },
+      {
+        "y": 900,
+        "baseSkin": [
+          512,
+          739
+        ],
+        "matureSkin": [
+          521,
+          743
+        ],
+        "elderSkin": [
+          515,
+          748
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          499,
+          756
+        ],
+        "elderSilhouette": [
+          495,
+          768
+        ]
+      },
+      {
+        "y": 925,
+        "baseSkin": [
+          512,
+          739
+        ],
+        "matureSkin": [
+          521,
+          743
+        ],
+        "elderSkin": [
+          516,
+          748
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          486,
+          775
+        ],
+        "elderSilhouette": [
+          484,
+          780
+        ]
+      },
+      {
+        "y": 950,
+        "baseSkin": [
+          512,
+          739
+        ],
+        "matureSkin": [
+          540,
+          725
+        ],
+        "elderSkin": [
+          539,
+          727
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          474,
+          787
+        ],
+        "elderSilhouette": [
+          473,
+          791
+        ]
+      },
+      {
+        "y": 980,
+        "baseSkin": [
+          498,
+          754
+        ],
+        "matureSkin": [
+          571,
+          696
+        ],
+        "elderSkin": [
+          571,
+          697
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          462,
+          800
+        ],
+        "elderSilhouette": [
+          460,
+          802
+        ]
+      },
+      {
+        "y": 1010,
+        "baseSkin": [
+          452,
+          799
+        ],
+        "matureSkin": [
+          617,
+          654
+        ],
+        "elderSkin": [
+          617,
+          654
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          431,
+          826
+        ],
+        "elderSilhouette": [
+          421,
+          838
+        ]
+      },
+      {
+        "y": 1040,
+        "baseSkin": [
+          467,
+          785
+        ],
+        "matureSkin": [
+          null,
+          -1
+        ],
+        "elderSkin": [
+          null,
+          -1
+        ],
+        "adultOutfit": [
+          385,
+          861
+        ],
+        "matureSilhouette": [
+          380,
+          876
+        ],
+        "elderSilhouette": [
+          393,
+          872
+        ]
+      },
+      {
+        "y": 1100,
+        "baseSkin": [
+          null,
+          -1
+        ],
+        "matureSkin": [
+          null,
+          -1
+        ],
+        "elderSkin": [
+          null,
+          -1
+        ],
+        "adultOutfit": [
+          276,
+          971
+        ],
+        "matureSilhouette": [
+          275,
+          974
+        ],
+        "elderSilhouette": [
+          265,
+          987
+        ]
+      },
+      {
+        "y": 1150,
+        "baseSkin": [
+          null,
+          -1
+        ],
+        "matureSkin": [
+          null,
+          -1
+        ],
+        "elderSkin": [
+          null,
+          -1
+        ],
+        "adultOutfit": [
+          175,
+          1060
+        ],
+        "matureSilhouette": [
+          183,
+          1072
+        ],
+        "elderSilhouette": [
+          175,
+          1081
+        ]
+      }
+    ]
+  },
+  "female": {
+    "file": "references/female_elder_reference.png",
+    "size": [
+      1254,
+      1254
+    ],
+    "png": "non-interlaced 8-bit RGBA",
+    "physicalDensity": null,
+    "bytes": 936011,
+    "sha256": "55285357afcbca07efba852b740f7af00e5d8d459195d2ea8ceb07a18da4a4e3",
+    "bounds": "0,29,1233,1253 / 190,114,1037,1253 / 191,115,1036,1253 / 192,116,1036,1253",
+    "alpha": "1647 / 726483 / 125 / 65",
+    "components": "427 (722004, 1943, 1902) / 1 (708643)",
+    "commonColors": "#363336, #353235, #363236",
+    "edgeColors": "#0d0b0d, #0f0d0f, #0e0c0e",
+    "flatNeighborRgb": "19%",
+    "adultReference": {
+      "file": "references/female_reference.png",
+      "size": [
+        1200,
+        1200
+      ]
+    },
+    "measures": {
+      "leftEye": {
+        "modular": [
+          500,
+          615
+        ],
+        "mature": [
+          490,
+          588
+        ],
+        "elder": [
+          493,
+          588
+        ],
+        "fromModular": [
+          -7,
+          -27
+        ],
+        "fromMature": [
+          3,
+          0
+        ]
+      },
+      "rightEye": {
+        "modular": [
+          754,
+          615
+        ],
+        "mature": [
+          725,
+          588
+        ],
+        "elder": [
+          725,
+          588
+        ],
+        "fromModular": [
+          -29,
+          -27
+        ],
+        "fromMature": [
+          0,
+          0
+        ]
+      },
+      "nose": {
+        "modular": [
+          627,
+          725
+        ],
+        "mature": [
+          611,
+          701
+        ],
+        "elder": [
+          611,
+          702
+        ],
+        "fromModular": [
+          -16,
+          -23
+        ],
+        "fromMature": [
+          0,
+          1
+        ]
+      },
+      "mouth": {
+        "modular": [
+          627,
+          795
+        ],
+        "mature": [
+          611,
+          771
+        ],
+        "elder": [
+          611,
+          770
+        ],
+        "fromModular": [
+          -16,
+          -25
+        ],
+        "fromMature": [
+          0,
+          -1
+        ]
+      },
+      "chin": {
+        "modular": [
+          627,
+          894
+        ],
+        "mature": [
+          613,
+          875
+        ],
+        "elder": [
+          612,
+          876
+        ],
+        "fromModular": [
+          -15,
+          -18
+        ],
+        "fromMature": [
+          -1,
+          1
+        ]
+      }
+    },
+    "aperture": {
+      "leftEye": {
+        "adult": [
+          424,
+          587,
+          562,
+          660
+        ],
+        "mature": [
+          425,
+          577,
+          549,
+          629
+        ],
+        "elder": [
+          432,
+          571,
+          551,
+          622
+        ]
+      },
+      "rightEye": {
+        "adult": [
+          692,
+          587,
+          830,
+          660
+        ],
+        "mature": [
+          669,
+          569,
+          791,
+          629
+        ],
+        "elder": [
+          670,
+          571,
+          786,
+          622
+        ]
+      }
+    },
+    "skin": {
+      "cheek": [
+        252,
+        195,
+        162
+      ],
+      "center": [
+        252,
+        196,
+        162
+      ],
+      "neck": [
+        236,
+        168,
+        134
+      ]
+    },
+    "scanlines": [
+      {
+        "y": 450,
+        "baseSkin": [
+          380,
+          873
+        ],
+        "matureSkin": [
+          464,
+          733
+        ],
+        "elderSkin": [
+          459,
+          731
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          271,
+          941
+        ],
+        "elderSilhouette": [
+          274,
+          945
+        ]
+      },
+      {
+        "y": 500,
+        "baseSkin": [
+          380,
+          873
+        ],
+        "matureSkin": [
+          516,
+          682
+        ],
+        "elderSkin": [
+          510,
+          741
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          271,
+          941
+        ],
+        "elderSilhouette": [
+          263,
+          956
+        ]
+      },
+      {
+        "y": 575,
+        "baseSkin": [
+          395,
+          858
+        ],
+        "matureSkin": [
+          538,
+          679
+        ],
+        "elderSkin": [
+          540,
+          680
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          258,
+          954
+        ],
+        "elderSilhouette": [
+          252,
+          964
+        ]
+      },
+      {
+        "y": 615,
+        "baseSkin": [
+          355,
+          898
+        ],
+        "matureSkin": [
+          381,
+          818
+        ],
+        "elderSkin": [
+          394,
+          824
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          258,
+          954
+        ],
+        "elderSilhouette": [
+          252,
+          965
+        ]
+      },
+      {
+        "y": 650,
+        "baseSkin": [
+          355,
+          898
+        ],
+        "matureSkin": [
+          374,
+          837
+        ],
+        "elderSkin": [
+          374,
+          836
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          258,
+          954
+        ],
+        "elderSilhouette": [
+          252,
+          964
+        ]
+      },
+      {
+        "y": 675,
+        "baseSkin": [
+          369,
+          884
+        ],
+        "matureSkin": [
+          377,
+          837
+        ],
+        "elderSkin": [
+          375,
+          837
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          258,
+          954
+        ],
+        "elderSilhouette": [
+          252,
+          965
+        ]
+      },
+      {
+        "y": 700,
+        "baseSkin": [
+          396,
+          857
+        ],
+        "matureSkin": [
+          392,
+          826
+        ],
+        "elderSkin": [
+          390,
+          827
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          258,
+          954
+        ],
+        "elderSilhouette": [
+          252,
+          965
+        ]
+      },
+      {
+        "y": 720,
+        "baseSkin": [
+          410,
+          843
+        ],
+        "matureSkin": [
+          432,
+          788
+        ],
+        "elderSkin": [
+          434,
+          786
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          258,
+          954
+        ],
+        "elderSilhouette": [
+          252,
+          964
+        ]
+      },
+      {
+        "y": 750,
+        "baseSkin": [
+          451,
+          800
+        ],
+        "matureSkin": [
+          443,
+          778
+        ],
+        "elderSkin": [
+          440,
+          779
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          258,
+          954
+        ],
+        "elderSilhouette": [
+          252,
+          964
+        ]
+      },
+      {
+        "y": 775,
+        "baseSkin": [
+          464,
+          788
+        ],
+        "matureSkin": [
+          455,
+          766
+        ],
+        "elderSkin": [
+          454,
+          770
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          258,
+          954
+        ],
+        "elderSilhouette": [
+          252,
+          964
+        ]
+      },
+      {
+        "y": 800,
+        "baseSkin": [
+          489,
+          764
+        ],
+        "matureSkin": [
+          477,
+          741
+        ],
+        "elderSkin": [
+          473,
+          754
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          271,
+          940
+        ],
+        "elderSilhouette": [
+          263,
+          955
+        ]
+      },
+      {
+        "y": 825,
+        "baseSkin": [
+          518,
+          735
+        ],
+        "matureSkin": [
+          503,
+          711
+        ],
+        "elderSkin": [
+          499,
+          723
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          271,
+          940
+        ],
+        "elderSilhouette": [
+          274,
+          944
+        ]
+      },
+      {
+        "y": 850,
+        "baseSkin": [
+          549,
+          704
+        ],
+        "matureSkin": [
+          540,
+          688
+        ],
+        "elderSkin": [
+          533,
+          697
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          284,
+          926
+        ],
+        "elderSilhouette": [
+          275,
+          935
+        ]
+      },
+      {
+        "y": 875,
+        "baseSkin": [
+          533,
+          720
+        ],
+        "matureSkin": [
+          541,
+          688
+        ],
+        "elderSkin": [
+          529,
+          696
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          309,
+          900
+        ],
+        "elderSilhouette": [
+          297,
+          924
+        ]
+      },
+      {
+        "y": 900,
+        "baseSkin": [
+          533,
+          720
+        ],
+        "matureSkin": [
+          541,
+          688
+        ],
+        "elderSkin": [
+          529,
+          696
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          336,
+          875
+        ],
+        "elderSilhouette": [
+          318,
+          893
+        ]
+      },
+      {
+        "y": 925,
+        "baseSkin": [
+          533,
+          720
+        ],
+        "matureSkin": [
+          541,
+          688
+        ],
+        "elderSkin": [
+          529,
+          696
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          360,
+          849
+        ],
+        "elderSilhouette": [
+          342,
+          872
+        ]
+      },
+      {
+        "y": 950,
+        "baseSkin": [
+          533,
+          720
+        ],
+        "matureSkin": [
+          555,
+          674
+        ],
+        "elderSkin": [
+          547,
+          680
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          400,
+          799
+        ],
+        "elderSilhouette": [
+          400,
+          819
+        ]
+      },
+      {
+        "y": 980,
+        "baseSkin": [
+          505,
+          749
+        ],
+        "matureSkin": [
+          589,
+          640
+        ],
+        "elderSkin": [
+          574,
+          651
+        ],
+        "adultOutfit": [
+          null,
+          -1
+        ],
+        "matureSilhouette": [
+          451,
+          776
+        ],
+        "elderSilhouette": [
+          455,
+          774
+        ]
+      },
+      {
+        "y": 1010,
+        "baseSkin": [
+          475,
+          777
+        ],
+        "matureSkin": [
+          null,
+          -1
+        ],
+        "elderSkin": [
+          null,
+          -1
+        ],
+        "adultOutfit": [
+          429,
+          826
+        ],
+        "matureSilhouette": [
+          415,
+          810
+        ],
+        "elderSilhouette": [
+          388,
+          835
+        ]
+      },
+      {
+        "y": 1040,
+        "baseSkin": [
+          470,
+          783
+        ],
+        "matureSkin": [
+          null,
+          -1
+        ],
+        "elderSkin": [
+          null,
+          -1
+        ],
+        "adultOutfit": [
+          390,
+          866
+        ],
+        "matureSilhouette": [
+          323,
+          896
+        ],
+        "elderSilhouette": [
+          356,
+          868
+        ]
+      },
+      {
+        "y": 1100,
+        "baseSkin": [
+          null,
+          -1
+        ],
+        "matureSkin": [
+          null,
+          -1
+        ],
+        "elderSkin": [
+          null,
+          -1
+        ],
+        "adultOutfit": [
+          249,
+          1000
+        ],
+        "matureSilhouette": [
+          207,
+          1013
+        ],
+        "elderSilhouette": [
+          219,
+          1014
+        ]
+      },
+      {
+        "y": 1150,
+        "baseSkin": [
+          null,
+          -1
+        ],
+        "matureSkin": [
+          null,
+          -1
+        ],
+        "elderSkin": [
+          null,
+          -1
+        ],
+        "adultOutfit": [
+          198,
+          1054
+        ],
+        "matureSilhouette": [
+          192,
+          1028
+        ],
+        "elderSilhouette": [
+          191,
+          1036
+        ]
+      }
+    ]
+  }
+}

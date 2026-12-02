@@ -729,8 +729,63 @@ try {
     assert.equal(await rendering.textContent(), 'Procedural fallback');
   }
   await age.fill('90');
-  assert.match(await availability.textContent(), /Planned.*elder-female/);
-  assert.match(await procedural.getAttribute('src'), /^data:image\/png/);
+  assert.match(await availability.textContent(), /Registered.*elder-female/);
+  assert.equal(await rendering.textContent(), 'Procedural fallback');
+  for (const sex of ['male', 'female']) {
+    await page.getByLabel('Template').selectOption(`elder-${sex}`);
+    assert.equal(await age.inputValue(), '75');
+    assert.equal(await rendering.textContent(), 'Procedural fallback');
+    const study = page.getByLabel('Study composition');
+    const comparison = page.getByLabel('Comparison reference');
+    const aging = artboard.locator('[data-avatar-slot="aging"]');
+    assert.equal(await study.inputValue(), 'face');
+    assert.match(await reference.getAttribute('src'), new RegExp(`${sex}_elder_reference\\.png`));
+    assert.ok(await checkImage(reference, 1254, 1254));
+    for (const [field, option] of [['Eye shape', 'Round'], ['Eyebrows', 'Arched'], ['Nose', 'Wide'], ['Mouth', 'Full'],
+      ['Eye color', 'Green'], ['Hair color', 'Honey']]) {
+      await page.getByRole('combobox', { name: field, exact: true }).selectOption(option);
+    }
+    assert.match(await page.getByTestId('compatibility-eyes').textContent(), /Round.*exact/);
+    for (const skin of ['0', '1', '2', '3', '4', '5']) {
+      await page.getByLabel('Skin tone', { exact: true }).selectOption(skin);
+      assert.match(await aging.getAttribute('src'), new RegExp(`aging_elder_${sex}${skin === '0' ? '' : '\\.skin-' + skin}\\.png`));
+      await aging.evaluate((image) => image.decode());
+    }
+    await page.getByRole('checkbox', { name: 'Runtime aging' }).uncheck();
+    assert.equal(await aging.count(), 0);
+    await page.getByRole('checkbox', { name: 'Runtime aging' }).check();
+    await page.getByRole('checkbox', { name: 'Show anchors' }).check();
+    assert.equal(await artboard.locator('.marker--mature').count(), 5);
+    await page.getByRole('checkbox', { name: 'Show frames' }).check();
+    assert.equal(await artboard.locator('.component-bounds').count(), 5);
+    await page.getByRole('checkbox', { name: '1:1 pixels' }).check();
+    assert.deepEqual(await artboard.evaluate((board) => [board.offsetWidth, board.offsetHeight]), [1254, 1254]);
+    await page.getByRole('slider', { name: 'Reference overlay' }).fill('30');
+    assert.equal(await artboard.locator('.reference-overlay').evaluate((node) => getComputedStyle(node).opacity), '0.3');
+    await page.getByRole('slider', { name: 'Reference overlay' }).fill('0');
+    await comparison.selectOption('adult');
+    const panel = page.getByTestId('elder-comparison');
+    assert.equal(await panel.locator('[data-avatar-slot="aging"]').count(), 0);
+    assert.equal(await panel.locator('[data-avatar-slot="eyes"]').getAttribute('src'),
+      await artboard.locator('[data-avatar-slot="eyes"]').getAttribute('src'));
+    await comparison.selectOption('mature');
+    assert.match(await panel.locator('[data-avatar-slot="aging"]').getAttribute('src'), /aging_mature/);
+    for (const pixels of [144, 44, 36]) {
+      const thumbnail = page.getByTestId(`composition-${pixels}`);
+      assert.equal(await thumbnail.evaluate((node) => node.offsetWidth), pixels);
+      await thumbnail.locator('[data-avatar-slot="aging"]').evaluate((image) => image.decode());
+    }
+    await study.selectOption('study');
+    assert.equal(await aging.count(), 0);
+    assert.equal(await artboard.locator('[data-age-detail]').count(), sex === 'male' ? 4 : 5);
+    await page.getByRole('checkbox', { name: 'Outer-eye lines' }).uncheck();
+    assert.equal(await artboard.locator('[data-age-detail="outer-eye"]').count(), 0);
+    assert.equal(await artboard.locator('[data-age-detail="under-eye"]').count(), 1);
+    await study.selectOption('base');
+    assert.equal(await artboard.locator('[data-avatar-slot]').count(), 1);
+    await study.selectOption('face');
+    assert.equal(await aging.count(), 1);
+  }
   for (const sex of ['male', 'female']) {
     await page.getByLabel('Template').selectOption(`teen-${sex}`);
     assert.equal(await rendering.textContent(), 'Modular PNG · Exact');
@@ -1297,6 +1352,7 @@ try {
   assert.equal(await availability.textContent(), 'No template assigned');
   assert.equal(await rendering.textContent(), 'Procedural fallback');
   assert.equal(await artboard.locator('[data-avatar-slot]').count(), 0);
+  assert.match(await procedural.getAttribute('src'), /^data:image\/png/);
   if (!process.env.MORTAL_AVATAR_DESKTOP_ONLY) {
     await page.setViewportSize({ width: 320, height: 640 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth));
@@ -1331,7 +1387,7 @@ try {
   }
   assert.deepEqual(errors, []);
   assert.deepEqual(failedPngs, []);
-  console.log('Avatar workbench passed the Adult, Teen, Child and Infant regressions, Complete Mature wardrobe and pigmented headwear, and delayed/corrupt PNG fallback.');
+  console.log('Avatar workbench passed Adult, Teen, Child, Infant and Mature regressions, both Elder facial catalogs and diagnostics, and delayed/corrupt PNG fallback.');
 } finally {
   await browser.close();
 }

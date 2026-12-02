@@ -1,32 +1,11 @@
 import { matureStudyLandmarks } from '../web/matureStudy.ts';
 import { avatarManifest, femaleAvatarDefaults, maleAvatarDefaults } from '../src/portraits/avatarManifest.ts';
 import { ageShadowRgb } from '../src/portraits/avatarPalettes.ts';
-import { resolveAvatarFace } from '../src/portraits/avatarScene.ts';
-import { bounds, saveFitted } from './lib/facial-fitting.mjs';
+import { saveFitted } from './lib/facial-fitting.mjs';
+import { agingAssetRoot as root, agingCanvas as size, cropAging, hasClearance, occupiedFace } from './lib/aging-fitting.mjs';
 import { encodeRgba, readRgba } from './lib/avatar-png.mjs';
 
-const root = new URL('../assets/avatars/', import.meta.url);
 const check = process.argv.includes('--check');
-const size = 1254;
-const facialChoices = {
-  eyes: ['Almond', 'Round', 'Sharp', 'Soft'],
-  eyebrows: ['Classic', 'Straight', 'Arched'],
-  nose: ['Button', 'Straight', 'Wide', 'Upturned'],
-  mouth: ['Natural', 'Smile', 'Full', 'Small'],
-};
-
-function occupiedFace(sex, defaults) {
-  const occupied = new Uint8Array(size * size);
-  for (const [slot, choices] of Object.entries(facialChoices)) for (const choice of choices) {
-    const scene = resolveAvatarFace(`adult-${sex}`, { ...defaults, [slot]: choice }, (file) => file);
-    const { source, frame: { x, y, width, height } } = scene.layers.find((layer) => layer.slot === slot);
-    const pixels = readRgba(new URL(source, root), [width, height]);
-    for (let row = 0; row < height; row++) for (let col = 0; col < width; col++) {
-      if (pixels[(row * width + col) * 4 + 3]) occupied[(y + row) * size + x + col] = 1;
-    }
-  }
-  return occupied;
-}
 
 function maskPixels(sex, region) {
   const pixels = readRgba(new URL(`diagnostics/mature/${sex}_${region}.png`, root), size);
@@ -38,13 +17,6 @@ function maskPixels(sex, region) {
     points.push([point % size, Math.floor(point / size), pixels[i]]);
   }
   return points;
-}
-
-function hasClearance(occupied, x, y) {
-  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
-    if (occupied[(y + dy) * size + x + dx]) return false;
-  }
-  return true;
 }
 
 const frames = {};
@@ -85,14 +57,7 @@ for (const [sex, defaults] of [['male', maleAvatarDefaults], ['female', femaleAv
       pixels[i + 3] = Math.max(pixels[i + 3], alpha);
     }
   }
-  const [x, y, right, bottom] = bounds(pixels, size, size, 1);
-  const width = right - x + 1;
-  const height = bottom - y + 1;
-  const crop = new Uint8Array(width * height * 4);
-  for (let row = 0; row < height; row++) {
-    const start = ((y + row) * size + x) * 4;
-    crop.set(pixels.subarray(start, start + width * 4), row * width * 4);
-  }
+  const { frame: [x, y, width, height], pixels: crop } = cropAging(pixels);
   frames[sex] = [x, y, width, height];
   saveFitted(new URL(`layers/aligned/aging_mature_${sex}.png`, root), encodeRgba(width, height, crop, true), check);
 }

@@ -32,7 +32,7 @@ test('Mature shares only verified Adult face assets and preserves all 384 facial
       const group = catalog[part]!;
       assert.deepEqual(group, avatarManifest.catalog[adult]?.[part]);
       for (const mapping of Object.values(group)) for (const id of Object.values(mapping)) {
-        assert.deepEqual(avatarManifest.layers[id]?.templates, [adult, mature]);
+        assert.deepEqual(avatarManifest.layers[id]?.templates, [adult, mature, adult.replace('adult-', 'elder-')]);
       }
     }
     for (const eyes of choices.eyes) for (const eyebrows of choices.eyebrows) {

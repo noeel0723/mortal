@@ -54,6 +54,7 @@ function cell(stage, gender) {
   const hasBase = base?.slot === 'head' && base.templates.includes(id) && existsSync(new URL(base.file, root));
   if (!avatarManifest.catalog[id] || !hasBase) return `\`${id}\` · registered, catalog or base incomplete`;
   if (stage === 'mature') return `\`${id}\` · [complete workbench](MATURE-TECHNICAL-VALIDATION.md), ${preparedAgeDetail(id, template)}/6 aging palettes · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
+  if (stage === 'elder') return `\`${id}\` · [Facial Calibration](ELDER-AGING-AUDIT.md), ${preparedAgeDetail(id, template)}/6 aging palettes · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
   if (stage === 'infant') return `\`${id}\` · ${basicOutfits(id, avatarManifest.catalog[id])} basic outfit · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
   if (stage === 'teen' || stage === 'child') return `\`${id}\` · ${basicOutfits(id, avatarManifest.catalog[id])}/5 basic outfits · ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'procedural gameplay'}`;
   return `\`${id}\` · registered, ${webAvatarTemplateSupport.includes(id) ? 'PNG for supported combinations' : 'web opt-in pending'}`;
@@ -71,6 +72,13 @@ for (const [templateId, template] of Object.entries(avatarManifest.templates)) {
   const child = templateId.startsWith('child-');
   const infant = templateId.startsWith('infant-');
   lines.push(`## ${template.label}`, '');
+  if (templateId.startsWith('elder-')) {
+    const counts = ['eyes', 'eyebrows', 'nose', 'mouth'].map((slot) =>
+      Object.values(catalog[slot] ?? {}).filter((group) => isPresent(templateId, group)).length);
+    lines.push(`The shared Adult clean head and ${counts.reduce((sum, count) => sum + count, 0)} facial features resolve ${counts.reduce((product, count) => product * count, 1)} facial shapes.`,
+      `${preparedAgeDetail(templateId, template)}/6 skin tones have a prepared required aging layer. Hair, outfits and accessories await Elder fitting.`,
+      'See the [anatomy audit](ELDER-ANATOMY-AUDIT.md) and [aging audit](ELDER-AGING-AUDIT.md).', '');
+  }
   if (templateId.startsWith('mature-')) {
     const counts = ['eyes', 'eyebrows', 'nose', 'mouth'].map((slot) =>
       Object.values(catalog[slot] ?? {}).filter((group) => isPresent(templateId, group)).length);

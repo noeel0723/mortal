@@ -1,6 +1,7 @@
 import type { Appearance } from '../engine/appearance.ts';
 import type { HairPigmentPass } from './avatarHairPigmentation.ts';
 import { matureAgingFrames } from './matureAgingFrames.ts';
+import { elderAgingFrames } from './elderAgingFrames.ts';
 import { matureHairPigmentFrames } from './matureHairPigmentFrames.ts';
 import { matureFemaleHeadwearRequiringHair, matureWardrobeChoices } from './matureWardrobe.ts';
 import type { Gender } from '../engine/types.ts';
@@ -739,7 +740,7 @@ const fittedCatalogs = Object.fromEntries((Object.entries(hairstyleFits) as [Ava
     return [templateId, { ...baseManifest.catalog[templateId], hair, outfit }];
   }));
 
-const matureFaceChoices = {
+const adultFaceChoices = {
   head: ['base'], eyes: ['Almond', 'Round', 'Sharp', 'Soft'], eyebrows: ['Classic', 'Straight', 'Arched'],
   nose: ['Button', 'Straight', 'Wide', 'Upturned'], mouth: ['Natural', 'Smile', 'Full', 'Small'],
 } as const;
@@ -770,7 +771,7 @@ for (const sex of ['male', 'female'] as const) {
     if (!asset?.templates.includes(adultId)) throw Error(`Missing verified Adult layer for ${id}: ${assetId}`);
     if (!asset.templates.includes(id)) layers[assetId] = { ...asset, templates: [...asset.templates, id] };
   }
-  for (const [part, choices] of Object.entries({ ...matureFaceChoices, ...matureWardrobeChoices[sex] }) as [AvatarComponent, readonly string[]][]) {
+  for (const [part, choices] of Object.entries({ ...adultFaceChoices, ...matureWardrobeChoices[sex] }) as [AvatarComponent, readonly string[]][]) {
     shared[part] = Object.fromEntries(choices.map((choice) => {
       const group = adultCatalog[part]?.[choice];
       if (!group?.[avatarComponentSlots[part][0]]) throw Error(`Missing verified Adult mapping for ${id} ${part}: ${choice}`);
@@ -788,6 +789,35 @@ for (const sex of ['male', 'female'] as const) {
   for (const group of Object.values(shared.hair)) for (const assetId of Object.values(group)) {
     shareLayer(assetId);
     layers[assetId] = { ...layers[assetId]!, grayPigment: matureHairPigmentFrames[assetId] };
+  }
+  catalog[id] = shared;
+}
+
+for (const sex of ['male', 'female'] as const) {
+  const id = `elder-${sex}` as const;
+  const adultId = `adult-${sex}` as const;
+  const adult = baseManifest.templates[adultId]!;
+  const adultCatalog = baseManifest.catalog[adultId]!;
+  const aging = `aging_elder_${sex}`;
+  const [x, y, width, height] = elderAgingFrames[sex];
+  templates[id] = {
+    ...adult, label: sex === 'male' ? 'Male elder' : 'Female elder', aging,
+    reference: { file: `references/${sex}_elder_reference.png`, size: adult.size },
+  };
+  layers[aging] = {
+    label: 'Elder aging detail', file: `layers/aligned/${aging}.png`, sourceFile: templates[id].reference.file,
+    size: [width, height], slot: 'aging', templates: [id], anchor: 'origin', pivot: [-x, -y], palette: skinPalette,
+  };
+  const shared: AvatarCatalog = {};
+  for (const [slot, choices] of Object.entries(adultFaceChoices) as [keyof typeof adultFaceChoices, readonly string[]][]) {
+    shared[slot] = Object.fromEntries(choices.map((choice) => {
+      const group = adultCatalog[slot]?.[choice];
+      const assetId = group?.[slot];
+      const asset = assetId && layers[assetId];
+      if (!group || !asset || !asset.templates.includes(adultId)) throw Error(`Missing verified Adult face mapping for ${id} ${slot}: ${choice}`);
+      layers[assetId] = { ...asset, templates: [...asset.templates, id] };
+      return [choice, group];
+    }));
   }
   catalog[id] = shared;
 }

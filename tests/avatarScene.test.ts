@@ -175,7 +175,7 @@ test('prepared male pack frames keep their alignment when shared with Mature', (
     const entry = Object.entries(avatarManifest.layers).find(([, { file }]) => file === `layers/aligned/${name}.png`);
     assert.ok(entry, name);
     const [id, asset] = entry;
-    assert.deepEqual(asset.templates, ['adult-male', 'mature-male']);
+    assert.deepEqual(asset.templates, ['adult-male', 'mature-male', ...(asset.slot === 'eyes' ? ['elder-male'] : [])]);
     const result = composeAvatar('adult-male', { [asset.slot]: id }, diskSource);
     assert.deepEqual(result.issues, []);
     assert.deepEqual(result.layers.find((layer) => layer.id === id)?.frame, { x, y, width, height });
