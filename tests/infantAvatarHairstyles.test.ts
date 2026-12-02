@@ -128,7 +128,7 @@ test('Infant Hairstyles resolve the intended IDs and every compatible face with 
   assert.equal(combinations, 1_152);
 });
 
-test('Infant hair palettes preserve every alpha value and all seven passes stay outside production', () => {
+test('Infant hair palettes preserve every alpha value and all seven passes load in production', () => {
   let variants = 0;
   for (const styles of Object.values(infantHairstyleFrames)) for (const fit of Object.values(styles)) for (const { id } of fit.layers) {
     const { file, size, palette } = avatarManifest.layers[id]!;
@@ -148,14 +148,14 @@ test('Infant hair palettes preserve every alpha value and all seven passes stay 
   }
   assert.equal(variants, 35);
   assert.equal(workbench.size, 222);
-  assert.deepEqual(webAvatarTemplateSupport, ['adult-male', 'adult-female', 'teen-male', 'teen-female']);
-  for (const path of webAvatarRuntimeFiles()) assert.ok(!workbench.has(path), path);
+  const production = new Set(webAvatarRuntimeFiles());
+  for (const path of workbench) assert.ok(production.has(path), path);
   for (const sex of sexes) {
     const gender = sex === 'male' ? 'man' : 'woman';
     for (const age of [0, 1, 2]) {
       const game: AvatarResolution<string> = resolvePlayableAvatar({ ...base, hair: 'Tousled' }, age, gender,
-        () => assert.fail('Infant PNG requested in gameplay.'), avatarManifest, webAvatarTemplateSupport);
-      assert.equal(game.mode, 'procedural');
+        (file) => production.has(file) ? file : undefined, avatarManifest, webAvatarTemplateSupport);
+      assert.equal(game.mode, 'png');
       assert.equal(game.templateId, `infant-${sex}`);
     }
     const fit = resolvePlayableAvatar({ ...base, hair: 'Tousled' }, 1, gender, source, avatarManifest, [`infant-${sex}`]);

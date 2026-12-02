@@ -20,6 +20,7 @@ export default defineConfig({
       output: { codeSplitting: { groups: [
         { name: 'vendor', test: /[\\/]node_modules[\\/]/ },
         { name: 'gift-catalog', test: /[\\/]src[\\/]data[\\/]gifts\.ts$/ },
+        { name: 'avatar-sources', test: /virtual:mortal-avatar-sources/ },
       ] } },
     },
   },
@@ -37,7 +38,7 @@ export default defineConfig({
       const paths = files.map((file) => normalizePath(fileURLToPath(new URL(`./assets/avatars/${file}`, import.meta.url))));
       if (serveAvatarFiles) return `export default ${JSON.stringify(Object.fromEntries(files.map((file, index) =>
         [file, '/@fs/' + paths[index]])))};`;
-      const imports = paths.map((path, index) => `import asset${index} from ${JSON.stringify(path + '?url')};`);
+      const imports = paths.map((path, index) => `import asset${index} from ${JSON.stringify(path + '?url&no-inline')};`);
       return `${imports.join('\n')}\nexport default {${files.map((file, index) => `${JSON.stringify(file)}: asset${index}`).join(',')}};`;
     },
   }, {

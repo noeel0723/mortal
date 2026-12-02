@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { join, relative, sep } from 'node:path';
 import { generateAppearance } from '../src/engine/appearance.ts';
 import { styleItems } from '../src/data/personalStyle.ts';
 import { baselineAvatarVisualRules } from '../src/portraits/avatarCompatibility.ts';
@@ -21,6 +23,11 @@ const productionPaths = webAvatarRuntimeFiles();
 const allPaths = webAvatarRuntimeFiles(avatarManifest, ids);
 const productionSet = new Set(productionPaths);
 const developmentPaths = allPaths.filter((path) => !productionSet.has(path));
+const verifyBuild = process.argv.includes('--verify-build');
+const excludedPngs = verifyBuild ? readdirSync(root, { recursive: true, withFileTypes: true })
+  .filter((file) => file.isFile() && file.name.endsWith('.png'))
+  .map((file) => relative(fileURLToPath(root), join(file.parentPath, file.name)).split(sep).join('/'))
+  .filter((file) => !productionSet.has(file)).sort() : [];
 const sizes = new Map();
 for (const [id, asset] of Object.entries(avatarManifest.layers)) {
   sizes.set(asset.file, asset.size);
@@ -43,8 +50,7 @@ for (const file of allPaths) {
     assert.equal(png.subarray(0, 8).toString('hex'), signature);
     assert.ok(size, 'Missing expected manifest dimensions');
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], size);
-    // Adult PNGs may use a valid non-RGBA encoding. Newly prepared age-specific assets use the RGBA pipeline.
-    if (png[24] === 8 && png[25] === 6 && png[28] === 0) readRgba(path, size);
+    readRgba(path, size);
     available.add(file);
   } catch (error) { invalidFiles[file] = error.message; }
 }
@@ -157,10 +163,10 @@ const report = { samplesPerTemplate: samples, sampledTemplateAppearances: sample
   productionRuntimePaths: productionPaths.length, developmentOnlyPaths: developmentPaths.length, verifiedPaths: available.size,
   missingFiles, invalidFiles, continuity, templates,
   note: 'Gameplay requirements annotate existing age, ownership and prescription gates. Artwork resolution does not check eligibility, pending decisions, health, or funds.',
-  ...(process.argv.includes('--verify-build') && { build: auditAvatarBuild({ root, productionPaths, developmentPaths,
-    developmentName: /_(?:infant|child|mature|elder)_|avatar-preview|\.gray-[1-4]\.png/i }) }),
+  ...(verifyBuild && { build: auditAvatarBuild({ root, productionPaths, developmentPaths: excludedPngs,
+    developmentName: /_reference[.-]|avatar-preview|diagnostics/i }) }),
 };
 console.log(JSON.stringify(report, null, 2));
-assert.deepEqual(webAvatarTemplateSupport, ['adult-male', 'adult-female', 'teen-male', 'teen-female']);
+assert.deepEqual([...webAvatarTemplateSupport].sort(), [...ids].sort());
 assert.deepEqual(missingFiles, []);
 assert.deepEqual(invalidFiles, {});

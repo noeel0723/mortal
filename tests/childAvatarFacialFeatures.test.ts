@@ -101,9 +101,9 @@ test('Child faces resolve all 384 combinations and preserve exact production eli
       }
     }
     const gender = sex === 'male' ? 'man' : 'woman';
-    const game = resolvePlayableAvatar(creationAppearance, 7, gender, () => assert.fail('Child PNG requested in gameplay.'),
+    const game = resolvePlayableAvatar({ ...creationAppearance, hair: 'Bald' }, 7, gender, (file) => approved.has(file) ? file : undefined,
       avatarManifest, webAvatarTemplateSupport);
-    assert.equal(game.mode, 'procedural');
+    assert.equal(game.mode, 'png');
     assert.equal(game.templateId, id);
     const wrong = sex === 'male' ? 'female' : 'male';
     const invalid = composeAvatar(id, { eyes: `eyes_child_${wrong}_almond_amber` }, source);
@@ -117,8 +117,7 @@ test('Child faces resolve all 384 combinations and preserve exact production eli
   }
   assert.equal(combinations, 384);
   assert.equal(workbench.size, 192);
-  assert.deepEqual(webAvatarTemplateSupport, ['adult-male', 'adult-female', 'teen-male', 'teen-female']);
-  for (const path of workbench) assert.equal(approved.has(path), false, path);
+  for (const path of workbench) assert.ok(approved.has(path), path);
 });
 
 test('all 160 Child palette derivatives preserve alpha and recolor only measured iris pigment in eyes', () => {

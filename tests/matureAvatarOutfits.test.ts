@@ -21,16 +21,17 @@ const bySlot = (scene: { layers: AvatarLayer<string>[] }) => (slot: AvatarSlot) 
 const replacements = (id: string, asset: AvatarLayerAsset): AvatarManifest =>
   ({ ...avatarManifest, layers: { ...avatarManifest.layers, [id]: asset } });
 
-test('Mature preserves reviewed Adult wardrobe IDs, artwork, dependencies and its development-only inventory', () => {
-  const production = webAvatarRuntimeFiles();
+test('Mature preserves reviewed Adult wardrobe IDs, artwork and dependencies in production', () => {
+  const production = new Set(webAvatarRuntimeFiles());
+  const adultInventory = new Set(webAvatarRuntimeFiles(avatarManifest, ['adult-male', 'adult-female']));
   const maturePaths = webAvatarRuntimeFiles(avatarManifest, supported);
-  const shared = maturePaths.filter((path) => production.includes(path));
-  const exclusive = maturePaths.filter((path) => !production.includes(path));
+  const shared = maturePaths.filter((path) => adultInventory.has(path));
+  const exclusive = maturePaths.filter((path) => !adultInventory.has(path));
   assert.equal(maturePaths.length, 615);
   assert.equal(shared.length, 524);
   assert.equal(exclusive.length, 91);
   assert.ok(exclusive.every((path) => path.includes('aging_mature_') || path.startsWith('layers/pigment/')));
-  assert.ok(maturePaths.every((path) => existsSync(new URL(path, root))));
+  assert.ok(maturePaths.every((path) => production.has(path) && existsSync(new URL(path, root))));
   for (const { adult, mature } of fixtures) {
     const adultCatalog = avatarManifest.catalog[adult]!;
     const reviewed = avatarManifest.catalog[mature]!;

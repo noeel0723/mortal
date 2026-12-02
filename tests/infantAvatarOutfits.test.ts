@@ -172,15 +172,15 @@ test('Infant garment mismatches and missing collar layers preserve strict whole-
   }
 });
 
-test('all four new garment passes stay development-only in the manifest-backed runtime map', () => {
+test('all four Infant garment passes load from the manifest-backed production map', () => {
   assert.equal(workbench.size, 226);
   assert.equal([...workbench].filter((file) => /\/(outfit|collar)_infant_/.test(file)).length, 4);
-  assert.deepEqual(webAvatarTemplateSupport, ['adult-male', 'adult-female', 'teen-male', 'teen-female']);
-  for (const path of webAvatarRuntimeFiles()) assert.ok(!workbench.has(path), path);
+  const production = new Set(webAvatarRuntimeFiles());
+  for (const path of workbench) assert.ok(production.has(path), path);
   for (const { id, gender } of infants) for (const age of [0, 1, 2]) {
-    const result: AvatarResolution<string> = resolvePlayableAvatar(base, age, gender, () => assert.fail('Gameplay requested Infant PNG.'),
+    const result = resolvePlayableAvatar(base, age, gender, (file) => production.has(file) ? file : undefined,
       avatarManifest, webAvatarTemplateSupport);
-    assert.equal(result.mode, 'procedural');
+    assert.equal(result.mode, 'png');
     assert.equal(result.templateId, id);
   }
 });

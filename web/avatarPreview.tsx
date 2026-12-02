@@ -308,8 +308,8 @@ function TemplatePreview({ templateId, preset, resolution, ...identity }: Previe
         resolution.scene.layers.some(({ id }) => visibleErrors.includes(id))} />
       {calibration && <p className={issues.length ? 'problem' : 'supported'} role="status" data-testid="avatar-support">
         {issues.length ? `${infant ? 'Infant' : child ? 'Child' : 'Teen'} preview has missing or incompatible layers.` :
-          infant ? `Infant ${prototype ? 'complete composition' : hairstyle ? 'hairstyle calibration' : faceOnly ? 'facial calibration' : 'clean base'} · Development only.` :
-          child ? `Child ${prototype ? 'complete composition' : hairstyle ? 'hairstyle calibration' : faceOnly ? 'facial calibration' : 'clean base'} · Development only.` :
+          infant ? `Infant ${prototype ? 'complete composition' : hairstyle ? 'hairstyle calibration' : faceOnly ? 'facial calibration' : 'clean base'} · Developer workbench.` :
+          child ? `Child ${prototype ? 'complete composition' : hairstyle ? 'hairstyle calibration' : faceOnly ? 'facial calibration' : 'clean base'} · Developer workbench.` :
           prototype ? 'Complete Teen composition · Developer workbench.' :
             hairstyle ? 'Hairstyle prototype · Preview only. Open Complete Teen Avatar to see the fitted outfit.' :
               'Facial prototype · Preview only. Open Hairstyle Calibration to see fitted hair.'}
@@ -444,10 +444,11 @@ function TemplatePreview({ templateId, preset, resolution, ...identity }: Previe
   </div>;
 }
 
-function MaturePreview({ sex, reference, resolution, age, onAge }: {
-  sex: 'male' | 'female'; reference: string; resolution: AvatarResolution<string>; age: number; onAge: (age: number) => void;
+function MaturePreview({ sex, reference, age, onAge }: {
+  sex: 'male' | 'female'; reference: string; age: number; onAge: (age: number) => void;
 }) {
   const [appearance, setAppearance] = useState<Appearance>({ ...(sex === 'male' ? maleAvatarDefaults : femaleAvatarDefaults), aging: 4 });
+  const resolution = resolvePlayableAvatar(appearance, age, sex === 'male' ? 'man' : 'woman', webAvatarSource, avatarManifest, webAvatarTemplateSupport);
   const [subject, setSubject] = useState('face');
   const [comparisonMode, setComparisonMode] = useState('mature');
   const [opacity, setOpacity] = useState(0);
@@ -637,18 +638,21 @@ function MaturePreview({ sex, reference, resolution, age, onAge }: {
 function RenderStatus({ resolution, broken = false }: { resolution: AvatarResolution<string>; broken?: boolean }) {
   const id = resolution.templateId;
   const availability = id && avatarManifest.templates[id] ? 'Registered' : id ? 'Planned · no artwork registered' : 'No template assigned';
-  const mapping = resolution.mode === 'png' && resolution.scene.compatibility?.some(({ status }) => status === 'substituted') ?
-    ' · Substituted' : resolution.mode === 'png' && resolution.stage === 'teen' ? ' · Exact' : '';
+  const decisions = resolution.mode === 'png' ? resolution.scene.compatibility : undefined;
+  const mapping = decisions?.some(({ status }) => status === 'represented') ? ' · Age representation' :
+    decisions?.some(({ status }) => status === 'substituted') ? ' · Substituted' :
+      resolution.mode === 'png' && resolution.stage === 'teen' ? ' · Exact' : '';
   return <dl className="render-status">
     <div><dt>Template availability</dt><dd data-testid="template-availability">{availability}{id && <> · <code>{id}</code></>}</dd></div>
     <div><dt>Gameplay rendering</dt><dd data-testid="avatar-rendering">{resolution.mode === 'png' && !broken ? `Modular PNG${mapping}` : 'Procedural fallback'}</dd></div>
   </dl>;
 }
 
-function ElderPreview({ sex, age, resolution, onAge }: {
-  sex: 'male' | 'female'; age: number; resolution: AvatarResolution<string>; onAge: (age: number) => void;
+function ElderPreview({ sex, age, onAge }: {
+  sex: 'male' | 'female'; age: number; onAge: (age: number) => void;
 }) {
   const [appearance, setAppearance] = useState<Appearance>({ ...(sex === 'male' ? maleAvatarDefaults : femaleAvatarDefaults), aging: 0 });
+  const resolution = resolvePlayableAvatar(appearance, age, sex === 'male' ? 'man' : 'woman', webAvatarSource, avatarManifest, webAvatarTemplateSupport);
   const [mode, setMode] = useState('face');
   const [comparison, setComparison] = useState('reference');
   const [opacity, setOpacity] = useState(0);
@@ -979,8 +983,8 @@ function App() {
     </header>
     {view === 'inheritance' ? <AvatarInheritancePreview sourceFor={previewSource} /> :
       crossAge ? <CrossAgePreview gender={crossAgeGender} appearance={crossAgeAppearance} onChange={setCrossAgeAppearance} /> :
-      elderSex && registered ? <ElderPreview key={elderSex} sex={elderSex} age={age} resolution={resolution} onAge={setAge} /> :
-      studySex && studyReference ? <MaturePreview key={studySex} sex={studySex} reference={studyReference} resolution={resolution} age={age} onAge={setAge} /> :
+      elderSex && registered ? <ElderPreview key={elderSex} sex={elderSex} age={age} onAge={setAge} /> :
+      studySex && studyReference ? <MaturePreview key={studySex} sex={studySex} reference={studyReference} age={age} onAge={setAge} /> :
       registered && template ? <TemplatePreview key={`${template}/${effectivePreset}`} templateId={template} preset={effectivePreset}
       resolution={resolution} {...identity} /> : resolution.mode === 'procedural' && <ProceduralPreview resolution={resolution} {...identity} />}
   </main>;

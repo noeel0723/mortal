@@ -352,7 +352,10 @@ export function avatarShapeClipPath(frame: AvatarFrame, points: readonly AvatarP
 
 const defaultAvatarTemplates = ['adult-male'] as const satisfies readonly AvatarTemplateId[];
 export type AvatarTemplateSupport = readonly AvatarTemplateId[];
-export const webAvatarTemplateSupport: AvatarTemplateSupport = [...adultAvatarTemplates, 'teen-male', 'teen-female'];
+export const webAvatarTemplateSupport: AvatarTemplateSupport = [
+  ...adultAvatarTemplates, 'teen-male', 'teen-female', 'infant-male', 'infant-female', 'child-male', 'child-female',
+  'mature-male', 'mature-female', 'elder-male', 'elder-female',
+];
 
 export type AvatarResolution<T> = { stage: PortraitStage } & (
   { mode: 'png'; templateId: AvatarTemplateId; scene: AvatarScene<T> } |

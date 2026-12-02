@@ -143,16 +143,15 @@ test('Child hair palettes preserve every alpha channel and source-specific neutr
   assert.equal(variants, 125);
 });
 
-test('Child assets stay outside production and age 3–11 portraits still use the whole procedural renderer', () => {
-  assert.deepEqual(webAvatarTemplateSupport, ['adult-male', 'adult-female', 'teen-male', 'teen-female']);
+test('Child fitted hair and shared eyewear are available through production at ages 3–11', () => {
   assert.equal([...workbench].filter((path) => /_child_/.test(path) && !/\/(outfit|collar)_child_/.test(path)).length, 342);
-  const production = webAvatarRuntimeFiles();
-  for (const path of production) if (workbench.has(path)) assert.match(path, /\/eyewear_(?:male|female)_basic_(?:prescription|square_frames)\.png$/);
+  const production = new Set(webAvatarRuntimeFiles());
+  for (const path of workbench) assert.ok(production.has(path), path);
   for (const sex of sexes) for (const age of [3, 7, 11]) {
     const hair = sex === 'male' ? 'Tousled' : 'Bob';
     const result: AvatarResolution<string> = resolvePlayableAvatar({ ...creationAppearance, hair }, age, sex === 'male' ? 'man' : 'woman',
-      () => assert.fail('Child gameplay requested a PNG.'), avatarManifest, webAvatarTemplateSupport);
-    assert.equal(result.mode, 'procedural');
+      (file) => production.has(file) ? file : undefined, avatarManifest, webAvatarTemplateSupport);
+    assert.equal(result.mode, 'png');
     assert.equal(result.templateId, `child-${sex}`);
   }
 });

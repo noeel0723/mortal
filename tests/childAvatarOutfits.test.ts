@@ -149,16 +149,17 @@ test('Child substitutions respect exact artwork, stored identities and strict mi
   assert.match(resolveAvatarPrototype(id, maleAvatarDefaults, source, invalid).issues.join(), /No PNG mapping for outfit/);
 });
 
-test('complete Child workbench art is still excluded from production at all Child ages', () => {
+test('complete Child outfits resolve from the production map at all Child ages', () => {
   assert.equal(childFiles.size, 366);
   assert.equal([...childFiles].filter((path) => /\/(outfit|collar)_child_/.test(path)).length, 20);
-  const shared = webAvatarRuntimeFiles().filter((path) => childFiles.has(path));
+  const shared = webAvatarRuntimeFiles(avatarManifest, ['adult-male', 'adult-female', 'teen-male', 'teen-female']).filter((path) => childFiles.has(path));
   assert.equal(shared.length, 4);
   assert.ok(shared.every((path) => /\/eyewear_(?:male|female)_basic_(?:prescription|square_frames)\.png$/.test(path)));
-  assert.deepEqual(webAvatarTemplateSupport, ['adult-male', 'adult-female', 'teen-male', 'teen-female']);
+  const production = new Set(webAvatarRuntimeFiles());
+  for (const path of childFiles) assert.ok(production.has(path), path);
   for (const { id, gender, base } of styles) for (const age of [3, 7, 11]) {
-    const resolution: AvatarResolution<string> = resolvePlayableAvatar(base, age, gender, () => assert.fail('Gameplay requested Child PNG.'));
-    assert.equal(resolution.mode, 'procedural');
+    const resolution = resolvePlayableAvatar(base, age, gender, (file) => production.has(file) ? file : undefined, avatarManifest, webAvatarTemplateSupport);
+    assert.equal(resolution.mode, 'png');
     assert.equal(resolution.templateId, id);
   }
 });

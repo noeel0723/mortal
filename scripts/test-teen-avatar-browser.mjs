@@ -79,11 +79,11 @@ async function fallback(portrait) {
 }
 async function activeWorker(page) {
   await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration())?.active), undefined,
-    { polling: 150, timeout: 45_000 });
+    { polling: 150, timeout: 90_000 });
 }
 async function readyWorker(page) {
   await activeWorker(page);
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { polling: 150, timeout: 20_000 });
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { polling: 150, timeout: 90_000 });
 }
 async function birthday(page, id, age) {
   await page.getByRole('button', { name: 'Age Up', exact: true }).click();
@@ -140,7 +140,7 @@ try {
     console.log('Baseline worker updated, old precache removed, and existing save bytes preserved.');
   }
   await navigate(page, path(maleId));
-  await fallback(profile(page));
+  await png(profile(page), 'child-male');
   await birthday(page, maleId, 12);
   await png(profile(page), 'teen-male');
   assert.match(await profile(page).locator('[data-avatar-slot="frontHair"]').getAttribute('src'), /side_part/);

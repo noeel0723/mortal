@@ -1,33 +1,32 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { appearanceChanged, appearanceIssue, appearanceOptions, facialDetails, appearancePreview, canEditFace, faceFields, hairFields } from '../src/engine/appearance';
 import type { Appearance } from '../src/engine/appearance';
 import type { Gender, Life } from '../src/engine/types';
 import { portraitSize, portraitSrc } from '../src/portraits/portrait';
 import { useGame } from './browserStore';
 import { Button } from './ui';
-import { avatarLayerKey } from '../src/components/avatarLayerReadiness';
 import { avatarManifest, avatarTemplateFor, fittedBasicOutfitLabels } from '../src/portraits/avatarManifest';
 import { portraitAge } from '../src/portraits/portraitAge';
 import { resolvePlayableAvatar, webAvatarTemplateSupport } from '../src/portraits/avatarScene';
 import { WebAvatarPng } from './avatarPng';
 import { webAvatarSource } from './avatarSources';
 
-export function webTeenOutfitLabels({ age, gender }: Pick<Life['character'], 'age' | 'gender'>) {
+export function webFittedOutfitLabels({ age, gender }: Pick<Life['character'], 'age' | 'gender'>) {
   const id = avatarTemplateFor(portraitAge(age), gender);
   const labels = id && webAvatarTemplateSupport.includes(id) ? fittedBasicOutfitLabels(id) : undefined;
   return labels?.every((label) => label !== undefined) ? labels : undefined;
 }
 
-export function Portrait({ appearance, age, gender, label = '', large = false }: {
+export const Portrait = memo(function Portrait({ appearance, age, gender, label = '', large = false }: {
   appearance: Appearance; age: number; gender: Gender; label?: string; large?: boolean;
 }) {
   const avatar = resolvePlayableAvatar(appearance, age, gender, webAvatarSource, avatarManifest, webAvatarTemplateSupport);
   const className = `portrait${large ? ' portrait--large' : ''}`;
   const src = portraitSrc(appearance, age, gender);
   if (avatar.mode === 'procedural') return <img className={className} src={src} alt={label} width={portraitSize} height={portraitSize} data-avatar-renderer="procedural" />;
-  return <WebAvatarPng key={avatarLayerKey(avatar.scene.layers)} scene={avatar.scene} templateId={avatar.templateId} label={label} className={className}
+  return <WebAvatarPng scene={avatar.scene} templateId={avatar.templateId} label={label} className={className}
     fallback={<img className={className} src={src} alt="" width={portraitSize} height={portraitSize} style={{ width: '100%' }} />} />;
-}
+});
 
 export function PortraitEditor({ appearance, age, gender, hairOnly, onChange }: {
   appearance: Appearance; age: number; gender: Gender; hairOnly: boolean; onChange: (appearance: Appearance) => void;

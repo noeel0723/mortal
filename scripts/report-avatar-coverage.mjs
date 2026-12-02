@@ -42,7 +42,7 @@ const lines = [
   `${present.length} of ${paths.size} palette derivatives present (${(bytes / 1024 / 1024).toFixed(2)} MiB).`,
   'The six backgrounds are applied behind the layers as solid colors.', '',
   'The [cross-age audit](CROSS-AGE-COMPATIBILITY-AUDIT.md) describes age-specific choices, joint equipment dependencies, and generator coverage.', '',
-  'The [NPC Appearance V2 audit](NPC-APPEARANCE-V2-AUDIT.md) compares fresh default generation under isolated eligibility. The runtime availability table below describes actual web gameplay support.', '',
+  'The [NPC Appearance V2 audit](NPC-APPEARANCE-V2-AUDIT.md) compares fresh default generation under isolated eligibility. The [lifespan production release](LIFESPAN-PRODUCTION-RELEASE.md) records activation, offline and performance checks.', '',
   'Each PNG portrait requires compatible assets for its exact age and gender template. Unavailable stages, nonbinary characters, and unsupported combinations use the complete procedural portrait for their age.', '',
   '## Web template availability', '',
   '| Stage | Ages | Male | Female |',
@@ -102,7 +102,7 @@ for (const [templateId, template] of Object.entries(avatarManifest.templates)) {
     const outfits = basicOutfits(templateId, catalog);
     lines.push(`${counts.reduce((total, count) => total + count, 0)}/15 fitted or recovered features accompany the clean base. Facial Calibration supports ${faces} shape combinations.`,
       `Complete Infant Avatar combines ${hair} hairstyle choices and ${outfits} basic outfit with ${faces} faces for ${faces * hair * outfits} complete shape combinations. The workbench catalog references ${webAvatarRuntimeFiles(avatarManifest, [templateId]).length} runtime PNG paths including palettes.`,
-      'See the [Infant technical validation](INFANT-TECHNICAL-VALIDATION.md) for seeded coverage, transition fixtures and production exclusion, and the [facial audit](INFANT-FACIAL-AUDIT.md), [hairstyle audit](INFANT-HAIRSTYLE-AUDIT.md) and [outfit audit](INFANT-OUTFIT-AUDIT.md) for fitting measurements.', '');
+      'See the [Infant technical validation](INFANT-TECHNICAL-VALIDATION.md) for seeded coverage, transition fixtures and the original activation gate, and the [facial audit](INFANT-FACIAL-AUDIT.md), [hairstyle audit](INFANT-HAIRSTYLE-AUDIT.md) and [outfit audit](INFANT-OUTFIT-AUDIT.md) for fitting measurements.', '');
   }
   if (child) {
     const features = ['eyes', 'eyebrows', 'nose', 'mouth'];

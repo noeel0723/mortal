@@ -52,13 +52,13 @@ test('Mature shares only verified Adult face assets and preserves all 384 facial
 });
 
 test('All six aging tones preserve sparse alpha and avoid the Adult facial variant rasters', () => {
-  const production = new Set(webAvatarRuntimeFiles());
+  const adultPaths = new Set(webAvatarRuntimeFiles(avatarManifest, ['adult-male', 'adult-female']));
   for (const { adult, mature, defaults } of fixtures) {
     const template = avatarManifest.templates[mature]!;
     const agingId = template.aging!;
     const asset = avatarManifest.layers[agingId]!;
     const runtime = webAvatarRuntimeFiles(avatarManifest, [mature]);
-    const newPaths = runtime.filter((file) => !production.has(file) && !file.startsWith('layers/pigment/'));
+    const newPaths = runtime.filter((file) => !adultPaths.has(file) && !file.startsWith('layers/pigment/'));
     assert.equal(newPaths.length, 6);
     assert.ok(newPaths.every((file) => file.includes(agingId) && fromDisk(file)));
     assert.deepEqual(asset.templates, [mature]);
@@ -106,18 +106,18 @@ test('All six aging tones preserve sparse alpha and avoid the Adult facial varia
   }
 });
 
-test('Template-owned aging is mandatory under isolated eligibility and Mature and Elder gameplay remain procedural', () => {
+test('Template-owned aging is mandatory in Mature and Elder production scenes', () => {
   for (const { adult, mature, gender, defaults } of fixtures) {
     const template = avatarManifest.templates[mature]!;
     const aging = template.aging!;
     const asset = avatarManifest.layers[aging]!;
-    const result = resolvePlayableAvatar(defaults, 55, gender, () => assert.fail('Disabled Mature asset lookup'), avatarManifest, webAvatarTemplateSupport);
-    assert.equal(result.mode, 'procedural');
-    assert.equal(resolvePlayableAvatar(defaults, 65, gender, fromDisk, avatarManifest, webAvatarTemplateSupport).mode, 'procedural');
+    const result = resolvePlayableAvatar(defaults, 55, gender, fromDisk, avatarManifest, webAvatarTemplateSupport);
+    assert.equal(result.mode, 'png');
+    assert.equal(resolvePlayableAvatar(defaults, 65, gender, fromDisk, avatarManifest, webAvatarTemplateSupport).mode, 'png');
     assert.deepEqual(composeAvatar(adult, { aging }, fromDisk).layers.map(({ slot }) => slot), ['head']);
     const appearance = { ...defaults, hair: 'Bald' as const, skin: 5 };
     const resolve = (fixture: AvatarManifest = avatarManifest, source = fromDisk) =>
-      resolvePlayableAvatar(appearance, 55, gender, source, fixture, [mature]);
+      resolvePlayableAvatar(appearance, 55, gender, source, fixture, webAvatarTemplateSupport);
     assert.equal(resolve().mode, 'png');
     const missing = resolve(avatarManifest, (file) => file.includes(aging) ? undefined : fromDisk(file));
     assert.equal(missing.mode, 'procedural');

@@ -180,19 +180,18 @@ test('all 150 generated Infant palette variants preserve alpha and iris constrai
   assert.equal(variants, 150);
 });
 
-test('Infant gameplay never requests registered development assets and always falls back', () => {
-  assert.deepEqual(webAvatarTemplateSupport, ['adult-male', 'adult-female', 'teen-male', 'teen-female']);
+test('Infant production includes the facial palette inventory and a partial source still falls back', () => {
   const production = new Set(webAvatarRuntimeFiles());
   assert.equal(workbench.size, 180);
-  for (const path of workbench) assert.ok(!production.has(path), path);
+  for (const path of workbench) assert.ok(production.has(path), path);
   for (const sex of sexes) {
     const gender = sex === 'male' ? 'man' : 'woman';
     const templateId = `infant-${sex}` as const;
     for (const age of [0, 1, 2]) {
-      const game: AvatarResolution<string> = resolvePlayableAvatar(defaultFace, age, gender, () => assert.fail('Infant PNG requested in gameplay.'),
+      const game: AvatarResolution<string> = resolvePlayableAvatar({ ...defaultFace, hair: 'Bald' }, age, gender, (file) => production.has(file) ? file : undefined,
         avatarManifest, webAvatarTemplateSupport);
       assert.equal(game.templateId, templateId);
-      assert.equal(game.mode, 'procedural');
+      assert.equal(game.mode, 'png');
     }
     const unsupported = resolvePlayableAvatar({ ...defaultFace, hair: 'Bald' }, 1, gender, source, avatarManifest, [templateId]);
     assert.equal(unsupported.mode, 'procedural');

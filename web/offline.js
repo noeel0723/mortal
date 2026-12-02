@@ -4,27 +4,62 @@ const cacheName = cachePrefix + '__VERSION__';
 const files = __FILES__;
 const scope = self.registration.scope;
 const assets = new Set(files.map((file) => new URL(file, scope).href));
+const imageAsset = (url) => /\.(?:png|webp|jpe?g|svg)$/i.test(new URL(url, scope).pathname);
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll(files)));
+  event.waitUntil((async () => {
+    const cache = await caches.open(cacheName);
+    await cache.addAll(files.filter((file) => !imageAsset(file)));
+    const images = files.filter(imageAsset);
+    // A failed optional image leaves the complete procedural portrait available.
+    // Bound concurrent cache writes on slow connections and low-storage devices.
+    for (let index = 0; index < images.length; index += 12) {
+      await Promise.allSettled(images.slice(index, index + 12).map((file) => cache.add(file)));
+    }
+  })());
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(caches.keys().then((keys) => Promise.all(keys
-    .filter((key) => key.startsWith(cachePrefix) && key !== cacheName)
-    .map((key) => caches.delete(key)))).then(() => self.clients.claim()));
+  event.waitUntil((async () => {
+    await self.clients.claim();
+    const keys = await caches.keys().catch(() => []);
+    await Promise.allSettled(keys.filter((key) => key.startsWith(cachePrefix) && key !== cacheName)
+      .map((key) => caches.delete(key)));
+  })());
+});
+
+async function openCache() {
+  try {
+    // Fetches started by an older worker must not recreate its retired cache.
+    if (await caches.has(cacheName)) return await caches.open(cacheName);
+  } catch { /* The online request can proceed without Cache Storage. */ }
+  return undefined;
+}
+
+self.addEventListener('message', (event) => {
+  const { type, source } = event.data ?? {};
+  if (type !== 'invalid-avatar-image' || typeof source !== 'string' || !assets.has(source) || !imageAsset(source)) return;
+  event.waitUntil(openCache().then((cache) => cache?.delete(source)).catch(() => {}));
 });
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET' || !event.request.url.startsWith(scope)) return;
   if (event.request.mode === 'navigate') {
     event.respondWith(fetch(event.request).catch(async () => {
-      const cache = await caches.open(cacheName);
-      return (await cache.match(new URL('./index.html', scope), { ignoreVary: true })) ?? Response.error();
+      const cache = await openCache();
+      return (await cache?.match(new URL('./index.html', scope), { ignoreVary: true }).catch(() => undefined)) ?? Response.error();
     }));
     return;
   }
   if (!assets.has(event.request.url)) return;
-  event.respondWith(caches.open(cacheName).then(async (cache) =>
-    (await cache.match(event.request.url, { ignoreVary: true })) ?? fetch(event.request)));
+  event.respondWith((async () => {
+    const cache = await openCache();
+    const cached = await cache?.match(event.request.url, { ignoreVary: true }).catch(() => undefined);
+    if (cached) return cached;
+    const response = await fetch(event.request, { cache: 'reload' });
+    if (cache && response.ok && imageAsset(event.request.url) && response.headers.get('content-type')?.startsWith('image/')) {
+      await cache.put(event.request.url, response.clone()).catch(() => {});
+    }
+    return response;
+  })());
 });

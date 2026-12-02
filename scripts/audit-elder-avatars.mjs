@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { avatarManifest } from '../src/portraits/avatarManifest.ts';
 import { webAvatarRuntimeFiles } from '../src/portraits/avatarRuntimeFiles.ts';
+import { webAvatarTemplateSupport } from '../src/portraits/avatarScene.ts';
 import { elderStudyLandmarks } from '../web/elderStudy.ts';
 import { matureStudyLandmarks } from '../web/matureStudy.ts';
 import { bounds, inspect, rowBounds, saveFitted, shadeAt } from './lib/facial-fitting.mjs';
@@ -109,12 +110,13 @@ if (process.argv.includes('--verify-build')) {
   const productionPaths = webAvatarRuntimeFiles();
   const elderPaths = webAvatarRuntimeFiles(avatarManifest, ['elder-male', 'elder-female']);
   const developmentPaths = elderPaths.filter((path) => !productionPaths.includes(path));
-  assert.ok(developmentPaths.length > 0 && developmentPaths.every((file) => /aging_elder_|^layers\/pigment\//.test(file)));
+  assert.ok(webAvatarTemplateSupport.includes('elder-male') && webAvatarTemplateSupport.includes('elder-female'));
+  assert.deepEqual(developmentPaths, []);
   const previewPaths = [...Object.values(report).map(({ file }) => file),
     ...readdirSync(new URL('diagnostics/elder/', root)).filter((name) => name.endsWith('.png'))
       .map((name) => `diagnostics/elder/${name}`)];
   console.log('Production and precache audit:', auditAvatarBuild({
     root, productionPaths, developmentPaths: [...developmentPaths, ...previewPaths],
-    developmentName: /aging_elder|elder_reference|\.elder-gray-4|avatar-preview/,
+    developmentName: /elder_reference|avatar-preview|diagnostics/,
   }));
 }

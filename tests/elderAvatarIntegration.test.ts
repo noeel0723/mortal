@@ -27,14 +27,14 @@ const resolve = (id: typeof support[number], appearance: Appearance, age = 75, m
 test('Elder shares the approved Mature mappings and resolves 90 hair/garment pairs and all 17,280 basic faces', () => {
   const adult = new Set(webAvatarRuntimeFiles(avatarManifest, ['adult-male', 'adult-female']));
   const production = new Set(webAvatarRuntimeFiles());
-  assert.equal(production.size, 886);
-  assert.deepEqual(webAvatarTemplateSupport, ['adult-male', 'adult-female', 'teen-male', 'teen-female']);
+  assert.equal(production.size, 1579);
+  assert.ok(support.every((id) => webAvatarTemplateSupport.includes(id)));
   assert.equal(files.size, 617);
   assert.equal([...files].filter((path) => adult.has(path)).length, 524);
   assert.equal([...files].filter((path) => /\.gray-[1-4]\.png$/.test(path)).length, 79);
   assert.equal([...files].filter((path) => /aging_elder_/.test(path)).length, 12);
   assert.equal([...files].filter((path) => /\.elder-gray-4\.png$/.test(path)).length, 2);
-  assert.ok([...files].every((path) => existsSync(disk(path)) && (adult.has(path) || !production.has(path))));
+  assert.ok([...files].every((path) => existsSync(disk(path)) && production.has(path)));
   let pairs = 0;
   const shapesByTemplate: Record<string, number> = {};
   for (const { id, sex, defaults } of fixtures) {

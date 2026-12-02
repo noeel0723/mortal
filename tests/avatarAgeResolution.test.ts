@@ -22,36 +22,27 @@ import { portraitAge } from '../src/portraits/portraitAge.ts';
 import { portraitAging } from '../src/portraits/portraitAging.ts';
 
 const fromDisk = (file: string) => existsSync(new URL(`../assets/avatars/${file}`, import.meta.url)) ? file : undefined;
-const childTransitionTemplates = [...webAvatarTemplateSupport, 'child-male', 'child-female'] as const satisfies readonly AvatarTemplateId[];
-const infantTransitionTemplates = [...childTransitionTemplates, 'infant-male', 'infant-female'] as const satisfies readonly AvatarTemplateId[];
+const childTransitionTemplates = webAvatarTemplateSupport.filter((id) => !id.startsWith('infant-'));
+const infantTransitionTemplates = webAvatarTemplateSupport;
 const boundaries = [
   [0, 'infant'], [2, 'infant'], [3, 'child'], [11, 'child'], [12, 'teen'], [17, 'teen'],
   [18, 'adult'], [44, 'adult'], [45, 'mature'], [64, 'mature'], [65, 'elder'], [90, 'elder'],
 ] as const;
 
-test('web lifespan boundaries select exact Teen and Adult anatomy and retain whole fallback at other stages', () => {
-  assert.deepEqual(webAvatarTemplateSupport, ['adult-male', 'adult-female', 'teen-male', 'teen-female']);
+test('web lifespan boundaries select all twelve anatomies and retain whole nonbinary fallback', () => {
+  assert.equal(new Set(webAvatarTemplateSupport).size, 12);
   for (const [age, stage] of boundaries) {
     assert.equal(portraitAge(age), stage);
     for (const [gender, suffix, appearance] of [
       ['man', 'male', maleAvatarDefaults], ['woman', 'female', femaleAvatarDefaults],
     ] as const) {
-      const supported = stage === 'adult' || stage === 'teen';
-      const source = supported ? fromDisk : () => assert.fail('Tried to load PNG assets for a stage outside the gameplay allowlist.');
-      const result: AvatarResolution<string> = resolvePlayableAvatar(appearance, age, gender, source, avatarManifest, webAvatarTemplateSupport);
+      const look = stage === 'infant' ? { ...appearance, hair: 'Bald' as const } : appearance;
+      const result = resolvePlayableAvatar(look, age, gender, fromDisk, avatarManifest, webAvatarTemplateSupport);
       const id = `${stage}-${suffix}` as const;
       assert.equal(result.templateId, id);
       assert.equal(result.stage, stage);
-      if (supported) {
-        assert.equal(result.mode, 'png');
-        assert.deepEqual(result.scene, resolveAvatarAppearance(id, appearance, fromDisk));
-      } else {
-        assert.equal(result.mode, 'procedural');
-        assert.ok(avatarManifest.templates[id]);
-        assert.match(result.issues.join(' '), new RegExp(`Renderer does not enable ${stage}-`));
-        assert.equal(result.preview, undefined);
-        assert.match(portraitSrc(appearance, age, gender), /^data:image\/png;base64,/);
-      }
+      assert.equal(result.mode, 'png');
+      assert.deepEqual(result.scene, resolveAvatarAppearance(id, look, fromDisk, avatarManifest, age));
     }
     const nonbinary: AvatarResolution<string> = resolvePlayableAvatar(maleAvatarDefaults, age, 'nonbinary', () => assert.fail('Unexpected PNG lookup.'),
       avatarManifest, webAvatarTemplateSupport);
@@ -121,8 +112,8 @@ test('an independently registered stage needs exact template compatibility and a
 
 test('Age Up and reload preserve facial identity, dye, selected clothing, ownership and family IDs at stage changes', () => {
   for (const [age, beforeTemplate, afterTemplate] of [
-    [2, undefined, undefined], [11, undefined, 'teen-female'], [17, 'teen-female', 'adult-female'],
-    [44, 'adult-female', undefined], [64, undefined, undefined], [11, undefined, undefined], [17, undefined, 'adult-female'],
+    [2, undefined, 'child-female'], [11, 'child-female', 'teen-female'], [17, 'teen-female', 'adult-female'],
+    [44, 'adult-female', 'mature-female'], [64, 'mature-female', 'elder-female'], [11, undefined, undefined], [17, undefined, 'adult-female'],
   ] as const) {
     const life = createLife(16);
     life.character.age = age;
@@ -208,7 +199,7 @@ function ageFixtureAndReload(before: Life, expectedAppearance = before.character
 }
 
 test('Adult → Mature → Elder replaces aging layers while Age Up and portable reload preserve equipped identity', () => {
-  const eligibility = [...webAvatarTemplateSupport, 'mature-male', 'mature-female', 'elder-male', 'elder-female'] as const;
+  const eligibility = webAvatarTemplateSupport;
   for (const gender of ['man', 'woman'] as const) for (const age of [44, 64]) for (const dyed of [true, undefined] as const) {
     const male = gender === 'man';
     const sex = male ? 'male' : 'female';
@@ -248,13 +239,13 @@ test('Adult → Mature → Elder replaces aging layers while Age Up and portable
       assert.deepEqual(second.scene.layers.filter(({ slot }) => slot !== 'aging'), first.scene.layers.filter(({ slot }) => slot !== 'aging'));
       assert.deepEqual(second.scene.layers.filter(({ slot }) => slot === 'aging').map(({ id }) => id), [`aging_elder_${sex}`]);
       assert.equal(portraitAging(65, 'elder', after.character.appearance).gray, dyed ? 0 : 3);
-      assert.equal(resolvePlayableAvatar(after.character.appearance, 65, gender, () => assert.fail('Production requested an Elder image'),
-        avatarManifest, webAvatarTemplateSupport).mode, 'procedural');
+      assert.equal(resolvePlayableAvatar(after.character.appearance, 65, gender, fromDisk,
+        avatarManifest, webAvatarTemplateSupport).mode, 'png');
     }
     const mature = age === 44 ? after : before;
-    const off = resolvePlayableAvatar(mature.character.appearance, mature.character.age, gender,
-      () => assert.fail('Production requested a Mature image'), avatarManifest, webAvatarTemplateSupport);
-    assert.equal(off.mode, 'procedural');
+    const production = resolvePlayableAvatar(mature.character.appearance, mature.character.age, gender,
+      fromDisk, avatarManifest, webAvatarTemplateSupport);
+    assert.equal(production.mode, 'png');
   }
 });
 
@@ -347,10 +338,8 @@ for (const { age, stages, cases } of transitionFixtures) {
           assert.equal(decision?.status, hairChoice === hair ? 'exact' : 'substituted');
         }
         if (stage === 'child') {
-          const production = resolvePlayableAvatar(appearance, savedAge, gender,
-            () => assert.fail('Production attempted to load a Child layer.'), avatarManifest, webAvatarTemplateSupport);
-          assert.equal(production.mode, 'procedural');
-          assert.match(production.issues.join(' '), /Renderer does not enable child-/);
+          const production = resolvePlayableAvatar(appearance, savedAge, gender, fromDisk, avatarManifest, webAvatarTemplateSupport);
+          assert.deepEqual(production, result);
         }
       }
       assert.equal(new Set(headIds).size, headIds.length);

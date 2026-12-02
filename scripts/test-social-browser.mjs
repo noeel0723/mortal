@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
+import { readFile } from 'node:fs/promises';
 import { adoptionCandidates } from '../src/engine/adoption.ts';
 import { eventById } from '../src/data/events.ts';
 import { giftById } from '../src/data/gifts.ts';
@@ -17,7 +19,33 @@ import { advance } from '../src/engine/simulation.ts';
 import { estate } from '../src/engine/wealth.ts';
 import { money } from '../src/i18n/en.ts';
 import { portraitSrc } from '../src/portraits/portrait.ts';
+import { avatarManifest } from '../src/portraits/avatarManifest.ts';
+import { resolvePlayableAvatar, webAvatarTemplateSupport } from '../src/portraits/avatarScene.ts';
 import { acknowledgeEvents, saveSlot, startBrowser, url } from './browserTestSupport.mjs';
+
+async function assertPortrait(locator, { appearance, age, gender }) {
+  const resolution = resolvePlayableAvatar(appearance, age, gender, (path) => path, avatarManifest, webAvatarTemplateSupport);
+  const page = locator.page();
+  if (resolution.mode === 'procedural') {
+    await locator.and(page.locator('img[data-avatar-renderer="procedural"]')).waitFor();
+    assert.equal(await locator.getAttribute('src'), portraitSrc(appearance, age, gender));
+    return;
+  }
+  await locator.and(page.locator(`[data-avatar-renderer="png"][data-avatar-template="${resolution.templateId}"]`)).waitFor();
+  const painted = new Set(resolution.scene.layers.flatMap(({ pigment }) => pigment ? [pigment.parent] : []));
+  for (const { slot, id, source, pigment } of resolution.scene.layers) {
+    if (pigment) continue;
+    const layer = locator.locator(`[data-avatar-slot="${slot}"]`);
+    if (painted.has(id)) {
+      assert.equal(await layer.getAttribute('data-pigment-ready'), 'true');
+      continue;
+    }
+    const actual = await layer.getAttribute('src');
+    const bytes = actual.startsWith('data:') ? Buffer.from(actual.split(',')[1], 'base64') :
+      await (await page.request.get(new URL(actual, page.url()).href)).body();
+    assert.ok(bytes.equals(await readFile(new URL(`../assets/avatars/${source}`, import.meta.url))), `Wrong portrait layer ${source}`);
+  }
+}
 
 function scenario() {
   for (let seed = 1; seed < 240; seed++) {
@@ -374,8 +402,7 @@ try {
   assert.ok(worth >= 100000 && worth <= 499999);
   await page.reload();
   const datePortrait = match.getByRole('img', { name: `Portrait of ${date.name}` });
-  await datePortrait.waitFor();
-  assert.equal(await datePortrait.getAttribute('src'), portraitSrc(date.appearance, date.age, date.gender));
+  await assertPortrait(datePortrait, date);
   await match.getByText(`Age ${date.age} · ${genderLabels[date.gender]} · ${date.occupation}`, { exact: true }).waitFor();
   await match.getByText(money(worth), { exact: true }).waitFor();
   if (process.env.MORTAL_CAPTURE_DATING) await page.screenshot({ path: '.expo/web-qa/dating-discovery.png' });
@@ -462,7 +489,7 @@ try {
   const hookupLife = await read();
   const matchId = hookupLife.social.pendingPerson;
   const guest = hookupLife.social.people.find(({ id }) => id === matchId);
-  assert.equal(await hookup.getByRole('img', { name: `Portrait of ${guest.name}` }).getAttribute('src'), portraitSrc(guest.appearance, guest.age, guest.gender));
+  await assertPortrait(hookup.getByRole('img', { name: `Portrait of ${guest.name}` }), guest);
   await hookup.getByText(`Age ${guest.age} · ${guest.occupation}`, { exact: true }).waitFor();
   const looks = hookup.getByRole('progressbar', { name: 'Looks', exact: true });
   const looksValue = await looks.getAttribute('value');

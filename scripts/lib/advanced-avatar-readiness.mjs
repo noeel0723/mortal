@@ -143,7 +143,7 @@ export function reportAdvancedAvatars({ stage, ages, equippedAge }) {
     return { paths: files.length, bytes: sum(files) };
   }
   const stageExclusive = stage === 'mature' ? exclusive : exclusive.filter((path) => !/\.gray-[1-4]\.png$/.test(path));
-  const leaked = exclusive.filter((path) => productionPaths.includes(path));
+  const unavailableInProduction = exclusive.filter((path) => !productionPaths.includes(path));
   const report = {
     runtimePaths: paths.length, sharedAdultPaths: paths.length - exclusive.length,
     [stage + 'Exclusive']: inventory(stageExclusive),
@@ -154,18 +154,18 @@ export function reportAdvancedAvatars({ stage, ages, equippedAge }) {
       elderPigment: inventory(exclusive.filter((path) => path.endsWith('.elder-gray-4.png'))),
     },
     runtimeFileBytes: sum(paths),
-    missing, invalid, leaked, productionTemplates: webAvatarTemplateSupport,
+    missing, invalid, unavailableInProduction, productionTemplates: webAvatarTemplateSupport,
     sampling: 'Generated default appearances with rotating test ages and deterministic aging profiles, not live population or equipped coverage.',
     templates: templates.map(([id, gender, defaults]) => describe(id, gender, defaults)),
     ...(process.argv.includes('--inventory') && { files: paths.map((path) => ({ path, bytes: bytes.get(path) ?? null })) }),
     ...(process.argv.includes('--verify-build') && { build: auditAvatarBuild({
-      root, productionPaths, developmentPaths: exclusive,
-      developmentName: /aging_mature|aging_elder|mature_reference|elder_reference|\.(?:elder-)?gray-[1-4]|avatar-preview/,
+      root, productionPaths, developmentPaths: unavailableInProduction,
+      developmentName: /_reference[.-]|avatar-preview|diagnostics/,
     }) }),
   };
   console.log(JSON.stringify(report, null, 2));
-  assert.deepEqual(webAvatarTemplateSupport, ['adult-male', 'adult-female', 'teen-male', 'teen-female']);
+  assert.ok(templates.every(([id]) => webAvatarTemplateSupport.includes(id)));
   assert.deepEqual(missing, []);
   assert.deepEqual(invalid, []);
-  assert.deepEqual(leaked, []);
+  assert.deepEqual(unavailableInProduction, []);
 }

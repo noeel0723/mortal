@@ -54,12 +54,12 @@ test('Mature preview age does not change stage boundaries or production eligibil
   assert.deepEqual(portraitAgeStages.find(({ id }) => id === 'mature'), {
     id: 'mature', label: 'Mature', from: 45, previewAge: 55,
   });
-  assert.deepEqual(webAvatarTemplateSupport, ['adult-male', 'adult-female', 'teen-male', 'teen-female']);
+  assert.ok(webAvatarTemplateSupport.includes('mature-male') && webAvatarTemplateSupport.includes('mature-female'));
   for (const gender of ['man', 'woman'] as const) {
     const result = resolvePlayableAvatar(Object.freeze({ ...maleAvatarDefaults }), 55, gender, (file) => file);
     assert.equal(result.mode, 'procedural');
     assert.equal(result.templateId, gender === 'man' ? 'mature-male' : 'mature-female');
     assert.ok(avatarManifest.templates[result.templateId]?.aging);
   }
-  assert.ok(webAvatarRuntimeFiles().every((file) => !/mature|diagnostics/.test(file)));
+  assert.ok(webAvatarRuntimeFiles().every((file) => !/diagnostics|_reference\.png/.test(file)));
 });

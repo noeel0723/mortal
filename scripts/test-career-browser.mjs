@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { eventById } from '../src/data/events.ts';
 import { createLife } from '../src/engine/create.ts';
 import { incomeTax } from '../src/engine/finance.ts';
+import { allContacts } from '../src/engine/npcs.ts';
 import { advance } from '../src/engine/simulation.ts';
 import { acknowledgeEvents, saveSlot, startBrowser, url } from './browserTestSupport.mjs';
 
@@ -17,7 +18,8 @@ function olderStudent() {
     life = result.life;
   }
   Object.assign(life.character.attributes, { smarts: 95, discipline: 95, charisma: 95, health: 95 });
-  return { ...life, version: 3, career: undefined, finance: undefined, illnesses: undefined, notices: undefined };
+  for (const person of [life.character, ...allContacts(life)]) delete person.genetics;
+  return { ...life, version: 3, career: undefined, finance: undefined, illnesses: undefined, notices: undefined, lifestyle: undefined };
 }
 
 const browser = await startBrowser();

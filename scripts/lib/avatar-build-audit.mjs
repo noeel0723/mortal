@@ -34,6 +34,6 @@ export function auditAvatarBuild({ root, productionPaths, developmentPaths, deve
     if (activeHashes.has(digest)) shared.push(file);
     else assert.ok(!cachedImageHashes.has(digest), `Development-only precached PNG bytes for ${file}`);
   }
-  return { productionMapKeys: keys.size, developmentPathsExcluded: developmentPaths.length,
+  return { productionMapKeys: keys.size, uniqueProductionPngHashes: activeHashes.size, developmentPathsExcluded: developmentPaths.length,
     developmentOnlyHashesExcluded: developmentPaths.length - shared.length, shared };
 }

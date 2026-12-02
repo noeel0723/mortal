@@ -11,11 +11,12 @@ import { auditAvatarBuild } from './lib/avatar-build-audit.mjs';
 const root = new URL('../assets/avatars/', import.meta.url);
 const templates = [['infant-male', 'man'], ['infant-female', 'woman']];
 const infantIds = templates.map(([id]) => id);
-const developmentIds = ['child-male', 'child-female', ...infantIds];
-const eligibility = [...webAvatarTemplateSupport, ...developmentIds];
+const youthIds = ['child-male', 'child-female', ...infantIds];
+const eligibility = webAvatarTemplateSupport;
 const productionPaths = webAvatarRuntimeFiles();
 const infantPaths = webAvatarRuntimeFiles(avatarManifest, infantIds);
-const developmentPaths = webAvatarRuntimeFiles(avatarManifest, developmentIds);
+const youthPaths = webAvatarRuntimeFiles(avatarManifest, youthIds);
+const developmentPaths = youthPaths.filter((file) => !productionPaths.includes(file));
 const samples = 2000;
 
 const dimensions = new Map();
@@ -89,14 +90,14 @@ function seededCoverage(id, gender) {
 }
 
 function auditBuild() {
-  const { shared, ...build } = auditAvatarBuild({ root, productionPaths, developmentPaths, developmentName: /_(?:child|infant)_|avatar-preview/ });
+  const { shared, ...build } = auditAvatarBuild({ root, productionPaths, developmentPaths, developmentName: /_reference[.-]|avatar-preview|diagnostics/ });
   return {
     ...build, sharedContentAlreadyInProduction: shared.length,
     infantSharedContentAlreadyInProduction: shared.filter((path) => infantPaths.includes(path)).length,
   };
 }
 
-const productionOverlap = developmentPaths.filter((path) => productionPaths.includes(path));
+const productionOverlap = youthPaths.filter((path) => productionPaths.includes(path));
 const report = {
   ...inventory(infantPaths), missing, invalid, productionOverlap, productionTemplates: webAvatarTemplateSupport,
   sampling: 'Deterministic generator inputs at age 1 under isolated eligibility. This does not measure the live gameplay population.',
@@ -104,7 +105,7 @@ const report = {
   ...(process.argv.includes('--verify-build') && { build: auditBuild() }),
 };
 console.log(JSON.stringify(report, null, 2));
-assert.deepEqual(webAvatarTemplateSupport, ['adult-male', 'adult-female', 'teen-male', 'teen-female']);
-assert.deepEqual(productionOverlap, []);
+assert.ok(youthIds.every((id) => webAvatarTemplateSupport.includes(id)));
+assert.deepEqual(productionOverlap, youthPaths);
 assert.deepEqual(missing, []);
 assert.deepEqual(invalid, []);

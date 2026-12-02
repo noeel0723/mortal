@@ -7,7 +7,7 @@ The six backgrounds are applied behind the layers as solid colors.
 
 The [cross-age audit](CROSS-AGE-COMPATIBILITY-AUDIT.md) describes age-specific choices, joint equipment dependencies, and generator coverage.
 
-The [NPC Appearance V2 audit](NPC-APPEARANCE-V2-AUDIT.md) compares fresh default generation under isolated eligibility. The runtime availability table below describes actual web gameplay support.
+The [NPC Appearance V2 audit](NPC-APPEARANCE-V2-AUDIT.md) compares fresh default generation under isolated eligibility. The [lifespan production release](LIFESPAN-PRODUCTION-RELEASE.md) records activation, offline and performance checks.
 
 Each PNG portrait requires compatible assets for its exact age and gender template. Unavailable stages, nonbinary characters, and unsupported combinations use the complete procedural portrait for their age.
 
@@ -15,12 +15,12 @@ Each PNG portrait requires compatible assets for its exact age and gender templa
 
 | Stage | Ages | Male | Female |
 | --- | --- | --- | --- |
-| Infant | 0–2 | `infant-male` · 1 basic outfit · procedural gameplay | `infant-female` · 1 basic outfit · procedural gameplay |
-| Child | 3–11 | `child-male` · 5/5 basic outfits · procedural gameplay | `child-female` · 5/5 basic outfits · procedural gameplay |
+| Infant | 0–2 | `infant-male` · 1 basic outfit · PNG for supported combinations | `infant-female` · 1 basic outfit · PNG for supported combinations |
+| Child | 3–11 | `child-male` · 5/5 basic outfits · PNG for supported combinations | `child-female` · 5/5 basic outfits · PNG for supported combinations |
 | Teen | 12–17 | `teen-male` · 5/5 basic outfits · PNG for supported combinations | `teen-female` · 5/5 basic outfits · PNG for supported combinations |
 | Adult | 18–44 | `adult-male` · registered, PNG for supported combinations | `adult-female` · registered, PNG for supported combinations |
-| Mature | 45–64 | `mature-male` · [complete workbench](MATURE-TECHNICAL-VALIDATION.md), 6/6 aging palettes · procedural gameplay | `mature-female` · [complete workbench](MATURE-TECHNICAL-VALIDATION.md), 6/6 aging palettes · procedural gameplay |
-| Elder | 65+ | `elder-male` · [complete workbench](ELDER-TECHNICAL-VALIDATION.md), 6/6 aging palettes · procedural gameplay | `elder-female` · [complete workbench](ELDER-TECHNICAL-VALIDATION.md), 6/6 aging palettes · procedural gameplay |
+| Mature | 45–64 | `mature-male` · [complete workbench](MATURE-TECHNICAL-VALIDATION.md), 6/6 aging palettes · PNG for supported combinations | `mature-female` · [complete workbench](MATURE-TECHNICAL-VALIDATION.md), 6/6 aging palettes · PNG for supported combinations |
+| Elder | 65+ | `elder-male` · [complete workbench](ELDER-TECHNICAL-VALIDATION.md), 6/6 aging palettes · PNG for supported combinations | `elder-female` · [complete workbench](ELDER-TECHNICAL-VALIDATION.md), 6/6 aging palettes · PNG for supported combinations |
 
 ## Male adult
 
@@ -115,7 +115,7 @@ See the [Child facial audit](CHILD-FACIAL-AUDIT.md), [Child hairstyle audit](CHI
 
 14/15 fitted or recovered features accompany the clean base. Facial Calibration supports 144 shape combinations.
 Complete Infant Avatar combines 4 hairstyle choices and 1 basic outfit with 144 faces for 576 complete shape combinations. The workbench catalog references 110 runtime PNG paths including palettes.
-See the [Infant technical validation](INFANT-TECHNICAL-VALIDATION.md) for seeded coverage, transition fixtures and production exclusion, and the [facial audit](INFANT-FACIAL-AUDIT.md), [hairstyle audit](INFANT-HAIRSTYLE-AUDIT.md) and [outfit audit](INFANT-OUTFIT-AUDIT.md) for fitting measurements.
+See the [Infant technical validation](INFANT-TECHNICAL-VALIDATION.md) for seeded coverage, transition fixtures and the original activation gate, and the [facial audit](INFANT-FACIAL-AUDIT.md), [hairstyle audit](INFANT-HAIRSTYLE-AUDIT.md) and [outfit audit](INFANT-OUTFIT-AUDIT.md) for fitting measurements.
 
 | Component | Exact PNG or intentionally bare | Approved substitute | Age-specific representation | Missing or invalid artwork |
 | --- | --- | --- | --- | --- |
@@ -188,7 +188,7 @@ See the [Child facial audit](CHILD-FACIAL-AUDIT.md), [Child hairstyle audit](CHI
 
 14/15 fitted or recovered features accompany the clean base. Facial Calibration supports 144 shape combinations.
 Complete Infant Avatar combines 4 hairstyle choices and 1 basic outfit with 144 faces for 576 complete shape combinations. The workbench catalog references 116 runtime PNG paths including palettes.
-See the [Infant technical validation](INFANT-TECHNICAL-VALIDATION.md) for seeded coverage, transition fixtures and production exclusion, and the [facial audit](INFANT-FACIAL-AUDIT.md), [hairstyle audit](INFANT-HAIRSTYLE-AUDIT.md) and [outfit audit](INFANT-OUTFIT-AUDIT.md) for fitting measurements.
+See the [Infant technical validation](INFANT-TECHNICAL-VALIDATION.md) for seeded coverage, transition fixtures and the original activation gate, and the [facial audit](INFANT-FACIAL-AUDIT.md), [hairstyle audit](INFANT-HAIRSTYLE-AUDIT.md) and [outfit audit](INFANT-OUTFIT-AUDIT.md) for fitting measurements.
 
 | Component | Exact PNG or intentionally bare | Approved substitute | Age-specific representation | Missing or invalid artwork |
 | --- | --- | --- | --- | --- |

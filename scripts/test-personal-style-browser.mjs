@@ -34,11 +34,12 @@ try {
   const birth = page.getByRole('img', { name: 'Portrait preview', exact: true });
   await page.getByLabel('Gender identity').selectOption('man');
   await preview.and(page.locator('[data-avatar-renderer="png"]')).waitFor();
-  assert.equal(await birth.getAttribute('src'), portraitSrc(creationAppearance, 0, 'man'));
+  await birth.and(page.locator('[data-avatar-renderer="png"][data-avatar-template="infant-male"]')).waitFor();
   for (const [label, selection] of [['Eye shape', 'Round'], ['Mouth', 'Full'], ['Eyebrows', 'Arched'], ['Freckles', 'Freckles']]) {
     await page.getByLabel(label).selectOption(selection);
   }
   await preview.and(page.locator('[data-avatar-renderer="png"]')).waitFor();
+  await birth.and(page.locator('[data-avatar-renderer="procedural"]')).waitFor();
   assert.match(await preview.locator('[data-avatar-slot="eyes"]').getAttribute('src'), /eyes_male_round_amber\.eye-blue/);
   assert.match(await preview.locator('[data-avatar-slot="mouth"]').getAttribute('src'), /mouth_male_full\.skin-1/);
   assert.match(await preview.locator('[data-avatar-slot="freckles"]').getAttribute('src'), /freckles_male_natural\.skin-1/);

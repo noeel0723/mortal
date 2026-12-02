@@ -130,21 +130,19 @@ test('Elder overlays match their diagnostic masks, fit within skin, and clear al
   }
 });
 
-test('Elder production stays procedural and isolated complete scenes reject incomplete or invalid age detail', () => {
+test('Elder production requires complete and valid age detail', () => {
   const production = new Set(webAvatarRuntimeFiles());
-  assert.deepEqual(webAvatarTemplateSupport, ['adult-male', 'adult-female', 'teen-male', 'teen-female']);
   for (const { sex, gender, defaults } of sexes) {
     const elder = `elder-${sex}` as const;
     const adult = `adult-${sex}` as const;
     const template = avatarManifest.templates[elder]!;
     const layer = avatarManifest.layers[template.aging!]!;
     const appearance: Appearance = { ...defaults, skin: 5, hair: 'Bald' };
-    assert.equal(resolvePlayableAvatar(appearance, 75, gender, () => assert.fail('Elder production attempted a PNG request'), avatarManifest,
-      webAvatarTemplateSupport).mode, 'procedural');
+    assert.equal(resolvePlayableAvatar(appearance, 75, gender, source, avatarManifest, webAvatarTemplateSupport).mode, 'png');
     assert.match(portraitSrc(appearance, 75, gender), /^data:image\/png;base64,/);
     const ageFiles = webAvatarRuntimeFiles(avatarManifest, [elder]).filter((file) => /aging_elder_/.test(file));
     assert.equal(ageFiles.length, 6);
-    assert.ok(ageFiles.every((file) => !production.has(file) && source(file)));
+    assert.ok(ageFiles.every((file) => production.has(file) && source(file)));
     const fixture: AvatarManifest = avatarManifest;
     const resolve = (manifest = fixture, lookup = source) => resolvePlayableAvatar(appearance, 75, gender, lookup, manifest, [elder]);
     assert.equal(resolve().mode, 'png');

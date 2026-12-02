@@ -1,5 +1,6 @@
 import { datingSources } from './socialTypes.ts';
 import type { DatingSource } from './socialTypes.ts';
+import { allContacts } from './npcs.ts';
 import type { Life } from './types.ts';
 
 export const annualLoveSearches = 5;
@@ -40,6 +41,9 @@ export function validSearchMatchId(id: string, year: number, kind: 'dating' | 'h
 
 export function discardSearchMatch(life: Life, id: string) {
   if (id === `npc-hookup-${life.year}`) life.usedActions.push(key('hookup'));
+  if (life.character.genetics?.biologicalParents?.includes(id) ||
+    allContacts(life).some(({ genetics }) => genetics?.biologicalParents?.includes(id)) ||
+    life.social.pregnancies?.some(({ mother, father }) => mother === id || father === id)) return;
   life.social.people = life.social.people.filter((person) => person.id !== id);
   delete life.social.profiles[id];
   delete life.social.relationships[id];

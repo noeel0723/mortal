@@ -483,11 +483,11 @@ try {
   assert.equal(await rendering.textContent(), 'Modular PNG');
   await age.fill('45');
   assert.match(await availability.textContent(), /Registered.*mature-female/);
-  assert.equal(await rendering.textContent(), 'Procedural fallback');
+  assert.match(await rendering.textContent(), /^Modular PNG/);
   for (const sex of ['male', 'female']) {
     await page.getByLabel('Template').selectOption(`mature-${sex}`);
     assert.equal(await age.inputValue(), '55');
-    assert.equal(await rendering.textContent(), 'Procedural fallback');
+    assert.match(await rendering.textContent(), /^Modular PNG/);
     assert.match(await head.getAttribute('src'), new RegExp(`/${sex}_adult_base\\.png`));
     assert.match(await reference.getAttribute('src'), new RegExp(`/${sex}_mature_reference\\.png`));
     assert.ok(await checkImage(reference, 1254, 1254));
@@ -730,11 +730,11 @@ try {
   }
   await age.fill('90');
   assert.match(await availability.textContent(), /Registered.*elder-female/);
-  assert.equal(await rendering.textContent(), 'Procedural fallback');
+  assert.match(await rendering.textContent(), /^Modular PNG/);
   for (const sex of ['male', 'female']) {
     await page.getByLabel('Template').selectOption(`elder-${sex}`);
     assert.equal(await age.inputValue(), '75');
-    assert.equal(await rendering.textContent(), 'Procedural fallback');
+    assert.match(await rendering.textContent(), /^Modular PNG/);
     const study = page.getByLabel('Study composition');
     const comparison = page.getByLabel('Comparison reference');
     const aging = artboard.locator('[data-avatar-slot="aging"]');
@@ -1032,12 +1032,12 @@ try {
   for (const sex of ['male', 'female']) {
     await page.getByLabel('Template').selectOption(`child-${sex}`);
     assert.equal(await age.inputValue(), '7');
-    assert.equal(await rendering.textContent(), 'Procedural fallback');
+    assert.match(await rendering.textContent(), /^Modular PNG/);
     assert.match(await availability.textContent(), new RegExp(`Registered.*child-${sex}`));
     const preset = page.getByLabel('Preset');
     assert.deepEqual(await preset.locator('option').allTextContents(), ['Clean Base Head', 'Facial Calibration', 'Hairstyle Calibration', 'Complete Child Avatar']);
     assert.equal(await preset.inputValue(), 'child-face');
-    assert.match(await page.getByTestId('avatar-support').textContent(), /Development only/);
+    assert.match(await page.getByTestId('avatar-support').textContent(), /Child facial calibration · Developer workbench/);
     assert.equal(await artboard.locator('img[data-avatar-slot]').count(), 5);
     assert.ok(await checkImage(reference, 1254, 1254));
     assert.match(await reference.getAttribute('src'), new RegExp(`${sex}_child_reference`));
@@ -1090,9 +1090,9 @@ try {
   ]) {
     await page.getByLabel('Template').selectOption(`child-${sex}`);
     await page.getByLabel('Preset').selectOption('child-hair');
-    assert.equal(await rendering.textContent(), 'Procedural fallback');
+    assert.match(await rendering.textContent(), /^Modular PNG/);
     assert.equal(await age.inputValue(), '7');
-    assert.match(await page.getByTestId('avatar-support').textContent(), /Child hairstyle calibration · Development only/);
+    assert.match(await page.getByTestId('avatar-support').textContent(), /Child hairstyle calibration · Developer workbench/);
     assert.equal(await page.getByLabel('Outfit', { exact: true }).count(), 0);
     const style = page.getByLabel('Hairstyle', { exact: true });
     assert.equal(await style.inputValue(), defaultStyle);
@@ -1155,8 +1155,8 @@ try {
     await page.getByLabel('Template').selectOption(`child-${sex}`);
     await page.getByLabel('Preset').selectOption('child-avatar');
     assert.equal(await age.inputValue(), '7');
-    assert.equal(await rendering.textContent(), 'Procedural fallback');
-    assert.match(await page.getByTestId('avatar-support').textContent(), /Child complete composition · Development only/);
+    assert.match(await rendering.textContent(), /^Modular PNG/);
+    assert.match(await page.getByTestId('avatar-support').textContent(), /Child complete composition · Developer workbench/);
     const outfit = page.getByLabel('Outfit', { exact: true });
     const style = page.getByLabel('Hairstyle', { exact: true });
     const exactHair = await style.locator('optgroup').first().locator('option').evaluateAll((options) =>
@@ -1214,13 +1214,13 @@ try {
   for (const sex of ['male', 'female']) {
     await page.getByLabel('Template').selectOption(`infant-${sex}`);
     assert.equal(await age.inputValue(), '1');
-    assert.equal(await rendering.textContent(), 'Procedural fallback');
+    assert.match(await rendering.textContent(), /^Modular PNG/);
     assert.match(await availability.textContent(), new RegExp(`Registered.*infant-${sex}`));
     const preset = page.getByLabel('Preset');
     assert.deepEqual(await preset.locator('option').allTextContents(),
       ['Clean Base Head', 'Facial Calibration', 'Hairstyle Calibration', 'Complete Infant Avatar']);
     assert.equal(await preset.inputValue(), 'infant-face');
-    assert.match(await page.getByTestId('avatar-support').textContent(), /Infant facial calibration · Development only/);
+    assert.match(await page.getByTestId('avatar-support').textContent(), /Infant facial calibration · Developer workbench/);
     assert.ok(await checkImage(reference, 1254, 1254));
     assert.match(await reference.getAttribute('src'), new RegExp(`${sex}_infant_reference`));
     assert.equal(await page.getByLabel('Hairstyle', { exact: true }).count(), 0);
@@ -1278,8 +1278,8 @@ try {
 
     await shape.selectOption('Almond');
     await preset.selectOption('infant-hair');
-    assert.match(await page.getByTestId('avatar-support').textContent(), /Infant hairstyle calibration · Development only/);
-    assert.equal(await rendering.textContent(), 'Procedural fallback');
+    assert.match(await page.getByTestId('avatar-support').textContent(), /Infant hairstyle calibration · Developer workbench/);
+    assert.match(await rendering.textContent(), /^Modular PNG/);
     assert.equal(await page.getByLabel('Outfit', { exact: true }).count(), 0);
     const hair = page.getByLabel('Hairstyle', { exact: true });
     assert.equal(await hair.inputValue(), 'Tousled');
@@ -1354,7 +1354,8 @@ try {
     assert.match(await outfit.locator('option[value="1"]').textContent(), /Age representation Charcoal Crewneck/);
     for (const style of ['Bald', 'Tousled', 'Crop', 'Sweep']) {
       await hair.selectOption(style);
-      assert.match(await page.getByTestId('avatar-support').textContent(), /Infant complete composition · Development only/);
+      assert.equal(await rendering.textContent(), 'Modular PNG');
+      assert.match(await page.getByTestId('avatar-support').textContent(), /Infant complete composition · Developer workbench/);
       assert.match(await page.getByTestId('compatibility-outfit').textContent(), /exact/);
       assert.ok(await shirtReview.isVisible());
       await garment.evaluate((image) => image.decode());
@@ -1394,6 +1395,7 @@ try {
     for (const index of ['1', '2', '3', '4']) {
       await outfit.selectOption(index);
       assert.match(await page.getByTestId('compatibility-outfit').textContent(), /represented/);
+      assert.equal(await rendering.textContent(), 'Modular PNG · Age representation');
       assert.equal(await garment.count() + await collar.count(), 2);
       assert.equal(await shirtReview.count(), 1);
     }

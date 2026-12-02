@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { eventById } from '../src/data/events.ts';
 import { createLife } from '../src/engine/create.ts';
+import { allContacts } from '../src/engine/npcs.ts';
 import { currentClass } from '../src/engine/school.ts';
 import { advance } from '../src/engine/simulation.ts';
 import { acknowledgeEvents, saveSlot, startBrowser, url } from './browserTestSupport.mjs';
@@ -26,7 +27,9 @@ function olderSave() {
       life = act(life, { type: 'befriend', person: classmate.id });
     }
   }
-  return { ...life, academic: undefined, career: undefined, finance: undefined, illnesses: undefined, notices: undefined, version: 1 };
+  for (const person of [life.character, ...allContacts(life)]) delete person.genetics;
+  return { ...life, academic: undefined, career: undefined, finance: undefined, illnesses: undefined, notices: undefined,
+    lifestyle: undefined, version: 1 };
 }
 
 const browser = await startBrowser();

@@ -101,7 +101,7 @@ test('All Mature hair and facial combinations resolve at age 64 with cumulative 
   assert.equal(seen, 3456);
 });
 
-test('Pigment crops stay within their original hair pixels, preserve paired frames and remain development-only', () => {
+test('Production pigment crops stay within their original hair pixels and preserve paired frames', () => {
   const production = new Set(webAvatarRuntimeFiles());
   const found = new Set<string>();
   for (const { mature, appearance } of fixtures) {
@@ -115,7 +115,7 @@ test('Pigment crops stay within their original hair pixels, preserve paired fram
         const previous = new Set<number>();
         for (const [level, x, y, width, height] of asset.grayPigment!) {
           const file = grayPigmentFile(id, level);
-          assert.ok(inventory.has(file) && !production.has(file));
+          assert.ok(inventory.has(file) && production.has(file));
           assert.ok(!found.has(file));
           found.add(file);
           const layer = scene.layers.find(({ source }) => source === file)!;
@@ -146,7 +146,7 @@ test('Opt-in Mature resolution requires the aging declaration, its palette and e
     const agingAsset = avatarManifest.layers[aging]!;
     const fixture: AvatarManifest = avatarManifest;
     const app = Object.freeze({ ...appearance, aging: 0, skin: 5 });
-    assert.equal(resolvePlayableAvatar(app, 64, gender, available, fixture, webAvatarTemplateSupport).mode, 'procedural');
+    assert.equal(resolvePlayableAvatar(app, 64, gender, available, fixture, webAvatarTemplateSupport).mode, 'png');
     const resolve = (manifest = fixture, source = available, age = 64, dyed?: true) =>
       resolvePlayableAvatar({ ...app, dyed }, age, gender, source, manifest, [mature]);
     const active = resolve();

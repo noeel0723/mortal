@@ -80,7 +80,8 @@ test('fitted youth glasses reuse production raster bytes and remain strict on de
       const appearance = { ...base, accessories: { hat: 'None', glasses } } as const;
       const checked = inspectAvatarAppearance(appearance, age, gender, disk);
       assert.equal(checked.status, 'exact');
-      assert.equal(checked.productionEnabled, stage === 'teen');
+      assert.equal(checked.productionEnabled, true);
+      assert.equal(checked.resolution.stage, stage);
       assert.equal(checked.resolution.mode, 'png');
       const layer = checked.resolution.scene.layers.find(({ slot }) => slot === 'glasses')!;
       assert.deepEqual(avatarManifest.layers[layer.id]?.templates, [id]);
@@ -92,11 +93,11 @@ test('fitted youth glasses reuse production raster bytes and remain strict on de
   }
 });
 
-test('joint equipment conditions retain each requested ID and do not grant production access', () => {
+test('joint equipment conditions retain each requested ID and require compatible artwork', () => {
   const bald = { ...femaleAvatarDefaults, hair: 'Bald', wear: { hat: 'ribbon-bow' } } as const;
   const elder = inspectAvatarAppearance(bald, 75, 'woman', disk);
   assert.equal(elder.status, 'procedural');
-  assert.equal(elder.productionEnabled, false);
+  assert.equal(elder.productionEnabled, true);
   assert.equal(elder.decisions.find(({ component }) => component === 'hat')?.status, 'conditional');
   assert.equal(bald.wear.hat, 'ribbon-bow');
   assert.equal(inspectAvatarAppearance({ ...bald, hair: 'Bob' }, 75, 'woman', disk).status, 'exact');
