@@ -3,7 +3,7 @@ export const portraitAgeStages = [
   { id: 'child', label: 'Child', from: 3, previewAge: 7 },
   { id: 'teen', label: 'Teen', from: 12, previewAge: 15 },
   { id: 'adult', label: 'Adult', from: 18, previewAge: 24 },
-  { id: 'mature', label: 'Mature', from: 45, previewAge: 53 },
+  { id: 'mature', label: 'Mature', from: 45, previewAge: 55 },
   { id: 'elder', label: 'Elder', from: 65, previewAge: 75 },
 ] as const;
 

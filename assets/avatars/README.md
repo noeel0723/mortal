@@ -13,7 +13,9 @@ None of these PNGs declares a physical DPI in a pHYs chunk. Both heads have visi
 
 ## Preview
 
-Run `npm run web` and open `http://127.0.0.1:5173/avatar-preview.html`. Use **Gender**, **Age stage**, and **Representative age** to inspect the same appearance at stage boundaries. **Template** is a shortcut for a stage and gender. The workbench shows the exact template ID, registration status, and gameplay rendering mode. Planned templates and nonbinary selections display a complete procedural portrait at the chosen age. On a registered template, **Modular Appearance** exposes the selected components, palette swatches, and reasons for any procedural fallback. Toggle layers and anchors or switch to 1:1 pixels for alignment. Finished references remain exclusive to the development preview.
+Run `npm run web` and open `http://127.0.0.1:5173/avatar-preview.html`. Use **Gender**, **Age stage**, and **Representative age** to inspect the same appearance at stage boundaries. **Template** is a shortcut for a stage and gender. The workbench shows the exact template ID, registration status, and gameplay rendering mode. On a registered template, **Modular Appearance** exposes the selected components, palette swatches, and reasons for any procedural fallback. Toggle layers and anchors or switch to 1:1 pixels for alignment. Finished references remain exclusive to the development preview.
+
+The Mature entries open an age-55 anatomy study with Adult base geometry, a choice of original reference, and localized age-detail masks. Other planned templates and nonbinary selections display a procedural preview at the chosen age. See the [Mature anatomy audit](MATURE-ANATOMY-AUDIT.md).
 
 ## Lifespan resolution
 

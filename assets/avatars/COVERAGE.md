@@ -15,7 +15,7 @@ Each PNG portrait requires compatible assets for its exact age and gender templa
 | Child | 3–11 | `child-male` · 5/5 basic outfits · procedural gameplay | `child-female` · 5/5 basic outfits · procedural gameplay |
 | Teen | 12–17 | `teen-male` · 5/5 basic outfits · PNG for supported combinations | `teen-female` · 5/5 basic outfits · PNG for supported combinations |
 | Adult | 18–44 | `adult-male` · registered, PNG for supported combinations | `adult-female` · registered, PNG for supported combinations |
-| Mature | 45–64 | `mature-male` · planned, no PNG artwork | `mature-female` · planned, no PNG artwork |
+| Mature | 45–64 | `mature-male` · [reference study](MATURE-ANATOMY-AUDIT.md), procedural gameplay | `mature-female` · [reference study](MATURE-ANATOMY-AUDIT.md), procedural gameplay |
 | Elder | 65+ | `elder-male` · planned, no PNG artwork | `elder-female` · planned, no PNG artwork |
 
 ## Male adult

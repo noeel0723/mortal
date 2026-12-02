@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Appearance } from '../src/engine/appearance';
 import { genderLabels } from '../src/data/veyra';
@@ -17,6 +18,7 @@ import { portraitSrc } from '../src/portraits/portrait';
 import { portraitAge, portraitAgeStages } from '../src/portraits/portraitAge';
 import { AvatarPngLayers } from './avatarPng';
 import { webAvatarSource } from './avatarSources';
+import { ageDetailRegions, ageShadowColor, matureStudyLandmarks } from './matureStudy';
 import './avatarPreview.css';
 
 const references = import.meta.glob<string>('../assets/avatars/references/*_reference.png', {
@@ -30,6 +32,10 @@ const calibrationPngs = import.meta.glob<string>([
 const garmentSources = import.meta.glob<string>('../assets/avatars/layers/outfits/*.png', {
   eager: true, import: 'default', query: '?url',
 });
+const matureMasks = import.meta.glob<string>('../assets/avatars/diagnostics/mature/*.png', {
+  eager: true, import: 'default', query: '?url',
+});
+const matureReference = (sex: 'male' | 'female') => references[`../assets/avatars/references/${sex}_mature_reference.png`];
 const previewSource = (path: string) => webAvatarSource(path) ?? calibrationPngs[`../assets/avatars/${path}`];
 const faceFields = new Set<AvatarComponent>(avatarFaceComponents);
 const hairstyleFields = new Set<AvatarComponent>(avatarHairstyleComponents);
@@ -42,7 +48,8 @@ const slotLabels: Record<AvatarSlot, string> = {
 const anchors = (Object.keys(anchorLabels) as AvatarAnchor[]).filter((anchor) => anchor !== 'origin');
 const templateChoices = portraitAgeStages.flatMap((stage) => (['man', 'woman'] as const).map((gender) => {
   const id = avatarTemplateFor(stage.id, gender)!;
-  return { id, gender, stage, label: avatarManifest.templates[id]?.label ?? `${genderLabels[gender]} ${stage.label.toLowerCase()} · planned` };
+  const status = stage.id === 'mature' && matureReference(gender === 'man' ? 'male' : 'female') ? 'anatomy study' : 'planned';
+  return { id, gender, stage, label: avatarManifest.templates[id]?.label ?? `${genderLabels[gender]} ${stage.label.toLowerCase()} · ${status}` };
 }));
 const assets = Object.entries(avatarManifest.layers);
 
@@ -52,8 +59,10 @@ const portraitSizes = [
   { label: 'Compact list', pixels: 36 },
 ] as const;
 
-function PortraitSizes({ scene, reference, fallback, label: subject }: {
+function PortraitSizes({ scene, reference, fallback, label: subject, renderLayers, referenceBackground }: {
   scene?: AvatarScene<string>; reference?: string; fallback?: string; label: string;
+  renderLayers?: (scene: AvatarScene<string>) => ReactNode;
+  referenceBackground?: string;
 }) {
   return <section className="panel portrait-sizes">
     <header className="panel-header"><div><h2>Portrait sizes</h2>{reference && <p>Composition on the left, original reference on the right.</p>}</div></header>
@@ -63,9 +72,9 @@ function PortraitSizes({ scene, reference, fallback, label: subject }: {
         <div className="size-pair">
           <div className="portrait-thumbnail" data-testid={`composition-${pixels}`} role="img" aria-label={`Composited ${subject} at ${pixels} pixels`}
             style={{ width: pixels, height: pixels, background: scene?.background }}>
-            {scene ? <AvatarPngLayers scene={scene} /> : <img className="procedural-portrait" src={fallback} alt="" />}
+            {scene ? renderLayers?.(scene) ?? <AvatarPngLayers scene={scene} /> : <img className="procedural-portrait" src={fallback} alt="" />}
           </div>
-          {reference && <img className="portrait-thumbnail" src={reference} width={pixels} height={pixels}
+          {reference && <img className="portrait-thumbnail" src={reference} width={pixels} height={pixels} style={{ backgroundColor: referenceBackground }}
             alt={`${scene?.template.label ?? subject} reference at ${pixels} pixels`} />}
         </div>
       </figure>)}
@@ -409,9 +418,126 @@ function TemplatePreview({ templateId, preset, resolution, ...identity }: Previe
   </div>;
 }
 
-function RenderStatus({ resolution, broken = false }: { resolution: AvatarResolution<string>; broken?: boolean }) {
+function MatureAnatomyStudy({ sex, reference, resolution }: {
+  sex: 'male' | 'female'; reference: string; resolution: AvatarResolution<string>;
+}) {
+  const [appearance, setAppearance] = useState(sex === 'male' ? maleAvatarDefaults : femaleAvatarDefaults);
+  const [subject, setSubject] = useState('study');
+  const [compareMature, setCompareMature] = useState(true);
+  const [opacity, setOpacity] = useState(0);
+  const [guides, setGuides] = useState(false);
+  const [nativeSize, setNativeSize] = useState(false);
+  const [hidden, setHidden] = useState<string[]>([]);
+  const templateId = sex === 'male' ? 'adult-male' : 'adult-female';
+  const assembled = resolveAvatarAppearance(templateId, appearance, webAvatarSource);
+  const landmarks = Object.entries(matureStudyLandmarks[sex]) as [AvatarAnchor, readonly [number, number]][];
+  const selectedLayers = assembled.layers.filter(({ slot }) => subject !== 'base' || slot === 'head');
+  const showHeadwear = selectedLayers.some(({ slot }) => slot === 'headwear' && !hidden.includes(slot));
+  const showOutfit = selectedLayers.some(({ slot }) => slot === 'outfit' && !hidden.includes(slot));
+  const scene = { ...assembled, layers: selectedLayers.filter(({ slot }) => !hidden.includes(slot)).map((layer) => ({
+    ...layer, clips: showHeadwear ? layer.clips : undefined, clipShape: showOutfit ? layer.clipShape : undefined,
+  })) };
+  const comparison = compareMature ? reference : references[`../assets/avatars/${assembled.template.reference.file}`];
+  const [width, height] = scene.template.size;
+  const boardStyle = { width: nativeSize ? width : undefined, aspectRatio: width / height };
+  const details = ageDetailRegions.filter(({ id }) => !hidden.includes(id));
+  function renderLayers(board: AvatarScene<string>) {
+    const head = board.layers.findIndex(({ slot }) => slot === 'head') + 1;
+    if (subject !== 'study' || !head) return <AvatarPngLayers scene={board} />;
+    return <>
+      <AvatarPngLayers scene={{ ...board, layers: board.layers.slice(0, head) }} />
+      {details.map(({ id }) => {
+        const mask = matureMasks[`../assets/avatars/diagnostics/mature/${sex}_${id}.png`];
+        if (!mask) return null;
+        return <span key={id} data-age-detail={id} className="age-detail" aria-hidden="true"
+          style={{ backgroundColor: ageShadowColor(appearance.skin), maskImage: `url("${mask}")` }} />;
+      })}
+      <AvatarPngLayers scene={{ ...board, layers: board.layers.slice(head) }} />
+    </>;
+  }
+  return <div className="workbench workbench--facial">
+    <section className="panel composition">
+      <header className="panel-header">
+        <div><h2>Mature anatomy feasibility</h2><p>Representative age 55 · Development study using Adult geometry</p></div>
+        <select aria-label="Study composition" value={subject} onChange={(event) => setSubject(event.target.value)}>
+          <option value="study">Proposed reused anatomy</option>
+          <option value="base">Adult clean base head</option>
+          <option value="adult">Assembled Adult modular portrait</option>
+        </select>
+      </header>
+      <div className={`frame-scroll${nativeSize ? ' frame-scroll--native' : ''}`}>
+        <div className="artboard" data-testid="composition" style={{ ...boardStyle, backgroundColor: scene.background }}>
+          {renderLayers(scene)}
+          {opacity > 0 && <img src={comparison} className="reference-overlay" alt="" style={{ opacity: opacity / 100 }} />}
+          {guides && <div className="guides" aria-hidden="true">
+            {anchors.map((key, i) => {
+              const [x, y] = scene.template.anchors[key];
+              return <span className="marker" key={key} title={anchorLabels[key]} style={{ left: `${x / width * 100}%`, top: `${y / height * 100}%` }}>{i + 1}</span>;
+            })}
+            {compareMature && landmarks.map(([key, [x, y]]) =>
+              <span className="marker marker--mature" key={key} title={anchorLabels[key]} style={{ left: `${x / width * 100}%`, top: `${y / height * 100}%` }} />)}
+          </div>}
+        </div>
+      </div>
+      <div className="options mature-study-options">
+        <label><input type="checkbox" checked={guides} onChange={(event) => setGuides(event.target.checked)} /> Show anchors</label>
+        <label><input type="checkbox" checked={nativeSize} onChange={(event) => setNativeSize(event.target.checked)} /> 1:1 pixels</label>
+        <label className="reference-opacity">Reference overlay
+          <input type="range" min={0} max={100} value={opacity} onChange={(event) => setOpacity(event.target.valueAsNumber)} />
+          {opacity}%
+        </label>
+      </div>
+      <RenderStatus resolution={resolution} study />
+      {assembled.issues.length > 0 && <ul className="problem">{assembled.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
+    </section>
+    <section className="panel reference">
+      <header className="panel-header">
+        <div><h2>Completed reference</h2><p>{compareMature ? '1254 × 1254 source pixels' :
+          `${assembled.template.reference.size.join(' × ')} source pixels · scaled to the Adult canvas`}</p></div>
+        <select aria-label="Comparison reference" value={compareMature ? 'mature' : 'adult'} onChange={(event) => setCompareMature(event.target.value === 'mature')}>
+          <option value="mature">Original Mature reference</option>
+          <option value="adult">Original Adult reference</option>
+        </select>
+      </header>
+      <div className={`frame-scroll${nativeSize ? ' frame-scroll--native' : ''}`}>
+        <img className="reference-image" data-testid="reference-image" src={comparison}
+          alt={compareMature ? 'Original Mature reference' : 'Original Adult reference'}
+          style={{ ...boardStyle, backgroundColor: scene.background }} />
+      </div>
+    </section>
+    <section className="panel inspector">
+      <header className="panel-header"><h2>Layer visibility</h2></header>
+      <div className="layer-form">
+        {[
+          ...selectedLayers.map(({ slot }) => ({ id: slot, label: slotLabels[slot] })),
+          ...(subject === 'study' ? ageDetailRegions : []),
+        ].map(({ id, label }) =>
+          <label className="base-choice" key={id}><input type="checkbox" checked={!hidden.includes(id)}
+            onChange={(event) => setHidden(event.target.checked ? hidden.filter((name) => name !== id) : [...hidden, id])} /> {label}</label>)}
+      </div>
+    </section>
+    <section className="panel">
+      <header className="panel-header"><div><h2>Landmark measurements</h2><p>Blue marks Adult anchors. Gold marks visible Mature landmarks.</p></div></header>
+      <div className="compatibility-table">
+        <table>
+          <thead><tr><th>Landmark</th><th>Adult</th><th>Mature</th><th>Δ x, y</th></tr></thead>
+          <tbody>{landmarks.map(([key, point]) => {
+            const adult = scene.template.anchors[key];
+            return <tr key={key}><th scope="row">{anchorLabels[key]}</th><td>{adult.join(', ')}</td><td>{point.join(', ')}</td>
+              <td>{point.map((coordinate, index) => coordinate - adult[index]!).join(', ')}</td></tr>;
+          })}</tbody>
+        </table>
+      </div>
+    </section>
+    <AppearanceControls appearance={appearance} onChange={setAppearance} templateId={templateId} age={24} gender={sex === 'male' ? 'man' : 'woman'} />
+    <PortraitSizes scene={scene} reference={comparison} label="Mature feasibility study" renderLayers={renderLayers} referenceBackground={scene.background} />
+  </div>;
+}
+
+function RenderStatus({ resolution, broken = false, study = false }: { resolution: AvatarResolution<string>; broken?: boolean; study?: boolean }) {
   const id = resolution.templateId;
-  const availability = id && avatarManifest.templates[id] ? 'Registered' : id ? 'Planned · no artwork registered' : 'No template assigned';
+  const availability = study ? 'Planned · reference study only' :
+    id && avatarManifest.templates[id] ? 'Registered' : id ? 'Planned · no artwork registered' : 'No template assigned';
   const teenMapping = resolution.mode === 'png' && resolution.stage === 'teen' ?
     (resolution.scene.compatibility?.some(({ status }) => status === 'substituted') ? ' · Substituted' : ' · Exact') : '';
   return <dl className="render-status">
@@ -452,6 +578,8 @@ function App() {
   const registered = template && avatarManifest.templates[template] && avatarManifest.catalog[template];
   const adult = resolution.stage === 'adult';
   const child = resolution.stage === 'child';
+  const studySex = registered ? undefined : template === 'mature-male' ? 'male' : template === 'mature-female' ? 'female' : undefined;
+  const studyReference = studySex && matureReference(studySex);
   const effectivePreset = preset === 'base' ? 'base' :
     adult ? (/^(teen|child|infant)-/.test(preset) ? 'modular' : preset) :
       infant ? (preset === 'infant-hair' || preset === 'infant-avatar' ? preset : 'infant-face') :
@@ -522,7 +650,8 @@ function App() {
         </select></label>}
       </div>
     </header>
-    {registered && template ? <TemplatePreview key={`${template}/${effectivePreset}`} templateId={template} preset={effectivePreset}
+    {studySex && studyReference ? <MatureAnatomyStudy key={studySex} sex={studySex} reference={studyReference} resolution={resolution} /> :
+      registered && template ? <TemplatePreview key={`${template}/${effectivePreset}`} templateId={template} preset={effectivePreset}
       resolution={resolution} {...identity} /> : resolution.mode === 'procedural' && <ProceduralPreview resolution={resolution} {...identity} />}
   </main>;
 }

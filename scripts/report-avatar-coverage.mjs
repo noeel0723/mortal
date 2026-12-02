@@ -43,6 +43,9 @@ const lines = [
 function cell(stage, gender) {
   const id = avatarTemplateFor(stage, gender);
   const template = avatarManifest.templates[id];
+  if (!template && stage === 'mature' && existsSync(new URL(`references/${gender === 'man' ? 'male' : 'female'}_mature_reference.png`, root))) {
+    return `\`${id}\` · [reference study](MATURE-ANATOMY-AUDIT.md), procedural gameplay`;
+  }
   if (!template) return `\`${id}\` · planned, no PNG artwork`;
   const base = avatarManifest.layers[template.base];
   const hasBase = base?.slot === 'head' && base.templates.includes(id) && existsSync(new URL(base.file, root));

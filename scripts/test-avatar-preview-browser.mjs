@@ -480,6 +480,64 @@ try {
   await age.fill('45');
   assert.match(await availability.textContent(), /Planned.*mature-female/);
   assert.equal(await rendering.textContent(), 'Procedural fallback');
+  for (const sex of ['male', 'female']) {
+    await page.getByLabel('Template').selectOption(`mature-${sex}`);
+    assert.equal(await age.inputValue(), '55');
+    assert.equal(await rendering.textContent(), 'Procedural fallback');
+    assert.match(await head.getAttribute('src'), new RegExp(`/${sex}_adult_base\\.png`));
+    assert.match(await reference.getAttribute('src'), new RegExp(`/${sex}_mature_reference\\.png`));
+    assert.ok(await checkImage(reference, 1254, 1254));
+    const compositionBox = await artboard.boundingBox();
+    const referenceBox = await reference.boundingBox();
+    assert.equal(compositionBox.width, referenceBox.width);
+    assert.equal(compositionBox.y, referenceBox.y);
+    const study = page.getByRole('combobox', { name: 'Study composition' });
+    const referenceSelect = page.getByRole('combobox', { name: 'Comparison reference' });
+    assert.equal(await study.inputValue(), 'study');
+    const masks = artboard.locator('[data-age-detail]');
+    assert.equal(await masks.count(), 3);
+    const stacks = await artboard.locator('[data-age-detail], img[data-avatar-slot]').evaluateAll(
+      (layers) => layers.map((layer) => layer.dataset.ageDetail ?? layer.dataset.avatarSlot));
+    assert.ok(stacks.indexOf('head') < stacks.indexOf('forehead') && stacks.indexOf('nasolabial') < stacks.indexOf('eyes'));
+    const colors = new Set();
+    for (const skin of ['0', '1', '2', '3', '4', '5']) {
+      await page.getByLabel('Skin tone', { exact: true }).selectOption(skin);
+      const mask = await masks.first().evaluate(async (layer) => {
+        const style = getComputedStyle(layer);
+        const image = new Image();
+        image.src = style.maskImage.slice(5, -2);
+        await image.decode();
+        return { color: style.backgroundColor, size: image.naturalWidth };
+      });
+      assert.equal(mask.size, 1254);
+      colors.add(mask.color);
+    }
+    assert.equal(colors.size, 6);
+    const underEye = page.getByRole('checkbox', { name: 'Under-eye creases' });
+    await underEye.uncheck();
+    assert.equal(await masks.count(), 2);
+    await underEye.check();
+    await page.getByRole('checkbox', { name: 'Show anchors' }).check();
+    assert.equal(await artboard.locator('.marker--mature').count(), 5);
+    await page.getByRole('slider', { name: /Reference overlay/ }).fill('50');
+    assert.equal(await artboard.locator('.reference-overlay').evaluate((img) => getComputedStyle(img).opacity), '0.5');
+    await referenceSelect.selectOption('adult');
+    assert.ok(await checkImage(reference, sex === 'male' ? 1254 : 1200, sex === 'male' ? 1254 : 1200));
+    assert.equal(await artboard.locator('.marker--mature').count(), 0);
+    await page.getByRole('checkbox', { name: '1:1 pixels' }).check();
+    assert.equal(await artboard.evaluate((board) => board.offsetWidth), 1254);
+    for (const size of [144, 44, 36]) {
+      const thumbnail = page.getByTestId(`composition-${size}`);
+      assert.equal(await thumbnail.evaluate((node) => node.offsetWidth), size);
+      assert.equal(await thumbnail.locator('[data-age-detail]').count(), 3);
+    }
+    await study.selectOption('base');
+    assert.equal(await masks.count(), 0);
+    assert.equal(await artboard.locator('img[data-avatar-slot]').count(), 1);
+    await study.selectOption('adult');
+    assert.equal(await masks.count(), 0);
+    assert.ok(await artboard.locator('img[data-avatar-slot]').count() > 1);
+  }
   await age.fill('90');
   assert.match(await availability.textContent(), /Planned.*elder-female/);
   assert.match(await procedural.getAttribute('src'), /^data:image\/png/);
@@ -1055,7 +1113,7 @@ try {
   }
   assert.deepEqual(errors, []);
   assert.deepEqual(failedPngs, []);
-  console.log('Avatar workbench passed Adult, Teen, Child and Infant calibration, all 90 Child and eight Infant hair and outfit pairs, compatibility diagnostics and gameplay fallback.');
+  console.log('Avatar workbench passed Adult, Teen, Child and Infant calibration, all 90 Child and eight Infant hair and outfit pairs, Mature comparisons and six skin tints, compatibility diagnostics and gameplay fallback.');
 } finally {
   await browser.close();
 }
