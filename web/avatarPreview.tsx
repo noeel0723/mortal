@@ -20,6 +20,7 @@ import { portraitAge, portraitAgeStages } from '../src/portraits/portraitAge';
 import { portraitAging } from '../src/portraits/portraitAging';
 import { elderAgingRegions } from '../src/portraits/elderAgingFrames';
 import { AvatarPngLayers, WebAvatarPng } from './avatarPng';
+import { AvatarInheritancePreview } from './avatarInheritancePreview';
 import { webAvatarSource } from './avatarSources';
 import { ageDetailRegions, ageShadowColor, matureStudyLandmarks } from './matureStudy';
 import { elderRegionLabels, elderStudyLandmarks } from './elderStudy';
@@ -880,7 +881,8 @@ function App() {
   const [appearance, setAppearance] = useState(maleAvatarDefaults);
   const [preset, setPreset] = useState<PreviewPreset>('male-avatar');
   const [infantAppearance, setInfantAppearance] = useState(infantFaceDefaults);
-  const [crossAge, setCrossAge] = useState(false);
+  const [view, setView] = useState<'stage' | 'cross-age' | 'inheritance'>('stage');
+  const crossAge = view === 'cross-age';
   const [crossAgeAppearance, setCrossAgeAppearance] = useState(maleAvatarDefaults);
   const [crossAgeGender, setCrossAgeGender] = useState<Gender>('man');
   const infant = portraitAge(age) === 'infant';
@@ -915,22 +917,22 @@ function App() {
     <header className="page-header">
       <h1>Mortal Avatar Preview</h1>
       <div className="template-settings">
-        <label>Gender<select aria-label="Gender" value={crossAge ? crossAgeGender : gender} onChange={(event) => {
+        {view !== 'inheritance' && <label>Gender<select aria-label="Gender" value={crossAge ? crossAgeGender : gender} onChange={(event) => {
           const next = event.target.value as Gender;
           if (crossAge) setCrossAgeGender(next);
           else selectGender(next);
         }}>
           {Object.entries(genderLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-        </select></label>
-        <label>View<select aria-label="View" value={crossAge ? 'cross-age' : 'stage'} onChange={(event) => {
-          const enabled = event.target.value === 'cross-age';
-          if (enabled) {
+        </select></label>}
+        <label>View<select aria-label="View" value={view} onChange={(event) => {
+          const next = event.target.value as typeof view;
+          if (next === 'cross-age') {
             setCrossAgeAppearance(previewAppearance);
             setCrossAgeGender(gender);
           }
-          setCrossAge(enabled);
-        }}><option value="stage">Stage workbench</option><option value="cross-age">Cross-age comparison</option></select></label>
-        {!crossAge && <><label>Age stage<select aria-label="Age stage" value={resolution.stage} onChange={(event) => {
+          setView(next);
+        }}><option value="stage">Stage workbench</option><option value="cross-age">Cross-age comparison</option><option value="inheritance">Inheritance diagnostics</option></select></label>
+        {view === 'stage' && <><label>Age stage<select aria-label="Age stage" value={resolution.stage} onChange={(event) => {
           const next = portraitAgeStages.find(({ id }) => id === event.target.value);
           if (next) setAge(next.previewAge);
         }}>
@@ -975,7 +977,8 @@ function App() {
         </select></label>}</>}
       </div>
     </header>
-    {crossAge ? <CrossAgePreview gender={crossAgeGender} appearance={crossAgeAppearance} onChange={setCrossAgeAppearance} /> :
+    {view === 'inheritance' ? <AvatarInheritancePreview sourceFor={previewSource} /> :
+      crossAge ? <CrossAgePreview gender={crossAgeGender} appearance={crossAgeAppearance} onChange={setCrossAgeAppearance} /> :
       elderSex && registered ? <ElderPreview key={elderSex} sex={elderSex} age={age} resolution={resolution} onAge={setAge} /> :
       studySex && studyReference ? <MaturePreview key={studySex} sex={studySex} reference={studyReference} resolution={resolution} age={age} onAge={setAge} /> :
       registered && template ? <TemplatePreview key={`${template}/${effectivePreset}`} templateId={template} preset={effectivePreset}

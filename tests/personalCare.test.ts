@@ -123,6 +123,7 @@ test('elective consultation previews shape without charging or rerolling, then a
   }
   const finished = act(aged, { type: 'cosmetic-follow-up' });
   assert.equal(finished.character.appearance.nose, target);
+  assert.deepEqual(finished.character.genetics, life.character.genetics);
   assert.equal(finished.character.appearance.eyes, oldFace.eyes);
   assert.equal(finished.character.bank, aged.character.bank);
   assert.equal(finished.personalCare?.records?.[0]?.stage, 'complete');

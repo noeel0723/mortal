@@ -5,6 +5,7 @@ import { advanceAcademics, chooseEducationPath, isTuitionDue, performAcademicAct
 import { activityStory } from './activityStories.ts';
 import { adoptChild, advanceAdoption } from './adoption.ts';
 import { accessoryIssue, applyAccessories, appearanceChanged, appearanceIssue, mergeAppearance, validFace, validHair } from './appearance.ts';
+import { customizeBirthGenetics } from './geneticInheritance.ts';
 import { advanceCareer, applyCareerEffect, closeCareerYear, endEmployment, performCareerAction, studyWorkload } from './career.ts';
 import { developChildInterests } from './childSkills.ts';
 import { advanceConnections, applyConnection } from './connectionActions.ts';
@@ -586,6 +587,10 @@ export function advance(previous: Life, action: Action): { life: Life; error?: n
         life.character.age);
       if (!appearanceChanged(current, next, hairOnly)) return { error: 'Your appearance is already set to these options.' };
       life.character.appearance = next;
+      if (life.character.age === 0) {
+        const genetics = customizeBirthGenetics(life.character.genetics, current, next);
+        if (genetics) life.character.genetics = genetics;
+      }
       if (hairOnly && life.character.age > 0) {
         personalCareState(life).styled = life.year;
         logStyle(life, 'hairstyle', `${next.hair} · ${next.hairColor}`);

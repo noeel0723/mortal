@@ -13,6 +13,7 @@ import type { MeetingSource } from './socialTypes.ts';
 import { pickStory } from './stories.ts';
 import type { Life } from './types.ts';
 import { validAppearance } from './appearance.ts';
+import { founderGenetics, validFounderSnapshot } from './geneticInheritance.ts';
 import { generateNpcAppearanceV2 } from './npcAppearance.ts';
 
 const sources = {
@@ -42,6 +43,7 @@ function meetingDetails(life: Life, source: MeetingSource) {
   const age = Math.min(114, Math.max(sources[source].age, life.character.age + random.integer(-3, 3)));
   const newcomer = known ? undefined : makeNpc(life, `npc-meet-${source}-${life.year}`, age, 'Acquaintance', undefined, { legacyAppearance: true });
   if (newcomer && life.social.pendingMeetingAppearance) newcomer.appearance = life.social.pendingMeetingAppearance;
+  if (newcomer && life.social.pendingMeetingGenetics) newcomer.genetics = life.social.pendingMeetingGenetics;
   const person = known ?? newcomer!;
   const hobby = source === 'hobbies' ? (known ? sharedHobbies(life, known)[0] : life.skills.hobbies.find((id) => skills[id].age <= person.age)) : undefined;
   const interests = source === 'library' ? personalizedLibraryHobbies(life) : [];
@@ -85,9 +87,10 @@ export function pendingMeeting(life: Life) {
 export function validPendingMeeting(life: Life) {
   const { pendingMeeting: source } = life.social;
   const appearance = life.social.pendingMeetingAppearance;
-  if (life.pending !== 'social-meeting') return source === undefined && appearance === undefined;
+  const genetics = life.social.pendingMeetingGenetics;
+  if (life.pending !== 'social-meeting') return source === undefined && appearance === undefined && genetics === undefined;
   return source !== undefined && meetingSources.includes(source) && life.social.pendingPerson === null &&
-    (appearance === undefined || validAppearance(appearance)) &&
+    (appearance === undefined || validAppearance(appearance)) && validFounderSnapshot(genetics, appearance) &&
     life.character.age >= sources[source].age && life.usedActions.includes(meetingKey(source));
 }
 
@@ -99,7 +102,11 @@ export function startMeeting(life: Life, source: MeetingSource) {
   life.pending = 'social-meeting';
   if (!life.seen.includes(life.pending)) life.seen.push(life.pending);
   const { newcomer, intro } = meetingDetails(life, source);
-  if (newcomer) life.social.pendingMeetingAppearance = generateNpcAppearanceV2(life.seed, newcomer.id, newcomer);
+  if (newcomer) {
+    const appearance = generateNpcAppearanceV2(life.seed, newcomer.id, newcomer);
+    life.social.pendingMeetingAppearance = appearance;
+    life.social.pendingMeetingGenetics = founderGenetics(appearance);
+  }
   record(life, 'community', intro);
   return null;
 }
@@ -109,6 +116,7 @@ export function answerMeeting(life: Life, accepted: boolean) {
   const meeting = pendingMeeting(life);
   delete life.social.pendingMeeting;
   delete life.social.pendingMeetingAppearance;
+  delete life.social.pendingMeetingGenetics;
   if (!source || !meeting) return;
   const { person, newcomer, interest } = meeting;
   const name = person.name;

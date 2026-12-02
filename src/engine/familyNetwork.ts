@@ -1,6 +1,6 @@
 import { recordNotice } from './eventNotices.ts';
 import { closeKin, familyRelation } from './kinship.ts';
-import { allContacts, ensureNpc, familyArchiveIds, hasPeopleRoom, initialNpcProfile, makeNpc, npcRandom, remember } from './npcs.ts';
+import { allContacts, ensureNpc, familyArchiveIds, hasPeopleRoom, initialNpcProfile, makeNpc, npcRandom, recordedBiologicalParents, remember } from './npcs.ts';
 import { activeNpcUnion, finishNpcUnion, npcUnionLimit, startNpcUnion, unionId, unionOther } from './npcUnions.ts';
 import { relationshipEpisode } from './relationships.ts';
 import { findContact } from './school.ts';
@@ -15,8 +15,9 @@ function room(life: Life, count = 1) {
     (person.role !== 'Acquaintance' || person.id.startsWith('npc-family-partner-'))).length + count <= relativeLimit;
 }
 
-function addRelative(life: Life, id: string, age: number, role: SocialPerson['role'], parents: string[] = [], city = life.character.city) {
-  const person = makeNpc(life, id, age, role);
+function addRelative(life: Life, id: string, age: number, role: SocialPerson['role'], parents: string[] = [], city = life.character.city,
+  biological: readonly string[] = []) {
+  const person = makeNpc(life, id, age, role, undefined, biological.length ? { biologicalParents: recordedBiologicalParents(life, biological) } : undefined);
   person.city = city;
   life.social.people.push(person);
   ensureNpc(life, person);
@@ -33,7 +34,7 @@ export function olderSiblingAtBirth(life: Life) {
   const ages = Array.from({ length: oldest }, (_, i) => i + 1);
   for (let index = 0; index < count; index++) {
     const sibling = addRelative(life, `npc-sibling-older-${index + 1}`, ages.splice(random.integer(0, ages.length - 1), 1)[0]!,
-      'Sibling', parents.map(({ id }) => id));
+      'Sibling', parents.map(({ id }) => id), life.character.city, life.character.genetics?.biologicalParents);
     remember(life, sibling, 'An older sibling welcomed me home.');
   }
 }
@@ -53,7 +54,8 @@ export function meetInLaws(life: Life, spouse: Contact) {
   if (parents.length && room(life) && random.next() < .35 && !findContact(life, `npc-in-law-sibling-${spouse.id}`)) {
     const parentAges = parents.map((id) => findContact(life, id)!.age);
     const age = Math.min(Math.max(18, spouse.age - 2), ...parentAges.map((age) => age - 18));
-    addRelative(life, `npc-in-law-sibling-${spouse.id}`, age, 'Relative', parents, spouse.city);
+    addRelative(life, `npc-in-law-sibling-${spouse.id}`, age, 'Relative', parents, spouse.city,
+      spouse.genetics?.biologicalParents?.filter((id) => parents.includes(id)));
   }
 }
 
@@ -76,8 +78,9 @@ function advanceKin(life: Life, age: number) {
     if (parent) {
       const elderAges = life.social.parents[parent.id]!.map((id) => findContact(life, id)!.age);
       const aunt = addRelative(life, `npc-aunt-uncle-${parent.id}`, Math.min(parent.age - 2, ...elderAges.map((age) => age - 18)),
-        'Relative', [...life.social.parents[parent.id]!], parent.city);
-      addRelative(life, `npc-cousin-${parent.id}`, Math.min(8, aunt.age - 18), 'Relative', [aunt.id], parent.city);
+        'Relative', [...life.social.parents[parent.id]!], parent.city,
+        parent.genetics?.biologicalParents?.filter((id) => life.social.parents[parent.id]!.includes(id)));
+      addRelative(life, `npc-cousin-${parent.id}`, Math.min(8, aunt.age - 18), 'Relative', [aunt.id], parent.city, [aunt.id]);
     }
   }
   const living = life.family.filter(({ alive }) => alive);
@@ -165,7 +168,7 @@ export function advanceFamilyNetwork(life: Life) {
     const children = Object.entries(life.social.parents).filter(([id, ids]) => ids.includes(relative.id) && people.get(id)?.alive);
     const youngest = children.reduce((age, [id]) => Math.min(age, people.get(id)?.age ?? Infinity), Infinity);
     if (children.length >= 3 || youngest < 2 || !room(life) || npcRandom(life, `family-child:${relative.id}`, life.year).next() >= .19) continue;
-    const newborn = addRelative(life, `npc-family-baby-${relative.id}-${life.year}`, 0, 'Relative', [...union.people], a.city);
+    const newborn = addRelative(life, `npc-family-baby-${relative.id}-${life.year}`, 0, 'Relative', [...union.people], a.city, union.people);
     const story = `${a.name} and ${b.name} welcomed ${newborn.name}.`;
     relationshipEpisode(life, relative.id, 'birth', 16, story, newborn.id);
     if (familyRelation(life, newborn.id) && notices++ < 2) recordNotice(life, 'family', 'Our Family Grew', story);

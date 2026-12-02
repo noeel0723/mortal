@@ -23,16 +23,19 @@ function act(life: Life, action: Action) {
 
 test('faces can be edited at birth and hair changes cannot edit those features later', () => {
   const life = createLife(85);
+  const original = structuredClone(life.character);
   const customized = act(life, { type: 'change-appearance', choices: { ...creationAppearance, hair: 'Long', eyes: 'Sharp', nose: 'Wide', mouth: 'Full' } });
   assert.equal(customized.character.appearance.hair, 'Long');
   assert.equal(customized.character.appearance.eyes, 'Sharp');
-  assert.deepEqual(life.character.appearance, generateAppearance(life.seed, 'player'));
+  assert.deepEqual(life.character, original);
+  assert.equal(customized.character.genetics?.traits.eyes, 'Sharp');
   assert.equal(customized.random, life.random);
   const older = act(customized, { type: 'age' });
   assert.match(advance(older, { type: 'change-appearance', choices: creationAppearance }).error ?? '', /first Age Up/);
   const forgedHair = { hair: 'Bob', hairColor: 'Honey', eyes: 'Round', nose: 'Button', mouth: 'Small' } as const;
   const saved = act(older, { type: 'change-hair', choices: forgedHair });
   assert.deepEqual(saved.character.appearance, { ...customized.character.appearance, hair: 'Bob', hairColor: 'Honey', dyed: true });
+  assert.deepEqual(saved.character.genetics, customized.character.genetics);
   assert.equal(saved.random, older.random);
   assert.equal(saved.character.bank, older.character.bank);
   assert.deepEqual(decodeLife(JSON.stringify(saved)), saved);
@@ -59,15 +62,21 @@ test('version 2 saves gain stable portraits and preserve existing contacts, frie
   const contact = currentClass(life).find(({ role }) => role === 'Classmate')!;
   Object.assign(contact.bond, { affection: 82, trust: 81, respect: 75, familiarity: 80, compatibility: 80, resentment: 0 });
   life = act(life, { type: 'befriend', person: contact.id });
+  const { genetics: originalGenetics, ...historicalCharacter } = life.character;
+  assert.ok(originalGenetics);
   const snapshot = JSON.stringify({ ...life, version: 2, illnesses: undefined, notices: undefined,
-    character: { ...life.character, appearance: undefined },
-    family: life.family.map((person) => ({ ...person, appearance: undefined, gender: undefined })),
-    schoolContacts: life.schoolContacts.map((person) => ({ ...person, appearance: undefined, gender: undefined })),
+    character: { ...historicalCharacter, appearance: undefined },
+    family: life.family.map((person) => ({ ...person, appearance: undefined, gender: undefined, genetics: undefined })),
+    schoolContacts: life.schoolContacts.map((person) => ({ ...person, appearance: undefined, gender: undefined, genetics: undefined })),
   });
   const restored = decodeLife(snapshot);
-  const oldAppearance = <T extends { id: string }>(person: T) => ({ ...person, appearance: generateAppearance(life.seed, person.id) });
+  const oldAppearance = <T extends { id: string; genetics?: typeof originalGenetics }>({ genetics, ...person }: T) => {
+    assert.ok(genetics);
+    return { ...person, appearance: generateAppearance(life.seed, person.id) };
+  };
   assert.deepEqual({ ...restored, social: undefined, world: undefined, wealth: undefined },
-    { ...life, family: life.family.map(oldAppearance), schoolContacts: life.schoolContacts.map(oldAppearance),
+    { ...life, character: { ...historicalCharacter, appearance: generateAppearance(life.seed, 'player') },
+      family: life.family.map(oldAppearance), schoolContacts: life.schoolContacts.map(oldAppearance),
       illnesses: [], notices: [], social: undefined, world: undefined, wealth: undefined });
   assert.equal(restored.schoolContacts.find(({ id }) => id === contact.id)?.friend, true);
   assert.ok(restored.schoolContacts.every((person) => genders.includes(person.gender)));

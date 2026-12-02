@@ -156,3 +156,15 @@ input[type="checkbox"] { min-width: 1rem; min-height: 1rem; }
 @media (max-width: 500px) {
   .cross-age-grid { grid-template-columns: 1fr; }
 }
+.inheritance-controls { padding: 12px; }
+.inheritance-parents {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 12px;
+  padding: 12px;
+}
+.inheritance-parent { min-width: 0; border: 1px solid #ccd9e6; border-radius: 8px; }
+.inheritance-parent legend { font-weight: 700; }
+.inheritance-portraits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.inheritance-portraits li { font-size: 0.86rem; }
+.inheritance-portraits figcaption { overflow-wrap: anywhere; }

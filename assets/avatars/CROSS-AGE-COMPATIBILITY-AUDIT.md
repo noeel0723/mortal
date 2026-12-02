@@ -2,6 +2,8 @@
 
 Phase 9 uses the twelve registered templates and the original saved Appearance. The web resolver reads persistent facial traits, the requested hairstyle and palette, the numeric basic outfit selection, and the equipped IDs. It derives the age template, garment and accessory fit, aging pass, and gray level at render time. An active dye suppresses natural gray without changing the aging profile or inferring a genetic color. The workbench and audit can opt into all twelve templates. Production eligibility comes from `webAvatarTemplateSupport`.
 
+Phase 11 supplies inherited physical traits at birth, before V2 chooses age-appropriate styling. Each stage still resolves the stored `Appearance`. Sharp Eyes and Freckles can therefore trigger a complete procedural portrait where the exact feature is unavailable. The saved physical identity remains available to later stages and future biological children. [Genetic inheritance audit](GENETIC-INHERITANCE-AUDIT.md).
+
 ## Compatibility matrix
 
 [Asset coverage](COVERAGE.md) lists every supported Appearance option per template. The readiness report adds resolved layer IDs, actual runtime dependencies, all six palette values, joint constraints, and gameplay eligibility notes. Bold choices below use an explicit rule.

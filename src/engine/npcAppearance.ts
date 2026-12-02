@@ -116,14 +116,16 @@ function compatible(appearance: Appearance, context: Context) {
   return inspectAvatarAppearance(appearance, context.age, context.gender).status !== 'procedural';
 }
 
-export function generateNpcAppearanceV2(seed: number, id: string, context: Context): Appearance {
+export function generateNpcAppearanceV2(seed: number, id: string, context: Context, physical?: NpcPhysicalTraits): Appearance {
   const pool = stylePool(context);
-  if (!pool) return generateAppearance(seed, id);
+  if (!pool) return { ...generateAppearance(seed, id), ...physical };
   const hairRoll = appearanceRandom(seed, id, 'hair').next();
   const outfitRoll = appearanceRandom(seed, id, 'clothing').next();
-  const appearance: Appearance = { ...generateNpcPhysicalTraitsV2(seed, id, context.gender), hair: choose(pool.hair, hairRoll) ?? 'Bald',
+  const appearance: Appearance = { ...(physical ?? generateNpcPhysicalTraitsV2(seed, id, context.gender)), hair: choose(pool.hair, hairRoll) ?? 'Bald',
     outfit: choose(pool.outfits, outfitRoll) ?? 0, background: appearanceRandom(seed, id, 'background').integer(0, avatarBackgrounds.length - 1) };
-  if (compatible(appearance, context)) return appearance;
+  const result = inspectAvatarAppearance(appearance, context.age, context.gender);
+  if (result.status !== 'procedural' || (physical && result.decisions.some(({ component, status }) =>
+    ['head', 'eyes', 'eyebrows', 'nose', 'mouth', 'freckles'].includes(component) && ['unresolved', 'invalid-asset'].includes(status)))) return appearance;
   // Recheck the finite styling pool with the same physical identity. Preserve the generated values if no scene is possible.
   for (const hair of preferredFirst(pool.hair, hairRoll)) for (const outfit of preferredFirst(pool.outfits, outfitRoll)) {
     if (hair === appearance.hair && outfit === appearance.outfit) continue;

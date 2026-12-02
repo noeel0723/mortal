@@ -29,7 +29,9 @@ The template resolver reads the character's saved `Appearance`. Skin, eyes, eyeb
 
 Select **View → Cross-age comparison** to inspect one Appearance at all six representative ages. The cards show requested IDs, exact and substituted parts, Infant age representations, incompatibilities, required PNGs, and the full fallback when needed. The Stage workbench retains reference, alignment, and compact-size controls. `node scripts/report-lifespan-readiness.mjs` checks the shared inventory and compares the same generated looks before and after Phase 9. `--verify-build` also checks production and offline exclusions. See the [cross-age audit and NPC generation handoff](CROSS-AGE-COMPATIBILITY-AUDIT.md).
 
-Fresh NPCs use `generateNpcAppearanceV2()` with their final age and gender. It queries the registered catalog and validates a complete scene through the shared resolver. Changing stages can advance an unsupported NPC hairstyle while preserving facial identity, hair color, dye, clothing and equipment. Legacy reconstruction and random player starts still use `generateAppearance()`. Run `node scripts/report-npc-appearance-v2.mjs` for the population comparison and see the [generator audit and inheritance handoff](NPC-APPEARANCE-V2-AUDIT.md).
+Fresh NPCs use `generateNpcAppearanceV2()` with their final age and gender. It queries the registered catalog and validates a complete scene through the shared resolver. Changing stages can advance an unsupported NPC hairstyle while preserving facial identity, hair color, dye, clothing and equipment. Legacy reconstruction retains its original generation path. [NPC Appearance V2 population audit](NPC-APPEARANCE-V2-AUDIT.md).
+
+New biological children, including random player starts, inherit phenotype from explicit birth records and receive independent V2 styling. Explicit player customization takes precedence. Phenotype provenance is optional in saves and separate from `Appearance`. Select **View → Inheritance diagnostics** to compare three siblings and inspect which traits came from each parent or an independent contribution. Run `node scripts/report-genetic-inheritance.mjs` for the reproducible cohort and compatibility report. [Genetic inheritance audit](GENETIC-INHERITANCE-AUDIT.md).
 
 ## Registering components
 
@@ -50,7 +52,7 @@ For colorable slots, record the palette family, the Appearance value that matche
 3. Run `npm run avatars:coverage` to refresh the catalog report.
 4. With Vite running, run `npm run test:web:avatar-preview` and `npm run test:web:avatar-game`.
 
-The web build collects each runtime file reached by the approved gameplay catalogs, including base heads, prepared layers, palette variants, and dependent garment passes. The service worker precaches the emitted build. Full reference portraits and uncropped clothing sources remain development assets. Each variant is a reusable layer. Saving a life stores only its existing Appearance values. The procedural image cache holds up to 96 entries.
+The web build collects each runtime file reached by the approved gameplay catalogs, including base heads, prepared layers, palette variants, and dependent garment passes. The service worker precaches the emitted build. Full reference portraits and uncropped clothing sources remain development assets. Each variant is a reusable layer. Saves store `Appearance` and, where known, optional physical provenance. Portraits are assembled from `Appearance` at render time. The procedural image cache holds up to 96 entries.
 
 ## Teen facial calibration
 

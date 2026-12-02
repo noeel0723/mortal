@@ -65,6 +65,7 @@ test('an unresolved library encounter keeps the name shown in a save made before
   encounter.pending = 'a-shared-hobby';
   delete encounter.social.pendingMeeting;
   delete encounter.social.pendingMeetingAppearance;
+  delete encounter.social.pendingMeetingGenetics;
   const intro = encounter.journal.at(-1)!;
   intro.text = 'I met Mara Forrest while browsing the library shelves.';
   const restored = decodeLife(JSON.stringify(encounter));

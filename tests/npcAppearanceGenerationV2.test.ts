@@ -12,6 +12,7 @@ import { libraryGuest } from '../src/engine/library.ts';
 import { neighbors } from '../src/engine/localSocial.ts';
 import { pendingMeeting, startMeeting } from '../src/engine/meetings.ts';
 import { generateNpcAppearanceV2, generateNpcPhysicalTraitsV2, npcCatalogGrooming } from '../src/engine/npcAppearance.ts';
+import { inheritPhysicalTraits } from '../src/engine/geneticInheritance.ts';
 import { allContacts, makeNpc, syncNpcs } from '../src/engine/npcs.ts';
 import { createProgramClass, createSchoolClass } from '../src/engine/school.ts';
 import { ensureWorkplace } from '../src/engine/workplace.ts';
@@ -53,10 +54,14 @@ test('V2 produces reproducible, diverse complete defaults at each registered age
 
 test('parents, siblings, classmates, faculty, coworkers and local contacts use final-age V2 defaults without changing NPC draws', () => {
   const life = createLife(12);
-  assert.deepEqual(life.character.appearance, generateAppearance(life.seed, 'player'));
-  for (const person of allContacts(life)) assert.deepEqual(person.appearance, appearanceFor(life.seed, person));
+  assert.equal(life.character.genetics?.origin, 'inherited');
+  for (const person of allContacts(life)) {
+    const inherited = person.role === 'Sibling' ? inheritPhysicalTraits(life.seed, person.id, life.family, person.gender).physical : undefined;
+    assert.deepEqual(person.appearance, generateNpcAppearanceV2(life.seed, person.id, person, inherited));
+  }
   const { random } = life;
-  const { appearance, ...person } = makeNpc(life, 'npc-fixture-child', 0, 'Child');
+  const { appearance, genetics, ...person } = makeNpc(life, 'npc-fixture-child', 0, 'Child');
+  assert.equal(genetics?.origin, 'founder');
   const legacy = makeNpc(life, person.id, 0, 'Child', undefined, { legacyAppearance: true });
   assert.deepEqual({ ...person, appearance: legacy.appearance }, legacy);
   assert.deepEqual(appearance, appearanceFor(life.seed, legacy));
@@ -65,7 +70,10 @@ test('parents, siblings, classmates, faculty, coworkers and local contacts use f
   life.character.age = 12;
   const primary = createSchoolClass(life, 'secondary');
   const old = createSchoolClass(life, 'secondary', true);
-  assert.deepEqual(primary.map((record, index) => ({ ...record, appearance: old[index]!.appearance })), old);
+  assert.deepEqual(primary.map(({ genetics: profile, ...record }, index) => {
+    assert.equal(profile?.origin, 'founder');
+    return { ...record, appearance: old[index]!.appearance };
+  }), old);
   assert.ok(primary.some(({ age, role }) => role === 'Teacher' && age >= 27));
   const program = createProgramClass(life, {
     id: 'npc-fixture-program', institutionId: '', programId: '', level: 'undergraduate', startedYear: life.year,
@@ -96,6 +104,7 @@ test('fresh meeting and dating snapshots round-trip while historical introductio
   assert.deepEqual(guest.appearance, appearanceFor(library.seed, guest));
   assert.deepEqual(pendingMeeting(reload(library))?.person, guest);
   delete library.social.pendingMeetingAppearance;
+  delete library.social.pendingMeetingGenetics;
   assert.deepEqual(pendingMeeting(reload(library))?.person.appearance, generateAppearance(library.seed, guest.id));
   assert.deepEqual(libraryGuest(life).appearance, generateAppearance(life.seed, `library-${life.year}`));
 
@@ -104,6 +113,7 @@ test('fresh meeting and dating snapshots round-trip while historical introductio
   assert.deepEqual(dated.person.appearance, appearanceFor(life.seed, dated.person));
   assert.deepEqual(pendingDatingProfile(reload(life)), dated);
   delete life.social.datingCycle!.pending!.appearance;
+  delete life.social.datingCycle!.pending!.genetics;
   assert.deepEqual(pendingDatingProfile(reload(life))?.person.appearance, generateAppearance(life.seed, dated.person.id));
 });
 
@@ -121,6 +131,7 @@ test('adoption preserves a shortlisted face through reload and legacy pending ap
   const next = reload(life);
   const old = structuredClone(next);
   delete old.social.adoption!.appearance;
+  delete old.social.adoption!.genetics;
   for (const fixture of [next, old]) {
     fixture.year++;
     fixture.character.age++;

@@ -1,5 +1,7 @@
 # NPC Appearance Generation V2
 
+The figures in this audit measure Phase 10 independent founder generation. Phase 11 passes inherited physical traits into V2 ahead of its independent styling streams. Random player starts now use birth provenance, while explicit player customization takes precedence. The Phase 11 audit reports inherited appearances separately because some valid physical traits require procedural fallback. [Genetic inheritance audit](GENETIC-INHERITANCE-AUDIT.md).
+
 ## Deterministic generation
 
 `generateNpcAppearanceV2(seed, id, { age, gender })` uses the life seed, stable person ID and their actual age and gender. The `npc-appearance:v2` namespace partitions physical identity, initial hairstyle, clothing, background and boundary hairstyle selection. No V2 selection consumes the simulation's world or life random state. Annual styling and fashion preferences still use the existing NPC-specific streams and timing. Fresh defaults equip no cosmetic or purchased item. Nonbinary generation uses the legacy Appearance and intentional procedural rendering. Player random starts also retain V1. The NPC-specific policy is independent of player creation, editing, dye and birthdays.
@@ -52,7 +54,3 @@ In a local measurement, the twelve template pools initialized in about 119 ms. T
 ## Validation results
 
 The complete suite passed 365 of 365 with `npm test`. The test command now limits Node to four workers after the prior phase's default-concurrency memory failure. The 78 focused generation, lifespan, family, academics, workplace and social regressions also passed. Typecheck, lint, the production build, the palette check, generated coverage, both reports and the production asset-exclusion audit ran successfully. The palette check covered 1,105 variants. The built map retained 886 production PNG paths and excluded 693 development paths. The avatar workbench browser suite passed on a fresh Vite instance. The production Teen browser suite passed Age Up, legacy import, NPC identity, wardrobe, full fallback and offline reload. Six of seven class portraits used PNGs in that browser fixture.
-
-## Phase 11 inheritance handoff
-
-Accept inherited physical traits as input to newborn generation separately from the V2 clothing and hairstyle streams. Resolve biological parent links through the existing family graph and keep adoption distinct from biological inheritance. Store prospective natural hair provenance separately from active dye and renderer-derived graying. For legacy records without provenance, a future policy must handle the uncertainty without treating dyed color as inherited or rewriting the existing face. Preserve player customization precedence and use deterministic child-ID streams with a documented version. Verify portable saves for full and partial parent data, nonbinary anatomy, renamed and adopted children, siblings, legacy dyed parents, missing artwork and independent styling. Genetic inheritance and broader production activation remain follow-up phases.

@@ -138,7 +138,7 @@ test('opening a legacy student save generates the current roster without losing 
   assert.deepEqual(restored.schoolContacts, decodeLife(legacy).schoolContacts);
   assert.deepEqual(restored.schoolContacts.map(({ id, age, appearance }) => ({ id, age, appearance })),
     life.schoolContacts.map(({ id, age }) => ({ id, age, appearance: generateAppearance(life.seed, id) })));
-  assert.deepEqual(restored.character, life.character);
+  assert.deepEqual(restored.character, { ...life.character, appearance: generateAppearance(life.seed, 'player') });
   assert.deepEqual(restored.journal, life.journal);
   assert.equal(restored.random, life.random);
   assert.equal(restored.academic.enrollment?.level, 'primary');

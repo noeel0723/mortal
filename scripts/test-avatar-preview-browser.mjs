@@ -1491,9 +1491,26 @@ try {
   assert.match(await infantCard.getByTestId('cross-age-result').textContent(), /Procedural fallback/);
   await page.getByLabel('Gender', { exact: true }).selectOption('nonbinary');
   assert.equal(await page.locator('.cross-age-portrait[data-avatar-renderer="procedural"]').count(), 6);
+  await page.getByLabel('View', { exact: true }).selectOption('inheritance');
+  const inheritance = page.getByTestId('avatar-inheritance');
+  await inheritance.getByLabel('Parent B Eye shape').selectOption('Sharp');
+  await inheritance.getByLabel('Parent A Freckles').selectOption('None');
+  await inheritance.getByLabel('Parent B Freckles').selectOption('None');
+  const sibling = inheritance.getByTestId('inheritance-sibling-1');
+  assert.match(await sibling.getByTestId('inheritance-age-0').textContent(), /Procedural fallback.*eyes: Sharp/);
+  await sibling.getByTestId('inheritance-age-18').locator('[data-avatar-renderer="png"]').waitFor();
+  await sibling.getByText('Physical traits and sources', { exact: true }).click();
+  const known = await sibling.locator('dl').textContent();
+  assert.match(known, /Natural hair color.*(Parent A|Parent B)/);
+  await inheritance.getByRole('button', { name: 'Clear parent a traits' }).click();
+  await inheritance.getByRole('button', { name: 'Clear parent b traits' }).click();
+  assert.match(await sibling.locator('dl').textContent(), /Independent contribution/);
+  await inheritance.getByLabel('Child ID prefix').fill('fixture');
+  assert.equal(await sibling.getByRole('heading').textContent(), 'fixture-1');
+  assert.equal(await inheritance.getByTestId('inheritance-sibling-3').getByRole('heading').textContent(), 'fixture-3');
   assert.deepEqual(errors, []);
   assert.deepEqual(failedPngs, []);
-  console.log('Avatar workbench passed all six stages, cross-age comparison, Complete Elder gray progression, layered outfits, and delayed/corrupt PNG fallback.');
+  console.log('Avatar workbench passed all six stages, inheritance diagnostics, cross-age comparison, gray progression, and delayed/corrupt PNG fallback.');
 } finally {
   await browser.close();
 }

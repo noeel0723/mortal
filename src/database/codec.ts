@@ -27,6 +27,7 @@ import { validateCareer, validateFinance } from './careerCodec.ts';
 import { allContacts, newSocial, syncNpcs } from '../engine/npcs.ts';
 import { restoreLegacyNpcUnions } from '../engine/npcUnions.ts';
 import { validateSocial } from './socialCodec.ts';
+import { validGeneticRecords } from './geneticCodec.ts';
 import { validateSkills } from './skillCodec.ts';
 import { validLifestyle } from './lifestyleCodec.ts';
 import { validWorld } from './worldCodec.ts';
@@ -227,6 +228,7 @@ export function decodeLife(json: string): Life {
     }
     restoreLegacyNpcUnions(life, allContacts(life));
   }
+  if (!validGeneticRecords(life)) throw new Error('This saved life has invalid genetic data.');
   if (version < 5) {
     life.notices = [];
     life.illnesses = [];

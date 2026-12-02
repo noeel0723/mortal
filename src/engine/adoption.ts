@@ -49,7 +49,7 @@ export function adoptChild(life: Life, id: string, willingPartner?: string) {
   const partner = spouse?.alive && spouse.city === life.character.city && life.social.household?.living !== 'separate' &&
     (willingPartner === spouse.id || familyPlanningWillingness(life, spouse) >= 52) ? spouse.id : undefined;
   life.social.adoption = { candidate: id, city: life.character.city, applied: life.year, due: life.year + 1,
-    fee: adoptionApplicationFee, appearance: selected.person.appearance, ...(partner ? { partner } : {}) };
+    fee: adoptionApplicationFee, appearance: selected.person.appearance, genetics: selected.person.genetics, ...(partner ? { partner } : {}) };
   recordNotice(life, 'family', 'Application Submitted', `I applied to adopt ${selected.person.name}. The agency will review the application next year.`,
     { bank: -adoptionApplicationFee }, 'personal');
   return null;
@@ -75,6 +75,7 @@ export function advanceAdoption(life: Life) {
   selected.person.age += life.year - application.applied;
   if (application.appearance) {
     selected.person.appearance = application.appearance;
+    if (application.genetics) selected.person.genetics = application.genetics;
     progressNpcHairAtBoundary(life.seed, selected.person, previousAge);
   }
   selected.person.city = life.character.city;

@@ -41,7 +41,9 @@ const paint = (appearance = creationAppearance, age = 24) => portraitSrc(appeara
 
 test('an existing save keeps its appearance choices while the new portraits remain deterministic', () => {
   const saved = adult(85);
+  delete saved.character.genetics;
   const expected = generateAppearance(saved.seed, 'player');
+  saved.character.appearance = expected;
   const styled = act(saved, style({ change: 'beard', beard: 'Short Beard' } as const));
   const restored = reload(styled);
   assert.deepEqual(restored.character.appearance, { ...expected, beard: 'Short Beard' });

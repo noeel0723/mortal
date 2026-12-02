@@ -4,6 +4,8 @@ import { institutionById, programById, programs } from '../data/academics.ts';
 import { employers } from '../data/employers.ts';
 import { cities, genders } from '../data/veyra.ts';
 import { contactGender, generateAppearance } from './appearance.ts';
+import { founderGenetics, inheritPhysicalTraits } from './geneticInheritance.ts';
+import type { GeneticParent } from './geneticInheritance.ts';
 import { generateNpcAppearanceV2, progressNpcHairAtBoundary } from './npcAppearance.ts';
 import { recordContactDeath } from './death.ts';
 import { recordNotice } from './eventNotices.ts';
@@ -166,14 +168,26 @@ export function cloneSocial(social: SocialState): SocialState {
   };
 }
 
+export function recordedBiologicalParents(life: Life, ids: readonly string[]): GeneticParent[] {
+  const contacts = allContacts(life);
+  return ids.flatMap((id) => {
+    const person = id === 'self' ? life.character : contacts.find((entry) => entry.id === id);
+    return person ? [{ id, genetics: person.genetics }] : [];
+  });
+}
+
 export function makeNpc(life: Life, id: string, age: number, role: SocialPerson['role'], name?: string,
-  options?: { gender?: Gender; legacyAppearance?: boolean }): SocialPerson {
+  options?: { gender?: Gender; legacyAppearance?: boolean; biologicalParents?: readonly GeneticParent[] }): SocialPerson {
   const random = npcRandom(life, id);
   const gender = random.pick(genders);
   const identity = name ? { name, gender: options?.gender ?? contactGender(life.seed, id, name, role) } :
     npcNamePicker(life)(random, options?.gender ?? gender);
-  const appearance = options?.legacyAppearance ? generateAppearance(life.seed, id) : generateNpcAppearanceV2(life.seed, id, { age, gender: identity.gender });
-  return { id, role, ...identity, appearance, friend: false, age,
+  const inherited = !options?.legacyAppearance && options?.biologicalParents &&
+    inheritPhysicalTraits(life.seed, id, options.biologicalParents, identity.gender);
+  const appearance = options?.legacyAppearance ? generateAppearance(life.seed, id) :
+    generateNpcAppearanceV2(life.seed, id, { age, gender: identity.gender }, inherited ? inherited.physical : undefined);
+  const genetics = options?.legacyAppearance ? undefined : inherited ? inherited.genetics : founderGenetics(appearance);
+  return { id, role, ...identity, appearance, ...(genetics && { genetics }), friend: false, age,
     city: life.character.city, alive: true, health: random.integer(75, 96), occupation: age < 6 ? 'At home' : age < 18 ? 'Student' : 'Job seeker',
     bond: { affection: role === 'Acquaintance' ? 40 : 73, trust: role === 'Acquaintance' ? 35 : 73,
       familiarity: 20, compatibility: random.integer(48, 88), respect: 48, resentment: 0 } };

@@ -9,7 +9,8 @@ import { olderSiblingAtBirth } from './familyNetwork.ts';
 import { newSkills } from './skills.ts';
 import { newWorld } from './world.ts';
 import { initialWealth } from './wealth.ts';
-import { creationAppearance, generateAppearance, mergeAppearance, validFace } from './appearance.ts';
+import { creationAppearance, mergeAppearance, validFace } from './appearance.ts';
+import { founderGenetics, inheritPhysicalTraits } from './geneticInheritance.ts';
 import { generateNpcAppearanceV2 } from './npcAppearance.ts';
 import type { Life, Person, ProfileInput, Stat } from './types.ts';
 
@@ -64,9 +65,10 @@ export function createLife(seed: number, profile?: ProfileInput): Life {
   const family: Person[] = parents.map((parent) => {
     const name = `${random.pick(givenNames[parent.gender])} ${lastName}`;
     const age = random.integer(22, 40);
+    const appearance = generateNpcAppearanceV2(seed, parent.id, { age, gender: parent.gender });
     return {
       id: parent.id, name, gender: parent.gender, age,
-      appearance: generateNpcAppearanceV2(seed, parent.id, { age, gender: parent.gender }),
+      appearance, genetics: founderGenetics(appearance),
       role: parent.role,
       occupation: random.pick(occupations[input.background]),
       city: input.city,
@@ -91,13 +93,16 @@ export function createLife(seed: number, profile?: ProfileInput): Life {
   if (input.background === 'working-class') attributes.discipline += 4;
   const bank = birthSavings[input.background];
   const personality = random.pick(['curious', 'steady', 'outgoing', 'thoughtful'] as const);
-  const appearance = input.appearance ? mergeAppearance(creationAppearance, input.appearance) : generateAppearance(seed, 'player');
   const birthParents = seededRandom((seed ^ 0x314b86a7) >>> 0).next() < .08 ? [family[(seed >>> 4) & 1]!] : family;
+  const custom = input.appearance && mergeAppearance(creationAppearance, input.appearance);
+  const inherited = custom ? undefined : inheritPhysicalTraits(seed, 'self', birthParents, input.gender);
+  const appearance = custom ?? generateNpcAppearanceV2(seed, 'player', { age: 0, gender: input.gender }, inherited?.physical);
+  const genetics = inherited?.genetics ?? founderGenetics(appearance, 'customized', birthParents.map(({ id }) => id));
   const life: Life = {
     version: 11,
     seed: seed >>> 0,
     random: random.state,
-    character: { ...input, birthCity: input.city, appearance, firstName, lastName, age: 0, attributes, bank, personality, education: 'early', causeOfDeath: null },
+    character: { ...input, birthCity: input.city, appearance, genetics, firstName, lastName, age: 0, attributes, bank, personality, education: 'early', causeOfDeath: null },
     year: input.birthYear,
     family: birthParents,
     schoolContacts: [],

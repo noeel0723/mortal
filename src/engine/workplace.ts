@@ -1,5 +1,6 @@
 import { employerById } from '../data/employers.ts';
 import { generateNpcAppearanceV2, progressNpcHairAtBoundary } from './npcAppearance.ts';
+import { founderGenetics } from './geneticInheritance.ts';
 import { recordContactDeath } from './death.ts';
 import { clamp } from './journal.ts';
 import { npcNamePicker } from './npcNames.ts';
@@ -37,8 +38,9 @@ export function ensureWorkplace(life: Life, employerId: string) {
     const id = `work-${employerId}-${index}`;
     const identity = pickName(seededRandom(random.integer(0, 0xffffffff)));
     const age = random.integer(index < 2 ? 30 : 21, index < 2 ? 57 : 49);
+    const appearance = generateNpcAppearanceV2(life.seed, id, { age, gender: identity.gender });
     life.career.contacts.push({
-      id, ...identity, appearance: generateNpcAppearanceV2(life.seed, id, { age, gender: identity.gender }), employerId, role, friend: false,
+      id, ...identity, appearance, genetics: founderGenetics(appearance), employerId, role, friend: false,
       age, occupation: occupation[index]!,
       city: employer.city, health: random.integer(74, 98), alive: true,
       bond: { affection: random.integer(25, 52), trust: random.integer(25, 51), respect: random.integer(36, 62),
