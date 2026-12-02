@@ -74,7 +74,8 @@ test('a saved wardrobe item and equipped cosmetics survive strict Teen fallback 
   const before = JSON.stringify(loaded);
   const preview = resolveAvatarPrototype(id, loaded.character.appearance, fromDisk);
   assert.deepEqual(preview.compatibility?.filter(({ status }) => status === 'unresolved').map(({ component }) => component),
-    ['outfit', 'hat', 'glasses']);
+    ['outfit', 'hat']);
+  assert.equal(preview.compatibility?.find(({ component }) => component === 'glasses')?.status, 'exact');
   assert.equal(preview.layers.some(({ slot }) => slot === 'outfit'), false);
   assert.equal(resolvePlayableAvatar(loaded.character.appearance, 15, 'man', fromDisk, avatarManifest, [id]).mode, 'procedural');
   assert.equal(resolvePlayableAvatar(loaded.character.appearance, 15, 'man', fromDisk,

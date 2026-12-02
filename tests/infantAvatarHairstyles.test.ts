@@ -111,7 +111,7 @@ test('Infant Hairstyles resolve the intended IDs and every compatible face with 
     }
     assert.deepEqual(hairstyleArtworkComparison(template, 'Sweep'), { templateId: 'adult-male', style: 'Side Part' });
     assert.equal(hairstyleArtworkComparison(template, 'Bald'), undefined);
-    for (const hair of ['Bob', 'French Crop', 'Side Part', 'Taper Fade'] as const) {
+    for (const hair of ['Bob', 'Taper Fade'] as const) {
       const unsupported = resolveAvatarHairstyle(template, { ...base, hair }, source);
       assert.equal(unsupported.compatibility?.find(({ component }) => component === 'hair')?.status, 'unresolved');
       assert.ok(unsupported.layers.every(({ slot }) => !/Hair$/.test(slot)));

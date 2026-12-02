@@ -20,7 +20,7 @@ const { readRgba } = createRequire(import.meta.url)('../scripts/lib/avatar-png.m
 };
 const approved = new Set(webAvatarRuntimeFiles());
 const workbench = new Set(sexes.flatMap((sex) => webAvatarRuntimeFiles(avatarManifest, [`child-${sex}`]))
-  .filter((file) => !/\/(hair|outfit|collar)_child_/.test(file)));
+  .filter((file) => /_child_/.test(file) && !/\/(hair|outfit|collar)_child_/.test(file)));
 const source = (file: string) => workbench.has(file) ? file : undefined;
 
 test('all four original PNGs decode and Child bases preserve the approved geometry and visible pixels', () => {

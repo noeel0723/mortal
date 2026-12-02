@@ -15,6 +15,7 @@ import { newWorld } from '../src/engine/world.ts';
 import { avatarManifest, femaleAvatarDefaults, maleAvatarDefaults } from '../src/portraits/avatarManifest.ts';
 import type { AvatarManifest, AvatarTemplateId } from '../src/portraits/avatarManifest.ts';
 import { playableAvatar, resolveAvatarAppearance, resolvePlayableAvatar, webAvatarTemplateSupport } from '../src/portraits/avatarScene.ts';
+import { inspectAvatarAppearance } from '../src/portraits/avatarCatalogQueries.ts';
 import type { AvatarResolution } from '../src/portraits/avatarScene.ts';
 import { portraitSrc } from '../src/portraits/portrait.ts';
 import { portraitAge } from '../src/portraits/portraitAge.ts';
@@ -270,7 +271,7 @@ test('The Elder birthday preserves saved choices while the engine initializes a 
       gender, lookup, avatarManifest, [mature, elder]);
     const first = look(before), second = look(after);
     assert.equal(second.templateId, elder);
-    if (hair === 'Crop') {
+    if (hair === 'Crop' && gender === 'woman') {
       assert.equal(first.mode, 'procedural');
       assert.equal(second.mode, 'procedural');
       assert.match(second.issues.join(' '), /No PNG mapping for hair: Crop/);
@@ -279,6 +280,10 @@ test('The Elder birthday preserves saved choices while the engine initializes a 
     }
     assert.equal(first.mode, 'png');
     assert.equal(second.mode, 'png');
+    if (hair === 'Crop') for (const result of [first, second]) {
+      const choice = result.scene.compatibility?.find(({ component }) => component === 'hair');
+      assert.deepEqual([choice?.requested, choice?.resolved, choice?.status], ['Crop', 'French Crop', 'substituted']);
+    }
     assert.ok(first.scene.layers.every(({ pigment }) => !pigment));
     const ranks = [...new Set(second.scene.layers.flatMap(({ pigment }) => pigment ? [pigment.level] : []))];
     assert.deepEqual(ranks, hair === 'Bald' ? [] :
@@ -467,12 +472,11 @@ test('Age 2 → 3 resolves Infant Crop and Sweep independently from the approved
   }
 });
 
-test('Age 2 → 3 can lose a hairstyle mapping or gain Sharp Eyes and an existing outfit index', () => {
+test('Age 2 → 3 can lose a hairstyle mapping or gain Sharp Eyes', () => {
   const cases = [
     { gender: 'woman', changes: { outfit: 0, hair: 'Tousled' }, blocked: 'hair', afterSupported: false },
     ...(['man', 'woman'] as const).flatMap((gender) => [
       { gender, changes: { outfit: 0, hair: 'Bald', eyes: 'Sharp' }, blocked: 'eyes', afterSupported: true },
-      { gender, changes: { outfit: 4, hair: 'Bald' }, blocked: 'outfit', afterSupported: true },
     ] as const),
   ] as const;
   for (const { gender, changes, blocked, afterSupported } of cases) {
@@ -499,6 +503,47 @@ test('Age 2 → 3 can lose a hairstyle mapping or gain Sharp Eyes and an existin
       }
       assert.equal(exportPortableLife(life), snapshot);
     }
+  }
+});
+
+test('all five birthdays resolve a persistent look independently for both anatomy families', () => {
+  const fromStages = ['infant', 'child', 'teen', 'adult', 'mature'];
+  const toStages = ['child', 'teen', 'adult', 'mature', 'elder'];
+  for (const gender of ['man', 'woman'] as const) for (const [index, age] of [2, 11, 17, 44, 64].entries()) {
+    const hair = gender === 'man' ? index === 0 ? 'French Crop' : 'Sweep' : index === 0 ? 'Bald' : 'Bob';
+    const before = avatarTransitionFixture(age, gender, { hair, outfit: 4, dyed: undefined, aging: 0 });
+    const after = ageFixtureAndReload(before);
+    for (const [life, expectedStage] of [[before, fromStages[index]], [after, toStages[index]]] as const) {
+      const { character } = life;
+      const saved = exportPortableLife(life);
+      const look = inspectAvatarAppearance(character.appearance, character.age, gender, fromDisk);
+      assert.equal(look.resolution.mode, 'png', look.fallbackReasons.join(' '));
+      assert.equal(look.resolution.stage, expectedStage);
+      assert.equal(look.resolution.templateId, `${expectedStage}-${gender === 'man' ? 'male' : 'female'}`);
+      assert.equal(character.appearance.hair, hair);
+      assert.equal(character.appearance.outfit, 4);
+      const garment = look.decisions.find(({ component }) => component === 'outfit');
+      assert.deepEqual([garment?.requested, garment?.resolved, garment?.status], expectedStage === 'infant' ?
+        ['4', '0', 'represented'] : ['4', '4', 'exact']);
+      if (expectedStage === 'infant' && gender === 'man') {
+        const style = look.decisions.find(({ component }) => component === 'hair');
+        assert.deepEqual([style?.requested, style?.resolved, style?.status], ['French Crop', 'Crop', 'represented']);
+      }
+      assert.equal(exportPortableLife(life), saved);
+    }
+  }
+});
+
+test('equipped Square Frames persist when their exact youth fit becomes available at age three', () => {
+  for (const gender of ['man', 'woman'] as const) {
+    const before = avatarTransitionFixture(2, gender, { hair: 'Bald', outfit: 4, accessories: { hat: 'None', glasses: 'Square Frames' } });
+    const after = ageFixtureAndReload(before);
+    const read = (life: Life) => inspectAvatarAppearance(life.character.appearance, life.character.age, gender, fromDisk);
+    assert.equal(read(before).status, 'procedural');
+    assert.equal(read(before).decisions.find(({ component }) => component === 'glasses')?.status, 'unresolved');
+    assert.equal(read(after).status, 'exact');
+    assert.equal(read(after).decisions.find(({ component }) => component === 'glasses')?.resolved, 'Square Frames');
+    assert.equal(after.character.appearance.accessories?.glasses, 'Square Frames');
   }
 });
 

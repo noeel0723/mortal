@@ -1,10 +1,10 @@
 import type { AvatarComponent, AvatarSelection, AvatarTemplateId } from './avatarManifest.ts';
 
-type VisualRule = { substitute: string; reason: string } | { omit: true; reason: string };
-type VisualRules = Partial<Record<AvatarTemplateId,
+type VisualRule = { substitute: string; reason: string } | { represent: string; reason: string } | { omit: true; reason: string };
+export type VisualRules = Partial<Record<AvatarTemplateId,
   Partial<Record<AvatarComponent, Readonly<Record<string, VisualRule>>>>>>;
 
-export const avatarVisualRules: VisualRules = {
+export const baselineAvatarVisualRules: VisualRules = {
   'child-male': {
     hair: {
       Crop: { substitute: 'French Crop', reason: 'The fitted Child crop keeps the short sides and compact forward fringe.' },
@@ -25,24 +25,43 @@ export const avatarVisualRules: VisualRules = {
   },
 };
 
+const olderMaleHair = baselineAvatarVisualRules['teen-male']!.hair;
+const olderFemaleHair = baselineAvatarVisualRules['teen-female']!.hair;
+const infantHair = {
+  'French Crop': { represent: 'Crop', reason: 'Infant Crop keeps the short forward fringe without the older cut’s defined sides.' },
+  'Side Part': { represent: 'Sweep', reason: 'Infant Sweep keeps the diagonal forelock in softer scalp-fitting proportions.' },
+};
+const infantOutfits = Object.fromEntries(['1', '2', '3', '4'].map((index) => [index, {
+  represent: '0', reason: 'Charcoal Crewneck is the fitted Infant basic garment. The requested index remains available at later stages.',
+}]));
+
+export const avatarVisualRules: VisualRules = {
+  ...baselineAvatarVisualRules,
+  'adult-male': { hair: olderMaleHair }, 'adult-female': { hair: olderFemaleHair },
+  'mature-male': { hair: olderMaleHair }, 'mature-female': { hair: olderFemaleHair },
+  'elder-male': { hair: olderMaleHair }, 'elder-female': { hair: olderFemaleHair },
+  'infant-male': { hair: infantHair, outfit: infantOutfits },
+  'infant-female': { hair: infantHair, outfit: infantOutfits },
+};
+
 export type AvatarCompatibilityDecision = {
   component: AvatarComponent;
   requested: string;
   resolved?: string;
   assetIds: readonly string[];
-  status: 'exact' | 'substituted' | 'omitted' | 'unresolved' | 'invalid-asset';
+  status: 'exact' | 'substituted' | 'represented' | 'conditional' | 'unresolved' | 'invalid-asset';
   reason?: string;
 };
 
-export function avatarVisualRule(template: AvatarTemplateId, component: AvatarComponent, requested: string) {
-  const rules = avatarVisualRules[template]?.[component];
+export function avatarVisualRule(template: AvatarTemplateId, component: AvatarComponent, requested: string, policy = avatarVisualRules) {
+  const rules = policy[template]?.[component];
   return rules && Object.hasOwn(rules, requested) ? rules[requested] : undefined;
 }
 
 export function resolveVisualMapping(
   template: AvatarTemplateId, component: AvatarComponent, requested: string,
   mappings?: Readonly<Record<string, AvatarSelection>>,
-  rule: VisualRule | undefined = avatarVisualRule(template, component, requested),
+  rule: VisualRule | null | undefined = avatarVisualRule(template, component, requested),
 ): { decision: AvatarCompatibilityDecision; group?: AvatarSelection } {
   const base = { component, requested, assetIds: [] };
   if (mappings && Object.hasOwn(mappings, requested)) {
@@ -50,14 +69,17 @@ export function resolveVisualMapping(
     return { group, decision: { ...base, resolved: requested, assetIds: Object.values(group ?? {}),
       status: group ? 'exact' : 'invalid-asset', reason: group ? undefined : 'The exact catalog entry is invalid.' } };
   }
-  if (rule && 'substitute' in rule && component === 'hair' && rule.substitute !== 'Bald' &&
-      rule.reason.trim() && mappings && Object.hasOwn(mappings, rule.substitute) && mappings[rule.substitute]?.frontHair) {
-    const group = mappings[rule.substitute]!;
-    return { group, decision: { ...base, resolved: rule.substitute, assetIds: Object.values(group), status: 'substituted', reason: rule.reason } };
-  }
-  // Equipping wardrobe, accessories, makeup, or a permanent feature always requires its own representation.
-  if (rule && 'omit' in rule && component === 'freckles' && rule.reason.trim()) {
-    return { decision: { ...base, status: 'omitted', reason: rule.reason } };
+  const infant = template.startsWith('infant-');
+  const alias = rule && 'substitute' in rule && component === 'hair';
+  const representation = rule && 'represent' in rule && infant &&
+    (component === 'hair' || (component === 'outfit' && /^[1-4]$/.test(requested) && rule.represent === '0'));
+  const target = alias ? rule.substitute : representation ? rule.represent : undefined;
+  // Resolve directly to an exact catalog group. A rule chain or cycle has no artwork target.
+  if (target && target !== requested && rule?.reason.trim() && mappings && Object.hasOwn(mappings, target)) {
+    const group = mappings[target];
+    const valid = component === 'hair' ? target !== 'Bald' && group?.frontHair : group?.outfit && group.collar;
+    if (group && valid) return { group, decision: { ...base, resolved: target, assetIds: Object.values(group),
+      status: alias ? 'substituted' : 'represented', reason: rule.reason } };
   }
   return { decision: { ...base, status: 'unresolved',
     reason: rule ? 'The approved rule has no compatible fitted target.' : 'No PNG mapping or approved visual substitute.' } };

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { avatarManifest, avatarTemplateFor } from '../src/portraits/avatarManifest.ts';
-import { avatarVisualRule } from '../src/portraits/avatarCompatibility.ts';
+import { avatarCatalogChoices } from '../src/portraits/avatarCatalogQueries.ts';
 import { avatarAppearanceFields } from '../src/portraits/avatarOptions.ts';
 import { avatarVariantFile } from '../src/portraits/avatarPalettes.ts';
 import { webAvatarRuntimeFiles } from '../src/portraits/avatarRuntimeFiles.ts';
@@ -41,6 +41,7 @@ const lines = [
   'Regenerate with `npm run avatars:coverage`. The values in the tables are existing Appearance IDs.', '',
   `${present.length} of ${paths.size} palette derivatives present (${(bytes / 1024 / 1024).toFixed(2)} MiB).`,
   'The six backgrounds are applied behind the layers as solid colors.', '',
+  'The [cross-age audit](CROSS-AGE-COMPATIBILITY-AUDIT.md) describes age-specific choices, joint equipment dependencies, and generator coverage.', '',
   'Each PNG portrait requires compatible assets for its exact age and gender template. Unavailable stages, nonbinary characters, and unsupported combinations use the complete procedural portrait for their age.', '',
   '## Web template availability', '',
   '| Stage | Ages | Male | Female |',
@@ -117,20 +118,18 @@ for (const [templateId, template] of Object.entries(avatarManifest.templates)) {
     `The registered catalog references ${webAvatarRuntimeFiles(avatarManifest, [templateId]).length} runtime PNG paths including palettes. ${webAvatarTemplateSupport.includes(templateId) ? 'Web gameplay enables complete supported combinations.' : 'The workbench is the available PNG renderer for this template.'}`,
     'See the [facial pixel audit](TEEN-FACIAL-AUDIT.md), [hairstyle audit](TEEN-HAIRSTYLE-AUDIT.md), [outfit audit](TEEN-OUTFIT-AUDIT.md), and [visual compatibility report](TEEN-VISUAL-COMPATIBILITY.md).', '',
   );
-  const reportsSubstitutes = child || teen;
   lines.push(
-    `| Component | PNG-ready or intentionally bare |${reportsSubstitutes ? ' Approved visual substitute |' : ''} Missing artwork |`,
-    `| --- | --- |${reportsSubstitutes ? ' --- |' : ''} --- |`);
+    '| Component | Exact PNG or intentionally bare | Approved substitute | Age-specific representation | Missing or invalid artwork |',
+    '| --- | --- | --- | --- | --- |');
   for (const { label, component, options } of avatarAppearanceFields) {
     if (!component) continue;
-    const available = options.filter(({ key }) => key === undefined || isPresent(templateId, catalog[component]?.[key]));
-    const substitutes = options.filter((option) => !available.includes(option)).flatMap((option) => {
-      const rule = avatarVisualRule(templateId, component, option.key ?? '');
-      return rule && 'substitute' in rule && isPresent(templateId, catalog[component]?.[rule.substitute]) ? [[option, rule.substitute]] : [];
-    });
-    const missing = options.filter((option) => !available.includes(option) && !substitutes.some(([requested]) => requested === option));
-    const replacements = substitutes.map(([requested, replacement]) => `${requested.id} → ${replacement}`).join(', ') || '—';
-    lines.push(`| ${label} | ${ids(available)} |${reportsSubstitutes ? ` ${replacements} |` : ''} ${ids(missing)} |`);
+    const rows = avatarCatalogChoices(templateId, component, (file) => existsSync(new URL(file, root)) ? file : undefined);
+    const supported = (status) => rows.filter((row) => row.status === status && !row.issues.length);
+    const exact = options.filter(({ key }) => key === undefined || supported('exact').some(({ requested }) => key === requested));
+    const renderMapping = (status) => supported(status).map(({ requested, resolved }) => `${requested} → ${resolved}`).join(', ') || '—';
+    const missing = options.filter(({ key }) => key && !['exact', 'substituted', 'represented'].some((status) =>
+      supported(status).some(({ requested }) => key === requested)));
+    lines.push(`| ${label} | ${ids(exact)} | ${renderMapping('substituted')} | ${renderMapping('represented')} | ${ids(missing)} |`);
   }
   lines.push('');
 }

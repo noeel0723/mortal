@@ -10,6 +10,7 @@ import { anchorLabels, avatarManifest, avatarSlots, avatarTemplateFor, completeF
   maleAvatarDefaults } from '../src/portraits/avatarManifest';
 import type { AvatarAnchor, AvatarComponent, AvatarSelection, AvatarSlot, AvatarTemplateId } from '../src/portraits/avatarManifest';
 import { avatarAppearanceFields } from '../src/portraits/avatarOptions';
+import { inspectAvatarAppearance } from '../src/portraits/avatarCatalogQueries';
 import { resolveVisualMapping } from '../src/portraits/avatarCompatibility';
 import { avatarFaceComponents, avatarFramePercent, avatarHairstyleComponents, avatarPrototypeComponents, composeAvatar, resolveAvatarAppearance,
   resolveAvatarFace, resolveAvatarHairstyle, resolveAvatarPrototype, resolvePlayableAvatar, webAvatarTemplateSupport } from '../src/portraits/avatarScene';
@@ -18,7 +19,7 @@ import { portraitSrc } from '../src/portraits/portrait';
 import { portraitAge, portraitAgeStages } from '../src/portraits/portraitAge';
 import { portraitAging } from '../src/portraits/portraitAging';
 import { elderAgingRegions } from '../src/portraits/elderAgingFrames';
-import { AvatarPngLayers } from './avatarPng';
+import { AvatarPngLayers, WebAvatarPng } from './avatarPng';
 import { webAvatarSource } from './avatarSources';
 import { ageDetailRegions, ageShadowColor, matureStudyLandmarks } from './matureStudy';
 import { elderRegionLabels, elderStudyLandmarks } from './elderStudy';
@@ -130,8 +131,8 @@ const infantFaceDefaults: Appearance = {
   nose: 'Button', mouth: 'Natural', skin: 0,
 };
 
-function AppearanceControls({ appearance, age, gender, templateId, onChange, fields }: PreviewIdentity &
-  { templateId?: AvatarTemplateId; fields?: ReadonlySet<AvatarComponent> }) {
+function AppearanceControls({ appearance, age, gender, templateId, onChange, fields, preserveEquipment }: PreviewIdentity &
+  { templateId?: AvatarTemplateId; fields?: ReadonlySet<AvatarComponent>; preserveEquipment?: boolean }) {
   const catalog = templateId ? avatarManifest.catalog[templateId] : undefined;
   const template = templateId ? avatarManifest.templates[templateId] : undefined;
   const fittedOutfits = fittedBasicOutfitLabels(templateId);
@@ -147,7 +148,7 @@ function AppearanceControls({ appearance, age, gender, templateId, onChange, fie
         const available = (key?: string) => {
           if (!catalog || !component || !key) return true;
           const status = decision(key)?.status;
-          return status === 'exact' || status === 'substituted';
+          return status === 'exact' || status === 'substituted' || status === 'represented';
         };
         const createOption = ({ id, label: title, key, basicOutfit }: typeof options[number]) => {
           let name = title;
@@ -156,14 +157,19 @@ function AppearanceControls({ appearance, age, gender, templateId, onChange, fie
           const match = decision(key);
           return <option key={id} value={id}>
             {name}
-            {match?.status === 'substituted' ? ` · Uses ${match.resolved}` : available(key) ? '' : ' · Missing PNG'}
+            {match?.status === 'substituted' ? ` · Uses ${match.resolved}` : match?.status === 'represented' ?
+              ` · Age representation ${match.resolved === '0' ? 'Charcoal Crewneck' : match.resolved}` : available(key) ? '' : ' · Missing PNG'}
           </option>;
         };
         const pngHair = component === 'hair' ? options.filter(({ key }) => available(key)) : [];
         return <label key={label}>{label}
           <select aria-label={label} value={current(appearance)} onChange={(event) => {
             const option = options.find(({ id }) => id === event.target.value);
-            if (option) onChange(option.apply(appearance));
+            if (!option) return;
+            const changed = option.apply(appearance);
+            if (preserveEquipment && component === 'ear') changed.piercing = appearance.piercing;
+            if (preserveEquipment && component === 'piercing') changed.wear = appearance.wear;
+            onChange(changed);
           }}>
             {component === 'hair' && template && catalog ? <>
               {pngHair.length > 0 && <optgroup label={`${template.label} PNG options`}>{pngHair.map(createOption)}</optgroup>}
@@ -239,7 +245,8 @@ function TemplatePreview({ templateId, preset, resolution, ...identity }: Previe
   const unavailable = optionalSlots.filter((slot) => !assets.some(([, asset]) =>
     asset.slot === slot && asset.templates.includes(templateId) && previewSource(asset.file) !== undefined));
   const configured = optionalSlots.filter((slot) => !unavailable.includes(slot));
-  const outfitChoice = identity.appearance.wear?.outfit ?? String(identity.appearance.outfit);
+  const outfitChoice = scene.compatibility?.find(({ component }) => component === 'outfit')?.resolved ??
+    identity.appearance.wear?.outfit ?? String(identity.appearance.outfit);
   const visualHair = scene.compatibility?.find(({ component }) => component === 'hair');
   const reviewedStyle = visualHair?.resolved as Appearance['hair'] | undefined;
   const checkedHairstyle = prototype && !issues.length && reviewedStyle &&
@@ -629,11 +636,11 @@ function MaturePreview({ sex, reference, resolution, age, onAge }: {
 function RenderStatus({ resolution, broken = false }: { resolution: AvatarResolution<string>; broken?: boolean }) {
   const id = resolution.templateId;
   const availability = id && avatarManifest.templates[id] ? 'Registered' : id ? 'Planned · no artwork registered' : 'No template assigned';
-  const teenMapping = resolution.mode === 'png' && resolution.stage === 'teen' ?
-    (resolution.scene.compatibility?.some(({ status }) => status === 'substituted') ? ' · Substituted' : ' · Exact') : '';
+  const mapping = resolution.mode === 'png' && resolution.scene.compatibility?.some(({ status }) => status === 'substituted') ?
+    ' · Substituted' : resolution.mode === 'png' && resolution.stage === 'teen' ? ' · Exact' : '';
   return <dl className="render-status">
     <div><dt>Template availability</dt><dd data-testid="template-availability">{availability}{id && <> · <code>{id}</code></>}</dd></div>
-    <div><dt>Gameplay rendering</dt><dd data-testid="avatar-rendering">{resolution.mode === 'png' && !broken ? `Modular PNG${teenMapping}` : 'Procedural fallback'}</dd></div>
+    <div><dt>Gameplay rendering</dt><dd data-testid="avatar-rendering">{resolution.mode === 'png' && !broken ? `Modular PNG${mapping}` : 'Procedural fallback'}</dd></div>
   </dl>;
 }
 
@@ -820,12 +827,62 @@ function ProceduralPreview({ resolution, ...identity }: PreviewIdentity & { reso
   </div>;
 }
 
+function CrossAgePreview({ gender, appearance, onChange }: Pick<PreviewIdentity, 'gender' | 'appearance' | 'onChange'>) {
+  const [ages, setAges] = useState<Record<string, number>>({});
+  return <>
+    <AppearanceControls appearance={appearance} gender={gender} age={24} onChange={onChange} preserveEquipment />
+    <section className="panel cross-age-panel">
+      <header className="panel-header"><div><h2>Cross-age comparison</h2><p>One Appearance across all six lifespan stages.</p></div>
+        <label><input type="checkbox" checked={!!appearance.dyed} onChange={(event) => onChange({ ...appearance, dyed: event.target.checked ? true : undefined })} /> Dyed hair</label>
+      </header>
+      <div className="cross-age-grid">
+        {portraitAgeStages.map(({ id, label, previewAge, from }, index) => {
+          const age = ages[id] ?? previewAge;
+          const max = portraitAgeStages[index + 1]?.from;
+          const { resolution, fallbackReasons, decisions, status, productionEnabled, requiredFiles } =
+            inspectAvatarAppearance(appearance, age, gender, previewSource);
+          const fallback = <img className="procedural-portrait" src={portraitSrc(appearance, age, gender)} alt="" />;
+          const gray = portraitAging(age, id, appearance).gray;
+          return <article key={id} className="cross-age-card" data-testid={`cross-age-${id}`}>
+            <h3>{label}</h3>
+            <label>Age <input aria-label={`${label} age`} type="number" min={from} max={max && max - 1} step={1} value={age} onChange={(event) => {
+              const next = event.target.valueAsNumber;
+              if (Number.isInteger(next) && next >= from && (max === undefined || next < max)) setAges({ ...ages, [id]: next });
+            }} /></label>
+            <figure>
+              {resolution.mode === 'png' ? <WebAvatarPng key={JSON.stringify(resolution.scene.layers)} scene={resolution.scene}
+                className="cross-age-portrait" templateId={resolution.templateId} label={`${label} portrait`} fallback={fallback} /> :
+                <span className="cross-age-portrait" data-avatar-renderer="procedural" role="img" aria-label={`${label} portrait`}>{fallback}</span>}
+              <figcaption data-testid="cross-age-result"><strong>{status === 'procedural' ? 'Procedural fallback' :
+                status === 'exact' ? 'Exact PNG' : status === 'represented' ? 'Age-specific PNG representation' : 'Substituted PNG'}</strong>
+              {resolution.mode === 'png' && <span className="cross-age-loading"> · Procedural while PNG is loading or unavailable</span>}
+              <br />{productionEnabled ? 'Web gameplay template' : 'Development only'} · Gray level {gray}</figcaption>
+            </figure>
+            <details><summary>Compatibility and required assets</summary>
+              {decisions.length > 0 && <ul>{decisions.map(({ component, requested, resolved, status: mapping, reason, assetIds }) =>
+                <li key={component} data-testid={`cross-age-${component}`}><strong>{component}</strong> {requested}
+                  {resolved && resolved !== requested ? ` → ${resolved}` : ''} · {mapping}
+                  {reason && <div>{reason}</div>}{assetIds.length > 0 && <small>{assetIds.join(', ')}</small>}</li>)}</ul>}
+              {fallbackReasons.length > 0 && <ul>{fallbackReasons.map((issue, i) => <li key={i}>{issue}</li>)}</ul>}
+              {requiredFiles.length > 0 && <details><summary>{requiredFiles.length} required PNGs</summary>
+                <ul>{requiredFiles.map((file) => <li key={file}><small>{file}</small></li>)}</ul></details>}
+            </details>
+          </article>;
+        })}
+      </div>
+    </section>
+  </>;
+}
+
 function App() {
   const [age, setAge] = useState(24);
   const [gender, setGender] = useState<Gender>('man');
   const [appearance, setAppearance] = useState(maleAvatarDefaults);
   const [preset, setPreset] = useState<PreviewPreset>('male-avatar');
   const [infantAppearance, setInfantAppearance] = useState(infantFaceDefaults);
+  const [crossAge, setCrossAge] = useState(false);
+  const [crossAgeAppearance, setCrossAgeAppearance] = useState(maleAvatarDefaults);
+  const [crossAgeGender, setCrossAgeGender] = useState<Gender>('man');
   const infant = portraitAge(age) === 'infant';
   const previewAppearance = infant ? infantAppearance : appearance;
   const resolution = resolvePlayableAvatar(previewAppearance, age, gender, webAvatarSource, avatarManifest, webAvatarTemplateSupport);
@@ -858,10 +915,22 @@ function App() {
     <header className="page-header">
       <h1>Mortal Avatar Preview</h1>
       <div className="template-settings">
-        <label>Gender<select aria-label="Gender" value={gender} onChange={(event) => selectGender(event.target.value as Gender)}>
+        <label>Gender<select aria-label="Gender" value={crossAge ? crossAgeGender : gender} onChange={(event) => {
+          const next = event.target.value as Gender;
+          if (crossAge) setCrossAgeGender(next);
+          else selectGender(next);
+        }}>
           {Object.entries(genderLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select></label>
-        <label>Age stage<select aria-label="Age stage" value={resolution.stage} onChange={(event) => {
+        <label>View<select aria-label="View" value={crossAge ? 'cross-age' : 'stage'} onChange={(event) => {
+          const enabled = event.target.value === 'cross-age';
+          if (enabled) {
+            setCrossAgeAppearance(previewAppearance);
+            setCrossAgeGender(gender);
+          }
+          setCrossAge(enabled);
+        }}><option value="stage">Stage workbench</option><option value="cross-age">Cross-age comparison</option></select></label>
+        {!crossAge && <><label>Age stage<select aria-label="Age stage" value={resolution.stage} onChange={(event) => {
           const next = portraitAgeStages.find(({ id }) => id === event.target.value);
           if (next) setAge(next.previewAge);
         }}>
@@ -903,10 +972,11 @@ function App() {
             <option value="teen-hair">Hairstyle Calibration</option>
             <option value="teen-avatar">Complete Teen Avatar</option>
           </>}
-        </select></label>}
+        </select></label>}</>}
       </div>
     </header>
-    {elderSex && registered ? <ElderPreview key={elderSex} sex={elderSex} age={age} resolution={resolution} onAge={setAge} /> :
+    {crossAge ? <CrossAgePreview gender={crossAgeGender} appearance={crossAgeAppearance} onChange={setCrossAgeAppearance} /> :
+      elderSex && registered ? <ElderPreview key={elderSex} sex={elderSex} age={age} resolution={resolution} onAge={setAge} /> :
       studySex && studyReference ? <MaturePreview key={studySex} sex={studySex} reference={studyReference} resolution={resolution} age={age} onAge={setAge} /> :
       registered && template ? <TemplatePreview key={`${template}/${effectivePreset}`} templateId={template} preset={effectivePreset}
       resolution={resolution} {...identity} /> : resolution.mode === 'procedural' && <ProceduralPreview resolution={resolution} {...identity} />}

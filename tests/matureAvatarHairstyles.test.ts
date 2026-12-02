@@ -96,7 +96,7 @@ test('All Mature hair and facial combinations resolve at age 64 with cumulative 
       assert.deepEqual(level4.filter(({ pigment }) => pigment!.level <= 3), level3);
       if (hair !== 'Bald') assert.ok(level4.some(({ pigment }) => pigment!.level === 4));
     }
-    assert.match(resolveAvatarHairstyle(mature, { ...appearance, hair: 'Crop' }, available).issues.join(' '), /No PNG mapping for hair: Crop/);
+    assert.match(resolveAvatarHairstyle(mature, { ...appearance, hair: 'Tied' }, available).issues.join(' '), /No PNG mapping for hair: Tied/);
   }
   assert.equal(seen, 3456);
 });

@@ -137,7 +137,7 @@ try {
     ['Tousled', 'tousled'], ['Side Part', 'side_part'], ['Buzz Cut', 'buzz_cut'], ['French Crop', 'french_crop'],
     ['Two Block', 'two_block'], ['Taper Fade', 'taper_fade'], ['Curtains', 'curtains'], ['Low Fade', 'low_fade'], ['Mullet', 'mullet'],
   ];
-  assert.deepEqual(await hairPNG.locator('option').allTextContents(), ['Tousled', 'Buzz Cut', 'Side Part', 'Bald',
+  assert.deepEqual(await hairPNG.locator('option').allTextContents(), ['Crop · Uses French Crop', 'Sweep · Uses Side Part', 'Tousled', 'Buzz Cut', 'Side Part', 'Middle Part · Uses Curtains', 'Bald',
     'French Crop', 'Two Block', 'Taper Fade', 'Curtains', 'Low Fade', 'Mullet']);
   await page.getByLabel('Eye shape').selectOption('Sharp');
   await page.getByLabel('Outfit', { exact: true }).selectOption('1');
@@ -408,7 +408,7 @@ try {
   await outfit.selectOption('0');
   assert.equal(await body.count(), 0);
   assert.deepEqual(await hairstyle.locator('optgroup[label="Female adult PNG options"] option').evaluateAll((options) => options.map((option) => option.value)),
-    ['Bob', 'Ponytail', 'Bun', 'Bald', 'Short Wolf Cut', 'Braided Shaggy Bob', 'Butterfly Bob', 'Two-Tone Long Layers']);
+    ['Bob', 'Wavy Hair', 'Ponytail', 'Bun', 'Bald', 'Short Wolf Cut', 'Braided Shaggy Bob', 'Butterfly Bob', 'Two-Tone Long Layers']);
   for (const [label, value] of [
     ['Hairstyle', 'Bob'], ['Hair color', 'Copper'], ['Eye shape', 'Almond'], ['Eye color', 'Amber'],
     ['Eyebrows', 'Classic'], ['Nose', 'Button'], ['Mouth', 'Natural'], ['Skin tone', '0'], ['Facial hair', 'Clean Shaven'],
@@ -840,8 +840,8 @@ try {
       assert.match(await artboard.locator('..').locator('..').textContent(), /requires fitted hair/);
       assert.equal(await control('Headwear').inputValue(), 'ribbon-bow');
     }
-    await control('Hairstyle').selectOption('Crop');
-    assert.match(await page.getByTestId('compatibility-hair').textContent(), /Crop.*unresolved/);
+    await control('Hairstyle').selectOption('Tied');
+    assert.match(await page.getByTestId('compatibility-hair').textContent(), /Tied.*unresolved/);
     assert.equal(await rendering.textContent(), 'Procedural fallback');
   }
   for (const sex of ['male', 'female']) {
@@ -1351,7 +1351,7 @@ try {
     const shirtReview = page.getByText('Hair occlusion checked with this basic outfit.', { exact: true });
     await outfit.selectOption('0');
     assert.equal(await outfit.locator('option[value="0"]').textContent(), 'Charcoal Crewneck');
-    assert.match(await outfit.locator('option[value="1"]').textContent(), /Missing PNG/);
+    assert.match(await outfit.locator('option[value="1"]').textContent(), /Age representation Charcoal Crewneck/);
     for (const style of ['Bald', 'Tousled', 'Crop', 'Sweep']) {
       await hair.selectOption(style);
       assert.match(await page.getByTestId('avatar-support').textContent(), /Infant complete composition · Development only/);
@@ -1391,12 +1391,15 @@ try {
       assert.equal(await sample.locator('[data-avatar-slot="collar"]').count(), 1);
       await sample.locator('img').evaluateAll((images) => Promise.all(images.map((image) => image.decode())));
     }
-    for (const unsupported of ['1', '2', '3', '4', 'leather-jacket']) {
-      await outfit.selectOption(unsupported);
-      assert.match(await page.getByTestId('compatibility-outfit').textContent(), /unresolved/);
-      assert.equal(await garment.count() + await collar.count(), 0);
-      assert.equal(await shirtReview.count(), 0);
+    for (const index of ['1', '2', '3', '4']) {
+      await outfit.selectOption(index);
+      assert.match(await page.getByTestId('compatibility-outfit').textContent(), /represented/);
+      assert.equal(await garment.count() + await collar.count(), 2);
+      assert.equal(await shirtReview.count(), 1);
     }
+    await outfit.selectOption('leather-jacket');
+    assert.match(await page.getByTestId('compatibility-outfit').textContent(), /unresolved/);
+    assert.equal(await garment.count() + await collar.count(), 0);
     await outfit.selectOption('0');
     await shape.selectOption('Sharp');
     assert.match(await page.getByTestId('compatibility-eyes').textContent(), /unresolved/);
@@ -1454,9 +1457,43 @@ try {
   await elderFixture.locator('[data-fixture-fallback]').waitFor();
   await elderFixture.locator('[data-avatar-slot]').first().waitFor({ state: 'detached' });
   assert.equal(await elderFixture.getAttribute('data-avatar-renderer'), 'procedural');
+  await page.getByLabel('View', { exact: true }).selectOption('cross-age');
+  await page.getByLabel('Gender', { exact: true }).selectOption('man');
+  await page.getByLabel('Hairstyle', { exact: true }).selectOption('French Crop');
+  await page.getByLabel('Outfit', { exact: true }).selectOption('4');
+  const infantCard = page.getByTestId('cross-age-infant');
+  const adultCard = page.getByTestId('cross-age-adult');
+  const elderCard = page.getByTestId('cross-age-elder');
+  assert.match(await infantCard.getByTestId('cross-age-hair').textContent(), /French Crop.*Crop.*represented/);
+  assert.match(await infantCard.getByTestId('cross-age-outfit').textContent(), /4.*0.*represented/);
+  await infantCard.locator('[data-avatar-renderer="png"]').waitFor();
+  await adultCard.locator('[data-avatar-renderer="png"]').waitFor();
+  assert.match(await adultCard.getByTestId('cross-age-result').textContent(), /Exact PNG.*Web gameplay/);
+  await page.getByLabel('Hairstyle', { exact: true }).selectOption('Sweep');
+  await elderCard.locator('[data-avatar-renderer="png"]').waitFor();
+  assert.match(await elderCard.getByTestId('cross-age-hair').textContent(), /Sweep.*Side Part.*substituted/);
+  await page.getByRole('checkbox', { name: 'Dyed hair' }).check();
+  assert.match(await elderCard.getByTestId('cross-age-result').textContent(), /Gray level 0/);
+  for (const choice of ['Prescription Frames', 'Square Frames']) {
+    await page.getByLabel('Eyewear', { exact: true }).selectOption(choice);
+    assert.match(await infantCard.getByTestId('cross-age-glasses').textContent(), /unresolved/);
+    for (const stageId of ['child', 'teen']) {
+      const card = page.getByTestId(`cross-age-${stageId}`);
+      await card.locator('[data-avatar-renderer="png"]').waitFor();
+      const layer = card.locator('[data-avatar-slot="glasses"]');
+      assert.match(await layer.getAttribute('src'), /eyewear_male_basic_(prescription|square_frames)/);
+      assert.match(await card.getByTestId('cross-age-glasses').textContent(), /exact/);
+    }
+  }
+  await page.getByLabel('Eyewear', { exact: true }).selectOption('None');
+  await page.getByLabel('Eye shape', { exact: true }).selectOption('Sharp');
+  assert.match(await infantCard.getByTestId('cross-age-eyes').textContent(), /Sharp.*unresolved/);
+  assert.match(await infantCard.getByTestId('cross-age-result').textContent(), /Procedural fallback/);
+  await page.getByLabel('Gender', { exact: true }).selectOption('nonbinary');
+  assert.equal(await page.locator('.cross-age-portrait[data-avatar-renderer="procedural"]').count(), 6);
   assert.deepEqual(errors, []);
   assert.deepEqual(failedPngs, []);
-  console.log('Avatar workbench passed all six stages, Complete Elder gray progression, layered outfits and accessory diagnostics, and delayed/corrupt PNG fallback.');
+  console.log('Avatar workbench passed all six stages, cross-age comparison, Complete Elder gray progression, layered outfits, and delayed/corrupt PNG fallback.');
 } finally {
   await browser.close();
 }

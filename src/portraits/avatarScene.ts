@@ -9,8 +9,8 @@ import type { AvatarPalettes } from './avatarPalettes.ts';
 import { portraitAge } from './portraitAge.ts';
 import { portraitAging } from './portraitAging.ts';
 import type { PortraitStage } from './portraitAge.ts';
-import { resolveVisualMapping } from './avatarCompatibility.ts';
-import type { AvatarCompatibilityDecision } from './avatarCompatibility.ts';
+import { avatarVisualRule, avatarVisualRules, baselineAvatarVisualRules, resolveVisualMapping } from './avatarCompatibility.ts';
+import type { AvatarCompatibilityDecision, VisualRules } from './avatarCompatibility.ts';
 
 export type AvatarSource<T> = (file: string) => T | undefined;
 export type AvatarFrame = { x: number; y: number; width: number; height: number };
@@ -239,15 +239,16 @@ export function resolveAvatarPrototype<T>(
 }
 
 export function resolveAvatarAppearance<T>(
-  templateId: AvatarTemplateId, appearance: Appearance, sourceFor: AvatarSource<T>, manifest = avatarManifest, age?: number,
+  templateId: AvatarTemplateId, appearance: Appearance, sourceFor: AvatarSource<T>, manifest = avatarManifest, age?: number, policy = avatarVisualRules,
 ): AvatarScene<T> {
-  return resolveAvatarComponents(templateId, appearance, sourceFor, manifest, undefined, age);
+  return resolveAvatarComponents(templateId, appearance, sourceFor, manifest, undefined, age, policy);
 }
 
-function resolveAvatarComponents<T>(
+export function resolveAvatarComponents<T>(
   templateId: AvatarTemplateId, appearance: Appearance, sourceFor: AvatarSource<T>, manifest: AvatarManifest,
   components?: readonly AvatarComponent[],
   age?: number,
+  policy = avatarVisualRules,
 ): AvatarScene<T> {
   const catalog = manifest.catalog[templateId];
   const choices = avatarComponentChoices(appearance);
@@ -255,18 +256,18 @@ function resolveAvatarComponents<T>(
   const issues: string[] = [];
   const fittedYouth = /^(teen|child|infant)-/.test(templateId);
   const advanced = advancedAgeTemplate(templateId);
-  const reportCompatibility = fittedYouth || advanced;
   const compatibility: AvatarCompatibilityDecision[] = [];
-  for (const component of components ?? Object.keys(choices) as AvatarComponent[]) {
+  const selectedComponents = components ?? Object.keys(choices) as AvatarComponent[];
+  for (const component of selectedComponents) {
     const choice = choices[component];
     if (choice === undefined) continue;
-    const { group, decision } = resolveVisualMapping(templateId, component, choice, catalog?.[component]);
-    if (reportCompatibility) compatibility.push(decision);
-    if (decision.status === 'omitted') continue;
+    const { group, decision } = resolveVisualMapping(templateId, component, choice, catalog?.[component],
+      avatarVisualRule(templateId, component, choice, policy) ?? null);
+    compatibility.push(decision);
     const slots: readonly AvatarSlot[] = avatarComponentSlots[component];
     const bareHead = component === 'hair' && choice === 'Bald';
     const requiresCollar = fittedYouth && component === 'outfit' && /^[0-4]$/.test(choice);
-    if (!group || (!bareHead && !group[slots[0]!]) || (requiresCollar && !group.collar)) {
+    if (!group || (bareHead ? Object.keys(group).length > 0 : !group[slots[0]!]) || (requiresCollar && !group.collar)) {
       if (group) {
         decision.status = 'invalid-asset';
         decision.reason = 'The catalog group is missing a required layer.';
@@ -284,6 +285,21 @@ function resolveAvatarComponents<T>(
       }
     }
   }
+  function condition(component: AvatarComponent, reason: string) {
+    const decision = compatibility.find((row) => row.component === component);
+    if (decision?.status !== 'exact') return;
+    decision.status = 'conditional';
+    decision.reason = reason;
+  }
+  if (selection.headwear && !selection.frontHair && manifest.templates[templateId]?.headwearRequiringHair?.includes(selection.headwear)) {
+    condition('hat', `${choices.hat} requires fitted front hair.`);
+  }
+  if (choices.ear && choices.piercing && selectedComponents.includes('ear') && selectedComponents.includes('piercing')) {
+    const reason = 'Equipped earrings and piercing cannot be combined.';
+    condition('ear', reason);
+    condition('piercing', reason);
+    issues.push(reason);
+  }
   const color = avatarBackgrounds[appearance.background];
   if (color === undefined) issues.push(`No background palette for ${appearance.background}.`);
   const gray = age !== undefined && (advanced || manifest.templates[templateId]?.hairPigmentation) ?
@@ -291,9 +307,9 @@ function resolveAvatarComponents<T>(
   const scene = composeAvatar(templateId, selection, sourceFor, manifest, {
     hair: appearance.hairColor, eye: appearance.eyeColor, skin: appearance.skin,
   }, gray);
-  const composedIds = reportCompatibility ? new Set(scene.layers.map(({ id }) => id)) : undefined;
-  if (composedIds) for (const decision of compatibility) {
-    if ((decision.status === 'exact' || decision.status === 'substituted') && decision.assetIds.some((id) => !composedIds.has(id))) {
+  const composedIds = new Set(scene.layers.map(({ id }) => id));
+  for (const decision of compatibility) {
+    if (['exact', 'substituted', 'represented'].includes(decision.status) && decision.assetIds.some((id) => !composedIds.has(id))) {
       decision.status = 'invalid-asset';
       decision.reason = 'One or more mapped PNGs could not compose. See the renderer issues.';
     }
@@ -302,7 +318,7 @@ function resolveAvatarComponents<T>(
     ...scene,
     background: color === undefined ? undefined : `#${color.toString(16).padStart(6, '0')}`,
     issues: [...issues, ...scene.issues],
-    ...(reportCompatibility && { compatibility }),
+    compatibility,
   };
 }
 
@@ -346,7 +362,7 @@ export type AvatarResolution<T> = { stage: PortraitStage } & (
 /** Resolve exactly one age template. A fallback never borrows another stage's anatomy. */
 export function resolvePlayableAvatar<T>(
   appearance: Appearance, age: number, gender: Gender, sourceFor: AvatarSource<T>, manifest: AvatarManifest = avatarManifest,
-  supported: AvatarTemplateSupport = defaultAvatarTemplates,
+  supported: AvatarTemplateSupport = defaultAvatarTemplates, policy: VisualRules = avatarVisualRules,
 ): AvatarResolution<T> {
   const stage = portraitAge(age);
   const templateId = avatarTemplateFor(stage, gender);
@@ -354,7 +370,7 @@ export function resolvePlayableAvatar<T>(
   if (!manifest.templates[templateId]) return { stage, templateId, mode: 'procedural', issues: [`Template ${templateId} is planned, with no registered artwork.`] };
   if (!manifest.catalog[templateId]) return { stage, templateId, mode: 'procedural', issues: [`Template ${templateId} has no appearance catalog.`] };
   if (!supported.includes(templateId)) return { stage, templateId, mode: 'procedural', issues: [`Renderer does not enable ${templateId}.`] };
-  const scene = resolveAvatarAppearance(templateId, appearance, sourceFor, manifest, age);
+  const scene = resolveAvatarAppearance(templateId, appearance, sourceFor, manifest, age, policy);
   return scene.issues.length ? { stage, templateId, mode: 'procedural', issues: scene.issues, preview: scene } :
     { stage, templateId, mode: 'png', scene };
 }
@@ -366,6 +382,7 @@ export function playableAvatar<T>(
   // The original boolean opt-in still enables the two adult templates only.
   const supported = typeof capabilities === 'boolean' ?
     (capabilities ? adultAvatarTemplates : defaultAvatarTemplates) : capabilities;
-  const result = resolvePlayableAvatar(appearance, age, gender, sourceFor, manifest, supported);
+  const result = resolvePlayableAvatar(appearance, age, gender, sourceFor, manifest, supported,
+    typeof capabilities === 'boolean' ? baselineAvatarVisualRules : avatarVisualRules);
   return result.mode === 'png' ? result.scene : undefined;
 }

@@ -46,9 +46,13 @@ test('Teen gameplay keeps approved substitutes and falls back for unsupported ch
     assert.equal(result.mode, 'png');
     assert.equal(result.templateId, id);
     assert.equal(result.scene.compatibility?.find(({ component }) => component === 'hair')?.status, 'substituted');
+    const prescription = resolvePlayableAvatar({ ...appearance, accessories: { hat: 'None', glasses: 'Prescription Frames' } },
+      15, gender, fromRuntime, avatarManifest, webAvatarTemplateSupport);
+    assert.equal(prescription.mode, 'png');
+    assert.equal(prescription.scene.compatibility?.find(({ component }) => component === 'glasses')?.status, 'exact');
     const failures = [
       [{ ...appearance, hair: 'Long' as const }, /No PNG mapping for hair/],
-      [{ ...appearance, accessories: { hat: 'None' as const, glasses: 'Prescription Frames' as const } }, /No PNG mapping for glasses/],
+      [{ ...appearance, accessories: { hat: 'None' as const, glasses: 'Aviators' as const } }, /No PNG mapping for glasses/],
     ] as const;
     for (const [selection, reason] of failures) {
       const unsupported = resolvePlayableAvatar(selection, 15, gender, fromRuntime, avatarManifest, webAvatarTemplateSupport);

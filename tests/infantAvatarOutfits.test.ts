@@ -137,7 +137,6 @@ test('all eight Infant hair and outfit pairs retain all 1,152 complete shape com
 test('Infant garment mismatches and missing collar layers preserve strict whole-portrait fallback', () => {
   for (const { id, gender } of infants) {
     for (const [change, component] of [
-      ...[1, 2, 3, 4].map((outfit) => [{ outfit }, 'outfit'] as const),
       [{ wear: { outfit: 'leather-jacket' } }, 'outfit'], [{ hair: 'Bob' }, 'hair'], [{ eyes: 'Sharp' }, 'eyes'],
     ] as const) {
       const appearance = { ...base, ...change };
@@ -147,6 +146,15 @@ test('Infant garment mismatches and missing collar layers preserve strict whole-
       assert.equal(result.preview?.compatibility?.find((decision) => decision.component === component)?.status, 'unresolved');
       assert.deepEqual(appearance, saved);
     }
+    for (const outfit of [1, 2, 3, 4]) {
+      const appearance = Object.freeze({ ...base, outfit });
+      const result = resolvePlayableAvatar(appearance, 1, gender, source, avatarManifest, [id]);
+      assert.equal(result.mode, 'png');
+      const garment = result.scene.compatibility?.find(({ component }) => component === 'outfit');
+      assert.deepEqual([garment?.status, garment?.requested, garment?.resolved], ['represented', String(outfit), '0']);
+      assert.ok(result.scene.layers.some(({ slot }) => slot === 'collar'));
+      assert.equal(appearance.outfit, outfit);
+    }
     const catalog = avatarManifest.catalog[id]!;
     const invalid: AvatarManifest = { ...avatarManifest, catalog: { ...avatarManifest.catalog, [id]: {
       ...catalog, outfit: { 0: { outfit: catalog.outfit!['0']!.outfit } },
@@ -155,6 +163,7 @@ test('Infant garment mismatches and missing collar layers preserve strict whole-
     assert.equal(removed.mode, 'procedural');
     assert.match(removed.issues.join(' '), /No PNG mapping for outfit: 0/);
     assert.equal(removed.preview?.compatibility?.find(({ component }) => component === 'outfit')?.status, 'invalid-asset');
+    assert.equal(resolvePlayableAvatar({ ...base, outfit: 4 }, 1, gender, source, invalid, [id]).mode, 'procedural');
     const missing = resolvePlayableAvatar(base, 1, gender, (path) => path.includes('/collar_infant_') ? undefined : source(path),
       avatarManifest, [id]);
     assert.equal(missing.mode, 'procedural');

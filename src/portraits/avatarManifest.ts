@@ -749,6 +749,25 @@ const adultFaceChoices = {
 const templates = { ...baseManifest.templates };
 const layers = { ...baseManifest.layers, ...fittedLayers };
 const catalog = { ...baseManifest.catalog, ...fittedCatalogs };
+
+// Preserve the eye bridge and fit each existing crop to the target pupil spacing.
+// The registered raster is shared with Adult, while the frame and compatibility are template-specific.
+export const fittedYouthEyewearChoices = ['Prescription Frames', 'Square Frames'] as const;
+for (const stage of ['child', 'teen'] as const) for (const sex of ['male', 'female'] as const) {
+  const templateId = `${stage}-${sex}` as const;
+  const adultId = `adult-${sex}` as const;
+  const { anchors } = templates[templateId]!;
+  const adult = templates[adultId]!;
+  const spacing = (points: AvatarTemplate['anchors']) => points.rightEye[0] - points.leftEye[0];
+  const scale = spacing(anchors) / spacing(adult.anchors);
+  const glasses = Object.fromEntries(fittedYouthEyewearChoices.map((choice) => {
+    const donorId = baseManifest.catalog[adultId]!.glasses![choice]!.glasses!;
+    const id = `eyewear_${stage}_${sex}_${choice === 'Prescription Frames' ? 'prescription' : 'square_frames'}`;
+    layers[id] = { ...layers[donorId]!, templates: [templateId], scale };
+    return [choice, { glasses: id }];
+  }));
+  catalog[templateId] = { ...catalog[templateId], glasses };
+}
 for (const sex of ['male', 'female'] as const) {
   const adultId = `adult-${sex}` as const;
   const id = `mature-${sex}` as const;

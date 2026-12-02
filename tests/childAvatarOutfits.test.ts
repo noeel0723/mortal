@@ -150,9 +150,11 @@ test('Child substitutions respect exact artwork, stored identities and strict mi
 });
 
 test('complete Child workbench art is still excluded from production at all Child ages', () => {
-  assert.equal(childFiles.size, 362);
+  assert.equal(childFiles.size, 366);
   assert.equal([...childFiles].filter((path) => /\/(outfit|collar)_child_/.test(path)).length, 20);
-  for (const path of webAvatarRuntimeFiles()) assert.ok(!childFiles.has(path), path);
+  const shared = webAvatarRuntimeFiles().filter((path) => childFiles.has(path));
+  assert.equal(shared.length, 4);
+  assert.ok(shared.every((path) => /\/eyewear_(?:male|female)_basic_(?:prescription|square_frames)\.png$/.test(path)));
   assert.deepEqual(webAvatarTemplateSupport, ['adult-male', 'adult-female', 'teen-male', 'teen-female']);
   for (const { id, gender, base } of styles) for (const age of [3, 7, 11]) {
     const resolution: AvatarResolution<string> = resolvePlayableAvatar(base, age, gender, () => assert.fail('Gameplay requested Child PNG.'));
