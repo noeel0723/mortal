@@ -7,6 +7,7 @@ import { familyRelation } from '../engine/kinship.ts';
 import { validNpcProgram } from '../engine/npcQualifications.ts';
 import { isActiveRomance } from '../engine/love.ts';
 import { adoptionApplicationFee } from '../engine/adoption.ts';
+import { validAppearance } from '../engine/appearance.ts';
 import { contributions, custodyArrangements } from '../engine/householdTypes.ts';
 import { datingGoals } from '../engine/dating.ts';
 import { discoveryEvent, validDatingState } from '../engine/datingDiscovery.ts';
@@ -185,6 +186,7 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
   if (application !== undefined && (!record(application) || application.applied !== year || application.due !== year + 1 ||
     typeof application.candidate !== 'string' || !new RegExp(`^npc-adoption-${year}-[1-5]$`).test(application.candidate) ||
     ids.has(application.candidate) || !cities.includes(application.city) || application.fee !== adoptionApplicationFee ||
+    (application.appearance !== undefined && !validAppearance(application.appearance)) ||
     (application.partner !== undefined && !ids.has(application.partner)))) return false;
   if (life.pending === protectionEvent ? !isIntimacyEvent(social.pendingEncounter ?? null) : social.pendingEncounter !== undefined) return false;
   const encounter = life.pending === protectionEvent ? social.pendingEncounter! : life.pending;

@@ -9,6 +9,7 @@ import { caseId, playerPatient } from './healthTypes.ts';
 import type { IllnessId } from './healthTypes.ts';
 import { clamp, postTransaction } from './journal.ts';
 import { npcRandom } from './npcs.ts';
+import { npcCatalogGrooming } from './npcAppearance.ts';
 import { cosmeticRecoveryIssue, currentRecovery, personalCareState } from './plasticSurgery.ts';
 import { localExpense } from './pricing.ts';
 import type { Contact, Life } from './types.ts';
@@ -301,14 +302,21 @@ export function progressNpcStyle(life: Life, person: Contact, profile: NpcProfil
   }
   const random = npcRandom(life, `npc-style:${person.id}`, life.year);
   if (person.age >= 6 && random.next() < .06 + profile.traits.sociability / 950) {
-    const style = random.pick(npcHairStyles);
-    appearance = { ...appearance, hair: style, outfit: random.integer(0, outfitDefaults.length - 1) };
+    const hair = random.next();
+    const outfit = random.next();
+    let beard: Appearance['beard'];
     if (person.gender === 'man' && person.age >= 17 && npcRandom(life, `facial-hair-preference:${person.id}`).next() < .45) {
-      appearance.beard = random.pick(facialHairOptions);
+      beard = random.pick(facialHairOptions);
     }
-    if (profile.savings >= 450 && random.next() < .16) {
-      appearance.accessories = { ...(appearance.accessories ?? { hat: 'None', glasses: 'None' }),
-        hat: random.pick(['None', 'Bucket Hat', 'Knit Beanie']) };
+    const hat = profile.savings >= 450 && random.next() < .16 ? random.next() : undefined;
+    if (person.gender === 'nonbinary') {
+      appearance = { ...appearance, hair: npcHairStyles[Math.floor(hair * npcHairStyles.length)]!, outfit: Math.floor(outfit * outfitDefaults.length) };
+      if (hat !== undefined) {
+        const hats = ['None', 'Bucket Hat', 'Knit Beanie'] as const;
+        appearance.accessories = { ...(appearance.accessories ?? { hat: 'None', glasses: 'None' }), hat: hats[Math.floor(hat * hats.length)]! };
+      }
+    } else {
+      appearance = npcCatalogGrooming(person, appearance, { hair, outfit, beard, hat });
     }
   }
   if (life.illnesses.some((item) => item.patient === person.id && item.illness === 'vision-limitation' && item.status === 'managed') &&

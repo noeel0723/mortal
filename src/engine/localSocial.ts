@@ -55,7 +55,7 @@ function preview(life: Life, id: string, slot: number, origin: number, interest?
   const gender = random.pick(genders);
   const lastName = npcSurnames[random.integer(0, npcSurnames.length - 1)]!;
   const name = `${random.pick(npcGivenNames[gender])} ${lastName}`;
-  const person = { ...makeNpc(life, id, Math.min(114, age), 'Acquaintance', name), gender, lastName };
+  const person = { ...makeNpc(life, id, Math.min(114, age), 'Acquaintance', name, { gender }), lastName };
   if (age >= 115) person.alive = false;
   const profile = initialNpcProfile(life, person);
   if (person.age >= 65) {

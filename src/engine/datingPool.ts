@@ -35,7 +35,7 @@ export function datingCandidate(life: Life, index: number): DatingCandidate {
   const surnameIndex = (index + Math.floor(npcRandom(life, 'dating-pool-names', life.year).next() * npcSurnames.length)) % npcSurnames.length;
   const lastName = npcSurnames[surnameIndex]!;
   const name = `${random.pick(npcGivenNames[gender])} ${lastName}`;
-  const person = { ...makeNpc(life, id, age, 'Acquaintance', name), city, gender, lastName };
+  const person = { ...makeNpc(life, id, age, 'Acquaintance', name, { gender, legacyAppearance: true }), city, lastName };
   const profile = { ...initialNpcProfile(life, person), datingGoal: random.pick(goals) };
   const credential = random.integer(2, age < 21 ? 3 : age < 25 ? 4 : 5);
   profile.education = educationLevels[credential]!;

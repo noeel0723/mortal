@@ -9,7 +9,8 @@ import { olderSiblingAtBirth } from './familyNetwork.ts';
 import { newSkills } from './skills.ts';
 import { newWorld } from './world.ts';
 import { initialWealth } from './wealth.ts';
-import { contactIdentity, creationAppearance, generateAppearance, mergeAppearance, validFace } from './appearance.ts';
+import { creationAppearance, generateAppearance, mergeAppearance, validFace } from './appearance.ts';
+import { generateNpcAppearanceV2 } from './npcAppearance.ts';
 import type { Life, Person, ProfileInput, Stat } from './types.ts';
 
 const occupations = {
@@ -62,9 +63,10 @@ export function createLife(seed: number, profile?: ProfileInput): Life {
   ] as const;
   const family: Person[] = parents.map((parent) => {
     const name = `${random.pick(givenNames[parent.gender])} ${lastName}`;
+    const age = random.integer(22, 40);
     return {
-      id: parent.id, name, ...contactIdentity(seed, parent.id, name, parent.role),
-      age: random.integer(22, 40),
+      id: parent.id, name, gender: parent.gender, age,
+      appearance: generateNpcAppearanceV2(seed, parent.id, { age, gender: parent.gender }),
       role: parent.role,
       occupation: random.pick(occupations[input.background]),
       city: input.city,

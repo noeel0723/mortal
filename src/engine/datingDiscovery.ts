@@ -9,6 +9,8 @@ import { record } from './journal.ts';
 import { changeRomance, loveIssue } from './love.ts';
 import { annualLoveSearches, consumeLoveSearch, loveSearchCount } from './loveSearch.ts';
 import { npcRandom, remember } from './npcs.ts';
+import { validAppearance } from './appearance.ts';
+import { generateNpcAppearanceV2 } from './npcAppearance.ts';
 import { relationshipMemory } from './relationships.ts';
 import { datingSources } from './socialTypes.ts';
 import type { DatingSource, SocialAction } from './socialTypes.ts';
@@ -37,6 +39,7 @@ export function pendingDatingProfile(life: Life) {
   const pending = cycle?.pending;
   if (!pending) return undefined;
   const candidate = datingCandidate(life, pending.candidate);
+  if (pending.appearance) candidate.person.appearance = pending.appearance;
   const intro = pending.source === 'date' && cycle.background === 2 ?
     npcRandom(life, `introduction:${candidate.person.id}`).pick([
       'We started talking while waiting for coffee at a local café.',
@@ -61,6 +64,7 @@ export function validDatingState(life: Life) {
   const pending = datingCycle.pending;
   if (!discovering) return pending === undefined;
   return !!pending && Number.isInteger(pending.candidate) && !life.character.causeOfDeath && pendingPerson === null && datingSources.includes(pending.source) &&
+    (pending.appearance === undefined || validAppearance(pending.appearance)) &&
     loveSearchCount(life, pending.source) > 0 && datingCycle.viewed.at(-1) === pending.candidate &&
     !life.social.people.some(({ id }) => id === `npc-pool-${life.year}-${pending.candidate}`);
 }
@@ -83,7 +87,8 @@ export function searchDatingPool(life: Life, action: Extract<SocialAction, { typ
     return null;
   }
   life.social.datingCycle = { ...life.social.datingCycle ?? { background: 2 }, year: life.year,
-    viewed: [...viewed, candidate.index], pending: { candidate: candidate.index, source } };
+    viewed: [...viewed, candidate.index], pending: { candidate: candidate.index, source,
+      appearance: generateNpcAppearanceV2(life.seed, candidate.person.id, candidate.person) } };
   life.pending = discoveryEvent;
   if (!life.seen.includes(discoveryEvent)) life.seen.push(discoveryEvent);
   record(life, 'community', `I discovered ${candidate.person.name}.`);

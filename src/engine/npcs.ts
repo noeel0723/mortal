@@ -3,7 +3,8 @@ import { jobs, jobById } from '../data/jobs.ts';
 import { institutionById, programById, programs } from '../data/academics.ts';
 import { employers } from '../data/employers.ts';
 import { cities, genders } from '../data/veyra.ts';
-import { contactIdentity, generateAppearance } from './appearance.ts';
+import { contactGender, generateAppearance } from './appearance.ts';
+import { generateNpcAppearanceV2, progressNpcHairAtBoundary } from './npcAppearance.ts';
 import { recordContactDeath } from './death.ts';
 import { recordNotice } from './eventNotices.ts';
 import { coveredChildCommitments, hasSharedEssentials, settleHousehold } from './household.ts';
@@ -19,7 +20,7 @@ import { national } from './world.ts';
 import type { WorldState } from './worldTypes.ts';
 import { traits } from './socialTypes.ts';
 import type { NpcProfile, SocialPerson, SocialState, Traits } from './socialTypes.ts';
-import type { Contact, Life } from './types.ts';
+import type { Contact, Gender, Life } from './types.ts';
 
 export const npcAnnualLimit = 18;
 export const newPeopleLimit = 36;
@@ -165,12 +166,14 @@ export function cloneSocial(social: SocialState): SocialState {
   };
 }
 
-export function makeNpc(life: Life, id: string, age: number, role: SocialPerson['role'], name?: string): SocialPerson {
+export function makeNpc(life: Life, id: string, age: number, role: SocialPerson['role'], name?: string,
+  options?: { gender?: Gender; legacyAppearance?: boolean }): SocialPerson {
   const random = npcRandom(life, id);
   const gender = random.pick(genders);
-  const identity = name ? { name, ...contactIdentity(life.seed, id, name, role) } :
-    { ...npcNamePicker(life)(random, gender), appearance: generateAppearance(life.seed, id) };
-  return { id, role, ...identity, friend: false, age,
+  const identity = name ? { name, gender: options?.gender ?? contactGender(life.seed, id, name, role) } :
+    npcNamePicker(life)(random, options?.gender ?? gender);
+  const appearance = options?.legacyAppearance ? generateAppearance(life.seed, id) : generateNpcAppearanceV2(life.seed, id, { age, gender: identity.gender });
+  return { id, role, ...identity, appearance, friend: false, age,
     city: life.character.city, alive: true, health: random.integer(75, 96), occupation: age < 6 ? 'At home' : age < 18 ? 'Student' : 'Job seeker',
     bond: { affection: role === 'Acquaintance' ? 40 : 73, trust: role === 'Acquaintance' ? 35 : 73,
       familiarity: 20, compatibility: random.integer(48, 88), respect: 48, resentment: 0 } };
@@ -192,6 +195,7 @@ export function ageNewPeople(life: Life, maxAge: number, aged = new Set<string>(
     if (person.age >= maxAge || person.health === 0) {
       recordContactDeath(life, person, person.health === 0 ? 'Declining health' : 'Natural causes', isFamily(life, person.id) ? 'family' : 'community');
     }
+    progressNpcHairAtBoundary(life.seed, person, person.age - 1);
     const child = life.social.children[person.id];
     if (child && person.alive && person.age <= 18) {
       const profile = ensureNpc(life, person);

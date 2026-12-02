@@ -9,6 +9,8 @@ import type { CommunityFriend, Life, LifeEvent } from './types.ts';
 
 export function libraryGuest(life: Life): CommunityFriend {
   const id = `library-${life.year}`;
+  const existing = life.communityFriends.find((person) => person.id === id);
+  if (existing) return existing;
   const random = seededRandom(life.seed ^ Math.imul(life.year, 0xa14df399));
   const identity = npcNamePicker(life)(random);
   // The journal already contains the guest introduced by an unresolved encounter in an older save.
@@ -55,6 +57,6 @@ export function visitLibrary(life: Life) {
 
 export function befriendLibraryGuest(life: Life) {
   const guest = libraryGuest(life);
-  life.communityFriends.push(guest);
+  if (!life.communityFriends.includes(guest)) life.communityFriends.push(guest);
   return `I became friends with ${guest.name} at the library. We planned to meet again and spend more time ${guest.hobby}.`;
 }

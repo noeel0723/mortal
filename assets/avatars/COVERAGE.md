@@ -7,6 +7,8 @@ The six backgrounds are applied behind the layers as solid colors.
 
 The [cross-age audit](CROSS-AGE-COMPATIBILITY-AUDIT.md) describes age-specific choices, joint equipment dependencies, and generator coverage.
 
+The [NPC Appearance V2 audit](NPC-APPEARANCE-V2-AUDIT.md) compares fresh default generation under isolated eligibility. The runtime availability table below describes actual web gameplay support.
+
 Each PNG portrait requires compatible assets for its exact age and gender template. Unavailable stages, nonbinary characters, and unsupported combinations use the complete procedural portrait for their age.
 
 ## Web template availability

@@ -20,4 +20,5 @@ export type HouseholdAction = { type: 'household'; person: string } & (
   { action: 'custody-visit'; child: string }
 );
 
-export type AdoptionApplication = { candidate: string; city: import('./types.ts').City; applied: number; due: number; partner?: string; fee: number };
+export type AdoptionApplication = { candidate: string; city: import('./types.ts').City; applied: number; due: number; partner?: string; fee: number;
+  appearance?: import('./appearance.ts').Appearance };

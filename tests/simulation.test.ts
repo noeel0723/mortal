@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { decodeLife } from '../src/database/codec.ts';
 import { eventPopup } from '../src/eventView.ts';
 import { createLife } from '../src/engine/create.ts';
+import { generateAppearance } from '../src/engine/appearance.ts';
 import { gifts } from '../src/data/gifts.ts';
 import { giftPrice } from '../src/engine/gifts.ts';
 import { seededRandom } from '../src/engine/random.ts';
@@ -136,7 +137,7 @@ test('opening a legacy student save generates the current roster without losing 
   assert.equal(restored.version, 11);
   assert.deepEqual(restored.schoolContacts, decodeLife(legacy).schoolContacts);
   assert.deepEqual(restored.schoolContacts.map(({ id, age, appearance }) => ({ id, age, appearance })),
-    life.schoolContacts.map(({ id, age, appearance }) => ({ id, age, appearance })));
+    life.schoolContacts.map(({ id, age }) => ({ id, age, appearance: generateAppearance(life.seed, id) })));
   assert.deepEqual(restored.character, life.character);
   assert.deepEqual(restored.journal, life.journal);
   assert.equal(restored.random, life.random);

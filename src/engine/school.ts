@@ -1,6 +1,7 @@
 import { institutionById } from '../data/academics.ts';
 import { educationLabels } from '../data/veyra.ts';
 import { seededRandom } from './random.ts';
+import { generateNpcAppearanceV2 } from './npcAppearance.ts';
 import { generateAppearance } from './appearance.ts';
 import { npcNamePicker } from './npcNames.ts';
 import type { Education, Life, SchoolContact, SchoolStage } from './types.ts';
@@ -19,7 +20,7 @@ export function educationAt(age: number): Education {
   return age < 18 ? 'high' : 'completed';
 }
 
-export function createSchoolClass(life: Life, stage: SchoolStage): SchoolContact[] {
+export function createSchoolClass(life: Life, stage: SchoolStage, legacyAppearance = false): SchoolContact[] {
   const { character } = life;
   const random = seededRandom(life.seed ^ Math.imul(entryAges[stage], 0x9e3779b9));
   const pickName = npcNamePicker(life);
@@ -29,9 +30,10 @@ export function createSchoolClass(life: Life, stage: SchoolStage): SchoolContact
     const id = `school-${stage}-${index}`;
     const identity = pickName(seededRandom(random.integer(0, 0xffffffff)));
     const role = teacher ? 'Teacher' : 'Classmate';
+    const age = teacher ? random.integer(27, 48) + yearsEnrolled : character.age;
+    const appearance = legacyAppearance ? generateAppearance(life.seed, id) : generateNpcAppearanceV2(life.seed, id, { age, gender: identity.gender });
     return {
-      id, role, ...identity, appearance: generateAppearance(life.seed, id),
-      age: teacher ? random.integer(27, 48) + yearsEnrolled : character.age,
+      id, role, ...identity, age, appearance,
       occupation: teacher ? `${educationLabels[stage]} teacher` : 'Student',
       city: character.city,
       health: random.integer(70, 98),
@@ -59,7 +61,7 @@ export function createProgramClass(life: Life, enrollment: Enrollment): SchoolCo
     const identity = pickName(seededRandom(random.integer(0, 0xffffffff)));
     const role = professor ? 'Professor' : 'Student';
     return {
-      id, role, ...identity, appearance: generateAppearance(life.seed, id), cohortId: enrollment.id, stage: enrollment.level,
+      id, role, ...identity, appearance: generateNpcAppearanceV2(life.seed, id, { age, gender: identity.gender }), cohortId: enrollment.id, stage: enrollment.level,
       occupation: role,
       age, ...(professor ? {} : { graduationAge: age + enrollment.duration }), friend: false,
       city, health: random.integer(70, 98), alive: true,

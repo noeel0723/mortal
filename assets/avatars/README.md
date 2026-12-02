@@ -29,6 +29,8 @@ The template resolver reads the character's saved `Appearance`. Skin, eyes, eyeb
 
 Select **View → Cross-age comparison** to inspect one Appearance at all six representative ages. The cards show requested IDs, exact and substituted parts, Infant age representations, incompatibilities, required PNGs, and the full fallback when needed. The Stage workbench retains reference, alignment, and compact-size controls. `node scripts/report-lifespan-readiness.mjs` checks the shared inventory and compares the same generated looks before and after Phase 9. `--verify-build` also checks production and offline exclusions. See the [cross-age audit and NPC generation handoff](CROSS-AGE-COMPATIBILITY-AUDIT.md).
 
+Fresh NPCs use `generateNpcAppearanceV2()` with their final age and gender. It queries the registered catalog and validates a complete scene through the shared resolver. Changing stages can advance an unsupported NPC hairstyle while preserving facial identity, hair color, dye, clothing and equipment. Legacy reconstruction and random player starts still use `generateAppearance()`. Run `node scripts/report-npc-appearance-v2.mjs` for the population comparison and see the [generator audit and inheritance handoff](NPC-APPEARANCE-V2-AUDIT.md).
+
 ## Registering components
 
 The shared manifest lives in `src/portraits/avatarManifest.ts`. Both adult templates have a 1254 × 1254 canvas. Coordinates start at the upper-left canvas corner and are expressed in source pixels. Left and right refer to the viewer. The base heads use a 1:1 frame, centered near x=626–627 without scaling or cropping. Crown, earlobe, chin, and collar points follow the clean heads. Brow, eye, glasses, nose, and mouth placements are working guides aligned from the complete reference portraits.

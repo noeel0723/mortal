@@ -53,11 +53,14 @@ export const creationAppearance: Appearance = {
   skin: 1, background: 0, outfit: 0,
 };
 
-export function contactIdentity(seed: number, id: string, name: string, role: string) {
+export function contactGender(seed: number, id: string, name: string, role: string): Gender {
   const given = name.split(' ')[0];
-  const gender: Gender = role === 'Mother' ? 'woman' : role === 'Father' ? 'man' :
+  return role === 'Mother' ? 'woman' : role === 'Father' ? 'man' :
     genders.find((candidate) => npcGivenNames[candidate].includes(given ?? '')) ?? options(seed, id).pick(genders);
-  return { gender, appearance: generateAppearance(seed, id) };
+}
+
+export function contactIdentity(seed: number, id: string, name: string, role: string) {
+  return { gender: contactGender(seed, id, name, role), appearance: generateAppearance(seed, id) };
 }
 
 function object(value: unknown): value is Record<string, unknown> {

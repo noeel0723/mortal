@@ -10,6 +10,7 @@ import { householdFor, householdMembers, partnerAssetShare, settleChildSupport }
 import { postTransaction } from '../src/engine/journal.ts';
 import { closeKin, familyRelation } from '../src/engine/kinship.ts';
 import { changeRomance, loveIssue } from '../src/engine/love.ts';
+import { generateNpcAppearanceV2 } from '../src/engine/npcAppearance.ts';
 import { ensureNpc, makeNpc, npcRandom, remember } from '../src/engine/npcs.ts';
 import { startNpcUnion } from '../src/engine/npcUnions.ts';
 import { openConcern, relationshipCondition, relationshipSatisfaction, stateFor } from '../src/engine/relationships.ts';
@@ -182,6 +183,8 @@ test('a saved pregnancy follows the birth parent’s residence when the couple l
   const next = act(decodeLife(JSON.stringify(life)), { type: 'age' });
   const child = next.social.people.find(({ id }) => Object.hasOwn(next.social.children, id))!;
   assert.ok(child.name.startsWith('Ari '));
+  assert.equal(child.age, 0);
+  assert.deepEqual(child.appearance, generateNpcAppearanceV2(next.seed, child.id, child));
   assert.equal(child.city, spouse.city);
   assert.deepEqual(next.social.parents[child.id], ['self', spouse.id]);
   assert.equal(next.social.custody?.[child.id]?.residence, 'other');

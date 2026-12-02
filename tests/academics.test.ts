@@ -5,6 +5,7 @@ import { programById } from '../src/data/academics.ts';
 import { eventById } from '../src/data/events.ts';
 import { highestQualification, latestApplication } from '../src/engine/academics.ts';
 import { createLife } from '../src/engine/create.ts';
+import { generateAppearance } from '../src/engine/appearance.ts';
 import { currentClass } from '../src/engine/school.ts';
 import { programCompetencies } from '../src/engine/skillIntegration.ts';
 import { skillAt } from '../src/engine/skills.ts';
@@ -229,7 +230,7 @@ test('a version 1 graduate gets a migration credential with no invented grades o
   assert.deepEqual(restored.academic.history, []);
   assert.equal(highestQualification(restored)?.performance, null);
   assert.equal(highestQualification(restored)?.year, life.year);
-  assert.deepEqual(restored.schoolContacts, life.schoolContacts);
+  assert.deepEqual(restored.schoolContacts, life.schoolContacts.map((person) => ({ ...person, appearance: generateAppearance(life.seed, person.id) })));
   assert.deepEqual(restored.transactions, life.transactions);
   assert.equal(restored.random, life.random);
   assert.throws(() => decodeLife(JSON.stringify({ ...restored, academic: null })), /invalid academic data/);

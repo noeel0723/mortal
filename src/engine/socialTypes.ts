@@ -1,4 +1,5 @@
 import type { City, Gender, Person } from './types.ts';
+import type { Appearance } from './appearance.ts';
 import type { DatingGoal, DatingPreferences, DatingProfile } from './dating.ts';
 import type { RelationshipCareAction, RelationshipState } from './relationshipTypes.ts';
 import type { FirstDateVenue } from './firstDates.ts';
@@ -41,7 +42,8 @@ export const socialEvents = ['social-dinner', 'social-time', 'social-proposal', 
 export type SocialEventId = typeof socialEvents[number];
 export const datingSources = ['spotlight', 'date', 'app', 'lgbtq', 'casual', 'matchmaking'] as const;
 export type DatingSource = typeof datingSources[number];
-export type DatingCycle = { year: number; viewed: number[]; background?: 2; pending?: { candidate: number; source: DatingSource } };
+export type DatingCycle = { year: number; viewed: number[]; background?: 2;
+  pending?: { candidate: number; source: DatingSource; appearance?: Appearance } };
 export const meetingSources = ['neighborhood', 'hobbies', 'library'] as const;
 export type MeetingSource = typeof meetingSources[number];
 export type VehicleKind = 'cars' | 'motorcycles';
@@ -54,6 +56,7 @@ export type SocialState = {
   romances: Romance[]; relationships: Record<string, RelationshipState>; pendingPerson: string | null; pendingGuest?: string;
   pregnancies?: Pregnancy[];
   pendingMeeting?: MeetingSource;
+  pendingMeetingAppearance?: Appearance;
   pendingEncounter?: IntimacyEvent;
   datingProfile?: DatingProfile;
   datingCycle?: DatingCycle;

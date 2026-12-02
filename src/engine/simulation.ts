@@ -36,6 +36,7 @@ import { activityAgingOffset, doWellbeing, recoverAnnualStress, wellbeingIssue }
 import { advanceClubMemberships, advanceNeighborhood, performLocalSocial } from './localSocial.ts';
 import { applyLove } from './love.ts';
 import { advanceNpcLives, ageNewPeople, cloneSocial, remember, syncNpcs } from './npcs.ts';
+import { progressNpcHairAtBoundary } from './npcAppearance.ts';
 import { applyPropertyAction, movingAge } from './property.ts';
 import { advanceAppearance, cancelConsultation, closeAppearanceOnDeath, consultSurgery, finishSurgery, performSurgery, personalCareState } from './plasticSurgery.ts';
 import { seededRandom } from './random.ts';
@@ -113,6 +114,7 @@ function ageUp(life: Life) {
     if (person.age > 70 && (person.health === 0 || person.age >= maxAge || random.next() < (person.age - 70) / 500)) {
       recordContactDeath(life, person, person.health === 0 ? 'Declining health' : 'Natural causes', 'family', { happiness: -10, stress: 10 });
     }
+    progressNpcHairAtBoundary(life.seed, person, person.age - 1);
   }
   for (const person of life.schoolContacts) {
     if (!person.alive || aged.has(person.id)) continue;
@@ -122,6 +124,7 @@ function ageUp(life: Life) {
     if (person.age >= maxAge || person.health === 0) {
       recordContactDeath(life, person, person.health === 0 ? 'Declining health' : 'Natural causes', 'school');
     }
+    progressNpcHairAtBoundary(life.seed, person, person.age - 1);
     if (person.alive && !life.social.profiles[person.id]?.job && life.social.profiles[person.id]?.status !== 'retired') advanceContactOccupation(person);
   }
   for (const person of life.communityFriends) {
@@ -133,6 +136,7 @@ function ageUp(life: Life) {
     if (person.age >= maxAge || person.health === 0) {
       recordContactDeath(life, person, person.health === 0 ? 'Declining health' : 'Natural causes', 'community', { happiness: -5 });
     }
+    progressNpcHairAtBoundary(life.seed, person, person.age - 1);
   }
   ageWorkplace(life, maxAge, aged);
   ageNewPeople(life, maxAge, aged);

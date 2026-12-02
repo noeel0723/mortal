@@ -65,9 +65,10 @@ test('version 2 saves gain stable portraits and preserve existing contacts, frie
     schoolContacts: life.schoolContacts.map((person) => ({ ...person, appearance: undefined, gender: undefined })),
   });
   const restored = decodeLife(snapshot);
-  const oldAppearance = (person: (typeof life.family)[number]) => ({ ...person, appearance: generateAppearance(life.seed, person.id) });
+  const oldAppearance = <T extends { id: string }>(person: T) => ({ ...person, appearance: generateAppearance(life.seed, person.id) });
   assert.deepEqual({ ...restored, social: undefined, world: undefined, wealth: undefined },
-    { ...life, family: life.family.map(oldAppearance), illnesses: [], notices: [], social: undefined, world: undefined, wealth: undefined });
+    { ...life, family: life.family.map(oldAppearance), schoolContacts: life.schoolContacts.map(oldAppearance),
+      illnesses: [], notices: [], social: undefined, world: undefined, wealth: undefined });
   assert.equal(restored.schoolContacts.find(({ id }) => id === contact.id)?.friend, true);
   assert.ok(restored.schoolContacts.every((person) => genders.includes(person.gender)));
   const signatures = new Set(restored.schoolContacts.map((person) => portraitSrc(person.appearance, person.age, person.gender)));

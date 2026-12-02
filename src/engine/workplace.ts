@@ -1,5 +1,5 @@
 import { employerById } from '../data/employers.ts';
-import { generateAppearance } from './appearance.ts';
+import { generateNpcAppearanceV2, progressNpcHairAtBoundary } from './npcAppearance.ts';
 import { recordContactDeath } from './death.ts';
 import { clamp } from './journal.ts';
 import { npcNamePicker } from './npcNames.ts';
@@ -36,9 +36,10 @@ export function ensureWorkplace(life: Life, employerId: string) {
   roles.forEach((role, index) => {
     const id = `work-${employerId}-${index}`;
     const identity = pickName(seededRandom(random.integer(0, 0xffffffff)));
+    const age = random.integer(index < 2 ? 30 : 21, index < 2 ? 57 : 49);
     life.career.contacts.push({
-      id, ...identity, appearance: generateAppearance(life.seed, id), employerId, role, friend: false,
-      age: random.integer(index < 2 ? 30 : 21, index < 2 ? 57 : 49), occupation: occupation[index]!,
+      id, ...identity, appearance: generateNpcAppearanceV2(life.seed, id, { age, gender: identity.gender }), employerId, role, friend: false,
+      age, occupation: occupation[index]!,
       city: employer.city, health: random.integer(74, 98), alive: true,
       bond: { affection: random.integer(25, 52), trust: random.integer(25, 51), respect: random.integer(36, 62),
         compatibility: random.integer(25, 62), resentment: random.integer(0, 7), familiarity: random.integer(10, 24) },
@@ -55,5 +56,6 @@ export function ageWorkplace(life: Life, maxAge: number, aged = new Set<string>(
     if (person.age >= maxAge || !person.health) {
       recordContactDeath(life, person, !person.health ? 'Declining health' : 'Natural causes', 'career');
     }
+    progressNpcHairAtBoundary(life.seed, person, person.age - 1);
   }
 }

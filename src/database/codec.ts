@@ -191,7 +191,7 @@ export function decodeLife(json: string): Life {
     if (schoolContacts === undefined) {
       life.schoolContacts = [];
       const stage = life.character.education;
-      if (isSchoolStage(stage)) life.schoolContacts = createSchoolClass(life, stage);
+      if (isSchoolStage(stage)) life.schoolContacts = createSchoolClass(life, stage, true);
     }
     for (const person of life.schoolContacts) if (person.alive) advanceContactOccupation(person);
   } else if (!validAcademicState(value.academic, Number(character.birthYear), year)) {

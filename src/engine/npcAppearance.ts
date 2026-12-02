@@ -1,0 +1,182 @@
+import { avatarCombinationRequirements, avatarRepresentations, compatibleBasicOutfits, compatibleHairstylesAcross,
+  exactAvatarChoices, inspectAvatarAppearance, lifespanAvatarTemplates, lifespanPhysicalTraits } from '../portraits/avatarCatalogQueries.ts';
+import { avatarTemplateFor } from '../portraits/avatarManifest.ts';
+import type { AvatarTemplateId } from '../portraits/avatarManifest.ts';
+import { avatarBackgrounds } from '../portraits/avatarPalettes.ts';
+import { portraitAge } from '../portraits/portraitAge.ts';
+import { appearanceOptions, facialDetails, generateAppearance } from './appearance.ts';
+import type { Appearance } from './appearance.ts';
+import { seededRandom } from './random.ts';
+import type { Contact, Gender } from './types.ts';
+
+type Context = Pick<Contact, 'age' | 'gender'>;
+export type NpcPhysicalTraits = Pick<Appearance, 'skin' | 'hairColor' | 'eyeColor' | 'eyes' | 'eyebrows' | 'nose' | 'mouth' | 'freckles'>;
+type Weighted<T> = readonly { value: T; weight: number }[];
+
+function appearanceRandom(seed: number, id: string, stream: string) {
+  let hash = (seed ^ 0x5bd1e995) >>> 0;
+  for (const letter of `npc-appearance:v2:${stream}:${id}`) hash = Math.imul(hash ^ letter.codePointAt(0)!, 16777619);
+  return seededRandom(hash);
+}
+
+function choose<T>(values: Weighted<T>, roll: number): T | undefined {
+  let index = roll * values.reduce((total, { weight }) => total + weight, 0);
+  for (const { value, weight } of values) {
+    index -= weight;
+    if (index < 0) return value;
+  }
+  return values.at(-1)?.value;
+}
+
+function preferredFirst<T>(pool: Weighted<T>, roll: number): T[] {
+  const primary = choose(pool, roll);
+  if (primary === undefined) return [];
+  const values = pool.map(({ value }) => value);
+  const offset = values.indexOf(primary);
+  return [...values.slice(offset), ...values.slice(0, offset)];
+}
+
+function physicalChoices(gender: 'man' | 'woman') {
+  const compatible = lifespanPhysicalTraits(lifespanAvatarTemplates.filter((entry) => entry.gender === gender).map(({ id }) => id));
+  const allowed = <T extends string>(values: readonly T[], supported: readonly string[]) => values.filter((value) => supported.includes(value));
+  return { ...compatible,
+    eyes: allowed(appearanceOptions.eyes.values, compatible.eyes), eyebrows: allowed(facialDetails.eyebrows.values, compatible.eyebrows),
+    mouth: allowed(appearanceOptions.mouth.values, compatible.mouth), nose: allowed(appearanceOptions.nose.values, compatible.nose),
+  };
+}
+
+const physicalCache = new Map<'man' | 'woman', ReturnType<typeof physicalChoices>>();
+function physicalPool(gender: 'man' | 'woman') {
+  let choices = physicalCache.get(gender);
+  if (!choices) {
+    choices = physicalChoices(gender);
+    physicalCache.set(gender, choices);
+  }
+  return choices;
+}
+
+export function generateNpcPhysicalTraitsV2(seed: number, id: string, gender: Gender): NpcPhysicalTraits {
+  if (gender === 'nonbinary') {
+    const { skin, hairColor, eyeColor, eyes, eyebrows, nose, mouth, freckles } = generateAppearance(seed, id);
+    return { skin, hairColor, eyeColor, eyes, eyebrows, nose, mouth, freckles };
+  }
+  const pool = physicalPool(gender);
+  const random = appearanceRandom(seed, id, 'physical');
+  const pick = <T>(values: readonly T[], fallback: T) => values[random.integer(0, values.length - 1)] ?? fallback;
+  return {
+    skin: pick(pool.skin, 1),
+    hairColor: pick(pool.hairColor, 'Ink'),
+    eyeColor: pick(pool.eyeColor, 'Brown'),
+    eyes: pick(pool.eyes, 'Almond'),
+    eyebrows: pick(pool.eyebrows, 'Classic'),
+    nose: pick(pool.nose, 'Button'),
+    mouth: pick(pool.mouth, 'Natural'),
+    ...(pool.freckles.includes('Freckles') && random.next() < .12 && { freckles: 'Freckles' as const }),
+  };
+}
+
+type StylePool = {
+  hair: Weighted<Appearance['hair']>;
+  supportedHair: ReadonlySet<string>;
+  outfits: Weighted<number>;
+  hats: readonly NonNullable<Appearance['accessories']>['hat'][];
+  beards: ReadonlySet<string>;
+};
+const styleCache = new Map<AvatarTemplateId, StylePool>();
+const everydayHats = ['Black Cap', 'White Cap'] as const;
+
+function stylePool({ age, gender }: Context) {
+  const stage = portraitAge(age);
+  const id = avatarTemplateFor(stage, gender);
+  if (!id) return undefined;
+  const cached = styleCache.get(id);
+  if (cached) return cached;
+  const exact = new Set(exactAvatarChoices(id, 'hair').map(({ requested }) => requested));
+  const represented = avatarRepresentations(id, 'hair').map(({ requested }) => requested);
+  const nearby = lifespanAvatarTemplates.filter((entry) => entry.gender === gender &&
+    (stage === 'infant' ? entry.stage === 'infant' || entry.stage === 'child' : entry.stage !== 'infant')).map((entry) => entry.id);
+  const continuous = new Set(compatibleHairstylesAcross(nearby).map(({ requested }) => requested));
+  const supportedHair = new Set([...exact, ...represented]);
+  const hair = appearanceOptions.hair.values.filter((value) => exact.has(value) || (!exact.size && supportedHair.has(value)))
+    .map((value) => ({ value, weight: value === 'Bald' ? stage === 'infant' ? 3 : 1 :
+      (continuous.has(value) ? 2 : 0) + (stage === 'child' && ['Buzz Cut', 'Mullet', 'Two-Tone Long Layers'].includes(value) ? 2 : 5) }));
+  const outfits = compatibleBasicOutfits(id).map(({ requested, status }) => ({ value: Number(requested), weight:
+    status === 'represented' ? 1 : stage === 'infant' ? 16 : ['adult', 'mature', 'elder'].includes(stage) && requested === '0' ? 2 : 5 }));
+  const requirements = avatarCombinationRequirements(id);
+  const readyHats = new Set(exactAvatarChoices(id, 'hat').filter(({ assetIds }) =>
+    assetIds.every((asset) => !requirements.headwearRequiringFrontHair.includes(asset))).map(({ requested }) => requested));
+  const hats = everydayHats.filter((value) => readyHats.has(value));
+  const beards = new Set(exactAvatarChoices(id, 'beard').map(({ requested }) => requested));
+  const pool = { hair, supportedHair, outfits, hats, beards };
+  styleCache.set(id, pool);
+  return pool;
+}
+
+function compatible(appearance: Appearance, context: Context) {
+  return inspectAvatarAppearance(appearance, context.age, context.gender).status !== 'procedural';
+}
+
+export function generateNpcAppearanceV2(seed: number, id: string, context: Context): Appearance {
+  const pool = stylePool(context);
+  if (!pool) return generateAppearance(seed, id);
+  const hairRoll = appearanceRandom(seed, id, 'hair').next();
+  const outfitRoll = appearanceRandom(seed, id, 'clothing').next();
+  const appearance: Appearance = { ...generateNpcPhysicalTraitsV2(seed, id, context.gender), hair: choose(pool.hair, hairRoll) ?? 'Bald',
+    outfit: choose(pool.outfits, outfitRoll) ?? 0, background: appearanceRandom(seed, id, 'background').integer(0, avatarBackgrounds.length - 1) };
+  if (compatible(appearance, context)) return appearance;
+  // Recheck the finite styling pool with the same physical identity. Preserve the generated values if no scene is possible.
+  for (const hair of preferredFirst(pool.hair, hairRoll)) for (const outfit of preferredFirst(pool.outfits, outfitRoll)) {
+    if (hair === appearance.hair && outfit === appearance.outfit) continue;
+    const candidate = { ...appearance, hair, outfit };
+    if (compatible(candidate, context)) return candidate;
+  }
+  return appearance;
+}
+
+export function progressNpcHairAtBoundary(seed: number, person: Contact, previousAge: number) {
+  if (!person.alive || portraitAge(previousAge) === portraitAge(person.age)) return;
+  const pool = stylePool(person);
+  if (!pool || pool.supportedHair.has(person.appearance.hair)) return;
+  const appearance = person.appearance;
+  const issues = new Set(inspectAvatarAppearance(appearance, person.age, person.gender).fallbackReasons);
+  const roll = appearanceRandom(seed, person.id, `age-transition:${portraitAge(person.age)}`).next();
+  for (const hair of preferredFirst(pool.hair, roll)) {
+    const candidate = { ...appearance, hair };
+    // Existing equipment and unrelated gaps should neither disappear nor block a valid hair-only transition.
+    const result = inspectAvatarAppearance(candidate, person.age, person.gender);
+    if (result.decisions.some(({ component, status }) => component === 'hair' && status === 'exact') &&
+        result.fallbackReasons.every((issue) => issues.has(issue))) {
+      person.appearance = candidate;
+      return;
+    }
+  }
+}
+
+export function npcCatalogGrooming(person: Contact, appearance: Appearance, rolls: { hair: number; outfit: number;
+  beard?: Appearance['beard']; hat?: number }): Appearance {
+  const pool = stylePool(person);
+  if (!pool) return appearance;
+  // Grooming cannot repair a fixed face, garment or equipped cosmetic. Skip the search in that case.
+  const { decisions } = inspectAvatarAppearance(appearance, person.age, person.gender);
+  if (decisions.some(({ status, component }) => ['unresolved', 'invalid-asset'].includes(status) && component !== 'hair' &&
+      (component !== 'outfit' || !!appearance.wear?.outfit))) return appearance;
+  const hairs = preferredFirst(pool.hair, rolls.hair);
+  const outfits = appearance.wear?.outfit ? [appearance.outfit] : preferredFirst(pool.outfits, rolls.outfit);
+  for (const hair of hairs) for (const outfit of outfits) {
+    let candidate = { ...appearance, hair, outfit };
+    if (!compatible(candidate, person)) continue;
+    if (rolls.beard && (rolls.beard === 'Clean Shaven' || pool.beards.has(rolls.beard))) {
+      const bearded = { ...candidate, beard: rolls.beard };
+      if (compatible(bearded, person)) candidate = bearded;
+    }
+    if (rolls.hat !== undefined && !appearance.wear?.hat && (!appearance.accessories?.hat || appearance.accessories.hat === 'None')) {
+      const hat = pool.hats[Math.floor(rolls.hat * (pool.hats.length + 1))];
+      if (hat) {
+        const covered = { ...candidate, accessories: { ...candidate.accessories, hat, glasses: candidate.accessories?.glasses ?? 'None' } };
+        if (compatible(covered, person)) candidate = covered;
+      }
+    }
+    return candidate;
+  }
+  return appearance;
+}

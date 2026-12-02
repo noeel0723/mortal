@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { generateAppearance } from '../src/engine/appearance.ts';
 import { createRepository, migrate } from '../src/database/repository.ts';
 import type { Database } from '../src/database/repository.ts';
 import { createLife } from '../src/engine/create.ts';
@@ -129,7 +130,7 @@ test('SQLite opens a version 1 slot and saves the migrated payload on the next a
     const restored = await repository.load(slot.id);
     assert.equal(restored.life.version, 11);
     assert.equal(restored.life.pending, 'first-classroom');
-    assert.deepEqual(restored.life.schoolContacts, legacy.schoolContacts);
+    assert.deepEqual(restored.life.schoolContacts, legacy.schoolContacts.map((person) => ({ ...person, appearance: generateAppearance(life.seed, person.id) })));
     assert.deepEqual(restored.life.journal, legacy.journal);
     assert.deepEqual(restored.life.transactions, legacy.transactions);
     assert.deepEqual(restored.life.scheduled, legacy.scheduled);
