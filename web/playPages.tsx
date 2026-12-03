@@ -1,13 +1,14 @@
-import { appearanceLinks, careClinicalLink, defaultChoice, personalStyleLinks, styleGroups, styleScreen, styleScreens, type StyleRow, type StyleScreen } from '../src/styleView';
+import { careClinicalLink, defaultChoice, styleGroups, styleScreen, styleScreens, type StyleRow, type StyleScreen } from '../src/styleView';
 import { stylePreview, styleQuote } from '../src/engine/personalStyle';
 import { styleItems } from '../src/data/personalStyle';
 import { webAppearanceCatalog } from './appearanceCatalog';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { cinemaOptions, opensCinema, travelActivities, type ActivityControl } from '../src/activityView';
+import { cinemaOptions, opensCinema, type ActivityControl } from '../src/activityView';
+import { activityCatalog } from './activityCatalog';
 import { lifestyleDetails, lifestyleFacts, lifestylePages, mindAndBodyGroups } from '../src/lifestyleView';
 import type { LifestyleGroup } from '../src/lifestyleView';
-import { isSocialPage, localSocialGroups, localSocialTitle, socialActivityLinks, socialPages } from '../src/localSocialView';
+import { isSocialPage, localSocialGroups, localSocialTitle, socialPages } from '../src/localSocialView';
 import { assetById, assetKinds } from '../src/data/shops';
 import type { AssetListing } from '../src/data/shops';
 import { backgroundLabels, genderLabels, talentLabels } from '../src/data/veyra';
@@ -34,7 +35,7 @@ import type { DatingAppSource } from '../src/engine/dating';
 import { childParents, datingCandidates, datingControls, datingSummary, directoryCategories, directorySorts, familyTreeGroups, hookupControl, relationshipCareControls,
   relationshipControls, relationshipDialog, relationshipGroups, relationshipOverview, relationshipSections } from '../src/socialView';
 import type { DirectoryCategory, DirectorySort, RelationshipDialogKind } from '../src/socialView';
-import { accessoryIssue, applyAccessories, accessoryOptions, canEditFace, chooseGlasses, chooseLenses, hasVisionPrescription, noAccessories } from '../src/engine/appearance';
+import { accessoryIssue, applyAccessories, accessoryOptions, chooseGlasses, chooseLenses, hasVisionPrescription, noAccessories } from '../src/engine/appearance';
 import type { Accessories } from '../src/engine/appearance';
 import { adoptionCandidates, adoptionIssue } from '../src/engine/adoption';
 import { findProcedure, procedures, surgeryIssue } from '../src/engine/plasticSurgery';
@@ -49,6 +50,7 @@ import { estateHistory, estateRows, familyMilestoneRows, finalAssetRows, finalSk
 import type { FinanceControl } from '../src/wealthView';
 import { activeCoworkers } from '../src/engine/workplace';
 import type { HealthService } from '../src/engine/healthTypes';
+import { playerPatient } from '../src/engine/healthTypes';
 import { careSelection, careServices, profileHealthRows } from '../src/healthView';
 import { clinicDetails, doctorsSections, healthcareFacts, isMedicalMenu, medicalMenus } from '../src/medicalView';
 import type { MedicalMenu } from '../src/medicalView';
@@ -62,7 +64,7 @@ import type { Action, City, Contact, Life } from '../src/engine/types';
 import { en, money, statLabels } from '../src/i18n/en';
 import type { Emoji } from '../src/theme/tokens';
 import { useGame } from './browserStore';
-import { activitySkillCategories, annualTrainingSummary, skillCategory, skillDetails, skillGroups } from '../src/skillView';
+import { annualTrainingSummary, skillCategory, skillDetails, skillGroups } from '../src/skillView';
 import { cityFromSlug, cityReport, compareCities, currentNews, industryReport, relocationDescription, worldHistory, worldOverview, worldReports } from '../src/worldView';
 import { Achievements, Settings } from './menu';
 import { AppearancePage, Portrait, webFittedOutfitLabels } from './portraits';
@@ -237,6 +239,7 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
 }) {
   let parent = parentPages[page] ?? 'journal';
   if (page === 'style-care' && detail === 'accessory-shop') parent = 'accessories';
+  if (page === 'doctor' && (detail === 'journal' || detail === 'player-profile')) parent = detail;
   if (page === 'wellbeing-history' && detail === 'statistics') parent = 'statistics';
   if (page === 'love-life' && detail === 'love') parent = 'love';
   if (page === 'owned-detail') {
@@ -288,9 +291,9 @@ function PageGroup({ title, children }: { title: string; children: ReactNode }) 
   return <section className="play-group"><h2>{title}</h2><div className="play-group-content">{children}</div></section>;
 }
 
-function MenuRow({ title, detail, icon, avatar, value, children, onClick, disabled, opensDialog, pressed }: {
+function MenuRow({ title, detail, icon, avatar, value, children, onClick, disabled, opensDialog, pressed, chevron }: {
   title: string; detail?: string; icon?: Emoji; avatar?: ReactNode; value?: string;
-  children?: ReactNode; onClick?: () => void; disabled?: boolean; opensDialog?: boolean; pressed?: boolean;
+  children?: ReactNode; onClick?: () => void; disabled?: boolean; opensDialog?: boolean; pressed?: boolean; chevron?: boolean;
 }) {
   const id = useId();
   const titleId = `${id}-title`;
@@ -307,6 +310,7 @@ function MenuRow({ title, detail, icon, avatar, value, children, onClick, disabl
     </span>
     {value && <span className="play-row-value">{value}</span>}
     {opensDialog && <span className="play-row-info" aria-hidden="true">i</span>}
+    {chevron && <span className="play-row-chevron" aria-hidden="true">›</span>}
   </>;
   const className = `play-row${!icon && !avatar ? ' play-row--unadorned' : ''}`;
   return onClick
@@ -1082,6 +1086,8 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
           { label: 'Education', value: educationStatus(life) },
           ...profileHealthRows(life),
         ]} />
+        {!character.causeOfDeath && life.illnesses.some(({ patient }) => patient === playerPatient) &&
+          <MenuRow icon="medical" title="Open Doctors" detail="Review your active conditions" onClick={() => go('doctor', 'player-profile')} />}
         <MenuRow icon="tree" title="Family Tree" onClick={() => go('family-tree')} />
         <MenuRow icon="world" title="World" detail="News, cities, and relocation" onClick={() => go('world')} />
       </PageGroup>;
@@ -1245,42 +1251,10 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'banking': case 'loans': case 'retirement': case 'investments': case 'fund':
       return <WealthPage key={`${page}-${detail ?? ''}`} page={page} detail={detail} life={life} go={go} />;
     case 'activities':
-      return <>
-        <PageGroup title="Love"><MenuRow icon="health" title="Love" detail="Meet someone new" onClick={() => go('love')} /></PageGroup>
-        <PageGroup title="Healthcare">
-          <MenuRow icon="medical" title="Doctors" detail="Get medical care" onClick={() => go('doctor')} />
-        </PageGroup>
-        {!character.causeOfDeath && <PageGroup title="Appearance">
-          <MenuRow icon="mirror" title="My Appearance" detail="Review your current style" onClick={() => go('style-care', 'my-appearance')} />
-          <MenuRow icon="hair" title={canEditFace(character.age) ? 'Customize Appearance' : 'Change Hairstyle'}
-            onClick={() => go('appearance')} />
-          <MenuRow icon="hat" title="Accessories" detail="Try hats and glasses" onClick={() => go('accessories')} />
-          {appearanceLinks.slice(1).map(({ screen, icon, detail }) => <MenuRow key={screen} icon={icon} title={styleScreens[screen]}
-            detail={detail} onClick={() => go('style-care', screen)} />)}
-        </PageGroup>}
-        <PageGroup title="Wellbeing">
-          <MenuRow icon="meditation" title="Mind & Body" detail="Rest, exercise, and unwind" onClick={() => go('mind-body')} />
-        </PageGroup>
-        {!character.causeOfDeath && <PageGroup title="Personal Care">
-          {personalStyleLinks.map(({ screen, icon, detail }) => <MenuRow key={screen} icon={icon} title={styleScreens[screen]}
-            detail={detail} onClick={() => go('style-care', screen)} />)}
-          <MenuRow icon="surgery" title="Plastic Surgery" detail="Consult about an elective procedure" onClick={() => go('plastic-surgery')} />
-        </PageGroup>}
-        <PageGroup title="Family Services">
-          <MenuRow icon="adoption" title="Adoption" detail="Meet children available for adoption" onClick={() => go('adoption')} />
-        </PageGroup>
-        <PageGroup title="Social Activities">{socialActivityLinks(life).map(({ label, icon, detail, issue, route }) =>
-          <MenuRow key={label} title={label} icon={icon} detail={issue ?? detail} disabled={!!issue}
-            onClick={() => go(route.page, route.detail)} />)}</PageGroup>
-        <PageGroup title="Skill Training">
-          {activitySkillCategories.map(({ category, label, icon }) => <MenuRow key={category} icon={icon} title={label}
-            onClick={() => go('skill-training', category)} />)}
-        </PageGroup>
-        <PageGroup title="Finance">
-          <MenuRow icon="work" title="Loans & Debts" detail="Review loans and repayments" onClick={() => go('loans')} />
-        </PageGroup>
-        <PageGroup title="Travel">{travelActivities(life).map(activityRow)}</PageGroup>
-      </>;
+      return <nav className="activities-directory" aria-label="Activities menu">
+        {activityCatalog.filter(({ visible }) => visible?.(life) ?? true).map(({ id, title, description, icon, route }) =>
+          <MenuRow key={id} title={title} detail={description} icon={icon} chevron onClick={() => go(route)} />)}
+      </nav>;
     case 'love': {
       const issue = intimacyIssue(life, { encounter: 'threesome' });
       return <>

@@ -5,7 +5,7 @@ import { postTransaction } from '../src/engine/journal.ts';
 import { cinemaQuote } from '../src/engine/wellbeing.ts';
 import { cinemaRotation } from '../src/engine/cinema.ts';
 import { money } from '../src/i18n/en.ts';
-import { acknowledgeEvents, saveSlot, startBrowser, url } from './browserTestSupport.mjs';
+import { acknowledgeEvents, saveSlot, openPlayPage, startBrowser, url } from './browserTestSupport.mjs';
 
 const browser = await startBrowser();
 const id = 'skills-browser-test';
@@ -32,8 +32,7 @@ try {
     completed: false, revision: 0, updatedAt: Date.now(), payload: JSON.stringify(fixture) } });
   await page.goto(new URL(`#play/${id}/journal`, url).href);
   await ready();
-  await click('Activities');
-  await click('Knowledge & Learning');
+  await openPlayPage(page, id, 'skill-training/knowledge');
   await click('Programming');
   const proficiency = page.getByRole('progressbar', { name: 'Proficiency', exact: true });
   assert.equal(await proficiency.getAttribute('value'), '0');
@@ -57,9 +56,7 @@ try {
   assert.ok(await button('Self Practice').isDisabled());
   await click('Add as Hobby');
   await button('Remove Hobby').waitFor();
-  await click('Back to Knowledge & Learning');
-  await click('Back to Activities');
-  await click('Mind & Body');
+  await openPlayPage(page, id, 'mind-body');
   await click('Rest');
   await page.getByRole('dialog', { name: 'Time to Rest' }).waitFor();
   await acknowledgeEvents(page);
@@ -106,14 +103,11 @@ try {
   await click('Age Up');
   await page.locator('.profile-identity p').filter({ hasText: 'Age 13 ·' }).waitFor();
   await acknowledgeEvents(page, true);
-  await click('Activities');
-  await click('Mind & Body');
+  await click('Details');
   await click('Wellbeing History');
   await group('Recent Physical Conditioning').getByRole('progressbar').waitFor();
   assert.equal((await read()).lifestyle.history.length, 1);
-  await click('Back to Mind & Body');
-  await click('Back to Activities');
-  await click('Knowledge & Learning');
+  await openPlayPage(page, id, 'skill-training/knowledge');
   await click('Programming');
   assert.equal(await button('Self Practice').isDisabled(), false);
   assert.equal((await read()).skills.entries.programming.sessions, 5);

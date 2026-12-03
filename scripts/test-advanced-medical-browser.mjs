@@ -28,9 +28,8 @@ try {
   await page.evaluate(saveSlot, { id, entry: { id, name: `${firstName} ${lastName}`, city, age, year: life.year,
     completed: false, revision: 0, updatedAt: Date.now(), payload: JSON.stringify(life) } });
   await page.goto(new URL(`#play/${id}/journal`, url).href);
+  await button('Open Doctors').click();
   await acknowledgeEvents(page);
-  await button('Activities').click();
-  await button('Doctors').click();
 
   await button('Active Conditions').click();
   const list = dialog('Active Conditions');

@@ -22,7 +22,7 @@ import { money } from '../src/i18n/en.ts';
 import { portraitSrc } from '../src/portraits/portrait.ts';
 import { avatarManifest } from '../src/portraits/avatarManifest.ts';
 import { resolvePlayableAvatar, webAvatarTemplateSupport } from '../src/portraits/avatarScene.ts';
-import { acknowledgeEvents, saveSlot, startBrowser, url } from './browserTestSupport.mjs';
+import { acknowledgeEvents, saveSlot, openPlayPage, startBrowser, url } from './browserTestSupport.mjs';
 
 async function assertPortrait(locator, { appearance, age, gender }) {
   const resolution = resolvePlayableAvatar(appearance, age, gender, (path) => path, avatarManifest, webAvatarTemplateSupport);
@@ -287,8 +287,7 @@ try {
   await click('Cancel');
   await click('Back to Relationships');
   await click('Close Relationships');
-  await click('Activities');
-  await click('Adoption');
+  await openPlayPage(page, slot, 'adoption');
   await click(adoptionCandidates(await read())[0].person.name);
   await click('Submit Application');
   await dialog('Application Submitted').waitFor();
@@ -361,10 +360,11 @@ try {
   await click('Close Relationships');
   await page.setViewportSize({ width: 320, height: 740 });
   await click('Activities');
-  const sections = await page.locator('.play-group h2').allTextContents();
-  assert.deepEqual(sections.slice(0, 4), ['Love', 'Healthcare', 'Appearance', 'Wellbeing']);
-  assert.equal(await button('Take a Walk').count(), 0);
-  await click('Mind & Body');
+  const activities = page.getByRole('navigation', { name: 'Activities menu' });
+  await activities.getByRole('button', { name: 'Love', exact: true }).waitFor();
+  assert.equal(await activities.getByRole('button').count(), 1);
+  assert.equal(await page.locator('.play-group h2').count(), 0);
+  await openPlayPage(page, slot, 'mind-body');
   await heading('Mind & Body').waitFor();
   for (const label of ['Take a Walk', 'Rest', 'Physical Fitness', 'Nutrition', 'Meditate']) await button(label).waitFor();
   assert.deepEqual(await page.locator('.play-group h2').allTextContents(), ['Physical Health', 'Mental Wellbeing', 'Recreation', 'Lifestyle Management']);

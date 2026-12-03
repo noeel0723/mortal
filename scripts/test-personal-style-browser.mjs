@@ -3,7 +3,7 @@ import { createLife } from '../src/engine/create.ts';
 import { maleAvatarDefaults } from '../src/portraits/avatarManifest.ts';
 import { postTransaction } from '../src/engine/journal.ts';
 import { newWorld } from '../src/engine/world.ts';
-import { acknowledgeEvents, saveSlot, startBrowser, url } from './browserTestSupport.mjs';
+import { acknowledgeEvents, saveSlot, openPlayPage, startBrowser, url } from './browserTestSupport.mjs';
 
 const browser = await startBrowser();
 try {
@@ -62,9 +62,7 @@ try {
     city: character.city, age: character.age, year: life.year, completed: false, revision: 0, updatedAt: Date.now(), payload: JSON.stringify(life) } });
   await page.goto(new URL(`#play/${id}/journal`, url).href);
   await heading('Life Journal');
-  await click('Activities');
-  for (const name of ['Appearance', 'Personal Care']) await heading(name);
-  await click('Barbershop & Salon');
+  await openPlayPage(page, id, 'style-care/salon');
   await heading('Barbershop & Salon');
   await page.getByRole('button', { name: 'Haircut', exact: true }).first().click();
   const salon = dialog('Haircut');
@@ -87,8 +85,7 @@ try {
   assert.equal((await saved()).character.appearance.hair, 'Side Part');
   assert.equal((await saved()).transactions.filter(({ category }) => category === 'personal').length, 1);
 
-  await click('Back to Activities');
-  await click('Wardrobe');
+  await openPlayPage(page, id, 'style-care/wardrobe');
   assert.equal(await page.getByRole('button', { name: 'Harbor Suit', exact: true }).count(), 0);
   await click('Charcoal Raglan Tee');
   const suit = dialog('Charcoal Raglan Tee');
@@ -106,21 +103,18 @@ try {
   assert.equal((await saved()).character.bank, bought.character.bank);
   await page.reload();
   await heading('Wardrobe');
-  await click('Back to Activities');
-  await click('My Appearance');
+  await openPlayPage(page, id, 'style-care/my-appearance');
   await page.getByRole('img', { name: 'Current portrait' }).locator('[data-avatar-slot="outfit"][src*="casual_tee"]').waitFor();
 
   if (!desktop) await page.setViewportSize({ width: 390, height: 844 });
-  await click('Back to Activities');
-  await click('Care Routine');
+  await openPlayPage(page, id, 'style-care/routines');
   await click('Oral Care');
   const oral = dialog('Oral Care');
   await oral.getByLabel('Selection').selectOption({ label: 'Structured oral care routine' });
   await click('Confirm');
   await oral.waitFor({ state: 'hidden' });
   assert.equal((await saved()).personalCare.style.routines.oral.option, 1);
-  await click('Back to Activities');
-  await click('Tattoo & Piercing');
+  await openPlayPage(page, id, 'style-care/tattoo-piercing');
   await click('Fern Sprig');
   const tattoo = dialog('Fern Sprig');
   await tattoo.waitFor();
@@ -129,8 +123,7 @@ try {
   await page.locator('dialog[data-life-event][open]').waitFor();
   await acknowledgeEvents(page);
   assert.equal((await saved()).character.appearance.tattoo, 'sprig');
-  await click('Back to Activities');
-  await click('Appearance History');
+  await openPlayPage(page, id, 'style-care/appearance-history');
   await page.getByText('Selected Fern Sprig', { exact: true }).waitFor();
   if (process.env.MORTAL_CAPTURE_STYLE) await page.screenshot({ path: '.expo/web-qa/personal-style-history-390.png' });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);

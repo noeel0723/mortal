@@ -8,7 +8,7 @@ import { postTransaction } from '../src/engine/journal.ts';
 import { advance } from '../src/engine/simulation.ts';
 import { estate } from '../src/engine/wealth.ts';
 import { newWorld } from '../src/engine/world.ts';
-import { acknowledgeEvents, saveSlot, startBrowser, url } from './browserTestSupport.mjs';
+import { acknowledgeEvents, saveSlot, openPlayPage, startBrowser, url } from './browserTestSupport.mjs';
 
 function act(life, action) {
   const result = advance(life, action);
@@ -76,9 +76,7 @@ try {
 
   await click('Back to Assets');
   assert.equal(await button('Loans & Debts').count(), 0);
-  await click('Close Assets');
-  await click('Activities');
-  await click('Loans & Debts');
+  await openPlayPage(page, id, 'loans');
   await confirm('Apply for $50.00', 'Personal Loan Offer');
   await page.getByRole('heading', { name: 'Fixed-Rate Loan Offer' }).waitFor();
   await confirm('Accept Loan Offer', 'Personal Loan Accepted');

@@ -9,7 +9,7 @@ import { ensureNpc, makeNpc } from '../src/engine/npcs.ts';
 import { styleQuote } from '../src/engine/personalStyle.ts';
 import { newWorld } from '../src/engine/world.ts';
 import { femaleAvatarDefaults, maleAvatarDefaults } from '../src/portraits/avatarManifest.ts';
-import { acknowledgeEvents, saveSlot, startBrowser, url } from './browserTestSupport.mjs';
+import { acknowledgeEvents, saveSlot, openPlayPage, startBrowser, url } from './browserTestSupport.mjs';
 
 const browser = await startBrowser();
 try {
@@ -167,8 +167,7 @@ try {
   await checkLayer(procedure, 'nose', 'palettes', 'nose_male_wide.skin-4');
   await checkLayer(procedure, 'facialHair', 'aligned', 'facial_hair_male_light_stubble');
   await click('Close Nose Reshaping');
-  await page.goto(new URL(`#play/${id}/activities`, url).href);
-  await click('Barbershop & Salon');
+  await openPlayPage(page, id, 'style-care/salon');
   await click('Beard Grooming');
   const beardDialog = page.getByRole('dialog', { name: 'Beard Grooming' });
   await beardDialog.getByLabel('Selection').selectOption('Full Beard');
@@ -178,9 +177,7 @@ try {
   await beardDialog.getByLabel('Selection').selectOption('Clean Shaven');
   await checkPortrait(salon, 10);
   await click('Close Beard Grooming');
-  await page.goto(new URL(`#play/${id}/journal`, url).href);
-  await click('Activities');
-  await click('Change Hairstyle');
+  await openPlayPage(page, id, 'appearance');
   const editor = page.getByRole('img', { name: 'Portrait preview', exact: true });
   await checkPortrait(editor);
   await page.getByLabel('Hair color').selectOption('Plum');
@@ -201,7 +198,7 @@ try {
     ['Mullet', 'Plum', 'Round', 'Smile', 'Light Stubble', 'Freckles']);
 
   const readLife = async () => JSON.parse((await page.evaluate(saveSlot, { id })).payload);
-  await click('Wardrobe');
+  await openPlayPage(page, id, 'style-care/wardrobe');
   await click('Change Basic Outfit');
   const basic = page.getByRole('dialog', { name: 'Change Basic Outfit' });
   await basic.getByLabel('Selection').selectOption({ label: 'Denim Jacket' });
@@ -238,14 +235,12 @@ try {
   await checkPortrait(header);
   await checkLayer(header, 'outfit', 'aligned', 'outfit_male_wardrobe_ferrari_jacket');
   assert.equal((await readLife()).character.appearance.outfit, 3);
-  await click('Back to Activities');
-  await click('My Appearance');
+  await openPlayPage(page, id, 'style-care/my-appearance');
   const currentStyle = page.getByRole('img', { name: 'Current portrait' });
   await checkPortrait(currentStyle);
   await checkLayer(currentStyle, 'collar', 'aligned', 'collar_male_wardrobe_ferrari_jacket');
   if (process.env.MORTAL_CAPTURE_AVATAR) await currentStyle.screenshot({ path: '.expo/web-qa/male-wardrobe-game-profile.png' });
-  await click('Back to Activities');
-  await click('Wardrobe');
+  await openPlayPage(page, id, 'style-care/wardrobe');
   await click(jacket);
   await click('Unequip');
   await wardrobe.waitFor({ state: 'hidden' });
@@ -254,8 +249,7 @@ try {
   assert.equal((await readLife()).character.bank, character.bank - fee);
   await equipJacket();
 
-  await page.goto(new URL(`#play/${id}/activities`, url).href);
-  await click('Accessories');
+  await openPlayPage(page, id, 'accessories');
   const accessoryPreview = page.getByRole('img', { name: 'Accessory preview', exact: true });
   const hats = page.getByLabel('Hat', { exact: true });
   const eyewear = page.getByLabel('Glasses', { exact: true });
@@ -289,15 +283,13 @@ try {
   await click('Open my profile');
   await checkPortrait(profile, 13);
   if (process.env.MORTAL_CAPTURE_AVATAR) await profile.screenshot({ path: '.expo/web-qa/male-accessories-game-profile.png' });
-  await page.goto(new URL(`#play/${id}/activities`, url).href);
-  await click('Accessories');
+  await openPlayPage(page, id, 'accessories');
   await click('Accessory Shop');
   await click(shopName);
   await click('Unequip');
   await shop.waitFor({ state: 'hidden' });
   await checkLayer(header, 'headwear', 'aligned', 'headwear_male_basic_black_cap');
-  await page.goto(new URL(`#play/${id}/activities`, url).href);
-  await click('Accessories');
+  await openPlayPage(page, id, 'accessories');
   await hats.selectOption('None');
   await checkPortrait(accessoryPreview, 12);
   assert.equal(await accessoryPreview.locator('[data-avatar-slot="frontHair"]').evaluate((img) => getComputedStyle(img).clipPath), 'none');
@@ -318,8 +310,7 @@ try {
     await page.context().setOffline(false);
   }
 
-  await page.goto(new URL(`#play/${id}/activities`, url).href);
-  await click('Doctors');
+  await openPlayPage(page, id, 'doctor');
   await click('Optometrist');
   await click('Book Eye Exam');
   await page.locator('dialog[data-life-event][open]').waitFor();
@@ -345,8 +336,7 @@ try {
   await click('Amber Ear Clips');
   await click('Equip');
   await amber.waitFor({ state: 'hidden' });
-  await page.goto(new URL(`#play/${id}/activities`, url).href);
-  await click('Tattoo & Piercing');
+  await openPlayPage(page, id, 'style-care/tattoo-piercing');
   await click('Fern Sprig');
   const fern = page.getByRole('dialog', { name: 'Fern Sprig' });
   const fernPreview = fern.getByRole('img', { name: 'Style preview' });
@@ -359,8 +349,7 @@ try {
   await checkPortrait(header, 15);
   const updated = (await readLife()).character.appearance;
   assert.deepEqual([updated.wear.ear, updated.tattoo], ['seed-earclips', 'sprig']);
-  await page.goto(new URL(`#play/${id}/activities`, url).href);
-  await click('Beauty & Grooming');
+  await openPlayPage(page, id, 'style-care/beauty');
   await click('Makeup & Styling');
   const makeup = page.getByRole('dialog', { name: 'Makeup & Styling' });
   const makeupPreview = makeup.getByRole('img', { name: 'Style preview' });
@@ -402,8 +391,7 @@ try {
   await click('Open my profile');
   await checkPortrait(profile, 9);
   if (process.env.MORTAL_CAPTURE_AVATAR) await profile.screenshot({ path: '.expo/web-qa/female-wardrobe/game-profile.png' });
-  await page.goto(new URL(`#play/${femaleId}/activities`, url).href);
-  await click('Change Hairstyle');
+  await openPlayPage(page, femaleId, 'appearance');
   await page.getByLabel('Hairstyle').selectOption('Ponytail');
   await checkPortrait(editor, 9);
   await checkLayer(editor, 'frontHair', 'aligned', 'hair_female_ponytail_front');
@@ -413,13 +401,11 @@ try {
   await page.evaluate(saveSlot, { id: legacyId, entry: { ...femaleRecord, id: legacyId, payload: JSON.stringify(legacy) } });
   await page.goto(new URL(`#play/${legacyId}/journal`, url).href);
   await header.and(page.locator('[data-avatar-renderer="procedural"]')).waitFor();
-  await page.goto(new URL(`#play/${legacyId}/activities`, url).href);
-  await click('Change Hairstyle');
+  await openPlayPage(page, legacyId, 'appearance');
   assert.ok(await page.getByRole('option', { name: 'Long (saved choice)', exact: true }).isDisabled());
   await page.getByLabel('Hairstyle').selectOption('Ponytail');
   await checkPortrait(editor, 9);
-  await page.goto(new URL(`#play/${femaleId}/activities`, url).href);
-  await click('Wardrobe');
+  await openPlayPage(page, femaleId, 'style-care/wardrobe');
   assert.equal(await page.getByRole('button', { name: 'Ferrari Racing Jacket', exact: true }).count(), 0);
   await click('Change Basic Outfit');
   await basic.getByLabel('Selection').selectOption({ label: 'Ribbon Blouse' });
@@ -438,13 +424,11 @@ try {
   await page.reload();
   await checkPortrait(header, 9);
   await checkLayer(header, 'outfit', 'aligned', 'outfit_female_wardrobe_dress');
-  await page.goto(new URL(`#play/${femaleId}/activities`, url).href);
-  await click('Tattoo & Piercing');
+  await openPlayPage(page, femaleId, 'style-care/tattoo-piercing');
   await click('Fern Sprig');
   await checkPortrait(fernPreview, 10);
   await checkLayer(fernPreview, 'tattoo', 'aligned', 'tattoo_female_fern_sprig');
-  await page.goto(new URL(`#play/${femaleId}/activities`, url).href);
-  await click('Beauty & Grooming');
+  await openPlayPage(page, femaleId, 'style-care/beauty');
   await click('Makeup & Styling');
   await checkPortrait(makeupPreview, 10);
   await checkLayer(makeupPreview, 'makeup', 'aligned', 'makeup_female_natural');

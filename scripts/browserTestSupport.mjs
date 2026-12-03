@@ -10,6 +10,10 @@ const executablePath = process.env.MORTAL_BROWSER_PATH || (existsSync(edge) ? ed
 export const url = process.env.MORTAL_WEB_URL || 'http://127.0.0.1:5173/';
 export const startBrowser = () => chromium.launch({ executablePath, headless: true });
 
+export function openPlayPage(page, id, route) {
+  return page.goto(new URL(`#play/${id}/${route}`, url).href);
+}
+
 export async function acknowledgeEvents(page, chooseFirst = false, untilTitle) {
   const popup = page.locator('dialog[data-life-event][open]');
   while (await popup.isVisible()) {

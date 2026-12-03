@@ -11,7 +11,7 @@ import { membership, neighbors } from '../src/engine/localSocial.ts';
 import { ensureNpc, makeNpc } from '../src/engine/npcs.ts';
 import { advance } from '../src/engine/simulation.ts';
 import { assetArtSize } from '../src/portraits/assetArt.ts';
-import { acknowledgeEvents, saveSlot, startBrowser, url } from './browserTestSupport.mjs';
+import { acknowledgeEvents, saveSlot, openPlayPage, startBrowser, url } from './browserTestSupport.mjs';
 
 function atAge(age) {
   let life = createLife(4);
@@ -51,17 +51,8 @@ try {
   reader.character.attributes.energy = 0;
   reader.character.attributes.stress = 20;
   await open('library-test', reader);
-  await click('Activities');
-  const social = page.locator('.play-group').filter({ has: page.getByRole('heading', { name: 'Social Activities', exact: true }) });
   const socialLabels = ['Meet a Neighbor', 'Join a Hobby Group', 'Go to Library'];
-  for (const name of socialLabels) await social.getByRole('button', { name, exact: true }).waitFor();
-  assert.equal(await social.evaluate((group) => group.nextElementSibling.querySelector('h2').textContent), 'Skill Training');
-  assert.equal(await button('Go to the Cinema').count(), 0);
-  assert.equal(await button('Relax in the Park').count(), 0);
-  const libraryDescription = button('Go to Library').locator('.play-row-detail');
-  assert.ok(await libraryDescription.evaluate((element) =>
-    element.getBoundingClientRect().height <= Number.parseFloat(getComputedStyle(element).lineHeight) + 1));
-  await click('Go to Library');
+  await openPlayPage(page, 'library-test', 'local-library');
   await click('Visit Library');
   await dialog('A Shared Hobby').waitFor();
   const libraryMeeting = pendingMeeting(await read('library-test'));
@@ -89,8 +80,7 @@ try {
   await click('Reading History');
   await page.getByText('The Last Ferry to Brinewick', { exact: true }).waitFor();
   await click('Back to Library');
-  await click('Back to Activities');
-  await click('Mind & Body');
+  await openPlayPage(page, 'library-test', 'mind-body');
   await button('Relax in the Park').waitFor();
   await click('Entertainment');
   await button('Go to the Cinema').waitFor();
@@ -123,8 +113,7 @@ try {
   await page.locator('dialog[data-life-event][open]').waitFor();
   await acknowledgeEvents(page, true);
   assert.ok((await read('shopping-test')).journal.some(({ text }) => text.includes('My options are in Assets under Housing.')));
-  await click('Activities');
-  await click('Join a Hobby Group');
+  await openPlayPage(page, 'shopping-test', 'communities');
   await click('Reading Club');
   await click('Join Community');
   await dialog('A New Membership').waitFor();
@@ -139,8 +128,7 @@ try {
   await dialog('Community Project').waitFor();
   await acknowledgeEvents(page);
   await click('Back to Clubs & Communities');
-  await click('Back to Activities');
-  await click('Meet a Neighbor');
+  await openPlayPage(page, 'shopping-test', 'neighborhood');
   const roster = neighbors(await read('shopping-test'));
   const neighbor = roster[2].person;
   if (process.env.MORTAL_CAPTURE_MEETING) await page.screenshot({ path: '.expo/web-qa/neighborhood.png' });
@@ -305,8 +293,7 @@ try {
 
   postTransaction(familySaved, 'Savings for personal care and the next year’s household bills', outstanding(familySaved) + 150000, 'other');
   await open('care-test', familySaved);
-  await click('Activities');
-  await click('Accessories');
+  await openPlayPage(page, 'care-test', 'accessories');
   const preview = page.getByRole('img', { name: 'Accessory preview' });
   await page.getByRole('combobox', { name: 'Hat', exact: true }).selectOption('Black Cap');
   await page.getByRole('combobox', { name: 'Glasses', exact: true }).selectOption('Square Frames');
@@ -321,10 +308,7 @@ try {
   await page.reload();
   await checkAccessories(preview);
   if (process.env.MORTAL_CAPTURE_CARE) await page.screenshot({ path: '.expo/web-qa/accessories.png' });
-  await click('Back to Activities');
-
-  await page.getByRole('heading', { name: 'Family Services' }).waitFor();
-  await click('Adoption');
+  await openPlayPage(page, 'care-test', 'adoption');
   const children = adoptionCandidates(await read('care-test'));
   for (const { person } of children) await button(person.name).waitFor();
   const selected = children[0].person;
@@ -358,8 +342,7 @@ try {
   postTransaction(stable, 'Cosmetic savings', 25000, 'other');
   await open('cosmetic-test', stable);
   const beforePreview = await read('cosmetic-test');
-  await click('Activities');
-  await click('Change Hairstyle');
+  await openPlayPage(page, 'cosmetic-test', 'appearance');
   const hairPreview = page.getByRole('img', { name: 'Portrait preview' });
   await hairPreview.waitFor();
   const hair = page.getByRole('combobox', { name: 'Hairstyle' });
@@ -379,7 +362,7 @@ try {
   await click('Cancel');
   assert.deepEqual(await read('cosmetic-test'), beforePreview);
 
-  await click('Plastic Surgery');
+  await openPlayPage(page, 'cosmetic-test', 'plastic-surgery');
   await button('Chest Contouring').waitFor();
   await button('Chest Augmentation').waitFor();
   await click('Nose Reshaping');
@@ -417,8 +400,7 @@ try {
   await click('Close Activities');
   await click('Age Up');
   await acknowledgeEvents(page, true);
-  await click('Activities');
-  await click('Plastic Surgery');
+  await openPlayPage(page, 'cosmetic-test', 'plastic-surgery');
   await click('Attend Follow-up');
   await dialog('Cosmetic Follow-up').getByRole('progressbar', { name: 'Looks' }).waitFor();
   await acknowledgeEvents(page);

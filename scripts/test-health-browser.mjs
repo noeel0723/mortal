@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
+import { readFile } from 'node:fs/promises';
 import { eventById } from '../src/data/events.ts';
 import { doctors } from '../src/data/doctors.ts';
 import { createLife } from '../src/engine/create.ts';
@@ -9,7 +11,37 @@ import { advance } from '../src/engine/simulation.ts';
 import { newWorld } from '../src/engine/world.ts';
 import { money } from '../src/i18n/en.ts';
 import { portraitSrc } from '../src/portraits/portrait.ts';
-import { acknowledgeEvents, saveSlot, startBrowser, url } from './browserTestSupport.mjs';
+import { avatarManifest } from '../src/portraits/avatarManifest.ts';
+import { resolvePlayableAvatar, webAvatarTemplateSupport } from '../src/portraits/avatarScene.ts';
+import { acknowledgeEvents, saveSlot, openPlayPage, startBrowser, url } from './browserTestSupport.mjs';
+
+async function verifyPortrait(portrait, { appearance, gender }, age) {
+  const page = portrait.page();
+  const result = resolvePlayableAvatar(appearance, age, gender, (path) => path, avatarManifest, webAvatarTemplateSupport);
+  if (result.mode === 'procedural') {
+    const image = portrait.and(page.locator('img[data-avatar-renderer="procedural"]'));
+    await image.waitFor();
+    assert.ok(await image.getAttribute('src') === portraitSrc(appearance, age, gender, true));
+    return;
+  }
+  await portrait.and(page.locator(`[data-avatar-renderer="png"][data-avatar-template="${result.templateId}"]`)).waitFor();
+  const painted = new Set(result.scene.layers.flatMap(({ pigment }) => pigment ? [pigment.parent] : []));
+  for (const { id, slot, source, pigment } of result.scene.layers) {
+    if (pigment) continue;
+    if (painted.has(id)) {
+      const layer = portrait.locator(`canvas[data-avatar-slot="${slot}"]`);
+      assert.equal(await layer.getAttribute('data-pigment-ready'), 'true');
+      const levels = [...new Set(result.scene.layers.filter((pass) => pass.pigment?.parent === id).map((pass) => pass.pigment.level))];
+      assert.equal(await layer.getAttribute('data-gray-levels'), levels.join(','));
+    } else {
+      const layer = portrait.locator(`img[data-avatar-slot="${slot}"]`);
+      const src = await layer.getAttribute('src');
+      const bytes = src.startsWith('data:') ? Buffer.from(src.split(',')[1], 'base64') :
+        await (await page.request.get(new URL(src, page.url()).href)).body();
+      assert.ok(bytes.equals(await readFile(new URL(`../assets/avatars/${source}`, import.meta.url))), `Wrong portrait layer ${source}`);
+    }
+  }
+}
 
 function atAge(age) {
   let life = createLife(4);
@@ -54,8 +86,7 @@ try {
   await acknowledgeEvents(page);
   await page.getByText('I took my first steps across the living room.', { exact: true }).waitFor();
   assert.equal(JSON.parse((await page.evaluate(saveSlot, { id: 'health-child' })).payload).notices.length, 0);
-  await button('Activities').click();
-  await button('Doctors').click();
+  await openPlayPage(page, 'health-child', 'doctor');
   await button('Doctor').click();
   const roster = dialog('Doctor');
   await roster.getByText('There are no cases to book with a general doctor.').waitFor();
@@ -88,10 +119,9 @@ try {
   await open('health-adult', adult);
   await dialog('I Fell Ill').getByText(/breathing difficulty/).waitFor();
   assert.equal(await dialog('I Fell Ill').getByText(/pneumonia/i).count(), 0);
-  await acknowledgeEvents(page);
-  await button('Activities').click();
-  await button('Doctors').click();
+  await dialog('I Fell Ill').getByRole('button', { name: 'Open Doctors' }).click();
   await page.getByRole('heading', { name: 'Doctors' }).waitFor();
+  await acknowledgeEvents(page);
   await button('Emergency Room').click();
   const emergency = dialog('Emergency Room');
   await emergency.getByText('Fever, cough and breathing difficulty · Urgent', { exact: true }).waitFor();
@@ -151,8 +181,8 @@ try {
   startIllness(eyesight, 'vision-limitation');
   await open('health-optometry', eyesight);
   await acknowledgeEvents(page);
-  await button('Activities').click();
-  await button('Doctors').click();
+  await button('Open my profile').click();
+  await button('Open Doctors').click();
   await button('Optometrist').click();
   await button('Book Eye Exam').click();
   await dialog('Eye Care Visit').getByText(/persistent vision limitation/).waitFor();
@@ -170,9 +200,16 @@ try {
   assert.equal(eyeSave.illnesses[0].status, 'managed');
   await page.getByRole('combobox', { name: 'Glasses' }).selectOption('Round Frames');
   await page.getByText('Prescribed lenses equipped.').waitFor();
-  const previewWithRoundFrames = await page.getByRole('img', { name: 'Accessory preview' }).getAttribute('src');
+  const preview = page.getByRole('img', { name: 'Accessory preview' });
+  const procedural = await preview.getAttribute('src');
+  const frames = preview.locator('[data-avatar-slot="glasses"][src*="round_frames"]');
+  const previewWithRoundFrames = procedural ?? await frames.getAttribute('src');
+  assert.ok(previewWithRoundFrames);
   await button('Save Accessories').click();
-  await page.waitForFunction((src) => document.querySelector('.profile-portrait-button img')?.getAttribute('src') === src, previewWithRoundFrames);
+  await page.waitForFunction(({ source, procedural }) => {
+    const selector = procedural ? 'img' : '[data-avatar-slot="glasses"]';
+    return document.querySelector(`.profile-portrait-button ${selector}`)?.getAttribute('src') === source;
+  }, { source: previewWithRoundFrames, procedural: !!procedural });
   await page.reload();
   await page.getByText('Prescribed lenses equipped.').waitFor();
   const corrected = JSON.parse((await page.evaluate(saveSlot, { id: 'health-optometry' })).payload);
@@ -183,8 +220,7 @@ try {
   postTransaction(reproductiveAdult, 'Savings', 12000, 'other');
   reproductiveAdult.reproductive = { self: { cases: { chlamydia: { year: reproductiveAdult.year } } } };
   await open('health-reproductive', reproductiveAdult);
-  await button('Activities').click();
-  await button('Doctors').click();
+  await openPlayPage(page, 'health-reproductive', 'doctor');
   await button('STI Screening').click();
   await dialog('STI Screening').getByRole('button', { name: 'Get Screened', exact: true }).click();
   await dialog('Screening Results').getByText(/detected Chlamydia/).waitFor();
@@ -211,8 +247,7 @@ try {
   unwell.character.attributes.stress = 38;
   unwell.illnesses = [{ patient: 'self', illness: 'pneumonia', level: 'severe', started: unwell.year }];
   await open('health-wellbeing', unwell);
-  await button('Activities').click();
-  await button('Mind & Body').click();
+  await openPlayPage(page, 'health-wellbeing', 'mind-body');
   assert.ok(await button('Take a Walk').isDisabled());
   await button('Physical Fitness').click();
   assert.ok(await button('Strength Training').isDisabled());
@@ -234,8 +269,7 @@ try {
   await death.waitFor();
   await page.reload();
   const portrait = death.getByRole('img', { name: `Portrait of ${lovedOne.name}` });
-  await portrait.waitFor();
-  assert.equal(await portrait.getAttribute('src'), portraitSrc(lovedOne.appearance, 75, lovedOne.gender, true));
+  await verifyPortrait(portrait, lovedOne, 75);
   await death.getByText('Declining health', { exact: true }).waitFor();
   assert.equal(await death.getByRole('button').count(), 3);
   const deathBounds = await death.boundingBox();
@@ -255,8 +289,7 @@ try {
   await acknowledgeEvents(page, true, 'End of Life');
   const end = dialog('End of Life');
   const name = `${finalLife.character.firstName} ${finalLife.character.lastName}`;
-  await end.getByRole('img', { name: `Portrait of ${name}` }).waitFor();
-  assert.equal(await end.getByRole('img').getAttribute('src'), portraitSrc(finalLife.character.appearance, 115, finalLife.character.gender, true));
+  await verifyPortrait(end.getByRole('img', { name: `Portrait of ${name}` }), finalLife.character, 115);
   await end.getByRole('button', { name: 'View Life Summary', exact: true }).click();
   await page.getByRole('heading', { name: 'Life Summary' }).waitFor();
   assert.deepEqual(errors, []);

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { eventPopup, resultChange } from '../src/eventView';
 import { educationStatus } from '../src/engine/academics';
 import { hasMetPlayer } from '../src/engine/introductions';
+import { caseVisibleToPlayer } from '../src/engine/health';
 import { findContact, isSchoolStage } from '../src/engine/school';
 import type { Character, JournalEntry, Life, Stat } from '../src/engine/types';
 import { educationTab } from '../src/educationView';
@@ -118,6 +119,9 @@ export function Play({ life, page, personId, go, home, newLife }: {
   const person = personId && hasMetPlayer(life, personId) ? findContact(life, personId) : undefined;
   const popup = eventPopup(life);
   const dismiss = popup?.dismiss;
+  const canOpenDoctors = dismiss?.type === 'acknowledge-event' && !life.character.causeOfDeath && visiblePage !== 'doctor' &&
+    life.journal[dismiss.entry]?.category === 'health' &&
+    life.illnesses.some((item) => caseVisibleToPlayer(life, item, findContact(life, item.patient)));
   return (
     <main className="game" id="main">
       <Profile life={life} open={() => go('player-profile')} />
@@ -176,6 +180,8 @@ export function Play({ life, page, personId, go, home, newLife }: {
         <div className="event-options">{popup.actions.map(({ label, icon, action, tone, destination, disabled }) =>
           <Button key={label} icon={icon} kind={tone ?? (dismiss ? 'primary' : 'plain')} disabled={busy || disabled}
             onClick={() => void dispatch(action).then((saved) => { if (saved && destination) go(destination); })}>{label}</Button>)}
+          {canOpenDoctors && <Button icon="medical" disabled={busy}
+            onClick={() => void dispatch(dismiss).then((saved) => { if (saved) go('doctor', 'journal'); })}>Open Doctors</Button>}
         </div>
         <Feedback error={problem} />
       </DetailDialog>}
