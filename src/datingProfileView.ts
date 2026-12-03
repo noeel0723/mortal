@@ -7,7 +7,8 @@ import type { DatingProfile } from './engine/dating.ts';
 import type { Life } from './engine/types.ts';
 
 export const profileFields = Object.entries(datingProfileFields).map(([key, { label, options }]) => ({
-  key: key as keyof DatingProfile, label, options: Object.entries(options).map(([id, option]) => ({ id, label: option.label })),
+  key: key as keyof DatingProfile, label, options: Object.entries(options)
+    .filter(([id]) => key !== 'gender' || id !== 'nonbinary').map(([id, option]) => ({ id, label: option.label })),
 }));
 
 export function datingProfileIdentity(life: Life) {

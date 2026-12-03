@@ -4,7 +4,7 @@ import { exportPortableLife, importPortableLife } from '../database/portableSave
 import type { createRepository, SaveSummary, Slot } from '../database/repository.ts';
 import { createLife } from '../engine/create.ts';
 import { advance } from '../engine/simulation.ts';
-import type { Action, ProfileInput } from '../engine/types.ts';
+import type { Action, Gender, ProfileInput } from '../engine/types.ts';
 
 type Store = {
   slot: Slot | null;
@@ -29,6 +29,7 @@ type Store = {
 type AppearancePolicy = {
   actionIssue: (life: Slot['life'], action: Action) => string | undefined;
   profileIssue: (profile: ProfileInput) => string | undefined;
+  newLifeGenders?: readonly [Gender, ...Gender[]];
 };
 
 export function createGameStore(openSaves: () => Promise<ReturnType<typeof createRepository>>, now = Date.now, policy?: AppearancePolicy) {
@@ -69,10 +70,14 @@ export function createGameStore(openSaves: () => Promise<ReturnType<typeof creat
         set({ saves, haptics, ready: true });
       }),
       start: (profile) => work(async () => {
+        const newLifeGenders = policy?.newLifeGenders;
+        if (profile && newLifeGenders && !newLifeGenders.includes(profile.gender)) {
+          throw new Error('Choose an available gender for your new life.');
+        }
         const issue = profile && policy?.profileIssue(profile);
         if (issue) throw new Error(issue);
         const seed = Math.floor(Math.random() * 0x100000000);
-        const life = createLife(seed, profile);
+        const life = createLife(seed, profile, newLifeGenders);
         const repository = await openSaves();
         const slot = await repository.insert(`${now().toString(36)}-${seed.toString(36)}`, life);
         lastAgeCommit = -Infinity;

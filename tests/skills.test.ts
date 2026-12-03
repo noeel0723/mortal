@@ -154,7 +154,7 @@ test('shared hobbies reuse contacts and improve compatibility, conversations, an
   const hobby = apply(apply(adult, { type: 'train-skill', skill: 'chess', method: 'practice' }), { type: 'set-hobby', skill: 'chess', enabled: true });
   assert.equal(datingCompatibility(hobby, contact), datingCompatibility(adult, contact) + 4);
   const met = apply(hobby, { type: 'meet', source: 'hobbies' });
-  assert.equal(met.social.people.length, 1);
+  assert.deepEqual(met.social.people.map(({ id }) => id), hobby.social.people.map(({ id }) => id));
   assert.match(met.journal.at(-1)?.text ?? '', /ran into.*Chess/);
   const caughtUp = apply(met, { type: 'choose', event: 'social-meeting', choice: 'accept' });
   const talked = apply(caughtUp, { type: 'talk', person: contact.id });

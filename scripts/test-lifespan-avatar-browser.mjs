@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { exportPortableLife, importPortableLife } from '../src/database/portableSave.ts';
 import { decodeLife } from '../src/database/codec.ts';
 import { founderGenetics, inheritPhysicalTraits } from '../src/engine/geneticInheritance.ts';
+import { activeGender } from '../src/engine/appearance.ts';
+import { setSurname } from '../src/engine/familyNames.ts';
 import { postTransaction } from '../src/engine/journal.ts';
 import { ensureNpc, makeNpc } from '../src/engine/npcs.ts';
 import { applyStyle } from '../src/engine/personalStyle.ts';
@@ -52,14 +54,30 @@ async function creation(page) {
   const random = decodeLife((await page.evaluate(saveSlot, { id: new URL(page.url()).hash.split('/')[1] })).payload);
   const { age, gender, appearance, genetics } = random.character;
   assert.equal(age, 0);
+  assert.ok(gender === 'man' || gender === 'woman');
   assert.deepEqual(genetics, inheritPhysicalTraits(random.seed, 'self', random.family, gender).genetics);
   assert.equal(appearance.hairColor, genetics.traits.naturalHairColor);
-  if (gender !== 'nonbinary') await ready(header(page), gender === 'man' ? 'infant-male' : 'infant-female');
+  await ready(header(page), gender === 'man' ? 'infant-male' : 'infant-female');
   await page.goto(`${server.origin}#new`);
   await page.getByRole('button', { name: 'Create a Character', exact: true }).click();
-  await page.getByLabel('Gender identity').selectOption('woman');
-  await page.getByLabel('Hairstyle').selectOption('Bald');
+  const genderField = page.getByLabel('Gender identity');
+  assert.deepEqual(await genderField.locator('option').allTextContents(), ['Female', 'Male']);
+  assert.equal(await genderField.inputValue(), 'woman');
   const birth = page.getByRole('img', { name: 'Portrait preview', exact: true });
+  const adult = page.getByRole('img', { name: 'Adult portrait preview', exact: true });
+  const hairField = page.getByLabel('Hairstyle');
+  await page.getByLabel('Hair color').selectOption('Honey');
+  for (const [hair, birthFile, adultFile] of [
+    ['Crop', 'crop', 'bob'], ['Sweep', 'sweep', 'butterfly_bob'], ['Tousled', 'tousled', 'short_wolfcut'],
+  ]) {
+    await hairField.selectOption(hair);
+    await ready(birth, 'infant-female');
+    await ready(adult, 'adult-female');
+    await birth.locator(`[data-avatar-slot="frontHair"][src*="hair_infant_female_${birthFile}_front.hair-honey"]`).waitFor();
+    await adult.locator(`[data-avatar-slot="frontHair"][src*="hair_female_${adultFile}_front.hair-honey"]`).waitFor();
+  }
+  if (output) await page.locator('.portrait-previews').screenshot({ path: join(output, 'female-custom-life-previews.png') });
+  await hairField.selectOption('Bald');
   await ready(birth, 'infant-female');
   if (output) await birth.screenshot({ path: join(output, 'infant-female-144.png') });
   await page.getByLabel('Gender identity').selectOption('man');
@@ -70,6 +88,7 @@ async function creation(page) {
   assert.deepEqual(await page.getByLabel('Freckles').locator('option').allTextContents(), ['None']);
   await page.getByLabel('Eye shape').selectOption('Round');
   await page.getByLabel('Hair color').selectOption('Plum');
+  await hairField.selectOption('Tousled');
   await ready(birth, 'infant-female');
   await ready(page.getByRole('img', { name: 'Adult portrait preview', exact: true }), 'adult-female');
   await page.getByLabel('First name').fill('Iris');
@@ -81,7 +100,47 @@ async function creation(page) {
   assert.equal(selected.genetics.traits.eyes, 'Round');
   assert.equal(selected.genetics.traits.naturalHairColor, 'Plum');
   assert.equal(selected.appearance.eyes, 'Round');
+  assert.equal(selected.appearance.hair, 'Tousled');
   await ready(header(page), 'infant-female');
+}
+
+async function legacyGrandparent(page) {
+  const id = 'legacy-grandparent-gender';
+  const life = lifeAt(10, 4, 'man');
+  delete life.social.unions;
+  for (const person of life.social.people) {
+    if (person.role === 'Grandparent') life.social.profiles[person.id].localPartner = null;
+  }
+  const elder = life.social.people.find(({ role }) => role === 'Grandparent');
+  assert.ok(elder);
+  const parent = life.family.find(({ id }) => life.social.parents[id]?.includes(elder.id));
+  assert.ok(parent);
+  setSurname(parent, 'Gabriel');
+  const given = setSurname(elder, 'Former');
+  elder.gender = 'nonbinary';
+  elder.appearance = { ...elder.appearance, hair: 'Bald', aging: 0 };
+  const gender = activeGender(life.seed, elder.id, elder.gender);
+  await seedLife(page, id, life);
+  await page.goto(url(id, `person-info/${elder.id}`));
+  const profile = page.getByRole('dialog', { name: 'Character Profile', exact: true });
+  await profile.getByText('Gender identity', { exact: true }).waitFor();
+  assert.equal(await profile.getByText('Nonbinary', { exact: true }).count(), 0);
+  await profile.getByText(gender === 'woman' ? 'Female' : 'Male', { exact: true }).waitFor();
+  await profile.getByText(`${given} Gabriel`, { exact: true }).waitFor();
+  const branch = parent.role === 'Mother' ? 'Mom’s' : 'Dad’s';
+  assert.ok(await profile.getByText(`${gender === 'woman' ? 'Grandmother' : 'Grandfather'} (${branch})`, { exact: true }).count());
+  const old = decodeLife((await page.evaluate(saveSlot, { id })).payload).social.people.find(({ id }) => id === elder.id);
+  assert.equal(old.gender, 'nonbinary');
+  assert.equal(old.name, `${given} Former`);
+  await page.goto(url(id));
+  const next = await birthday(page, id, 5);
+  const saved = next.social.people.find(({ id }) => id === elder.id);
+  assert.equal(saved.gender, gender);
+  assert.equal(saved.name, `${given} Gabriel`);
+  assert.deepEqual(saved.appearance, elder.appearance);
+  assert.deepEqual(next.social.people.filter(({ role }) => role === 'Grandparent').map(({ id }) => id),
+    life.social.people.filter(({ role }) => role === 'Grandparent').map(({ id }) => id));
+  assert.ok(!next.social.unions?.some(({ people }) => people.includes(elder.id)));
 }
 
 async function upgrade(previousBuild) {
@@ -162,14 +221,17 @@ try {
   await page.goto(server.origin);
   await page.getByRole('button', { name: 'New Life', exact: true }).waitFor();
   const youthOnly = process.env.MORTAL_LIFESPAN_GATE === 'youth';
-  if (!youthOnly) await creation(page);
+  if (!youthOnly) {
+    await creation(page);
+    await legacyGrandparent(page);
+  }
   const boundaries = youthOnly ? [2, 11, 17] : [2, 11, 17, 44, 64];
   const allFixtures = [];
   for (const [gender, suffix, defaults] of colors) {
     for (const age of boundaries) {
       const id = `${suffix}-${age}`;
       const life = lifeAt(16, age, gender);
-      const hair = age === 2 && gender === 'woman' ? 'Bald' : defaults.hair;
+      const hair = gender === 'woman' ? 'Tousled' : defaults.hair;
       life.character.appearance = { ...defaults, beard: undefined, hair, outfit: age === 2 ? 4 : 0, skin: suffix === 'female' ? 5 : 0, aging: 0 };
       if (age >= 5) {
         postTransaction(life, 'Fixture wardrobe budget', 50000, 'other');
@@ -222,7 +284,7 @@ try {
     for (const person of local) {
       const portrait = page.getByRole('button', { name: person.name, exact: true }).locator('.portrait');
       await ready(portrait, `${portraitAge(person.age)}-${suffix}`);
-      assert.equal(await portrait.evaluate((node) => node.offsetWidth), 44);
+      assert.equal(await portrait.evaluate((node) => node.offsetWidth), 56);
       if (person.age === 7 || person.age === 8) {
         const resolved = resolvePlayableAvatar(person.appearance, person.age, person.gender, (file) => file, undefined, webAvatarTemplateSupport);
         const glasses = resolved.scene.layers.find(({ slot }) => slot === 'glasses').source;

@@ -47,13 +47,14 @@ export function mixColor(from: number, to: number, weight: number) {
   return channel(16) << 16 | channel(8) << 8 | channel(0);
 }
 
-export function pixelCanvas(size: number, background: number) {
+export function pixelCanvas(size: number, background?: number) {
   const pixels = new Uint8Array(size * size);
-  const palette: number[] = [background];
+  const transparent = background === undefined;
+  const palette: number[] = [background ?? 0];
   let mask: Uint8Array | undefined;
 
   function index(color: number) {
-    const existing = palette.indexOf(color);
+    const existing = palette.indexOf(color, transparent ? 1 : 0);
     if (existing !== -1) return existing;
     palette.push(color);
     return palette.length - 1;
@@ -107,6 +108,7 @@ export function pixelCanvas(size: number, background: number) {
         for (let pixel = first; pixel < end; pixel++) {
           if (mask && !mask[pixel]) continue;
           const original = pixels[pixel]!;
+        if (transparent && original === 0) continue;
           pixels[pixel] = blended[original] ??= index(mixColor(palette[original]!, color, weight));
         }
       });
@@ -117,6 +119,7 @@ export function pixelCanvas(size: number, background: number) {
       const colors = palette.flatMap((color) => [color >> 16, color >> 8 & 255, color & 255]);
       const data = [137, 80, 78, 71, 13, 10, 26, 10,
         ...chunk('IHDR', [...bytes(size), ...bytes(size), 8, 3, 0, 0, 0]), ...chunk('PLTE', colors),
+        ...(transparent ? chunk('tRNS', [0]) : []),
         ...chunk('IDAT', zlib(raw)), ...chunk('IEND', [])];
       return `data:image/png;base64,${base64(data)}`;
     },

@@ -2,9 +2,10 @@ import { memo, useEffect, useMemo, useRef } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { useAvatarLayerReadiness } from '../src/components/avatarLayerReadiness';
 import { avatarClipPath, avatarFramePercent, avatarShapeClipPath } from '../src/portraits/avatarScene';
-import type { AvatarLayer, AvatarScene } from '../src/portraits/avatarScene';
+import type { AvatarFrame, AvatarLayer, AvatarScene } from '../src/portraits/avatarScene';
 import type { AvatarTemplateId } from '../src/portraits/avatarManifest';
 import { composeHairCanvas, reportInvalidAvatarImage } from './avatarHairCanvas';
+import { frameWithinViewport } from './portraitFraming';
 
 type LayerCallbacks = { onLoad?: (id: string) => void; onError?: (id: string) => void };
 
@@ -36,7 +37,9 @@ function PigmentedHair({ base, passes, style, onLoad, onError }: LayerCallbacks 
     style={style} aria-hidden="true" />;
 }
 
-export const AvatarPngLayers = memo(function AvatarPngLayers({ scene, onLoad, onError }: LayerCallbacks & { scene: AvatarScene<string> }) {
+export const AvatarPngLayers = memo(function AvatarPngLayers({ scene, viewport, smooth = false, onLoad, onError }: LayerCallbacks & {
+  scene: AvatarScene<string>; viewport?: AvatarFrame; smooth?: boolean;
+}) {
   const pigments = useMemo(() => {
     const groups = new Map<string, AvatarLayer<string>[]>();
     for (const layer of scene.layers) {
@@ -51,9 +54,9 @@ export const AvatarPngLayers = memo(function AvatarPngLayers({ scene, onLoad, on
   return scene.layers.map((layer) => {
     const { id, slot, source, frame, clips, clipShape, pigment } = layer;
     if (pigment) return null;
-    const style = { position: 'absolute', ...avatarFramePercent(frame, scene.template),
+    const style = { position: 'absolute', ...(viewport ? frameWithinViewport(frame, viewport) : avatarFramePercent(frame, scene.template)),
       clipPath: clipShape ? avatarShapeClipPath(frame, clipShape) : avatarClipPath(frame, clips),
-      imageRendering: 'pixelated', maxWidth: 'none' } satisfies CSSProperties;
+      imageRendering: smooth ? 'auto' : 'pixelated', maxWidth: 'none' } satisfies CSSProperties;
     const passes = pigments.get(id);
     if (passes) return <PigmentedHair key={id} base={layer} passes={passes} style={style} onLoad={onLoad} onError={onError} />;
     return <img key={id} data-avatar-slot={slot} src={source} alt="" draggable={false} onLoad={onLoad ? (event) => {
@@ -70,6 +73,7 @@ export const AvatarPngLayers = memo(function AvatarPngLayers({ scene, onLoad, on
 
 type WebAvatarPngProps = {
   scene: AvatarScene<string>; templateId: AvatarTemplateId; label: string; className: string; fallback: ReactNode;
+  viewport?: AvatarFrame; transparent?: boolean; smooth?: boolean;
 };
 
 export function WebAvatarPng(props: WebAvatarPngProps) {
@@ -78,15 +82,15 @@ export function WebAvatarPng(props: WebAvatarPngProps) {
   return <ReadyAvatar key={key} {...props} />;
 }
 
-function ReadyAvatar({ scene, templateId, label, className, fallback }: WebAvatarPngProps) {
+function ReadyAvatar({ scene, templateId, label, className, fallback, viewport, transparent, smooth }: WebAvatarPngProps) {
   const { ready, failed, didLoad, didFail } = useAvatarLayerReadiness(scene.layers.length);
   return <span className={className} role={label ? 'img' : undefined} aria-label={label || undefined}
     data-avatar-renderer={ready ? 'png' : 'procedural'}
     data-avatar-template={ready ? templateId : undefined}
-    style={{ position: 'relative', overflow: 'hidden', backgroundColor: ready ? scene.background : undefined }}>
+    style={{ position: 'relative', overflow: 'hidden', backgroundColor: ready && !transparent ? scene.background : undefined }}>
     {!ready && fallback}
     {!failed && <span aria-hidden="true" style={{ position: 'absolute', inset: 0, opacity: ready ? 1 : 0 }}>
-      <AvatarPngLayers scene={scene} onLoad={didLoad} onError={didFail} />
+      <AvatarPngLayers scene={scene} viewport={viewport} smooth={smooth} onLoad={didLoad} onError={didFail} />
     </span>}
   </span>;
 }

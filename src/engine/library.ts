@@ -1,5 +1,5 @@
 import { libraryEvents, libraryFriendEvent, libraryHobbies } from '../data/libraryEvents.ts';
-import { contactIdentity, generateAppearance } from './appearance.ts';
+import { activeGender, contactIdentity, generateAppearance } from './appearance.ts';
 import { personalizedLibraryHobbies } from './hobbies.ts';
 import { record } from './journal.ts';
 import { meetingIssue, startMeeting } from './meetings.ts';
@@ -12,7 +12,7 @@ export function libraryGuest(life: Life): CommunityFriend {
   const existing = life.communityFriends.find((person) => person.id === id);
   if (existing) return existing;
   const random = seededRandom(life.seed ^ Math.imul(life.year, 0xa14df399));
-  const identity = npcNamePicker(life)(random);
+  const identity = npcNamePicker(life, true)(random);
   // The journal already contains the guest introduced by an unresolved encounter in an older save.
   const intro = life.journal.findLast(({ age, category, text }) => age === life.character.age &&
     category === 'community' && /^I met .+ while browsing the library shelves\./.test(text));
@@ -21,7 +21,7 @@ export function libraryGuest(life: Life): CommunityFriend {
     { ...identity, appearance: generateAppearance(life.seed, id) };
   const age = Math.min(115, Math.max(5, life.character.age + random.integer(-2, 2)));
   const interests = personalizedLibraryHobbies(life);
-  return { id, ...guest, role: 'Friend', friend: true,
+  return { id, ...guest, gender: activeGender(life.seed, id, guest.gender), role: 'Friend', friend: true,
     age, city: life.character.city, alive: true, health: random.integer(68, 95), occupation: age < 18 ? 'Student' : 'Library member',
     hobby: interests.length ? interests[random.integer(0, interests.length - 1)]! : random.pick(libraryHobbies),
     bond: { affection: 56, trust: 45, respect: 55, compatibility: 75, resentment: 0, familiarity: 20 } };

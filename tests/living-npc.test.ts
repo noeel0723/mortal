@@ -9,7 +9,7 @@ import { advanceNpcLives, ageNewPeople, ensureNpc, makeNpc, npcAnnualLimit, npcR
 import { openConcern, recordSocialExperience, relationshipMemory, repairRelationship, responseScale, stateFor } from '../src/engine/relationships.ts';
 import { findContact } from '../src/engine/school.ts';
 import { spendTimeWithAll } from '../src/engine/relationshipTime.ts';
-import { advance } from '../src/engine/simulation.ts';
+import { advance, maxAge } from '../src/engine/simulation.ts';
 import { offerSocialEvent } from '../src/engine/socialEvents.ts';
 import { connectSocialPair, countsTowardGraph, groupSocialLinks, socialGraphLimit } from '../src/engine/socialGraph.ts';
 import { newWorld } from '../src/engine/world.ts';
@@ -21,7 +21,7 @@ function tick(life: Life, years = 1) {
   life.year += years;
   life.character.age += years;
   life.usedActions = [];
-  for (const person of [...life.family, ...life.social.people]) if (person.alive) person.age += years;
+  for (const person of [...life.family, ...life.social.people]) if (person.alive) person.age = Math.min(person.age + years, maxAge);
   life.world = newWorld(life.seed, life.year, true);
 }
 
@@ -206,7 +206,7 @@ test('group graph connections depend on attending participants and are independe
 
 test('a full graph admits plausible new encounters without exceeding capacity or deleting established history', () => {
   const life = adult();
-  const peers = Array.from({ length: 36 }, (_, i) => add(life, `full-graph-${i}`));
+  const peers = [...life.social.people, ...Array.from({ length: 36 - life.social.people.length }, (_, i) => add(life, `full-graph-${i}`))];
   for (const [index, person] of peers.entries()) {
     connectSocialPair(life, person, peers[(index + 1) % peers.length]!, 'at a gathering');
     connectSocialPair(life, person, peers[(index + 2) % peers.length]!, 'at a gathering');

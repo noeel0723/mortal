@@ -408,7 +408,13 @@ try {
   await outfit.selectOption('0');
   assert.equal(await body.count(), 0);
   assert.deepEqual(await hairstyle.locator('optgroup[label="Female adult PNG options"] option').evaluateAll((options) => options.map((option) => option.value)),
-    ['Bob', 'Wavy Hair', 'Ponytail', 'Bun', 'Bald', 'Short Wolf Cut', 'Braided Shaggy Bob', 'Butterfly Bob', 'Two-Tone Long Layers']);
+    ['Crop', 'Sweep', 'Tousled', 'Bob', 'Wavy Hair', 'Ponytail', 'Bun', 'Bald', 'Short Wolf Cut', 'Braided Shaggy Bob', 'Butterfly Bob', 'Two-Tone Long Layers']);
+  for (const [requested, fitted] of [['Crop', 'Bob'], ['Sweep', 'Butterfly Bob'], ['Tousled', 'Short Wolf Cut']]) {
+    await hairstyle.selectOption(requested);
+    assert.equal(await page.getByTestId('avatar-rendering').textContent(), 'Modular PNG · Age representation');
+    assert.ok((await hairstyle.locator('option:checked').textContent()).includes(`Age representation ${fitted}`));
+  }
+  await hairstyle.selectOption('Bob');
   for (const [label, value] of [
     ['Hairstyle', 'Bob'], ['Hair color', 'Copper'], ['Eye shape', 'Almond'], ['Eye color', 'Amber'],
     ['Eyebrows', 'Classic'], ['Nose', 'Button'], ['Mouth', 'Natural'], ['Skin tone', '0'], ['Facial hair', 'Clean Shaven'],
@@ -1112,7 +1118,7 @@ try {
     }
     const styles = style.locator('optgroup').first().locator('option');
     for (const choice of await styles.evaluateAll((options) => options.filter((option) =>
-      !option.textContent.includes(' · Uses ')).map((option) => option.value))) {
+      !/ · (Uses|Age representation) /.test(option.textContent)).map((option) => option.value))) {
       await style.selectOption(choice);
       assert.equal(await artboard.locator('[data-avatar-slot="frontHair"]').count(), choice === 'Bald' ? 0 : 1);
       await artboard.locator('img').evaluateAll((elements) => Promise.all(elements.map((image) => image.decode())));
@@ -1160,7 +1166,7 @@ try {
     const outfit = page.getByLabel('Outfit', { exact: true });
     const style = page.getByLabel('Hairstyle', { exact: true });
     const exactHair = await style.locator('optgroup').first().locator('option').evaluateAll((options) =>
-      options.filter((option) => !option.textContent.includes(' · Uses ')).map((option) => option.value));
+      options.filter((option) => !/ · (Uses|Age representation) /.test(option.textContent)).map((option) => option.value));
     assert.deepEqual(await outfit.locator('optgroup').first().locator('option').allTextContents(), labels);
     assert.match(await reference.getAttribute('src'), new RegExp(`${sex}_child_reference`));
     await page.getByLabel('Skin tone', { exact: true }).selectOption('5');
@@ -1197,12 +1203,13 @@ try {
     await page.getByRole('checkbox', { name: 'Compare with source garment' }).check();
     await page.getByTestId('source-garment').evaluate((image) => image.decode());
     await page.getByRole('checkbox', { name: 'Compare with source garment' }).uncheck();
-    if (sex === 'male') {
-      for (const [requested, resolved] of [['Crop', 'French Crop'], ['Sweep', 'Side Part']]) {
-        await style.selectOption(requested);
-        assert.match(await page.getByTestId('compatibility-hair').textContent(), new RegExp(`${resolved}.*substituted`));
-        assert.equal(await style.inputValue(), requested);
-      }
+    const alternatives = sex === 'male' ? [['Crop', 'French Crop'], ['Sweep', 'Side Part']] :
+      [['Crop', 'Bob'], ['Sweep', 'Butterfly Bob'], ['Tousled', 'Short Wolf Cut']];
+    for (const [requested, resolved] of alternatives) {
+      await style.selectOption(requested);
+      const status = sex === 'male' ? 'substituted' : 'represented';
+      assert.match(await page.getByTestId('compatibility-hair').textContent(), new RegExp(`${resolved}.*${status}`));
+      assert.equal(await style.inputValue(), requested);
     }
     await outfit.selectOption('leather-jacket');
     assert.match(await page.getByTestId('compatibility-outfit').textContent(), /unresolved/);

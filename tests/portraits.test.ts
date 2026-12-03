@@ -4,7 +4,7 @@ import { decodeLife } from '../src/database/codec.ts';
 import { eventById } from '../src/data/events.ts';
 import { adultMalePackStyles } from '../src/data/personalStyle.ts';
 import { genders } from '../src/data/veyra.ts';
-import { appearanceOptions, creationAppearance, generateAppearance } from '../src/engine/appearance.ts';
+import { appearanceOptions, contactIdentity, creationAppearance, generateAppearance } from '../src/engine/appearance.ts';
 import type { Appearance } from '../src/engine/appearance.ts';
 import { createLife } from '../src/engine/create.ts';
 import { currentClass } from '../src/engine/school.ts';
@@ -70,9 +70,9 @@ test('version 2 saves gain stable portraits and preserve existing contacts, frie
     schoolContacts: life.schoolContacts.map((person) => ({ ...person, appearance: undefined, gender: undefined, genetics: undefined })),
   });
   const restored = decodeLife(snapshot);
-  const oldAppearance = <T extends { id: string; genetics?: typeof originalGenetics }>({ genetics, ...person }: T) => {
+  const oldAppearance = <T extends { id: string; name: string; role: string; genetics?: typeof originalGenetics }>({ genetics, ...person }: T) => {
     assert.ok(genetics);
-    return { ...person, appearance: generateAppearance(life.seed, person.id) };
+    return { ...person, ...contactIdentity(life.seed, person.id, person.name, person.role) };
   };
   assert.deepEqual({ ...restored, social: undefined, world: undefined, wealth: undefined },
     { ...life, character: { ...historicalCharacter, appearance: generateAppearance(life.seed, 'player') },

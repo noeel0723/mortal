@@ -56,7 +56,7 @@ These IDs have no usable mapping across the production templates. Legacy saves a
 
 | Component | Exact PNG or intentionally bare | Approved substitute | Age-specific representation | Missing or invalid artwork |
 | --- | --- | --- | --- | --- |
-| Hairstyle | `Bob`, `Ponytail`, `Bun`, `Bald`, `Short Wolf Cut`, `Braided Shaggy Bob`, `Butterfly Bob`, `Two-Tone Long Layers` | Wavy Hair → Short Wolf Cut | — | `Crop`, `Sweep`, `Tousled`, `Long`, `Tied`, `Buzz Cut`, `Side Part`, `Middle Part`, `Curly Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Shaved`, `French Crop`, `Two Block`, `Taper Fade`, `Curtains`, `Low Fade`, `Mullet` |
+| Hairstyle | `Bob`, `Ponytail`, `Bun`, `Bald`, `Short Wolf Cut`, `Braided Shaggy Bob`, `Butterfly Bob`, `Two-Tone Long Layers` | Wavy Hair → Short Wolf Cut | Crop → Bob, Sweep → Butterfly Bob, Tousled → Short Wolf Cut | `Long`, `Tied`, `Buzz Cut`, `Side Part`, `Middle Part`, `Curly Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Shaved`, `French Crop`, `Two Block`, `Taper Fade`, `Curtains`, `Low Fade`, `Mullet` |
 | Eye shape | `Almond`, `Round`, `Sharp`, `Soft` | — | — | — |
 | Eyebrows | `Classic`, `Straight`, `Arched` | — | — | — |
 | Nose | `Button`, `Straight`, `Wide`, `Upturned` | — | — | — |
@@ -154,7 +154,7 @@ See the [facial pixel audit](TEEN-FACIAL-AUDIT.md), [hairstyle audit](TEEN-HAIRS
 
 | Component | Exact PNG or intentionally bare | Approved substitute | Age-specific representation | Missing or invalid artwork |
 | --- | --- | --- | --- | --- |
-| Hairstyle | `Bob`, `Ponytail`, `Bun`, `Bald`, `Short Wolf Cut`, `Braided Shaggy Bob`, `Butterfly Bob`, `Two-Tone Long Layers` | Wavy Hair → Short Wolf Cut | — | `Crop`, `Sweep`, `Tousled`, `Long`, `Tied`, `Buzz Cut`, `Side Part`, `Middle Part`, `Curly Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Shaved`, `French Crop`, `Two Block`, `Taper Fade`, `Curtains`, `Low Fade`, `Mullet` |
+| Hairstyle | `Bob`, `Ponytail`, `Bun`, `Bald`, `Short Wolf Cut`, `Braided Shaggy Bob`, `Butterfly Bob`, `Two-Tone Long Layers` | Wavy Hair → Short Wolf Cut | Crop → Bob, Sweep → Butterfly Bob, Tousled → Short Wolf Cut | `Long`, `Tied`, `Buzz Cut`, `Side Part`, `Middle Part`, `Curly Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Shaved`, `French Crop`, `Two Block`, `Taper Fade`, `Curtains`, `Low Fade`, `Mullet` |
 | Eye shape | `Almond`, `Round`, `Sharp`, `Soft` | — | — | — |
 | Eyebrows | `Classic`, `Straight`, `Arched` | — | — | — |
 | Nose | `Button`, `Straight`, `Wide`, `Upturned` | — | — | — |
@@ -178,7 +178,7 @@ See the [Child facial audit](CHILD-FACIAL-AUDIT.md), [Child hairstyle audit](CHI
 
 | Component | Exact PNG or intentionally bare | Approved substitute | Age-specific representation | Missing or invalid artwork |
 | --- | --- | --- | --- | --- |
-| Hairstyle | `Bob`, `Ponytail`, `Bun`, `Bald`, `Short Wolf Cut`, `Braided Shaggy Bob`, `Butterfly Bob`, `Two-Tone Long Layers` | — | — | `Crop`, `Sweep`, `Tousled`, `Long`, `Tied`, `Buzz Cut`, `Side Part`, `Middle Part`, `Curly Hair`, `Wavy Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Shaved`, `French Crop`, `Two Block`, `Taper Fade`, `Curtains`, `Low Fade`, `Mullet` |
+| Hairstyle | `Bob`, `Ponytail`, `Bun`, `Bald`, `Short Wolf Cut`, `Braided Shaggy Bob`, `Butterfly Bob`, `Two-Tone Long Layers` | — | Crop → Bob, Sweep → Butterfly Bob, Tousled → Short Wolf Cut | `Long`, `Tied`, `Buzz Cut`, `Side Part`, `Middle Part`, `Curly Hair`, `Wavy Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Shaved`, `French Crop`, `Two Block`, `Taper Fade`, `Curtains`, `Low Fade`, `Mullet` |
 | Eye shape | `Almond`, `Round`, `Sharp`, `Soft` | — | — | — |
 | Eyebrows | `Classic`, `Straight`, `Arched` | — | — | — |
 | Nose | `Button`, `Straight`, `Wide`, `Upturned` | — | — | — |
@@ -252,7 +252,7 @@ Complete Mature Avatar shares 5/5 basic outfits and 9 purchased choices, for 40 
 
 | Component | Exact PNG or intentionally bare | Approved substitute | Age-specific representation | Missing or invalid artwork |
 | --- | --- | --- | --- | --- |
-| Hairstyle | `Bob`, `Ponytail`, `Bun`, `Bald`, `Short Wolf Cut`, `Braided Shaggy Bob`, `Butterfly Bob`, `Two-Tone Long Layers` | Wavy Hair → Short Wolf Cut | — | `Crop`, `Sweep`, `Tousled`, `Long`, `Tied`, `Buzz Cut`, `Side Part`, `Middle Part`, `Curly Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Shaved`, `French Crop`, `Two Block`, `Taper Fade`, `Curtains`, `Low Fade`, `Mullet` |
+| Hairstyle | `Bob`, `Ponytail`, `Bun`, `Bald`, `Short Wolf Cut`, `Braided Shaggy Bob`, `Butterfly Bob`, `Two-Tone Long Layers` | Wavy Hair → Short Wolf Cut | Crop → Bob, Sweep → Butterfly Bob, Tousled → Short Wolf Cut | `Long`, `Tied`, `Buzz Cut`, `Side Part`, `Middle Part`, `Curly Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Shaved`, `French Crop`, `Two Block`, `Taper Fade`, `Curtains`, `Low Fade`, `Mullet` |
 | Eye shape | `Almond`, `Round`, `Sharp`, `Soft` | — | — | — |
 | Eyebrows | `Classic`, `Straight`, `Arched` | — | — | — |
 | Nose | `Button`, `Straight`, `Wide`, `Upturned` | — | — | — |
@@ -302,7 +302,7 @@ Complete Elder Avatar shares 5/5 basic outfits and 9 purchased choices, for 40 b
 
 | Component | Exact PNG or intentionally bare | Approved substitute | Age-specific representation | Missing or invalid artwork |
 | --- | --- | --- | --- | --- |
-| Hairstyle | `Bob`, `Ponytail`, `Bun`, `Bald`, `Short Wolf Cut`, `Braided Shaggy Bob`, `Butterfly Bob`, `Two-Tone Long Layers` | Wavy Hair → Short Wolf Cut | — | `Crop`, `Sweep`, `Tousled`, `Long`, `Tied`, `Buzz Cut`, `Side Part`, `Middle Part`, `Curly Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Shaved`, `French Crop`, `Two Block`, `Taper Fade`, `Curtains`, `Low Fade`, `Mullet` |
+| Hairstyle | `Bob`, `Ponytail`, `Bun`, `Bald`, `Short Wolf Cut`, `Braided Shaggy Bob`, `Butterfly Bob`, `Two-Tone Long Layers` | Wavy Hair → Short Wolf Cut | Crop → Bob, Sweep → Butterfly Bob, Tousled → Short Wolf Cut | `Long`, `Tied`, `Buzz Cut`, `Side Part`, `Middle Part`, `Curly Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Shaved`, `French Crop`, `Two Block`, `Taper Fade`, `Curtains`, `Low Fade`, `Mullet` |
 | Eye shape | `Almond`, `Round`, `Sharp`, `Soft` | — | — | — |
 | Eyebrows | `Classic`, `Straight`, `Arched` | — | — | — |
 | Nose | `Button`, `Straight`, `Wide`, `Upturned` | — | — | — |

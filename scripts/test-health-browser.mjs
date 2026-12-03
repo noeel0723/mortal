@@ -235,7 +235,7 @@ try {
   await page.reload();
   const portrait = death.getByRole('img', { name: `Portrait of ${lovedOne.name}` });
   await portrait.waitFor();
-  assert.equal(await portrait.getAttribute('src'), portraitSrc(lovedOne.appearance, 75, lovedOne.gender));
+  assert.equal(await portrait.getAttribute('src'), portraitSrc(lovedOne.appearance, 75, lovedOne.gender, true));
   await death.getByText('Declining health', { exact: true }).waitFor();
   assert.equal(await death.getByRole('button').count(), 3);
   const deathBounds = await death.boundingBox();
@@ -256,7 +256,7 @@ try {
   const end = dialog('End of Life');
   const name = `${finalLife.character.firstName} ${finalLife.character.lastName}`;
   await end.getByRole('img', { name: `Portrait of ${name}` }).waitFor();
-  assert.equal(await end.getByRole('img').getAttribute('src'), portraitSrc(finalLife.character.appearance, 115, finalLife.character.gender));
+  assert.equal(await end.getByRole('img').getAttribute('src'), portraitSrc(finalLife.character.appearance, 115, finalLife.character.gender, true));
   await end.getByRole('button', { name: 'View Life Summary', exact: true }).click();
   await page.getByRole('heading', { name: 'Life Summary' }).waitFor();
   assert.deepEqual(errors, []);

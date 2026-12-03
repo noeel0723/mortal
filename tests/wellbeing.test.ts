@@ -9,7 +9,7 @@ import { postTransaction } from '../src/engine/journal.ts';
 import { localExpense } from '../src/engine/pricing.ts';
 import { seededRandom } from '../src/engine/random.ts';
 import { openConcern, stateFor } from '../src/engine/relationships.ts';
-import { advance } from '../src/engine/simulation.ts';
+import { advance, maxAge } from '../src/engine/simulation.ts';
 import { trainingUsed } from '../src/engine/skills.ts';
 import type { Action, Life } from '../src/engine/types.ts';
 import { cinemaFilms, cinemaQuote, recoverAnnualStress } from '../src/engine/wellbeing.ts';
@@ -29,7 +29,7 @@ function atAge(age: number, seed = 4) {
   life.character.age = age;
   life.year += age;
   life.world = newWorld(life.seed, life.year, true);
-  for (const person of [...life.family, ...life.social.people]) person.age += age;
+  for (const person of [...life.family, ...life.social.people]) person.age = Math.min(person.age + age, maxAge);
   Object.assign(life.character.attributes, { health: 70, athleticism: 64, happiness: 55, stress: 55 });
   return life;
 }

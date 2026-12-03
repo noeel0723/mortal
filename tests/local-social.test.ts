@@ -10,7 +10,7 @@ import { postTransaction } from '../src/engine/journal.ts';
 import { clubMembers, membership, membershipFee, neighbors } from '../src/engine/localSocial.ts';
 import { allContacts, ensureNpc, makeNpc, npcRandom } from '../src/engine/npcs.ts';
 import { findContact } from '../src/engine/school.ts';
-import { advance } from '../src/engine/simulation.ts';
+import { advance, maxAge } from '../src/engine/simulation.ts';
 import { availability, contextualOutcome } from '../src/engine/socialContext.ts';
 import { offerSocialEvent } from '../src/engine/socialEvents.ts';
 import { connectSocialPair, possibleIntroduction, socialGraphLimit } from '../src/engine/socialGraph.ts';
@@ -32,7 +32,7 @@ function adult() {
 }
 
 function tick(life: Life, years = 1) {
-  for (const person of allContacts(life)) if (person.alive) person.age += years;
+  for (const person of allContacts(life)) if (person.alive) person.age = Math.min(person.age + years, maxAge);
   life.year += years;
   life.character.age += years;
   life.world = newWorld(life.seed, life.year, true);
@@ -49,6 +49,7 @@ function acquaintance(life: Life, id: string) {
 
 test('six neighbors retain identities and portraits after reload, repeated contact and a move to another address', () => {
   let life = adult();
+  const existingContacts = life.social.people.length;
   const initial = neighbors(life);
   assert.equal(initial.length, 6);
   assert.equal(new Set(initial.map(({ person }) => person.id)).size, 6);
@@ -61,11 +62,11 @@ test('six neighbors retain identities and portraits after reload, repeated conta
   const greet = { type: 'neighborhood', activity: 'introduce', person: neighbor.id } as const;
   life = apply(life, greet);
   const acquaintance = findContact(life, neighbor.id)!;
-  assert.equal(life.social.people.length, 1);
+  assert.equal(life.social.people.length, existingContacts + 1);
   assert.deepEqual(neighbors(restore(life)).map(({ person }) => person.id), initial.map(({ person }) => person.id));
   assert.deepEqual(acquaintance.appearance, neighbor.appearance);
   const greetedAgain = apply(life, greet);
-  assert.equal(greetedAgain.social.people.length, 1);
+  assert.equal(greetedAgain.social.people.length, existingContacts + 1);
   assert.match(greetedAgain.journal.at(-1)?.text ?? '', /stopped to say hello/);
   const visit = { ...greet, activity: 'help' } as const;
   assert.deepEqual(apply(restore(life), visit), apply(life, visit));
@@ -141,9 +142,10 @@ test('the library keeps reading history, skips repeated rewards, and reuses read
   const neutral = apply(life, { ...read, book: 'quiet-habits' });
   assert.deepEqual(neutral.character.attributes, life.character.attributes);
   const circle = { type: 'library-visit', activity: 'circle' } as const;
+  const existingIds = new Set(life.social.people.map(({ id }) => id));
   life = apply(life, circle);
   const ids = life.social.people.map(({ id }) => id);
-  assert.equal(ids.length, 3);
+  assert.equal(ids.filter((id) => !existingIds.has(id)).length, 3);
   assert.deepEqual(apply(restore(life), circle).social.people.map(({ id }) => id), ids);
   assert.ok(life.social.graph?.length);
   assert.deepEqual(restore(life), life);
@@ -235,7 +237,7 @@ test('NPC social edges progress, affect invitations, reconcile, and support intr
   assert.equal(relation.type, 'close');
   assert.equal(possibleIntroduction(life, a)?.id, b.id);
   const met = apply(life, { type: 'social-introduction', person: a.id });
-  assert.equal(met.social.people.length, 2);
+  assert.deepEqual(met.social.people.map(({ id }) => id), life.social.people.map(({ id }) => id));
   assert.ok(met.journal.at(-1)?.text.includes(b.name));
   relation.compatibility = 1;
   ensureNpc(life, a).traits.empathy = ensureNpc(life, b).traits.empathy = 10;

@@ -30,7 +30,7 @@ const introductions: Record<DatingSource, string> = {
 export function updateDatingProfile(life: Life, profile: DatingProfile) {
   const issue = datingProfileIssue(life);
   if (issue) return issue;
-  if (!validDatingProfile(profile)) return 'Choose valid dating preferences.';
+  if (!validDatingProfile(profile) || profile.gender === 'nonbinary') return 'Choose valid dating preferences.';
   life.social.datingProfile = { ...profile };
   return null;
 }

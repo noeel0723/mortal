@@ -76,8 +76,9 @@ try {
     } else assert.ok(src.includes(name), src);
   }
 
-  const header = page.getByRole('button', { name: 'Open my profile' }).locator('.portrait');
+  const header = page.getByRole('button', { name: 'Open my profile' }).locator('.portrait[data-avatar-renderer]');
   await checkPortrait(header);
+  assert.equal(await header.evaluate((node) => node.offsetWidth), 52);
   assert.match(await header.locator('[data-avatar-slot="eyes"]').getAttribute('src'), /eyes_male_round_amber\.eye-blue/);
   await checkLayer(header, 'facialHair', 'aligned', 'facial_hair_male_light_stubble');
   assert.match(await header.locator('[data-avatar-slot="freckles"]').getAttribute('src'), /freckles_male_natural\.skin-4/);
@@ -85,20 +86,58 @@ try {
   const profile = page.getByRole('img', { name: 'Your portrait', exact: true });
   await checkPortrait(profile);
   assert.equal(await profile.evaluate((node) => node.offsetWidth), 144);
+  assert.equal(await profile.evaluate((node) => getComputedStyle(node).backgroundColor), 'rgba(0, 0, 0, 0)');
   if (process.env.MORTAL_CAPTURE_AVATAR) await profile.screenshot({ path: '.expo/web-qa/male-face-game-profile.png' });
   await page.goto(new URL(`#play/${id}/relationships`, url).href);
+  for (const elder of life.social.people.filter(({ role }) => role === 'Grandparent')) {
+    const linkedParent = life.family.find(({ id }) => life.social.parents[id]?.includes(elder.id));
+    const branch = linkedParent.role === 'Mother' ? 'Mom’s' : 'Dad’s';
+    const role = elder.gender === 'woman' ? 'Grandmother' : 'Grandfather';
+    assert.equal(elder.lastName, character.lastName);
+    const rowRole = page.locator(`[id="relationship-role-${elder.id}"]`);
+    await rowRole.waitFor();
+    assert.equal(await rowRole.textContent(), `${role} (${branch})`);
+  }
   const relationship = page.getByRole('button', { name: new RegExp(father.name) }).locator('.relationship-avatar .portrait');
   await checkPortrait(relationship, 11);
   const femaleRelationship = page.getByRole('button', { name: new RegExp(mother.name) })
     .locator('.relationship-avatar .portrait');
   await checkPortrait(femaleRelationship, 9);
   await checkLayer(femaleRelationship, 'upperBody', 'aligned', 'body_female_adult_upper');
-  assert.equal(await relationship.evaluate((node) => node.offsetWidth), 44);
+  assert.equal(await relationship.evaluate((node) => node.offsetWidth), 56);
+  for (const portrait of [header, relationship, femaleRelationship]) {
+    assert.equal(await portrait.evaluate((node) => getComputedStyle(node).backgroundColor), 'rgba(0, 0, 0, 0)');
+    assert.equal(await portrait.locator('[data-avatar-slot="eyes"]').evaluate((node) => getComputedStyle(node).imageRendering), 'auto');
+  }
+  const eyeWidth = await relationship.locator('[data-avatar-slot="eyes"]').evaluate((node) => node.getBoundingClientRect().width);
+  assert.ok(eyeWidth >= 20, `The focused eye layer occupies ${eyeWidth}px`);
+  for (const portrait of [header, relationship, femaleRelationship]) {
+    const visibleOutfit = await portrait.evaluate((node) => {
+      const outfit = node.querySelector('[data-avatar-slot="outfit"]').getBoundingClientRect();
+      const frame = node.getBoundingClientRect();
+      return Math.min(frame.bottom, outfit.bottom) - Math.max(frame.top, outfit.top);
+    });
+    assert.ok(visibleOutfit >= 8, `The compact portrait shows ${visibleOutfit}px of its outfit`);
+  }
   assert.match(await relationship.locator('[data-avatar-slot="frontHair"]').getAttribute('src'), /hair-honey/);
   assert.match(await relationship.locator('[data-avatar-slot="eyes"]').getAttribute('src'), /soft_amber\.eye-green/);
   await checkLayer(relationship, 'outfit', 'aligned', 'outfit_male_wardrobe_manchester_united');
   await checkLayer(relationship, 'headwear', 'aligned', 'headwear_male_basic_fedora');
   await checkLayer(relationship, 'glasses', 'aligned', 'eyewear_male_basic_cat_eye');
+  if (process.env.MORTAL_CAPTURE_RELATIONSHIPS) await page.screenshot({ path: '.expo/web-qa/relationship-portraits-390.png' });
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: viewport.height });
+  assert.ok(await page.locator('.relationship-directory').evaluate((node) => node.scrollWidth <= node.clientWidth));
+  assert.equal(await relationship.evaluate((node) => node.offsetWidth), 56);
+  const grandparentLabels = await page.locator('[id^="relationship-role-npc-grandparent-"]').evaluateAll((labels) =>
+    labels.map((label) => {
+      const text = document.createRange();
+      text.selectNodeContents(label);
+      return text.getClientRects().length;
+    }));
+  assert.ok(grandparentLabels.length && grandparentLabels.every((lines) => lines === 1));
+  if (process.env.MORTAL_CAPTURE_RELATIONSHIPS) await page.screenshot({ path: '.expo/web-qa/relationship-portraits-320.png' });
+  await page.setViewportSize(viewport);
   await page.goto(new URL(`#play/${id}/dating-profiles`, url).href);
   const datingPortrait = page.getByRole('button', { name: candidate.name, exact: true }).locator('.portrait');
   await checkPortrait(datingPortrait, 10);
@@ -356,13 +395,13 @@ try {
   await checkLayer(editor, 'frontHair', 'aligned', 'hair_female_ponytail_front');
   assert.equal(await page.getByLabel('Hairstyle').locator('option[value="Sweep"]').count(), 0);
   const legacyId = 'avatar-female-legacy-hair';
-  const legacy = { ...femaleLife, character: { ...woman, appearance: { ...woman.appearance, hair: 'Sweep' } } };
+  const legacy = { ...femaleLife, character: { ...woman, appearance: { ...woman.appearance, hair: 'Long' } } };
   await page.evaluate(saveSlot, { id: legacyId, entry: { ...femaleRecord, id: legacyId, payload: JSON.stringify(legacy) } });
   await page.goto(new URL(`#play/${legacyId}/journal`, url).href);
   await header.and(page.locator('[data-avatar-renderer="procedural"]')).waitFor();
   await page.goto(new URL(`#play/${legacyId}/activities`, url).href);
   await click('Change Hairstyle');
-  assert.ok(await page.getByRole('option', { name: 'Sweep (saved choice)', exact: true }).isDisabled());
+  assert.ok(await page.getByRole('option', { name: 'Long (saved choice)', exact: true }).isDisabled());
   await page.getByLabel('Hairstyle').selectOption('Ponytail');
   await checkPortrait(editor, 9);
   await page.goto(new URL(`#play/${femaleId}/activities`, url).href);
@@ -430,6 +469,15 @@ try {
       const header = document.querySelector('.profile-portrait-button');
       return header?.querySelector('img[src^="data:image/png"]') && !header.querySelector('[data-avatar-slot]');
     });
+    assert.equal(await failedPortrait.locator('img').evaluate(async (image) => {
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext('2d');
+      context.drawImage(image, 0, 0);
+      return context.getImageData(0, 0, 1, 1).data[3];
+    }), 0);
     assert.ok(aborted > 0);
   } finally {
     await failed?.close();

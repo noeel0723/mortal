@@ -4,9 +4,10 @@ import { test } from 'node:test';
 import { exportPortableLife, importPortableLife } from '../src/database/portableSave.ts';
 import { employers } from '../src/data/employers.ts';
 import { adoptionCandidates, advanceAdoption, adoptChild } from '../src/engine/adoption.ts';
-import { generateAppearance, validAppearance } from '../src/engine/appearance.ts';
+import { activeGender, generateAppearance, validAppearance } from '../src/engine/appearance.ts';
 import { createLife } from '../src/engine/create.ts';
 import { pendingDatingProfile, searchDatingPool } from '../src/engine/datingDiscovery.ts';
+import { datingPool } from '../src/engine/datingPool.ts';
 import { postTransaction } from '../src/engine/journal.ts';
 import { libraryGuest } from '../src/engine/library.ts';
 import { neighbors } from '../src/engine/localSocial.ts';
@@ -23,6 +24,20 @@ import type { Contact } from '../src/engine/types.ts';
 const file = (path: string) => existsSync(new URL(`../assets/avatars/${path}`, import.meta.url)) ? path : undefined;
 const appearanceFor = (seed: number, person: Contact) => generateNpcAppearanceV2(seed, person.id, person);
 const reload = (life: ReturnType<typeof createLife>) => importPortableLife(exportPortableLife(life));
+
+test('fresh family, school, neighborhood, adoption and dating NPCs have an active gender', () => {
+  const life = createLife(12);
+  const people = [
+    ...allContacts(life),
+    ...createSchoolClass(life, 'primary'),
+    ...neighbors(life).map(({ person }) => person),
+    ...adoptionCandidates(life).map(({ person }) => person),
+    ...datingPool(life).map(({ person }) => person),
+    ...Array.from({ length: 24 }, (_, index) => makeNpc(life, `test-npc-gender-${index}`, 23, 'Acquaintance')),
+  ];
+  assert.ok(people.every(({ gender }) => gender === 'woman' || gender === 'man'));
+  assert.equal(new Set(people.map(({ gender }) => gender)).size, 2);
+});
 
 test('V2 produces reproducible, diverse complete defaults at each registered age and preserves physical identity across ages', () => {
   for (const context of lifespanAvatarTemplates) {
@@ -72,7 +87,8 @@ test('parents, siblings, classmates, faculty, coworkers and local contacts use f
   const old = createSchoolClass(life, 'secondary', true);
   assert.deepEqual(primary.map(({ genetics: profile, ...record }, index) => {
     assert.equal(profile?.origin, 'founder');
-    return { ...record, appearance: old[index]!.appearance };
+    assert.equal(record.gender, activeGender(life.seed, record.id, old[index]!.gender));
+    return { ...record, gender: old[index]!.gender, appearance: old[index]!.appearance };
   }), old);
   assert.ok(primary.some(({ age, role }) => role === 'Teacher' && age >= 27));
   const program = createProgramClass(life, {

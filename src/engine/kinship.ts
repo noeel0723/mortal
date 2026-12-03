@@ -48,7 +48,12 @@ export function familyRole(life: Life, person: Contact) {
   if (type === 'former-step-parent') return role('Former stepmother', 'Former stepfather', 'Former stepparent');
   if (type === 'former-step-sibling') return 'Former stepsibling';
   if (type === 'half-sibling') return 'Half-sibling';
-  if (type === 'grandparent') return role('Grandmother', 'Grandfather', 'Grandparent');
+  if (type === 'grandparent') {
+    const label = role('Grandmother', 'Grandfather', 'Grandparent');
+    const branches = life.family.filter(({ id }) => life.social.parents[id]?.includes(person.id))
+      .map(({ role }) => role === 'Mother' ? 'Mom’s' : 'Dad’s');
+    return branches.length ? `${label} (${branches.join(' and ')})` : label;
+  }
   if (type === 'grandchild') return 'Grandchild';
   if (type === 'aunt-uncle') return role('Aunt', 'Uncle', 'Parent’s Sibling');
   if (type === 'cousin') return 'Cousin';

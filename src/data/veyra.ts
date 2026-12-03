@@ -11,7 +11,8 @@ export const backgrounds = ['working-class', 'middle-income', 'affluent'] as con
 export const backgroundLabels: Record<Background, string> = {
   'working-class': 'Working class', 'middle-income': 'Middle income', affluent: 'Affluent',
 };
-export const genders = ['woman', 'man', 'nonbinary'] as const satisfies readonly Gender[];
+export const activeGenders = ['woman', 'man'] as const satisfies readonly Gender[];
+export const genders = [...activeGenders, 'nonbinary'] as const satisfies readonly Gender[];
 export const genderLabels: Record<Gender, string> = { woman: 'Female', man: 'Male', nonbinary: 'Nonbinary' };
 export const talents = ['academic', 'athletic', 'creative', 'social'] as const satisfies readonly Talent[];
 export const talentLabels: Record<Talent, string> = {

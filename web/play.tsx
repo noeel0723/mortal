@@ -24,7 +24,7 @@ function Profile({ life, open }: { life: Life; open: () => void }) {
     <section className="character" aria-label="Life overview">
       <div className="profile-identity">
         <button type="button" className="profile-portrait-button" aria-label="Open my profile" onClick={open}>
-          <Portrait appearance={character.appearance} age={character.age} gender={character.gender} />
+          <Portrait appearance={character.appearance} age={character.age} gender={character.gender} focusFace />
         </button>
         <div><h2>{name}</h2><p>{en.age(character.age)} · {status}</p></div>
       </div>

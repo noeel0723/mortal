@@ -1,4 +1,5 @@
 import { recordNotice } from './eventNotices.ts';
+import { normalizeGrandparentSurnames } from './familyNames.ts';
 import { closeKin, familyRelation } from './kinship.ts';
 import { allContacts, ensureNpc, familyArchiveIds, hasPeopleRoom, initialNpcProfile, makeNpc, npcRandom, recordedBiologicalParents, remember } from './npcs.ts';
 import { activeNpcUnion, finishNpcUnion, npcUnionLimit, startNpcUnion, unionId, unionOther } from './npcUnions.ts';
@@ -7,6 +8,7 @@ import { findContact } from './school.ts';
 import type { SocialPerson } from './socialTypes.ts';
 import type { Contact, Life } from './types.ts';
 import type { NpcUnion } from './npcUnions.ts';
+import { activeGenders } from '../data/veyra.ts';
 
 const relativeLimit = 22;
 function room(life: Life, count = 1) {
@@ -16,8 +18,10 @@ function room(life: Life, count = 1) {
 }
 
 function addRelative(life: Life, id: string, age: number, role: SocialPerson['role'], parents: string[] = [], city = life.character.city,
-  biological: readonly string[] = []) {
-  const person = makeNpc(life, id, age, role, undefined, biological.length ? { biologicalParents: recordedBiologicalParents(life, biological) } : undefined);
+  biological: readonly string[] = [], gender?: Contact['gender']) {
+  const person = makeNpc(life, id, age, role, undefined, {
+    gender, biologicalParents: biological.length ? recordedBiologicalParents(life, biological) : undefined,
+  });
   person.city = city;
   life.social.people.push(person);
   ensureNpc(life, person);
@@ -37,6 +41,27 @@ export function olderSiblingAtBirth(life: Life) {
       'Sibling', parents.map(({ id }) => id), life.character.city, life.character.genetics?.biologicalParents);
     remember(life, sibling, 'An older sibling welcomed me home.');
   }
+}
+
+export function grandparentsAtBirth(life: Life) {
+  if (life.character.age !== 0) return;
+  for (const [index, parent] of life.family.entries()) {
+    if (life.social.parents[parent.id]?.length) continue;
+    const random = npcRandom(life, `grandparents-at-birth:${parent.id}`);
+    const elders: SocialPerson[] = [];
+    const first = random.pick(activeGenders);
+    const candidates = [first, first === 'woman' ? 'man' : 'woman'] as const;
+    for (const [slot, gender] of candidates.entries()) {
+      if (random.next() >= (slot === 0 ? .82 : .62) || !room(life)) continue;
+      const id = `npc-grandparent-${index + 1}${slot === 0 ? '' : '-second'}`;
+      const elder = addRelative(life, id, parent.age + random.integer(19, 34), 'Grandparent', [], parent.city, [], gender);
+      elders.push(elder);
+    }
+    if (elders.length) life.social.parents[parent.id] = elders.map(({ id }) => id);
+    const [firstElder, secondElder] = elders;
+    if (firstElder && secondElder) startNpcUnion(life, firstElder, secondElder, true);
+  }
+  normalizeGrandparentSurnames(life);
 }
 
 export function meetInLaws(life: Life, spouse: Contact) {
@@ -61,17 +86,6 @@ export function meetInLaws(life: Life, spouse: Contact) {
 
 function advanceKin(life: Life, age: number) {
   const random = npcRandom(life, 'extended-family', life.year);
-  for (const [index, parent] of life.family.entries()) {
-    const [first, second] = index === 0 ? [2, 5] : [4, 6];
-    if (age !== first && age !== second || !parent.alive || !room(life)) continue;
-    const elders = life.social.parents[parent.id] ?? [];
-    if (elders.length >= 2 || (age === second && random.next() >= .69)) continue;
-    const elderAge = age === 2 ? parent.age + 23 : parent.age + random.integer(19, 34);
-    if (elderAge >= 90 || (age === 4 && random.next() >= .79)) continue;
-    const id = age === first ? `npc-grandparent-${index + 1}` : `npc-grandparent-${index + 1}-second`;
-    const elder = addRelative(life, id, elderAge, 'Grandparent', [], parent.city);
-    life.social.parents[parent.id] = [...elders, elder.id];
-  }
   if ((age === 7 || age === 10) && room(life, 2) && random.next() < .44) {
     const parent = life.family.find(({ id, age: parentAge }) => parentAge >= 27 && life.social.parents[id]?.length &&
       !findContact(life, `npc-aunt-uncle-${id}`));

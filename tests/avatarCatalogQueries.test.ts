@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
+import { creationAppearance } from '../src/engine/appearance.ts';
 import { avatarCombinationRequirements, avatarRepresentations, compatibleAvatarPalettes, compatibleBasicOutfits, compatibleHairstylesAcross,
   exactAvatarChoices, inspectAvatarAppearance, lifespanAvatarTemplates, lifespanPhysicalTraits } from '../src/portraits/avatarCatalogQueries.ts';
 import { baselineAvatarVisualRules, resolveVisualMapping } from '../src/portraits/avatarCompatibility.ts';
@@ -71,6 +72,22 @@ test('new web aliases use exact destination assets and unfaithful legacy hairsty
   }
   assert.equal(resolvePlayableAvatar({ ...maleAvatarDefaults, hair: 'Crop' }, 24, 'man', disk,
     avatarManifest, webAvatarTemplateSupport).mode, 'png');
+});
+
+test('every Female birth hairstyle resolves with its original ID and color across all six stages', () => {
+  const styles = [['Tousled', 'Short Wolf Cut'], ['Crop', 'Bob'], ['Sweep', 'Butterfly Bob'], ['Bald', 'Bald']] as const;
+  for (const [hair, later] of styles) for (const hairColor of ['Ink', 'Chestnut', 'Copper', 'Honey', 'Ash', 'Plum'] as const) {
+    const look = Object.freeze({ ...creationAppearance, hair, hairColor });
+    for (const { id, age, stage } of lifespanAvatarTemplates.filter(({ gender }) => gender === 'woman')) {
+      const result = inspectAvatarAppearance(look, age, 'woman', disk);
+      assert.equal(result.resolution.templateId, id);
+      assert.equal(result.resolution.mode, 'png', `${hair} · ${hairColor} · ${id}`);
+      const decision = result.decisions.find(({ component }) => component === 'hair');
+      const exact = stage === 'infant' || hair === 'Bald';
+      assert.deepEqual([decision?.requested, decision?.resolved, decision?.status],
+        [hair, exact ? hair : later, exact ? 'exact' : 'represented']);
+    }
+  }
 });
 
 test('fitted youth glasses reuse production raster bytes and remain strict on dependency failure', () => {

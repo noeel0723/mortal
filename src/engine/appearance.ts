@@ -1,5 +1,5 @@
 import { npcGivenNames } from '../data/npcNames.ts';
-import { genders } from '../data/veyra.ts';
+import { activeGenders, genders } from '../data/veyra.ts';
 import { adultFemalePackStyles, eyebrowOptions, facialHairOptions, freckleOptions, newHairstyles, piercings, styleItems, tattoos } from '../data/personalStyle.ts';
 import type { FacialHair, StyleItem, StyleSlot } from '../data/personalStyle.ts';
 import { seededRandom } from './random.ts';
@@ -36,6 +36,14 @@ function options(seed: number, identity: string) {
   let hash = (seed ^ 0x5bd1e995) >>> 0;
   for (const letter of identity) hash = Math.imul(hash ^ letter.codePointAt(0)!, 16777619);
   return seededRandom(hash);
+}
+
+export function activeGender(seed: number, identity: string, gender: Gender) {
+  return gender === 'nonbinary' ? options(seed, `gender:${identity}`).pick(activeGenders) : gender;
+}
+
+export function activeGenderPreferences(preferences: readonly Gender[]): Gender[] {
+  return preferences.includes('nonbinary') ? [...activeGenders] : [...preferences];
 }
 
 export function generateAppearance(seed: number, identity: string): Appearance {

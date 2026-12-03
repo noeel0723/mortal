@@ -3,7 +3,7 @@ import { jobs, jobById } from '../data/jobs.ts';
 import { institutionById, programById, programs } from '../data/academics.ts';
 import { employers } from '../data/employers.ts';
 import { cities, genders } from '../data/veyra.ts';
-import { contactGender, generateAppearance } from './appearance.ts';
+import { activeGender, activeGenderPreferences, contactGender, generateAppearance } from './appearance.ts';
 import { founderGenetics, inheritPhysicalTraits } from './geneticInheritance.ts';
 import type { GeneticParent } from './geneticInheritance.ts';
 import { generateNpcAppearanceV2, progressNpcHairAtBoundary } from './npcAppearance.ts';
@@ -122,9 +122,11 @@ export function initialNpcProfile(life: Life, person: Contact): NpcProfile {
     'stage' in person && person.stage === 'secondary' ? 12 : 'stage' in person && person.stage === 'high' ? 15 : life.character.age);
   const met = life.character.birthYear + knownAge;
   const hobby = random.pick(interests);
+  const extraHobby = random.pick(interests.filter((item) => item !== hobby) as [string, ...string[]]);
+  const preferences = random.next() < .33 ? [...genders] : [...new Set([random.pick(genders), random.pick(genders)])];
   return {
-    traits: traitsForPerson, interests: [hobby, random.pick(interests.filter((item) => item !== hobby) as [string, ...string[]])],
-    preferences: random.next() < .33 ? [...genders] : [...new Set([random.pick(genders), random.pick(genders)])],
+    traits: traitsForPerson, interests: [hobby, extraHobby],
+    preferences: life.character.gender === 'nonbinary' ? preferences : activeGenderPreferences(preferences),
     education, status, job: null, experience: 0,
     income: status === 'employed' ? parent ? 36000 + Math.floor(savings[life.character.background] * .5) : 53000 : 0,
     savings: parent ? savings[life.character.background] + Math.min(24, Math.max(0, person.age - 39)) * 520 : adult ? random.integer(1500, 18500) : 0,
@@ -180,14 +182,16 @@ export function makeNpc(life: Life, id: string, age: number, role: SocialPerson[
   options?: { gender?: Gender; legacyAppearance?: boolean; biologicalParents?: readonly GeneticParent[] }): SocialPerson {
   const random = npcRandom(life, id);
   const gender = random.pick(genders);
+  // Keep the name stream stable for people reconstructed from older pending encounters.
   const identity = name ? { name, gender: options?.gender ?? contactGender(life.seed, id, name, role) } :
     npcNamePicker(life)(random, options?.gender ?? gender);
+  const anatomy = activeGender(life.seed, id, identity.gender);
   const inherited = !options?.legacyAppearance && options?.biologicalParents &&
-    inheritPhysicalTraits(life.seed, id, options.biologicalParents, identity.gender);
+    inheritPhysicalTraits(life.seed, id, options.biologicalParents, anatomy);
   const appearance = options?.legacyAppearance ? generateAppearance(life.seed, id) :
-    generateNpcAppearanceV2(life.seed, id, { age, gender: identity.gender }, inherited ? inherited.physical : undefined);
+    generateNpcAppearanceV2(life.seed, id, { age, gender: anatomy }, inherited ? inherited.physical : undefined);
   const genetics = options?.legacyAppearance ? undefined : inherited ? inherited.genetics : founderGenetics(appearance);
-  return { id, role, ...identity, appearance, ...(genetics && { genetics }), friend: false, age,
+  return { id, role, ...identity, gender: anatomy, appearance, ...(genetics && { genetics }), friend: false, age,
     city: life.character.city, alive: true, health: random.integer(75, 96), occupation: age < 6 ? 'At home' : age < 18 ? 'Student' : 'Job seeker',
     bond: { affection: role === 'Acquaintance' ? 40 : 73, trust: role === 'Acquaintance' ? 35 : 73,
       familiarity: 20, compatibility: random.integer(48, 88), respect: 48, resentment: 0 } };

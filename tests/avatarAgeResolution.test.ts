@@ -262,18 +262,13 @@ test('The Elder birthday preserves saved choices while the engine initializes a 
       gender, lookup, avatarManifest, [mature, elder]);
     const first = look(before), second = look(after);
     assert.equal(second.templateId, elder);
-    if (hair === 'Crop' && gender === 'woman') {
-      assert.equal(first.mode, 'procedural');
-      assert.equal(second.mode, 'procedural');
-      assert.match(second.issues.join(' '), /No PNG mapping for hair: Crop/);
-      assert.equal(after.character.appearance.hair, 'Crop');
-      continue;
-    }
     assert.equal(first.mode, 'png');
     assert.equal(second.mode, 'png');
     if (hair === 'Crop') for (const result of [first, second]) {
       const choice = result.scene.compatibility?.find(({ component }) => component === 'hair');
-      assert.deepEqual([choice?.requested, choice?.resolved, choice?.status], ['Crop', 'French Crop', 'substituted']);
+      assert.deepEqual([choice?.requested, choice?.resolved, choice?.status],
+        gender === 'woman' ? ['Crop', 'Bob', 'represented'] : ['Crop', 'French Crop', 'substituted']);
+      assert.equal(after.character.appearance.hair, 'Crop');
     }
     assert.ok(first.scene.layers.every(({ pigment }) => !pigment));
     const ranks = [...new Set(second.scene.layers.flatMap(({ pigment }) => pigment ? [pigment.level] : []))];
@@ -461,18 +456,13 @@ test('Age 2 → 3 resolves Infant Crop and Sweep independently from the approved
   }
 });
 
-test('Age 2 → 3 can lose a hairstyle mapping or gain Sharp Eyes', () => {
-  const cases = [
-    { gender: 'woman', changes: { outfit: 0, hair: 'Tousled' }, blocked: 'hair', afterSupported: false },
-    ...(['man', 'woman'] as const).flatMap((gender) => [
-      { gender, changes: { outfit: 0, hair: 'Bald', eyes: 'Sharp' }, blocked: 'eyes', afterSupported: true },
-    ] as const),
-  ] as const;
-  for (const { gender, changes, blocked, afterSupported } of cases) {
+test('Age 2 → 3 gains Sharp Eyes without substituting the stored eye shape', () => {
+  for (const gender of ['man', 'woman'] as const) {
     const suffix = gender === 'man' ? 'male' : 'female';
+    const changes = { outfit: 0, hair: 'Bald', eyes: 'Sharp' } as const;
     const before = avatarTransitionFixture(2, gender, changes);
     const after = ageFixtureAndReload(before);
-    for (const [life, stage, supported] of [[before, 'infant', !afterSupported], [after, 'child', afterSupported]] as const) {
+    for (const [life, stage, supported] of [[before, 'infant', false], [after, 'child', true]] as const) {
       const id = `${stage}-${suffix}` as const;
       const snapshot = exportPortableLife(life);
       const result = infantFixturePortrait(life);
@@ -481,13 +471,13 @@ test('Age 2 → 3 can lose a hairstyle mapping or gain Sharp Eyes', () => {
       const { appearance, age } = life.character;
       assert.equal(appearance.hair, changes.hair);
       assert.equal(appearance.outfit, changes.outfit);
-      if ('eyes' in changes) assert.equal(appearance.eyes, changes.eyes);
+      assert.equal(appearance.eyes, changes.eyes);
       if (result.mode === 'procedural') {
-        assert.equal(result.preview?.compatibility?.find(({ component }) => component === blocked)?.status, 'unresolved');
+        assert.equal(result.preview?.compatibility?.find(({ component }) => component === 'eyes')?.status, 'unresolved');
         assert.equal(playableAvatar(appearance, age, gender, fromDisk, avatarManifest, infantTransitionTemplates), undefined);
         assert.match(portraitSrc(appearance, age, gender), /^data:image\/png;base64,/);
       } else {
-        assert.equal(result.scene.compatibility?.find(({ component }) => component === blocked)?.status, 'exact');
+        assert.equal(result.scene.compatibility?.find(({ component }) => component === 'eyes')?.status, 'exact');
         assert.ok(result.scene.layers.every(({ id: asset }) => avatarManifest.layers[asset]?.templates.includes(id)));
       }
       assert.equal(exportPortableLife(life), snapshot);
@@ -499,7 +489,7 @@ test('all five birthdays resolve a persistent look independently for both anatom
   const fromStages = ['infant', 'child', 'teen', 'adult', 'mature'];
   const toStages = ['child', 'teen', 'adult', 'mature', 'elder'];
   for (const gender of ['man', 'woman'] as const) for (const [index, age] of [2, 11, 17, 44, 64].entries()) {
-    const hair = gender === 'man' ? index === 0 ? 'French Crop' : 'Sweep' : index === 0 ? 'Bald' : 'Bob';
+    const hair = gender === 'man' ? index === 0 ? 'French Crop' : 'Sweep' : 'Tousled';
     const before = avatarTransitionFixture(age, gender, { hair, outfit: 4, dyed: undefined, aging: 0 });
     const after = ageFixtureAndReload(before);
     for (const [life, expectedStage] of [[before, fromStages[index]], [after, toStages[index]]] as const) {

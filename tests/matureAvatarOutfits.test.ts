@@ -177,7 +177,7 @@ test('Damaged dependencies, unsupported equipment and required Mature pigment me
     [resolve(bob, replacements(frontId, { ...front, grayPigment: undefined })), /No gray pigment mapping/],
     [resolve(bob, replacements(frontId, { ...front, grayPigment: [] })), /No gray pigment mapping/],
     [resolve(bob, replacements(frontId, { ...front, grayPigment: [[1, -1, 0, 20, 20], ...front.grayPigment!.slice(1)] })), /Invalid gray pigment frame/],
-    [resolve({ ...bob, hair: 'Crop' }), /No PNG mapping for hair/],
+    [resolve({ ...bob, hair: 'Long' }), /No PNG mapping for hair/],
     [resolve({ ...bob, wear: { outfit: 'leather-jacket' } }), /No PNG mapping for outfit/],
     [resolve({ ...bob, accessories: { hat: 'Sun Hat', glasses: 'None' } }), /No PNG mapping for hat/],
   ] as const;

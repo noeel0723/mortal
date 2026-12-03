@@ -1,4 +1,5 @@
 import { record } from './journal.ts';
+import { activeNpcUnion, unionOther } from './npcUnions.ts';
 import { findContact } from './school.ts';
 import type { Contact, FamilyResponse, Life } from './types.ts';
 
@@ -15,6 +16,20 @@ export function surname(life: Life, id: string) {
   if (id === 'self') return life.character.lastName;
   const person = findContact(life, id);
   return person ? lastNameOf(person) : undefined;
+}
+
+export function normalizeGrandparentSurnames(life: Life) {
+  for (const elder of life.social.people) {
+    if (elder.role !== 'Grandparent' || !/^npc-grandparent-[12](?:-second)?$/.test(elder.id)) continue;
+    const branches = life.family.filter(({ id }) => life.social.parents[id]?.includes(elder.id));
+    const [parent] = branches;
+    if (!parent || branches.length !== 1) continue;
+    const union = activeNpcUnion(life, elder.id);
+    if (union?.married !== undefined && !life.social.parents[parent.id]?.includes(unionOther(union, elder.id))) continue;
+    // Older generated parents stored their single given name and full surname together.
+    const familyName = parent.lastName ?? parent.name.slice(parent.name.indexOf(' ') + 1);
+    if (familyName.trim() && familyName !== elder.lastName) setSurname(elder, familyName);
+  }
 }
 
 export function birthParents(life: Life, child: string) {

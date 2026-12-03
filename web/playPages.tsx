@@ -1011,7 +1011,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
           {sections.map(({ title, people, loveLife }) => <PageGroup key={title} title={title}>
             {people.map((person) => <button key={person.id} type="button" className="relationship-entry" aria-label={person.name}
               aria-describedby={`relationship-role-${person.id}`} onClick={() => go('person', person.id)}>
-              <span className="relationship-avatar" aria-hidden="true"><Portrait appearance={person.appearance} age={person.age} gender={person.gender} /></span>
+              <span className="relationship-avatar" aria-hidden="true"><Portrait appearance={person.appearance} age={person.age} gender={person.gender} focusFace /></span>
               <span className="relationship-copy">
                 <span className="relationship-name"><strong>{person.name}</strong> <span id={`relationship-role-${person.id}`}>{contactRole(person, life)}</span></span>
                 {person.alive ? <span className="relationship-meter">

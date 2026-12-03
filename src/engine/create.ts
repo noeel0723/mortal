@@ -5,14 +5,14 @@ import { initialCareer } from './career.ts';
 import { initialFinance } from './finance.ts';
 import { initialProperty } from './property.ts';
 import { newSocial, syncNpcs } from './npcs.ts';
-import { olderSiblingAtBirth } from './familyNetwork.ts';
+import { grandparentsAtBirth, olderSiblingAtBirth } from './familyNetwork.ts';
 import { newSkills } from './skills.ts';
 import { newWorld } from './world.ts';
 import { initialWealth } from './wealth.ts';
 import { creationAppearance, mergeAppearance, validFace } from './appearance.ts';
 import { founderGenetics, inheritPhysicalTraits } from './geneticInheritance.ts';
 import { generateNpcAppearanceV2 } from './npcAppearance.ts';
-import type { Life, Person, ProfileInput, Stat } from './types.ts';
+import type { Gender, Life, Person, ProfileInput, Stat } from './types.ts';
 
 const occupations = {
   'working-class': ['Baker', 'Transit operator', 'Warehouse clerk'],
@@ -41,9 +41,9 @@ export function validateProfile(profile: ProfileInput) {
   return null;
 }
 
-export function createLife(seed: number, profile?: ProfileInput): Life {
+export function createLife(seed: number, profile?: ProfileInput, randomGenders: readonly [Gender, ...Gender[]] = genders): Life {
   const random = seededRandom(seed);
-  const gender = random.pick(genders);
+  const gender = random.pick(randomGenders);
   const input: ProfileInput = profile ?? {
     firstName: random.pick(givenNames[gender]),
     lastName: random.pick(surnames),
@@ -67,7 +67,7 @@ export function createLife(seed: number, profile?: ProfileInput): Life {
     const age = random.integer(22, 40);
     const appearance = generateNpcAppearanceV2(seed, parent.id, { age, gender: parent.gender });
     return {
-      id: parent.id, name, gender: parent.gender, age,
+      id: parent.id, name, lastName, gender: parent.gender, age,
       appearance, genetics: founderGenetics(appearance),
       role: parent.role,
       occupation: random.pick(occupations[input.background]),
@@ -126,5 +126,6 @@ export function createLife(seed: number, profile?: ProfileInput): Life {
   };
   syncNpcs(life);
   olderSiblingAtBirth(life);
+  grandparentsAtBirth(life);
   return life;
 }

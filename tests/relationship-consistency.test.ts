@@ -6,6 +6,7 @@ import { applyConnection } from '../src/engine/connectionActions.ts';
 import { createLife } from '../src/engine/create.ts';
 import { recordContactDeath } from '../src/engine/death.ts';
 import { advanceFamilyNetwork, meetInLaws } from '../src/engine/familyNetwork.ts';
+import { normalizeGrandparentSurnames, setSurname } from '../src/engine/familyNames.ts';
 import { annualChildcare } from '../src/engine/familyLife.ts';
 import { coveredChildCommitments, householdIssue, reconcileCustody, settleChildSupport } from '../src/engine/household.ts';
 import { postTransaction } from '../src/engine/journal.ts';
@@ -20,7 +21,7 @@ import { advance } from '../src/engine/simulation.ts';
 import type { SocialPerson } from '../src/engine/socialTypes.ts';
 import type { Life } from '../src/engine/types.ts';
 import { newWorld } from '../src/engine/world.ts';
-import { contactHistory } from '../src/contactView.ts';
+import { contactHistory, contactRole } from '../src/contactView.ts';
 
 function years(life: Life, count = 1) {
   life.year += count;
@@ -115,9 +116,16 @@ test('multiple generations have plausible age gaps, durable identities and reusa
   const samples = Array.from({ length: 90 }, (_, i) => createLife(i + 10));
   assert.ok(samples.some((life) => life.family.length === 1));
   assert.ok(samples.some((life) => life.social.people.filter(({ role }) => role === 'Sibling').length > 1));
-  for (const life of samples) for (let age = 1; age <= 6; age++) {
-    years(life);
-    advanceFamilyNetwork(life);
+  for (const life of samples) {
+    const grandparentIds = life.social.people.filter(({ role }) => role === 'Grandparent').map(({ id }) => id);
+    assert.equal(new Set(grandparentIds).size, grandparentIds.length);
+    assert.ok(grandparentIds.length <= 4);
+    for (const id of grandparentIds) assert.equal(life.social.profiles[id]?.met, life.character.birthYear);
+    for (let age = 1; age <= 6; age++) {
+      years(life);
+      advanceFamilyNetwork(life);
+      assert.deepEqual(life.social.people.filter(({ role }) => role === 'Grandparent').map(({ id }) => id), grandparentIds);
+    }
   }
   const life = samples.find((sample) => sample.social.people.filter(({ role }) => role === 'Grandparent').length === 4)!;
   assert.ok(life);
@@ -154,6 +162,42 @@ test('multiple generations have plausible age gaps, durable identities and reusa
   assert.equal(hasPeopleRoom(life), true);
   add(life, 'test-released-capacity', 42);
   assert.equal(load(life).social.people.length, newPeopleLimit + 1);
+});
+
+test('grandparent labels and family surnames follow the linked parent through save and reload', () => {
+  const profile = { ...createLife(1).character, lastName: 'de la Cruz' };
+  const life = Array.from({ length: 90 }, (_, index) => createLife(index + 10, profile))
+    .find(({ family, social }) => family.length === 2 && family.every(({ id }) => social.parents[id]?.length === 2))!;
+  assert.ok(life);
+  const [mother, father] = life.family;
+  assert.ok(mother && father);
+  for (const { id } of life.family) {
+    const [first, second] = life.social.parents[id]!;
+    assert.deepEqual(activeNpcUnion(life, first!)?.people, [first, second]);
+    assert.equal(activeNpcUnion(life, first!)?.married, life.year);
+  }
+  setSurname(mother, 'Rivera');
+  delete father.lastName;
+  life.character.lastName = 'Alvarez';
+  const elders = life.social.people.filter(({ role }) => role === 'Grandparent');
+  assert.ok(elders.every(({ lastName }) => lastName === 'de la Cruz'));
+  elders.forEach((elder, index) => setSurname(elder, `Old${index}`));
+  const restored = load(life);
+  normalizeGrandparentSurnames(restored);
+  for (const elder of restored.social.people.filter(({ role }) => role === 'Grandparent')) {
+    const maternal = life.social.parents[mother.id]!.includes(elder.id);
+    const original = elders.find(({ id }) => id === elder.id)!;
+    const title = elder.gender === 'woman' ? 'Grandmother' : 'Grandfather';
+    const familyName: string = maternal ? 'Rivera' : 'de la Cruz';
+    assert.equal(contactRole(elder, restored), `${title} (${maternal ? 'Mom’s' : 'Dad’s'})`);
+    assert.equal(elder.name, `${original.name.slice(0, original.name.lastIndexOf(' '))} ${familyName}`);
+    assert.deepEqual(elder, { ...original, name: elder.name, lastName: familyName });
+  }
+  assert.deepEqual(restored.social.parents, life.social.parents);
+  assert.deepEqual(restored.social.unions, life.social.unions);
+  const saved = load(restored);
+  normalizeGrandparentSurnames(saved);
+  assert.deepEqual(saved, restored);
 });
 
 test('a former family partner cannot reenter a full active roster through an independent union', () => {

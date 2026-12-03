@@ -122,7 +122,7 @@ export function matchesSearch(life: Life, candidate: DatingCandidate, source: Da
   const worth = datingWorthOptions[preferences.netWorth];
   const local = person.city === life.character.city;
   return available && profile.preferences.includes(life.character.gender) &&
-    (source !== 'lgbtq' || person.gender === 'nonbinary' || profile.preferences.includes(person.gender)) &&
+    (source !== 'lgbtq' || profile.preferences.includes(person.gender)) &&
     (preferences.gender === 'any' || preferences.gender === person.gender) &&
     (!('range' in age) || (person.age >= age.range[0] && person.age <= age.range[1])) &&
     (!('range' in worth) || (candidateNetWorth(candidate) >= worth.range[0] && (preferences.netWorth === '5000+' || candidateNetWorth(candidate) <= worth.range[1]))) &&

@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
 import { createLife } from '../src/engine/create.ts';
-import { creationAppearance } from '../src/engine/appearance.ts';
-import { portraitSrc } from '../src/portraits/portrait.ts';
 import { maleAvatarDefaults } from '../src/portraits/avatarManifest.ts';
 import { postTransaction } from '../src/engine/journal.ts';
 import { newWorld } from '../src/engine/world.ts';
@@ -51,7 +49,8 @@ try {
     await page.getByLabel(label).selectOption(selection);
   }
   await page.getByLabel('Gender identity').selectOption('woman');
-  assert.equal(await preview.getAttribute('src'), portraitSrc(creationAppearance, 24, 'woman'));
+  await preview.and(page.locator('[data-avatar-renderer="png"][data-avatar-template="adult-female"]')).waitFor();
+  await preview.locator('[data-avatar-slot="frontHair"][src*="hair_female_short_wolfcut_front"]').waitFor();
   assert.deepEqual(await page.getByLabel('Hairstyle').locator('option').allTextContents(), ['Crop', 'Sweep', 'Tousled', 'Bald']);
   await page.getByLabel('Hairstyle').selectOption('Bald');
   await page.getByLabel('Eye color').selectOption('Amber');

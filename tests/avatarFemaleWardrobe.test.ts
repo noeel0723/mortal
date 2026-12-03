@@ -154,7 +154,7 @@ test('the web opt-in supports ages 18–44 with complete fallback on an unsuppor
   for (const age of [18, 24, 44]) assert.equal(render(femaleAvatarDefaults, age)?.template, avatarManifest.templates['adult-female']);
   for (const age of [0, 17, 45, 74]) assert.equal(render(femaleAvatarDefaults, age), undefined);
   assert.equal(playableAvatar(femaleAvatarDefaults, 24, 'woman', load), undefined);
-  assert.equal(render({ ...femaleAvatarDefaults, hair: 'Sweep' }), undefined);
+  assert.equal(render({ ...femaleAvatarDefaults, hair: 'Long' }), undefined);
   const tank = { ...femaleAvatarDefaults, outfit: 4 };
   for (const missing of ['body_female_adult_upper', 'outfit_female_basic_tanktop']) {
     assert.equal(render(tank, 24, (file) => file.includes(missing) ? undefined : load(file)), undefined);

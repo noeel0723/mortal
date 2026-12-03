@@ -75,7 +75,7 @@ test('NPCs use 150 added names in each pool and avoid surnames shared by existin
     ensureNpc(life, person);
   });
   const restored = decodeLife(JSON.stringify(life));
-  assert.deepEqual(restored.social.people.map(({ name }) => name), oldNames);
+  assert.deepEqual(restored.social.people.filter(({ id }) => id.startsWith('npc-old-')).map(({ name }) => name), oldNames);
   restored.schoolContacts.push(...createSchoolClass(restored, 'primary'));
   ensureWorkplace(restored, employers[0]!.id);
   const newcomer = makeNpc(restored, 'npc-newcomer', 25, 'Acquaintance');

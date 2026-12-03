@@ -1,0 +1,22 @@
+import { avatarFramePercent } from '../src/portraits/avatarScene';
+import type { AvatarFrame, AvatarScene } from '../src/portraits/avatarScene';
+
+export function faceViewport({ template: { size: [width, height], anchors }, layers }: AvatarScene<string>): AvatarFrame {
+  const { crown: [center, scalp], chin: [, chin], neck: [, neck] } = anchors;
+  const front = layers.find(({ slot, pigment }) => slot === 'frontHair' && !pigment)?.frame;
+  const hat = layers.find(({ slot }) => slot === 'headwear')?.frame;
+  const padding = width * .025;
+  const top = Math.min(scalp - height * .07, front?.y ?? scalp, hat?.y ?? scalp) - padding;
+  const bottom = Math.min(height, Math.max(chin + height * .22, neck + height * .14));
+  const size = Math.min(width, height, Math.max(width * .77, bottom - top, (hat?.width ?? 0) + padding * 2));
+  const centerLeft = center - size / 2;
+  const left = hat ? Math.min(centerLeft, hat.x - padding) : centerLeft;
+  const right = hat ? Math.max(left + size, hat.x + hat.width + padding) : left + size;
+  return { x: Math.max(0, Math.min(width - size, right - size)), y: Math.max(0, Math.min(height - size, bottom - size)),
+    width: size, height: size };
+}
+
+export function frameWithinViewport(frame: AvatarFrame, viewport: AvatarFrame) {
+  return avatarFramePercent({ ...frame, x: frame.x - viewport.x, y: frame.y - viewport.y },
+    { size: [viewport.width, viewport.height] });
+}

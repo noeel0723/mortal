@@ -165,7 +165,7 @@ try {
   const adultRow = page.getByRole('button', { name: adultContact.name, exact: true }).locator('.portrait');
   await png(teenRow, 'teen-female');
   await png(adultRow, 'adult-male');
-  assert.equal(await teenRow.evaluate((node) => node.offsetWidth), 44);
+  assert.equal(await teenRow.evaluate((node) => node.offsetWidth), 56);
   if (output) await teenRow.screenshot({ path: resolve(output, 'relationship-44.png') });
   const beforeViews = await page.evaluate(saveSlot, { id: maleId });
   await page.getByRole('button', { name: teenContact.name, exact: true }).click();

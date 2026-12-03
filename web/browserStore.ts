@@ -2,21 +2,28 @@ import { decodeLife } from '../src/database/codec.ts';
 import { summarize } from '../src/database/repository.ts';
 import type { createRepository, Slot } from '../src/database/repository.ts';
 import type { Life } from '../src/engine/types.ts';
-import { validAppearance } from '../src/engine/appearance.ts';
+import { activeGender, validAppearance } from '../src/engine/appearance.ts';
+import { normalizeGrandparentSurnames } from '../src/engine/familyNames.ts';
 import { genders } from '../src/data/veyra.ts';
 import { createGameStore } from '../src/stores/gameState.ts';
-import { webAppearanceCatalog } from './appearanceCatalog.ts';
+import { webAppearanceCatalog, webNewLifeGenders } from './appearanceCatalog.ts';
 import { browserTransaction, openBrowserDatabase, readSaveGeneration, request } from './browserDatabase.ts';
 import type { SaveRecord } from './browserDatabase.ts';
+import { normalizeSaveCharacterGenders } from './saveCharacterGenders.ts';
 
 type SavedPortrait = Pick<Life['character'], 'age' | 'gender' | 'appearance'>;
 
+function prepareWebLife(life: Life) {
+  normalizeGrandparentSurnames(life);
+  return normalizeSaveCharacterGenders(life);
+}
+
 function readPortrait(payload: string): SavedPortrait | undefined {
   try {
-    const { character } = JSON.parse(payload) as { character?: Partial<SavedPortrait> };
+    const { character, seed } = JSON.parse(payload) as { character?: Partial<SavedPortrait>; seed?: number };
     if (character && typeof character.age === 'number' && Number.isInteger(character.age) && character.age >= 0 &&
       character.gender && genders.includes(character.gender) && validAppearance(character.appearance)) {
-      return { age: character.age, gender: character.gender, appearance: character.appearance };
+      return { age: character.age, gender: activeGender(seed ?? 0, 'self', character.gender), appearance: character.appearance };
     }
   } catch {
     // The list can still show initials for an unreadable record.
@@ -69,10 +76,10 @@ async function openRepository(): Promise<ReturnType<typeof createRepository> & {
     load: (id) => transaction('lives', 'readonly', async (store) => {
       const row: SaveRecord | undefined = await request(store.get(id));
       if (!row) throw new Error('This saved life no longer exists.');
-      return { id, life: decodeLife(row.payload), revision: row.revision, updatedAt: row.updatedAt };
+      return { id, life: prepareWebLife(decodeLife(row.payload)), revision: row.revision, updatedAt: row.updatedAt };
     }),
     insert: (id, life) => writeLife(async (store) => {
-      const slot = { id, life, revision: 0, updatedAt: Date.now() };
+      const slot = { id, life: prepareWebLife(life), revision: 0, updatedAt: Date.now() };
       await request(store.add(record(slot)));
       return slot;
     }),
@@ -107,4 +114,4 @@ export async function readSavedPortraits() {
   return (await browserRepository()).portraits();
 }
 
-export const useGame = createGameStore(browserRepository, Date.now, webAppearanceCatalog);
+export const useGame = createGameStore(browserRepository, Date.now, { ...webAppearanceCatalog, newLifeGenders: webNewLifeGenders });

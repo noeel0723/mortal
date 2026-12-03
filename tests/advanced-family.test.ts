@@ -99,13 +99,14 @@ test('archive keeps identities and memories, and reconnect respects explicit no-
 test('parent references determine half-siblings, step-siblings and cousins and exclude family from dating', () => {
   const life = adult();
   const parent = life.family[0]!;
-  const elder = contact(life, 'elder', parent.age + 20, 'Relative');
+  const existingElder = life.social.parents[parent.id]?.[0];
+  const elder = (existingElder && findContact(life, existingElder)) || contact(life, 'elder', parent.age + 20, 'Relative');
   const aunt = contact(life, 'aunt', parent.age - 2, 'Relative');
   const cousin = contact(life, 'cousin', 25);
   const step = contact(life, 'step', parent.age - 2, 'Relative');
   const sibling = contact(life, 'step-sibling', 28, 'Relative');
   const half = contact(life, 'half-sibling', 22, 'Relative');
-  life.social.parents[parent.id] = [elder.id];
+  life.social.parents[parent.id] ??= [elder.id];
   life.social.parents[aunt.id] = [elder.id];
   life.social.parents[cousin.id] = [aunt.id];
   life.social.parents[sibling.id] = [step.id];

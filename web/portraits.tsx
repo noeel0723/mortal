@@ -11,6 +11,7 @@ import { resolvePlayableAvatar, webAvatarTemplateSupport } from '../src/portrait
 import { WebAvatarPng } from './avatarPng';
 import { webAvatarSource } from './avatarSources';
 import { webAppearanceCatalog } from './appearanceCatalog';
+import { faceViewport, frameWithinViewport } from './portraitFraming';
 
 export function webFittedOutfitLabels({ age, gender }: Pick<Life['character'], 'age' | 'gender'>) {
   const stage = portraitAge(age);
@@ -20,15 +21,27 @@ export function webFittedOutfitLabels({ age, gender }: Pick<Life['character'], '
   return labels?.every((label) => label !== undefined) ? labels : undefined;
 }
 
-export const Portrait = memo(function Portrait({ appearance, age, gender, label = '', large = false }: {
-  appearance: Appearance; age: number; gender: Gender; label?: string; large?: boolean;
+export const Portrait = memo(function Portrait({ appearance, age, gender, label = '', large = false, focusFace = false }: {
+  appearance: Appearance; age: number; gender: Gender; label?: string; large?: boolean; focusFace?: boolean;
 }) {
   const avatar = resolvePlayableAvatar(appearance, age, gender, webAvatarSource, avatarManifest, webAvatarTemplateSupport);
-  const className = `portrait${large ? ' portrait--large' : ''}`;
-  const src = portraitSrc(appearance, age, gender);
-  if (avatar.mode === 'procedural') return <img className={className} src={src} alt={label} width={portraitSize} height={portraitSize} data-avatar-renderer="procedural" />;
+  const className = `portrait${large ? ' portrait--large' : ''}${focusFace ? ' portrait--face' : ''}`;
+  const src = portraitSrc(appearance, age, gender, true);
+  const stage = portraitAge(age);
+  const fallbackInset = stage === 'infant' ? 12 : stage === 'child' ? 8 : 3;
+  const fallbackStyle = focusFace ? {
+    position: 'absolute' as const, maxWidth: 'none',
+    ...frameWithinViewport({ x: 0, y: 0, width: 100, height: 100 },
+      { x: 6, y: fallbackInset, width: 88, height: 88 }),
+  } : { width: '100%' };
+  const fallback = <img className="portrait" src={src} alt="" width={portraitSize} height={portraitSize} style={fallbackStyle} />;
+  if (avatar.mode === 'procedural') {
+    if (!focusFace) return <img className={className} src={src} alt={label} width={portraitSize} height={portraitSize} data-avatar-renderer="procedural" />;
+    return <span className={className} role={label ? 'img' : undefined} aria-label={label || undefined}
+      data-avatar-renderer="procedural">{fallback}</span>;
+  }
   return <WebAvatarPng scene={avatar.scene} templateId={avatar.templateId} label={label} className={className}
-    fallback={<img className={className} src={src} alt="" width={portraitSize} height={portraitSize} style={{ width: '100%' }} />} />;
+    viewport={focusFace ? faceViewport(avatar.scene) : undefined} fallback={fallback} transparent smooth />;
 });
 
 export function PortraitEditor({ appearance, age, gender, hairOnly, onChange }: {
@@ -38,15 +51,19 @@ export function PortraitEditor({ appearance, age, gender, hairOnly, onChange }: 
   const options = { ...appearanceOptions, ...facialDetails };
   const birthPreview = !hairOnly && age === 0;
   const context = { age, gender };
-  const adultFallback = birthPreview && gender !== 'nonbinary' &&
-    resolvePlayableAvatar(appearance, 24, gender, webAvatarSource, avatarManifest, webAvatarTemplateSupport).mode === 'procedural';
+  const adult = birthPreview ?
+    resolvePlayableAvatar(appearance, 24, gender, webAvatarSource, avatarManifest, webAvatarTemplateSupport) : undefined;
+  const adultHair = adult?.mode === 'png' ?
+    adult.scene.compatibility?.find(({ component, status }) => component === 'hair' && status === 'represented')?.resolved : undefined;
   return <div className="portrait-editor">
     <div className="portrait-previews">
       <figure><Portrait appearance={appearance} age={age} gender={gender} label="Portrait preview" large />
         {birthPreview && <figcaption>At birth</figcaption>}</figure>
-      {birthPreview && <figure><Portrait appearance={appearance} age={24} gender={gender} label="Adult portrait preview" large /><figcaption>As an adult</figcaption></figure>}
+      {birthPreview && <figure><Portrait appearance={appearance} age={24} gender={gender} label="Adult portrait preview" large />
+        <figcaption>As an adult{adultHair && ` · ${adultHair}`}</figcaption></figure>}
     </div>
-    {adultFallback && <p className="play-empty">The adult preview uses a procedural portrait. Age-appropriate hairstyles are available through My Appearance as this character grows.</p>}
+    {adult?.mode === 'procedural' && gender !== 'nonbinary' &&
+      <p className="play-empty">The adult preview uses a procedural portrait. Age-appropriate hairstyles are available through My Appearance as this character grows.</p>}
     <div className="field-grid">
       {fields.map((key) => {
         const { label, values } = options[key];

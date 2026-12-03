@@ -61,8 +61,10 @@ function runCohort() {
         if (age === 2 || age === 3) {
           const tier = npcTiers(life).find(({ person }) => person.id === original.id)?.tier;
           assert.equal(tier, original === woman ? 3 : 2);
-          if (original === woman) assert.equal(person.appearance.hair === 'Tousled', age === 2);
-          else assert.equal(person.appearance.hair, 'Crop');
+          if (original === woman) {
+            assert.equal(person.appearance.hair, 'Tousled');
+            assert.equal(look.decisions.find(({ component }) => component === 'hair')?.resolved, age === 2 ? 'Tousled' : 'Short Wolf Cut');
+          } else assert.equal(person.appearance.hair, 'Crop');
         }
         samples.push({ age, id: original.id, stage: portraitAge(age), appearance: person.appearance });
       }
@@ -91,7 +93,7 @@ test('two NPC cohorts progress from birth to Elder through real birthdays and po
 test('a hair-only boundary update preserves old unsupported identity, dye and equipped items', () => {
   const life = createLife(17);
   const person = makeNpc(life, 'npc-stored-child', 2, 'Acquaintance', undefined, { gender: 'woman' });
-  person.appearance = { ...person.appearance, hair: 'Tousled', eyes: 'Sharp', dyed: true,
+  person.appearance = { ...person.appearance, hair: 'Long', eyes: 'Sharp', dyed: true,
     wear: { hat: 'ribbon-bow' }, accessories: { hat: 'None', glasses: 'Aviators' } };
   const old = person.appearance;
   person.age = 3;

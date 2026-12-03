@@ -46,7 +46,10 @@ export const datingProfileFields = {
 export type DatingProfile = { [K in keyof typeof datingProfileFields]: keyof typeof datingProfileFields[K]['options'] };
 export const defaultDatingProfile: DatingProfile = { ...defaultDatingPreferences, gender: 'any', goal: 'undecided',
   distance: 'local', lifestyle: 'any', education: 'any' };
-export const playerDatingProfile = (life: Life) => life.social.datingProfile ?? defaultDatingProfile;
+export function playerDatingProfile(life: Life): DatingProfile {
+  const profile = life.social.datingProfile ?? defaultDatingProfile;
+  return profile.gender === 'nonbinary' ? { ...profile, gender: 'any' } : profile;
+}
 
 export function compatibleGoals(player: DatingGoal, other: DatingGoal) {
   if (player === 'not-looking' || other === 'not-looking') return false;

@@ -1,10 +1,10 @@
 import { npcGivenNames, npcSurnames } from '../data/npcNames.ts';
-import { genders } from '../data/veyra.ts';
+import { activeGenders, genders } from '../data/veyra.ts';
 import { allContacts } from './npcs.ts';
 import type { seededRandom } from './random.ts';
 import type { Gender, Life } from './types.ts';
 
-export function npcNamePicker(life: Life) {
+export function npcNamePicker(life: Life, legacy = false) {
   const { firstName, lastName } = life.character;
   const contacts = allContacts(life);
   const surnameFrom = (name: string) => name.slice(name.lastIndexOf(' ') + 1);
@@ -12,7 +12,7 @@ export function npcNamePicker(life: Life) {
   const usedNames = new Set([`${firstName} ${lastName}`, ...contacts.map(({ name }) => name)].map((name) => name.toLowerCase()));
   const unusedSurnames = npcSurnames.filter((surname) => !usedSurnames.has(surname.toLowerCase()));
 
-  return (random: ReturnType<typeof seededRandom>, gender: Gender = random.pick(genders)) => {
+  return (random: ReturnType<typeof seededRandom>, gender: Gender = random.pick(legacy ? genders : activeGenders)) => {
     const given = random.pick(npcGivenNames[gender]);
     const pool = unusedSurnames.length ? unusedSurnames : npcSurnames;
     const index = random.integer(0, pool.length - 1);

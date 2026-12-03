@@ -28,7 +28,7 @@ async function assertPortrait(locator, { appearance, age, gender }) {
   const page = locator.page();
   if (resolution.mode === 'procedural') {
     await locator.and(page.locator('img[data-avatar-renderer="procedural"]')).waitFor();
-    assert.equal(await locator.getAttribute('src'), portraitSrc(appearance, age, gender));
+    assert.equal(await locator.getAttribute('src'), portraitSrc(appearance, age, gender, true));
     return;
   }
   await locator.and(page.locator(`[data-avatar-renderer="png"][data-avatar-template="${resolution.templateId}"]`)).waitFor();
@@ -108,13 +108,13 @@ try {
     assert.fail(`Could not find a compatible ${source} fixture`);
   }
 
-  async function becomePartners(candidateName) {
+  async function becomePartners({ id, name }) {
     await click('Send Like');
     await dialog('Mutual Match').waitFor();
     await acknowledgeEvents(page);
     await click('My Love Life');
     await heading('Getting to Know Each Other').waitFor();
-    await click(candidateName);
+    await click(name);
     await button('Send a Message').waitFor();
     await button('Discuss Shared Interests').waitFor();
     assert.equal(await button('Discuss Exclusivity').count(), 0);
@@ -125,6 +125,8 @@ try {
     await dialog('A First Date').waitFor();
     await dialog('A First Date').getByRole('progressbar', { name: 'Date Quality', exact: true }).waitFor();
     await acknowledgeEvents(page);
+    const saved = await read();
+    assert.equal(romanceFor(saved, id)?.status, 'dating', `${name}: ${saved.journal.at(-1)?.text}`);
     await click('Back to Relationships');
     await click('Close Relationships');
   }
@@ -406,7 +408,7 @@ try {
   await match.getByText(`Age ${date.age} · ${genderLabels[date.gender]} · ${date.occupation}`, { exact: true }).waitFor();
   await match.getByText(money(worth), { exact: true }).waitFor();
   if (process.env.MORTAL_CAPTURE_DATING) await page.screenshot({ path: '.expo/web-qa/dating-discovery.png' });
-  await becomePartners(date.name);
+  await becomePartners(date);
 
   async function ageUp() {
     const nextAge = (await read()).character.age + 1;
@@ -417,8 +419,19 @@ try {
     return read();
   }
 
+  async function keepDatingCasual() {
+    await acknowledgeEvents(page);
+    const expectations = page.locator('dialog[data-life-event="decision-social-expectations"][open]');
+    if (await expectations.isVisible()) {
+      await expectations.getByRole('button', { name: 'Decline for Now' }).click();
+      await expectations.waitFor({ state: 'hidden' });
+    }
+    await acknowledgeEvents(page, true);
+  }
+
   await ageUp();
-  await acknowledgeEvents(page, true);
+  await keepDatingCasual();
+  assert.equal(romanceFor(await read(), date.id)?.status, 'dating');
   await click('Activities');
   await click('Love');
   await prepareSearch('lgbtq', { age: '35-44', netWorth: 'under-250' });
@@ -432,7 +445,7 @@ try {
   const prideMatch = pendingDatingProfile(prideLife);
   assert.ok(prideMatch.person.age >= 35 && prideMatch.person.age <= 44);
   assert.ok(candidateNetWorth(prideMatch) < 25000);
-  await becomePartners(prideMatch.person.name);
+  await becomePartners(prideMatch.person);
   await click('Family');
   await click('Open Love Life');
   await heading('Current Partners').waitFor();
@@ -475,7 +488,7 @@ try {
   const grown = await ageUp();
   assert.notEqual(grown.pending, 'social-affair');
   assert.ok(partners.every(({ id }) => grown.social.relationships[id].agreement === 'casual'));
-  await acknowledgeEvents(page, true);
+  await keepDatingCasual();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   await heading('Life Journal').waitFor();

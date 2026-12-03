@@ -37,7 +37,7 @@ const stages: Record<PortraitStage, { width: number; height: number; offset: num
 
 const cache = new Map<string, string>();
 
-export function portraitSrc(app: Appearance, age: number, gender: Gender = 'nonbinary') {
+export function portraitSrc(app: Appearance, age: number, gender: Gender = 'nonbinary', transparent = false) {
   const stage = portraitAge(age);
   const silhouette = stages[stage];
   const { width, height, offset, jaw, shoulders, collar } = silhouette;
@@ -49,7 +49,7 @@ export function portraitSrc(app: Appearance, age: number, gender: Gender = 'nonb
   const { steps, gray, thinning } = portraitAging(age, stage, app);
   const beard = !!app.beard && app.beard !== 'Clean Shaven' && age >= 16;
 
-  const key = [stage, gender, app.skin, app.background, app.outfit, app.hair, app.hairColor, app.eyes, app.eyeColor, app.nose, app.mouth,
+  const key = [stage, gender, app.skin, transparent ? 'transparent' : app.background, app.outfit, app.hair, app.hairColor, app.eyes, app.eyeColor, app.nose, app.mouth,
     hat, glasses, gray, thinning, steps, app.eyebrows, app.freckles, beard ? app.beard : '', app.tattoo, app.piercing,
     app.makeup, wear?.outfit, wear?.ear, wear?.neck].join('/');
   const cached = cache.get(key);
@@ -61,7 +61,7 @@ export function portraitSrc(app: Appearance, age: number, gender: Gender = 'nonb
   const pixel = portraitSize / 72;
   const coordinates = (x: number, y: number): Point => [Math.round(x * pixel), Math.round(y * pixel)];
   const headY = (y: number) => y * height + offset;
-  const canvas = pixelCanvas(portraitSize, avatarBackgrounds[app.background]!);
+  const canvas = pixelCanvas(portraitSize, transparent ? undefined : avatarBackgrounds[app.background]!);
   const head = portraitSurface(canvas, ([x, y]) => {
     const cheek = Math.max(0, Math.min(1, (y - 37) / 12, (58 - y) / 7));
     return coordinates(36 + (x - 36) * width * genderWidth * (1 + cheek * (jaw + genderJaw)), headY(y));

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { generateAppearance } from '../src/engine/appearance.ts';
+import { contactIdentity } from '../src/engine/appearance.ts';
 import { createRepository, migrate } from '../src/database/repository.ts';
 import type { Database } from '../src/database/repository.ts';
 import { createLife } from '../src/engine/create.ts';
@@ -12,6 +12,7 @@ import { eventById } from '../src/data/events.ts';
 import { vacancies } from '../src/engine/career.ts';
 import { advance } from '../src/engine/simulation.ts';
 import { createGameStore } from '../src/stores/gameState.ts';
+import { normalizeSaveCharacterGenders } from '../web/saveCharacterGenders.ts';
 
 function adapt(database: DatabaseSync): Database {
   return {
@@ -112,6 +113,53 @@ test('portable saves insert independently into SQLite and errors leave existing 
   }
 });
 
+test('a configured new-life gender pool restricts Custom and Random Life without changing saved identities', async () => {
+  const database = new DatabaseSync(':memory:');
+  try {
+    const adapter = adapt(database);
+    await migrate(adapter);
+    const repository = createRepository(adapter);
+    const profile = { ...createLife(10).character, gender: 'nonbinary' as const };
+    const legacy = createLife(10, profile);
+    await repository.insert('legacy', legacy);
+    const available = ['woman', 'man'] as const;
+    const store = createGameStore(async () => repository, Date.now, {
+      newLifeGenders: available, profileIssue: () => undefined, actionIssue: () => undefined,
+    });
+    assert.equal(await store.getState().start(profile), false);
+    assert.equal((await repository.list()).length, 1);
+    assert.ok(await store.getState().start());
+    assert.notEqual(store.getState().slot?.life.character.gender, 'nonbinary');
+    const genders = new Set(Array.from({ length: 32 }, (_, index) => createLife(index * 10_000 + 47, undefined, available).character.gender));
+    assert.deepEqual(genders, new Set(available));
+    assert.ok(await store.getState().open('legacy'));
+    assert.equal(store.getState().slot?.life.character.gender, 'nonbinary');
+    assert.deepEqual(store.getState().slot?.life.character.appearance, legacy.character.appearance);
+  } finally {
+    database.close();
+  }
+});
+
+test('web save loading converts legacy genders without changing relationships, identity data or appearance', () => {
+  const life = createLife(10);
+  const elder = life.social.people.find(({ role }) => role === 'Grandparent')!;
+  assert.ok(elder);
+  life.character.gender = 'nonbinary';
+  elder.gender = 'nonbinary';
+  life.social.profiles[elder.id]!.preferences = ['nonbinary'];
+  const before = structuredClone(life);
+  const updated = normalizeSaveCharacterGenders(life);
+  assert.notEqual(updated.character.gender, 'nonbinary');
+  assert.notEqual(elder.gender, 'nonbinary');
+  assert.deepEqual(life.social.profiles[elder.id]?.preferences, ['woman', 'man']);
+  assert.deepEqual({ ...life.character, gender: 'nonbinary' }, before.character);
+  assert.deepEqual({ ...elder, gender: 'nonbinary' }, before.social.people.find(({ id }) => id === elder.id));
+  assert.deepEqual(life.social.parents, before.social.parents);
+  assert.deepEqual(life.social.romances, before.social.romances);
+  const normalized = structuredClone(updated);
+  assert.deepEqual(normalizeSaveCharacterGenders(updated), normalized);
+});
+
 test('SQLite opens a version 1 slot and saves the migrated payload on the next action', async () => {
   const database = new DatabaseSync(':memory:');
   try {
@@ -130,7 +178,7 @@ test('SQLite opens a version 1 slot and saves the migrated payload on the next a
     const restored = await repository.load(slot.id);
     assert.equal(restored.life.version, 11);
     assert.equal(restored.life.pending, 'first-classroom');
-    assert.deepEqual(restored.life.schoolContacts, legacy.schoolContacts.map((person) => ({ ...person, appearance: generateAppearance(life.seed, person.id) })));
+    assert.deepEqual(restored.life.schoolContacts, legacy.schoolContacts.map((person) => ({ ...person, ...contactIdentity(life.seed, person.id, person.name, person.role) })));
     assert.deepEqual(restored.life.journal, legacy.journal);
     assert.deepEqual(restored.life.transactions, legacy.transactions);
     assert.deepEqual(restored.life.scheduled, legacy.scheduled);

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { backgrounds, backgroundLabels, cities, country, defaultBirthYear, firstBirthYear, genders, genderLabels, lastBirthYear, talents, talentLabels } from '../src/data/veyra';
+import { backgrounds, backgroundLabels, cities, country, defaultBirthYear, firstBirthYear, genderLabels, lastBirthYear, talents, talentLabels } from '../src/data/veyra';
 import type { ProfileInput, Talent } from '../src/engine/types';
 import { creationAppearance } from '../src/engine/appearance';
 import { en } from '../src/i18n/en';
@@ -8,7 +8,7 @@ import { readSavedPortraits, useGame } from './browserStore';
 import { maxPortableBytes, portableSizeError } from '../src/database/portableSave';
 import { Button, Feedback, Heading, Icon, Mark, Rows } from './ui';
 import { Portrait, PortraitEditor } from './portraits';
-import { webAppearanceCatalog } from './appearanceCatalog';
+import { webAppearanceCatalog, webNewLifeGenders } from './appearanceCatalog';
 
 export function Welcome({ onOpen, navigate }: { onOpen: (id: string) => void; navigate: (page: string) => void }) {
   const { ready, saves, busy, problem, initialize } = useGame();
@@ -77,7 +77,7 @@ export function NewLife({ start, customize }: { start: () => void; customize: ()
 export function CustomLife({ start, cancel }: { start: (profile: ProfileInput) => void; cancel: () => void }) {
   const { ready, busy, problem, clearMessage } = useGame();
   const [profile, setProfile] = useState<ProfileInput>({
-    firstName: '', lastName: '', gender: 'nonbinary', country, city: cities[0], background: 'middle-income',
+    firstName: '', lastName: '', gender: 'woman', country, city: cities[0], background: 'middle-income',
     birthYear: defaultBirthYear, talent: null,
   });
   const [appearance, setAppearance] = useState(creationAppearance);
@@ -103,7 +103,7 @@ export function CustomLife({ start, cancel }: { start: (profile: ProfileInput) =
           <label>First name<input required maxLength={28} value={profile.firstName} autoComplete="off" onChange={(e) => set('firstName', e.target.value)} /></label>
           <label>Last name<input required maxLength={28} value={profile.lastName} autoComplete="off" onChange={(e) => set('lastName', e.target.value)} /></label>
           <label>Gender identity<select value={profile.gender} onChange={(e) => setGender(e.target.value as ProfileInput['gender'])}>
-            {genders.map((item) => <option key={item} value={item}>{genderLabels[item]}</option>)}
+            {webNewLifeGenders.map((item) => <option key={item} value={item}>{genderLabels[item]}</option>)}
           </select></label>
           <label>Birth year<input type="number" required min={firstBirthYear} max={lastBirthYear}
             value={Number.isNaN(profile.birthYear) ? '' : profile.birthYear} onChange={(e) => set('birthYear', e.target.valueAsNumber)} /></label>

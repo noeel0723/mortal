@@ -2,7 +2,7 @@ import { institutionById } from '../data/academics.ts';
 import { educationLabels } from '../data/veyra.ts';
 import { seededRandom } from './random.ts';
 import { generateNpcAppearanceV2 } from './npcAppearance.ts';
-import { generateAppearance } from './appearance.ts';
+import { activeGender, generateAppearance } from './appearance.ts';
 import { founderGenetics } from './geneticInheritance.ts';
 import { npcNamePicker } from './npcNames.ts';
 import type { Education, Life, SchoolContact, SchoolStage } from './types.ts';
@@ -24,17 +24,18 @@ export function educationAt(age: number): Education {
 export function createSchoolClass(life: Life, stage: SchoolStage, legacyAppearance = false): SchoolContact[] {
   const { character } = life;
   const random = seededRandom(life.seed ^ Math.imul(entryAges[stage], 0x9e3779b9));
-  const pickName = npcNamePicker(life);
+  const pickName = npcNamePicker(life, true);
   const yearsEnrolled = Math.max(0, character.age - entryAges[stage]);
   return Array.from({ length: 7 }, (_, index) => {
     const teacher = index === 0;
     const id = `school-${stage}-${index}`;
     const identity = pickName(seededRandom(random.integer(0, 0xffffffff)));
+    const gender = legacyAppearance ? identity.gender : activeGender(life.seed, id, identity.gender);
     const role = teacher ? 'Teacher' : 'Classmate';
     const age = teacher ? random.integer(27, 48) + yearsEnrolled : character.age;
-    const appearance = legacyAppearance ? generateAppearance(life.seed, id) : generateNpcAppearanceV2(life.seed, id, { age, gender: identity.gender });
+    const appearance = legacyAppearance ? generateAppearance(life.seed, id) : generateNpcAppearanceV2(life.seed, id, { age, gender });
     return {
-      id, role, ...identity, age, appearance, ...(!legacyAppearance && { genetics: founderGenetics(appearance) }),
+      id, role, ...identity, gender, age, appearance, ...(!legacyAppearance && { genetics: founderGenetics(appearance) }),
       occupation: teacher ? `${educationLabels[stage]} teacher` : 'Student',
       city: character.city,
       health: random.integer(70, 98),
