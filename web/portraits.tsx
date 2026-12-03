@@ -36,12 +36,18 @@ export const Portrait = memo(function Portrait({ appearance, age, gender, label 
   } : { width: '100%' };
   const fallback = <img className="portrait" src={src} alt="" width={portraitSize} height={portraitSize} style={fallbackStyle} />;
   if (avatar.mode === 'procedural') {
-    if (!focusFace) return <img className={className} src={src} alt={label} width={portraitSize} height={portraitSize} data-avatar-renderer="procedural" />;
+    const diagnostics = import.meta.env.DEV ? {
+      'data-avatar-target-template': avatar.templateId,
+      'data-avatar-state': avatar.issues.some((issue) => issue.startsWith('Missing PNG:')) ? 'missing-source' : 'unsupported',
+      'data-avatar-issue': avatar.issues.join(' · '),
+    } : undefined;
+    if (!focusFace) return <img className={className} src={src} alt={label} width={portraitSize} height={portraitSize}
+      data-avatar-renderer="procedural" {...diagnostics} />;
     return <span className={className} role={label ? 'img' : undefined} aria-label={label || undefined}
-      data-avatar-renderer="procedural">{fallback}</span>;
+      data-avatar-renderer="procedural" {...diagnostics}>{fallback}</span>;
   }
   return <WebAvatarPng scene={avatar.scene} templateId={avatar.templateId} label={label} className={className}
-    viewport={focusFace ? faceViewport(avatar.scene) : undefined} fallback={fallback} transparent smooth />;
+    viewport={focusFace ? faceViewport(avatar.scene) : undefined} fallback={fallback} transparent smooth={focusFace} />;
 });
 
 export function PortraitEditor({ appearance, age, gender, hairOnly, onChange }: {

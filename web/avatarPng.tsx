@@ -1,13 +1,41 @@
-import { memo, useEffect, useMemo, useRef } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { useAvatarLayerReadiness } from '../src/components/avatarLayerReadiness';
 import { avatarClipPath, avatarFramePercent, avatarShapeClipPath } from '../src/portraits/avatarScene';
 import type { AvatarFrame, AvatarLayer, AvatarScene } from '../src/portraits/avatarScene';
 import type { AvatarTemplateId } from '../src/portraits/avatarManifest';
-import { composeHairCanvas, reportInvalidAvatarImage } from './avatarHairCanvas';
+import { composeHairCanvas, reportInvalidAvatarImage, uncachedAvatarSource } from './avatarHairCanvas';
 import { frameWithinViewport } from './portraitFraming';
 
-type LayerCallbacks = { onLoad?: (id: string) => void; onError?: (id: string) => void };
+type LayerFailure = { code: 'image-load-failed' | 'hair-composition-failed'; issue: string };
+type LayerCallbacks = { onLoad?: (id: string) => void; onError?: (id: string, failure: LayerFailure) => void };
+
+function RasterLayer({ id, slot, source, style, onLoad, onError }: LayerCallbacks & {
+  id: string; slot: AvatarLayer<string>['slot']; source: string; style: CSSProperties;
+}) {
+  const image = useRef<HTMLImageElement>(null);
+  const [retrySource, setRetrySource] = useState<string>();
+  useEffect(() => {
+    const target = image.current;
+    if (!target || !onLoad) return;
+    let current = true;
+    void target.decode().then(() => {
+      if (current) onLoad(id);
+    }, (error: unknown) => {
+      if (!current) return;
+      const retry = retrySource ? undefined : uncachedAvatarSource(source);
+      if (retry) {
+        setRetrySource(retry);
+        return;
+      }
+      reportInvalidAvatarImage(source);
+      onError?.(id, { code: 'image-load-failed', issue: `${id} · ${source} · ${String(error)}` });
+    });
+    return () => { current = false; };
+  }, [id, onError, onLoad, retrySource, source]);
+  return <img ref={image} data-avatar-slot={slot} src={retrySource ?? source} alt="" draggable={false} style={style}
+    onError={onLoad || !onError ? undefined : () => onError(id, { code: 'image-load-failed', issue: `${id} · ${source}` })} />;
+}
 
 function PigmentedHair({ base, passes, style, onLoad, onError }: LayerCallbacks & {
   base: AvatarLayer<string>; passes: AvatarLayer<string>[]; style: CSSProperties;
@@ -27,8 +55,8 @@ function PigmentedHair({ base, passes, style, onLoad, onError }: LayerCallbacks 
       ctx.drawImage(composed, 0, 0);
       target.dataset.pigmentReady = 'true';
       for (const layer of [base, ...passes]) onLoad?.(layer.id);
-    }).catch(() => {
-      if (active) onError?.(base.id);
+    }).catch((error: unknown) => {
+      if (active) onError?.(base.id, { code: 'hair-composition-failed', issue: `${base.id} · ${base.source} · ${String(error)}` });
     });
     return () => { active = false; };
   }, [base, passes, onLoad, onError]);
@@ -59,15 +87,7 @@ export const AvatarPngLayers = memo(function AvatarPngLayers({ scene, viewport, 
       imageRendering: smooth ? 'auto' : 'pixelated', maxWidth: 'none' } satisfies CSSProperties;
     const passes = pigments.get(id);
     if (passes) return <PigmentedHair key={id} base={layer} passes={passes} style={style} onLoad={onLoad} onError={onError} />;
-    return <img key={id} data-avatar-slot={slot} src={source} alt="" draggable={false} onLoad={onLoad ? (event) => {
-      void event.currentTarget.decode().then(() => onLoad(id), () => {
-        reportInvalidAvatarImage(source);
-        onError?.(id);
-      });
-    } : undefined} onError={() => {
-      reportInvalidAvatarImage(source);
-      onError?.(id);
-    }} style={style} />;
+    return <RasterLayer key={id} id={id} slot={slot} source={source} style={style} onLoad={onLoad} onError={onError} />;
   });
 });
 
@@ -84,13 +104,22 @@ export function WebAvatarPng(props: WebAvatarPngProps) {
 
 function ReadyAvatar({ scene, templateId, label, className, fallback, viewport, transparent, smooth }: WebAvatarPngProps) {
   const { ready, failed, didLoad, didFail } = useAvatarLayerReadiness(scene.layers.length);
+  const [failure, setFailure] = useState<LayerFailure>();
+  const handleError = useCallback((_id: string, problem: LayerFailure) => {
+    didFail();
+    if (import.meta.env.DEV) setFailure((first) => first ?? problem);
+  }, [didFail]);
   return <span className={className} role={label ? 'img' : undefined} aria-label={label || undefined}
     data-avatar-renderer={ready ? 'png' : 'procedural'}
     data-avatar-template={ready ? templateId : undefined}
+    data-avatar-target-template={import.meta.env.DEV ? templateId : undefined}
+    data-avatar-state={import.meta.env.DEV ? (ready ? 'ready' : failure?.code ?? 'loading') : undefined}
+    data-avatar-required-layers={import.meta.env.DEV ? scene.layers.length : undefined}
+    data-avatar-issue={import.meta.env.DEV ? failure?.issue : undefined}
     style={{ position: 'relative', overflow: 'hidden', backgroundColor: ready && !transparent ? scene.background : undefined }}>
     {!ready && fallback}
     {!failed && <span aria-hidden="true" style={{ position: 'absolute', inset: 0, opacity: ready ? 1 : 0 }}>
-      <AvatarPngLayers scene={scene} viewport={viewport} smooth={smooth} onLoad={didLoad} onError={didFail} />
+      <AvatarPngLayers scene={scene} viewport={viewport} smooth={smooth} onLoad={didLoad} onError={handleError} />
     </span>}
   </span>;
 }

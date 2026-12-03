@@ -51,14 +51,17 @@ self.addEventListener('fetch', (event) => {
     }));
     return;
   }
-  if (!assets.has(event.request.url)) return;
+  const url = new URL(event.request.url);
+  const retryAvatar = url.searchParams.get('mortal-avatar-retry') === '1';
+  if (retryAvatar) url.searchParams.delete('mortal-avatar-retry');
+  if (!assets.has(url.href) || (retryAvatar && !imageAsset(url.href))) return;
   event.respondWith((async () => {
     const cache = await openCache();
-    const cached = await cache?.match(event.request.url, { ignoreVary: true }).catch(() => undefined);
+    const cached = retryAvatar ? undefined : await cache?.match(url.href, { ignoreVary: true }).catch(() => undefined);
     if (cached) return cached;
     const response = await fetch(event.request, { cache: 'reload' });
-    if (cache && response.ok && imageAsset(event.request.url) && response.headers.get('content-type')?.startsWith('image/')) {
-      await cache.put(event.request.url, response.clone()).catch(() => {});
+    if (cache && response.ok && imageAsset(url.href) && response.headers.get('content-type')?.startsWith('image/')) {
+      await cache.put(url.href, response.clone()).catch(() => {});
     }
     return response;
   })());

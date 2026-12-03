@@ -24,6 +24,7 @@
     "test:web:health": "node scripts/test-health-browser.mjs",
     "test:web:avatar-preview": "node scripts/test-avatar-preview-browser.mjs",
     "test:web:avatar-game": "node scripts/test-avatar-game-browser.mjs",
+    "test:web:portrait-rendering": "node scripts/test-portrait-rendering-browser.mjs",
     "test:web:teen-activation": "node scripts/test-teen-avatar-browser.mjs",
     "test:web:lifespan": "node scripts/test-lifespan-avatar-browser.mjs",
     "benchmark:web:avatars": "node scripts/benchmark-avatar-rendering.mjs",

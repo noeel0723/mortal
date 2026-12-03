@@ -14,12 +14,28 @@ export function reportInvalidAvatarImage(source: string) {
   controller.postMessage({ type: 'invalid-avatar-image', source: new URL(source, document.baseURI).href });
 }
 
+export function uncachedAvatarSource(source: string) {
+  if (source.startsWith('data:')) return undefined;
+  const retry = new URL(source, document.baseURI);
+  retry.searchParams.set('mortal-avatar-retry', '1');
+  return retry.href;
+}
+
+async function decodeImage(source: string) {
+  const image = new Image();
+  image.src = source;
+  await image.decode();
+  return image;
+}
+
 function decodeLayer(source: string) {
   const pending = decoding.get(source);
   if (pending) return pending;
-  const image = new Image();
-  image.src = source;
-  const result = image.decode().then(() => image, (error: unknown) => {
+  const result = decodeImage(source).catch((error: unknown) => {
+    const retry = uncachedAvatarSource(source);
+    if (!retry) throw error;
+    return decodeImage(retry);
+  }).catch((error: unknown) => {
     reportInvalidAvatarImage(source);
     throw error;
   }).finally(() => decoding.delete(source));

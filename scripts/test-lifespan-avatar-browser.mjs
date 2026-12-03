@@ -227,6 +227,42 @@ async function optionalImageFailure(status) {
   } finally { server.failImages(undefined); await context.close(); }
 }
 
+async function repairCachedImage() {
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    const id = 'corrupt-cached-avatar';
+    const life = lifeAt(16, 3, 'man');
+    life.character.appearance = { ...maleAvatarDefaults };
+    await page.goto(server.origin);
+    await page.getByRole('button', { name: 'New Life', exact: true }).waitFor();
+    await control(page);
+    await seedLife(page, id, life);
+    const source = resolvePlayableAvatar(life.character.appearance, 3, 'man', (path) => path, undefined, webAvatarTemplateSupport)
+      .scene.layers.find(({ slot }) => slot === 'head').source.split('/').at(-1).replace(/\.png$/, '');
+    const cacheKey = await page.evaluate(async (source) => {
+      const name = (await caches.keys()).find((key) => key.startsWith('mortal-web-'));
+      const cache = await caches.open(name);
+      const request = (await cache.keys()).find(({ url }) => new URL(url).pathname.split('/').at(-1).startsWith(`${source}-`));
+      await cache.put(request, new Response('Corrupt PNG fixture', { headers: { 'Content-Type': 'image/png' } }));
+      return request.url;
+    }, source);
+    await page.goto(url(id));
+    await ready(header(page), 'child-male');
+    assert.match(await header(page).locator('[data-avatar-slot="head"]').getAttribute('src'), /mortal-avatar-retry=1/);
+    const signature = await page.evaluate(async (key) => {
+      const response = await caches.match(key);
+      return [...new Uint8Array(await response.arrayBuffer()).slice(0, 8)];
+    }, cacheKey);
+    assert.deepEqual(signature, [137, 80, 78, 71, 13, 10, 26, 10]);
+    await context.setOffline(true);
+    await page.reload();
+    await ready(header(page), 'child-male');
+    assert.ok(!(await header(page).locator('[data-avatar-slot="head"]').getAttribute('src')).includes('mortal-avatar-retry'));
+    assert.equal((await page.evaluate(saveSlot, { id })).payload, JSON.stringify(life));
+  } finally { await context.close(); }
+}
+
 try {
   const context = await browser.newContext({ viewport: { width: 1180, height: 920 } });
   const page = await context.newPage();
@@ -379,6 +415,8 @@ try {
   if (!youthOnly && finalBuild === 'dist/web') {
     await optionalImageFailure(404);
     await optionalImageFailure(200);
+    await repairCachedImage();
     console.log('Missing and corrupt optional PNGs preserved the offline shell and recovered after an online reload.');
+    console.log('A corrupt cached PNG was repaired in place, with the decoded replacement available offline.');
   }
 } finally { await browser.close(); await server.close(); }
