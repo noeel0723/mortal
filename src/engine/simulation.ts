@@ -14,6 +14,7 @@ import { answerCasualFollowup } from './casualConnections.ts';
 import { recordContactDeath, recordPlayerDeath, respondToDeath } from './death.ts';
 import { annualFinance } from './finance.ts';
 import { enqueueNotice, eventTitle, recordNotice, resultMeter } from './eventNotices.ts';
+import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
 import { applyFamilyDriving, offerFirstDrivingLessons } from './familyDriving.ts';
 import { ageFamilyOpportunities, applyFamily, deliverPregnancies } from './familyLife.ts';
 import { lastNameOf, respondToSurname } from './familyNames.ts';
@@ -525,6 +526,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       if (issue) return { error: issue };
       const person = findContact(life, action.person)!;
       const previousAffection = person.bond.affection;
+      const before = relationshipSnapshot(life, person);
       const shared = sharedHobbies(life, person)[0];
       const occasion = { key: 'conversation', location: 'remote' } as const;
       const unavailable = availability(life, person, occasion);
@@ -545,6 +547,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       const notice = recordNotice(life, isWorkContact(person) ? 'career' : 'friend' in person ? 'community' : 'family',
         'A Conversation', story, { happiness: Math.round(3 * reception) });
       notice.meter = resultMeter('Affection', previousAffection, person.bond.affection);
+      notice.relationships = [relationshipResult(life, person, before)];
       break;
     }
     case 'befriend': {

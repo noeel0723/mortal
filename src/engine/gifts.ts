@@ -1,6 +1,7 @@
 import { giftById, gifts } from '../data/gifts.ts';
 import type { Gift } from '../data/gifts.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
+import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
 import { interestsMatch } from './hobbies.ts';
 import { clamp } from './journal.ts';
 import { romanceHistory } from './love.ts';
@@ -60,6 +61,7 @@ export function giveGift(life: Life, id: string, item: string) {
   if (!gift) return 'Choose a gift from the catalog.';
   const issue = giftIssue(life, person, gift);
   if (issue) return issue;
+  const before = relationshipSnapshot(life, person);
   const score = giftAppreciation(life, person, gift);
   const returns = socialReturn(life, id, 'gift');
   const warmth = Math.round((score >= 75 ? 6 : score >= 53 ? 3 : score >= 32 ? 0 : -2) * returns);
@@ -79,5 +81,6 @@ export function giveGift(life: Life, id: string, item: string) {
   const notice = recordNotice(life, isFamily(life, id) ? 'family' : 'community', 'Gift Given', story,
     { bank: -giftPrice(life, person, gift) }, 'relationships');
   notice.meter = resultMeter('Appreciation', score, score);
+  notice.relationships = [relationshipResult(life, person, before)];
   return null;
 }

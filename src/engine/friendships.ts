@@ -1,4 +1,5 @@
 import { recordNotice, resultMeter } from './eventNotices.ts';
+import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
 import { sharedHobbies } from './hobbies.ts';
 import { allContacts, ensureNpc, isFamily, npcProfile, npcRandom, remember } from './npcs.ts';
 import { clamp } from './journal.ts';
@@ -40,6 +41,7 @@ export function rememberedSupport(life: Life, id: string) {
 }
 
 export function friendshipResponse(life: Life, person: Contact) {
+  const before = relationshipSnapshot(life, person);
   const issue = availability(life, person, { key: 'friendship', location: 'remote' });
   const score = friendshipWillingness(life, person);
   const disposition = npcRandom(life, `friendship-willingness:${person.id}`, life.year).integer(-16, 16);
@@ -57,11 +59,12 @@ export function friendshipResponse(life: Life, person: Contact) {
     `${person.name} wanted to stay acquaintances for now. We agreed to keep getting to know each other.` :
     `${person.name} said they didn’t feel ready for a friendship. I respected their answer.`;
   remember(life, person, text);
-  recordNotice(life, 'community', issue ? 'Maybe Another Time' : 'A Friendship Offer', text);
+  recordNotice(life, 'community', issue ? 'Maybe Another Time' : 'A Friendship Offer', text).relationships = [relationshipResult(life, person, before)];
 }
 
 export function acceptFriendship(life: Life, person: Contact) {
   if (!('friend' in person)) return;
+  const before = relationshipSnapshot(life, person);
   const profile = ensureNpc(life, person);
   const experiences = profile.friendship?.experiences ?? 0;
   person.friend = true;
@@ -72,8 +75,9 @@ export function acceptFriendship(life: Life, person: Contact) {
   successfulContact(life, person);
   relationshipMemory(life, person.id, 'meeting', 5, true, { text: story, source: 'experienced' });
   remember(life, person, story);
-  recordNotice(life, 'community', 'A New Friend', story, { happiness: 5 }).meter =
-    resultMeter('Affection', person.bond.affection, person.bond.affection);
+  const notice = recordNotice(life, 'community', 'A New Friend', story, { happiness: 5 });
+  notice.meter = resultMeter('Affection', before.bond.affection, person.bond.affection);
+  notice.relationships = [relationshipResult(life, person, before)];
 }
 
 export function friendshipExperience(life: Life, person: Contact, quality: number) {

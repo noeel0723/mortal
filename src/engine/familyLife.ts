@@ -1,4 +1,5 @@
 import { recordNotice, resultMeter } from './eventNotices.ts';
+import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
 import { adoptionCandidates, adoptionIssue, adoptChild } from './adoption.ts';
 import { supportChildHobby } from './childSkills.ts';
 import { advanceFamilyNetwork } from './familyNetwork.ts';
@@ -200,12 +201,14 @@ export function applyFamily(life: Life, action: FamilyAction) {
   const item = parenting[action.action];
   const child = life.social.children[person.id]!;
   const before = person.bond.trust;
+  const previous = relationshipSnapshot(life, person);
   const activity = { key: `parenting:${action.action}`, location: action.action === 'care' || action.action === 'read' ? 'local' : 'remote' } as const;
   const unavailable = action.action !== 'care' && availability(life, person, activity);
   const outcome = contextualOutcome(life, person, activity);
   trackConnection(life, person.id, activity.key);
   if (unavailable) {
-    recordNotice(life, 'family', 'Maybe Another Time', `${name} wasn’t ready to do this right now. ${unavailable.reason}`);
+    recordNotice(life, 'family', 'Maybe Another Time', `${name} wasn’t ready to do this right now. ${unavailable.reason}`).relationships =
+      [relationshipResult(life, person, previous)];
     return null;
   }
   const impact = outcome.weight;
@@ -232,5 +235,6 @@ export function applyFamily(life: Life, action: FamilyAction) {
   remember(life, person, story);
   const notice = recordNotice(life, 'family', item.label, story, { happiness: Math.round(3 * impact), bank: -item.cost }, action.action === 'lesson' ? 'training' : 'relationships');
   notice.meter = hobby ? resultMeter(hobby.name, hobby.before, hobby.proficiency) : resultMeter('Trust', before, person.bond.trust);
+  notice.relationships = [relationshipResult(life, person, previous)];
   return null;
 }

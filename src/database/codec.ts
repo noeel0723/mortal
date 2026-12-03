@@ -106,9 +106,15 @@ function validHealthAndNotices(life: Life) {
       return index === 0 ? score.person === 'self' : (contacts.get(score.person)?.age ?? 0) >= 18;
     });
   }
+  const scorePair = (value: unknown) => record(value) && bounded(value.before) && bounded(value.after);
+  const validResults = (value: unknown) => value === undefined || (Array.isArray(value) && value.length > 0 &&
+    value.length <= contacts.size && new Set(value.map((item: unknown) => record(item) && item.person)).size === value.length &&
+    value.every((item: unknown) => record(item) && typeof item.person === 'string' && contacts.has(item.person) && scorePair(item) &&
+      record(item.bond) && Object.entries(item.bond).every(([key, pair]) => bondKeys.includes(key) && scorePair(pair))));
   return Array.isArray(life.notices) && life.notices.every((notice, index) => record(notice) &&
     integer(notice.entry, 0, life.journal.length - 1) && (index === 0 || notice.entry > life.notices[index - 1]!.entry) &&
-    typeof notice.title === 'string' && notice.title.trim().length > 0 && validDetails(notice.details) && (notice.meter === undefined || (record(notice.meter) &&
+    typeof notice.title === 'string' && notice.title.trim().length > 0 && validDetails(notice.details) && validResults(notice.relationships) &&
+    (notice.meter === undefined || (record(notice.meter) &&
       typeof notice.meter.label === 'string' && notice.meter.label.trim().length > 0 && bounded(notice.meter.value) &&
       integer(notice.meter.change, notice.meter.value - 100, notice.meter.value)))) &&
     validMedicalCases(life, patients);

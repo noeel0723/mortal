@@ -1,9 +1,62 @@
 import { jobById } from '../data/jobs.ts';
 import type { RelationshipActivity } from './interactions.ts';
+import type { ConnectionKind } from './connectionActions.ts';
 import { activeFor } from './relationships.ts';
 import { pickStory } from './stories.ts';
 import type { Contact, Life, Person, SchoolContact } from './types.ts';
 import { isWorkContact } from './workplace.ts';
+
+export function connectionStory(life: Life, person: Contact, kind: ConnectionKind, topic: string, reaction: string, weight: number, caregiver?: string) {
+  const { name, id } = person;
+  const visit = caregiver ? `I went with ${caregiver} to visit ${name}.` : `I visited ${name}.`;
+  const play = Math.min(life.character.age, person.age) < 7 ? [
+    `${name} and I built a tower together. We laughed when it fell and decided to build it again.`,
+    `${name} and I made a pretend shop and took turns being the customer.`,
+    `I rolled a ball back and forth with ${name}. We made up a rule each time we missed it.`,
+  ] : [
+    `${name} and I played cards and kept asking for one more round.`,
+    `I worked on a puzzle with ${name}. We took turns finding the pieces that fit.`,
+  ];
+  const scenes: Partial<Record<ConnectionKind, [string, ...string[]]>> = {
+    play: [play[0]!, ...play.slice(1)],
+    'child-play': [play[0]!, ...play.slice(1)],
+    visit: [`${visit} We looked through old photos and talked about the people in them.`,
+      `${visit} We shared a snack and they told me a story from when they were younger.`,
+      `${visit} We spent part of the afternoon sorting through a box of old keepsakes.`],
+    invite: [`${name} came over. We shared a snack and took our time catching up.`],
+    comfort: [`I told ${name} what had been upsetting me. They listened and helped me feel calmer.`,
+      `I sat with ${name} while I tried to find the words. They stayed with me until I was ready to talk.`,
+      `I asked ${name} to sit with me. The problem was still there, but it felt more manageable after we talked.`],
+    help: [`I asked ${name} for help. We broke the problem into smaller steps and tried the first one together.`,
+      `I showed ${name} where I was stuck. They helped me figure out what to try next.`],
+    toy: [`I asked ${name} for the toy I’d been hoping for, and they agreed to get it for me.`],
+    funding: [`I explained which expenses I was struggling to cover. ${name} agreed to contribute.`],
+    money: [`I contributed toward ${name}’s essential expenses after we talked about what would help.`],
+    'support-university': [`I contributed toward ${name}’s studies and asked how their program was going.`],
+    stories: [`${name} told me a family story I’d never heard. I asked what happened next.`,
+      `I listened while ${name} described a tradition they remembered from childhood.`],
+    birthday: [`I celebrated ${name}’s birthday with them and stayed to share a piece of cake.`],
+    care: [`I offered to help ${name} with a few things around their home. We picked what would make their week easier.`],
+    appointment: [`I went with ${name} to their appointment and helped them keep track of the questions they wanted to ask.`],
+    'basic-skills': [`I counted toys with ${name} as we put them away, taking turns to find the next one.`],
+    'school-event': [`I went to ${name}’s school event and asked them to show me what they had been working on.`],
+    'family-time': [`I set aside the afternoon for ${name}. We picked an activity and did it together.`],
+    wedding: [`I joined ${name} to celebrate their wedding and heard what they remembered most about the day.`],
+    grandchildren: [`I spent time with ${name}’s children and let them choose what we did together.`],
+    'help-housing': [`${name} and I compared housing options they could afford and talked about what they wanted nearby.`],
+    'child-comfort': [`I stayed with ${name} and listened until they felt ready to tell me what was wrong.`],
+    emotional: [`I gave ${name} time to talk about what had been weighing on them and listened to what they needed.`],
+    gather: [`${name} and I planned who to invite and what we could do at our next family gathering.`],
+  };
+  const scene = scenes[kind];
+  if (scene && weight >= 0) return pickStory(life, `connection:${id}:${kind}`, scene, true);
+  if (scene) {
+    const approach = kind === 'visit' ? visit : kind === 'play' || kind === 'child-play' ?
+      `I asked ${name} if they wanted to play with me.` : `I approached ${name} about ${topic}.`;
+    return `${approach} ${reaction}`;
+  }
+  return `I spoke with ${name} about ${topic}. ${reaction}`;
+}
 
 
 function parentConversation(life: Life, parent: Person) {

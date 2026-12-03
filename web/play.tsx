@@ -146,7 +146,7 @@ export function Play({ life, page, personId, go, home, newLife }: {
         </div>}
         onDismiss={dismiss ? () => { if (!busy) void dispatch(dismiss); } : undefined}>
         {(!popup.special || (popup.special === 'family' && !popup.portrait)) &&
-          <div className="event-category"><Icon name={popup.category.icon} />{popup.meter ? 'Activity result' : popup.category.label}</div>}
+          <div className="event-category"><Icon name={popup.category.icon} />{popup.meter || popup.relationships ? 'Activity result' : popup.category.label}</div>}
         <p className="event-story">{popup.text}</p>
         {popup.cause && <p className="event-death-cause"><span>Cause of death</span><strong>{popup.cause}</strong></p>}
         {popup.match?.netWorth && <div className="event-match-stat">
@@ -160,6 +160,14 @@ export function Play({ life, page, personId, go, home, newLife }: {
         {popup.enjoyment && <div className="event-enjoyment">
           {popup.enjoyment.map(({ key, label, value }) => <PageMeter key={key} label={label} value={value} />)}
         </div>}
+        {popup.relationships?.map(({ id, name, before, after, bond }) => {
+          const result = <><PageMeter label="Relationship" value={after} />
+            <p className="event-result-change">{before}% → {after}% ({resultChange(after - before)})</p>
+            {bond.length > 0 && <Rows items={bond} />}</>;
+          return popup.relationships!.length === 1 ? <div key={id} className="event-result-meter">{result}</div> :
+            <details key={id} className="event-result-meter"><summary>{name} · {resultChange(after - before)}</summary>{result}</details>;
+        })}
+        {!!popup.playerChanges?.length && <div className="event-result-meter"><Rows items={popup.playerChanges} /></div>}
         {popup.meter && <div className="event-result-meter">
           <PageMeter label={popup.meter.label} value={popup.meter.value} />
           <p className="event-result-change">{resultChange(popup.meter.change)}</p>

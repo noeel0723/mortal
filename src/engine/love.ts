@@ -1,5 +1,6 @@
 import { contextualStyle } from './personalStyle.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
+import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
 import { cinemaListing, screeningPrice } from './cinema.ts';
 import { meetInLaws } from './familyNetwork.ts';
 import { householdFor, settleHousehold } from './household.ts';
@@ -237,6 +238,7 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
   const person = findContact(life, action.person)!;
   const profile = ensureNpc(life, person);
   const previous = person.bond.affection;
+  const before = relationshipSnapshot(life, person);
   let title: string;
   let story: string;
   let effect: Effect = {};
@@ -353,5 +355,8 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
   if (action.type === 'wedding') notice.details = { kind: 'wedding-names', person: person.id };
   else if (experience) notice.meter = resultMeter(experience.label, experience.quality, experience.quality);
   else notice.meter = resultMeter('Affection', previous, person.bond.affection);
+  if (action.type !== 'wedding' && action.action !== 'interest' && action.action !== 'breakup' && action.action !== 'divorce') {
+    notice.relationships = [relationshipResult(life, person, before)];
+  }
   return null;
 }

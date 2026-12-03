@@ -84,6 +84,8 @@ export type JournalEntry = {
   changes: Effect;
 };
 export type ResultMeter = { label: string; value: number; change: number };
+export type RelationshipResult = { person: string; before: number; after: number;
+  bond: Partial<Record<keyof Contact['bond'], { before: number; after: number }>> };
 export type DeathDetails = { kind: 'death'; person: string; age: number; role: string; cause: string };
 export type EnjoymentDetails = { kind: 'enjoyment'; scores: { person: string; value: number }[] };
 export type FamilyDetails =
@@ -93,7 +95,8 @@ export type FamilyDetails =
 export type FamilyResponse = 'keep' | 'first' | 'second' | 'teach' | 'later';
 export type CasualResponse = 'keep-in-touch' | 'acquaintances' | 'romantic-interest' | 'end-contact';
 export type CasualDetails = { kind: 'casual-followup'; person: string; enjoyment: number };
-export type LifeNotice = { entry: number; title: string; meter?: ResultMeter; details?: DeathDetails | EnjoymentDetails | FamilyDetails | CasualDetails };
+export type LifeNotice = { entry: number; title: string; meter?: ResultMeter; relationships?: RelationshipResult[];
+  details?: DeathDetails | EnjoymentDetails | FamilyDetails | CasualDetails };
 export type DeathResponse = 'honor' | 'skip' | 'surprise';
 export type EventChoice = {
   id: string;

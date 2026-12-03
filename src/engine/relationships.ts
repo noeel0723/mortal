@@ -1,4 +1,5 @@
 import { recordNotice } from './eventNotices.ts';
+import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
 import { datingIntent } from './dating.ts';
 import { outstanding } from './finance.ts';
 import { friendshipExperience } from './friendships.ts';
@@ -282,7 +283,10 @@ export function lastSuccessfulContact(life: Life, person: Contact) {
 
 export function socialReturn(life: Life, id: string, activity: string) {
   const contact = relationshipState(life, id)?.contact;
-  const repeated = contact?.year === life.year ? contact.activities[activity] ?? 0 : 0;
+  const sharedTime = ['family-time', 'connection:family-time', 'connection:play', 'connection:child-play', 'parenting:read',
+    'hang-out', 'spend-time-all', 'connection:visit', 'connection:invite', 'connection:gather', 'connection:birthday', 'connection:grandchildren', 'visit'];
+  const equivalent = sharedTime.includes(activity) ? sharedTime : [activity];
+  const repeated = contact?.year === life.year ? equivalent.reduce((count, key) => count + (contact.activities[key] ?? 0), 0) : 0;
   return Math.max(0, 1 - Math.max(0, repeated - 1) * .24 - Math.max(0, recentConnections(life, id) - 4) * .12);
 }
 
@@ -402,6 +406,7 @@ function earlyCare(life: Life, person: Contact, action: EarlyAction) {
     return;
   }
   const { name } = person;
+  const before = relationshipSnapshot(life, person);
   const profile = npcProfile(life, person);
   const shared = sharedHobbies(life, person).map((id) => skills[id].name);
   const opener = {
@@ -425,7 +430,8 @@ function earlyCare(life: Life, person: Contact, action: EarlyAction) {
     'They replied and we got to know each other a little better.' : 'They didn’t feel up to it, so I left it there.'}`;
   rememberConnection(life, person, story);
   recordNotice(life, 'community', accepted ? action === 'visit' ? 'A Visit' : 'Getting to Know Each Other' : 'Maybe Another Time', story,
-    accepted && action === 'visit' ? { bank: -visitFee(life, person) } : undefined, 'relationships');
+    accepted && action === 'visit' ? { bank: -visitFee(life, person) } : undefined, 'relationships').relationships =
+    [relationshipResult(life, person, before)];
 }
 
 export function advanceEarlyConnections(life: Life) {
@@ -480,6 +486,7 @@ export function applyRelationshipCare(life: Life, action: RelationshipCareAction
   const concern = visibleConcerns(life, id)[0];
   const { name } = person;
   const kind = action.action;
+  const before = relationshipSnapshot(life, person);
   const key = `care:${id}:${kind}`;
   if (!life.usedActions.includes(key)) life.usedActions.push(key);
   if ((earlyConnection(life, id) || (casualConnection(life, id) && !activeFor(life, id))) && isEarlyAction(kind)) {
@@ -552,7 +559,11 @@ export function applyRelationshipCare(life: Life, action: RelationshipCareAction
       'They weren’t ready to talk things through, so I gave them room.'}`;
   }
   remember(life, person, story);
-  recordNotice(life, 'community', title, story, { bank: -cost }, 'relationships');
+  const notice = recordNotice(life, 'community', title, story, { bank: -cost }, 'relationships');
+  if (kind === 'reconcile' || kind === 'phone' || kind === 'message' || kind === 'video' || kind === 'visit' ||
+    kind === 'counseling' || kind === 'discuss' || kind === 'support') {
+    notice.relationships = [relationshipResult(life, person, before)];
+  }
   return null;
 }
 

@@ -1,13 +1,14 @@
 import { recordNotice } from './eventNotices.ts';
+import { changeBond, relationshipResult, relationshipSnapshot, tenseInteraction } from './activityEffects.ts';
 import { contactIssue } from './interactions.ts';
 import { friendshipExperience } from './friendships.ts';
-import { clamp, record } from './journal.ts';
+import { record } from './journal.ts';
 import { isFamily, remember } from './npcs.ts';
 import { relationshipGroups } from './relationshipDirectory.ts';
 import { timeTogetherStory } from './relationshipStories.ts';
 import { inPersonIssue, recordSocialExperience, takingSpace, trackConnection } from './relationships.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
-import type { Life } from './types.ts';
+import type { Life, RelationshipResult } from './types.ts';
 
 function availableContacts(life: Life) {
   const { archived: _archived, remembered: _remembered, ...groups } = relationshipGroups(life);
@@ -28,8 +29,10 @@ export function spendTimeWithAll(life: Life) {
   if (issue) return issue;
   const contacts = availableContacts(life);
   const stories = new Set<string>();
+  const results: RelationshipResult[] = [];
   let enjoyed = 0;
   for (const person of contacts) {
+    const before = relationshipSnapshot(life, person);
     const remote = !!inPersonIssue(life, person);
     const story = timeTogetherStory(life, person, remote, stories);
     const occasion = { key: 'spend-time-all', location: remote ? 'remote' : 'local', demanding: !remote } as const;
@@ -38,20 +41,22 @@ export function spendTimeWithAll(life: Life) {
     trackConnection(life, person.id, occasion.key);
     if (unavailable) {
       record(life, 'community', `I reached out to ${person.name}. ${unavailable.reason}`);
+      results.push(relationshipResult(life, person, before));
       continue;
     }
     const reception = outcome.weight;
-    person.bond.affection = clamp(person.bond.affection + Math.round(4 * reception));
-    person.bond.familiarity = clamp(person.bond.familiarity + Math.round(3 * reception));
+    if (reception > 0) changeBond(person, { affection: 4, familiarity: 3 }, reception);
+    else tenseInteraction(person, reception);
     enjoyed += Math.max(0, reception);
     const entry = `${story} ${outcome.note}`;
-    recordSocialExperience(life, person, occasion.key, reception, entry);
+    if (reception > 0) recordSocialExperience(life, person, occasion.key, reception, entry);
     remember(life, person, entry, reception <= -.60);
     friendshipExperience(life, person, reception);
     record(life, isFamily(life, person.id) ? 'family' : 'community', entry);
+    results.push(relationshipResult(life, person, before));
   }
   recordNotice(life, 'community', 'Time With Everyone',
     `I made time for ${contacts.length} ${contacts.length === 1 ? 'person' : 'people'} in my life.`,
-    { happiness: Math.min(Math.round(enjoyed), 8), stress: -Math.min(Math.round(enjoyed), 5) });
+    { happiness: Math.min(Math.round(enjoyed), 8), stress: -Math.min(Math.round(enjoyed), 5) }).relationships = results;
   return null;
 }

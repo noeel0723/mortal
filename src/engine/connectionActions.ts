@@ -1,4 +1,6 @@
 import { recordNotice } from './eventNotices.ts';
+import { changeBond, connectionEffects, relationshipResult, relationshipSnapshot, tenseInteraction } from './activityEffects.ts';
+import type { ActivityEffect } from './activityEffects.ts';
 import { friendshipExperience } from './friendships.ts';
 import { visibleCase } from './healthTypes.ts';
 import { familyRelation } from './kinship.ts';
@@ -10,6 +12,7 @@ import { activeFor, communicationEnded, inPersonIssue, openConcern, recordConnec
 import { findContact } from './school.ts';
 import { hasMetPlayer } from './introductions.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
+import { connectionStory } from './relationshipStories.ts';
 import { incidentalPractice } from './skills.ts';
 import type { Emoji } from '../theme/tokens.ts';
 import type { Contact, Effect, Life } from './types.ts';
@@ -71,6 +74,13 @@ const options = {
 
 export type ConnectionKind = keyof typeof options;
 export type ConnectionAction = { type: 'connection'; person: string; action: ConnectionKind };
+
+const materialKey = (id: string, kind: ConnectionKind) => `family-request:${id}:${kind}`;
+
+function visitCaregiver(life: Life) {
+  return life.family.find((parent) => parent.alive && parent.age >= 18 && !inPersonIssue(life, parent) &&
+    !availability(life, parent, { key: 'accompany-family-visit' }));
+}
 
 export function parentTendency(life: Life, person: Contact) {
   const { empathy, discipline, ambition, sociability, temperament, riskTolerance } = npcProfile(life, person).traits;
@@ -147,9 +157,11 @@ export function connectionIssue(life: Life, person: Contact, kind: ConnectionKin
   if (!roleOptions(life, person).includes(kind)) return 'This interaction isn’t appropriate for this relationship.';
   const item: Option = options[kind];
   if (item.place && inPersonIssue(life, person)) return inPersonIssue(life, person);
+  if (kind === 'visit' && life.character.age < 8 && !visitCaregiver(life)) return 'A caregiver needs to come along for this visit.';
   if (kind === 'play' && !isFamily(life, person.id)) return 'Available with family.';
   if (item.money === 'give' && (life.character.age < 18 || life.character.bank < 1200)) return 'Available to adults with $12 to contribute.';
   if ((item.money === 'request' || item.money === 'toy') && npcProfile(life, person).savings < (item.money === 'toy' ? 350 : 1200)) return 'They cannot cover this expense.';
+  if ((item.money === 'request' || item.money === 'toy') && life.usedActions.includes(materialKey(person.id, kind))) return 'They already helped with this request this year.';
   if (kind === 'secret' && (life.character.age < 13 || person.age < 13 || person.bond.trust < 50)) return 'Share this with a friend you trust.';
   if (kind === 'support-university' && !npcProfile(life, person).familyStudies) return 'Available when they are enrolled in a program.';
   if (kind === 'appointment' && !life.illnesses.some((item) => item.patient === person.id && visibleCase(item))) return 'They don’t need help with an appointment right now.';
@@ -202,7 +214,7 @@ export function applyConnection(life: Life, action: ConnectionAction) {
     return null;
   }
   const profile = ensureNpc(life, person);
-  if (kind === 'end-friendship' && 'friend' in person) {
+  if (kind === 'end-friendship') {
     profile.formerFriend = true;
     profile.friendship = { ...profile.friendship, stage: 'former', experiences: profile.friendship?.experiences ?? 0, changed: life.year, reason: 'player' };
     remember(life, person, 'I chose to step away from the friendship.');
@@ -210,29 +222,42 @@ export function applyConnection(life: Life, action: ConnectionAction) {
     return null;
   }
   const item: Option = options[kind];
+  const previous = relationshipSnapshot(life, person);
+  const bank = life.character.bank;
+  const finish = (story: string, effects?: Effect) => {
+    const notice = recordNotice(life, isFamily(life, id) ? 'family' : 'community', item.label, story, effects);
+    notice.relationships = [relationshipResult(life, person, previous)];
+    const transaction = life.character.bank - bank;
+    if (transaction) life.journal[notice.entry]!.changes.bank = transaction;
+  };
   const occasion = { key: `connection:${kind}`, location: item.place ?? 'remote', demanding: !!item.place } as const;
   const unavailable = availability(life, person, occasion);
   const result = contextualOutcome(life, person, occasion);
   trackConnection(life, id, occasion.key);
   if (unavailable) {
-    recordNotice(life, 'community', 'Maybe Another Time', `${name} said this wasn’t a good time. ${unavailable.reason}`);
+    finish(`${name} said this wasn’t a good time. ${unavailable.reason}`);
     return null;
   }
   const stance = state.perspective?.willingness ?? person.bond.trust;
   if ((item.money || kind === 'reconnect') && (stance < 34 || result.weight < 0)) {
-    recordNotice(life, 'community', 'Different Expectations', `${name} listened, then told me they weren’t ready to agree.`);
+    finish(`${name} listened, then told me they weren’t ready to agree.`);
     return null;
   }
   if (item.money === 'give') profile.savings += -postTransaction(life, `Financial support for ${name}`, -1200, 'relationships');
   else if (item.money === 'request') profile.savings -= postTransaction(life, `Financial support from ${name}`, 1200, 'relationships');
   else if (item.money === 'toy') profile.savings -= 350;
+  if (item.money === 'request' || item.money === 'toy') life.usedActions.push(materialKey(id, kind));
   if (kind === 'secret' && !state.confidence) state.confidence = { shared: life.year };
   if (kind === 'reconnect') {
     delete state.archived;
   }
   const family = familyRelation(life, id);
   let followup: string = result.note;
-  const effects: Effect = {};
+  const reward: ActivityEffect = connectionEffects[kind];
+  // An ordinary response can complete the practical task without strengthening the bond.
+  const weight = result.title === 'Ordinary Interaction' ? 0 : result.weight;
+  const effects: Effect = weight > 0 ? { happiness: Math.round((reward.happiness ?? 0) * weight),
+    stress: Math.round((reward.stress ?? 0) * weight) } : {};
   const constructive = result.weight >= .35;
   if (family === 'parent' || family === 'step-parent') {
     const tendency = parentTendency(life, person);
@@ -246,7 +271,7 @@ export function applyConnection(life: Life, action: ConnectionAction) {
           'We worked out a school routine that made it easier to ask for help and keep attending.';
       } else if (constructive) {
         if (firm) effects.discipline = 1;
-        if (tendency === 'Supportive' || tendency === 'Protective') effects.stress = -2;
+        if (tendency === 'Supportive' || tendency === 'Protective') effects.stress = Math.min(effects.stress ?? 0, -2);
         if (kind === 'career' || kind === 'university') incidentalPractice(life, 'communication', 1, 4);
         followup = firm ? 'They laid out what they expected, and I came away with a plan of my own.' :
           'They asked what felt realistic for me and helped me plan the next step.';
@@ -281,18 +306,27 @@ export function applyConnection(life: Life, action: ConnectionAction) {
         'They picked one responsibility they felt ready to handle on their own.';
     }
   }
-  const story = `I spoke with ${name} about ${item.topic}. ${followup}`;
-  if (result.weight >= .7 && (item.money || kind === 'emotional' || kind === 'appointment' || kind === 'support-university')) {
+  const caregiver = kind === 'visit' && life.character.age < 8 ? visitCaregiver(life)?.name : undefined;
+  const story = connectionStory(life, person, kind, item.topic, followup, result.weight, caregiver);
+  const support = !!item.money || ['help', 'comfort', 'advice', 'emotional', 'child-comfort', 'care', 'appointment'].includes(kind);
+  if (weight >= .7 && support) {
     relationshipEpisode(life, id, 'support', 12, story);
   }
-  person.bond.trust = clamp(person.bond.trust + Math.round(result.weight * 3));
-  if (result.weight < -.4) openConcern(life, id, 'argument', 34);
-  recordSocialExperience(life, person, occasion.key, result.weight, story, item.money || kind === 'emotional' ? 'support' : 'time');
-  if (result.weight < 0) recordConnectionPerspective(life, person, Math.round(result.weight * 4));
-  if (kind === 'emotional' && result.weight > .35) easeGrief(life, 4);
-  remember(life, person, story, result.weight < -.4);
-  if (!family) friendshipExperience(life, person, result.weight);
-  recordNotice(life, isFamily(life, id) ? 'family' : 'community', item.label, story, effects);
+  if (weight > 0) {
+    changeBond(person, reward.bond, weight);
+    recordSocialExperience(life, person, occasion.key, weight, story, support ? 'support' : 'time');
+    if (kind === 'emotional' && weight > .35) easeGrief(life, 4);
+    if (!family) friendshipExperience(life, person, weight);
+  } else if (weight < 0) {
+    tenseInteraction(person, weight);
+    if (weight < -.4) {
+      openConcern(life, id, 'argument', 34);
+      relationshipMemory(life, id, 'conflict', Math.round(weight * 18), false, { text: story, activity: occasion.key, source: 'experienced' });
+    }
+    recordConnectionPerspective(life, person, Math.round(weight * 4));
+  }
+  remember(life, person, story, weight < -.4);
+  finish(story, effects);
   return null;
 }
 
