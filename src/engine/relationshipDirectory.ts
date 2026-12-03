@@ -1,6 +1,7 @@
 import { activeRomances, romanceFor } from './love.ts';
 import { communicationEnded, relationshipState } from './relationships.ts';
 import { familyRelation } from './kinship.ts';
+import { hasMetPlayer } from './introductions.ts';
 import { allContacts, isFamily, npcProfile } from './npcs.ts';
 import { friendshipLabels, friendshipStage } from './friendships.ts';
 import { isCurrentClassContact, isPeer } from './school.ts';
@@ -22,7 +23,7 @@ export function relationshipGroups(life: Life) {
   };
   const matching = life.pending === 'social-dating-match' || life.pending === 'social-casual-match' || life.pending === 'social-hookup' ||
     life.social.pendingEncounter === 'social-hookup';
-  const known = allContacts(life).filter(({ id }) => !matching || id !== life.social.pendingPerson);
+  const known = allContacts(life).filter(({ id }) => hasMetPlayer(life, id) && (!matching || id !== life.social.pendingPerson));
   const romances = activeRomances(life);
   const partnerIds = new Set(romances.filter(({ status }) => status !== 'married').map(({ person }) => person));
   const spouseIds = new Set(romances.filter(({ status }) => status === 'married').map(({ person }) => person));

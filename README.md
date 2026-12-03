@@ -136,6 +136,12 @@ Veyra uses a fictional currency scale. Retirement living costs are funded from s
 - Under **Co-parenting**, parents can agree to shared care while they live in the same city. If one moves away, care becomes primary residence with one parent. Either parent can arrange a visit and the person traveling covers the cost.
 - Support with school and career plans can affect attendance, academic stress, or skills. Children retain their own plans for study, work, and moving out.
 
+## Birth and first meetings
+
+New Random and Custom Lives start at age 0 with $0.00 in personal cash and savings. The birth Journal lists the actual parents and any grandparents or older siblings present. Parents have their own finances and can still provide support.
+
+Relationships lists NPCs after the player knows them. A background family partner can become a contact through a later family visit. The Journal records that introduction and the detailed character profile shows its year and source. See [Birth and contact provenance](docs/BIRTH-AND-CONTACTS.md) for the save policy and reproduction.
+
 ## Personal care and appearance
 
 Open **Activities → Personal Care** to choose daily routines, book optional salon services, or review elective procedures. **Appearance** includes free hairstyles and outfits, optional clothes and accessories, adult tattoos and piercings, and a compact appearance history. The salon and shops show local prices before confirmation. Purchased clothes can be equipped again for free.

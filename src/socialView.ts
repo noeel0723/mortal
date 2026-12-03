@@ -15,6 +15,7 @@ import { activeFor, agreementFor, agreementLabels, careIssue, casualConnection, 
   relationshipSatisfaction, relationshipState, togetherInPerson, visibleConcerns, visitFee } from './engine/relationships.ts';
 import type { MemoryKind, RelationshipCareAction } from './engine/relationshipTypes.ts';
 import { findContact } from './engine/school.ts';
+import { hasMetPlayer } from './engine/introductions.ts';
 import { isWorkAcquaintance } from './engine/workplace.ts';
 import type { DatingAppSource } from './engine/dating.ts';
 import { dateTiers } from './engine/socialTypes.ts';
@@ -93,7 +94,7 @@ export function familyTreeGroups(life: Life) {
       const entry = romanceFor(life, person.id);
       return entry?.wedding != null || !!relationshipState(life, person.id)?.milestones.marriage;
     }) },
-    { label: 'Former in-laws', people: allContacts(life).filter(({ id }) => pastInLaws.has(id) && !familyRelation(life, id)) },
+    { label: 'Former in-laws', people: allContacts(life).filter(({ id }) => hasMetPlayer(life, id) && pastInLaws.has(id) && !familyRelation(life, id)) },
     { label: 'Children', people: groups.family.filter(({ role }) => role === 'Child') },
   ].filter(({ people }) => people.length);
 }
@@ -106,7 +107,7 @@ export function childParents(life: Life, person: Contact) {
 
 export function datingCandidates(life: Life) {
   if (life.character.age < 18) return [];
-  return allContacts(life).filter((person) => person.alive && person.age >= 18 &&
+  return allContacts(life).filter((person) => hasMetPlayer(life, person.id) && person.alive && person.age >= 18 &&
     (person.city === life.character.city || earlyConnection(life, person.id)) && !communicationEnded(life, person.id) &&
     !isFamily(life, person.id) && !isActiveRomance(romanceFor(life, person.id)) && !npcProfile(life, person).localPartner &&
     (person.role === 'Acquaintance' || ('friend' in person && person.friend)));

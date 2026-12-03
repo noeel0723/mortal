@@ -13,6 +13,7 @@ import { visitLibrary } from './library.ts';
 import { clubActivities, libraryActivities, neighborActivities } from './localSocialTypes.ts';
 import type { ClubMembership, LocalSocialAction } from './localSocialTypes.ts';
 import { allContacts, communicationCapacity, ensureNpc, initialNpcProfile, isFamily, makeNpc, npcRandom, remember } from './npcs.ts';
+import { recordFirstMeeting } from './introductions.ts';
 import { localExpense } from './pricing.ts';
 import { activeFor, communicationEnded, openConcern, recordSocialExperience, relationshipMemory, trackConnection } from './relationships.ts';
 import { findContact } from './school.ts';
@@ -132,12 +133,12 @@ function libraryReaders(life: Life) {
     .filter(({ person }) => person.alive && person.city === life.character.city);
 }
 
-function register(life: Life, visitor: Visitor) {
+function register(life: Life, visitor: Visitor, source: string) {
   if (visitor.known) return visitor.person;
   if (!communicationCapacity(life)) return undefined;
   const person = visitor.person as SocialPerson;
   life.social.people.push(person);
-  life.social.profiles[person.id] = visitor.profile;
+  recordFirstMeeting(life, person, source, visitor.profile);
   relationshipMemory(life, person.id, 'meeting', 2);
   return person;
 }
@@ -150,14 +151,14 @@ const neighborhoodTexts = {
   gathering: (name: string) => `${name} and I talked at a neighborhood gathering around a shared table.`,
 };
 
-function individual(life: Life, visitor: Visitor, occasion: SocialOccasion, scene: string) {
+function individual(life: Life, visitor: Visitor, occasion: SocialOccasion, scene: string, source: string) {
   if (communicationEnded(life, visitor.person.id)) return { text: `${visitor.person.name} wanted to keep their distance.`, weight: 0 };
   const unavailable = availability(life, visitor.person, occasion);
   if (unavailable) {
     if (life.social.profiles[visitor.person.id]) trackConnection(life, visitor.person.id, occasion.key);
     return { text: `I reached out to ${visitor.person.name}. ${unavailable.reason} ${unavailable.alternative ?? ''}`.trim(), weight: 0 };
   }
-  const person = register(life, visitor);
+  const person = register(life, visitor, source);
   if (!person) return { text: 'I joined the activity without adding new contacts to my social circle.', weight: 0 };
   const outcome = contextualOutcome(life, person, occasion);
   trackConnection(life, person.id, occasion.key);
@@ -173,12 +174,13 @@ function individual(life: Life, visitor: Visitor, occasion: SocialOccasion, scen
   return { person, text, weight: outcome.weight, title: outcome.title };
 }
 
-function gathering(life: Life, people: Visitor[], occasion: SocialOccasion, setting: string, scene: (name: string) => string) {
+function gathering(life: Life, people: Visitor[], occasion: SocialOccasion, setting: string, scene: (name: string, known: boolean) => string) {
   const attendees: Contact[] = [];
   const stories: string[] = [];
   let total = 0;
   for (const visitor of people.slice(0, 4)) {
-    const result = individual(life, visitor, { ...occasion, group: attendees.map(({ id }) => id) }, scene(visitor.person.name));
+    const result = individual(life, visitor, { ...occasion, group: attendees.map(({ id }) => id) },
+      scene(visitor.person.name, visitor.known), setting[0]!.toUpperCase() + setting.slice(1));
     stories.push(result.text);
     if (result.person) attendees.push(result.person);
     total += result.weight;
@@ -249,7 +251,7 @@ export function performLocalSocial(life: Life, action: LocalSocialAction) {
       recordNotice(life, 'community', 'Neighborhood Gathering', visit.story, { happiness: Math.round(visit.total) });
     } else {
       const visitor = people.find(({ person }) => person.id === action.person)!;
-      const result = individual(life, visitor, occasion, neighborhoodTexts[action.activity](visitor.person.name, visitor.known));
+      const result = individual(life, visitor, occasion, neighborhoodTexts[action.activity](visitor.person.name, visitor.known), 'In my neighborhood');
       recordNotice(life, 'community', result.title ?? 'Maybe Another Time', result.text);
     }
     return null;
@@ -385,8 +387,9 @@ function performLibraryVisit(life: Life, action: Extract<LocalSocialAction, { ty
     return;
   }
   const readers = libraryReaders(life);
-  const scene = (name: string) => action.activity === 'circle' ?
-    `${name} and I compared our notes on the reading circle’s book.` : `I caught up with ${name} near the library noticeboard.`;
+  const scene = (name: string, known: boolean) => action.activity === 'circle' ?
+    `${name} and I compared our notes on the reading circle’s book.` :
+    `I ${known ? 'caught up with' : 'met'} ${name} near the library noticeboard.`;
   const guest = readers.length ? readers[npcRandom(life, `library-reader:${life.journal.length}`, life.year).integer(0, readers.length - 1)]! : undefined;
   const visit = gathering(life, action.activity === 'circle' ? readers : guest ? [guest] : [],
     { key, location: 'local' }, 'at the library', scene);

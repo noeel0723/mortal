@@ -12,6 +12,7 @@ import { meetingIssue, startMeeting } from './meetings.ts';
 import { communicationCapacity, ensureNpc, isFamily, npcProfile, npcRandom, remember } from './npcs.ts';
 import { localExpense } from './pricing.ts';
 import { findContact } from './school.ts';
+import { hasMetPlayer } from './introductions.ts';
 import { agreementFor, attraction, boundaryEvidence, inPersonIssue, meaningfulTime, openConcern, recentConnections, relationshipEnded, relationshipEpisode, relationshipMemory,
   repairRelationship, restartRelationship, responseScale, socialReturn, successfulContact, takingSpace, trackConnection, visibleConcerns } from './relationships.ts';
 import type { RelationshipState } from './relationshipTypes.ts';
@@ -180,6 +181,7 @@ export function loveIssue(life: Life, action: LoveAction, checkPartnerPrice = tr
   }
   const person = findContact(life, action.person);
   if (!person?.alive) return 'This person is unavailable.';
+  if (!hasMetPlayer(life, person.id)) return 'You haven’t met this person yet.';
   if (life.character.age < 18 || person.age < 18) return 'Both people must be adults.';
   const romance = romanceFor(life, person.id);
   if (action.type === 'wedding') {

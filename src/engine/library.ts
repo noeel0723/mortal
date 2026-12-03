@@ -2,6 +2,7 @@ import { libraryEvents, libraryFriendEvent, libraryHobbies } from '../data/libra
 import { activeGender, contactIdentity, generateAppearance } from './appearance.ts';
 import { personalizedLibraryHobbies } from './hobbies.ts';
 import { record } from './journal.ts';
+import { recordFirstMeeting } from './introductions.ts';
 import { meetingIssue, startMeeting } from './meetings.ts';
 import { npcNamePicker } from './npcNames.ts';
 import { seededRandom } from './random.ts';
@@ -57,6 +58,9 @@ export function visitLibrary(life: Life) {
 
 export function befriendLibraryGuest(life: Life) {
   const guest = libraryGuest(life);
-  if (!life.communityFriends.includes(guest)) life.communityFriends.push(guest);
+  if (!life.communityFriends.includes(guest)) {
+    life.communityFriends.push(guest);
+    recordFirstMeeting(life, guest, 'At the library');
+  }
   return `I became friends with ${guest.name} at the library. We planned to meet again and spend more time ${guest.hobby}.`;
 }

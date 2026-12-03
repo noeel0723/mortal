@@ -76,7 +76,12 @@ export function contactProfileRows(life: Life, person: Contact) {
     { label: 'Personality', value: personalityLabels(life, person) },
     { label: 'Interests', value: profile.interests.map((interest) => isSkillId(interest) ? skills[interest].name : interest).join(', ') },
     ...(life.skills.children[person.id] ?? []).map(({ skill, proficiency }) => ({ label: skills[skill].name, value: `${proficiency}%` })),
-    { label: 'Years known', value: life.year - profile.met },
+    { label: 'Years known', value: life.year - (profile.firstMeeting?.year ?? profile.met) },
+    ...(profile.firstMeeting ? [
+      { label: 'Met at age', value: profile.firstMeeting.year - life.character.birthYear },
+      { label: 'First met', value: profile.firstMeeting.source },
+      { label: 'First meeting', value: profile.firstMeeting.year },
+    ] : []),
     ...(profile.friendsSince !== null ? [{ label: 'Friends since', value: profile.friendsSince }] : []),
     ...(parents ? [{ label: 'Parents', value: parents }] : []),
     ...(child ? [{ label: child.adopted ? 'Adopted' : 'Born', value: child.year }] : []),

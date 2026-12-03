@@ -2,6 +2,8 @@ import { recordNotice } from './eventNotices.ts';
 import { familySurname, giveFamilyBirthSurname, initialLineageSurnames, lastNameOf, parentSurname } from './familyNames.ts';
 import { initializedLineage } from './geneticInheritance.ts';
 import { conditionInitialFamily } from './initialFamilyGenetics.ts';
+import { hasMetPlayer, introductionsList, recordFirstMeeting } from './introductions.ts';
+import { record } from './journal.ts';
 import { closeKin, familyRelation } from './kinship.ts';
 import { allContacts, ensureNpc, familyArchiveIds, hasPeopleRoom, initialNpcProfile, makeNpc, npcRandom, recordedBiologicalParents, remember } from './npcs.ts';
 import { activeNpcUnion, finishNpcUnion, npcUnionLimit, startNpcUnion, unionId, unionOther } from './npcUnions.ts';
@@ -20,7 +22,7 @@ function room(life: Life, count = 1) {
 }
 
 function addRelative(life: Life, id: string, age: number, role: SocialPerson['role'], parents: string[] = [], city = life.character.city,
-  biological: readonly string[] = [], naming?: { gender?: Contact['gender']; surname?: string }) {
+  biological: readonly string[] = [], naming?: { gender?: Contact['gender']; surname?: string }, source = 'At birth') {
   const person = makeNpc(life, id, age, role, undefined, {
     gender: naming?.gender, biologicalParents: biological.length ? recordedBiologicalParents(life, biological) : undefined,
   });
@@ -28,7 +30,7 @@ function addRelative(life: Life, id: string, age: number, role: SocialPerson['ro
   if (name) giveFamilyBirthSurname(life, person, name);
   person.city = city;
   life.social.people.push(person);
-  ensureNpc(life, person);
+  recordFirstMeeting(life, person, source);
   if (parents.length) life.social.parents[id] = parents;
   return person;
 }
@@ -81,6 +83,8 @@ export function meetInLaws(life: Life, spouse: Contact) {
   const random = npcRandom(life, `in-laws:${spouse.id}`, life.year);
   const parents = [...(life.social.parents[spouse.id] ?? [])];
   const origin = spouse.birthSurname ?? parentSurname(life, parents) ?? lastNameOf(spouse);
+  const source = `Through ${spouse.name} at our wedding`;
+  const introduced: Contact[] = [];
   for (const [id, usualGender] of [[`npc-in-law-${spouse.id}`, 'man'], [`npc-in-law-two-${spouse.id}`, 'woman']] as const) {
     if (parents.length >= 2 || !room(life) || findContact(life, id)) continue;
     const age = spouse.age + random.integer(19, 33);
@@ -89,17 +93,19 @@ export function meetInLaws(life: Life, spouse: Contact) {
     const gender = otherGender === 'man' ? 'woman' : otherGender === 'woman' ? 'man' : usualGender;
     const surname = gender === 'man' ? origin : familySurname(life, `in-law:${spouse.id}`,
       [origin, ...parents.map((parent) => lastNameOf(findContact(life, parent)!))]);
-    const inLaw = addRelative(life, id, age, 'Relative', [], spouse.city, [], { gender, surname });
+    const inLaw = addRelative(life, id, age, 'Relative', [], spouse.city, [], { gender, surname }, source);
     parents.push(inLaw.id);
     life.social.parents[spouse.id] = parents;
     remember(life, inLaw, `I got to know ${spouse.name}’s family around our wedding.`);
+    introduced.push(inLaw);
   }
   if (parents.length && room(life) && random.next() < .35 && !findContact(life, `npc-in-law-sibling-${spouse.id}`)) {
     const parentAges = parents.map((id) => findContact(life, id)!.age);
     const age = Math.min(Math.max(18, spouse.age - 2), ...parentAges.map((age) => age - 18));
-    addRelative(life, `npc-in-law-sibling-${spouse.id}`, age, 'Relative', parents, spouse.city,
-      spouse.genetics?.biologicalParents?.filter((id) => parents.includes(id)), { surname: origin });
+    introduced.push(addRelative(life, `npc-in-law-sibling-${spouse.id}`, age, 'Relative', parents, spouse.city,
+      spouse.genetics?.biologicalParents?.filter((id) => parents.includes(id)), { surname: origin }, source));
   }
+  if (introduced.length) record(life, 'family', `I met ${introductionsList(introduced)} from ${spouse.name}’s family around our wedding.`);
 }
 
 function advanceKin(life: Life, age: number) {
@@ -111,8 +117,11 @@ function advanceKin(life: Life, age: number) {
       const elderAges = life.social.parents[parent.id]!.map((id) => findContact(life, id)!.age);
       const aunt = addRelative(life, `npc-aunt-uncle-${parent.id}`, Math.min(parent.age - 2, ...elderAges.map((age) => age - 18)),
         'Relative', [...life.social.parents[parent.id]!], parent.city,
-        parent.genetics?.biologicalParents?.filter((id) => life.social.parents[parent.id]!.includes(id)), { surname: parent.birthSurname });
-      addRelative(life, `npc-cousin-${parent.id}`, Math.min(8, aunt.age - 18), 'Relative', [aunt.id], parent.city, [aunt.id]);
+        parent.genetics?.biologicalParents?.filter((id) => life.social.parents[parent.id]!.includes(id)), { surname: parent.birthSurname },
+        `Through my ${parent.role.toLowerCase()}`);
+      const cousin = addRelative(life, `npc-cousin-${parent.id}`, Math.min(8, aunt.age - 18), 'Relative', [aunt.id], parent.city, [aunt.id],
+        undefined, `Through my ${parent.role.toLowerCase()}`);
+      record(life, 'family', `My ${parent.role.toLowerCase()} introduced me to ${aunt.name} and my cousin ${cousin.name} during a family visit.`);
     }
   }
   const living = life.family.filter(({ alive }) => alive);
@@ -120,12 +129,29 @@ function advanceKin(life: Life, age: number) {
     (life.social.unions?.length ?? 0) >= npcUnionLimit) return;
   const parent = living[0]!;
   if (activeNpcUnion(life, parent.id) || ensureNpc(life, parent).localPartner) return;
-  const partner = addRelative(life, `npc-step-parent-${parent.id}-${life.year}`, Math.min(85, Math.max(23, parent.age + random.integer(-5, 6))), 'Relative', [], parent.city);
+  const source = `Through my ${parent.role.toLowerCase()}`;
+  const partner = addRelative(life, `npc-step-parent-${parent.id}-${life.year}`, Math.min(85, Math.max(23, parent.age + random.integer(-5, 6))),
+    'Relative', [], parent.city, [], undefined, source);
   const union = startNpcUnion(life, parent, partner, true)!;
-  const story = `${parent.name} married ${partner.name}. We began getting to know our new family.`;
-  if (random.next() < .68) addRelative(life, `npc-step-sibling-${parent.id}-${life.year}`, Math.min(age, partner.age - 18), 'Relative', [partner.id], parent.city);
+  const sibling = random.next() < .68 ? addRelative(life, `npc-step-sibling-${parent.id}-${life.year}`, Math.min(age, partner.age - 18),
+    'Relative', [partner.id], parent.city, [], undefined, source) : undefined;
+  const story = `${parent.name} married ${partner.name}. I met ${partner.name}${sibling ? ` and my new step-sibling, ${sibling.name},` : ''} around the wedding.`;
   relationshipEpisode(life, parent.id, 'marriage', 10, story, union.id);
   recordNotice(life, 'family', 'A Blended Family', story);
+}
+
+function introduceFamilyPartner(life: Life, union: NpcUnion, relative: Contact, partner: Contact) {
+  if (hasMetPlayer(life, partner.id) || union.ended || life.year <= union.since ||
+    (union.separation && union.separation.resumed === undefined) ||
+    relative.city !== life.character.city || partner.city !== life.character.city) return;
+  const married = union.married !== undefined;
+  if (!married && npcRandom(life, `family-introduction:${relative.id}:${partner.id}`, life.year).next() >= .55) return;
+  const parent = relative.role === 'Father' || relative.role === 'Mother' ? `my ${relative.role.toLowerCase()}` : undefined;
+  if (recordFirstMeeting(life, partner, `Through ${parent ?? relative.name}`)) {
+    const who = parent ? `My ${relative.role.toLowerCase()}` : relative.name;
+    record(life, 'family', `${who} introduced me to ${partner.name} during a family visit. ${married ?
+      `${relative.name} and ${partner.name} had gotten married.` : `${relative.name} had been seeing ${partner.name}.`}`);
+  }
 }
 
 function unionUpdate(life: Life, union: NpcUnion, a: Contact, b: Contact) {
@@ -184,26 +210,30 @@ export function advanceFamilyNetwork(life: Life) {
     }
     const family = directIds.has(a.id) || directIds.has(b.id);
     const update = unionUpdate(life, union, a, b);
+    const relative = directIds.has(a.id) ? a : b;
+    if (family) introduceFamilyPartner(life, union, relative, relative === a ? b : a);
     if (update) {
       remember(life, a, update.story);
       remember(life, b, update.story);
-      if (family) {
+      if (family && hasMetPlayer(life, a.id) && hasMetPlayer(life, b.id)) {
         for (const person of [a, b]) if (directIds.has(person.id)) relationshipEpisode(life, person.id, update.kind,
           update.kind === 'marriage' || update.kind === 'reconciliation' ? 12 : -10, update.story, union.id ?? unionId(union.people, union.since));
         if (notices++ < 2) recordNotice(life, 'family', update.title, update.story);
       }
     }
-    const relative = directIds.has(a.id) ? a : b;
     const descendant = relative.role === 'Child' || relative.role === 'Sibling' || relative.id.startsWith('npc-step-sibling-');
     if (!family || !descendant || union.ended || union.married === undefined || (union.separation && union.separation.resumed === undefined) ||
       a.city !== b.city || Math.min(a.age, b.age) > 44 || Math.max(a.age, b.age) > 58) continue;
     const children = Object.entries(life.social.parents).filter(([id, ids]) => ids.includes(relative.id) && people.get(id)?.alive);
     const youngest = children.reduce((age, [id]) => Math.min(age, people.get(id)?.age ?? Infinity), Infinity);
     if (children.length >= 3 || youngest < 2 || !room(life) || npcRandom(life, `family-child:${relative.id}`, life.year).next() >= .19) continue;
-    const newborn = addRelative(life, `npc-family-baby-${relative.id}-${life.year}`, 0, 'Relative', [...union.people], a.city, union.people);
+    const newborn = addRelative(life, `npc-family-baby-${relative.id}-${life.year}`, 0, 'Relative', [...union.people], a.city, union.people, undefined, 'Through family');
     const story = `${a.name} and ${b.name} welcomed ${newborn.name}.`;
     relationshipEpisode(life, relative.id, 'birth', 16, story, newborn.id);
-    if (familyRelation(life, newborn.id) && notices++ < 2) recordNotice(life, 'family', 'Our Family Grew', story);
+    if (familyRelation(life, newborn.id)) {
+      if (notices++ < 2) recordNotice(life, 'family', 'Our Family Grew', story);
+      else record(life, 'family', story);
+    }
   }
   for (const relative of direct) {
     if ((life.social.unions?.length ?? 0) >= npcUnionLimit || activeNpcUnion(life, relative.id) || playerPartners.has(relative.id)) continue;
@@ -225,8 +255,7 @@ export function advanceFamilyNetwork(life: Life) {
     if (!profile.preferences.includes(partner.gender) || !initialNpcProfile(life, partner).preferences.includes(relative.gender)) continue;
     partner.city = relative.city;
     life.social.people.push(partner);
-    ensureNpc(life, partner);
-    startNpcUnion(life, relative, partner);
-    remember(life, relative, `Started seeing ${partner.name}.`);
+    ensureNpc(life, partner).unmet = true;
+    if (startNpcUnion(life, relative, partner)) remember(life, relative, `Started seeing ${partner.name}.`);
   }
 }

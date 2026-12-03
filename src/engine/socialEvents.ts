@@ -6,8 +6,9 @@ import { acceptFriendship, friendshipExperience, friendshipStage, friendshipWill
 import { outstanding } from './finance.ts';
 import { answerIntimacy, isIntimacyEvent, prepareIntimacy } from './intimacy.ts';
 import { clamp, postTransaction, record } from './journal.ts';
+import { hasMetPlayer, recordFirstMeeting } from './introductions.ts';
 import { activeRomances, canPropose, changeRomance, endRomance, romanceFor, romanceHistory } from './love.ts';
-import { discardSearchMatch } from './loveSearch.ts';
+import { discardSearchMatch, validSearchMatchId } from './loveSearch.ts';
 import { answerMeeting } from './meetings.ts';
 import { allContacts, ensureNpc, npcProfile, npcRandom, remember } from './npcs.ts';
 import { barrierFee, protectionEvent } from './reproductiveHealth.ts';
@@ -107,7 +108,7 @@ export function offerSocialEvent(life: Life) {
     queueSocialEvent(life, 'social-expectations', agreementTalk.id);
     return;
   }
-  const contacts = allContacts(life);
+  const contacts = allContacts(life).filter(({ id }) => hasMetPlayer(life, id));
   if (life.character.age >= 18 && !life.career.current && outstanding(life) >= 8000) {
     const helper = contacts.find((person) => {
       const profile = npcProfile(life, person);
@@ -144,12 +145,12 @@ export function offerSocialEvent(life: Life) {
   if (parent && life.character.age >= 18 && life.character.bank >= 1200) possibilities.push({ person: parent.id, event: 'social-support' });
   const child = life.social.people.find((person) => person.role === 'Child' && person.alive && person.age >= 6 && person.age < 18);
   if (child) possibilities.push({ person: child.id, event: 'social-school' });
-  const friend = allContacts(life).find((person) => 'friend' in person && person.friend && person.alive &&
+  const friend = contacts.find((person) => 'friend' in person && person.friend && person.alive &&
     !ensureNpc(life, person).formerFriend && person.city === life.character.city &&
     !availability(life, person, { key: 'invite-dinner', location: 'local', demanding: true }) &&
     npcRandom(life, `invite:${person.id}`, life.year).next() < ensureNpc(life, person).traits.sociability / 120);
   if (friend) possibilities.push({ person: friend.id, event: 'social-dinner' });
-  const outreach = allContacts(life).find((person) => person.alive && 'friend' in person && person.friend && !takingSpace(life, person.id) &&
+  const outreach = contacts.find((person) => person.alive && 'friend' in person && person.friend && !takingSpace(life, person.id) &&
     knownRelationship(life, person) && life.year - npcProfile(life, person).lastInteraction >= 2 &&
     !availability(life, person, { key: 'catch-up', location: 'remote' }) &&
     npcRandom(life, `catch-up:${person.id}`, life.year).next() < (relationshipState(life, person.id)?.perspective?.willingness ?? person.bond.trust) / 220);
@@ -164,15 +165,15 @@ export function offerSocialEvent(life: Life) {
     });
     if (acquaintance) possibilities.push({ person: acquaintance.id, event: 'social-time' });
   }
-  const proposer = allContacts(life).find((person) => person.alive && 'friend' in person && !person.friend && canMakeFriend(person) &&
+  const proposer = contacts.find((person) => person.alive && 'friend' in person && !person.friend && canMakeFriend(person) &&
     person.city === life.character.city && person.bond.familiarity >= 25 && friendshipWillingness(life, person) >= 51 &&
     !availability(life, person, { key: 'friendship-offer', location: 'local' }) &&
     npcRandom(life, `friendship-offer:${person.id}`, life.year).next() < npcProfile(life, person).traits.sociability / 260);
   if (proposer) possibilities.push({ person: proposer.id, event: 'social-friendship' });
-  const concerned = allContacts(life).find((person) => person.alive && person.age >= 18 && knownRelationship(life, person) && !earlyConnection(life, person.id) &&
+  const concerned = contacts.find((person) => person.alive && person.age >= 18 && knownRelationship(life, person) && !earlyConnection(life, person.id) &&
     visibleConcerns(life, person.id).some((entry) => entry.severity >= 33));
   if (concerned && life.character.age >= 18) possibilities.push({ person: concerned.id, event: 'social-concern' });
-  const former = allContacts(life).find((person) => person.alive && person.age >= 18 && !communicationEnded(life, person.id) &&
+  const former = contacts.find((person) => person.alive && person.age >= 18 && !communicationEnded(life, person.id) &&
     !takingSpace(life, person.id) && ['former', 'distant', 'estranged'].includes(friendshipStage(life, person)) &&
     person.bond.affection >= 16 && life.year - npcProfile(life, person).lastInteraction >= 3);
   if (former && life.character.age >= 18) possibilities.push({ person: former.id, event: 'social-reconnect' });
@@ -268,6 +269,9 @@ export function answerSocialEvent(life: Life, id: string, choice: string) {
     return;
   }
   if (encounter) {
+    if (encounter === 'social-hookup' && validSearchMatchId(person.id, life.year, 'hookup') && !npcProfile(life, person).firstMeeting) {
+      ensureNpc(life, person).unmet = true;
+    }
     const method = choice === 'barrier' || choice === 'no-barrier' ? choice : 'pass';
     const completed = answerIntimacy(life, encounter, person, guest, method);
     if (encounter === 'social-hookup' && !completed) discardSearchMatch(life, person.id);
@@ -286,8 +290,13 @@ export function answerSocialEvent(life: Life, id: string, choice: string) {
       if (dating) changeRomance(life, person.id, 'dating', text);
       else boundaryEvidence(life, [person.id], 'date');
     }
-    if (accepted || slow) remember(life, person, text);
-    else discardSearchMatch(life, person.id);
+    if (accepted || slow) {
+      if (validSearchMatchId(person.id, life.year, 'dating') && !npcProfile(life, person).firstMeeting) {
+        ensureNpc(life, person).unmet = true;
+        recordFirstMeeting(life, person, slow ? 'Through a dating match' : dating ? 'On our first date' : 'On a casual date');
+      }
+      remember(life, person, text);
+    } else discardSearchMatch(life, person.id);
     if (accepted) recordNotice(life, 'community', dating ? 'A First Date' : 'A Casual Date', text, { happiness: 4 });
     else record(life, 'decision', text);
     return;

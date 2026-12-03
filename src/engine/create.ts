@@ -14,6 +14,8 @@ import { creationAppearance, mergeAppearance, validFace } from './appearance.ts'
 import { founderGenetics, inheritPhysicalTraits } from './geneticInheritance.ts';
 import { conditionInitialFamily } from './initialFamilyGenetics.ts';
 import { generateNpcAppearanceV2 } from './npcAppearance.ts';
+import { introductionsList, recordFirstMeeting } from './introductions.ts';
+import { record } from './journal.ts';
 import type { Gender, Life, Person, ProfileInput, Stat } from './types.ts';
 
 const occupations = {
@@ -21,7 +23,6 @@ const occupations = {
   'middle-income': ['Bookkeeper', 'School administrator', 'Survey technician'],
   affluent: ['Architect', 'Research director', 'Clinic manager'],
 } as const;
-const birthSavings = { 'working-class': 0, 'middle-income': 5000, affluent: 25000 };
 const aptitude: Record<NonNullable<ProfileInput['talent']>, Stat> = {
   academic: 'smarts', athletic: 'athleticism', creative: 'creativity', social: 'charisma',
 };
@@ -93,7 +94,6 @@ export function createLife(seed: number, profile?: ProfileInput, randomGenders: 
   if (input.talent) attributes[aptitude[input.talent]] += 12;
   if (input.background === 'affluent') attributes.smarts += 4;
   if (input.background === 'working-class') attributes.discipline += 4;
-  const bank = birthSavings[input.background];
   const personality = random.pick(['curious', 'steady', 'outgoing', 'thoughtful'] as const);
   const birthParents = seededRandom((seed ^ 0x314b86a7) >>> 0).next() < .08 ? [family[(seed >>> 4) & 1]!] : family;
   const custom = input.appearance && mergeAppearance(creationAppearance, input.appearance);
@@ -105,7 +105,7 @@ export function createLife(seed: number, profile?: ProfileInput, randomGenders: 
     version: 11,
     seed: seed >>> 0,
     random: random.state,
-    character: { ...input, birthCity: input.city, birthSurname: lastName, appearance, genetics, firstName, lastName, age: 0, attributes, bank,
+    character: { ...input, birthCity: input.city, birthSurname: lastName, appearance, genetics, firstName, lastName, age: 0, attributes, bank: 0,
       personality, education: 'early', causeOfDeath: null },
     year: input.birthYear,
     family: birthParents,
@@ -126,14 +126,26 @@ export function createLife(seed: number, profile?: ProfileInput, randomGenders: 
     illnesses: [],
     scheduled: [],
     usedActions: [],
-    transactions: bank ? [{ year: input.birthYear, label: 'Birth savings', amount: bank }] : [],
+    transactions: [],
   };
   for (const parent of birthParents) {
     giveFamilyBirthSurname(life, parent, lastName);
     if (parent.role === 'Mother' && birthParents.length === 2) parent.birthSurname = familySurname(life, 'maternal', [lastName]);
+    recordFirstMeeting(life, parent, 'At birth');
   }
   syncNpcs(life);
   olderSiblingAtBirth(life);
   grandparentsAtBirth(life);
+  const [parent] = birthParents;
+  if (birthParents.length > 1) record(life, 'family', `My parents are ${introductionsList(birthParents)}.`);
+  else if (parent) record(life, 'family', parent.role === 'Father' ?
+    `My father, ${parent.name}, is raising me on his own.` : `My mother, ${parent.name}, is raising me on her own.`);
+  const siblings = life.social.people.filter(({ role }) => role === 'Sibling');
+  const grandparents = life.social.people.filter(({ role }) => role === 'Grandparent');
+  const relatives = [
+    siblings.length ? `I have ${siblings.length === 1 ? 'an older sibling' : 'older siblings'}, ${introductionsList(siblings)}.` : '',
+    grandparents.length ? `My family also includes ${grandparents.length === 1 ? 'my grandparent' : 'my grandparents'}, ${introductionsList(grandparents)}.` : '',
+  ].filter(Boolean).join(' ');
+  if (relatives) record(life, 'family', relatives);
   return life;
 }

@@ -8,6 +8,7 @@ import { activeNpcUnion } from './npcUnions.ts';
 import { activeFor, communicationEnded, inPersonIssue, openConcern, recordConnectionPerspective, recordSocialExperience, relationshipCondition,
   relationshipEpisode, relationshipMemory, relationshipState, stateFor, takingSpace, trackConnection } from './relationships.ts';
 import { findContact } from './school.ts';
+import { hasMetPlayer } from './introductions.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
 import { incidentalPractice } from './skills.ts';
 import type { Emoji } from '../theme/tokens.ts';
@@ -133,6 +134,7 @@ function roleOptions(life: Life, person: Contact): ConnectionKind[] {
 }
 
 export function connectionIssue(life: Life, person: Contact, kind: ConnectionKind) {
+  if (!hasMetPlayer(life, person.id)) return 'You haven’t met this person yet.';
   if (!Object.hasOwn(options, kind) || life.character.causeOfDeath || life.pending) return 'Resolve the current life event first.';
   if (kind === 'memorial') return person.alive ? 'Available for someone who passed away.' : null;
   if (kind === 'archive' || kind === 'unarchive') {

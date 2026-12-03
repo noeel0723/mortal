@@ -6,6 +6,7 @@ import type { DatingCandidate } from './datingPool.ts';
 import { recordNotice } from './eventNotices.ts';
 import { skillsForInterest } from './hobbies.ts';
 import { record } from './journal.ts';
+import { recordFirstMeeting } from './introductions.ts';
 import { changeRomance, loveIssue } from './love.ts';
 import { annualLoveSearches, consumeLoveSearch, loveSearchCount } from './loveSearch.ts';
 import { npcRandom, remember } from './npcs.ts';
@@ -25,6 +26,14 @@ const introductions: Record<DatingSource, string> = {
   lgbtq: 'I came across this profile on the LGBTQ+ dating app.',
   casual: 'I found their profile while looking for a casual date.',
   matchmaking: 'A local matchmaker suggested this profile.',
+};
+const matchSources: Record<DatingSource, string> = {
+  spotlight: 'Through a local profile',
+  date: 'Through a local dating encounter',
+  app: 'On the dating app',
+  lgbtq: 'On the LGBTQ+ dating app',
+  casual: 'Through a casual dating search',
+  matchmaking: 'Through a local matchmaker',
 };
 
 export function updateDatingProfile(life: Life, profile: DatingProfile) {
@@ -112,7 +121,8 @@ function interestResponse(life: Life, candidate: DatingCandidate) {
 export function answerDatingDiscovery(life: Life, liked: boolean) {
   const cycle = life.social.datingCycle;
   const pending = pendingDatingProfile(life);
-  if (!cycle || !pending) return;
+  if (!cycle?.pending || !pending) return;
+  const source = cycle.pending.source;
   life.social.datingCycle = { year: cycle.year, viewed: cycle.viewed, ...(cycle.background ? { background: cycle.background } : {}) };
   const { person, profile } = pending;
   if (!liked) {
@@ -127,8 +137,8 @@ export function answerDatingDiscovery(life: Life, liked: boolean) {
     return;
   }
   life.social.people.push(person);
-  life.social.profiles[person.id] = profile;
-  const story = `${person.name} liked me back. We agreed to get to know each other.`;
+  recordFirstMeeting(life, person, matchSources[source], profile);
+  const story = `${person.name} liked me back. We agreed to get to know each other. ${pending.intro}`;
   changeRomance(life, person.id, 'getting-to-know', story);
   relationshipMemory(life, person.id, 'meeting', 3);
   remember(life, person, story);

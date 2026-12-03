@@ -27,6 +27,9 @@ export type NpcProfile = {
   friendship?: Friendship;
   localHousehold?: 'alone' | 'family' | 'shared';
   introduced?: true;
+  // Keep NPC simulation dates independent of when the player actually meets them.
+  unmet?: true;
+  firstMeeting?: { year: number; source: string };
   familyStudies?: { program: string; started: number; graduation: number };
   progression?: { year: number; detailed?: number; updates: number; tier: 1 | 2 | 3 };
   promotionYear?: number;

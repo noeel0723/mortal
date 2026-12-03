@@ -1,4 +1,5 @@
 import { recordNotice } from './eventNotices.ts';
+import { hasMetPlayer, recordFirstMeeting } from './introductions.ts';
 import { clamp } from './journal.ts';
 import { allContacts, ensureNpc, isFamily, npcProfile, npcRandom, remember } from './npcs.ts';
 import { contactIssue } from './interactions.ts';
@@ -168,11 +169,11 @@ export function advanceSocialGraph(life: Life) {
 }
 
 export function possibleIntroduction(life: Life, through: Contact) {
-  if (!('friend' in through) || !through.friend || npcProfile(life, through).formerFriend || contactIssue(life, through) ||
+  if (life.character.age < 3 || !('friend' in through) || !through.friend || npcProfile(life, through).formerFriend || contactIssue(life, through) ||
     takingSpace(life, through.id)) return undefined;
   return (life.social.graph ?? []).filter((edge) => countsTowardGraph(edge) && edge.people.includes(through.id) && (edge.type === 'friend' || edge.type === 'close'))
     .map(({ people }) => findContact(life, people.find((id) => id !== through.id)))
-    .find((person) => person?.alive && person.city === life.character.city && !contactIssue(life, person) &&
+    .find((person) => person?.alive && person.city === life.character.city && !contactIssue(life, person, { allowUnmet: true }) &&
       'friend' in person && !person.friend && person.bond.familiarity < 36);
 }
 
@@ -198,17 +199,20 @@ export function introduceThroughFriend(life: Life, id: string) {
   const issue = introductionIssue(life, through);
   if (issue) return issue;
   const person = possibleIntroduction(life, through)!;
+  const known = hasMetPlayer(life, person.id);
   const unavailable = availability(life, person, { key: 'friend-introduction', location: 'local', demanding: true });
-  trackConnection(life, person.id, 'introduction');
-  const story = unavailable ? `${through.name} offered to introduce me to ${person.name}. ${unavailable.reason}` :
+  if (known || !unavailable) trackConnection(life, person.id, 'introduction');
+  const story = unavailable ? `${through.name} offered to arrange a meeting with ${person.name}. ${unavailable.reason}` :
+    known ? `${through.name} got me and ${person.name} together. The three of us stayed to catch up.` :
     `${through.name} introduced me to their friend ${person.name}. The three of us stayed to talk for a while.`;
   if (!unavailable) {
+    const first = recordFirstMeeting(life, person, `Through my friend ${through.name}`);
     ensureNpc(life, person).introduced = true;
     person.bond.familiarity = clamp(person.bond.familiarity + 9);
     successfulContact(life, person);
-    relationshipMemory(life, person.id, 'meeting', 3, true, { text: story, source: 'experienced' });
+    if (first) relationshipMemory(life, person.id, 'meeting', 3, true, { text: story, source: 'experienced' });
     remember(life, person, story);
   }
-  recordNotice(life, 'community', unavailable ? 'Maybe Another Time' : 'An Introduction', story);
+  recordNotice(life, 'community', unavailable ? 'Maybe Another Time' : known ? 'A Catch-Up' : 'An Introduction', story);
   return null;
 }

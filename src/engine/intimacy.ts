@@ -2,6 +2,7 @@ import { recordNotice } from './eventNotices.ts';
 import { offerCasualFollowup } from './casualConnections.ts';
 import { chanceOfPregnancy } from './familyLife.ts';
 import { clamp, record } from './journal.ts';
+import { recordFirstMeeting } from './introductions.ts';
 import { isActiveRomance, romanceFor, romanceHistory } from './love.ts';
 import { closeKin } from './kinship.ts';
 import { consumeLoveSearch, hookupCandidateLimit, loveSearchIssue } from './loveSearch.ts';
@@ -72,8 +73,7 @@ export function prepareIntimacy(life: Life, action: IntimacyAction) {
       Math.min(114, Math.max(18, life.character.age + random.integer(-5, 5))), 'Acquaintance');
     if (!agrees(life, person, undefined)) continue;
     life.social.people.push(person);
-    relationshipMemory(life, person.id, 'meeting', 2);
-    ensureNpc(life, person);
+    ensureNpc(life, person).unmet = true;
     return { event: 'social-hookup', person: person.id } as const;
   }
   recordNotice(life, 'community', 'No Suitable Profiles', 'I didn’t meet anyone who wanted the same kind of evening.');
@@ -169,6 +169,9 @@ export function answerIntimacy(life: Life, event: IntimacyEvent, person: Contact
   const agreement = barrier ? 'We agreed to use barrier protection.' : 'We agreed to continue without barrier protection.';
   const stories = privateStories(life, person, event, guest).map((story) => `${story} ${agreement}`);
   const story = pickStory(life, `intimacy:${event}:${person.id}`, stories);
+  if (event === 'social-hookup' && recordFirstMeeting(life, person, 'Through a casual social encounter')) {
+    relationshipMemory(life, person.id, 'meeting', 2);
+  }
   const scores = enjoyment(life, event, participants);
   for (const contact of participants) {
     const key = `intimacy-accepted:${contact.id}`;

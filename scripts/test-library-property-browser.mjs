@@ -145,13 +145,18 @@ try {
   const neighbor = roster[2].person;
   if (process.env.MORTAL_CAPTURE_MEETING) await page.screenshot({ path: '.expo/web-qa/neighborhood.png' });
   await click(neighbor.name);
-  await page.getByAltText(`Portrait of ${neighbor.name}`, { exact: true }).waitFor();
+  const neighborCard = page.locator('.play-row').filter({ has: page.getByText(neighbor.name, { exact: true }) });
+  const portrait = neighborCard.locator('.play-row-avatar .portrait[data-avatar-renderer]');
+  await portrait.waitFor();
+  assert.equal(await portrait.evaluate((element) => element.getAttribute('aria-label') ?? element.getAttribute('alt')), `Portrait of ${neighbor.name}`);
   await click('Introduce Yourself');
   await page.locator('dialog[data-life-event][open]').getByText(new RegExp(neighbor.name)).waitFor();
   await acknowledgeEvents(page);
   await page.reload();
   await button('Offer Help').waitFor();
-  assert.ok((await read('shopping-test')).social.people.some(({ id }) => id === neighbor.id));
+  const met = await read('shopping-test');
+  assert.ok(met.social.people.some(({ id }) => id === neighbor.id));
+  assert.deepEqual(met.social.profiles[neighbor.id].firstMeeting, { year: met.year, source: 'In my neighborhood' });
   await click('Back to Neighborhood');
   await click('Back to Activities');
   await click('Close Activities');
@@ -303,16 +308,18 @@ try {
   await click('Activities');
   await click('Accessories');
   const preview = page.getByRole('img', { name: 'Accessory preview' });
-  const originalPortrait = await preview.getAttribute('src');
-  await page.getByRole('combobox', { name: 'Hat', exact: true }).selectOption('Ferrari Edition Cap');
-  await page.getByRole('combobox', { name: 'Glasses', exact: true }).selectOption('Tony Stark Glasses');
-  const equippedPortrait = await preview.getAttribute('src');
-  assert.notEqual(equippedPortrait, originalPortrait);
+  await page.getByRole('combobox', { name: 'Hat', exact: true }).selectOption('Black Cap');
+  await page.getByRole('combobox', { name: 'Glasses', exact: true }).selectOption('Square Frames');
+  const checkAccessories = async (portrait) => {
+    await portrait.locator('[data-avatar-slot="headwear"][src*="headwear_male_basic_black_cap"]').waitFor();
+    await portrait.locator('[data-avatar-slot="glasses"][src*="eyewear_male_basic_square_frames"]').waitFor();
+  };
+  await checkAccessories(preview);
   await click('Save Accessories');
-  await page.waitForFunction((src) => document.querySelector('.profile-portrait-button img')?.getAttribute('src') === src, equippedPortrait);
+  await checkAccessories(page.getByRole('button', { name: 'Open my profile' }));
   assert.ok(await button('Save Accessories').isDisabled());
   await page.reload();
-  assert.equal(await preview.getAttribute('src'), equippedPortrait);
+  await checkAccessories(preview);
   if (process.env.MORTAL_CAPTURE_CARE) await page.screenshot({ path: '.expo/web-qa/accessories.png' });
   await click('Back to Activities');
 
@@ -354,11 +361,21 @@ try {
   await click('Activities');
   await click('Change Hairstyle');
   const hairPreview = page.getByRole('img', { name: 'Portrait preview' });
-  const originalHair = await hairPreview.getAttribute('src');
+  await hairPreview.waitFor();
   const hair = page.getByRole('combobox', { name: 'Hairstyle' });
   const currentHair = await hair.inputValue();
-  await hair.selectOption(currentHair === 'Bob' ? 'Long' : 'Bob');
-  assert.notEqual(await hairPreview.getAttribute('src'), originalHair);
+  const differentHair = await hair.locator('option:enabled').evaluateAll((options, current) => options.find(({ value }) => value !== current)?.value, currentHair);
+  assert.ok(differentHair);
+  const previewSource = (portrait) => portrait.evaluate((node) => node.getAttribute('src') ??
+    [...node.querySelectorAll('[data-avatar-slot]')].map((layer) => layer.getAttribute('src')).join(' '));
+  const originalHair = await previewSource(hairPreview);
+  await hair.selectOption(differentHair);
+  const changed = await page.waitForFunction((previous) => {
+    const node = document.querySelector('[aria-label="Portrait preview"], img[alt="Portrait preview"]');
+    const source = node?.getAttribute('src') ?? [...(node?.querySelectorAll('[data-avatar-slot]') ?? [])].map((layer) => layer.getAttribute('src')).join(' ');
+    return source && source !== previous;
+  }, originalHair);
+  assert.ok(await changed.jsonValue());
   await click('Cancel');
   assert.deepEqual(await read('cosmetic-test'), beforePreview);
 

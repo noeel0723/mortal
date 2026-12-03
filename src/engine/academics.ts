@@ -2,6 +2,7 @@ import { institutionById, programById } from '../data/academics.ts';
 import { jobById } from '../data/jobs.ts';
 import type { Program } from '../data/academics.ts';
 import { educationLabels } from '../data/veyra.ts';
+import { introductionsList, recordFirstMeeting } from './introductions.ts';
 import { clamp, record } from './journal.ts';
 import { lifestyleReadiness } from './lifestyleState.ts';
 import { medicalFocusPenalty, onMedicalLeave } from './medicalFunction.ts';
@@ -10,11 +11,19 @@ import { recordNotice } from './eventNotices.ts';
 import { createProgramClass, createSchoolClass, educationAt, isSchoolStage } from './school.ts';
 import { developAcademicSkills } from './skillIntegration.ts';
 import type { AcademicAction, AcademicRecord, AcademicState, Enrollment, GraduationPath, QualificationLevel } from './academicTypes.ts';
-import type { Character, Life, SchoolStage } from './types.ts';
+import type { Character, Life, SchoolContact, SchoolStage } from './types.ts';
 
 const schoolDurations: Record<SchoolStage, number> = { primary: 6, secondary: 3, high: 3 };
 const schoolAges: Record<SchoolStage, number> = { primary: 6, secondary: 12, high: 15 };
 const qualificationRank: Record<QualificationLevel, number> = { 'high-school': 0, vocational: 1, undergraduate: 2, postgraduate: 3 };
+
+function meetClass(life: Life, roster: SchoolContact[], setting: string, college = false) {
+  const [teacher, ...classmates] = roster;
+  if (!teacher) return;
+  life.schoolContacts.push(...roster);
+  for (const person of roster) recordFirstMeeting(life, person, `At ${setting}`);
+  record(life, 'school', `At ${setting}, I met my ${college ? 'instructor' : 'teacher'}, ${teacher.name}, and my classmates: ${introductionsList(classmates)}.`);
+}
 
 export function academicStateAtBirth(): AcademicState {
   return { enrollment: null, path: 'undecided', gapUntil: null, leftSchool: false, history: [], qualifications: [], applications: [], scholarships: [] };
@@ -221,8 +230,8 @@ export function performAcademicAction(life: Life, action: AcademicAction) {
         performance: startingPerformance(life.character), performanceRecorded: true, attendance: 86, stress: 12,
       };
       life.academic.enrollment = enrollment;
-      life.schoolContacts.push(...createProgramClass(life, enrollment));
       record(life, 'school', `I enrolled in ${program.title} at ${institutionName(program.institutionId)}.`);
+      meetClass(life, createProgramClass(life, enrollment), institutionName(program.institutionId), true);
       fundTerm(life, enrollment);
     }
   }
@@ -284,10 +293,10 @@ export function advanceAcademics(life: Life, random: ReturnType<typeof seededRan
   }
   if (!academic.enrollment && !academic.leftSchool && isSchoolStage(nextStage)) {
     academic.enrollment = schoolEnrollment(character, nextStage);
-    if (!life.schoolContacts.some((contact) => contact.stage === nextStage && !contact.cohortId)) {
-      life.schoolContacts.push(...createSchoolClass(life, nextStage));
-    }
     record(life, 'school', `I started ${educationLabels[nextStage].toLowerCase()}.`, { smarts: 2, discipline: 1 });
+    if (!life.schoolContacts.some((contact) => contact.stage === nextStage && !contact.cohortId)) {
+      meetClass(life, createSchoolClass(life, nextStage), educationLabels[nextStage].toLowerCase());
+    }
   }
   return graduatedHigh;
 }

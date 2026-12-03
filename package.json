@@ -33,6 +33,7 @@
     "test:web:advanced-medical": "node scripts/test-advanced-medical-browser.mjs",
     "test:web:library-property": "node scripts/test-library-property-browser.mjs",
     "test:web:social": "node scripts/test-social-browser.mjs",
+    "test:web:birth": "node scripts/test-birth-browser.mjs",
     "test:web:skills": "node scripts/test-skills-browser.mjs",
     "test:web:world": "node scripts/test-world-browser.mjs",
     "test:web:wealth": "node scripts/test-wealth-browser.mjs",

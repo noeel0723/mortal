@@ -2,6 +2,7 @@ import { isTuitionDue } from './academics.ts';
 import { applyCareerEffect } from './career.ts';
 import { eventTitle, recordNotice, resultMeter } from './eventNotices.ts';
 import { clamp } from './journal.ts';
+import { hasMetPlayer } from './introductions.ts';
 import { interactionStory } from './relationshipStories.ts';
 import { communicationEnded, inPersonIssue, knownRelationship, openConcern, recordSocialExperience, successfulContact, takingSpace, trackConnection } from './relationships.ts';
 import { friendshipExperience } from './friendships.ts';
@@ -49,8 +50,9 @@ export function contactGroup(person: Contact): ContactGroup {
   return isPeer(person) ? 'peer' : 'educator';
 }
 
-export function contactIssue(life: Life, person: Contact) {
+export function contactIssue(life: Life, person: Contact, { allowUnmet = false } = {}) {
   if (!person.alive) return 'This person is no longer available.';
+  if (!allowUnmet && !hasMetPlayer(life, person.id)) return 'You haven’t met this person yet.';
   if (communicationEnded(life, person.id)) return 'Communication with this person has ended.';
   if (isWorkContact(person) && !person.friend && !isWorkAcquaintance(person) &&
     person.employerId !== life.career.current?.employerId) return 'This contact is from a previous workplace.';

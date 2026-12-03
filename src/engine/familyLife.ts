@@ -3,6 +3,7 @@ import { adoptionCandidates, adoptionIssue, adoptChild } from './adoption.ts';
 import { supportChildHobby } from './childSkills.ts';
 import { advanceFamilyNetwork } from './familyNetwork.ts';
 import { childStaysWithPlayer, familyPlanningWillingness } from './household.ts';
+import { recordFirstMeeting } from './introductions.ts';
 import { giveFamilyBirthSurname, parentSurname, setSurname } from './familyNames.ts';
 import { clamp } from './journal.ts';
 import { romanceFor } from './love.ts';
@@ -55,7 +56,7 @@ export function ageFamilyOpportunities(life: Life) {
   if (name) giveFamilyBirthSurname(life, sibling, name);
   sibling.city = living[0]!.city;
   life.social.people.push(sibling);
-  ensureNpc(life, sibling);
+  recordFirstMeeting(life, sibling, 'A new sibling in our family');
   life.social.parents[sibling.id] = [...parents];
   recordNotice(life, 'family', 'A New Sibling', `${sibling.name} was born and joined our family.`);
 }
@@ -90,6 +91,7 @@ export function registerChild(life: Life, child: SocialPerson, partner: Contact 
   };
   const subject = partner ? `${partner.name} and I` : 'I';
   const story = adopted ? `${subject} adopted ${child.name}.` : `${subject} welcomed ${child.name} into our family.`;
+  recordFirstMeeting(life, child, adopted ? 'On adoption day' : 'At their birth');
   relationshipMemory(life, child.id, adopted ? 'adoption' : 'birth', 18, true, { text: story, source: 'experienced' });
   if (partner?.alive) {
     ensureNpc(life, partner).commitments += 2000;

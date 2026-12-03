@@ -192,6 +192,7 @@ test('parental support develops age-appropriate child interests with optional le
 
 test('repeated cinema visits, walks, and rest expose their annual benefit limits', () => {
   let life = atAge(26);
+  const initialEntries = life.journal.length;
   postTransaction(life, 'Savings', 5000, 'other');
   life.character.attributes.stress = 90;
   const movie = { type: 'lifestyle', activity: 'movie' } as const;
@@ -200,7 +201,7 @@ test('repeated cinema visits, walks, and rest expose their annual benefit limits
   for (let index = 0; index < 3; index++) life = apply(life, movie);
   for (let index = 0; index < 6; index++) life = apply(apply(life, walk), rest);
   assert.equal(life.transactions.filter(({ category }) => category === 'leisure').length, 3);
-  assert.equal(life.journal.length, 1 + 3 + 6 + 6);
+  assert.equal(life.journal.length, initialEntries + 3 + 6 + 6);
   assert.equal(life.notices.length, 3 + 6 + 6);
   const saved = JSON.stringify(life);
   for (const action of [movie, walk, rest]) assert.match(advance(life, action).error ?? '', /no more benefits/i);

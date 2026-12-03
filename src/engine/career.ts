@@ -155,8 +155,8 @@ function startEmployment(life: Life, vacancy: Vacancy) {
     security: employer.stability, stress: job.stress, warnings: 0, review: 'new',
   };
   life.career.seeking = false;
-  ensureWorkplace(life, employer.id);
   record(life, 'career', `I accepted a job as ${job.title} at ${employer.name}.`);
+  ensureWorkplace(life, employer.id);
 }
 
 function salaryChange(current: CurrentJob, year: number, salary: number, reason: 'raise' | 'promotion', factor: number) {

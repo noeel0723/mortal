@@ -57,6 +57,10 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
       (profile.casualContact !== undefined && profile.casualContact !== 'connected' && profile.casualContact !== 'closed') ||
       (profile.localHousehold !== undefined && !['alone', 'shared', 'family'].includes(profile.localHousehold)) ||
       (profile.introduced !== undefined && profile.introduced !== true) ||
+      (profile.unmet !== undefined && (profile.unmet !== true || profile.firstMeeting !== undefined)) ||
+      (profile.firstMeeting !== undefined && (!record(profile.firstMeeting) || !date(profile.firstMeeting.year) ||
+        typeof profile.firstMeeting.source !== 'string' || !profile.firstMeeting.source.trim() || profile.firstMeeting.source.length > 160 ||
+        profile.firstMeeting.year > profile.lastInteraction)) ||
       [profile.promotionYear, profile.lastHelpOffer].some((entry) => entry !== undefined && (!date(entry) || entry < profile.met)) ||
       (profile.progression !== undefined && (!record(profile.progression) || !date(profile.progression.year) || profile.progression.year < profile.met ||
         (profile.progression.detailed !== undefined && (!date(profile.progression.detailed) || profile.progression.detailed > profile.progression.year || profile.progression.detailed < profile.met)) ||

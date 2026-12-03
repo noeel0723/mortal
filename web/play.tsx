@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { eventPopup, resultChange } from '../src/eventView';
 import { educationStatus } from '../src/engine/academics';
+import { hasMetPlayer } from '../src/engine/introductions';
 import { findContact, isSchoolStage } from '../src/engine/school';
 import type { Character, JournalEntry, Life, Stat } from '../src/engine/types';
 import { educationTab } from '../src/educationView';
@@ -114,7 +115,7 @@ export function Play({ life, page, personId, go, home, newLife }: {
   }
   const isJournal = page === 'journal';
   const schoolTitle = life.academic.enrollment ? educationTab(life) : undefined;
-  const person = findContact(life, personId);
+  const person = personId && hasMetPlayer(life, personId) ? findContact(life, personId) : undefined;
   const popup = eventPopup(life);
   const dismiss = popup?.dismiss;
   return (

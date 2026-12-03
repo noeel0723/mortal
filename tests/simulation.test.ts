@@ -50,7 +50,8 @@ test('random and custom lives start at birth with individual family members', ()
   assert.equal(life.character.lastName, 'Élan');
   assert.equal(life.character.age, 0);
   assert.equal(life.year, 1994);
-  assert.equal(life.character.bank, 25000);
+  assert.equal(life.character.bank, 0);
+  assert.deepEqual(life.transactions, []);
   assert.equal(life.family.length, 2);
   assert.equal(new Set(life.family.map((person) => person.id)).size, 2);
   assert.match(life.journal[0]?.text ?? '', /Bellmere/);
@@ -72,12 +73,13 @@ test('the same seed and action sequence produce identical lives', () => {
 
 test('one turn advances the calendar and living parents without changing the previous state', () => {
   const before = createLife(17);
+  const journal = structuredClone(before.journal);
   const after = apply(before, { type: 'age' });
   assert.equal(after.character.age, 1);
   assert.equal(after.year, before.year + 1);
   assert.equal(after.family[0]?.age, (before.family[0]?.age ?? 0) + 1);
   assert.equal(before.character.age, 0);
-  assert.equal(before.journal.length, 1);
+  assert.deepEqual(before.journal, journal);
   assert.ok(after.seen.includes('first-steps'));
 });
 

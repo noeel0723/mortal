@@ -5,6 +5,7 @@ import { friendshipExperience } from './friendships.ts';
 import { sharedHobbies } from './hobbies.ts';
 import { skills } from '../data/skills.ts';
 import { clamp } from './journal.ts';
+import { hasMetPlayer } from './introductions.ts';
 import { ensureNpc, isFamily, npcProfile, npcRandom, remember } from './npcs.ts';
 import { localExpense } from './pricing.ts';
 import { findContact } from './school.ts';
@@ -31,7 +32,7 @@ export const earlyConnection = (life: Life, id: string) => life.social.romances.
 export const communicationEnded = (life: Life, id: string) => life.social.profiles[id]?.casualContact === 'closed' ||
   life.social.romances.some((entry) => entry.person === id && entry.status === 'contact-ended');
 export const casualConnection = (life: Life, id: string) => life.social.profiles[id]?.casualContact === 'connected';
-export const knownRelationship = (life: Life, person: Contact) => !communicationEnded(life, person.id) &&
+export const knownRelationship = (life: Life, person: Contact) => hasMetPlayer(life, person.id) && !communicationEnded(life, person.id) &&
   (isFamily(life, person.id) || activeFor(life, person.id) || earlyConnection(life, person.id) || casualConnection(life, person.id) ||
     ('friend' in person && person.friend && !npcProfile(life, person).formerFriend));
 

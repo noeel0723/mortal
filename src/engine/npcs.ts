@@ -9,6 +9,7 @@ import type { GeneticParent } from './geneticInheritance.ts';
 import { generateNpcAppearanceV2, progressNpcHairAtBoundary } from './npcAppearance.ts';
 import { recordContactDeath } from './death.ts';
 import { recordNotice } from './eventNotices.ts';
+import { hasMetPlayer } from './introductions.ts';
 import { coveredChildCommitments, hasSharedEssentials, settleHousehold } from './household.ts';
 import { clamp } from './journal.ts';
 import { familyRelation } from './kinship.ts';
@@ -252,7 +253,7 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
       ...(detailed ? { detailed: life.year } : previous?.detailed !== undefined ? { detailed: previous.detailed } : {}) };
     const random = npcRandom(life, person.id, life.year);
     const family = isFamily(life, person.id);
-    const close = family || partners.has(person.id) || ('friend' in person && person.friend);
+    const reportToPlayer = hasMetPlayer(life, person.id) && (family || partners.has(person.id) || ('friend' in person && person.friend));
     const graduation = 'stage' in person ? person.graduationAge ?? 18 : 18;
     if (person.age < 18 || ('stage' in person && person.role === 'Student' && person.age < graduation)) {
       profile.education = person.age < 6 ? 'Early childhood' : 'School';
@@ -327,7 +328,7 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
         profile.job = null;
         profile.income = 0;
         person.occupation = 'Job seeker';
-        if (close && updates < 2) {
+        if (reportToPlayer && updates < 2) {
           recordNotice(life, 'community', 'A Job Lost', `${person.name} lost their job during the downturn and is looking for work.`);
           updates++;
         }
@@ -347,7 +348,7 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
         profile.income = indexedCents((next.salary[0] + next.salary[1]) / 2, marketSalaryFactor(life.world, next, companyId ?? ''));
         person.occupation = next.title;
         if (promoted) profile.promotionYear = life.year;
-        if (close && promoted && updates < 2) {
+        if (reportToPlayer && promoted && updates < 2) {
           recordNotice(life, 'community', 'A Promotion', `${person.name} was promoted to ${next.title}.`);
           updates++;
         }
@@ -382,7 +383,7 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
         profile.movedFrom = previous;
         if (child && !movingHome) child.atHome = false;
       }
-      if ((movingHome || previous !== person.city) && close && updates < 2) {
+      if ((movingHome || previous !== person.city) && reportToPlayer && updates < 2) {
         recordNotice(life, family ? 'family' : 'community', movingHome ? 'Coming Back Home' : family ? 'A Relative Relocates' : 'A Friend Relocates',
           movingHome ? `${person.name} returned to ${person.city} while looking for work.` : `${person.name} moved to ${person.city}.`);
         updates++;

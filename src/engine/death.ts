@@ -1,5 +1,6 @@
 import { recordNotice } from './eventNotices.ts';
 import { record } from './journal.ts';
+import { hasMetPlayer } from './introductions.ts';
 import { archivePatientCases } from './medicalRecords.ts';
 import { relationshipMemory, relationshipSatisfaction, relationshipState, stateFor } from './relationships.ts';
 import { ensureNpc, isFamily, npcProfile } from './npcs.ts';
@@ -35,6 +36,7 @@ export function recordContactDeath(life: Life, person: Contact, cause: string, c
     edge.changed = life.year;
   }
   delete ensureNpc(life, person).familyStudies;
+  if (!hasMetPlayer(life, person.id)) return;
   const text = `${person.name} died at age ${person.age}. The cause of death was ${cause.toLowerCase()}.`;
   if (loss >= 26) stateFor(life, person.id).grief = { since: life.year, intensity: loss };
   if (loss >= 26) relationshipMemory(life, person.id, 'bereavement', -loss, true, { text, source: 'experienced' });

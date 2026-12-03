@@ -4,6 +4,7 @@ import { recordNotice } from './eventNotices.ts';
 import { friendshipExperience } from './friendships.ts';
 import { hobbyGroupContact, personalizedLibraryHobbies, sharedHobbies } from './hobbies.ts';
 import { clamp, record } from './journal.ts';
+import { recordFirstMeeting } from './introductions.ts';
 import { communicationCapacity, ensureNpc, makeNpc, npcRandom, remember } from './npcs.ts';
 import { communicationEnded, inPersonIssue, recordSocialExperience, relationshipMemory, trackConnection } from './relationships.ts';
 import { findContact } from './school.ts';
@@ -75,7 +76,8 @@ function meetingDetails(life: Life, source: MeetingSource) {
     ],
   } satisfies Record<MeetingSource, [string, ...string[]]>;
   const suffix = hobby ? ` We both enjoy ${skills[hobby].name}.` : libraryInterest ? ` We both enjoy ${libraryInterest}.` : '';
-  const intro = random.pick(introductions[source]) + suffix;
+  const intro = (known && source !== 'hobbies' ? `I ran into ${name} ${source === 'library' ? 'at the library' : 'in my neighborhood'} again.` :
+    random.pick(introductions[source])) + suffix;
   return { person, newcomer, interest: hobby ?? libraryInterest, intro, title: sources[source].title };
 }
 
@@ -141,6 +143,7 @@ export function answerMeeting(life: Life, accepted: boolean) {
   }
   if (newcomer) {
     life.social.people.push(newcomer);
+    recordFirstMeeting(life, newcomer, { neighborhood: 'In my neighborhood', hobbies: 'At a hobby group', library: 'At the library' }[source]);
   }
   const profile = ensureNpc(life, person);
   if (newcomer && interest) profile.interests = [interest, ...profile.interests.filter((item) => item !== interest).slice(0, 1)];
