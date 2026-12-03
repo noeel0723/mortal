@@ -33,6 +33,7 @@
     "test:web:save-reset": "node scripts/test-development-save-reset-browser.mjs",
     "test:web:advanced-medical": "node scripts/test-advanced-medical-browser.mjs",
     "test:web:doctor-activity": "node scripts/test-doctor-activity-browser.mjs",
+    "test:web:family-care": "node scripts/test-family-care-browser.mjs",
     "test:web:library-property": "node scripts/test-library-property-browser.mjs",
     "test:web:social": "node scripts/test-social-browser.mjs",
     "test:web:birth": "node scripts/test-birth-browser.mjs",

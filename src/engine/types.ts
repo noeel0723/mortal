@@ -101,7 +101,7 @@ export type DeathResponse = 'honor' | 'skip' | 'surprise';
 export type EventChoice = {
   id: string;
   label: string;
-  emoji: 'accept' | 'decline' | 'study' | 'support' | 'art' | 'university' | 'vocational' | 'career';
+  emoji: 'accept' | 'decline' | 'study' | 'support' | 'art' | 'university' | 'vocational' | 'career' | 'random';
   outcome: string;
   effects: Effect;
   academicPath?: GraduationPath;

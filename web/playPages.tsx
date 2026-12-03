@@ -389,6 +389,7 @@ function AppointmentDialog({ title, icon, appointments, close, children }: {
   const { busy, problem, dispatch } = useGame();
   return <DetailDialog title={title} titleIcon={<Icon name={icon} />} variant="healthcare" onDismiss={() => { if (!busy) close(); }}>
     <div className="healthcare-dialog-body">
+      <Feedback error={problem} />
       {children}
       {appointments.map((option) => <div className="healthcare-option" key={option.label}>
         <Button icon={icon} kind="plain" className="healthcare-book" aria-label={option.label}
@@ -397,9 +398,9 @@ function AppointmentDialog({ title, icon, appointments, close, children }: {
         </Button>
         {option.reputation !== undefined && <PageMeter label="Reputation" value={option.reputation} />}
         {option.coverage && <p className="healthcare-hint">{option.coverage}</p>}
+        {option.asksParent && <p className="healthcare-hint">Booking this visit asks a parent to cover the fee.</p>}
         {option.issue && <p className="healthcare-hint">{option.issue}</p>}
       </div>)}
-      <Feedback error={problem} />
     </div>
   </DetailDialog>;
 }

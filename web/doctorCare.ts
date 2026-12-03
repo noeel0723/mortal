@@ -47,14 +47,14 @@ export function primaryCareService(item: IllnessCase): DoctorService {
   return 'doctor';
 }
 
-export type Appointment = { action: Action; label: string; fee?: string; coverage?: string; reputation?: number; issue: string | null };
+export type Appointment = { action: Action; label: string; fee?: string; coverage?: string; reputation?: number; issue: string | null; asksParent?: true };
 
-export function basicAppointment({ label, visit, fee, reputation, issue, covered }: VisitOption): Appointment {
-  return { action: { type: 'healthcare', visit }, label, fee, reputation, issue, coverage: covered && `Public care covers ${covered}.` };
+export function basicAppointment({ label, visit, fee, reputation, issue, covered, asksParent }: VisitOption): Appointment {
+  return { action: { type: 'healthcare', visit }, label, fee, reputation, issue, asksParent, coverage: covered && `Public care covers ${covered}.` };
 }
 
-export function clinicalAppointment({ label, visit, price, coverage, issue }: MedicalOption): Appointment {
-  return { action: { type: 'medical', visit }, label, fee: price, coverage, issue };
+export function clinicalAppointment({ label, visit, price, coverage, issue, asksParent }: MedicalOption): Appointment {
+  return { action: { type: 'medical', visit }, label, fee: price, coverage, issue, asksParent };
 }
 
 function routine(life: Life, service: keyof typeof screeningNames) {
@@ -127,7 +127,8 @@ export function medicalResultRows(life: Life, entryIndex: number) {
     illnesses[record.condition as keyof typeof illnesses].name : undefined;
   return [
     ...(diagnosis ? [{ label: 'Diagnosis', value: diagnosis }] : []),
-    ...(paid || record?.expense ? [{ label: 'Amount paid', value: money(paid) }] : []),
+    ...(record?.expense?.family ? [{ label: 'Paid by a parent', value: money(record.expense.family) }] : []),
+    ...(paid || record?.expense ? [{ label: record?.expense?.family ? 'You paid' : 'Amount paid', value: money(paid) }] : []),
     ...Object.entries(entry.changes).filter(([key]) => key !== 'bank' && key !== 'energy')
       .map(([key, value]) => ({ label: statLabels[key as Stat], value: `${value > 0 ? '+' : ''}${value} pts` })),
   ];

@@ -9,6 +9,7 @@ import { pendingMeeting } from './engine/meetings.ts';
 import { datingGoals, npcLooks, npcNetWorth } from './engine/dating.ts';
 import { discoveryEvent, pendingDatingProfile } from './engine/datingDiscovery.ts';
 import { candidateNetWorth } from './engine/datingPool.ts';
+import { npcProfile } from './engine/npcs.ts';
 import { barrierFee, birthControlActive, protectionEvent } from './engine/reproductiveHealth.ts';
 import { isSocialEvent, socialEventText } from './engine/socialEvents.ts';
 import { visibleConcerns } from './engine/relationships.ts';
@@ -35,7 +36,7 @@ type EventPopup = {
   meter?: ResultMeter;
   relationships?: { id: string; name: string; before: number; after: number; bond: { label: string; value: string }[] }[];
   playerChanges?: { label: string; value: string }[];
-  special?: 'enjoyment' | 'death' | 'match' | 'family';
+  special?: 'enjoyment' | 'death' | 'match' | 'family' | 'friendship';
   enjoyment?: { key: string; label: string; value: number }[];
   portrait?: { appearance: Appearance; name: string; age: number; gender: Gender; role: string };
   cause?: string;
@@ -80,6 +81,28 @@ export function eventPopup(life: Life): EventPopup | undefined {
         match: { looks: npcLooks(life, person) },
         actions: event.choices.map((choice) => ({ label: choice.label, icon: choice.emoji,
           tone: choice.id === 'like' ? 'primary' : 'quiet', action: { type: 'choose', event: event.id, choice: choice.id } })),
+      };
+    }
+    const inviter = event.id === 'social-friendship' ? findContact(life, life.social.pendingPerson ?? undefined) : undefined;
+    if (inviter?.alive) {
+      return {
+        key: `decision-${event.id}-${inviter.id}`, title: 'Friendship Invitation', special: 'friendship',
+        text: `${inviter.name} would like to become your friend.`, category: categories.community,
+        portrait: { gender: inviter.gender, appearance: inviter.appearance, name: inviter.name, age: inviter.age, role: inviter.role },
+        profileRows: [
+          { label: 'Name', value: inviter.name },
+          { label: 'Gender', value: genderLabels[inviter.gender] },
+          { label: 'Age', value: String(inviter.age) },
+        ],
+        profileMeters: [
+          { label: 'Looks', value: npcLooks(life, inviter) },
+          { label: 'Sociability', value: npcProfile(life, inviter).traits.sociability },
+          { label: 'Compatibility', value: inviter.bond.compatibility },
+        ],
+        actions: event.choices.map(({ id, label, emoji }) => ({
+          label, icon: emoji, tone: id === 'accept' ? 'primary' : id === 'surprise' ? 'quiet' : undefined,
+          action: { type: 'choose', event: event.id, choice: id },
+        })),
       };
     }
     const hookup = event.id === 'social-hookup';

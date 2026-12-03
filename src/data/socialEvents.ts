@@ -80,6 +80,7 @@ export const socialEventCatalog: readonly LifeEvent[] = [
     choices: [
       { id: 'accept', label: 'Become Friends', emoji: 'accept', outcome: '', effects: {} },
       { id: 'pass', label: 'Stay Acquaintances', emoji: 'decline', outcome: '', effects: {} },
+      { id: 'surprise', label: 'Surprise Me', emoji: 'random', outcome: '', effects: {} },
     ] },
   ...([
     ['social-expectations', 'wants to talk about what we expect from this relationship.', 'Agree Together'],

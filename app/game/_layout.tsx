@@ -67,7 +67,8 @@ export default function GameLayout() {
           })}
         </View>
       )}
-      {popup && <DetailModal open title={popup.title} special={popup.special} identity={popup.portrait && <View style={styles.eventIdentity}>
+      {popup && <DetailModal open title={popup.title} special={popup.special === 'friendship' ? 'match' : popup.special}
+        identity={popup.portrait && <View style={styles.eventIdentity}>
         <Portrait appearance={popup.portrait.appearance} age={popup.portrait.age} gender={popup.portrait.gender} size={46} label={`Portrait of ${popup.portrait.name}`} />
         <View style={styles.identityBody}><Text style={styles.identityName}>{popup.portrait.name}</Text>
           <Text style={styles.identityRole}>{popup.portrait.role}</Text></View>

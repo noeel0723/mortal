@@ -39,13 +39,13 @@ export const doctorsSections: readonly { title: string; services: readonly (Heal
   { title: 'Donations', services: ['donate-blood', 'donate-plasma'] },
 ];
 
-export type MedicalOption = { label: string; price: string; coverage: string; issue: string | null; visit: MedicalVisit };
+export type MedicalOption = { label: string; price: string; coverage: string; issue: string | null; visit: MedicalVisit; asksParent?: true };
 
 export function medicalOption(life: Life, label: string, visit: MedicalVisit): MedicalOption {
-  const { fee, payment, issue } = advancedOffer(life, visit);
+  const { fee, payment, issue, support } = advancedOffer(life, visit);
   const reductions = [payment?.insurer ? `Private cover ${money(payment.insurer)}` : '',
     payment?.public ? `Public cover ${money(payment.public)}` : ''].filter(Boolean).join(' · ');
-  return { label, price: fee ? money(fee) : 'Free', coverage: reductions, issue, visit };
+  return { label, price: fee ? money(fee) : 'Free', coverage: reductions, issue, visit, ...(support ? { asksParent: true } : {}) };
 }
 
 function caseList(life: Life, menu: MedicalMenu) {
@@ -109,6 +109,7 @@ export function healthcareFacts(life: Life) {
     { label: 'Hospital admissions', value: String(state?.admissions ?? 0) },
     { label: 'Recorded out-of-pocket costs', value: money(expense?.patient ?? 0) },
     { label: 'Public and private contributions', value: money((expense?.public ?? 0) + (expense?.insurer ?? 0)) },
+    ...(expense?.family ? [{ label: 'Contributions from parents', value: money(expense.family) }] : []),
     { label: 'Outstanding medical bills', value: money(0) },
   ];
 }

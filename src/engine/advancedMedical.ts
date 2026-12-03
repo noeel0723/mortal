@@ -3,6 +3,8 @@ import type { ClinicalDefinition, Specialty } from '../data/medicalCatalog.ts';
 import type { ClinicScreening, MedicalEvent, MedicalVisit, TreatmentPlan } from './advancedMedicalTypes.ts';
 import { clinicScreenings } from './advancedMedicalTypes.ts';
 import { recordNotice } from './eventNotices.ts';
+import { familyMedicalOffer, payFamilyMedical } from './familyMedicalSupport.ts';
+import type { FamilyMedicalSupport } from './familyMedicalSupport.ts';
 import { canAccompany, caseVisibleToPlayer } from './health.ts';
 import { caseId, illnesses, playerPatient } from './healthTypes.ts';
 import type { IllnessCase } from './healthTypes.ts';
@@ -24,7 +26,7 @@ const screenings = {
   'respiratory-vaccine': [6, 460], prenatal: [18, specialties.prenatal[2]],
 } as const;
 type CaseVisit = Extract<MedicalVisit, { caseId: string }>;
-export type MedicalQuote = { fee: number; issue: string | null; payment?: ReturnType<typeof medicalPayment> };
+export type MedicalQuote = { fee: number; issue: string | null; payment?: ReturnType<typeof medicalPayment>; support?: FamilyMedicalSupport };
 const blocked = (life: Life) => life.character.causeOfDeath ? 'This life has already ended.' :
   life.pending ? 'Resolve the pending decision first.' : null;
 const screenService = (service: string): service is ClinicScreening => clinicScreenings.some((item) => item === service);
@@ -121,7 +123,7 @@ function caseOffer(life: Life, visit: CaseVisit, condition: IllnessCase, definit
   }
   const payment = medicalPayment(life, price, { publicCare: emergency, insured: self,
     noCharge: (npc?.age ?? life.character.age) < 18 && (label === 'hospital' && emergency || label === 'therapy') });
-  return { fee: payment.patient, payment, issue: issue ?? (life.character.bank < payment.patient ? 'Your balance does not cover this visit.' : null) };
+  return { fee: payment.patient, payment, ...familyMedicalOffer(life, payment.patient, self, issue, 'Your balance does not cover this visit.') };
 }
 
 export function advancedOffer(life: Life, visit: MedicalVisit): MedicalQuote {
@@ -141,9 +143,8 @@ export function advancedOffer(life: Life, visit: MedicalVisit): MedicalQuote {
       visit.service !== 'prenatal' && due === life.year ? 'Already completed for this year.' :
       visit.service === 'cardiometabolic' && life.character.age < 40 &&
         (life.character.attributes.health >= 70 && !life.illnesses.some((item) => item.patient === playerPatient &&
-          clinicalDefinition(item.illness)?.screen === 'cardiometabolic')) ? 'Available from age 40 or earlier with a relevant clinical concern.' :
-      life.character.bank < payment.patient ? 'Your balance does not cover the appointment.' : null;
-    return { fee: payment.patient, payment, issue };
+          clinicalDefinition(item.illness)?.screen === 'cardiometabolic')) ? 'Available from age 40 or earlier with a relevant clinical concern.' : null;
+    return { fee: payment.patient, payment, ...familyMedicalOffer(life, payment.patient, true, issue, 'Your balance does not cover the appointment.') };
   }
   if (!('caseId' in visit)) return { fee: 0, issue: 'Choose an available service.' };
   const condition = findCase(life, visit.caseId);
@@ -215,7 +216,7 @@ export function advanceHospital(life: Life, condition: IllnessCase, step: Extrac
   return { event: 'discharge', detail: 'The patient went home with a follow-up plan.' } as const;
 }
 
-function screen(life: Life, service: ClinicScreening, payment: ReturnType<typeof medicalPayment>) {
+function screen(life: Life, service: ClinicScreening, payment: ReturnType<typeof medicalPayment>, paymentStory: string) {
   const state = medicalState(life);
   state.prevention = { ...state.prevention, [service]: life.year };
   if (service === 'prenatal') state.prenatalCase = pregnancyKey(life);
@@ -236,16 +237,20 @@ function screen(life: Life, service: ClinicScreening, payment: ReturnType<typeof
     findings.length ? `The exam identified ${findings.length} relevant finding${findings.length > 1 ? 's' : ''}. ` +
       `The clinic recorded ${findings.map(({ illness }) => illnesses[illness].name.toLowerCase()).join(', ')}.` :
       'This exam found no new concerns in the areas it checked.';
-  medicalEntry(life, { patient: playerPatient, event: 'prevention', detail: `${screeningNames[service]}. ${summary}`, expense: commitMedicalPayment(life, payment) });
-  recordNotice(life, 'health', screeningNames[service], summary, { bank: -payment.patient }, 'medical');
+  const detail = summary + paymentStory;
+  medicalEntry(life, { patient: playerPatient, event: 'prevention', detail: `${screeningNames[service]}. ${detail}`, expense: commitMedicalPayment(life, payment) });
+  recordNotice(life, 'health', screeningNames[service], detail, { bank: -payment.patient }, 'medical');
 }
 
 export function performMedical(life: Life, visit: MedicalVisit) {
-  const quote = advancedOffer(life, visit);
-  if (quote.issue) return quote.issue;
+  const { issue, support, payment: quotedPayment } = advancedOffer(life, visit);
+  if (issue) return issue;
+  if (support && 'refusal' in support) return support.refusal;
   if (visit.service === 'coverage') return updateCoverage(life, visit);
+  const payment = support && quotedPayment ? { ...quotedPayment, patient: 0, family: support.amount } : quotedPayment;
+  const paymentStory = support ? payFamilyMedical(life, support) : '';
   if (screenService(visit.service)) {
-    screen(life, visit.service, quote.payment!);
+    screen(life, visit.service, payment!, paymentStory);
     return null;
   }
   if (!('caseId' in visit)) return 'Choose an available service.';
@@ -309,6 +314,6 @@ export function performMedical(life: Life, visit: MedicalVisit) {
       archiveMedicalCase(life, condition);
     }
   }
-  noteClinical(life, condition, event, detail, quote.payment, npc);
+  noteClinical(life, condition, event, detail + paymentStory, payment, npc);
   return null;
 }

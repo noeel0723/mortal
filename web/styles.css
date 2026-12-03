@@ -235,6 +235,7 @@ p { color: var(--muted); line-height: 1.56; }
 .game-content { flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .game-content:focus-visible { outline-offset: -2px; }
 .game-content > .feedback { margin: .55rem var(--gutter); }
+.game-content:has(.detail-dialog--healthcare[open]) > .feedback { display: none; }
 .game-content--page { background: #f2f7fc; padding: .85rem 0 .55rem; }
 .game-content:is([data-play-page="activities"], [data-play-page="doctor"], [data-play-page="medical-records"], [data-play-page="reproductive-care"],
   [data-play-page="properties"], [data-play-page="shopping"], [data-play-page="vehicle-shopping"],
@@ -466,6 +467,24 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
 .event-identity div { min-width: 0; display: grid; gap: .12rem; overflow-wrap: anywhere; }
 .event-identity strong { font-size: .9rem; }
 .event-identity span { font-size: .76rem; color: var(--muted); }
+.event-dialog--friendship { width: min(calc(100% - 1.5rem), 25rem); border-top-color: #247763; }
+.event-dialog--friendship .event-identity { padding: .6rem .92rem; background: #e9f4f0; }
+.event-dialog--friendship .event-identity .portrait { width: 3.35rem; height: 3.35rem; }
+.event-dialog--friendship .event-identity strong { font-size: 1rem; }
+.event-dialog--friendship .detail-dialog-header {
+  justify-content: center; padding: .8rem .85rem 0; min-height: 0; border: 0; background: var(--white);
+}
+.event-dialog--friendship .detail-dialog-header h2 {
+  display: flex; align-items: center; gap: .45rem; color: var(--ink); font-size: 1.14rem; font-weight: 800;
+}
+.event-dialog--friendship .detail-dialog-body { padding: .65rem .9rem .85rem; }
+.event-dialog--friendship .event-story { margin: 0 0 .8rem; text-align: center; font-size: .93rem; }
+.event-dialog--friendship .event-match-stat { overflow: hidden; padding: 0; background: #f3f8fa; }
+.event-dialog--friendship .event-match-stat .data-row { padding: .38rem .63rem; font-size: .84rem; }
+.event-dialog--friendship .event-match-stat .data-row:nth-child(even) { background: #eaf2f5; }
+.event-dialog--friendship .meeting-stats { gap: .42rem; margin: .8rem 0; padding: 0 .15rem; }
+.event-dialog--friendship .event-options .button { justify-content: center; text-align: center; }
+.event-dialog--friendship .event-options .button--quiet { color: var(--blue-dark); text-decoration: underline; text-underline-offset: .18em; }
 .event-death-cause { display: grid; gap: .1rem; text-align: center; margin: 0 0 .9rem; }
 .event-death-cause span { color: var(--muted); font-size: .74rem; }
 .event-death-cause strong { font-size: .87rem; }

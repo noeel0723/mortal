@@ -11,7 +11,8 @@ const cents = (value: unknown): value is number => integer(value, 0, Number.MAX_
 const text = (value: unknown, max = 256): value is string => typeof value === 'string' && value.length > 0 && value.length <= max;
 const city = (value: unknown) => cities.some((item) => item === value);
 const amount = (record: unknown) => object(record) && cents(record.patient) && cents(record.public) &&
-  cents(record.insurer) && cents(record.gross) && record.gross === record.patient + record.public + record.insurer;
+  cents(record.insurer) && cents(record.gross) && (record.family === undefined || cents(record.family)) &&
+  record.gross === record.patient + record.public + record.insurer + (record.family ?? 0);
 
 export function validClinicalCase(item: Record<string, unknown>, latest: number) {
   if (typeof item.illness !== 'string' || typeof item.started !== 'number') return false;

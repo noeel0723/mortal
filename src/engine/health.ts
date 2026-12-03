@@ -5,6 +5,8 @@ import { recordContactDeath } from './death.ts';
 import { findContact } from './school.ts';
 import { clamp, record } from './journal.ts';
 import { recordNotice } from './eventNotices.ts';
+import { familyMedicalOffer, payFamilyMedical } from './familyMedicalSupport.ts';
+import type { FamilyMedicalSupport } from './familyMedicalSupport.ts';
 import { archiveMedicalCase } from './medicalRecords.ts';
 import { beginMedicalYear, finishMedicalYear, progressClinicalCase, renewMedicalCoverage } from './medicalProgress.ts';
 import { medicalEntry } from './medicalFinance.ts';
@@ -29,7 +31,7 @@ export const donations = {
   'donate-plasma': { reward: 400, title: 'Plasma Donation', text: 'I donated plasma at the clinic.' },
 } as const;
 
-type VisitQuote = { fee: number; covered?: number; chance?: number; issue: string | null };
+type VisitQuote = { fee: number; covered?: number; chance?: number; issue: string | null; support?: FamilyMedicalSupport };
 type CaseVisit = Extract<HealthVisit, { patient: string }>;
 
 export const activeIllness = (life: Life, patient = playerPatient) => mostSevereIllness(life.illnesses, patient);
@@ -119,9 +121,9 @@ export function healthcareQuote(life: Life, visit: HealthVisit): VisitQuote {
       (service === 'monitor' && condition.history?.some(({ kind, year }) => kind === 'monitor' && year === life.year) ?
         'You already monitored these symptoms this year. See a doctor if they continue.' : null) ??
       (service === 'optometrist' && condition.status === 'managed' &&
-        (condition.history?.at(-1)?.year ?? condition.started) >= life.year ? 'Their current prescription is up to date.' : null) ??
-      affordable(patientFee);
-    return { fee: patientFee, covered: local - patientFee, chance: provider ? performance(condition, provider) : undefined, issue };
+        (condition.history?.at(-1)?.year ?? condition.started) >= life.year ? 'Their current prescription is up to date.' : null);
+    return { fee: patientFee, covered: local - patientFee, chance: provider ? performance(condition, provider) : undefined,
+      ...familyMedicalOffer(life, patientFee, self, issue, 'Your balance does not cover this visit.') };
   }
 
   if (visit.service === 'psychiatrist') {
@@ -222,8 +224,11 @@ function careResult(life: Life, condition: IllnessCase, service: PatientService,
 }
 
 function runCaseVisit(life: Life, condition: IllnessCase, visit: { service: PatientService; fee: number; covered?: number;
-  chance?: number; provider?: typeof doctors[number]; npc?: Contact; payer: Treatment['payer'] }) {
+  chance?: number; provider?: typeof doctors[number]; npc?: Contact; payer: Treatment['payer'];
+  family?: Exclude<FamilyMedicalSupport, { refusal: string }> }) {
   const { service, fee, covered = 0, chance = 90, provider, npc, payer } = visit;
+  const family = visit.family?.amount ?? 0;
+  const paymentStory = visit.family ? payFamilyMedical(life, visit.family) : '';
   const [outcome, result] = careResult(life, condition, service, chance, provider?.id);
   storeTreatment(condition, { year: life.year, kind: service, outcome, paid: fee, covered, payer });
   if (outcome === 'recovery') archiveMedicalCase(life, condition);
@@ -236,22 +241,24 @@ function runCaseVisit(life: Life, condition: IllnessCase, visit: { service: Pati
     service === 'monitor' ? 'Monitoring Symptoms' : 'Eye Care Visit';
   const text = payer === 'patient' ? `${npc?.name} told me about their visit to ${destination}.` : npc ? `I took ${npc.name} to ${destination}.` :
     service === 'monitor' ? 'I kept an eye on my symptoms.' : `I went to ${destination}.`;
-  recordNotice(life, 'health', title, `${text} ${result}${covered ? ' The public clinic covered the rest of the cost.' : ''}`,
+  recordNotice(life, 'health', title, `${text} ${result}${covered ? ' The public clinic covered the rest of the cost.' : ''}${paymentStory}`,
     { health: npc ? 0 : relief, bank: payer === 'player' ? -fee : 0 }, 'medical');
   medicalEntry(life, { patient: condition.patient, event: outcome === 'recovery' ? 'recovery' : 'treatment', detail: result,
-    ...(fee || covered ? { expense: { gross: fee + covered, public: covered, insurer: 0, patient: fee } } : {}) }, condition, payer === 'player');
+    ...(fee || covered || family ? { expense: { gross: fee + covered + family, public: covered, insurer: 0, patient: fee,
+      ...(family ? { family } : {}) } } : {}) }, condition, payer === 'player');
 }
 
 export function visitHealthcare(life: Life, visit: HealthVisit) {
-  const { fee, covered, chance, issue } = healthcareQuote(life, visit);
+  const { fee, covered, chance, issue, support } = healthcareQuote(life, visit);
   if (issue) return issue;
+  if (support && 'refusal' in support) return support.refusal;
   if (isReproductiveService(visit.service)) {
     visitReproductiveCare(life, visit.service, fee);
   } else if ('patient' in visit) {
     const npc = visit.patient === playerPatient ? undefined : findContact(life, visit.patient);
     const condition = selectedCase(life, visit, npc)!;
     const provider = visit.service === 'doctor' ? doctors.find(({ id }) => id === visit.provider) : undefined;
-    runCaseVisit(life, condition, { service: visit.service, fee, covered, chance, provider, npc, payer: 'player' });
+    runCaseVisit(life, condition, { service: visit.service, fee: support ? 0 : fee, covered, chance, provider, npc, payer: 'player', family: support });
   } else if (visit.service === 'psychiatrist') {
     const grief = strongestGrief(life);
     const { stress, happiness } = life.character.attributes;

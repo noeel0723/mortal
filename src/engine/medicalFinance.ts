@@ -34,8 +34,10 @@ export function medicalEntry(life: Life, data: Omit<MedicalEntry, 'id' | 'year'>
   else state.recent = [...(state.recent ?? []), entry].slice(-recentMedicalLimit);
   if (entry.expense && includeExpense) {
     const current = state.expenses ?? { gross: 0, patient: 0, public: 0, insurer: 0 };
+    const family = (current.family ?? 0) + (entry.expense.family ?? 0);
     state.expenses = { gross: current.gross + entry.expense.gross, patient: current.patient + entry.expense.patient,
-      public: current.public + entry.expense.public, insurer: current.insurer + entry.expense.insurer };
+      public: current.public + entry.expense.public, insurer: current.insurer + entry.expense.insurer,
+      ...(family ? { family } : {}) };
   }
 }
 

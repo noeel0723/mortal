@@ -167,8 +167,10 @@ export function Play({ life, page, personId, go, home, newLife }: {
       </nav>}
       {isJournal && <LifeStats character={life.character} go={go} />}
       {popup && <DetailDialog key={popup.key} eventKey={popup.key} title={popup.title} special={popup.special}
+        titleIcon={popup.special === 'friendship' ? <Icon name="relationships" /> : undefined}
         identity={popup.portrait && <div className="event-identity">
-          <Portrait appearance={popup.portrait.appearance} age={popup.portrait.age} gender={popup.portrait.gender} label={`Portrait of ${popup.portrait.name}`} />
+          <Portrait appearance={popup.portrait.appearance} age={popup.portrait.age} gender={popup.portrait.gender}
+            focusFace={popup.special === 'friendship'} label={`Portrait of ${popup.portrait.name}`} />
           <div><strong>{popup.portrait.name}</strong><span>{popup.portrait.role}</span></div>
         </div>}
         onDismiss={dismiss ? () => { if (!busy) void dispatch(dismiss); } : undefined}>

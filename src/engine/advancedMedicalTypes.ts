@@ -27,7 +27,7 @@ export type Coverage = { id: CoverageId; year: number; since: number; premium: n
 export const medicalEvents = ['symptoms', 'diagnosis', 'recovery', 'remission', 'recurrence', 'complication', 'death',
   'admission', 'procedure', 'monitoring', 'discharge', 'treatment', 'prevention', 'support', 'coverage'] as const;
 export type MedicalEvent = typeof medicalEvents[number];
-export type MedicalExpense = { gross: number; patient: number; public: number; insurer: number };
+export type MedicalExpense = { gross: number; patient: number; public: number; insurer: number; family?: number };
 export type MedicalEntry = { id: number; year: number; event: MedicalEvent; patient: string; caseId?: string; condition?: string;
   known?: true; shared?: true; detail: string; expense?: MedicalExpense };
 export const majorMedicalLimit = 256;

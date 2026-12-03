@@ -64,13 +64,13 @@ export function carePatients(life: Life, service: HealthService, patientId?: str
   }).sort((first, second) => Number(second.id === playerPatient) - Number(first.id === playerPatient));
 }
 
-export type VisitOption = { visit: HealthVisit; label: string; fee?: string; covered?: string; reputation?: number; issue: string | null };
+export type VisitOption = { visit: HealthVisit; label: string; fee?: string; covered?: string; reputation?: number; issue: string | null; asksParent?: true };
 
 function careOptions(life: Life, service: HealthService, patient?: ReturnType<typeof carePatients>[number]): VisitOption[] {
   const option = (visit: HealthVisit, label: string, reputation?: number): VisitOption => {
-    const { fee, covered, issue } = healthcareQuote(life, visit);
+    const { fee, covered, issue, support } = healthcareQuote(life, visit);
     const showFee = 'patient' in visit ? !!patient : visit.service === 'psychiatrist' || isReproductiveService(visit.service);
-    return { visit, label, reputation, issue, covered: covered ? money(covered) : undefined,
+    return { visit, label, reputation, issue, ...(support ? { asksParent: true } : {}), covered: covered ? money(covered) : undefined,
       fee: showFee ? (fee ? money(fee) : 'Free') : undefined };
   };
 

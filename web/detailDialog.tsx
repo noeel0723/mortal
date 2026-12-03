@@ -2,7 +2,7 @@ import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
 
 export function DetailDialog({ title, onDismiss, children, eventKey, special, identity, variant, titleIcon }: {
-  title: string; onDismiss?: () => void; children: ReactNode; eventKey?: string; special?: 'enjoyment' | 'death' | 'match' | 'family'; identity?: ReactNode;
+  title: string; onDismiss?: () => void; children: ReactNode; eventKey?: string; special?: 'enjoyment' | 'death' | 'match' | 'family' | 'friendship'; identity?: ReactNode;
   variant?: 'finances' | 'healthcare'; titleIcon?: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);

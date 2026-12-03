@@ -16,6 +16,7 @@ import { offerSocialEvent } from '../src/engine/socialEvents.ts';
 import { connectSocialPair, possibleIntroduction, socialGraphLimit } from '../src/engine/socialGraph.ts';
 import type { Action, Life } from '../src/engine/types.ts';
 import { newWorld } from '../src/engine/world.ts';
+import { eventPopup } from '../src/eventView.ts';
 
 const restore = (life: Life) => decodeLife(JSON.stringify(life));
 function apply(life: Life, action: Action) {
@@ -200,6 +201,17 @@ test('NPCs can initiate friendship and context explains why an invitation is pos
   }
   assert.ok(initiated);
   assert.ok(eventById.has(initiated.pending!));
+  const popup = eventPopup(restore(initiated));
+  assert.equal(popup?.special, 'friendship');
+  assert.equal(popup.portrait?.name, contact.name);
+  assert.deepEqual(popup.profileRows?.map(({ label }) => label), ['Name', 'Gender', 'Age']);
+  assert.equal(popup.profileMeters?.find(({ label }) => label === 'Sociability')?.value, 90);
+  assert.equal(popup.profileMeters?.find(({ label }) => label === 'Compatibility')?.value, contact.bond.compatibility);
+  assert.equal(friendshipStage(apply(restore(initiated), { type: 'choose', event: 'social-friendship', choice: 'pass' }), contact), 'acquaintance');
+  const surprise = { type: 'choose', event: 'social-friendship', choice: 'surprise' } as const;
+  const surprised = apply(restore(initiated), surprise);
+  assert.equal(surprised.pending, null);
+  assert.deepEqual(surprised, apply(restore(initiated), surprise));
   assert.equal(friendshipStage(apply(restore(initiated), { type: 'choose', event: 'social-friendship', choice: 'accept' }), contact), 'casual');
   const occasion = { key: 'visiting', group: ['others', 'people'], demanding: true, cost: 500 };
   contact.health = 32;

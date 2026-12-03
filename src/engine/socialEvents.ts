@@ -260,7 +260,7 @@ export function answerSocialEvent(life: Life, id: string, choice: string) {
   delete life.social.pendingEncounter;
   if (!person?.alive) return;
   if (id === 'social-friendship') {
-    if (accepted) acceptFriendship(life, person);
+    if (accepted || (choice === 'surprise' && npcRandom(life, `friendship-answer:${person.id}`, life.year).next() < .5)) acceptFriendship(life, person);
     else {
       const story = `I told ${person.name} I wanted to stay acquaintances for now.`;
       remember(life, person, story);
