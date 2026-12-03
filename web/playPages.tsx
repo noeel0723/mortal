@@ -49,11 +49,10 @@ import { instrumentNames } from '../src/engine/investments';
 import { estateHistory, estateRows, familyMilestoneRows, finalAssetRows, finalSkillRows, financeSummaryRows, findFund, funds, fundView, loanView, parseCashAmount, retirementView, savingsControls, savingsHistory, savingsRows } from '../src/wealthView';
 import type { FinanceControl } from '../src/wealthView';
 import { activeCoworkers } from '../src/engine/workplace';
-import type { HealthService } from '../src/engine/healthTypes';
-import { playerPatient } from '../src/engine/healthTypes';
-import { careSelection, careServices, profileHealthRows } from '../src/healthView';
-import { clinicDetails, doctorsSections, healthcareFacts, isMedicalMenu, medicalMenus } from '../src/medicalView';
-import type { MedicalMenu } from '../src/medicalView';
+import { caseId, playerPatient } from '../src/engine/healthTypes';
+import { reproductiveServices } from '../src/engine/reproductiveHealth';
+import { careSelection, careServices, illnessSummary, profileHealthRows } from '../src/healthView';
+import { clinicDetails, healthcareFacts, medicalMenus } from '../src/medicalView';
 import {
   academicActivities, academicControl, academicRecordGroups, availableProgramGroups, educationOverview, enrollmentControls,
   enrollmentRows, gradeLabel, institutionCard, programControls, programRows,
@@ -70,6 +69,8 @@ import { Achievements, Settings } from './menu';
 import { AppearancePage, Portrait, webFittedOutfitLabels } from './portraits';
 import { GiftPicker } from './giftPicker';
 import { DetailDialog } from './detailDialog';
+import { basicAppointment, clinicalAppointment, doctorAppointments, doctorCases, doctorRoute, doctorServiceIds, doctorServices } from './doctorCare';
+import type { Appointment, DoctorSelection } from './doctorCare';
 import { DatingDialog, DatingProfileForm } from './datingDialog';
 import { Button, Feedback, Icon, Rows } from './ui';
 
@@ -136,7 +137,9 @@ export const pageTitles = {
   threesome: 'Threesome',
   'mind-body': 'Mind & Body',
   ...lifestylePages,
-  doctor: 'Doctors',
+  doctor: 'Doctor',
+  'medical-records': 'Health Records',
+  'reproductive-care': 'Reproductive Care',
   appearance: 'Appearance',
   accessories: 'Accessories',
   'style-care': 'Personal Care',
@@ -231,6 +234,8 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   adoption: 'activities',
   'plastic-surgery': 'activities',
   doctor: 'activities',
+  'medical-records': 'player-profile',
+  'reproductive-care': 'love',
   love: 'activities',
   'dating-profile': 'love',
   threesome: 'love',
@@ -255,7 +260,11 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
 }) {
   let parent = parentPages[page] ?? 'journal';
   if (page === 'style-care' && detail === 'accessory-shop') parent = 'accessories';
-  if (page === 'doctor' && (detail === 'journal' || detail === 'player-profile' || detail === 'school-nurse')) parent = detail;
+  const doctorBack = page === 'doctor' ? doctorRoute(detail) : undefined;
+  const accessoriesBack = page === 'accessories' && (detail === 'doctor' || detail?.startsWith('doctor~'));
+  if (doctorBack) parent = doctorBack.returnPage;
+  if (accessoriesBack) parent = 'doctor';
+  if (page === 'reproductive-care' && (detail === 'journal' || detail === 'player-profile')) parent = detail;
   const origin = detail?.split('~')[1];
   const acquaintanceParent = page === 'person' ? acquaintanceSource(origin) : undefined;
   if (acquaintanceParent) parent = 'acquaintance-source';
@@ -273,7 +282,8 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if (page === 'education' && schoolTitle) parent = 'journal';
   const trainingCategory = page === 'skill' ? skillCategory(detail?.split('~')[1]) : undefined;
   if (trainingCategory) parent = 'skill-training';
-  const parentDetail = page === 'shop-item' ? assetById.get(detail ?? '')?.kind : page === 'club-member' ? detail?.split('~')[0] :
+  const parentDetail = doctorBack ? doctorBack.returnDetail : accessoriesBack ? detail?.slice(7) :
+    page === 'shop-item' ? assetById.get(detail ?? '')?.kind : page === 'club-member' ? detail?.split('~')[0] :
     ownedSection === 'asset-records' ? ownedOrigin : acquaintanceParent ?? trainingCategory;
   const titleFor = (target: GamePage, value?: string) => {
     if (target === 'style-care') return styleScreens[styleScreen(value)];
@@ -373,78 +383,96 @@ export function PageMeter({ label, value }: { label: string; value: number }) {
   </span>;
 }
 
-function DoctorsPage({ life }: { life: Life }) {
-  const { busy, problem, dispatch, clearMessage } = useGame();
-  const [selection, setSelection] = useState<{ service: HealthService; caseId?: string }>();
-  const [clinic, setClinic] = useState<{ service: MedicalMenu; caseId?: string }>();
-  const care = careSelection(life, selection);
+function AppointmentDialog({ title, icon, appointments, close, children }: {
+  title: string; icon: Emoji; appointments: Appointment[]; close: () => void; children?: ReactNode;
+}) {
+  const { busy, problem, dispatch } = useGame();
+  return <DetailDialog title={title} titleIcon={<Icon name={icon} />} variant="healthcare" onDismiss={() => { if (!busy) close(); }}>
+    <div className="healthcare-dialog-body">
+      {children}
+      {appointments.map((option) => <div className="healthcare-option" key={option.label}>
+        <Button icon={icon} kind="plain" className="healthcare-book" aria-label={option.label}
+          disabled={busy || !!option.issue} onClick={() => void dispatch(option.action).then((ok) => { if (ok) close(); })}>
+          <span>{option.label}</span>{option.fee && <strong>{option.fee}</strong>}
+        </Button>
+        {option.reputation !== undefined && <PageMeter label="Reputation" value={option.reputation} />}
+        {option.coverage && <p className="healthcare-hint">{option.coverage}</p>}
+        {option.issue && <p className="healthcare-hint">{option.issue}</p>}
+      </div>)}
+      <Feedback error={problem} />
+    </div>
+  </DetailDialog>;
+}
 
-  function appointment() {
-    if (!care || life.pending || life.notices.length) return null;
-    const { service, info, patients, patient, options, empty, prompt, sharedIssue } = care;
-    return <DetailDialog title={info.title} onDismiss={() => { if (!busy) setSelection(undefined); }}>
-      <div className="healthcare-dialog-body">
-        <p className="event-category"><Icon name={info.icon} />Healthcare</p>
-        <p>{prompt}</p>
-        {patient && <div className="healthcare-patient">
-          {patients.length > 1 ? <label htmlFor="care-patient">Medical Case
-            <select id="care-patient" value={patient.caseId} disabled={busy}
-              onChange={(event) => setSelection({ service, caseId: event.target.value })}>
-              {patients.map(({ caseId, name, condition }) => <option key={caseId} value={caseId}>{name} · {condition}</option>)}
-            </select>
-          </label> : <strong>{patient.name}</strong>}
-          <p>{patient.condition}</p>
-        </div>}
-        {!empty && sharedIssue && <p className="healthcare-hint">{sharedIssue}</p>}
-        {options.map((option) => <div className="healthcare-option" key={option.label}>
-          <Button icon={info.icon} kind="plain" className="healthcare-book" aria-label={option.label}
-            disabled={busy || !!option.issue} onClick={() => void dispatch({ type: 'healthcare', visit: option.visit }).then((ok) => {
-              if (ok) setSelection(undefined);
-            })}>
-            <span>{option.label}</span>{option.fee && <strong>{option.fee}</strong>}
-          </Button>
-          {option.reputation !== undefined && <PageMeter label="Reputation" value={option.reputation} />}
-          {option.covered && <p className="healthcare-hint">Public care covers {option.covered}.</p>}
-          {!empty && !sharedIssue && option.issue && <p className="healthcare-hint">{option.issue}</p>}
-        </div>)}
-        <Feedback error={problem} />
-      </div>
-    </DetailDialog>;
-  }
-
+function DoctorsPage({ life, detail, go }: { life: Life; detail?: string; go: Navigate }) {
+  const { busy, clearMessage } = useGame();
+  const { patient, initialService } = doctorRoute(detail);
+  const [selection, setSelection] = useState<{ service: DoctorSelection; caseId?: string } | undefined>(
+    initialService ? { service: initialService } : undefined);
+  const name = patient === playerPatient ? 'You' : doctorCases(life, patient).length ? findContact(life, patient)?.name : undefined;
+  const view = selection && doctorAppointments(life, selection.service, patient, selection.caseId);
+  const info = selection && (selection.service === 'dental' ? medicalMenus.dental : doctorServices[selection.service]);
   return <>
-    {doctorsSections.map(({ title, services }) => <PageGroup key={title} title={title}>
-      {services.map((id) => <MenuRow key={id} {...(isMedicalMenu(id) ? medicalMenus[id] : careServices[id])} opensDialog
-        onClick={() => { clearMessage(); if (isMedicalMenu(id)) setClinic({ service: id }); else setSelection({ service: id }); }} />)}
-    </PageGroup>)}
-    {appointment()}
-    {clinic && !life.pending && !life.notices.length && (() => {
-      const { service } = clinic;
-      const { current, cases, rows, options } = clinicDetails(life, service, clinic.caseId);
-      const item = medicalMenus[service];
-      const portrait = current?.npc ?? (current ? life.character : undefined);
-      return <DetailDialog title={item.title} onDismiss={() => { if (!busy) setClinic(undefined); }}>
-        <div className="healthcare-dialog-body">
-          {portrait && <Portrait appearance={portrait.appearance} age={portrait.age} gender={portrait.gender} label="Patient portrait" />}
-          {cases.length > 1 && <div className="healthcare-patient"><label htmlFor="advanced-case">Medical Case
-            <select id="advanced-case" value={current?.id} disabled={busy}
-              onChange={(event) => setClinic({ service, caseId: event.target.value })}>
-              {cases.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+    <FlatDirectory label="Doctor services">
+      {doctorServiceIds.map((service) => <MenuRow key={service} {...doctorServices[service]} opensDialog
+        onClick={() => { clearMessage(); setSelection({ service }); }} />)}
+    </FlatDirectory>
+    {selection && info && view && !life.pending && !life.notices.length &&
+      <AppointmentDialog title={info.title} icon={info.icon} appointments={view.appointments} close={() => setSelection(undefined)}>
+        {view.current && <div className="healthcare-patient">
+          <strong>{name}</strong>
+          {view.caseLabels.length > 1 ? <label>Medical Case
+            <select value={caseId(view.current)} disabled={busy}
+              onChange={(event) => setSelection({ service: selection.service, caseId: event.target.value })}>
+              {view.caseLabels.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
             </select>
-          </label></div>}
-          <Rows items={rows} />
-          {options.map((option) => <div className="healthcare-option" key={option.label}>
-            <Button icon={item.icon} kind="plain" className="healthcare-book" aria-label={option.label} disabled={busy || !!option.issue}
-              onClick={() => void dispatch({ type: 'medical', visit: option.visit }).then((ok) => { if (ok) setClinic(undefined); })}>
-              <span>{option.label}</span><strong>{option.price}</strong>
-            </Button>
-            {!!option.coverage && <p className="healthcare-hint">{option.coverage}</p>}
-            {!!option.issue && <p className="healthcare-hint">{option.issue}</p>}
-          </div>)}
-          <Feedback error={problem} />
-        </div>
-      </DetailDialog>;
-    })()}
+          </label> : <p>{illnessSummary(view.current)}</p>}
+          {view.current.clinical?.hospital && <p>Hospital: {view.current.clinical.hospital.stage}</p>}
+          {view.current.clinical?.plan?.followUp && <p>Plan follow-up: {view.current.clinical.plan.followUp}</p>}
+        </div>}
+        {!view.appointments.length && <p>{view.empty}</p>}
+        {view.prescription && <>
+          <p>{view.prescription}</p>
+          <Button icon="glasses" onClick={() => go('accessories', detail ? `doctor~${detail}` : 'doctor')}>Manage Prescription Frames</Button>
+        </>}
+      </AppointmentDialog>}
+  </>;
+}
+
+function MedicalRecordsPage({ life }: { life: Life }) {
+  const { clearMessage } = useGame();
+  const [selection, setSelection] = useState<'history' | 'coverage'>();
+  const view = selection && clinicDetails(life, selection);
+  return <>
+    <FlatDirectory label="Health records">
+      {(['history', 'coverage'] as const).map((item) => <MenuRow key={item} {...medicalMenus[item]} opensDialog
+        onClick={() => { clearMessage(); setSelection(item); }} />)}
+    </FlatDirectory>
+    {selection && view && !life.pending && !life.notices.length &&
+      <AppointmentDialog {...medicalMenus[selection]} appointments={view.options.map(clinicalAppointment)} close={() => setSelection(undefined)}>
+        <Rows items={view.rows} />
+      </AppointmentDialog>}
+  </>;
+}
+
+function ReproductiveCarePage({ life }: { life: Life }) {
+  const { clearMessage } = useGame();
+  const [selection, setSelection] = useState<typeof reproductiveServices[number] | 'prenatal'>();
+  const pregnant = life.social.pregnancies?.some(({ mother }) => mother === playerPatient);
+  const services = pregnant ? [...reproductiveServices, 'prenatal' as const] : reproductiveServices;
+  const prenatal = selection === 'prenatal' ? clinicDetails(life, 'prenatal') : undefined;
+  const options = prenatal ? prenatal.options.map(clinicalAppointment) :
+    selection && selection !== 'prenatal' ? careSelection(life, { service: selection })?.options.map(basicAppointment) : undefined;
+  const info = selection && (selection === 'prenatal' ? medicalMenus.prenatal : careServices[selection]);
+  return <>
+    <FlatDirectory label="Reproductive care">
+      {services.map((item) => <MenuRow key={item} {...(item === 'prenatal' ? medicalMenus.prenatal : careServices[item])} opensDialog
+        onClick={() => { clearMessage(); setSelection(item); }} />)}
+    </FlatDirectory>
+    {info && options && !life.pending && !life.notices.length &&
+      <AppointmentDialog {...info} appointments={options} close={() => setSelection(undefined)}>
+        {'prompt' in info && <p>{info.prompt}</p>}
+      </AppointmentDialog>}
   </>;
 }
 
@@ -789,7 +817,8 @@ function StyleCarePage({ life, screen, go }: { life: Life; screen: StyleScreen; 
         onClick={() => select({ row, index: defaultChoice(life, row) })} />)}
     </PageGroup>)}
     {clinical && <PageGroup title="Healthcare">
-      <MenuRow title={clinical === 'Dental Care' ? 'Dental Care in Doctors' : clinical} icon="medical" onClick={() => go('doctor')} />
+      <MenuRow title={screen === 'oral' ? 'Dental Care in Doctor' : 'Open Doctors'} icon="medical"
+        onClick={() => go('doctor', `style-care~${screen}`)} />
     </PageGroup>}
     {selection && choice && quote && !life.notices.length && !life.pending &&
       <DetailDialog title={selection.row.title} onDismiss={() => { if (!busy) select(undefined); }}>
@@ -891,7 +920,7 @@ function SurgeryPage({ life, go }: { life: Life; go: Navigate }) {
   return <>
     {recovery && <PageGroup title="Recovery">
       <Rows items={[{ label: findProcedure(recovery.procedure)!.title, value: issue ?? 'Ready for follow-up' }]} />
-      {needsDoctor && <MenuRow icon="medical" title="Open Doctors" onClick={() => go('doctor')} />}
+      {needsDoctor && <MenuRow icon="medical" title="Open Doctors" onClick={() => go('doctor', 'plastic-surgery')} />}
       <MenuRow icon="calendar" title="Attend Follow-up" disabled={busy || !!issue}
         onClick={() => void dispatch({ type: 'cosmetic-follow-up' })} />
     </PageGroup>}
@@ -1308,6 +1337,9 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         ]} />
         {!character.causeOfDeath && life.illnesses.some(({ patient }) => patient === playerPatient) &&
           <MenuRow icon="medical" title="Open Doctors" detail="Review your active conditions" onClick={() => go('doctor', 'player-profile')} />}
+        <MenuRow icon="history" title="Health Records" detail="Review medical history and coverage." onClick={() => go('medical-records')} />
+        {life.social.pregnancies?.some(({ mother }) => mother === playerPatient) &&
+          <MenuRow icon="medical" title="Reproductive Care" detail="Review prenatal care." onClick={() => go('reproductive-care', 'player-profile')} />}
         <MenuRow icon="tree" title="Family Tree" onClick={() => go('family-tree')} />
         <MenuRow icon="world" title="World" detail="News, cities, and relocation" onClick={() => go('world')} />
       </PageGroup>;
@@ -1346,6 +1378,9 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         <PageGroup title="Character">
           <PersonRow person={contact} life={life} detail={contact.alive ? `${overview?.summary ?? en.age(contact.age)} · ${relationshipCondition(life, contact)} · ${relationshipSatisfaction(life, contact)}%` : 'Deceased'}
             opensDialog onClick={() => go(`${base}-info`, profileDetail)} />
+          {!character.causeOfDeath && doctorCases(life, contact.id).length > 0 &&
+            <MenuRow icon="medical" title="Arrange Medical Care" detail="Review the conditions they have shared with you."
+              chevron onClick={() => go('doctor', `${base}~${profileDetail}`)} />}
         </PageGroup>
         {social.length > 0 && <PageGroup title={contact.role === 'Child' ? 'Parenting' : 'Love Life'}>
           {social.map(socialRow)}
@@ -1473,6 +1508,8 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         <PageGroup title="Your Love Life">
           <MenuRow icon="person" title="Dating Profile" detail="Edit your dating preferences" onClick={() => go('dating-profile')} />
           <MenuRow icon="loveLetter" title="My Love Life" detail="See your matches and partners" onClick={() => go('love-life', 'love')} />
+          {character.age >= 18 && <MenuRow icon="medical" title="Reproductive Care" detail="Review screening, treatment, and prevention."
+            onClick={() => go('reproductive-care')} />}
         </PageGroup>
         {datingDialog}
       </>;
@@ -1493,7 +1530,11 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       </>;
     }
     case 'doctor':
-      return <DoctorsPage life={life} />;
+      return <DoctorsPage key={detail} life={life} detail={detail} go={go} />;
+    case 'medical-records':
+      return <MedicalRecordsPage life={life} />;
+    case 'reproductive-care':
+      return <ReproductiveCarePage life={life} />;
     case 'accessories':
       return <AccessoriesPage life={life} go={go} />;
     case 'style-care':

@@ -356,7 +356,7 @@ try {
   await click('Activities');
   const activities = page.getByRole('navigation', { name: 'Activities menu' });
   await activities.getByRole('button', { name: 'Love', exact: true }).waitFor();
-  assert.equal(await activities.getByRole('button').count(), 1);
+  assert.deepEqual(await activities.locator('.play-row-main > strong').allTextContents(), ['Doctor', 'Love']);
   assert.equal(await page.locator('.play-group h2').count(), 0);
   await openPlayPage(page, slot, 'mind-body');
   await heading('Mind & Body').waitFor();

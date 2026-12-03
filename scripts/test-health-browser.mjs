@@ -80,9 +80,10 @@ try {
   await page.getByText('I took my first steps across the living room.', { exact: true }).waitFor();
   assert.equal(JSON.parse((await page.evaluate(saveSlot, { id: 'health-child' })).payload).notices.length, 0);
   await openPlayPage(page, 'health-child', 'doctor');
-  await button('Doctor').click();
-  const roster = dialog('Doctor');
-  await roster.getByText('There are no cases to book with a general doctor.').waitFor();
+  await button('Medical Doctor').click();
+  const roster = dialog('Medical Doctor');
+  await roster.getByText(/available from age 5/i).waitFor();
+  assert.ok(await roster.getByRole('button', { name: 'General Checkup' }).isDisabled());
   assert.equal(await roster.getByRole('button', { name: /^Dr\./ }).count(), 0);
   await page.keyboard.press('Escape');
 
@@ -105,7 +106,7 @@ try {
   startIllness(adult, 'pneumonia');
   startIllness(adult, 'migraine');
   startIllness(adult, 'cold', parent);
-  const [urgent, migraine, cold] = adult.illnesses;
+  const [urgent, migraine] = adult.illnesses;
   assert.ok(urgent.urgent);
   const emergencyFee = localExpense(adult.world, adult.character.city, 3600);
   const doctorFee = localExpense(adult.world, adult.character.city, 250);
@@ -113,7 +114,7 @@ try {
   await dialog('I Fell Ill').getByText(/breathing difficulty/).waitFor();
   assert.equal(await dialog('I Fell Ill').getByText(/pneumonia/i).count(), 0);
   await dialog('I Fell Ill').getByRole('button', { name: 'Open Doctors' }).click();
-  await page.getByRole('heading', { name: 'Doctors' }).waitFor();
+  await page.getByRole('heading', { name: 'Doctor' }).waitFor();
   await acknowledgeEvents(page);
   await button('Emergency Room').click();
   const emergency = dialog('Emergency Room');
@@ -121,20 +122,21 @@ try {
   await emergency.getByText(`Public care covers ${money(emergencyFee - 2600)}.`, { exact: true }).waitFor();
   await page.keyboard.press('Escape');
   await button('Optometrist').click();
-  await dialog('Optometrist').getByText('No patient has an eye or vision concern.').waitFor();
+  await dialog('Optometrist').getByRole('button', { name: 'Routine Eye Exam', exact: true }).waitFor();
   await page.keyboard.press('Escape');
   await button('Psychiatrist').click();
   await dialog('Psychiatrist').getByRole('button', { name: 'Book Session' })
     .getByText(money(localExpense(adult.world, adult.character.city, 400))).waitFor();
   await page.keyboard.press('Escape');
-  await button('Donate Blood').click();
-  await dialog('Donate Blood').getByText(/deferring donation/).waitFor();
+  assert.equal(await button('Donate Blood').count(), 0);
+  await button('Medical Doctor').click();
+  const clinic = dialog('Medical Doctor');
+  await clinic.getByText('Headache and sensitivity to light · Moderate', { exact: true }).waitFor();
+  assert.equal(await clinic.getByText(/runny nose/i).count(), 0);
   await page.keyboard.press('Escape');
-
-  await button('Doctor').click();
-  const clinic = dialog('Doctor');
-  const picker = clinic.getByRole('combobox', { name: 'Medical Case' });
-  await picker.selectOption(cold.id);
+  await openPlayPage(page, 'health-adult', `person/${parent.id}`);
+  await button('Arrange Medical Care').click();
+  await button('Medical Doctor').click();
   await clinic.getByText('Runny nose and a sore throat · Mild', { exact: true }).waitFor();
   const names = doctors.map((doctor) => doctor.names[adult.character.city]);
   for (const [index, doctor] of doctors.entries()) {
@@ -151,17 +153,21 @@ try {
   await dialog('Doctor Visit').getByText(/identified common cold/).waitFor();
   await page.reload();
   await dialog('Doctor Visit').waitFor();
+  await dialog('Doctor Visit').getByText('Amount paid').waitFor();
   await acknowledgeEvents(page);
+  await page.getByRole('button', { name: /^Back to / }).click();
+  assert.match(page.url(), new RegExp(`/person/${parent.id}$`));
+  await openPlayPage(page, 'health-adult', 'doctor');
 
   await button('Emergency Room').click();
   await emergency.getByText(`Public care covers ${money(emergencyFee - 2600 + doctorFee)}.`, { exact: true }).waitFor();
   await button('Visit Emergency Room').click();
   await dialog('Emergency Room Visit').getByText(/symptoms stabilized/).waitFor();
   await acknowledgeEvents(page);
-  await button('Doctor').click();
-  await clinic.getByText('Pneumonia · Stabilized', { exact: true }).waitFor();
+  await button('Medical Doctor').click();
+  await clinic.getByRole('option', { name: 'Pneumonia · Stabilized', exact: true }).waitFor({ state: 'attached' });
   await clinic.getByRole('combobox', { name: 'Medical Case' }).selectOption(migraine.id);
-  await clinic.getByText('Headache and sensitivity to light · Moderate', { exact: true }).waitFor();
+  await clinic.getByRole('option', { name: 'Headache and sensitivity to light · Moderate', exact: true }).waitFor({ state: 'attached' });
   const saved = JSON.parse((await page.evaluate(saveSlot, { id: 'health-adult' })).payload);
   assert.deepEqual(saved.transactions.filter(({ category }) => category === 'medical').map(({ amount }) => amount),
     [-doctorFee, -(2600 - doctorFee)]);
@@ -183,8 +189,7 @@ try {
   await button('Optometrist').click();
   await button('Get Prescription Frames').click();
   await dialog('Eye Care Visit').getByText(/received a prescription/).waitFor();
-  await acknowledgeEvents(page);
-  await page.goto(new URL('#play/health-optometry/accessories', url).href);
+  await dialog('Eye Care Visit').getByRole('button', { name: 'Manage Prescription Frames', exact: true }).click();
   await page.getByRole('combobox', { name: 'Glasses' }).selectOption('Prescription Frames');
   await button('Save Accessories').click();
   await acknowledgeEvents(page);
@@ -213,7 +218,9 @@ try {
   postTransaction(reproductiveAdult, 'Savings', 12000, 'other');
   reproductiveAdult.reproductive = { self: { cases: { chlamydia: { year: reproductiveAdult.year } } } };
   await open('health-reproductive', reproductiveAdult);
-  await openPlayPage(page, 'health-reproductive', 'doctor');
+  await button('Activities').click();
+  await button('Love').click();
+  await button('Reproductive Care').click();
   await button('STI Screening').click();
   await dialog('STI Screening').getByRole('button', { name: 'Get Screened', exact: true }).click();
   await dialog('Screening Results').getByText(/detected Chlamydia/).waitFor();

@@ -1,5 +1,7 @@
 # Activities rebuild
 
+This document records the initial reset. The current directory also includes Doctor, described in [Doctor Activity V1](DOCTOR-ACTIVITY-V1.md).
+
 The web Activities page is a flat, full-width directory with one active row. **Love** opens the existing `love` route with the description “Find love and meet new people” and Mortal’s rose icon. The directory uses the existing menu button, with an accessible title and description and a decorative chevron. The viewport below it is white. Back from Love returns to Activities, and Close Activities returns to the Journal.
 
 ## Catalog

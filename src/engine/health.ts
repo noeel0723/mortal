@@ -16,6 +16,7 @@ import { conditioning } from './lifestyleState.ts';
 import { allContacts, ensureNpc, isFamily, npcProfile, npcRandom, npcTiers } from './npcs.ts';
 import { localExpense } from './pricing.ts';
 import { activeFor, takingSpace, togetherInPerson } from './relationships.ts';
+import { pickStory } from './stories.ts';
 import { hasKnownInfection, isReproductiveService, reproductiveQuote, visitReproductiveCare } from './reproductiveHealth.ts';
 
 const effects: Record<IllnessLevel, { health: number; cost: number }> = {
@@ -172,7 +173,7 @@ function careResult(life: Life, condition: IllnessCase, service: PatientService,
     if (condition.status === 'managed') return ['managed', 'The follow-up found the current prescription is still suitable.'];
     condition.status = 'managed';
     return ['managed', condition.patient === playerPatient ?
-      'I received a prescription. I can wear prescribed lenses in Activities → Accessories.' :
+      'I received a prescription. I can manage my prescribed frames through the optometrist.' :
       'The optometrist supplied prescription glasses to manage their vision limitation.'];
   }
 
@@ -192,16 +193,20 @@ function careResult(life: Life, condition: IllnessCase, service: PatientService,
   const earlier = condition.diagnosis === 'diagnosed';
   condition.diagnosis = 'diagnosed';
   const finding = earlier ? '' : `The doctor identified ${definition.name.toLowerCase()}. `;
+  const report = (outcome: Treatment['outcome'], ...stories: string[]): [Treatment['outcome'], string] =>
+    [outcome, finding + pickStory(life, `medical-result:${caseId(condition)}:${outcome}`, stories, {})];
   if (roll < chance) {
     if (condition.level !== 'severe' && (definition.recovery >= .72 || condition.status === 'stabilized' || roll < chance * .64)) {
-      return ['recovery', `${finding}The symptoms cleared later that year.`];
+      return report('recovery', 'The symptoms cleared later that year.', 'The treatment worked and the symptoms resolved with time.',
+        'The patient recovered after the visit.');
     }
     const improved = condition.level === 'severe';
     condition.level = 'moderate';
     condition.status = 'follow-up';
     if (improved) delete condition.recheck;
     else condition.recheck = life.year + 1;
-    return ['partial', `${finding}The symptoms improved. The clinic recommends another review.`];
+    return report('partial', 'The symptoms improved. The clinic recommends another review.',
+      'The patient felt some relief, but the clinic advised a follow-up.', 'Treatment helped some of the symptoms. Another review is needed.');
   }
 
   condition.status = 'follow-up';
@@ -210,8 +215,10 @@ function careResult(life: Life, condition: IllnessCase, service: PatientService,
     condition.urgent = true;
     return ['complication', `${finding}Symptoms worsened unexpectedly. The clinic referred the patient for emergency care.`];
   }
-  if (roll < chance + 12) return ['follow-up', `${finding}The clinic will review the response after Age Up.`];
-  return ['unchanged', `${finding}The symptoms remained unchanged. The clinic will review them next year.`];
+  if (roll < chance + 12) return report('follow-up', 'The clinic will review the response after Age Up.',
+    'The response is still uncertain. The clinic requested a review next year.');
+  return report('unchanged', 'The symptoms remained unchanged. The clinic will review them next year.',
+    'There was no noticeable relief after treatment. A follow-up is available next year.');
 }
 
 function runCaseVisit(life: Life, condition: IllnessCase, visit: { service: PatientService; fee: number; covered?: number;
@@ -253,8 +260,13 @@ export function visitHealthcare(life: Life, visit: HealthVisit) {
     life.medical ??= {};
     life.medical.counseling = { last: life.year,
       ...(stress >= 35 || happiness <= 40 || (loss?.intensity ?? 0) >= 20 ? { followUp: life.year + 1 } : {}) };
-    const text = loss ? 'I talked about a loss during a psychiatry session.' : happiness <= 45 ?
-      'I talked about how I had been feeling and made a plan for support.' : 'I talked through some of my stress during a psychiatry session.';
+    const text = (loss ? pickStory(life, 'counseling:grief', [
+      'I talked about a loss during a psychiatry session.', 'I had space to talk about someone I missed and how grief had affected my day.',
+    ], {}) : happiness <= 45 ? pickStory(life, 'counseling:mood', [
+      'I talked about how I had been feeling and made a plan for support.', 'I discussed my low mood and what support I could turn to.',
+    ], {}) : pickStory(life, 'counseling:stress', [
+      'I talked through some of my stress during a psychiatry session.', 'The psychiatrist helped me talk through the pressures that had been building up.',
+    ], {})) + (life.medical.counseling.followUp ? ' We agreed to check in again next year.' : '');
     medicalEntry(life, { patient: playerPatient, event: 'treatment', detail: text,
       ...(fee ? { expense: { gross: fee, patient: fee, public: 0, insurer: 0 } } : {}) });
     recordNotice(life, 'health', 'Psychiatry Session', text,

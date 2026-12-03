@@ -4,7 +4,7 @@ import { coverageCatalog } from './engine/advancedMedicalTypes.ts';
 import type { MedicalVisit } from './engine/advancedMedicalTypes.ts';
 import { caseVisibleToPlayer } from './engine/health.ts';
 import { caseId, illnesses, playerPatient } from './engine/healthTypes.ts';
-import type { HealthService } from './engine/healthTypes.ts';
+import type { HealthService, IllnessCase } from './engine/healthTypes.ts';
 import { findContact } from './engine/school.ts';
 import type { Life } from './engine/types.ts';
 import { illnessSummary } from './healthView.ts';
@@ -39,9 +39,9 @@ export const doctorsSections: readonly { title: string; services: readonly (Heal
   { title: 'Donations', services: ['donate-blood', 'donate-plasma'] },
 ];
 
-type Option = { label: string; price: string; coverage: string; issue: string | null; visit: MedicalVisit };
+export type MedicalOption = { label: string; price: string; coverage: string; issue: string | null; visit: MedicalVisit };
 
-function option(life: Life, label: string, visit: MedicalVisit): Option {
+export function medicalOption(life: Life, label: string, visit: MedicalVisit): MedicalOption {
   const { fee, payment, issue } = advancedOffer(life, visit);
   const reductions = [payment?.insurer ? `Private cover ${money(payment.insurer)}` : '',
     payment?.public ? `Public cover ${money(payment.public)}` : ''].filter(Boolean).join(' · ');
@@ -66,15 +66,17 @@ function caseList(life: Life, menu: MedicalMenu) {
   });
 }
 
-function contextOptions(life: Life, menu: MedicalMenu, choice: ReturnType<typeof caseList>[number]): Option[] {
-  const { item, id, npc, definition } = choice;
+export function clinicalCaseOptions(life: Life, menu: MedicalMenu, item: IllnessCase): MedicalOption[] {
+  const id = caseId(item);
+  const npc = item.patient === playerPatient ? undefined : findContact(life, item.patient);
+  const definition = clinicalDefinition(item.illness);
   const state = item.clinical;
-  const add = (label: string, visit: MedicalVisit) => option(life, label, visit);
+  const add = (label: string, visit: MedicalVisit) => medicalOption(life, label, visit);
   if (!definition) return [];
   const displayName = item.diagnosis === 'diagnosed' || !definition.referral || !!state?.referred ?
     localSpecialist(life, npc?.city ?? life.character.city, definition.specialty).label : 'Specialist Assessment';
   const specialist = () => add(displayName, { service: 'specialist', caseId: id });
-  const opts: Option[] = [];
+  const opts: MedicalOption[] = [];
   if (menu === 'specialists' || menu === 'dental' || menu === 'vision') opts.push(specialist());
   if (menu === 'mental-clinic') opts.push(
     add('Psychotherapy', { service: 'therapy', caseId: id }),
@@ -137,8 +139,8 @@ export function clinicDetails(life: Life, menu: MedicalMenu, selected?: string) 
   const current = cases.find((item) => item.id === selected) ?? cases[0];
   const state = life.medical?.advanced;
   const rows: { key?: string; label: string; value: string }[] = [];
-  const options = current ? contextOptions(life, menu, current) : [];
-  const screening = (service: keyof typeof screeningNames) => options.push(option(life, screeningNames[service], { service }));
+  const options = current ? clinicalCaseOptions(life, menu, current.item) : [];
+  const screening = (service: keyof typeof screeningNames) => options.push(medicalOption(life, screeningNames[service], { service }));
   if (menu === 'checkup') screening('checkup');
   if (menu === 'screening') screening('cardiometabolic');
   if (menu === 'vision') screening('eye-exam');
@@ -152,15 +154,15 @@ export function clinicDetails(life: Life, menu: MedicalMenu, selected?: string) 
     if (policy) {
       rows.push({ label: coverageCatalog[policy.id].label, value: `${policy.status} · Auto renewal ${policy.auto ? 'on' : 'off'}` },
         { label: 'Deductible met', value: money(policy.deductible) }, { label: 'Insurer paid this year', value: money(policy.insurer) });
-      if (policy.status === 'active') options.push(option(life, 'Toggle Auto Renewal', { service: 'coverage', change: 'toggle' }),
-        option(life, 'Cancel Coverage', { service: 'coverage', change: 'cancel' }));
-      if (policy.status === 'lapsed') options.push(option(life, 'Renew Coverage', { service: 'coverage', change: 'renew' }));
+      if (policy.status === 'active') options.push(medicalOption(life, 'Toggle Auto Renewal', { service: 'coverage', change: 'toggle' }),
+        medicalOption(life, 'Cancel Coverage', { service: 'coverage', change: 'cancel' }));
+      if (policy.status === 'lapsed') options.push(medicalOption(life, 'Renew Coverage', { service: 'coverage', change: 'renew' }));
     }
     if (!policy || policy.year < life.year || policy.status === 'lapsed') {
       for (const id of ['standard', 'extended'] as const) {
         const plan = coverageCatalog[id];
         rows.push({ label: plan.label, value: `${Math.round(plan.percent * 100)}% after ${money(plan.deductible)} deductible · ${money(plan.limit)} annual coverage limit` });
-        options.push(option(life, `Join ${plan.label}`, { service: 'coverage', change: 'join', id }));
+        options.push(medicalOption(life, `Join ${plan.label}`, { service: 'coverage', change: 'join', id }));
       }
     }
   }

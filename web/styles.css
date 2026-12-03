@@ -236,7 +236,8 @@ p { color: var(--muted); line-height: 1.56; }
 .game-content:focus-visible { outline-offset: -2px; }
 .game-content > .feedback { margin: .55rem var(--gutter); }
 .game-content--page { background: #f2f7fc; padding: .85rem 0 .55rem; }
-.game-content:is([data-play-page="activities"], [data-play-page="properties"], [data-play-page="shopping"], [data-play-page="vehicle-shopping"],
+.game-content:is([data-play-page="activities"], [data-play-page="doctor"], [data-play-page="medical-records"], [data-play-page="reproductive-care"],
+  [data-play-page="properties"], [data-play-page="shopping"], [data-play-page="vehicle-shopping"],
   [data-play-page="acquaintances"], [data-play-page="acquaintance-source"], [data-play-page="change-schools"], [data-play-page="extracurriculars"]) {
   background: var(--white); padding: 0;
 }
@@ -469,6 +470,10 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
 .event-death-cause span { color: var(--muted); font-size: .74rem; }
 .event-death-cause strong { font-size: .87rem; }
 .healthcare-dialog-body { display: grid; gap: .6rem; font-size: .88rem; line-height: 1.42; }
+.detail-dialog--healthcare .detail-dialog-header h2 { display: flex; align-items: center; gap: .45rem; font-weight: 800; }
+.detail-dialog--healthcare .healthcare-book { border: 0; padding-inline: .2rem; background: transparent; }
+.detail-dialog--healthcare .healthcare-book:not(:disabled):hover { background: var(--blue-soft); }
+.detail-dialog--healthcare .healthcare-book:focus-visible { outline-offset: -2px; }
 .healthcare-dialog-body > .event-category { padding-bottom: .35rem; border-bottom: 1px solid var(--line); }
 .healthcare-patient { display: grid; gap: .28rem; padding: .55rem .65rem; border-radius: .65rem; background: var(--blue-soft); color: var(--blue-dark); }
 .healthcare-patient label { display: grid; gap: .22rem; font-weight: 680; }

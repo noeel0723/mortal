@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createLife } from '../src/engine/create.ts';
+import { doctors } from '../src/data/doctors.ts';
 import { startIllness } from '../src/engine/health.ts';
 import { postTransaction } from '../src/engine/journal.ts';
 import { newWorld } from '../src/engine/world.ts';
@@ -31,24 +32,26 @@ try {
   await button('Open Doctors').click();
   await acknowledgeEvents(page);
 
-  await button('Active Conditions').click();
-  const list = dialog('Active Conditions');
-  await list.getByRole('img', { name: 'Patient portrait' }).waitFor();
+  await button('Medical Doctor').click();
+  const list = dialog('Medical Doctor');
+  await list.getByRole('combobox', { name: 'Medical Case' }).selectOption(dental.id);
   const bounds = await list.boundingBox();
   assert.ok(bounds && bounds.width <= 320 && bounds.height < 740);
-  await list.getByRole('combobox', { name: 'Medical Case' }).selectOption(dental.id);
-  await list.locator('.rows dd').filter({ hasText: /tooth sensitivity/i }).waitFor();
+  assert.match(await list.locator('select option:checked').textContent(), /tooth sensitivity/i);
   await page.keyboard.press('Escape');
 
+  await button('Open my profile').click();
+  await button('Health Records').click();
   await button('Health Coverage').click();
   await dialog('Health Coverage').getByText(/annual coverage limit/).first().waitFor();
   await button('Join Community Plus').click();
   await dialog('Health Coverage').getByText(/healthcare coverage is active for this year/).waitFor();
   await acknowledgeEvents(page);
 
-  await button('Hospital & Surgery').click();
-  const hospital = dialog('Hospital & Surgery');
-  await hospital.getByRole('combobox', { name: 'Medical Case' }).selectOption(injury.id);
+  await button('Back to My Profile').click();
+  await button('Open Doctors').click();
+  await button('Emergency Room').click();
+  const hospital = dialog('Emergency Room');
   await hospital.getByText(/Private cover/).waitFor();
   await button('Arrange Admission').click();
   await dialog('Medical Update').getByText(/assessed and stabilized/).waitFor();
@@ -56,31 +59,39 @@ try {
   await dialog('Medical Update').waitFor();
   await acknowledgeEvents(page);
   for (const step of ['Proceed with Treatment', 'Review Monitoring', 'Discharge & Follow-Up']) {
-    await button('Hospital & Surgery').click();
-    await hospital.getByRole('combobox', { name: 'Medical Case' }).selectOption(injury.id);
+    await button('Medical Doctor').click();
+    await list.getByRole('combobox', { name: 'Medical Case' }).selectOption(injury.id);
     await button(step).click();
     await dialog('Medical Update').waitFor();
     await acknowledgeEvents(page);
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await button('Dental Care').click();
+  await button('Medical Doctor').click();
+  await list.getByRole('combobox', { name: 'Medical Case' }).selectOption(dental.id);
   await button('Dental Examination').click();
-  await dialog('Dental Examination').getByText(/identified 1 relevant finding/).waitFor();
+  await dialog('Dental Examination').getByText(/identified 1 relevant finding.*dental decay/i).waitFor();
   await acknowledgeEvents(page);
 
-  await button('Medical Specialists').click();
-  const specialists = dialog('Medical Specialists');
-  await specialists.getByRole('combobox', { name: 'Medical Case' }).selectOption(heart.id);
+  await button('Medical Doctor').click();
+  await list.getByRole('combobox', { name: 'Medical Case' }).selectOption(heart.id);
+  await button(doctors[0].names[life.character.city]).click();
+  await dialog('Doctor Visit').getByText(/specialist can complete the assessment/).waitFor();
+  await acknowledgeEvents(page);
+  await button('Medical Doctor').click();
+  await list.getByRole('combobox', { name: 'Medical Case' }).selectOption(heart.id);
   await button('Cardiology').click();
   await dialog('Medical Update').getByText(/assessment identified heart disease/i).waitFor();
   await acknowledgeEvents(page);
-  await button('Treatment Plans').click();
-  await dialog('Treatment Plans').getByText('Follow-up', { exact: true }).waitFor();
+  await button('Medical Doctor').click();
+  await list.getByRole('combobox', { name: 'Medical Case' }).selectOption(heart.id);
+  await list.getByText(/Plan follow-up/).waitFor();
   await button('Pause Plan').click();
   await dialog('Medical Update').getByText(/paused the care plan/).waitFor();
   await acknowledgeEvents(page);
 
+  await button('Back to My Profile').click();
+  await button('Health Records').click();
   await button('Medical History').click();
   const history = dialog('Medical History');
   await history.getByText(/procedure for major trauma/).waitFor();

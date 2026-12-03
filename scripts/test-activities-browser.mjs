@@ -24,9 +24,11 @@ try {
     await heading('Activities').waitFor();
     const region = page.getByRole('region', { name: 'Activities', exact: true });
     const directory = region.getByRole('navigation', { name: 'Activities menu' });
+    const doctor = directory.getByRole('button', { name: 'Doctor', exact: true });
     const love = directory.getByRole('button', { name: 'Love', exact: true });
     await love.getByText('Find love and meet new people', { exact: true }).waitFor();
-    assert.equal(await region.getByRole('button').count(), 1);
+    await doctor.getByText('Seek medical care.', { exact: true }).waitFor();
+    assert.deepEqual(await region.locator('.play-row-main > strong').allTextContents(), ['Doctor', 'Love']);
     assert.equal(await region.getByRole('heading').count(), 0);
     assert.equal(await love.locator('.emoji').count(), 1);
     assert.equal(await love.locator('.play-row-chevron').count(), 1);
@@ -47,6 +49,11 @@ try {
     });
     assert.ok(Object.values(layout).every(Boolean), JSON.stringify({ width, ...layout }));
     if (process.env.MORTAL_CAPTURE_ACTIVITIES) await page.locator('.mortal-frame').screenshot({ path: `.expo/web-qa/activities-${width}.png` });
+    await doctor.click();
+    await heading('Doctor').waitFor();
+    assert.deepEqual(await page.locator('[data-play-page="doctor"] .play-row-main > strong').allTextContents(),
+      ['Medical Doctor', 'Emergency Room', 'Optometrist', 'Psychiatrist']);
+    await button('Back to Activities').click();
     await love.focus();
     await page.keyboard.press('Enter');
     await heading('Love').waitFor();

@@ -104,7 +104,7 @@ try {
   await click('Back to School');
   await click('School Nurse');
   await click('Open Doctors');
-  await heading('Doctors').waitFor();
+  await heading('Doctor').waitFor();
   await click('Back to School Nurse');
   await click('Back to School');
   await click('Study Harder');

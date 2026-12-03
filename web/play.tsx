@@ -1,14 +1,17 @@
 import { useLayoutEffect, useRef } from 'react';
 import { eventPopup, resultChange } from '../src/eventView';
 import { educationStatus } from '../src/engine/academics';
+import { hasVisionPrescription, visionCorrected } from '../src/engine/appearance';
 import { hasMetPlayer } from '../src/engine/introductions';
 import { caseVisibleToPlayer } from '../src/engine/health';
+import { playerPatient } from '../src/engine/healthTypes';
 import { findContact, isSchoolStage } from '../src/engine/school';
 import type { Character, JournalEntry, Life, Stat } from '../src/engine/types';
 import { educationTab } from '../src/educationView';
 import { en, money, statLabels } from '../src/i18n/en';
 import type { Emoji } from '../src/theme/tokens';
 import { useGame } from './browserStore';
+import { doctorRoute, medicalResultRows } from './doctorCare';
 import { PageMeter, PlayPage, PlayPageHeader, backgroundPage } from './playPages';
 import type { GamePage, Navigate } from './playPages';
 import { Button, Feedback, Icon, Rows } from './ui';
@@ -127,13 +130,21 @@ export function Play({ life, page, personId, go, home, newLife }: {
   }
   const isJournal = page === 'journal';
   const schoolTitle = life.academic.enrollment ? educationTab(life) : undefined;
-  const contactId = personId?.split('~')[0];
+  const contactId = page === 'doctor' ? doctorRoute(personId).patient : personId?.split('~')[0];
   const person = contactId && hasMetPlayer(life, contactId) ? findContact(life, contactId) : undefined;
   const popup = eventPopup(life);
   const dismiss = popup?.dismiss;
+  const medicalResult = dismiss?.type === 'acknowledge-event' ? medicalResultRows(life, dismiss.entry) : [];
+  const managePrescription = dismiss && popup?.title === 'Eye Care Visit' &&
+    hasVisionPrescription(life) && !visionCorrected(life);
+  const prenatalCare = dismiss && popup?.title === 'Pregnancy' && visiblePage !== 'reproductive-care' &&
+    life.social.pregnancies?.some(({ mother }) => mother === playerPatient);
   const canOpenDoctors = dismiss?.type === 'acknowledge-event' && !life.character.causeOfDeath && visiblePage !== 'doctor' &&
     life.journal[dismiss.entry]?.category === 'health' &&
-    life.illnesses.some((item) => caseVisibleToPlayer(life, item, findContact(life, item.patient)));
+    life.illnesses.some((item) => (item.patient === playerPatient || hasMetPlayer(life, item.patient)) &&
+      caseVisibleToPlayer(life, item, findContact(life, item.patient)));
+  const careOrigin = visiblePage === 'school-nurse' || visiblePage === 'player-profile' ||
+    visiblePage === 'plastic-surgery' || visiblePage === 'style-care' ? [visiblePage, personId].filter(Boolean).join('~') : 'journal';
   return (
     <main className="game" id="main">
       <Profile life={life} open={() => go('player-profile')} />
@@ -184,6 +195,7 @@ export function Play({ life, page, personId, go, home, newLife }: {
             <details key={id} className="event-result-meter"><summary>{name} · {resultChange(after - before)}</summary>{result}</details>;
         })}
         {!!popup.playerChanges?.length && <div className="event-result-meter"><Rows items={popup.playerChanges} /></div>}
+        {!!medicalResult.length && <div className="event-result-meter"><Rows items={medicalResult} /></div>}
         {popup.meter && <div className="event-result-meter">
           <PageMeter label={popup.meter.label} value={popup.meter.value} />
           <p className="event-result-change">{resultChange(popup.meter.change)}</p>
@@ -193,7 +205,12 @@ export function Play({ life, page, personId, go, home, newLife }: {
           <Button key={label} icon={icon} kind={tone ?? (dismiss ? 'primary' : 'plain')} disabled={busy || disabled}
             onClick={() => void dispatch(action).then((saved) => { if (saved && destination) go(destination); })}>{label}</Button>)}
           {canOpenDoctors && <Button icon="medical" disabled={busy}
-            onClick={() => void dispatch(dismiss).then((saved) => { if (saved) go('doctor', 'journal'); })}>Open Doctors</Button>}
+            onClick={() => void dispatch(dismiss).then((saved) => { if (saved) go('doctor', careOrigin); })}>Open Doctors</Button>}
+          {managePrescription && <Button icon="glasses" disabled={busy} onClick={() => void dispatch(dismiss).then((saved) => {
+            if (saved) go('accessories', visiblePage === 'doctor' && personId ? `doctor~${personId}` : 'doctor');
+          })}>Manage Prescription Frames</Button>}
+          {prenatalCare && <Button icon="medical" disabled={busy}
+            onClick={() => void dispatch(dismiss).then((saved) => { if (saved) go('reproductive-care', 'journal'); })}>Open Prenatal Care</Button>}
         </div>
         <Feedback error={problem} />
       </DetailDialog>}

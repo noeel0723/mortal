@@ -12,5 +12,6 @@ type ActivityMenuEntry = {
 };
 
 export const activityCatalog: readonly ActivityMenuEntry[] = [
+  { id: 'doctor', title: 'Doctor', description: 'Seek medical care.', icon: 'medical', route: 'doctor' },
   { id: 'love', title: 'Love', description: 'Find love and meet new people', icon: 'rose', route: 'love' },
 ];

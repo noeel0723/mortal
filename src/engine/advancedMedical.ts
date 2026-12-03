@@ -4,7 +4,7 @@ import type { ClinicScreening, MedicalEvent, MedicalVisit, TreatmentPlan } from 
 import { clinicScreenings } from './advancedMedicalTypes.ts';
 import { recordNotice } from './eventNotices.ts';
 import { canAccompany, caseVisibleToPlayer } from './health.ts';
-import { caseId, playerPatient } from './healthTypes.ts';
+import { caseId, illnesses, playerPatient } from './healthTypes.ts';
 import type { IllnessCase } from './healthTypes.ts';
 import { clamp, record } from './journal.ts';
 import { commitMedicalPayment, coverageOffer, medicalEntry, medicalPayment, medicalState, updateCoverage } from './medicalFinance.ts';
@@ -233,7 +233,9 @@ function screen(life: Life, service: ClinicScreening, payment: ReturnType<typeof
   const summary = service === 'prenatal' ? 'The clinic reviewed this pregnancy and recorded a prenatal visit.' :
     service === 'respiratory-vaccine' ? 'The clinic recorded this year’s respiratory protection against flu.' :
     service === 'checkup' ? (cases.length ? 'The clinician reviewed current symptoms and recorded any appropriate referrals.' : 'The checkup found no symptoms needing further assessment.') :
-    findings.length ? `The exam identified ${findings.length} relevant finding${findings.length > 1 ? 's' : ''}.` : 'This exam found no new concerns in the areas it checked.';
+    findings.length ? `The exam identified ${findings.length} relevant finding${findings.length > 1 ? 's' : ''}. ` +
+      `The clinic recorded ${findings.map(({ illness }) => illnesses[illness].name.toLowerCase()).join(', ')}.` :
+      'This exam found no new concerns in the areas it checked.';
   medicalEntry(life, { patient: playerPatient, event: 'prevention', detail: `${screeningNames[service]}. ${summary}`, expense: commitMedicalPayment(life, payment) });
   recordNotice(life, 'health', screeningNames[service], summary, { bank: -payment.patient }, 'medical');
 }

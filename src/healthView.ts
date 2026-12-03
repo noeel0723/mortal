@@ -50,11 +50,12 @@ export function illnessSummary(condition: IllnessCase) {
   return `${condition.diagnosis === 'diagnosed' ? definition.name : definition.symptoms} · ${status}`;
 }
 
-export function carePatients(life: Life, service: HealthService) {
+export function carePatients(life: Life, service: HealthService, patientId?: string) {
   if (!isPatientService(service)) return [];
   return life.illnesses.flatMap((condition) => {
     if (!matchesService(condition, service)) return [];
     const id = condition.patient;
+    if (patientId !== undefined && id !== patientId) return [];
     const self = id === playerPatient;
     const person = self ? undefined : findContact(life, id);
     if ((!self && !person?.alive) || !caseVisibleToPlayer(life, condition, person)) return [];
@@ -63,7 +64,7 @@ export function carePatients(life: Life, service: HealthService) {
   }).sort((first, second) => Number(second.id === playerPatient) - Number(first.id === playerPatient));
 }
 
-type VisitOption = { visit: HealthVisit; label: string; fee?: string; covered?: string; reputation?: number; issue: string | null };
+export type VisitOption = { visit: HealthVisit; label: string; fee?: string; covered?: string; reputation?: number; issue: string | null };
 
 function careOptions(life: Life, service: HealthService, patient?: ReturnType<typeof carePatients>[number]): VisitOption[] {
   const option = (visit: HealthVisit, label: string, reputation?: number): VisitOption => {
@@ -89,11 +90,11 @@ function careOptions(life: Life, service: HealthService, patient?: ReturnType<ty
   return [option({ service, ...target }, label)];
 }
 
-export function careSelection(life: Life, selection?: { service: HealthService; caseId?: string }) {
+export function careSelection(life: Life, selection?: { service: HealthService; caseId?: string }, patientId?: string) {
   if (!selection) return;
   const { service } = selection;
   const info = careServices[service];
-  const patients = carePatients(life, service);
+  const patients = carePatients(life, service, patientId);
   const patient = patients.find((item) => item.caseId === selection.caseId) ?? patients[0];
   const options = careOptions(life, service, patient);
   const empty = !patient && 'empty' in info;
