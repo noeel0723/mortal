@@ -1,3 +1,4 @@
+import { isSchoolCampusCohort } from '../data/academics.ts';
 import { eventById } from '../data/events.ts';
 import { libraryHobbies } from '../data/libraryEvents.ts';
 import { assetById, starterHome } from '../data/shops.ts';
@@ -180,7 +181,8 @@ export function decodeLife(json: string): Life {
       !schoolContacts.every((person: unknown) => savedPerson(person, version >= 3) && academicLevels.some((level) => level === person.stage) &&
         typeof person.friend === 'boolean' && (isSchoolStage(person.stage) ?
           (person.role === 'Teacher' || person.role === 'Classmate') && (person.role === 'Classmate' || !person.friend) &&
-            person.cohortId === undefined :
+            (person.cohortId === undefined ||
+              (version !== 1 && isSchoolCampusCohort(person.stage, person.cohortId))) :
           version !== 1 && typeof person.cohortId === 'string' && (person.role === 'Professor' || person.role === 'Student') &&
             (person.role === 'Student' ? integer(person.graduationAge, 18, maxAge) : !person.friend))) ||
       new Set([...family, ...schoolContacts].map((person) => person.id)).size !== family.length + schoolContacts.length)) ||

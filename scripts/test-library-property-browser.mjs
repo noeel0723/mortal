@@ -102,6 +102,8 @@ try {
   assert.equal(readingLife.character.attributes.energy, 0);
   const friend = readingLife.social.people.find(({ id }) => id === readerGuest.id);
   assert.equal(friend.friend, false);
+  await click('Acquaintances');
+  await click('Community / Clubs');
   await click(friend.name);
   await click(friend.name);
   await dialog('Character Profile').getByText(libraryMeeting.interest, { exact: false }).waitFor();
@@ -149,7 +151,11 @@ try {
   await click('Back to Activities');
   await click('Close Activities');
   await click('Family');
+  await click('Acquaintances');
+  await click('Neighborhood');
   await button(neighbor.name).waitFor();
+  await click('Back to Acquaintances');
+  await click('Back to Relationships');
   const beforeTime = await read('shopping-test');
   await click('Spend Time with All');
   await dialog('Time With Everyone').waitFor();

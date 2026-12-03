@@ -6,6 +6,7 @@ import { clamp } from './journal.ts';
 import { activeFor, communicationEnded, lastSuccessfulContact, relationshipMemory, relationshipState, stateFor, successfulContact, takingSpace, trackConnection, visibleConcerns } from './relationships.ts';
 import { friendshipStory } from './relationshipStories.ts';
 import { availability } from './socialContext.ts';
+import { canMakeFriend } from './workplace.ts';
 import type { FriendshipStage } from './localSocialTypes.ts';
 import type { Contact, Life } from './types.ts';
 
@@ -62,7 +63,7 @@ export function friendshipResponse(life: Life, person: Contact) {
   recordNotice(life, 'community', issue ? 'Maybe Another Time' : 'A Friendship Offer', text).relationships = [relationshipResult(life, person, before)];
 }
 
-export function acceptFriendship(life: Life, person: Contact) {
+export function acceptFriendship(life: Life, person: Contact, earned = false) {
   if (!('friend' in person)) return;
   const before = relationshipSnapshot(life, person);
   const profile = ensureNpc(life, person);
@@ -71,11 +72,12 @@ export function acceptFriendship(life: Life, person: Contact) {
   profile.formerFriend = false;
   profile.friendsSince ??= life.year;
   profile.friendship = { stage: 'casual', experiences, changed: life.year, last: life.year };
-  const story = `${friendshipStory(life, person)} We both wanted to stay in touch.`;
+  const story = earned ? `After making time for each other over the years, ${person.name} and I became friends.` :
+    `${friendshipStory(life, person)} We both wanted to stay in touch.`;
   successfulContact(life, person);
   relationshipMemory(life, person.id, 'meeting', 5, true, { text: story, source: 'experienced' });
   remember(life, person, story);
-  const notice = recordNotice(life, 'community', 'A New Friend', story, { happiness: 5 });
+  const notice = recordNotice(life, 'community', 'A New Friend', story, earned ? undefined : { happiness: 5 });
   notice.meter = resultMeter('Affection', before.bond.affection, person.bond.affection);
   notice.relationships = [relationshipResult(life, person, before)];
 }
@@ -115,6 +117,12 @@ export function friendshipExperience(life: Life, person: Contact, quality: numbe
   if (stage === 'close' && years >= 4 && experiences >= 7 && trust >= 72 && respect >= 62 && resentment <= 16 && score >= 71) next = 'best';
   profile.friendship = { ...current, stage: next, experiences, changed: next === stage ? current.changed : life.year, last: life.year,
     strain: Math.max(0, (current.strain ?? 0) - (gain > 0 ? 1 : 0)) };
+  if (!person.friend && stage === 'acquaintance' && current.last !== undefined && gain > 0 && experiences >= 3 && trust >= 50 &&
+    familiarity >= 38 && resentment <= 20 && score >= 61 && canMakeFriend(person) && !isFamily(life, person.id) &&
+    !activeFor(life, person.id) && !takingSpace(life, person.id)) {
+    acceptFriendship(life, person, true);
+    return;
+  }
   if (next !== stage) {
     const story = `After the time we’d spent together, ${person.name} and I had grown closer. I now considered them a ${friendshipLabels[next].toLowerCase()}.`;
     remember(life, person, story);

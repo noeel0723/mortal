@@ -127,7 +127,8 @@ export function Play({ life, page, personId, go, home, newLife }: {
   }
   const isJournal = page === 'journal';
   const schoolTitle = life.academic.enrollment ? educationTab(life) : undefined;
-  const person = personId && hasMetPlayer(life, personId) ? findContact(life, personId) : undefined;
+  const contactId = personId?.split('~')[0];
+  const person = contactId && hasMetPlayer(life, contactId) ? findContact(life, contactId) : undefined;
   const popup = eventPopup(life);
   const dismiss = popup?.dismiss;
   const canOpenDoctors = dismiss?.type === 'acknowledge-event' && !life.character.causeOfDeath && visiblePage !== 'doctor' &&

@@ -31,9 +31,17 @@ export const directoryCategories = ['All', 'Family', 'Neighborhood', 'School', '
 export type DirectorySort = typeof directorySorts[number];
 export type DirectoryCategory = typeof directoryCategories[number];
 
-export function relationshipSections(life: Life, query = '', category: DirectoryCategory = 'All', sort: DirectorySort = 'closeness'):
+function directoryPeople(life: Life, people: Contact[], query: string, category: DirectoryCategory, sort: DirectorySort) {
+  const term = query.trim().toLocaleLowerCase();
+  return people.filter((person) => person.name.toLocaleLowerCase().includes(term) &&
+    (category === 'All' || category === 'Archived' || contactContexts(life, person).includes(category)))
+    .sort((a, b) => sort === 'recent' ? npcProfile(life, b).lastInteraction - npcProfile(life, a).lastInteraction :
+      sort === 'closeness' ? relationshipSatisfaction(life, b) - relationshipSatisfaction(life, a) : a.name.localeCompare(b.name));
+}
+
+export function relationshipSections(life: Life, query = '', category: DirectoryCategory = 'All', sort: DirectorySort = 'closeness', includePassive = false):
   { title: string; people: Contact[]; loveLife?: boolean }[] {
-  const groups = relationshipGroups(life);
+  const groups = relationshipGroups(life, includePassive);
   const sections = [
     { title: 'Parents', people: groups.parents },
     { title: 'Family', people: groups.family },
@@ -46,16 +54,55 @@ export function relationshipSections(life: Life, query = '', category: Directory
     { title: 'Former Relationships', people: groups.former },
     { title: 'Remembered Loved Ones', people: groups.remembered },
   ];
-  function matches(person: Contact) {
-    return person.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()) &&
-      (category === 'All' || category === 'Archived' || contactContexts(life, person).includes(category));
+  const filter = (people: Contact[]) => directoryPeople(life, people, query, category, sort);
+  if (category === 'Archived') return [{ title: 'Archived Contacts', people: filter(groups.archived) }].filter(({ people }) => people.length);
+  if (includePassive) {
+    const order = ['Parents', 'Grandparents', 'Siblings', 'Family', 'Extended Family', 'Friends', 'Acquaintances',
+      'Love Life', 'Former Relationships', 'Remembered Loved Ones'];
+    sections.sort((a, b) => order.indexOf(a.title) - order.indexOf(b.title));
   }
-  const sorting = (a: Contact, b: Contact) => sort === 'recent' ? npcProfile(life, b).lastInteraction - npcProfile(life, a).lastInteraction :
-    sort === 'closeness' ? relationshipSatisfaction(life, b) - relationshipSatisfaction(life, a) : a.name.localeCompare(b.name);
-  if (category === 'Archived') return [{ title: 'Archived Contacts', people: groups.archived.filter(matches).sort(sorting) }].filter(({ people }) => people.length);
   return sections.map((group) => ({ ...group, loveLife: group.loveLife && !query && category === 'All',
-    people: group.people.filter((person) => (group.title === 'Remembered Loved Ones' || person.alive) && matches(person)).sort(sorting) }))
+    people: filter(group.people.filter((person) => group.title === 'Remembered Loved Ones' || person.alive)) }))
     .filter(({ people, loveLife }) => people.length || loveLife);
+}
+
+export const acquaintanceSources = {
+  school: { title: 'School', icon: 'school' },
+  university: { title: 'University', icon: 'university' },
+  work: { title: 'Work', icon: 'career' },
+  neighborhood: { title: 'Neighborhood', icon: 'home' },
+  community: { title: 'Community / Clubs', icon: 'art' },
+  other: { title: 'Other', icon: 'person' },
+} as const;
+export type AcquaintanceSource = keyof typeof acquaintanceSources;
+export const acquaintanceSource = (id?: string): AcquaintanceSource | undefined =>
+  id && Object.hasOwn(acquaintanceSources, id) ? id as AcquaintanceSource : undefined;
+
+function acquaintanceOrigin(life: Life, person: Contact): AcquaintanceSource {
+  const contexts = contactContexts(life, person);
+  if (contexts.includes('School')) return 'school';
+  if (contexts.includes('University')) return 'university';
+  if (contexts.includes('Workplace')) return 'work';
+  const meeting = npcProfile(life, person).firstMeeting?.source.toLowerCase();
+  if (meeting?.includes('neighborhood')) return 'neighborhood';
+  if (meeting && /library|hobby|club|community/.test(meeting)) return 'community';
+  if (contexts.includes('Neighborhood')) return 'neighborhood';
+  return contexts.includes('Community') || contexts.includes('Library') ? 'community' : 'other';
+}
+
+export function acquaintanceCatalog(life: Life, query = '', sort: DirectorySort = 'closeness') {
+  const people = directoryPeople(life, relationshipGroups(life, true).acquaintances, query, 'All', sort);
+  const grouped = new Map<AcquaintanceSource, Contact[]>();
+  for (const person of people) {
+    const source = acquaintanceOrigin(life, person);
+    const group = grouped.get(source);
+    if (group) group.push(person);
+    else grouped.set(source, [person]);
+  }
+  return (Object.keys(acquaintanceSources) as AcquaintanceSource[]).flatMap((source) => {
+    const group = grouped.get(source);
+    return group ? [{ source, ...acquaintanceSources[source], people: group }] : [];
+  });
 }
 
 export function socialRole(life: Life, person: Contact) {

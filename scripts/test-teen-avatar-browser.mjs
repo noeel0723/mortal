@@ -162,10 +162,13 @@ try {
   console.log('Seven PNG class portraits settled in ' + (Date.now() - start) + ' ms.');
 
   await navigate(page, path(maleId, 'relationships'));
-  const teenRow = page.getByRole('button', { name: teenContact.name, exact: true }).locator('.portrait');
+  const adultProfile = page.getByRole('img', { name: 'Portrait of ' + adultContact.name });
+  await navigate(page, path(maleId, 'acquaintance-source/other'));
   const adultRow = page.getByRole('button', { name: adultContact.name, exact: true }).locator('.portrait');
-  await png(teenRow, 'teen-female');
   await png(adultRow, 'adult-male');
+  await navigate(page, path(maleId, 'relationships'));
+  const teenRow = page.getByRole('button', { name: teenContact.name, exact: true }).locator('.portrait');
+  await png(teenRow, 'teen-female');
   assert.equal(await teenRow.evaluate((node) => node.offsetWidth), 56);
   if (output) await teenRow.screenshot({ path: resolve(output, 'relationship-44.png') });
   const beforeViews = await page.evaluate(saveSlot, { id: maleId });
@@ -173,7 +176,7 @@ try {
   await page.getByRole('button', { name: new RegExp('^' + teenContact.name) }).click();
   await png(page.getByRole('img', { name: 'Portrait of ' + teenContact.name }), 'teen-female');
   await navigate(page, path(maleId, 'person-info/' + adultContact.id));
-  await png(page.getByRole('img', { name: 'Portrait of ' + adultContact.name }), 'adult-male');
+  await png(adultProfile, 'adult-male');
   const afterViews = await page.evaluate(saveSlot, { id: maleId });
   assert.equal(afterViews.payload, beforeViews.payload);
   const savedNpc = decodeLife(afterViews.payload).social.people.find(({ id }) => id === teenContact.id);

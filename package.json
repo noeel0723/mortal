@@ -20,6 +20,7 @@
     "avatars:coverage": "node scripts/report-avatar-coverage.mjs",
     "test": "node --test --test-concurrency=4 tests/*.test.ts",
     "test:web:education": "node scripts/test-education-browser.mjs",
+    "test:web:school-experience": "node scripts/test-school-experience-browser.mjs",
     "test:web:career": "node scripts/test-career-browser.mjs",
     "test:web:health": "node scripts/test-health-browser.mjs",
     "test:web:avatar-preview": "node scripts/test-avatar-preview-browser.mjs",

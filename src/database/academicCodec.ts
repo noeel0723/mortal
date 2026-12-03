@@ -1,5 +1,5 @@
-import { institutionById, programById } from '../data/academics.ts';
-import { cities } from '../data/veyra.ts';
+import { institutionById, programById, schoolCampusById, schoolCohortId } from '../data/academics.ts';
+import { clubOffered, isSchoolClubId } from '../data/schoolClubs.ts';
 import { academicLevels, educationPaths } from '../engine/academicTypes.ts';
 import { isSchoolStage } from '../engine/school.ts';
 
@@ -12,8 +12,8 @@ const record = (value: unknown): value is Record<string, unknown> => typeof valu
 const int = (value: unknown, min: number, max: number): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
 const stat = (value: unknown) => int(value, 0, 100);
-const knownInstitution = (id: unknown) => typeof id === 'string' &&
-  (institutionById.has(id) || cities.some((city) => id === `public-${city}`));
+const knownInstitution = (id: unknown): id is string => typeof id === 'string' &&
+  (institutionById.has(id) || schoolCampusById.has(id));
 const knownProgram = (id: unknown) => typeof id === 'string' && (programById.has(id) || schoolProgram(id));
 const validLevel = (value: unknown) => academicLevels.some((level) => level === value);
 const nullableGrade = (value: unknown) => value === null || stat(value);
@@ -62,11 +62,16 @@ export function validAcademicState(value: unknown, birthYear: number, year: numb
     !stat(enrollment.performance) || typeof enrollment.performanceRecorded !== 'boolean' ||
     !stat(enrollment.attendance) || !stat(enrollment.stress)) return false;
   if (isSchoolStage(enrollment.level)) {
-    return enrollment.id === enrollment.programId && enrollment.programId === `school-${enrollment.level}` &&
-      enrollment.tuition === 0 && enrollment.yearsFunded === enrollment.yearsCompleted + 1;
+    const campus = schoolCampusById.get(enrollment.institutionId);
+    return !!campus && enrollment.programId === `school-${enrollment.level}` &&
+      ((enrollment.id === enrollment.programId && campus.id.startsWith('public-')) ||
+        enrollment.id === schoolCohortId(enrollment.level, campus.code)) &&
+      enrollment.tuition === 0 && enrollment.yearsFunded === enrollment.yearsCompleted + 1 &&
+      (enrollment.extracurricular === undefined ||
+        (isSchoolClubId(enrollment.extracurricular) && clubOffered(enrollment.level, enrollment.extracurricular)));
   }
   const program = programById.get(enrollment.programId);
-  return !!program && program.level === enrollment.level && program.institutionId === enrollment.institutionId &&
+  return enrollment.extracurricular === undefined && !!program && program.level === enrollment.level && program.institutionId === enrollment.institutionId &&
     program.tuition === enrollment.tuition && program.duration === enrollment.duration &&
     applications.some((item) => item.id === enrollment.id && item.programId === program.id &&
       item.result === 'enrolled' && item.year <= Number(enrollment.startedYear));

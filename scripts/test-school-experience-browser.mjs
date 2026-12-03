@@ -1,0 +1,173 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { eventById } from '../src/data/events.ts';
+import { createLife } from '../src/engine/create.ts';
+import { ensureNpc } from '../src/engine/npcs.ts';
+import { currentClass, isPeer } from '../src/engine/school.ts';
+import { advance } from '../src/engine/simulation.ts';
+import { acknowledgeEvents, openPlayPage, saveSlot, startBrowser, url } from './browserTestSupport.mjs';
+import { seedLife } from './lib/lifespan-browser-fixtures.mjs';
+
+const output = process.env.MORTAL_SCHOOL_SCREENSHOTS;
+if (output) await mkdir(output, { recursive: true });
+const browser = await startBrowser();
+try {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const id = 'school-experience-fixture';
+  let life = createLife(6, undefined, ['woman', 'man']);
+  while (life.character.age < 6 || life.pending) {
+    const event = life.pending;
+    const next = advance(life, event ? { type: 'choose', event, choice: eventById.get(event).choices[0].id } : { type: 'age' });
+    assert.ok(next.life, next.error);
+    life = next.life;
+  }
+  life.notices = [];
+  const peer = currentClass(life).find(isPeer);
+  const teacher = currentClass(life).find((contact) => !isPeer(contact));
+  assert.ok(peer && teacher);
+  Object.assign(peer.bond, { affection: 94, trust: 95, respect: 95, compatibility: 94, familiarity: 91, resentment: 0 });
+  ensureNpc(life, peer).traits.empathy = 94;
+  await page.goto(url);
+  await page.getByRole('button', { name: 'New Life', exact: true }).waitFor();
+  await seedLife(page, id, life);
+  await openPlayPage(page, id, 'education');
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  const heading = (name) => page.getByRole('heading', { name, exact: true });
+  const click = (name) => button(name).click();
+  const saved = async () => JSON.parse((await page.evaluate(saveSlot, { id })).payload);
+  const take = async (name, width) => {
+    const overflow = await page.locator('.game-content').evaluate((node) => node.scrollWidth > node.clientWidth);
+    assert.equal(overflow, false);
+    if (output) {
+      await page.mouse.move(0, 0);
+      await page.screenshot({ path: join(output, `${name}-${width}.png`) });
+    }
+  };
+  const rosterReady = () => page.waitForFunction(() => {
+    const portraits = [...document.querySelectorAll('.game-content .relationship-entry .portrait')];
+    return portraits.length > 0 && portraits.every((portrait) => portrait.dataset.avatarRenderer === 'png');
+  });
+  const schoolActions = page.getByRole('navigation', { name: 'School actions' });
+  const sources = page.getByRole('navigation', { name: 'Acquaintance sources' });
+  const widthOf = (loc) => loc.evaluate((node) => node.getBoundingClientRect().width);
+  for (const width of [320, 390, 1180]) {
+    await page.setViewportSize({ width, height: width > 390 ? 920 : 844 });
+    await heading('School').waitFor();
+    assert.deepEqual(await schoolActions.locator('button strong').allTextContents(), [
+      'Change Schools', 'Class', 'Faculty', 'School Nurse', 'Study Harder', 'Visit Library', 'Extracurricular Activities',
+    ]);
+    assert.equal(await button('Prepare for Exams').count(), 0);
+    assert.equal(await button('Socialize with Classmates').count(), 0);
+    await take('school', width);
+    await click('Class');
+    const classPortrait = button(peer.name).locator('[data-avatar-renderer="png"]');
+    await classPortrait.waitFor();
+    const classWidth = await widthOf(classPortrait);
+    assert.ok(classWidth > 40);
+    await rosterReady();
+    await take('class', width);
+    await click('Back to School');
+    await click('Close School');
+    await click('Family');
+    assert.equal(await button(peer.name).count(), 0);
+    const relative = button(life.family[0].name).locator('[data-avatar-renderer="png"]');
+    await relative.waitFor();
+    const ratio = classWidth / await widthOf(relative);
+    assert.ok(ratio >= .9 && ratio <= .95);
+    await click('Acquaintances');
+    assert.deepEqual(await sources.locator('button strong').allTextContents(), ['School']);
+    await take('acquaintances', width);
+    await click('School');
+    assert.ok(await button(peer.name).count());
+    await rosterReady();
+    await take('school-acquaintances', width);
+    await click('Back to Acquaintances');
+    await click('Back to Relationships');
+    await click('Close Relationships');
+    await click('School');
+    await click('Extracurricular Activities');
+    assert.equal(await button('Student Council').count(), 0);
+    assert.equal(await button('Art Club').count(), 1);
+    await take('extracurriculars', width);
+    await click('Back to School');
+  }
+
+  await click('Faculty');
+  await click(teacher.name);
+  await click(teacher.name);
+  await page.getByRole('dialog', { name: 'Character Profile' }).waitFor();
+  await page.keyboard.press('Escape');
+  await click('Back to Faculty');
+  await click('Back to School');
+  await click('School Nurse');
+  await click('Open Doctors');
+  await heading('Doctors').waitFor();
+  await click('Back to School Nurse');
+  await click('Back to School');
+  await click('Study Harder');
+  await page.getByRole('dialog', { name: 'Study Session' }).waitFor();
+  await acknowledgeEvents(page);
+  await click('Visit Library');
+  await page.locator('dialog[data-life-event][open]').waitFor();
+  await acknowledgeEvents(page, true);
+  await click('Extracurricular Activities');
+  await click('Art Club');
+  await click('Join Activity');
+  await page.getByRole('dialog', { name: 'Activity Joined' }).waitFor();
+  await acknowledgeEvents(page);
+  const withClub = await saved();
+  const origin = withClub.social.people.find(({ id }) => id.startsWith('npc-school-club-'));
+  assert.ok(origin && !origin.friend);
+  await page.reload();
+  await button('Leave Activity').waitFor();
+  await click('Back to Extracurricular Activities');
+  await click('Music Club');
+  assert.ok(await button('Join Activity').isDisabled());
+  await click('Back to Extracurricular Activities');
+  await click('Art Club');
+  await click('Leave Activity');
+  await page.getByRole('dialog', { name: 'Activity Left' }).waitFor();
+  await acknowledgeEvents(page);
+  assert.equal((await saved()).academic.enrollment.extracurricular, undefined);
+
+  await openPlayPage(page, id, 'relationships');
+  await click('Acquaintances');
+  await click('School');
+  const search = page.getByRole('searchbox', { name: 'Search contacts' });
+  await search.fill('no such name');
+  assert.equal(await button(peer.name).count(), 0);
+  await search.fill('');
+  await button(origin.name).waitFor();
+  await click(peer.name);
+  await click(peer.name);
+  await page.getByRole('dialog', { name: 'Character Profile' }).waitFor();
+  await page.keyboard.press('Escape');
+  await click('Have a Conversation');
+  await page.getByRole('dialog', { name: 'A Conversation' }).waitFor();
+  await acknowledgeEvents(page);
+  await click('Become Friends');
+  await page.getByRole('dialog', { name: 'A New Friend' }).waitFor();
+  await acknowledgeEvents(page);
+  await click('Back to School');
+  assert.equal(await button(peer.name).count(), 0);
+  await click('Back to Acquaintances');
+  await click('Back to Relationships');
+  await button(peer.name).waitFor();
+  assert.equal((await saved()).schoolContacts.find(({ id }) => id === peer.id).friend, true);
+
+  await openPlayPage(page, id, 'education');
+  await click('Change Schools');
+  await click(`${life.character.city} Community School`);
+  await page.getByRole('dialog', { name: 'School Changed' }).waitFor();
+  await acknowledgeEvents(page);
+  await click('Back to School');
+  await button(`${life.character.city} Community School`).waitFor();
+  await click('Class');
+  assert.equal(await button(peer.name).count(), 0);
+  assert.equal(await page.locator('.relationship-entry--roster').count(), 7);
+  assert.deepEqual(errors, []);
+  console.log('School roster sizes, care and transfers, clubs, acquaintance sources, and friendship passed at 320px, 390px, and desktop.');
+} finally { await browser.close(); }

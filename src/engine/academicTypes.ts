@@ -1,3 +1,5 @@
+import type { SchoolClubId } from '../data/schoolClubs.ts';
+
 export const academicLevels = ['primary', 'secondary', 'high', 'equivalency', 'vocational', 'undergraduate', 'postgraduate'] as const;
 export type AcademicLevel = typeof academicLevels[number];
 export type ProgramLevel = Exclude<AcademicLevel, 'primary' | 'secondary' | 'high'>;
@@ -20,6 +22,7 @@ export type Enrollment = {
   performanceRecorded: boolean;
   attendance: number;
   stress: number;
+  extracurricular?: SchoolClubId;
 };
 
 export type AcademicRecord = {
@@ -71,4 +74,6 @@ export type AcademicState = {
 
 export type AcademicAction =
   | { type: 'apply-program' | 'enroll-program' | 'apply-scholarship'; programId: string }
+  | { type: 'change-school'; institutionId: string }
+  | { type: 'school-club'; action: 'join' | 'leave'; club: SchoolClubId }
   | { type: 'pay-tuition' | 'drop-out' };

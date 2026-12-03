@@ -100,14 +100,15 @@ try {
   await click('Class');
   await heading('Professor').waitFor();
   await heading('Students').waitFor();
-  await page.locator('button.play-row').filter({ hasText: 'Professor ·' }).click();
+  const roster = (title) => page.locator('.play-group').filter({ has: heading(title) }).getByRole('button');
+  await roster('Professor').click();
   await click('Ask for Academic Help');
   await page.getByRole('dialog', { name: 'Help with Coursework' }).waitFor();
   await acknowledgeEvents(page);
   assert.ok(await button('Ask for Academic Help').isEnabled());
   assert.equal(await button('Become Friends').count(), 0);
   await click('Back to Class');
-  const student = page.locator('button.play-row').filter({ hasText: 'Student ·' }).first();
+  const student = roster('Students').first();
   const newFriend = await student.locator('strong').textContent();
   await student.click();
   await click('Become Friends');

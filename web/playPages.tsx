@@ -10,6 +10,8 @@ import { lifestyleDetails, lifestyleFacts, lifestylePages, mindAndBodyGroups } f
 import type { LifestyleGroup } from '../src/lifestyleView';
 import { isSocialPage, localSocialGroups, localSocialTitle, socialPages } from '../src/localSocialView';
 import { assetById, assetKinds } from '../src/data/shops';
+import { programById, schoolCampuses } from '../src/data/academics';
+import { clubOffered, isSchoolClubId, schoolClub, schoolClubIds } from '../src/data/schoolClubs';
 import type { AssetListing } from '../src/data/shops';
 import { backgroundLabels, genderLabels, talentLabels } from '../src/data/veyra';
 import { contactBondRows, contactConnectionGroups, contactHistory, contactInteractions, contactProfileRows, contactRole } from '../src/contactView';
@@ -20,10 +22,9 @@ import {
   financeEntries, financeOverview, financeYears, hiringOverview, jobIcon, jobListings, jobRatings, lifetimeEarnings, vacancyActions, vacancyRows,
 } from '../src/careerView';
 import type { JobFilters } from '../src/careerView';
-import { programById } from '../src/data/academics';
 import { jobById } from '../src/data/jobs';
 import { isSkillId, skillCategories, skills } from '../src/data/skills';
-import { educationStatus } from '../src/engine/academics';
+import { academicProgramName, educationStatus, institutionName } from '../src/engine/academics';
 import { workAge, workHours } from '../src/engine/career';
 import { industries } from '../src/engine/careerTypes';
 import { currentClass, findContact, isPeer, isSchoolStage } from '../src/engine/school';
@@ -32,7 +33,7 @@ import { giftIssue } from '../src/engine/gifts';
 import { intimacyGuests, intimacyIssue } from '../src/engine/intimacy';
 import { isDatingApp } from '../src/engine/dating';
 import type { DatingAppSource } from '../src/engine/dating';
-import { childParents, datingCandidates, datingControls, datingSummary, directoryCategories, directorySorts, familyTreeGroups, hookupControl, relationshipCareControls,
+import { acquaintanceCatalog, acquaintanceSource, acquaintanceSources, childParents, datingCandidates, datingControls, datingSummary, directoryCategories, directorySorts, familyTreeGroups, hookupControl, relationshipCareControls,
   relationshipControls, relationshipDialog, relationshipGroups, relationshipOverview, relationshipSections } from '../src/socialView';
 import type { DirectoryCategory, DirectorySort, RelationshipDialogKind } from '../src/socialView';
 import { accessoryIssue, applyAccessories, accessoryOptions, chooseGlasses, chooseLenses, hasVisionPrescription, noAccessories } from '../src/engine/appearance';
@@ -91,9 +92,16 @@ export const pageTitles = {
   records: 'Academic Records',
   withdraw: 'Leave Education',
   class: 'Class',
+  faculty: 'Faculty',
+  'change-schools': 'Change Schools',
+  'school-nurse': 'School Nurse',
+  extracurriculars: 'Extracurricular Activities',
+  'school-club': 'Activity Details',
   'class-person': 'Class Member',
   'class-person-info': 'Character Profile',
   relationships: 'Relationships',
+  acquaintances: 'Acquaintances',
+  'acquaintance-source': 'Acquaintances',
   'love-life': 'Love Life',
   'dating-profiles': 'Dating Profiles',
   'relationship-history': 'Relationship History',
@@ -178,8 +186,15 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   records: 'education',
   withdraw: 'education',
   class: 'education',
+  faculty: 'education',
+  'change-schools': 'education',
+  'school-nurse': 'education',
+  extracurriculars: 'education',
+  'school-club': 'extracurriculars',
   'class-person': 'class',
   person: 'relationships',
+  acquaintances: 'relationships',
+  'acquaintance-source': 'acquaintances',
   'tree-person': 'family-tree',
   'love-life': 'relationships',
   'dating-profiles': 'love-life',
@@ -240,7 +255,11 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
 }) {
   let parent = parentPages[page] ?? 'journal';
   if (page === 'style-care' && detail === 'accessory-shop') parent = 'accessories';
-  if (page === 'doctor' && (detail === 'journal' || detail === 'player-profile')) parent = detail;
+  if (page === 'doctor' && (detail === 'journal' || detail === 'player-profile' || detail === 'school-nurse')) parent = detail;
+  const origin = detail?.split('~')[1];
+  const acquaintanceParent = page === 'person' ? acquaintanceSource(origin) : undefined;
+  if (acquaintanceParent) parent = 'acquaintance-source';
+  if (page === 'class-person' && origin === 'faculty') parent = 'faculty';
   if (page === 'wellbeing-history' && detail === 'statistics') parent = 'statistics';
   if (page === 'love-life' && detail === 'love') parent = 'love';
   if (page === 'loans' && detail === 'finances') parent = 'finances';
@@ -255,13 +274,18 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   const trainingCategory = page === 'skill' ? skillCategory(detail?.split('~')[1]) : undefined;
   if (trainingCategory) parent = 'skill-training';
   const parentDetail = page === 'shop-item' ? assetById.get(detail ?? '')?.kind : page === 'club-member' ? detail?.split('~')[0] :
-    ownedSection === 'asset-records' ? ownedOrigin : trainingCategory;
+    ownedSection === 'asset-records' ? ownedOrigin : acquaintanceParent ?? trainingCategory;
   const titleFor = (target: GamePage, value?: string) => {
     if (target === 'style-care') return styleScreens[styleScreen(value)];
     if (isSocialPage(target)) return localSocialTitle(life, target, value);
     const instrument = target === 'fund' ? findFund(value) : undefined;
     if (instrument) return instrumentNames[instrument];
     if (target === 'education' && schoolTitle) return schoolTitle;
+    if (target === 'acquaintance-source') {
+      const source = acquaintanceSource(value);
+      return source ? acquaintanceSources[source].title : pageTitles[target];
+    }
+    if (target === 'school-club' && isSchoolClubId(value)) return schoolClub(value).name;
     if (target === 'world-city') return cityFromSlug(value) ?? pageTitles[target];
     if (target === 'shop-category') {
       const kind = shoppingCategory(value);
@@ -295,6 +319,18 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
 
 function PageGroup({ title, children }: { title: string; children: ReactNode }) {
   return <section className="play-group"><h2>{title}</h2><div className="play-group-content">{children}</div></section>;
+}
+
+function DirectoryTools({ query, sort, onQuery, onSort, filter }: {
+  query: string; sort: DirectorySort; onQuery: (value: string) => void; onSort: (value: DirectorySort) => void; filter?: ReactNode;
+}) {
+  return <div className="directory-tools">
+    <input type="search" aria-label="Search contacts" placeholder="Search contacts" value={query} onChange={(event) => onQuery(event.target.value)} />
+    {filter}
+    <select aria-label="Sort contacts" value={sort} onChange={(event) => onSort(event.target.value as DirectorySort)}>
+      {directorySorts.map((item) => <option key={item} value={item}>{`${item[0]!.toUpperCase()}${item.slice(1)}`}</option>)}
+    </select>
+  </div>;
 }
 
 function FlatDirectory({ label, children }: { label: string; children: ReactNode }) {
@@ -421,6 +457,57 @@ function PersonRow({ person, life, detail, onClick, opensDialog, disabled }: {
     detail={detail ?? `${role} · ${person.alive ? en.age(person.age) : 'Deceased'}`}>
     <PageMeter label="Affection" value={person.bond.affection} />
   </MenuRow>;
+}
+
+function RelationshipRow({ life, person, roster, onClick }: { life: Life; person: Contact; roster?: boolean; onClick: () => void }) {
+  const rosterRoleId = useId();
+  const id = roster ? rosterRoleId : `relationship-role-${person.id}`;
+  return <button type="button" className={`relationship-entry${roster ? ' relationship-entry--roster' : ''}`}
+    aria-label={person.name} aria-describedby={id} onClick={onClick}>
+    <span className="relationship-avatar" aria-hidden="true"><Portrait appearance={person.appearance} age={person.age} gender={person.gender} focusFace /></span>
+    <span className="relationship-copy">
+      <span className="relationship-name"><strong>{person.name}</strong> <span id={id}>{contactRole(person, roster ? undefined : life)}</span></span>
+      {person.alive ? <span className="relationship-meter">
+        <span>{roster ? 'Affection' : relationshipCondition(life, person)}</span>
+        <progress aria-label={roster ? 'Affection' : 'Relationship'} max={100} value={roster ? person.bond.affection : relationshipSatisfaction(life, person)} />
+      </span> : <span className="relationship-meter">Deceased</span>}
+    </span>
+    <span className="relationship-chevron" aria-hidden="true">›</span>
+  </button>;
+}
+
+function SchoolPage({ life, go, showingDetails }: { life: Life; go: Navigate; showingDetails: boolean }) {
+  const { busy, dispatch } = useGame();
+  const enrollment = life.academic.enrollment!;
+  const stage = academicProgramName(enrollment.programId);
+  const originalCampus = enrollment.institutionId === `public-${life.character.city}`;
+  const name = originalCampus ? institutionCard(life, enrollment).name : institutionName(enrollment.institutionId);
+  return <>
+    <div className="school-summary">
+      <MenuRow icon="school" title={name} detail={stage} opensDialog onClick={() => go('institution-info')}>
+        {enrollment.performanceRecorded ? <PageMeter label="Grades" value={enrollment.performance} /> : gradeLabel(enrollment)}
+      </MenuRow>
+    </div>
+    <h2 className="school-section-title">School Actions</h2>
+    <FlatDirectory label="School actions">
+      <MenuRow icon="school" title="Change Schools" detail="Choose another campus in your city." chevron onClick={() => go('change-schools')} />
+      <MenuRow icon="classroom" title="Class" detail="See your current class roster." chevron onClick={() => go('class')} />
+      <MenuRow icon="guidance" title="Faculty" detail="Meet your teacher and ask for help." chevron onClick={() => go('faculty')} />
+      <MenuRow icon="medical" title="School Nurse" detail="Review your health and find care." chevron onClick={() => go('school-nurse')} />
+      {academicActivities(life).filter(({ label }) => label === 'Study Harder' || label === 'Visit Library').map((item) =>
+        <MenuRow key={item.label} icon={item.icon} title={item.label} detail={item.issue ?? item.detail}
+          disabled={busy || !!item.issue} onClick={() => void dispatch(item.action)} />)}
+      <MenuRow icon="extracurricular" title="Extracurricular Activities" detail="Try a club or a school sport." chevron onClick={() => go('extracurriculars')} />
+      {life.character.age >= 16 && <MenuRow icon="decline" title="Drop Out" detail="Leave your current school enrollment." chevron onClick={() => go('withdraw')} />}
+    </FlatDirectory>
+    {showingDetails && <DetailDialog title="Institution Details" onDismiss={() => go('education', undefined, true)}>
+      <div className="detail-identity"><span className="play-row-icon"><Icon name="school" /></span>
+        <div><strong>{name}</strong><p>{stage}</p></div>
+      </div>
+      <Rows items={[{ label: 'Grades', value: gradeLabel(enrollment) }, ...enrollmentRows(life).slice(1)]} />
+      <MenuRow icon="history" title="Academic Records" chevron onClick={() => go('records', undefined, true)} />
+    </DetailDialog>}
+  </>;
 }
 
 function GroupEncounter({ life }: { life: Life }) {
@@ -989,6 +1076,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'institution-info': {
       const enrollment = life.academic.enrollment;
       const school = enrollment && isSchoolStage(enrollment.level);
+      if (school) return <SchoolPage life={life} go={go} showingDetails={page === 'institution-info'} />;
       const classmates = currentClass(life).filter(isPeer);
       const popularity = Math.round(classmates.reduce((total, contact) => total + contact.bond.affection, 0) / (classmates.length || 1));
       const fees = enrollmentControls(life);
@@ -1006,8 +1094,8 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
             </div>
             <Rows items={[{ label: 'Grades', value: gradeLabel(enrollment) }, ...enrollmentRows(life).slice(1)]} />
           </DetailDialog>}
-          <PageGroup title={school ? 'School activities' : 'Program activities'}>
-            <MenuRow icon="classroom" title="Class" detail={school ? 'Meet your teacher and classmates.' : 'Meet your professor and fellow students.'} onClick={() => go('class')}>
+          <PageGroup title="Program activities">
+            <MenuRow icon="classroom" title="Class" detail="Meet your professor and fellow students." onClick={() => go('class')}>
               <PageMeter label="Popularity" value={popularity} />
             </MenuRow>
             <ControlRows controls={academicActivities(life)} go={go} />
@@ -1023,6 +1111,9 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       </>;
     }
     case 'withdraw':
+      if (isSchoolStage(life.academic.enrollment?.level) && character.age < 16) {
+        return <p className="play-empty">Dropping out is available from age 16.</p>;
+      }
       return <PageGroup title="Confirm withdrawal">
         <p className="play-empty">Leaving ends this enrollment. Tuition already paid stays in your transaction history.</p>
         <ControlRows controls={[academicControl(life, { type: 'drop-out' }, 'Confirm Dropout', 'decline')]} go={go} />
@@ -1051,54 +1142,114 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
           {rows.length ? <Rows items={rows} /> : <p className="play-empty">No records yet.</p>}
         </PageGroup>
       ));
-    case 'class': {
+    case 'change-schools': {
+      const enrollment = life.academic.enrollment;
+      if (!enrollment || !isSchoolStage(enrollment.level)) return <p className="play-empty">You are not enrolled in school.</p>;
+      return <FlatDirectory label="Available school campuses">
+        {schoolCampuses(character.city).map(({ id, name }) => {
+          const current = enrollment.institutionId === id;
+          const item = academicControl(life, { type: 'change-school', institutionId: id }, name, 'school');
+          return <MenuRow key={id} icon="school" title={name} detail={current ? 'Current school' : item.issue ??
+            (enrollment.extracurricular ? 'Keep your grades. Your current activity ends when you transfer.' : 'Transfer within your city and keep your grades.')}
+            disabled={busy || !!item.issue} onClick={() => void dispatch(item.action)} />;
+        })}
+      </FlatDirectory>;
+    }
+    case 'school-nurse':
+      if (!isSchoolStage(life.academic.enrollment?.level)) return <p className="play-empty">The school nurse is available while enrolled in school.</p>;
+      return <>
+        <PageGroup title="Health"><Rows items={[
+          { label: 'Health', value: `${character.attributes.health}%` },
+          { label: 'Active conditions', value: String(life.illnesses.filter(({ patient }) => patient === playerPatient).length) },
+        ]} /></PageGroup>
+        <FlatDirectory label="School nurse options">
+          <MenuRow icon="medical" title="Open Doctors" detail="Review conditions and appointment options." chevron onClick={() => go('doctor', 'school-nurse')} />
+        </FlatDirectory>
+      </>;
+    case 'extracurriculars':
+    case 'school-club': {
+      const enrollment = life.academic.enrollment;
+      if (!enrollment || !isSchoolStage(enrollment.level)) return <p className="play-empty">School clubs require an active school enrollment.</p>;
+      if (page === 'school-club') {
+        if (!isSchoolClubId(detail) || !clubOffered(enrollment.level, detail)) return <p className="play-empty">This activity is not offered at your school stage.</p>;
+        const club = schoolClub(detail);
+        const joined = enrollment.extracurricular === detail;
+        const item = academicControl(life, { type: 'school-club', action: joined ? 'leave' : 'join', club: detail },
+          joined ? 'Leave Activity' : club.tryout ? 'Try Out' : 'Join Activity', club.icon);
+        return <PageGroup title={joined ? 'Your membership' : 'About the activity'}>
+          <p className="play-empty">{club.description}</p>
+          <MenuRow icon={item.icon} title={item.label} detail={item.issue ?? undefined} disabled={busy || !!item.issue} onClick={() => void dispatch(item.action)} />
+        </PageGroup>;
+      }
+      const stage = enrollment.level;
+      const joined = enrollment.extracurricular;
+      const row = (id: typeof schoolClubIds[number]) => {
+        const club = schoolClub(id);
+        return <MenuRow key={id} icon={club.icon} title={club.name} detail={club.description} chevron onClick={() => go('school-club', id)} />;
+      };
+      return <>
+        <h2 className="school-section-title">Current Activity</h2>
+        <FlatDirectory label="Current activity">{joined ? row(joined) : <p className="play-empty">You can join one activity at a time.</p>}</FlatDirectory>
+        <h2 className="school-section-title">Available Activities</h2>
+        <FlatDirectory label="Available activities">{schoolClubIds.filter((id) => id !== joined && clubOffered(stage, id)).map(row)}</FlatDirectory>
+      </>;
+    }
+    case 'class':
+    case 'faculty': {
       const contacts = currentClass(life);
       if (!contacts.length) return <p className="play-empty">You are not enrolled in a class.</p>;
       const school = life.academic.enrollment && isSchoolStage(life.academic.enrollment.level);
       return <>
         <PageGroup title={school ? 'Teacher' : 'Professor'}>
           {contacts.filter((contact) => !isPeer(contact)).map((contact) =>
-            <PersonRow key={contact.id} person={contact} onClick={() => go('class-person', contact.id)} />)}
+            <RelationshipRow key={contact.id} life={life} person={contact} roster
+              onClick={() => go('class-person', page === 'faculty' ? `${contact.id}~faculty` : contact.id)} />)}
         </PageGroup>
-        <PageGroup title={school ? 'Classmates' : 'Students'}>
+        {page === 'class' && <PageGroup title={school ? 'Classmates' : 'Students'}>
           {contacts.filter(isPeer).map((contact) =>
-            <PersonRow key={contact.id} person={contact} onClick={() => go('class-person', contact.id)} />)}
-        </PageGroup>
+            <RelationshipRow key={contact.id} life={life} person={contact} roster onClick={() => go('class-person', contact.id)} />)}
+        </PageGroup>}
       </>;
     }
     case 'relationships': {
       const issue = spendTimeAllIssue(life);
-      const sections = relationshipSections(life, directoryQuery, directoryCategory, directorySort);
+      const sections = relationshipSections(life, directoryQuery, directoryCategory, directorySort, true);
       return <div className="relationship-list">
         <div className="relationship-directory">
-          <div className="directory-tools">
-            <input type="search" aria-label="Search contacts" placeholder="Search contacts" value={directoryQuery} onChange={(event) => setDirectoryQuery(event.target.value)} />
+          <DirectoryTools query={directoryQuery} sort={directorySort} onQuery={setDirectoryQuery} onSort={setDirectorySort} filter={
             <select aria-label="Contact category" value={directoryCategory} onChange={(event) => setDirectoryCategory(event.target.value as DirectoryCategory)}>
               {directoryCategories.map((item) => <option key={item} value={item}>{item === 'All' ? 'All categories' : item}</option>)}
             </select>
-            <select aria-label="Sort contacts" value={directorySort} onChange={(event) => setDirectorySort(event.target.value as DirectorySort)}>
-              {directorySorts.map((item) => <option key={item} value={item}>{item === 'recent' ? 'Recent' : `${item[0]!.toUpperCase()}${item.slice(1)}`}</option>)}
-            </select>
-          </div>
+          } />
           {!sections.length && <p className="play-empty">No contacts match these filters.</p>}
           {sections.map(({ title, people, loveLife }) => <PageGroup key={title} title={title}>
-            {people.map((person) => <button key={person.id} type="button" className="relationship-entry" aria-label={person.name}
-              aria-describedby={`relationship-role-${person.id}`} onClick={() => go('person', person.id)}>
-              <span className="relationship-avatar" aria-hidden="true"><Portrait appearance={person.appearance} age={person.age} gender={person.gender} focusFace /></span>
-              <span className="relationship-copy">
-                <span className="relationship-name"><strong>{person.name}</strong> <span id={`relationship-role-${person.id}`}>{contactRole(person, life)}</span></span>
-                {person.alive ? <span className="relationship-meter">
-                  <span>{relationshipCondition(life, person)}</span><progress aria-label="Relationship" max={100} value={relationshipSatisfaction(life, person)} />
-                </span> : <span className="relationship-meter">Deceased</span>}
-              </span>
-              <span className="relationship-chevron" aria-hidden="true">›</span>
-            </button>)}
+            {title === 'Acquaintances' ? <MenuRow icon="relationships" title="Acquaintances" detail="Browse contacts by where you met."
+              value={String(people.length)} chevron onClick={() => go('acquaintances')} /> :
+              people.map((person) => <RelationshipRow key={person.id} life={life} person={person} onClick={() => go('person', person.id)} />)}
             {loveLife && <MenuRow icon="rose" title="Open Love Life" detail="Dating, connections, and relationship history." onClick={() => go('love-life')} />}
           </PageGroup>)}
         </div>
         <button className="relationship-all" type="button" disabled={busy || !!issue} aria-describedby={issue ? 'relationship-all-issue' : undefined}
           onClick={() => void dispatch({ type: 'spend-time-all' })}><Icon name="hours" /> Spend Time with All</button>
         {issue && <p className="relationship-unavailable" id="relationship-all-issue">{issue}</p>}
+      </div>;
+    }
+    case 'acquaintances':
+    case 'acquaintance-source': {
+      const catalogs = acquaintanceCatalog(life, directoryQuery, directorySort);
+      const source = acquaintanceSource(detail);
+      const people = catalogs.find((item) => item.source === source)?.people ?? [];
+      return <div className="acquaintance-directory">
+        <DirectoryTools query={directoryQuery} sort={directorySort} onQuery={setDirectoryQuery} onSort={setDirectorySort} />
+        {page === 'acquaintances' ? <FlatDirectory label="Acquaintance sources">
+          {catalogs.map(({ source, title, icon, people }) => <MenuRow key={source} icon={icon} title={title}
+            value={String(people.length)} chevron onClick={() => go('acquaintance-source', source)} />)}
+          {!catalogs.length && <p className="play-empty">No acquaintances match your search.</p>}
+        </FlatDirectory> : <>
+          {!people.length && <p className="play-empty">No acquaintances to show in this category.</p>}
+          {people.map((person) => <RelationshipRow key={person.id} life={life} person={person}
+            onClick={() => go('person', `${person.id}~${source}`)} />)}
+        </>}
       </div>;
     }
     case 'family-tree':
@@ -1190,10 +1341,11 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       const base = page === 'work-person' || page === 'work-person-info' ? 'work-person' :
         page === 'class-person' || page === 'class-person-info' ? 'class-person' :
           page === 'tree-person' || page === 'tree-person-info' ? 'tree-person' : 'person';
+      const profileDetail = detail ?? contact.id;
       return <>
         <PageGroup title="Character">
           <PersonRow person={contact} life={life} detail={contact.alive ? `${overview?.summary ?? en.age(contact.age)} · ${relationshipCondition(life, contact)} · ${relationshipSatisfaction(life, contact)}%` : 'Deceased'}
-            opensDialog onClick={() => go(`${base}-info`, contact.id)} />
+            opensDialog onClick={() => go(`${base}-info`, profileDetail)} />
         </PageGroup>
         {social.length > 0 && <PageGroup title={contact.role === 'Child' ? 'Parenting' : 'Love Life'}>
           {social.map(socialRow)}
@@ -1233,7 +1385,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
             setGiftShop(undefined);
             void dispatch({ type: 'give-gift', person: contact.id, gift });
           }} />}
-        {showingProfile && <DetailDialog title="Character Profile" onDismiss={() => go(base, contact.id, true)}>
+        {showingProfile && <DetailDialog title="Character Profile" onDismiss={() => go(base, profileDetail, true)}>
           <div className="detail-identity"><Portrait appearance={contact.appearance} age={contact.age} gender={contact.gender} label={`Portrait of ${contact.name}`} />
             <div><strong>{contact.name}</strong><p>{contactRole(contact, life)}</p></div>
           </div>

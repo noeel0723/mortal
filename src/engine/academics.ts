@@ -1,4 +1,5 @@
-import { institutionById, programById } from '../data/academics.ts';
+import { institutionById, programById, schoolCampusById, schoolCampuses, schoolCohortId } from '../data/academics.ts';
+import { schoolClub } from '../data/schoolClubs.ts';
 import { jobById } from '../data/jobs.ts';
 import type { Program } from '../data/academics.ts';
 import { educationLabels } from '../data/veyra.ts';
@@ -9,6 +10,7 @@ import { medicalFocusPenalty, onMedicalLeave } from './medicalFunction.ts';
 import { seededRandom } from './random.ts';
 import { recordNotice } from './eventNotices.ts';
 import { createProgramClass, createSchoolClass, educationAt, isSchoolStage } from './school.ts';
+import { performSchoolClubAction, schoolClubIssue, settleSchoolClub } from './schoolActivities.ts';
 import { developAcademicSkills } from './skillIntegration.ts';
 import type { AcademicAction, AcademicRecord, AcademicState, Enrollment, GraduationPath, QualificationLevel } from './academicTypes.ts';
 import type { Character, Life, SchoolContact, SchoolStage } from './types.ts';
@@ -44,7 +46,7 @@ function schoolEnrollment(character: Character, stage: SchoolStage): Enrollment 
 }
 
 export function institutionName(id: string) {
-  return institutionById.get(id)?.name ?? (id.startsWith('public-') ? `${id.slice(7)} Public Schools` : id);
+  return institutionById.get(id)?.name ?? schoolCampusById.get(id)?.name ?? id;
 }
 
 export function academicProgramName(id: string) {
@@ -138,6 +140,13 @@ export function academicActionIssue(life: Life, action: AcademicAction): string 
   if (life.character.causeOfDeath) return 'This life has already ended.';
   if (life.pending) return 'Resolve the pending decision first.';
   const enrollment = life.academic.enrollment;
+  if (action.type === 'school-club') return schoolClubIssue(life, action);
+  if (action.type === 'change-school') {
+    if (!enrollment || !isSchoolStage(enrollment.level)) return 'You are not enrolled in school.';
+    if (!schoolCampuses(life.character.city).some(({ id }) => id === action.institutionId)) return 'Choose a campus in your city.';
+    if (enrollment.institutionId === action.institutionId) return 'You already attend this school.';
+    return life.usedActions.includes('change-school') ? 'You can change schools again next school year.' : null;
+  }
   if (action.type === 'drop-out') return enrollment ? null : 'You are not enrolled.';
   if (action.type === 'pay-tuition') {
     if (!enrollment || !isTuitionDue(enrollment)) return 'There is no tuition due.';
@@ -196,7 +205,24 @@ function recordCompletion(life: Life, enrollment: Enrollment, outcome: AcademicR
 export function performAcademicAction(life: Life, action: AcademicAction) {
   const issue = academicActionIssue(life, action);
   if (issue) return issue;
-  if (action.type === 'pay-tuition') {
+  if (action.type === 'school-club') {
+    performSchoolClubAction(life, action);
+  } else if (action.type === 'change-school') {
+    const previous = life.academic.enrollment!;
+    const stage = previous.level as SchoolStage;
+    const campus = schoolCampusById.get(action.institutionId)!;
+    const legacy = campus.id.startsWith('public-') && life.schoolContacts.some((person) =>
+      person.stage === stage && !person.cohortId && person.city === life.character.city);
+    const id = legacy ? previous.programId : schoolCohortId(stage, campus.code);
+    const { extracurricular, ...progress } = previous;
+    life.academic.enrollment = { ...progress, id, institutionId: campus.id };
+    life.usedActions.push('change-school');
+    if (!legacy && !life.schoolContacts.some(({ cohortId }) => cohortId === id)) {
+      meetClass(life, createSchoolClass(life, stage, false, id), campus.name);
+    }
+    const club = extracurricular ? ` I left ${schoolClub(extracurricular).name} at my previous school.` : '';
+    recordNotice(life, 'school', 'School Changed', `I transferred to ${campus.name} and kept my school progress.${club}`);
+  } else if (action.type === 'pay-tuition') {
     fundTerm(life, life.academic.enrollment!);
   } else if (action.type === 'drop-out') {
     const enrollment = life.academic.enrollment!;
@@ -273,6 +299,7 @@ export function advanceAcademics(life: Life, random: ReturnType<typeof seededRan
   let graduatedHigh = false;
   if (enrollment && !isTuitionDue(enrollment)) {
     annualPerformance(life, enrollment, random);
+    settleSchoolClub(life, enrollment);
     if (enrollment.performance >= 45 && enrollment.attendance >= 45) {
       developAcademicSkills(life, enrollment.programId, enrollment.performance >= 75 ? 3 : 2);
     }

@@ -14,7 +14,7 @@ export function friendshipLabel(life: Life, person: Contact) {
   return friendshipLabels[stage];
 }
 
-export function relationshipGroups(life: Life) {
+export function relationshipGroups(life: Life, includePassive = false) {
   const former = (person: Contact) => {
     const romance = romanceFor(life, person.id);
     const friendship = friendshipLabel(life, person);
@@ -40,9 +40,9 @@ export function relationshipGroups(life: Life) {
     prospects: known.filter(({ id, alive }) => alive && ['getting-to-know', 'interest'].includes(romanceFor(life, id)?.status ?? '')),
     friends: shown.filter((person) => !isFamily(life, person.id) && !partnerIds.has(person.id) && 'friend' in person && person.friend && !former(person)),
     acquaintances: shown.filter((person) => person.alive && !partnerIds.has(person.id) && !isFamily(life, person.id) &&
-      'friend' in person && !person.friend && !former(person) && (isWorkContact(person) ? isWorkAcquaintance(person) :
+      'friend' in person && !person.friend && !former(person) && (isWorkContact(person) ? includePassive || isWorkAcquaintance(person) :
       person.role === 'Acquaintance' || romanceFor(life, person.id)?.status === 'interest' ||
-      ('stage' in person && isPeer(person) && isCurrentClassContact(life, person)))),
+      ('stage' in person && (includePassive || (isPeer(person) && isCurrentClassContact(life, person)))))),
     former: shown.filter((person) => !partnerIds.has(person.id) && !isFamily(life, person.id) && former(person)),
     archived: known.filter(({ id, alive }) => alive && relationshipState(life, id)?.archived && !isFamily(life, id) && !partnerIds.has(id)),
     remembered: known.filter(({ alive }) => !alive),

@@ -79,6 +79,8 @@ try {
   assert.equal(await intro.count(), 1);
 
   await button(page, 'Family').click();
+  await button(page, 'Acquaintances').click();
+  await button(page, 'Other').click();
   await button(page, partner.name).click();
   await button(page, partner.name).click();
   const profile = page.getByRole('dialog', { name: 'Character Profile' });

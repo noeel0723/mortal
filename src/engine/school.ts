@@ -21,14 +21,16 @@ export function educationAt(age: number): Education {
   return age < 18 ? 'high' : 'completed';
 }
 
-export function createSchoolClass(life: Life, stage: SchoolStage, legacyAppearance = false): SchoolContact[] {
+export function createSchoolClass(life: Life, stage: SchoolStage, legacyAppearance = false, cohortId?: string): SchoolContact[] {
   const { character } = life;
-  const random = seededRandom(life.seed ^ Math.imul(entryAges[stage], 0x9e3779b9));
+  const stageSeed = life.seed ^ Math.imul(entryAges[stage], 0x9e3779b9);
+  const seed = cohortId ? [...cohortId].reduce((state, letter) => Math.imul(state ^ letter.charCodeAt(0), 16777619), stageSeed) : stageSeed;
+  const random = seededRandom(seed);
   const pickName = npcNamePicker(life, true);
   const yearsEnrolled = Math.max(0, character.age - entryAges[stage]);
   return Array.from({ length: 7 }, (_, index) => {
     const teacher = index === 0;
-    const id = `school-${stage}-${index}`;
+    const id = `${cohortId ?? `school-${stage}`}-${index}`;
     const identity = pickName(seededRandom(random.integer(0, 0xffffffff)));
     const gender = legacyAppearance ? identity.gender : activeGender(life.seed, id, identity.gender);
     const role = teacher ? 'Teacher' : 'Classmate';
@@ -40,7 +42,7 @@ export function createSchoolClass(life: Life, stage: SchoolStage, legacyAppearan
       city: character.city,
       health: random.integer(70, 98),
       alive: true,
-      stage,
+      stage, ...(cohortId && { cohortId }),
       friend: false,
       bond: {
         affection: random.integer(24, 60), trust: random.integer(20, 50),
@@ -78,7 +80,7 @@ export function createProgramClass(life: Life, enrollment: Enrollment): SchoolCo
 
 export function isCurrentClassContact(life: Life, person: SchoolContact) {
   const active = life.academic.enrollment;
-  return !!active && (person.cohortId ? person.cohortId === active.id : person.stage === active.level);
+  return !!active && (person.cohortId ?? `school-${person.stage}`) === active.id;
 }
 
 export function currentClass(life: Life) {

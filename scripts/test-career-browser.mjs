@@ -111,6 +111,10 @@ try {
   await colleague.waitFor();
   await openRelationships();
   assert.equal(await button(coworkerName).count(), 0);
+  await click('Acquaintances');
+  await click('Work');
+  await button(coworkerName).waitFor();
+  assert.equal((await read()).career.contacts.find(({ id }) => id === coworker.id).friend, false);
   await page.goto(coworkersUrl);
   await colleague.click();
   assert.ok(await button('Become Friends').isDisabled());
@@ -128,8 +132,9 @@ try {
   assert.ok(await button('Spend Time Together').isEnabled());
   assert.ok((await read()).journal.at(-1).text.includes(coworkerName));
   await openRelationships();
-  const acquaintances = groups.filter({ has: page.getByRole('heading', { name: 'Acquaintances', exact: true }) });
-  await acquaintances.getByRole('button', { name: coworkerName, exact: true }).getByText('Acquaintance', { exact: true }).waitFor();
+  await click('Acquaintances');
+  await click('Work');
+  await button(coworkerName).getByText('Acquaintance', { exact: true }).waitFor();
   await click(coworkerName);
   const affectionBeforeFriendship = (await read()).career.contacts.find(({ id }) => id === coworker.id).bond.affection;
   await click('Become Friends');
@@ -139,7 +144,9 @@ try {
   await openRelationships();
   const friends = groups.filter({ has: page.getByRole('heading', { name: 'Friends', exact: true }) });
   await friends.getByRole('button', { name: coworkerName, exact: true }).waitFor();
-  assert.equal(await acquaintances.getByRole('button', { name: coworkerName, exact: true }).count(), 0);
+  await click('Acquaintances');
+  await click('Work');
+  assert.equal(await button(coworkerName).count(), 0);
   assert.equal((await read()).career.contacts.find(({ id }) => id === coworker.id).bond.affection, affectionBeforeFriendship);
   await page.goto(coworkersUrl);
   await click(coworkerName);

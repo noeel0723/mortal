@@ -90,14 +90,16 @@ export function parentTendency(life: Life, person: Contact) {
 
 export function contactContexts(life: Life, person: Contact) {
   const { id } = person;
+  const profile = npcProfile(life, person);
   const result: string[] = [];
   if (id.includes('neighborhood')) result.push('Neighborhood');
   if ('stage' in person) result.push(person.stage === 'undergraduate' || person.stage === 'postgraduate' || person.stage === 'vocational' ? 'University' : 'School');
+  if (id.startsWith('npc-school-club-')) result.push('School');
   if ('employerId' in person) result.push('Workplace');
   if (id.includes('club-') || id.includes('hobbies') || Object.values(life.social.local?.memberships ?? {}).some(({ members }) => members.includes(id))) result.push('Community');
   if (id.includes('library') || id.includes('reading-')) result.push('Library');
   if (id.startsWith('npc-dating-') || id.startsWith('npc-hookup-')) result.push('Dating');
-  if (npcProfile(life, person).introduced) result.push('Mutual Connections');
+  if (profile.introduced) result.push('Mutual Connections');
   if (isFamily(life, id)) result.push('Family');
   if (!result.length) result.push('Other Encounters');
   return result;

@@ -1,5 +1,6 @@
 import type { ProgramLevel, QualificationLevel } from '../engine/academicTypes.ts';
-import type { City, Talent } from '../engine/types.ts';
+import type { City, SchoolStage, Talent } from '../engine/types.ts';
+import { cities } from './veyra.ts';
 
 export type Institution = {
   id: string; name: string; city: City; reputation: number; admissionScore: number;
@@ -39,3 +40,16 @@ export const programs = [
 
 export const programById: ReadonlyMap<string, Program> = new Map(programs.map((program) => [program.id, program]));
 export const institutionById = new Map(institutions.map((institution) => [institution.id, institution]));
+
+export function schoolCampuses(city: City) {
+  const slug = city.toLowerCase().replaceAll(' ', '-');
+  return [
+    { id: `public-${city}`, name: `${city} Public Schools`, code: `${slug}-public` },
+    { id: `community-school-${city}`, name: `${city} Community School`, code: `${slug}-community` },
+  ];
+}
+
+export const schoolCampusById = new Map(cities.flatMap(schoolCampuses).map((campus) => [campus.id, campus]));
+export const schoolCohortId = (stage: SchoolStage, code: string) => `school-${stage}-campus-${code}`;
+export const isSchoolCampusCohort = (stage: SchoolStage, id: unknown) =>
+  [...schoolCampusById.values()].some(({ code }) => id === schoolCohortId(stage, code));
