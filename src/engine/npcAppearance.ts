@@ -85,6 +85,11 @@ type StylePool = {
 const styleCache = new Map<AvatarTemplateId, StylePool>();
 const everydayHats = ['Black Cap', 'White Cap'] as const;
 
+export function proceduralGroomingChoices(age: number) {
+  const supported = new Set((['man', 'woman'] as const).flatMap((gender) => stylePool({ age, gender })?.hair.map(({ value }) => value) ?? []));
+  return appearanceOptions.hair.values.filter((value) => supported.has(value));
+}
+
 function stylePool({ age, gender }: Context) {
   const stage = portraitAge(age);
   const id = avatarTemplateFor(stage, gender);
@@ -118,7 +123,13 @@ function compatible(appearance: Appearance, context: Context) {
 
 export function generateNpcAppearanceV2(seed: number, id: string, context: Context, physical?: NpcPhysicalTraits): Appearance {
   const pool = stylePool(context);
-  if (!pool) return { ...generateAppearance(seed, id), ...physical };
+  if (!pool) {
+    const legacy = generateAppearance(seed, id);
+    const choices = proceduralGroomingChoices(context.age);
+    const hair = choices.includes(legacy.hair) ? legacy.hair :
+      choices[Math.floor(appearanceRandom(seed, id, 'hair').next() * choices.length)] ?? 'Bald';
+    return { ...legacy, ...physical, hair };
+  }
   const hairRoll = appearanceRandom(seed, id, 'hair').next();
   const outfitRoll = appearanceRandom(seed, id, 'clothing').next();
   const appearance: Appearance = { ...(physical ?? generateNpcPhysicalTraitsV2(seed, id, context.gender)), hair: choose(pool.hair, hairRoll) ?? 'Bald',

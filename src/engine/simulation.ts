@@ -264,7 +264,8 @@ export function befriendIssue(life: Life, id: string) {
   return null;
 }
 
-export function advance(previous: Life, action: Action): { life: Life; error?: never } | { error: string; life?: never } {
+export function advance(previous: Life, action: Action, appearanceIssueFor?: (life: Life, action: Action) => string | undefined):
+  { life: Life; error?: never } | { error: string; life?: never } {
   if (action.type === 'acknowledge-event') {
     const notice = previous.notices[0];
     if (previous.pending || notice?.entry !== action.entry) return { error: 'This event is no longer available.' };
@@ -273,6 +274,8 @@ export function advance(previous: Life, action: Action): { life: Life; error?: n
   }
   if (previous.character.causeOfDeath) return { error: 'This life has already ended.' };
   if (previous.pending && action.type !== 'choose') return { error: 'Resolve the pending decision first.' };
+  const compatibilityIssue = appearanceIssueFor?.(previous, action);
+  if (compatibilityIssue) return { error: compatibilityIssue };
   const life = structuredCloneLife(previous);
   switch (action.type) {
     case 'lifestyle-routine': case 'fitness-session': case 'gym': case 'personal-leisure': case 'lifestyle-together': {

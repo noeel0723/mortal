@@ -10,10 +10,13 @@ import { portraitAge } from '../src/portraits/portraitAge';
 import { resolvePlayableAvatar, webAvatarTemplateSupport } from '../src/portraits/avatarScene';
 import { WebAvatarPng } from './avatarPng';
 import { webAvatarSource } from './avatarSources';
+import { webAppearanceCatalog } from './appearanceCatalog';
 
 export function webFittedOutfitLabels({ age, gender }: Pick<Life['character'], 'age' | 'gender'>) {
-  const id = avatarTemplateFor(portraitAge(age), gender);
+  const stage = portraitAge(age);
+  const id = avatarTemplateFor(stage, gender);
   const labels = id && webAvatarTemplateSupport.includes(id) ? fittedBasicOutfitLabels(id) : undefined;
+  if (stage === 'infant' && labels?.[0]) return labels.map((label) => label ?? labels[0]!);
   return labels?.every((label) => label !== undefined) ? labels : undefined;
 }
 
@@ -34,17 +37,24 @@ export function PortraitEditor({ appearance, age, gender, hairOnly, onChange }: 
   const fields = hairOnly ? hairFields : [...hairFields, ...faceFields, 'eyebrows', 'freckles'] as const;
   const options = { ...appearanceOptions, ...facialDetails };
   const birthPreview = !hairOnly && age === 0;
+  const context = { age, gender };
+  const adultFallback = birthPreview && gender !== 'nonbinary' &&
+    resolvePlayableAvatar(appearance, 24, gender, webAvatarSource, avatarManifest, webAvatarTemplateSupport).mode === 'procedural';
   return <div className="portrait-editor">
     <div className="portrait-previews">
       <figure><Portrait appearance={appearance} age={age} gender={gender} label="Portrait preview" large />
         {birthPreview && <figcaption>At birth</figcaption>}</figure>
       {birthPreview && <figure><Portrait appearance={appearance} age={24} gender={gender} label="Adult portrait preview" large /><figcaption>As an adult</figcaption></figure>}
     </div>
+    {adultFallback && <p className="play-empty">The adult preview uses a procedural portrait. Age-appropriate hairstyles are available through My Appearance as this character grows.</p>}
     <div className="field-grid">
       {fields.map((key) => {
         const { label, values } = options[key];
-        return <label key={key}>{label}<select value={appearance[key] ?? values[0]} onChange={(event) => onChange({ ...appearance, [key]: event.target.value })}>
-          {values.map((item) => <option key={item} value={item}>{item}</option>)}
+        const current = appearance[key] ?? values[0];
+        const available = values.filter((item) => webAppearanceCatalog.editorChoice(context, appearance, key, item));
+        return <label key={key}>{label}<select value={current} onChange={(event) => onChange({ ...appearance, [key]: event.target.value })}>
+          {!available.some((item) => item === current) && <option value={current} disabled>{current} (saved choice)</option>}
+          {available.map((item) => <option key={item} value={item}>{item}</option>)}
         </select></label>;
       })}
     </div>
@@ -56,7 +66,7 @@ export function AppearancePage({ life, back }: { life: Life; back: () => void })
   const { appearance, age } = life.character;
   const [draft, setDraft] = useState(appearance);
   const hairOnly = !canEditFace(age);
-  const issue = appearanceIssue(life, hairOnly);
+  const issue = appearanceIssue(life, hairOnly) ?? webAppearanceCatalog.editorIssue(life.character, appearance, appearancePreview(appearance, draft, age));
 
   async function save() {
     const action = hairOnly ? { type: 'change-hair' as const, choices: { hair: draft.hair, hairColor: draft.hairColor } } :

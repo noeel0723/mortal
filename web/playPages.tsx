@@ -1,7 +1,7 @@
 import { appearanceLinks, careClinicalLink, defaultChoice, personalStyleLinks, styleGroups, styleScreen, styleScreens, type StyleRow, type StyleScreen } from '../src/styleView';
 import { stylePreview, styleQuote } from '../src/engine/personalStyle';
-import { avatarManifest } from '../src/portraits/avatarManifest';
-import { portraitAge } from '../src/portraits/portrait';
+import { styleItems } from '../src/data/personalStyle';
+import { webAppearanceCatalog } from './appearanceCatalog';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { cinemaOptions, opensCinema, travelActivities, type ActivityControl } from '../src/activityView';
@@ -606,15 +606,26 @@ function StyleCarePage({ life, screen, go }: { life: Life; screen: StyleScreen; 
   const choice = selection?.row.choices[selection.index];
   const quote = choice && styleQuote(life, choice.action);
   const clinical = careClinicalLink(screen);
-  const femaleOutfits = life.character.gender === 'woman' && portraitAge(life.character.age) === 'adult' ?
-    avatarManifest.catalog['adult-female']?.outfit : undefined;
+  const { appearance } = life.character;
+  const groups = styleGroups(life, screen, styleItems, webFittedOutfitLabels(life.character)).map((group) => ({
+    ...group,
+    rows: group.rows?.flatMap((row) => {
+      const choices = row.choices.filter(({ action }) => {
+        if (action.change === 'outfit' && !webAppearanceCatalog.canonicalChoice(life.character, appearance, 'outfit', String(action.index))) return false;
+        return !webAppearanceCatalog.styleIssue(life, action);
+      });
+      if (choices.length) return [{ ...row, choices }];
+      const legacy = row.choices.some(({ action }) => action.change === 'wear' && action.item);
+      return legacy ? [{ ...row, choices, detail: `${row.detail} · No compatible fit for this appearance` }] : [];
+    }),
+  }));
   return <>
     {screen === 'my-appearance' && <div className="profile-art">
       <Portrait appearance={life.character.appearance} age={life.character.age} gender={life.character.gender} label="Current portrait" large />
     </div>}
-    {styleGroups(life, screen, femaleOutfits, webFittedOutfitLabels(life.character)).map(({ title, rows, values }) => <PageGroup key={title} title={title}>
+    {groups.map(({ title, rows, values }) => <PageGroup key={title} title={title}>
       {values && <Rows items={values.map((row, index) => ({ ...row, key: `${index}-${row.label}` }))} />}
-      {rows?.map((row) => <MenuRow key={row.title} title={row.title} detail={row.detail} icon={row.icon} opensDialog
+      {rows?.map((row) => <MenuRow key={row.title} title={row.title} detail={row.detail} icon={row.icon} opensDialog disabled={!row.choices.length}
         onClick={() => select({ row, index: defaultChoice(life, row) })} />)}
     </PageGroup>)}
     {clinical && <PageGroup title="Healthcare">
@@ -626,7 +637,7 @@ function StyleCarePage({ life, screen, go }: { life: Life; screen: StyleScreen; 
           <Portrait appearance={stylePreview(life, choice.action)} age={life.character.age} gender={life.character.gender} label="Style preview" large />
         </div>}
         <p className="healthcare-hint">{selection.row.detail}</p>
-        {selection.row.choices.length > 1 && <div className="field-grid style-selection">
+        {(selection.row.choices.length > 1 || choice.action.change === 'outfit') && <div className="field-grid style-selection">
           <label>Selection<select value={selection.index} onChange={(event) => select({ ...selection, index: Number(event.target.value) })}>
             {selection.row.choices.map((item, index) => <option key={item.label} value={index}>{item.label}</option>)}
           </select></label>
@@ -645,7 +656,7 @@ function AccessoriesPage({ life, go }: { life: Life; go: Navigate }) {
   const { busy, dispatch } = useGame();
   const [choices, setChoices] = useState<Accessories>(life.character.appearance.accessories ?? noAccessories);
   const { appearance, age } = life.character;
-  const issue = accessoryIssue(life, choices);
+  const issue = accessoryIssue(life, choices) ?? webAppearanceCatalog.accessoryChangeIssue(life, choices);
   return <div className="play-group-content">
     <div className="profile-art"><Portrait appearance={applyAccessories(appearance, choices)} age={age} gender={life.character.gender} label="Accessory preview" large /></div>
     <div className="personal-care-form">
@@ -655,11 +666,15 @@ function AccessoriesPage({ life, go }: { life: Life; go: Navigate }) {
           if (value) setChoices(key === 'glasses' ? chooseGlasses(life, choices, value as Accessories['glasses']) :
             { ...choices, hat: value as Accessories['hat'] });
         }}>
-          {accessoryOptions[key].map((item) => {
+          {accessoryOptions[key].flatMap((item) => {
             const locked = item === 'Prescription Frames' && !hasVisionPrescription(life);
-            return <option key={item} value={item} disabled={locked}>
-              {locked ? 'Prescription Frames (requires prescription)' : item === 'None' ? remove : item}
-            </option>;
+            const candidate = key === 'glasses' ? chooseGlasses(life, choices, item as Accessories['glasses']) :
+              { ...choices, hat: item as Accessories['hat'] };
+            const unavailable = !!webAppearanceCatalog.accessoryChangeIssue(life, candidate);
+            if (unavailable && item !== choices[key] && item !== 'Prescription Frames') return [];
+            return [<option key={item} value={item} disabled={locked || unavailable}>
+              {locked ? 'Prescription Frames (requires prescription)' : item === 'None' ? remove : unavailable ? `${item} (saved choice)` : item}
+            </option>];
           })}
         </select></label>
       )}</div>
@@ -710,6 +725,8 @@ function SurgeryPage({ life, go }: { life: Life; go: Navigate }) {
   const { busy, dispatch, problem, clearMessage } = useGame();
   const [selection, setSelection] = useState<CosmeticSelection>();
   const details = cosmeticDetails(life, selection);
+  const shapeIssue = selection && webAppearanceCatalog.surgeryIssue(life, selection.procedure, selection.target);
+  const targets = details?.targets.filter((target) => !webAppearanceCatalog.surgeryIssue(life, details.procedure.id, target));
   const { consultation, recovery, issue, needsDoctor, history } = cosmeticProgress(life);
   return <>
     {recovery && <PageGroup title="Recovery">
@@ -743,7 +760,8 @@ function SurgeryPage({ life, go }: { life: Life; go: Navigate }) {
                 const target = details.targets.find((item) => item === event.target.value);
                 if (target) setSelection({ ...selection, target });
               }}>
-              {details.targets.map((target) => <option key={target}>{target}</option>)}
+              {selection.target && !targets?.includes(selection.target) && <option disabled>{selection.target}</option>}
+              {targets?.map((target) => <option key={target}>{target}</option>)}
             </select>
           </label>
         </div>}
@@ -752,11 +770,11 @@ function SurgeryPage({ life, go }: { life: Life; go: Navigate }) {
             pressed={selection.surgeon === surgeon.id} disabled={busy} onClick={() => setSelection({ ...selection, surgeon: surgeon.id })} />)}</div>
         <Rows items={[{ label: 'Elective procedure quote', value: details.fee }]} />
         <p className="healthcare-hint">{details.forecast} Follow-up is included.</p>
-        {(details.issue || details.bookingIssue || problem) && <p className="healthcare-hint">{details.issue ?? details.bookingIssue ?? problem}</p>}
-        {details.consulted ? <Button icon="accept" kind="primary" disabled={busy || !!details.bookingIssue}
+        {(details.issue || details.bookingIssue || shapeIssue || problem) && <p className="healthcare-hint">{details.issue ?? details.bookingIssue ?? shapeIssue ?? problem}</p>}
+        {details.consulted ? <Button icon="accept" kind="primary" disabled={busy || !!details.bookingIssue || !!shapeIssue}
           onClick={() => void dispatch({ type: 'plastic-surgery', procedure: selection.procedure, surgeon: selection.surgeon })
             .then((ok) => { if (ok) setSelection(undefined); })}>Confirm Procedure</Button> :
-          <Button icon="calendar" kind="primary" disabled={busy || !!details.issue}
+          <Button icon="calendar" kind="primary" disabled={busy || !!details.issue || !!shapeIssue}
             onClick={() => void dispatch({ type: 'consult-cosmetic', ...selection })}>Complete Consultation</Button>}
       </div>
     </DetailDialog>}

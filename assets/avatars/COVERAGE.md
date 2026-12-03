@@ -11,6 +11,16 @@ The [NPC Appearance V2 audit](NPC-APPEARANCE-V2-AUDIT.md) compares fresh default
 
 Each PNG portrait requires compatible assets for its exact age and gender template. Unavailable stages, nonbinary characters, and unsupported combinations use the complete procedural portrait for their age.
 
+## Active web catalog policy
+
+These IDs have no usable mapping across the production templates. Legacy saves and the workbench still recognize them. Active screens also check the complete selected appearance and hide duplicate age-specific aliases. [Catalog cleanup audit](FINAL-CATALOG-CLEANUP-AUDIT.md).
+
+| Component | Retired IDs |
+| --- | --- |
+| Hairstyle | `Long`, `Tied`, `Curly Hair`, `Pompadour`, `Long Layers`, `Braided Hair`, `Shaved` |
+| Outfit | `canvas-crew`, `harbor-suit`, `track-zip`, `night-pass`, `shop-coat`, `festival-wrap`, `velvet-collar` |
+| Headwear | `Ferrari Edition Cap`, `Knit Beanie`, `Bucket Hat`, `Sun Hat`, `rain-crown`, `lookout-hat` |
+
 ## Web template availability
 
 | Stage | Ages | Male | Female |

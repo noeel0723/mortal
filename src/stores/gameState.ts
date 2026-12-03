@@ -26,7 +26,12 @@ type Store = {
   clearMessage: () => void;
 };
 
-export function createGameStore(openSaves: () => Promise<ReturnType<typeof createRepository>>, now = Date.now) {
+type AppearancePolicy = {
+  actionIssue: (life: Slot['life'], action: Action) => string | undefined;
+  profileIssue: (profile: ProfileInput) => string | undefined;
+};
+
+export function createGameStore(openSaves: () => Promise<ReturnType<typeof createRepository>>, now = Date.now, policy?: AppearancePolicy) {
   return create<Store>((set, get) => {
     let lastAgeCommit = -Infinity;
     function activate(slot: Slot | null) {
@@ -64,6 +69,8 @@ export function createGameStore(openSaves: () => Promise<ReturnType<typeof creat
         set({ saves, haptics, ready: true });
       }),
       start: (profile) => work(async () => {
+        const issue = profile && policy?.profileIssue(profile);
+        if (issue) throw new Error(issue);
         const seed = Math.floor(Math.random() * 0x100000000);
         const life = createLife(seed, profile);
         const repository = await openSaves();
@@ -85,7 +92,7 @@ export function createGameStore(openSaves: () => Promise<ReturnType<typeof creat
         const { slot } = get();
         if (!slot || (action.type === 'age' && now() - lastAgeCommit < 350)) return Promise.resolve(false);
         return work(async () => {
-          const result = advance(slot.life, action);
+          const result = advance(slot.life, action, policy?.actionIssue);
           if (!result.life) throw new Error(result.error);
             if (result.life === slot.life) {
               set({ notice: 'No additional change this year.' });

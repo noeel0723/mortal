@@ -1,7 +1,7 @@
 import { facialHairOptions, femaleBasicOutfits, maleBasicOutfits, piercings, routines, salonProviders, salonServices, styleItems, styleSlots, tattoos } from '../data/personalStyle.ts';
 import { portraitAge } from '../portraits/portrait.ts';
 import type { CareHabit, FacialHair, SalonProvider, SalonService, StyleItem, StyleSlot } from '../data/personalStyle.ts';
-import { agingProfile, appearanceIssue, appearanceOptions, mergeAppearance, npcHairStyles } from './appearance.ts';
+import { agingProfile, appearanceIssue, appearanceOptions, mergeAppearance } from './appearance.ts';
 import type { Appearance } from './appearance.ts';
 import { recordNotice } from './eventNotices.ts';
 import { canStartIllness, startIllness } from './health.ts';
@@ -9,7 +9,7 @@ import { caseId, playerPatient } from './healthTypes.ts';
 import type { IllnessId } from './healthTypes.ts';
 import { clamp, postTransaction } from './journal.ts';
 import { npcRandom } from './npcs.ts';
-import { npcCatalogGrooming } from './npcAppearance.ts';
+import { npcCatalogGrooming, proceduralGroomingChoices } from './npcAppearance.ts';
 import { cosmeticRecoveryIssue, currentRecovery, personalCareState } from './plasticSurgery.ts';
 import { localExpense } from './pricing.ts';
 import type { Contact, Life } from './types.ts';
@@ -310,9 +310,10 @@ export function progressNpcStyle(life: Life, person: Contact, profile: NpcProfil
     }
     const hat = profile.savings >= 450 && random.next() < .16 ? random.next() : undefined;
     if (person.gender === 'nonbinary') {
-      appearance = { ...appearance, hair: npcHairStyles[Math.floor(hair * npcHairStyles.length)]!, outfit: Math.floor(outfit * outfitDefaults.length) };
-      if (hat !== undefined) {
-        const hats = ['None', 'Bucket Hat', 'Knit Beanie'] as const;
+      const choices = proceduralGroomingChoices(person.age);
+      appearance = { ...appearance, hair: choices[Math.floor(hair * choices.length)] ?? appearance.hair, outfit: Math.floor(outfit * outfitDefaults.length) };
+      if (hat !== undefined && !appearance.wear?.hat && (!appearance.accessories?.hat || appearance.accessories.hat === 'None')) {
+        const hats = ['None', 'Black Cap', 'White Cap'] as const;
         appearance.accessories = { ...(appearance.accessories ?? { hat: 'None', glasses: 'None' }), hat: hats[Math.floor(hat * hats.length)]! };
       }
     } else {

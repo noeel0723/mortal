@@ -31,6 +31,8 @@ Select **View → Cross-age comparison** to inspect one Appearance at all six re
 
 Fresh NPCs use `generateNpcAppearanceV2()` with their final age and gender. It queries the registered catalog and validates a complete scene through the shared resolver. Changing stages can advance an unsupported NPC hairstyle while preserving facial identity, hair color, dye, clothing and equipment. Legacy reconstruction retains its original generation path. [NPC Appearance V2 population audit](NPC-APPEARANCE-V2-AUDIT.md).
 
+Web Custom Life, My Appearance, Personal Style, shops, accessories, and cosmetic previews use the current PNG catalog. New birth-time physical choices must fit all six stages. Active purchases and equipment use the character’s current template and outfit dependencies. The developer workbench still exposes legacy IDs and diagnostic fallback. [Final catalog cleanup audit](FINAL-CATALOG-CLEANUP-AUDIT.md).
+
 New biological children, including random player starts, inherit phenotype from explicit birth records and receive independent V2 styling. Explicit player customization takes precedence. Phenotype provenance is optional in saves and separate from `Appearance`. Select **View → Inheritance diagnostics** to compare three siblings and inspect which traits came from each parent or an independent contribution. Run `node scripts/report-genetic-inheritance.mjs` for the reproducible cohort and compatibility report. [Genetic inheritance audit](GENETIC-INHERITANCE-AUDIT.md).
 
 ## Registering components
@@ -345,7 +347,7 @@ Tattoo goes above the head and below the front collar. Necklaces have an open pa
 
 The supplied adult male catalog is complete. The coverage report identifies legacy hair, outfits, and hats still rendered procedurally when selected. The modular renderer applies to men ages 18–44. Custom Life shows a procedural birth portrait alongside the adult appearance preview and retains the selected IDs as the player ages.
 
-`generateAppearance()` picks from six original hairstyles. Five of the six fall back if retained into the adult male stage. `progressNpcStyle()` draws from all 24 hairstyles, so 14 of 24 hairstyle changes can select a legacy procedural option. Its optional hat roll can select two unsupported styles out of three. These are selection-pool odds, since the final render also depends on age and other equipped items. Template-aware automatic selection is deferred because those generation and progression paths also run outside the web avatar and across age stages. Existing NPCs keep their deterministic appearances.
+`generateAppearance()` retains the original hairstyle pool for legacy reconstruction. V2 binary contacts use their age-specific style pool, and new nonbinary styling draws from the pooled fitted designs for the character’s age. Existing stored NPC appearances and intentionally procedural nonbinary portraits remain supported.
 
 ## Adult female workbench prototype
 

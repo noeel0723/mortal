@@ -66,9 +66,11 @@ async function creation(page) {
   await ready(birth, 'infant-male');
   if (output) await birth.screenshot({ path: join(output, 'infant-male-144.png') });
   await page.getByLabel('Gender identity').selectOption('woman');
-  await page.getByLabel('Eye shape').selectOption('Sharp');
+  assert.deepEqual(await page.getByLabel('Eye shape').locator('option').allTextContents(), ['Almond', 'Round', 'Soft']);
+  assert.deepEqual(await page.getByLabel('Freckles').locator('option').allTextContents(), ['None']);
+  await page.getByLabel('Eye shape').selectOption('Round');
   await page.getByLabel('Hair color').selectOption('Plum');
-  await birth.and(page.locator('[data-avatar-renderer="procedural"]')).waitFor();
+  await ready(birth, 'infant-female');
   await ready(page.getByRole('img', { name: 'Adult portrait preview', exact: true }), 'adult-female');
   await page.getByLabel('First name').fill('Iris');
   await page.getByLabel('Last name').fill('Stone');
@@ -76,10 +78,10 @@ async function creation(page) {
   await header(page).waitFor();
   const selected = decodeLife((await page.evaluate(saveSlot, { id: new URL(page.url()).hash.split('/')[1] })).payload).character;
   assert.equal(selected.genetics.origin, 'customized');
-  assert.equal(selected.genetics.traits.eyes, 'Sharp');
+  assert.equal(selected.genetics.traits.eyes, 'Round');
   assert.equal(selected.genetics.traits.naturalHairColor, 'Plum');
-  assert.equal(selected.appearance.eyes, 'Sharp');
-  await header(page).and(page.locator('[data-avatar-renderer="procedural"]')).waitFor();
+  assert.equal(selected.appearance.eyes, 'Round');
+  await ready(header(page), 'infant-female');
 }
 
 async function upgrade(previousBuild) {

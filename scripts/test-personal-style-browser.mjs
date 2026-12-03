@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createLife } from '../src/engine/create.ts';
 import { creationAppearance } from '../src/engine/appearance.ts';
 import { portraitSrc } from '../src/portraits/portrait.ts';
+import { maleAvatarDefaults } from '../src/portraits/avatarManifest.ts';
 import { postTransaction } from '../src/engine/journal.ts';
 import { newWorld } from '../src/engine/world.ts';
 import { acknowledgeEvents, saveSlot, startBrowser, url } from './browserTestSupport.mjs';
@@ -22,6 +23,8 @@ try {
   const life = createLife(16);
   const { character } = life;
   character.age = 24;
+  character.gender = 'man';
+  character.appearance = { ...maleAvatarDefaults };
   character.attributes.health = 95;
   life.year += character.age;
   life.family.forEach((person) => { person.age += character.age; });
@@ -35,25 +38,26 @@ try {
   await page.getByLabel('Gender identity').selectOption('man');
   await preview.and(page.locator('[data-avatar-renderer="png"]')).waitFor();
   await birth.and(page.locator('[data-avatar-renderer="png"][data-avatar-template="infant-male"]')).waitFor();
-  for (const [label, selection] of [['Eye shape', 'Round'], ['Mouth', 'Full'], ['Eyebrows', 'Arched'], ['Freckles', 'Freckles']]) {
+  assert.equal(await page.getByLabel('Eye shape').locator('option[value="Sharp"]').count(), 0);
+  assert.equal(await page.getByLabel('Freckles').locator('option[value="Freckles"]').count(), 0);
+  for (const [label, selection] of [['Eye shape', 'Round'], ['Mouth', 'Full'], ['Eyebrows', 'Arched']]) {
     await page.getByLabel(label).selectOption(selection);
   }
   await preview.and(page.locator('[data-avatar-renderer="png"]')).waitFor();
-  await birth.and(page.locator('[data-avatar-renderer="procedural"]')).waitFor();
+  await birth.and(page.locator('[data-avatar-template="infant-male"]')).waitFor();
   assert.match(await preview.locator('[data-avatar-slot="eyes"]').getAttribute('src'), /eyes_male_round_amber\.eye-blue/);
   assert.match(await preview.locator('[data-avatar-slot="mouth"]').getAttribute('src'), /mouth_male_full\.skin-1/);
-  assert.match(await preview.locator('[data-avatar-slot="freckles"]').getAttribute('src'), /freckles_male_natural\.skin-1/);
-  for (const [label, selection] of [['Eye shape', 'Almond'], ['Mouth', 'Natural'], ['Eyebrows', 'Classic'], ['Freckles', 'None']]) {
+  for (const [label, selection] of [['Eye shape', 'Almond'], ['Mouth', 'Natural'], ['Eyebrows', 'Classic']]) {
     await page.getByLabel(label).selectOption(selection);
   }
   await page.getByLabel('Gender identity').selectOption('woman');
   assert.equal(await preview.getAttribute('src'), portraitSrc(creationAppearance, 24, 'woman'));
-  await page.getByLabel('Hairstyle').selectOption('Bob');
+  assert.deepEqual(await page.getByLabel('Hairstyle').locator('option').allTextContents(), ['Crop', 'Sweep', 'Tousled', 'Bald']);
+  await page.getByLabel('Hairstyle').selectOption('Bald');
   await page.getByLabel('Eye color').selectOption('Amber');
-  const custom = { ...creationAppearance, hair: 'Bob', eyeColor: 'Amber' };
   await preview.and(page.locator('[data-avatar-renderer="png"]')).waitFor();
-  assert.match(await preview.locator('[data-avatar-slot="frontHair"]').getAttribute('src'), /hair_female_bob_front/);
-  assert.equal(await birth.getAttribute('src'), portraitSrc(custom, 0, 'woman'));
+  assert.equal(await preview.locator('[data-avatar-slot="frontHair"]').count(), 0);
+  await birth.and(page.locator('[data-avatar-template="infant-female"]')).waitFor();
   if (process.env.MORTAL_CAPTURE_STYLE) await preview.screenshot({ path: '.expo/web-qa/female-wardrobe/game-creation.png' });
   await page.evaluate(saveSlot, { id, entry: { id, name: `${character.firstName} ${character.lastName}`,
     city: character.city, age: character.age, year: life.year, completed: false, revision: 0, updatedAt: Date.now(), payload: JSON.stringify(life) } });
@@ -66,9 +70,10 @@ try {
   await page.getByRole('button', { name: 'Haircut', exact: true }).first().click();
   const salon = dialog('Haircut');
   await salon.waitFor();
-  const base = await salon.getByRole('img', { name: 'Style preview' }).getAttribute('src');
-  await salon.getByLabel('Selection').selectOption({ label: 'Braided Hair' });
-  assert.notEqual(await salon.getByRole('img').getAttribute('src'), base);
+  assert.equal(await salon.getByRole('option', { name: 'Braided Hair', exact: true }).count(), 0);
+  assert.equal(await salon.getByRole('option', { name: 'Crop', exact: true }).count(), 0);
+  await salon.getByLabel('Selection').selectOption({ label: 'Side Part' });
+  await salon.locator('[data-avatar-slot="frontHair"][src*="side_part"]').waitFor();
   assert.ok(await salon.getByLabel('Selection').evaluate((select) => select.offsetWidth >= 190));
   assert.match(await salon.getByText('Total', { exact: true }).locator('..').textContent(), /\$/);
   if (process.env.MORTAL_CAPTURE_STYLE) await page.screenshot({ path: '.expo/web-qa/personal-style-salon-320.png' });
@@ -76,25 +81,27 @@ try {
   assert.equal((await saved()).character.bank, character.bank);
   assert.equal((await saved()).character.appearance.hair, character.appearance.hair);
   await page.getByRole('button', { name: 'Haircut', exact: true }).first().click();
-  await salon.getByLabel('Selection').selectOption({ label: 'Braided Hair' });
+  await salon.getByLabel('Selection').selectOption({ label: 'Side Part' });
   await click('Confirm');
   await dialog('Salon Visit').waitFor();
   await acknowledgeEvents(page);
-  assert.equal((await saved()).character.appearance.hair, 'Braided Hair');
+  assert.equal((await saved()).character.appearance.hair, 'Side Part');
   assert.equal((await saved()).transactions.filter(({ category }) => category === 'personal').length, 1);
 
   await click('Back to Activities');
   await click('Wardrobe');
-  await click('Harbor Suit');
-  const suit = dialog('Harbor Suit');
+  assert.equal(await page.getByRole('button', { name: 'Harbor Suit', exact: true }).count(), 0);
+  await click('Charcoal Raglan Tee');
+  const suit = dialog('Charcoal Raglan Tee');
   await suit.waitFor();
-  const equippedPreview = await suit.getByRole('img').getAttribute('src');
+  const equippedPreview = suit.locator('[data-avatar-slot="outfit"][src*="casual_tee"]');
+  await equippedPreview.waitFor();
   await click('Buy for Wardrobe');
   await suit.waitFor({ state: 'hidden' });
   const bought = await saved();
-  assert.ok(bought.personalCare.style.owned['harbor-suit']);
+  assert.ok(bought.personalCare.style.owned['casual-tee']);
   assert.equal(bought.character.appearance.wear, undefined);
-  await click('Harbor Suit');
+  await click('Charcoal Raglan Tee');
   await click('Equip');
   await suit.waitFor({ state: 'hidden' });
   assert.equal((await saved()).character.bank, bought.character.bank);
@@ -102,7 +109,7 @@ try {
   await heading('Wardrobe');
   await click('Back to Activities');
   await click('My Appearance');
-  assert.equal(await page.getByRole('img', { name: 'Current portrait' }).getAttribute('src'), equippedPreview);
+  await page.getByRole('img', { name: 'Current portrait' }).locator('[data-avatar-slot="outfit"][src*="casual_tee"]').waitFor();
 
   if (!desktop) await page.setViewportSize({ width: 390, height: 844 });
   await click('Back to Activities');
@@ -118,7 +125,7 @@ try {
   await click('Fern Sprig');
   const tattoo = dialog('Fern Sprig');
   await tattoo.waitFor();
-  assert.notEqual(await tattoo.getByRole('img').getAttribute('src'), equippedPreview);
+  await tattoo.locator('[data-avatar-slot="tattoo"]').waitFor();
   await click('Add Tattoo');
   await page.locator('dialog[data-life-event][open]').waitFor();
   await acknowledgeEvents(page);

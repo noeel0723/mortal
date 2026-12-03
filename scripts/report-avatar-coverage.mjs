@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createAppearanceCatalog } from '../src/engine/appearanceCatalog.ts';
 import { avatarManifest, avatarTemplateFor } from '../src/portraits/avatarManifest.ts';
 import { avatarCatalogChoices } from '../src/portraits/avatarCatalogQueries.ts';
 import { avatarAppearanceFields } from '../src/portraits/avatarOptions.ts';
@@ -14,6 +15,12 @@ const paths = new Set(Object.values(avatarManifest.layers).flatMap(({ file, pale
 const present = [...paths].filter((path) => existsSync(new URL(path, root)));
 const bytes = present.reduce((total, path) => total + statSync(new URL(path, root)).size, 0);
 const ids = (options) => options.map(({ id }) => `\`${id || '(none)'}\``).join(', ') || '—';
+const active = createAppearanceCatalog((file) => existsSync(new URL(file, root)) ? file : undefined);
+const retired = avatarAppearanceFields.flatMap(({ label, component, options }) => {
+  if (!component) return [];
+  const missing = options.filter(({ key }) => key && !active.supportedAnywhere(component, key));
+  return missing.length ? [[label, missing]] : [];
+});
 function isPresent(templateId, group) {
   return !!group && Object.values(group).every((id) => {
     const asset = avatarManifest.layers[id];
@@ -44,6 +51,11 @@ const lines = [
   'The [cross-age audit](CROSS-AGE-COMPATIBILITY-AUDIT.md) describes age-specific choices, joint equipment dependencies, and generator coverage.', '',
   'The [NPC Appearance V2 audit](NPC-APPEARANCE-V2-AUDIT.md) compares fresh default generation under isolated eligibility. The [lifespan production release](LIFESPAN-PRODUCTION-RELEASE.md) records activation, offline and performance checks.', '',
   'Each PNG portrait requires compatible assets for its exact age and gender template. Unavailable stages, nonbinary characters, and unsupported combinations use the complete procedural portrait for their age.', '',
+  '## Active web catalog policy', '',
+  'These IDs have no usable mapping across the production templates. Legacy saves and the workbench still recognize them. Active screens also check the complete selected appearance and hide duplicate age-specific aliases. [Catalog cleanup audit](FINAL-CATALOG-CLEANUP-AUDIT.md).', '',
+  '| Component | Retired IDs |', '| --- | --- |',
+  ...retired.map(([label, options]) => `| ${label} | ${ids(options)} |`),
+  '',
   '## Web template availability', '',
   '| Stage | Ages | Male | Female |',
   '| --- | --- | --- | --- |',

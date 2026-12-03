@@ -5,6 +5,7 @@ import type { Life } from '../src/engine/types.ts';
 import { validAppearance } from '../src/engine/appearance.ts';
 import { genders } from '../src/data/veyra.ts';
 import { createGameStore } from '../src/stores/gameState.ts';
+import { webAppearanceCatalog } from './appearanceCatalog.ts';
 
 type SaveRecord = SaveSummary & { payload: string };
 type SavedPortrait = Pick<Life['character'], 'age' | 'gender' | 'appearance'>;
@@ -117,4 +118,4 @@ export async function readSavedPortraits() {
   return (await browserRepository()).portraits();
 }
 
-export const useGame = createGameStore(browserRepository);
+export const useGame = createGameStore(browserRepository, Date.now, webAppearanceCatalog);

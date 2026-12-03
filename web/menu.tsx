@@ -8,6 +8,7 @@ import { readSavedPortraits, useGame } from './browserStore';
 import { maxPortableBytes, portableSizeError } from '../src/database/portableSave';
 import { Button, Feedback, Heading, Icon, Mark, Rows } from './ui';
 import { Portrait, PortraitEditor } from './portraits';
+import { webAppearanceCatalog } from './appearanceCatalog';
 
 export function Welcome({ onOpen, navigate }: { onOpen: (id: string) => void; navigate: (page: string) => void }) {
   const { ready, saves, busy, problem, initialize } = useGame();
@@ -84,6 +85,12 @@ export function CustomLife({ start, cancel }: { start: (profile: ProfileInput) =
     clearMessage();
     setProfile((current) => ({ ...current, [key]: value }));
   }
+  function setGender(gender: ProfileInput['gender']) {
+    set('gender', gender);
+    if (!webAppearanceCatalog.editorChoice({ age: 0, gender }, appearance, 'hair', appearance.hair)) {
+      setAppearance({ ...appearance, hair: creationAppearance.hair });
+    }
+  }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     start({ ...profile, appearance });
@@ -95,7 +102,7 @@ export function CustomLife({ start, cancel }: { start: (profile: ProfileInput) =
         <div className="field-grid">
           <label>First name<input required maxLength={28} value={profile.firstName} autoComplete="off" onChange={(e) => set('firstName', e.target.value)} /></label>
           <label>Last name<input required maxLength={28} value={profile.lastName} autoComplete="off" onChange={(e) => set('lastName', e.target.value)} /></label>
-          <label>Gender identity<select value={profile.gender} onChange={(e) => set('gender', e.target.value as ProfileInput['gender'])}>
+          <label>Gender identity<select value={profile.gender} onChange={(e) => setGender(e.target.value as ProfileInput['gender'])}>
             {genders.map((item) => <option key={item} value={item}>{genderLabels[item]}</option>)}
           </select></label>
           <label>Birth year<input type="number" required min={firstBirthYear} max={lastBirthYear}

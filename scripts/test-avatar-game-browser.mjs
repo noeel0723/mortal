@@ -12,8 +12,11 @@ import { acknowledgeEvents, saveSlot, startBrowser, url } from './browserTestSup
 
 const browser = await startBrowser();
 try {
-  const page = await browser.newPage(process.env.MORTAL_AVATAR_DESKTOP_ONLY ? { viewport: { width: 1180, height: 900 } } :
-    { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await browser.newPage({
+    ...(process.env.MORTAL_AVATAR_DESKTOP_ONLY ? { viewport: { width: 1180, height: 900 } } :
+      { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }),
+    serviceWorkers: process.env.MORTAL_TEST_OFFLINE ? 'allow' : 'block',
+  });
   page.setDefaultTimeout(30000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -130,8 +133,7 @@ try {
   await page.getByLabel('Hair color').selectOption('Plum');
   await checkPortrait(editor);
   assert.match(await editor.locator('[data-avatar-slot="backHair"]').getAttribute('src'), /hair-plum/);
-  await page.getByLabel('Hairstyle').selectOption('Bob');
-  assert.match(await editor.getAttribute('src'), /^data:image\/png/);
+  assert.equal(await page.getByLabel('Hairstyle').locator('option[value="Bob"]').count(), 0);
   await page.getByLabel('Hairstyle').selectOption('Mullet');
   await checkPortrait(editor);
   assert.match(await editor.locator('[data-avatar-slot="frontHair"]').getAttribute('src'), /mullet_front\.hair-plum/);
@@ -337,8 +339,9 @@ try {
   femaleLife.year += woman.age;
   femaleLife.world = newWorld(femaleLife.seed, femaleLife.year, true);
   postTransaction(femaleLife, 'Test savings', 50000, 'other');
-  await page.evaluate(saveSlot, { id: femaleId, entry: { id: femaleId, name: `${woman.firstName} ${woman.lastName}`,
-    city: woman.city, age: woman.age, year: femaleLife.year, completed: false, revision: 0, updatedAt: Date.now(), payload: JSON.stringify(femaleLife) } });
+  const femaleRecord = { id: femaleId, name: `${woman.firstName} ${woman.lastName}`,
+    city: woman.city, age: woman.age, year: femaleLife.year, completed: false, revision: 0, updatedAt: Date.now(), payload: JSON.stringify(femaleLife) };
+  await page.evaluate(saveSlot, { id: femaleId, entry: femaleRecord });
   const femaleJournal = new URL(`#play/${femaleId}/journal`, url).href;
   await page.goto(femaleJournal);
   await checkPortrait(header, 9);
@@ -351,8 +354,17 @@ try {
   await page.getByLabel('Hairstyle').selectOption('Ponytail');
   await checkPortrait(editor, 9);
   await checkLayer(editor, 'frontHair', 'aligned', 'hair_female_ponytail_front');
-  await page.getByLabel('Hairstyle').selectOption('Sweep');
-  assert.match(await editor.getAttribute('src'), /^data:image\/png/);
+  assert.equal(await page.getByLabel('Hairstyle').locator('option[value="Sweep"]').count(), 0);
+  const legacyId = 'avatar-female-legacy-hair';
+  const legacy = { ...femaleLife, character: { ...woman, appearance: { ...woman.appearance, hair: 'Sweep' } } };
+  await page.evaluate(saveSlot, { id: legacyId, entry: { ...femaleRecord, id: legacyId, payload: JSON.stringify(legacy) } });
+  await page.goto(new URL(`#play/${legacyId}/journal`, url).href);
+  await header.and(page.locator('[data-avatar-renderer="procedural"]')).waitFor();
+  await page.goto(new URL(`#play/${legacyId}/activities`, url).href);
+  await click('Change Hairstyle');
+  assert.ok(await page.getByRole('option', { name: 'Sweep (saved choice)', exact: true }).isDisabled());
+  await page.getByLabel('Hairstyle').selectOption('Ponytail');
+  await checkPortrait(editor, 9);
   await page.goto(new URL(`#play/${femaleId}/activities`, url).href);
   await click('Wardrobe');
   assert.equal(await page.getByRole('button', { name: 'Ferrari Racing Jacket', exact: true }).count(), 0);

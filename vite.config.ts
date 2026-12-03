@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, normalizePath } from 'vite';
 import { webAvatarRuntimeFiles } from './src/portraits/avatarRuntimeFiles.ts';
@@ -36,8 +36,8 @@ export default defineConfig({
       if (id !== resolvedAvatarSourcesId) return;
       const files = webAvatarRuntimeFiles();
       const paths = files.map((file) => normalizePath(fileURLToPath(new URL(`./assets/avatars/${file}`, import.meta.url))));
-      if (serveAvatarFiles) return `export default ${JSON.stringify(Object.fromEntries(files.map((file, index) =>
-        [file, '/@fs/' + paths[index]])))};`;
+      if (serveAvatarFiles) return `export default ${JSON.stringify(Object.fromEntries(files.flatMap((file, index) =>
+        existsSync(paths[index]!) ? [[file, '/@fs/' + paths[index]]] : [])))};`;
       const imports = paths.map((path, index) => `import asset${index} from ${JSON.stringify(path + '?url&no-inline')};`);
       return `${imports.join('\n')}\nexport default {${files.map((file, index) => `${JSON.stringify(file)}: asset${index}`).join(',')}};`;
     },
