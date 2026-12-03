@@ -31,8 +31,11 @@ import { currentClass, findContact, isPeer, isSchoolStage } from '../src/engine/
 import { spendTimeAllIssue } from '../src/engine/relationshipTime';
 import { giftIssue } from '../src/engine/gifts';
 import { intimacyGuests, intimacyIssue } from '../src/engine/intimacy';
+import { nameChangeIssue, playerGender } from '../src/engine/identity';
 import { isDatingApp } from '../src/engine/dating';
 import type { DatingAppSource } from '../src/engine/dating';
+import { identityMenu, identityMenuIds, identityOptions, identityValues, loveInterestLabel } from '../src/identityView';
+import type { IdentityMenu } from '../src/identityView';
 import { acquaintanceCatalog, acquaintanceSource, acquaintanceSources, childParents, datingCandidates, datingControls, datingSummary, directoryCategories, directorySorts, familyTreeGroups, hookupControl, relationshipCareControls,
   relationshipControls, relationshipDialog, relationshipGroups, relationshipOverview, relationshipSections } from '../src/socialView';
 import type { DirectoryCategory, DirectorySort, RelationshipDialogKind } from '../src/socialView';
@@ -71,7 +74,7 @@ import { GiftPicker } from './giftPicker';
 import { DetailDialog } from './detailDialog';
 import { basicAppointment, clinicalAppointment, doctorAppointments, doctorCases, doctorRoute, doctorServiceIds, doctorServices } from './doctorCare';
 import type { Appointment, DoctorSelection } from './doctorCare';
-import { DatingDialog, DatingProfileForm } from './datingDialog';
+import { DatingDialog } from './datingDialog';
 import { Button, Feedback, Icon, Rows } from './ui';
 
 export const pageTitles = {
@@ -131,9 +134,9 @@ export const pageTitles = {
   fund: 'Holding',
   transactions: 'Transaction History',
   activities: 'Activities',
+  identity: 'Identity',
   ...socialPages,
   love: 'Love',
-  'dating-profile': 'Dating Profile',
   threesome: 'Threesome',
   'mind-body': 'Mind & Body',
   ...lifestylePages,
@@ -236,8 +239,8 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   doctor: 'activities',
   'medical-records': 'player-profile',
   'reproductive-care': 'love',
+  identity: 'activities',
   love: 'activities',
-  'dating-profile': 'love',
   threesome: 'love',
   'mind-body': 'activities',
   fitness: 'mind-body', nutrition: 'mind-body', sleep: 'mind-body', mental: 'mind-body', entertainment: 'mind-body', leisure: 'mind-body',
@@ -381,6 +384,49 @@ export function PageMeter({ label, value }: { label: string; value: number }) {
     <progress aria-label={label} max={100} value={value} />
     <span>{value}%</span>
   </span>;
+}
+
+function IdentityPage({ life }: { life: Life }) {
+  const { busy, problem, clearMessage, dispatch } = useGame();
+  const [selection, select] = useState<IdentityMenu>();
+  const [name, editName] = useState({ firstName: '', lastName: '' });
+  const values = identityValues(life);
+  const issue = nameChangeIssue(name.firstName, name.lastName);
+  const save = async (action: Action) => {
+    if (await dispatch(action)) select(undefined);
+  };
+  return <>
+    <FlatDirectory label="Identity menu">
+      {identityMenuIds.map((id) => <MenuRow key={id} {...identityMenu[id]} opensDialog
+        disabled={busy || !!life.character.causeOfDeath}
+        value={id === 'name' || (id === 'sexuality' && !life.character.sexuality) ? undefined : values[id]} onClick={() => {
+          clearMessage();
+          editName({ firstName: life.character.firstName, lastName: life.character.lastName });
+          select(id);
+        }} />)}
+    </FlatDirectory>
+    {selection && !life.pending && !life.notices.length &&
+      <DetailDialog title={identityMenu[selection].title} titleIcon={<Icon name={identityMenu[selection].icon} />} variant="identity"
+        onDismiss={() => { if (!busy) { clearMessage(); select(undefined); } }}>
+        {selection === 'name' ? <form className="field-grid identity-name-form" onSubmit={(event) => {
+          event.preventDefault();
+          if (!busy && !issue) void save({ type: 'change-name', ...name });
+        }}>
+          <label>First name<input value={name.firstName} maxLength={28} required
+            onChange={(event) => editName({ ...name, firstName: event.target.value })} /></label>
+          <label>Last name<input value={name.lastName} maxLength={28} required
+            onChange={(event) => editName({ ...name, lastName: event.target.value })} /></label>
+          {issue && <p>{issue}</p>}
+          <Button type="submit" kind="primary" disabled={busy || !!issue}>Save Name</Button>
+        </form> : <div className="identity-choices">
+          {selection === 'sexuality' ? <p>Choose who you’re interested in dating. <strong>Current interest: {loveInterestLabel(life)}.</strong></p> :
+            <p>Choose the gender listed on your profile.</p>}
+          {identityOptions(life, selection).map(({ value, label, selected, action }) => <Button key={value}
+            kind={selected ? 'primary' : 'plain'} aria-pressed={selected} disabled={busy} onClick={() => void save(action)}>{label}</Button>)}
+        </div>}
+        <Feedback error={problem} />
+      </DetailDialog>}
+  </>;
 }
 
 function AppointmentDialog({ title, icon, appointments, close, children }: {
@@ -1329,7 +1375,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         <div className="profile-art"><Portrait appearance={character.appearance} age={character.age} gender={character.gender} label="Your portrait" large /></div>
         <Rows items={[
           { label: character.causeOfDeath ? 'Age at death' : 'Age', value: character.age },
-          { label: 'Gender identity', value: genderLabels[character.gender] },
+          { label: 'Gender identity', value: genderLabels[playerGender(character)] },
           { label: 'Birth city', value: character.birthCity },
           { label: 'Current city', value: character.city },
           { label: 'Year', value: life.year },
@@ -1498,6 +1544,8 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         {activityCatalog.filter(({ visible }) => visible?.(life) ?? true).map(({ id, title, description, icon, route }) =>
           <MenuRow key={id} title={title} detail={description} icon={icon} chevron onClick={() => go(route)} />)}
       </FlatDirectory>;
+    case 'identity':
+      return <IdentityPage life={life} />;
     case 'love': {
       const issue = intimacyIssue(life, { encounter: 'threesome' });
       return <>
@@ -1507,7 +1555,6 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
             disabled={busy || !!issue} onClick={() => go('threesome')} />
         </PageGroup>
         <PageGroup title="Your Love Life">
-          <MenuRow icon="person" title="Dating Profile" detail="Edit your dating preferences" onClick={() => go('dating-profile')} />
           <MenuRow icon="loveLetter" title="My Love Life" detail="See your matches and partners" onClick={() => go('love-life', 'love')} />
           {character.age >= 18 && <MenuRow icon="medical" title="Reproductive Care" detail="Review screening, treatment, and prevention."
             onClick={() => go('reproductive-care')} />}
@@ -1515,8 +1562,6 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         {datingDialog}
       </>;
     }
-    case 'dating-profile':
-      return <DatingProfileForm life={life} />;
     case 'threesome':
       return <GroupEncounter life={life} />;
     case 'mind-body':

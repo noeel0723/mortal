@@ -46,28 +46,15 @@ export const datingProfileFields = {
 export type DatingProfile = { [K in keyof typeof datingProfileFields]: keyof typeof datingProfileFields[K]['options'] };
 export const defaultDatingProfile: DatingProfile = { ...defaultDatingPreferences, gender: 'any', goal: 'undecided',
   distance: 'local', lifestyle: 'any', education: 'any' };
-export function playerDatingProfile(life: Life): DatingProfile {
-  const profile = life.social.datingProfile ?? defaultDatingProfile;
-  return profile.gender === 'nonbinary' ? { ...profile, gender: 'any' } : profile;
-}
-
-export function compatibleGoals(player: DatingGoal, other: DatingGoal) {
-  if (player === 'not-looking' || other === 'not-looking') return false;
-  if (player === 'undecided' || other === 'undecided' || player === other) return true;
-  return (player === 'long-term' && (other === 'marriage' || other === 'companionship')) ||
-    (other === 'long-term' && (player === 'marriage' || player === 'companionship'));
-}
-
 export function datingIntent(life: Life, person: Contact, step: 'date' | 'commit' | 'engage') {
   const goal = npcProfile(life, person).datingGoal;
   if (!goal) return { allowed: true, adjustment: 0 };
-  const shared = compatibleGoals(playerDatingProfile(life).goal, goal);
   if (goal === 'not-looking' || (step === 'engage' && (goal === 'casual' || goal === 'companionship'))) {
     return { allowed: false, adjustment: 0 };
   }
-  const adjustment = step === 'date' ? (shared ? 4 : -20) :
+  const adjustment = step === 'date' ? 4 :
     goal === 'marriage' ? 12 : goal === 'long-term' ? 7 : goal === 'casual' ? -28 : goal === 'companionship' ? -7 : 0;
-  return { allowed: true, adjustment: adjustment - (!shared && step !== 'date' ? 13 : 0) };
+  return { allowed: true, adjustment };
 }
 
 export function validDatingProfile(value: unknown): value is DatingProfile {

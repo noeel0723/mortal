@@ -30,7 +30,8 @@ export function App() {
   const [section, routeId, routePage, detail] = hash.slice(1).split('/');
   const playId = section === 'play' && routeId && /^[a-z0-9-]+$/.test(routeId) ? routeId : undefined;
   const activeLife = playId && slot?.id === playId ? slot.life : undefined;
-  const page: GamePage = routePage && Object.hasOwn(pageTitles, routePage) ? routePage as GamePage : 'journal';
+  const page: GamePage = routePage === 'dating-profile' ? 'love' :
+    routePage && Object.hasOwn(pageTitles, routePage) ? routePage as GamePage : 'journal';
   const loadedId = slot?.id;
   const attemptedId = useRef<string | null>(null);
 

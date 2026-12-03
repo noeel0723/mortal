@@ -4,7 +4,8 @@ import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
 import { cinemaListing, screeningPrice } from './cinema.ts';
 import { meetInLaws } from './familyNetwork.ts';
 import { householdFor, settleHousehold } from './household.ts';
-import { compatibleGoals, datingGoals, datingIntent, isDatingApp, playerDatingProfile, validDatingPreferences } from './dating.ts';
+import { datingGoals, datingIntent, isDatingApp, validDatingPreferences } from './dating.ts';
+import { matchesDeclaredLoveInterest } from './identity.ts';
 import { firstDateIssue, firstDateOutcome, firstDatePrice } from './firstDates.ts';
 import { interestsMatch, sharedHobbies } from './hobbies.ts';
 import { clamp } from './journal.ts';
@@ -176,7 +177,6 @@ export function loveIssue(life: Life, action: LoveAction, checkPartnerPrice = tr
     }
     if (action.source === 'hobbies' || action.source === 'neighborhood') return meetingIssue(life, action.source);
     if (life.character.age < 18) return 'Dating opens at age 18.';
-    if (playerDatingProfile(life).goal === 'not-looking') return 'Update your relationship goal in Dating Profile to start looking.';
     if (!communicationCapacity(life)) return 'Your social circle is full.';
     return loveSearchIssue(life, action.source);
   }
@@ -195,6 +195,7 @@ export function loveIssue(life: Life, action: LoveAction, checkPartnerPrice = tr
   if (kind === 'interest' || kind === 'ask') {
     if (related(life, person.id)) return 'Dating is unavailable with relatives.';
     if (isActiveRomance(romance)) return 'You are already together.';
+    if (!matchesDeclaredLoveInterest(life, person.gender)) return 'They are outside your current dating interest.';
     if (kind === 'ask' && inPersonIssue(life, person)) return inPersonIssue(life, person);
     if (action.action === 'ask' && action.venue !== undefined) {
       const issue = firstDateIssue(life, person, action.venue);
@@ -329,10 +330,7 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
     story = partnerConversationStory(life, person, action.action);
     const { accepted, impact: resistance } = responseScale(life, person, action.action);
     if (action.action === 'future' && profile.datingGoal) {
-      const compatible = compatibleGoals(playerDatingProfile(life).goal, profile.datingGoal);
-      story = `${person.name} told me their priority was ${datingGoals[profile.datingGoal].label.toLowerCase()}. ${compatible ?
-        'We talked about what that could mean for us.' : 'Our plans were different, and we talked about what each of us could offer.'}`;
-      if (!compatible) openConcern(life, person.id, 'goals', 32);
+      story = `${person.name} told me their priority was ${datingGoals[profile.datingGoal].label.toLowerCase()}. We talked about what that could mean for us.`;
     }
     if (!accepted) story += ' It didn’t land as I’d hoped. They needed space to think.';
     person.bond.affection = clamp(previous + Math.round(item.affection * resistance));

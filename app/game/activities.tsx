@@ -2,7 +2,8 @@ import { appearanceLinks, personalStyleLinks, styleScreens } from '../../src/sty
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Portrait } from '../../src/components/portrait';
-import { DatingOptions, DatingProfileEditor } from '../../src/components/datingOptions';
+import { DatingOptions } from '../../src/components/datingOptions';
+import { IdentityOptions } from '../../src/components/identityOptions';
 import { DetailMeter, DetailModal } from '../../src/components/detailModal';
 import { ActionButton, DataRow, Heading, Page, Section } from '../../src/components/ui';
 import { cinemaOptions, opensCinema, travelActivities, type ActivityControl } from '../../src/activityView';
@@ -60,10 +61,9 @@ export default function Activities() {
     </Page>;
   }
 
-  if (screen === 'dating-profile') return <Page inGame>
-    <Heading title="Dating Profile" back={() => router.canGoBack() ? router.back() :
-      router.replace({ pathname: '/game/activities', params: { screen: 'love' } })} />
-    <DatingProfileEditor life={life} />
+  if (screen === 'identity') return <Page inGame>
+    <Heading title="Identity" back={() => router.canGoBack() ? router.back() : router.replace('/game/activities')} />
+    <IdentityOptions life={life} />
   </Page>;
 
   if (screen === 'threesome') {
@@ -87,8 +87,8 @@ export default function Activities() {
     </Page>;
   }
 
-  if (screen === 'love' || screen === 'mind-body') {
-    const love = screen === 'love';
+  if (screen === 'love' || screen === 'dating-profile' || screen === 'mind-body') {
+    const love = screen !== 'mind-body';
     const groupIssue = love ? intimacyIssue(life, { encounter: 'threesome' }) : null;
     return (
       <Page inGame>
@@ -103,8 +103,6 @@ export default function Activities() {
             onPress={() => router.push({ pathname: '/game/activities', params: { screen: 'threesome' } })} />
         </Section>}
         {love && <Section title="Your Love Life">
-          <ActionButton icon="person" label="Dating Profile" detail="Edit your dating preferences"
-            onPress={() => router.push({ pathname: '/game/activities', params: { screen: 'dating-profile' } })} />
           <ActionButton icon="loveLetter" label="My Love Life" detail="See your matches and partners"
             onPress={() => router.push({ pathname: '/game/love-life', params: { source: 'activities' } })} />
         </Section>}
@@ -115,6 +113,8 @@ export default function Activities() {
   return (
     <Page inGame>
       <Heading title="Activities" back={() => router.dismissTo('/game')} />
+      <ActionButton icon="person" label="Identity" detail="Define your identity"
+        onPress={() => router.push({ pathname: '/game/activities', params: { screen: 'identity' } })} />
       <Section title="Love">
         <ActionButton icon="health" label="Love" compactDetail detail="Meet someone new"
           onPress={() => router.push({ pathname: '/game/activities', params: { screen: 'love' } })} />

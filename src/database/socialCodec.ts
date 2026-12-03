@@ -11,6 +11,7 @@ import { validAppearance } from '../engine/appearance.ts';
 import { validFounderSnapshot } from '../engine/geneticInheritance.ts';
 import { contributions, custodyArrangements } from '../engine/householdTypes.ts';
 import { datingGoals } from '../engine/dating.ts';
+import { playerGender } from '../engine/identity.ts';
 import { discoveryEvent, validDatingState } from '../engine/datingDiscovery.ts';
 import { validSearchMatchId } from '../engine/loveSearch.ts';
 import { protectionEvent } from '../engine/reproductiveHealth.ts';
@@ -208,7 +209,7 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
     if (character.causeOfDeath || character.age < 18 || participant.age < 18 || inPersonIssue(life, participant)) return false;
     if (encounter === 'social-hookup') {
       return validSearchMatchId(participant.id, year, 'hookup') && participant.role === 'Acquaintance' && !seen.has(participant.id) &&
-        social.profiles[participant.id]!.preferences.includes(character.gender);
+        social.profiles[participant.id]!.preferences.includes(playerGender(character));
     }
     if (!isIntimacyContact(life, participant)) return false;
     if (encounter === 'social-make-love') return true;
@@ -223,7 +224,7 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
   }
   if (life.pending === 'social-dating-match' || life.pending === 'social-casual-match') {
     return character.age >= 18 && participant.age >= 18 && validSearchMatchId(participant.id, year, 'dating') &&
-      !seen.has(participant.id) && social.profiles[participant.id]!.preferences.includes(character.gender);
+      !seen.has(participant.id) && social.profiles[participant.id]!.preferences.includes(playerGender(character));
   }
   if (life.pending === 'social-proposal') {
     return commitments === 0 && social.romances.some(({ person, status }) => person === participant.id && (status === 'dating' || status === 'committed'));

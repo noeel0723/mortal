@@ -3,6 +3,7 @@ import { familyIssue, parenting, parentingAgeIssue } from './engine/familyLife.t
 import { dateActivities, datingCompatibility, isActiveRomance, isPaidRomanticActivity, loveIssue, partnerDateOptions, partnerDatePrice,
   romanceFor, romanceLabels, weddingPlans } from './engine/love.ts';
 import { datingGoals } from './engine/dating.ts';
+import { matchesDeclaredLoveInterest } from './engine/identity.ts';
 import { contactContexts } from './engine/connectionActions.ts';
 import { firstDatePrice, firstDateVenues } from './engine/firstDates.ts';
 import type { FirstDateVenue } from './engine/firstDates.ts';
@@ -155,6 +156,7 @@ export function childParents(life: Life, person: Contact) {
 export function datingCandidates(life: Life) {
   if (life.character.age < 18) return [];
   return allContacts(life).filter((person) => hasMetPlayer(life, person.id) && person.alive && person.age >= 18 &&
+    matchesDeclaredLoveInterest(life, person.gender) &&
     (person.city === life.character.city || earlyConnection(life, person.id)) && !communicationEnded(life, person.id) &&
     !isFamily(life, person.id) && !isActiveRomance(romanceFor(life, person.id)) && !npcProfile(life, person).localPartner &&
     (person.role === 'Acquaintance' || ('friend' in person && person.friend)));

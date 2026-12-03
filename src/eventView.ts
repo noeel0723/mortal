@@ -6,6 +6,7 @@ import { drivingIssue } from './engine/familyDriving.ts';
 import { birthParents, surname } from './engine/familyNames.ts';
 import { eventStory, libraryGuest } from './engine/library.ts';
 import { pendingMeeting } from './engine/meetings.ts';
+import { matchesDeclaredLoveInterest } from './engine/identity.ts';
 import { datingGoals, npcLooks, npcNetWorth } from './engine/dating.ts';
 import { discoveryEvent, pendingDatingProfile } from './engine/datingDiscovery.ts';
 import { candidateNetWorth } from './engine/datingPool.ts';
@@ -149,7 +150,8 @@ export function eventPopup(life: Life): EventPopup | undefined {
       actions: life.character.causeOfDeath || !person?.alive ? [{ label: 'Continue', icon: 'next', action: dismiss }] : [
         { label: 'Stay in Touch', icon: 'phone', action: answer('keep-in-touch'), tone: 'primary' },
         { label: 'Remain Acquaintances', icon: 'person', action: answer('acquaintances') },
-        { label: 'Express Romantic Interest', icon: 'rose', action: answer('romantic-interest') },
+        { label: 'Express Romantic Interest', icon: 'rose', action: answer('romantic-interest'),
+          disabled: !matchesDeclaredLoveInterest(life, person.gender) },
         { label: 'End Communication', icon: 'exit', action: answer('end-contact'), tone: 'quiet' },
       ],
     };

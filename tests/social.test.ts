@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { withoutInitialAncestorLinks } from '../scripts/fixtures/legacy-family.ts';
 import { decodeLife } from '../src/database/codec.ts';
-import { datingIntent, defaultDatingProfile, npcLooks } from '../src/engine/dating.ts';
+import { datingIntent, defaultDatingPreferences, defaultDatingProfile, npcLooks } from '../src/engine/dating.ts';
 import { discoveryEvent, pendingDatingProfile } from '../src/engine/datingDiscovery.ts';
 import { candidateNetWorth, datingPool, matchesSearch } from '../src/engine/datingPool.ts';
 import type { DatingPreferences } from '../src/engine/dating.ts';
@@ -514,7 +514,7 @@ test('the bounded pool is unchanged by player preferences and app filters only s
   const edited = act(base, { type: 'dating-profile', profile: { ...defaultDatingProfile, age: '65-74', distance: 'any', netWorth: '1000-4999' } });
   assert.deepEqual(datingPool(decodeLife(JSON.stringify(edited))), pool);
   for (const source of ['app', 'lgbtq'] as const) {
-    const matched = act(edited, { type: 'dating-match', source });
+    const matched = act(edited, { type: 'dating-match', source, preferences: { age: '65-74', netWorth: '1000-4999' } });
     const candidate = pendingDatingProfile(matched)!;
     const { person, profile } = candidate;
     assert.deepEqual(profile, pool[candidate.index]!.profile);
@@ -539,17 +539,16 @@ test('the bounded pool is unchanged by player preferences and app filters only s
 
 test('a search can return no profiles without changing the pool or promoting anyone', () => {
   const base = adult();
-  const distant = act(base, { type: 'dating-profile', profile: { ...defaultDatingProfile, distance: 'distant' } });
-  const remote = pendingDatingProfile(act(distant, { type: 'dating-match', source: 'app' }));
-  assert.ok(remote);
-  assert.notEqual(remote.person.city, base.character.city);
-  const result = act(distant, { type: 'dating-match', source: 'date' });
+  const viewed = datingPool(base).filter((candidate) => matchesSearch(base, candidate, 'date', defaultDatingPreferences))
+    .map(({ index }) => index);
+  base.social.datingCycle = { year: base.year, viewed };
+  const result = act(base, { type: 'dating-match', source: 'date' });
   assert.equal(eventPopup(result)?.title, 'No Suitable Profiles');
   assert.equal(result.pending, null);
-  assert.deepEqual(result.social.people, distant.social.people);
-  assert.deepEqual(result.transactions, distant.transactions);
-  const searching = act(base, { type: 'dating-profile', profile: { ...defaultDatingProfile, goal: 'not-looking' } });
-  assert.match(advance(searching, { type: 'dating-match', source: 'app' }).error ?? '', /relationship goal/);
+  assert.deepEqual(result.social.people, base.social.people);
+  assert.deepEqual(result.transactions, base.transactions);
+  const searching = act(adult(), { type: 'dating-profile', profile: { ...defaultDatingProfile, goal: 'not-looking' } });
+  assert.ok(pendingDatingProfile(act(searching, { type: 'dating-match', source: 'app' })));
 });
 
 test('a like produces a deterministic NPC response and only mutual matches become contacts', () => {
@@ -562,7 +561,7 @@ test('a like produces a deterministic NPC response and only mutual matches becom
     const staged = pendingDatingProfile(discovered);
     if (!staged) continue;
     assert.equal(findContact(discovered, staged.person.id), undefined);
-    assert.ok(matchesSearch(discovered, staged, 'app', life.social.datingProfile!));
+    assert.ok(matchesSearch(discovered, staged, 'app', defaultDatingPreferences));
     const like = { type: 'choose', event: discoveryEvent, choice: 'like' } as const;
     const answered = act(discovered, like);
     assert.deepEqual(act(decodeLife(JSON.stringify(discovered)), like), answered);
@@ -578,12 +577,12 @@ test('a like produces a deterministic NPC response and only mutual matches becom
         job: staged.profile.job, datingGoal: staged.profile.datingGoal,
       });
     } else {
-      outcomes.add(story.includes('different things') ? 'goals' : 'declined');
+      outcomes.add(story.includes('wasn’t looking') ? 'not-looking' : 'declined');
       assert.equal(findContact(answered, staged.person.id), undefined);
     }
     assert.deepEqual(decodeLife(JSON.stringify(answered)), answered);
   }
-  assert.deepEqual(outcomes, new Set(['matched', 'goals', 'declined']));
+  assert.deepEqual(outcomes, new Set(['matched', 'not-looking', 'declined']));
 });
 
 test('a group invitation validates both saved adults and requires both to consent', () => {
@@ -1006,10 +1005,9 @@ test('cross-city mutual matches communicate, book an accepted visit, and keep th
   for (let seed = 1; seed < 80; seed++) {
     const base = adult();
     base.seed = seed;
-    const configured = act(base, { type: 'dating-profile', profile: { ...defaultDatingProfile, distance: 'distant' } });
-    const shown = act(configured, { type: 'dating-match', source: 'app' });
+    const shown = act(base, { type: 'dating-match', source: 'app' });
     const candidate = pendingDatingProfile(shown);
-    if (!candidate) continue;
+    if (!candidate || candidate.person.city === base.character.city) continue;
     const liked = act(shown, { type: 'choose', event: discoveryEvent, choice: 'like' });
     if (romanceFor(liked, candidate.person.id)?.status !== 'getting-to-know') continue;
     life = liked;

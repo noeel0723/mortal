@@ -14,7 +14,6 @@ import type { SkillId, TrainingMethod } from '../src/data/skills.ts';
 import { academicActionIssue, isTuitionDue, latestApplication } from '../src/engine/academics.ts';
 import { careerActionIssue, jobRequirementsIssue, vacancies } from '../src/engine/career.ts';
 import { createLife } from '../src/engine/create.ts';
-import { defaultDatingProfile } from '../src/engine/dating.ts';
 import { discoveryEvent } from '../src/engine/datingDiscovery.ts';
 import { incomeTax, outstanding } from '../src/engine/finance.ts';
 import { familyIssue } from '../src/engine/familyLife.ts';
@@ -341,7 +340,7 @@ type RelationshipStrategy = typeof relationshipStrategies[number];
 type RelationshipOutcome = { lives: number; withMarriage: number; withNonExclusive: number; concurrentNonExclusive: number;
   duration: number[]; satisfaction: number[]; breakupCauses: Record<string, number>; conflicts: number; resolved: number };
 const relationshipOutcomes = new Map<RelationshipStrategy, RelationshipOutcome>();
-const datingStrategies = ['local-event', 'same-city-app', 'all-cities-app', 'filtered-app'] as const;
+const datingStrategies = ['local-event', 'all-cities-app', 'filtered-app'] as const;
 type DatingStrategy = typeof datingStrategies[number];
 type DatingOutcome = { searches: number; empty: number; likes: number; mutual: number; firstDates: number; directCostCents: number; duration: number[] };
 const datingOutcomes = new Map<DatingStrategy, DatingOutcome>(datingStrategies.map((name) => [name, {
@@ -358,16 +357,10 @@ function socialChoice(life: Life, seed: number, strategy: RelationshipStrategy) 
   const datingStats = datingOutcomes.get(datingStrategy)!;
   const search = () => {
     const source = datingStrategy === 'local-event' ? 'date' : 'app';
-    const match = { type: 'dating-match', source } as const;
+    const match = { type: 'dating-match', source,
+      ...(datingStrategy === 'filtered-app' ? { preferences: { age: '25-34', netWorth: '1000-4999' } as const } : {}),
+    } as const;
     if (!loveIssue(life, match)) {
-      if (!life.social.datingProfile) {
-        if (datingStrategy === 'all-cities-app') {
-          life = apply(life, { type: 'dating-profile', profile: { ...defaultDatingProfile, distance: 'any' } });
-        } else if (datingStrategy === 'filtered-app') {
-          life = apply(life, { type: 'dating-profile', profile: { ...defaultDatingProfile,
-            age: '25-34', education: 'degree', netWorth: '1000-4999' } });
-        }
-      }
       const balance = life.character.bank;
       datingStats.searches++;
       life = apply(life, match);

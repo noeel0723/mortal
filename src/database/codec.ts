@@ -24,6 +24,7 @@ import { newSkills } from '../engine/skills.ts';
 import { newWorld } from '../engine/world.ts';
 import type { Life, ProfileInput } from '../engine/types.ts';
 import { cities, genders } from '../data/veyra.ts';
+import { identityGenders, sexualities } from '../engine/identity.ts';
 import { validAcademicState } from './academicCodec.ts';
 import { validateCareer, validateFinance } from './careerCodec.ts';
 import { allContacts, newSocial, syncNpcs } from '../engine/npcs.ts';
@@ -162,6 +163,8 @@ export function decodeLife(json: string): Life {
   const { character, family, schoolContacts, journal, pending, scheduled, seen, usedActions, transactions, year } = value;
   if (!record(character) || typeof character.firstName !== 'string' || typeof character.lastName !== 'string' ||
     validateProfile(character as ProfileInput) || (character.birthSurname !== undefined && !validBirthSurname(character.birthSurname)) ||
+    (character.genderIdentity !== undefined && !identityGenders.some((gender) => gender === character.genderIdentity)) ||
+    (character.sexuality !== undefined && !sexualities.some((sexuality) => sexuality === character.sexuality)) ||
     (version >= 3 && !validAppearance(character.appearance)) || !integer(character.age, 0, maxAge) ||
     !integer(year, 1950, 2100 + maxAge) || year !== Number(character.birthYear) + character.age ||
     !integer(character.bank, 0, Number.MAX_SAFE_INTEGER) ||

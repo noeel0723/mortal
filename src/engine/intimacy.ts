@@ -1,6 +1,7 @@
 import { recordNotice } from './eventNotices.ts';
 import { offerCasualFollowup } from './casualConnections.ts';
 import { chanceOfPregnancy } from './familyLife.ts';
+import { matchesDeclaredLoveInterest, playerGender } from './identity.ts';
 import { clamp, record } from './journal.ts';
 import { recordFirstMeeting } from './introductions.ts';
 import { isActiveRomance, romanceFor, romanceHistory } from './love.ts';
@@ -71,6 +72,7 @@ export function prepareIntimacy(life: Life, action: IntimacyAction) {
   for (let index = 1; index <= hookupCandidateLimit; index++) {
     const person = makeNpc(life, index === 1 ? prefix : `${prefix}-guest-${index}`,
       Math.min(114, Math.max(18, life.character.age + random.integer(-5, 5))), 'Acquaintance');
+    if (!matchesDeclaredLoveInterest(life, person.gender)) continue;
     if (!agrees(life, person, undefined)) continue;
     life.social.people.push(person);
     ensureNpc(life, person).unmet = true;
@@ -82,7 +84,7 @@ export function prepareIntimacy(life: Life, action: IntimacyAction) {
 
 function agrees(life: Life, person: Contact, other: Contact | undefined) {
   const profile = npcProfile(life, person);
-  if (!profile.preferences.includes(life.character.gender) || profile.localPartner || person.bond.resentment >= 65) return false;
+  if (!profile.preferences.includes(playerGender(life.character)) || profile.localPartner || person.bond.resentment >= 65) return false;
   if (other && !profile.preferences.includes(other.gender)) return false;
   const { trust, affection, compatibility, resentment } = person.bond;
   const chance = Math.max(7, Math.min(96, 13 + (isPartner(life, person) ? 28 : 0) + trust * .35 + affection * .2 +

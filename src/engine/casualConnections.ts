@@ -1,5 +1,6 @@
 import { datingIntent } from './dating.ts';
 import { recordNotice } from './eventNotices.ts';
+import { matchesDeclaredLoveInterest } from './identity.ts';
 import { changeRomance, isActiveRomance, romanceFor } from './love.ts';
 import { ensureNpc, npcRandom, remember } from './npcs.ts';
 import { attraction, closeConnection, communicationEnded, earlyConnection } from './relationships.ts';
@@ -21,8 +22,11 @@ export function answerCasualFollowup(life: Life, entry: number, response: Casual
   if (notice?.entry !== entry || detail?.kind !== 'casual-followup' || !casualResponses.includes(response) || life.character.age < 18) {
     return 'This follow-up is no longer available.';
   }
-  life.notices.shift();
   const person = findContact(life, detail.person);
+  if (response === 'romantic-interest' && person?.alive && !matchesDeclaredLoveInterest(life, person.gender)) {
+    return 'They are outside your current dating interest.';
+  }
+  life.notices.shift();
   if (!person?.alive || person.age < 18 || isActiveRomance(romanceFor(life, person.id)) || communicationEnded(life, person.id)) return null;
   const previous = romanceFor(life, person.id);
   const profile = ensureNpc(life, person);

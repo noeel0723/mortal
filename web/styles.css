@@ -235,9 +235,9 @@ p { color: var(--muted); line-height: 1.56; }
 .game-content { flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .game-content:focus-visible { outline-offset: -2px; }
 .game-content > .feedback { margin: .55rem var(--gutter); }
-.game-content:has(.detail-dialog--healthcare[open]) > .feedback { display: none; }
+.game-content:has(:is(.detail-dialog--healthcare, .detail-dialog--identity)[open]) > .feedback { display: none; }
 .game-content--page { background: #f2f7fc; padding: .85rem 0 .55rem; }
-.game-content:is([data-play-page="activities"], [data-play-page="doctor"], [data-play-page="medical-records"], [data-play-page="reproductive-care"],
+.game-content:is([data-play-page="activities"], [data-play-page="identity"], [data-play-page="doctor"], [data-play-page="medical-records"], [data-play-page="reproductive-care"],
   [data-play-page="properties"], [data-play-page="shopping"], [data-play-page="vehicle-shopping"],
   [data-play-page="acquaintances"], [data-play-page="acquaintance-source"], [data-play-page="change-schools"], [data-play-page="extracurriculars"]) {
   background: var(--white); padding: 0;
@@ -419,6 +419,17 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
 .detail-dialog-header button { flex: none; width: 2.75rem; height: 2.75rem; border: 0; border-radius: .6rem; color: var(--blue-dark); background: transparent; font-size: 1.42rem; }
 .detail-dialog-header button:hover { background: #d4e8fb; }
 .detail-dialog-body { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: .8rem .88rem .92rem; }
+.detail-dialog--identity { width: min(calc(100% - 1.5rem), 24rem); border-top: 4px solid #247763; }
+.detail-dialog--identity .detail-dialog-header { justify-content: center; min-height: 3.25rem; padding-inline: 3.25rem; background: #eef6f3; }
+.detail-dialog--identity h2 { display: flex; align-items: center; gap: .45rem; color: var(--ink); font-size: 1.13rem; font-weight: 800; }
+.detail-dialog--identity .detail-dialog-header > button { position: absolute; right: .35rem; }
+.identity-choices { display: grid; gap: .5rem; }
+.identity-choices p { margin-bottom: .35rem; text-align: center; font-size: .9rem; }
+.identity-choices p strong { display: block; margin-top: .22rem; color: var(--ink); }
+.identity-choices .button { justify-content: center; text-align: center; }
+.identity-choices .button--plain { background: #f1f7fd; color: var(--blue-dark); }
+.identity-choices .button--plain:not(:disabled):hover { background: var(--blue-soft); }
+.identity-name-form { grid-template-columns: minmax(0, 1fr); }
 .detail-dialog .data-row { padding-block: .52rem; font-size: .91rem; }
 .detail-dialog--finances { width: min(calc(100% - 1.5rem), 25rem); }
 .finance-identity { display: flex; align-items: center; gap: .65rem; padding: .58rem 3.65rem .58rem .85rem; background: var(--blue-soft); }

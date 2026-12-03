@@ -11,6 +11,7 @@ import { communicationEnded, relationshipCondition, relationshipSatisfaction } f
 import { genderLabels } from '../../src/data/veyra';
 import { educationStatus } from '../../src/engine/academics';
 import { giftIssue } from '../../src/engine/gifts';
+import { playerGender } from '../../src/engine/identity';
 import { findContact } from '../../src/engine/school';
 import { profileHealthRows } from '../../src/healthView';
 import { relationshipCareControls, relationshipControls, relationshipDialog, relationshipOverview } from '../../src/socialView';
@@ -38,7 +39,7 @@ export default function Person() {
     </View>
     <Section title="About">
       <DataRow label={character.causeOfDeath ? 'Age at death' : 'Age'} value={character.age} />
-      <DataRow label="Gender identity" value={genderLabels[character.gender]} />
+      <DataRow label="Gender identity" value={genderLabels[playerGender(character)]} />
       <DataRow label="Birth city" value={character.birthCity} />
       <DataRow label="Current city" value={character.city} />
       <DataRow label="Year" value={life.year} />

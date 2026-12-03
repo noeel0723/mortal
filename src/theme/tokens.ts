@@ -17,7 +17,7 @@ export const emoji = {
   new: '🌱', continue: '▶️', save: '💾', load: '📂', back: '◀️', accept: '✅',
   decline: '↩️', close: '✖️', trophy: '🏆', history: '📜', stats: '📊', custom: '✍️',
   random: '🎲', location: '📍', support: '🤝', talk: '🗣️', home: '🏠', delete: '🗑️',
-  phone: '☎️', options: '🔹', calendar: '📅', person: '👤', next: '➡️',
+  phone: '☎️', options: '🔹', calendar: '📅', person: '👤', gender: '⚥', next: '➡️',
   university: '🎓', vocational: '🛠️', exam: '📝', library: '📖', extracurricular: '🏅',
   hair: '✂️', gift: '🎁', thanks: '😊', compliment: '🙌', together: '🎟️', guidance: '🧭',
   insult: '😤', prank: '😜', coffee: '☕', work: '📋', search: '🔎', harder: '📈', hours: '🕰️', exit: '🚪', retire: '🌿',

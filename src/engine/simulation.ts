@@ -37,6 +37,7 @@ import { cloneLifestyle } from './lifestyleState.ts';
 import { activityAgingOffset, doWellbeing, recoverAnnualStress, wellbeingIssue } from './wellbeing.ts';
 import { advanceClubMemberships, advanceNeighborhood, performLocalSocial } from './localSocial.ts';
 import { applyLove } from './love.ts';
+import { changeIdentity } from './identity.ts';
 import { advanceNpcLives, ageNewPeople, cloneSocial, remember, syncNpcs } from './npcs.ts';
 import { progressNpcHairAtBoundary } from './npcAppearance.ts';
 import { applyPropertyAction, movingAge } from './property.ts';
@@ -286,6 +287,11 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
   if (compatibilityIssue) return { error: compatibilityIssue };
   const life = structuredCloneLife(previous);
   switch (action.type) {
+    case 'set-gender-identity': case 'set-sexuality': case 'change-name': {
+      const issue = changeIdentity(life, action);
+      if (issue) return { error: issue };
+      break;
+    }
     case 'lifestyle-routine': case 'fitness-session': case 'gym': case 'personal-leisure': case 'lifestyle-together': {
       const issue = performAdvancedLifestyle(life, action);
       if (issue) return { error: issue };

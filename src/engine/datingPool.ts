@@ -3,7 +3,8 @@ import { programs } from '../data/academics.ts';
 import { npcGivenNames, npcSurnames } from '../data/npcNames.ts';
 import { cities, genders } from '../data/veyra.ts';
 import { datingAgeOptions, datingWorthOptions } from './dating.ts';
-import type { DatingGoal, DatingProfile } from './dating.ts';
+import type { DatingGoal, DatingPreferences } from './dating.ts';
+import { matchesLoveInterest, playerGender } from './identity.ts';
 import { initialNpcProfile, makeNpc, npcRandom } from './npcs.ts';
 import { programYears, qualifiedNpc } from './npcQualifications.ts';
 import type { DatingSource, NpcProfile, SocialPerson } from './socialTypes.ts';
@@ -16,13 +17,11 @@ const goals = ['not-looking', 'casual', 'casual', 'long-term', 'long-term', 'mar
 const educationLevels = ['Early childhood', 'School', 'High school', 'Vocational', 'Undergraduate', 'Postgraduate'] as const;
 const qualifications = ['none', 'school', 'high-school', 'vocational', 'undergraduate', 'postgraduate'];
 
-type Lifestyle = Exclude<DatingProfile['lifestyle'], 'any'>;
 export type DatingCandidate = {
   index: number;
   person: SocialPerson;
   profile: NpcProfile & { datingGoal: DatingGoal };
   available: boolean;
-  lifestyle: Lifestyle;
 };
 
 export function datingCandidate(life: Life, index: number): DatingCandidate {
@@ -63,15 +62,11 @@ export function datingCandidate(life: Life, index: number): DatingCandidate {
   profile.savings = financialTier < .43 ? random.integer(0, 42000) :
     financialTier < .87 ? random.integer(42001, 350000) : random.integer(350001, 1100000);
   profile.commitments = random.integer(0, Math.floor(profile.savings / 4));
-  const hobby = profile.interests[0];
-  const lifestyle: Lifestyle = hobby === 'hiking' || hobby === 'gardening' ? 'active' :
-    hobby === 'music' || hobby === 'sketching' || hobby === 'photography' ? 'creative' :
-      profile.traits.sociability >= 58 ? 'social' : 'quiet';
   const available = random.next() >= .14;
   if (!life.social.datingCycle || life.social.datingCycle.background === 2) {
     setCandidateBackground(life, person, profile, status, credential);
   }
-  return { index, person, profile, lifestyle, available };
+  return { index, person, profile, available };
 }
 
 function setCandidateBackground(life: Life, person: SocialPerson, profile: NpcProfile, status: number, credential: number) {
@@ -116,18 +111,15 @@ export function datingPool(life: Life) {
 
 export const candidateNetWorth = ({ profile }: DatingCandidate) => profile.savings - profile.commitments;
 
-export function matchesSearch(life: Life, candidate: DatingCandidate, source: DatingSource, preferences: DatingProfile) {
-  const { person, profile, available, lifestyle } = candidate;
+export function matchesSearch(life: Life, candidate: DatingCandidate, source: DatingSource, preferences: DatingPreferences) {
+  const { person, profile, available } = candidate;
   const age = datingAgeOptions[preferences.age];
   const worth = datingWorthOptions[preferences.netWorth];
   const local = person.city === life.character.city;
-  return available && profile.preferences.includes(life.character.gender) &&
+  return available && profile.preferences.includes(playerGender(life.character)) &&
     (source !== 'lgbtq' || profile.preferences.includes(person.gender)) &&
-    (preferences.gender === 'any' || preferences.gender === person.gender) &&
+    matchesLoveInterest(life, person.gender) &&
     (!('range' in age) || (person.age >= age.range[0] && person.age <= age.range[1])) &&
     (!('range' in worth) || (candidateNetWorth(candidate) >= worth.range[0] && (preferences.netWorth === '5000+' || candidateNetWorth(candidate) <= worth.range[1]))) &&
-    (source !== 'date' || local) && (preferences.distance === 'any' || (preferences.distance === 'local' ? local : !local)) &&
-    (preferences.lifestyle === 'any' || preferences.lifestyle === lifestyle) &&
-    (preferences.education === 'any' || (preferences.education === 'vocational' ? profile.education === 'Vocational' :
-      profile.education === 'Undergraduate' || profile.education === 'Postgraduate'));
+    (source !== 'date' || local);
 }

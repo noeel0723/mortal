@@ -1,6 +1,7 @@
 import { recordNotice } from './eventNotices.ts';
 import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
 import { datingIntent } from './dating.ts';
+import { playerGender } from './identity.ts';
 import { outstanding } from './finance.ts';
 import { friendshipExperience } from './friendships.ts';
 import { sharedHobbies } from './hobbies.ts';
@@ -154,7 +155,7 @@ export function boundaryEvidence(life: Life, participants: readonly string[], ki
 
 export function attraction(life: Life, person: Contact) {
   const profile = npcProfile(life, person);
-  if (!profile.preferences.includes(life.character.gender) || profile.localPartner || !person.alive || person.age < 18) return 0;
+  if (!profile.preferences.includes(playerGender(life.character)) || profile.localPartner || !person.alive || person.age < 18) return 0;
   const interests = person.bond.compatibility * .21 + Math.min(15, profile.interests.filter((item) => (life.skills.hobbies as readonly string[]).includes(item)).length * 6);
   const values = 12 - Math.abs(profile.traits.ambition - life.character.attributes.discipline) * .12;
   const recency = Math.min(14, Math.max(0, life.year - profile.lastInteraction - 1) * 4);

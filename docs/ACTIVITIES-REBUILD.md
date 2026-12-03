@@ -1,18 +1,20 @@
 # Activities rebuild
 
-This document records the initial reset. The current directory also includes Doctor, described in [Doctor Activity V1](DOCTOR-ACTIVITY-V1.md).
-
-The web Activities page is a flat, full-width directory with one active row. **Love** opens the existing `love` route with the description “Find love and meet new people” and Mortal’s rose icon. The directory uses the existing menu button, with an accessible title and description and a decorative chevron. The viewport below it is white. Back from Love returns to Activities, and Close Activities returns to the Journal.
+The web Activities page is a flat, full-width directory. Its rows use an accessible title and description and a decorative chevron. Back from a destination returns to Activities, and Close Activities returns to the Journal.
 
 ## Catalog
 
 | ID | Title | Description | Icon | Route | Visibility |
 |---|---|---|---|---|---|
+| `doctor` | Doctor | Seek medical care. | `medical` | `doctor` | All ages |
+| `identity` | Identity | Define your identity | `person` | `identity` | All ages |
 | `love` | Love | Find love and meet new people | `rose` | `love` | All ages |
 
 `web/activityCatalog.ts` defines the typed menu entries. An optional visibility predicate can check the current life for future entries. Eligibility is still enforced by the destination and engine actions. In particular, Love stays visible for younger players and the existing age restrictions still apply to dating and intimate encounters.
 
-## Entries paused in Activities
+Identity offers Gender, Name Change and Sexuality. The selected gender is listed on My Profile and used for dating. Straight and Gay use the current gender to find opposite- or same-gender candidates, and Bisexual allows candidates of either supported gender on web. The Dating App provides optional age and net-worth filters for each search. New dating actions require no player relationship goal. Existing relationships and family records survive identity edits, and legacy Dating Profile links open Love.
+
+## Entries paused by the initial reset
 
 | Former section | Entries removed from the directory | Preserved implementation and dependencies |
 |---|---|---|

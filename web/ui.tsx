@@ -12,11 +12,11 @@ export function Icon({ name }: { name: Emoji }) {
 }
 
 export function Button({ icon, kind = 'plain', className = '', children, type = 'button', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & {
-  icon: Emoji;
+  icon?: Emoji;
   kind?: 'plain' | 'primary' | 'quiet' | 'danger';
   children: ReactNode;
 }) {
-  return <button type={type} className={`button button--${kind} ${className}`} {...props}><Icon name={icon} />{children}</button>;
+  return <button type={type} className={`button button--${kind} ${className}`} {...props}>{icon && <Icon name={icon} />}{children}</button>;
 }
 
 export function Heading({ title, detail, action }: { title: string; detail?: string; action?: ReactNode }) {

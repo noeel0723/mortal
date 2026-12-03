@@ -1,26 +1,22 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { datingAgeOptions, datingProfileIssue, datingWorthOptions, isDatingApp, playerDatingProfile } from '../engine/dating';
-import type { DatingAppSource, DatingPreferences, DatingProfile } from '../engine/dating';
-import { datingProfileIdentity, profileFields } from '../datingProfileView';
+import { StyleSheet, View } from 'react-native';
+import { datingAgeOptions, datingWorthOptions, defaultDatingPreferences, isDatingApp } from '../engine/dating';
+import type { DatingAppSource, DatingPreferences } from '../engine/dating';
 import type { Life } from '../engine/types';
 import { estate } from '../engine/wealth';
-import { en, money } from '../i18n/en';
+import { loveInterestLabel } from '../identityView';
+import { money } from '../i18n/en';
 import { datingApps } from '../socialView';
 import type { datingControls } from '../socialView';
 import { useGame } from '../stores/game';
 import { colors, radius, space } from '../theme/tokens';
 import { DetailModal } from './detailModal';
-import { Portrait } from './portrait';
-import { ActionButton, DataRow, shared } from './ui';
+import { ActionButton, DataRow } from './ui';
 
 function DatingPreferencesModal({ source, life, busy, onClose, search }: {
   source: DatingAppSource; life: Life; busy: boolean; onClose: () => void; search: (preferences: DatingPreferences) => void;
 }) {
-  const [preferences, setPreferences] = useState<DatingPreferences>(() => {
-    const { age, netWorth } = playerDatingProfile(life);
-    return { age, netWorth };
-  });
+  const [preferences, setPreferences] = useState<DatingPreferences>(defaultDatingPreferences);
   const [expanded, setExpanded] = useState<keyof DatingPreferences>();
   function filter<K extends keyof DatingPreferences>(key: K, label: string, options: Record<DatingPreferences[K], { label: string }>) {
     return <>
@@ -39,6 +35,7 @@ function DatingPreferencesModal({ source, life, busy, onClose, search }: {
   }
   return <DetailModal title={datingApps[source].label} open onDismiss={onClose}>
     <View style={styles.netWorth}><DataRow label="Your Net Worth" value={money(estate(life).total)} /></View>
+    <DataRow label="Dating interest" value={loveInterestLabel(life)} />
     {filter('age', 'Preferred Age', datingAgeOptions)}
     {filter('netWorth', 'Preferred Net Worth', datingWorthOptions)}
     <ActionButton icon="search" label="Find a Profile" variant="primary" disabled={busy} onPress={() => search(preferences)} />
@@ -62,40 +59,7 @@ export function DatingOptions({ life, controls }: { life: Life; controls: Return
   </>;
 }
 
-export function DatingProfileEditor({ life }: { life: Life }) {
-  const { busy, dispatch } = useGame();
-  const current = playerDatingProfile(life);
-  const [profile, setProfile] = useState<DatingProfile>(current);
-  const [expanded, setExpanded] = useState<keyof DatingProfile>();
-  const { name, occupation, interests } = datingProfileIdentity(life);
-  const issue = datingProfileIssue(life);
-  const saved = !!life.social.datingProfile && profileFields.every(({ key }) => profile[key] === current[key]);
-  return <>
-    <View style={styles.identity}>
-      <Portrait appearance={life.character.appearance} age={life.character.age} gender={life.character.gender} label="Your portrait" size={52} />
-      <View style={styles.identityText}><Text style={shared.strong}>{name}</Text>
-        <Text style={shared.small}>{en.age(life.character.age)} · {occupation} · {life.character.city}</Text></View>
-    </View>
-    {interests.length > 0 && <DataRow label="Your Interests" value={interests.join(', ')} />}
-    {profileFields.map(({ key, label, options }) => <View key={key}>
-      <ActionButton icon="options" label={label} detail={options.find(({ id }) => id === profile[key])?.label}
-        disabled={!!issue} selected={expanded === key} onPress={() => setExpanded(expanded === key ? undefined : key)} />
-      {expanded === key && <View style={styles.options}>{options.map(({ id, label: option }) =>
-        <ActionButton key={id} icon={profile[key] === id ? 'accept' : 'options'} label={option} variant="plain"
-          selected={profile[key] === id} onPress={() => {
-            setProfile({ ...profile, [key]: id });
-            setExpanded(undefined);
-          }} />)}</View>}
-    </View>)}
-    {issue && <Text style={shared.small}>{issue}</Text>}
-    <ActionButton icon="accept" label={saved ? 'Profile Saved' : 'Save Profile'} variant="primary"
-      disabled={busy || !!issue || saved} onPress={() => void dispatch({ type: 'dating-profile', profile })} />
-  </>;
-}
-
 const styles = StyleSheet.create({
   netWorth: { paddingHorizontal: space.sm, backgroundColor: colors.softBlue, borderRadius: radius.sm },
   options: { gap: space.xs, padding: space.xs, borderRadius: radius.sm, backgroundColor: colors.paper },
-  identity: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.sm, backgroundColor: colors.softBlue, borderRadius: radius.sm },
-  identityText: { flex: 1 },
 });

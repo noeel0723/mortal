@@ -1,5 +1,6 @@
 import { skills } from '../data/skills.ts';
-import { compatibleGoals, datingProfileIssue, playerDatingProfile, validDatingProfile } from './dating.ts';
+import { datingProfileIssue, defaultDatingPreferences, validDatingProfile } from './dating.ts';
+import { playerGender } from './identity.ts';
 import type { DatingProfile } from './dating.ts';
 import { datingCandidate, datingPool, datingPoolSize, matchesSearch } from './datingPool.ts';
 import type { DatingCandidate } from './datingPool.ts';
@@ -84,8 +85,7 @@ export function searchDatingPool(life: Life, action: Extract<SocialAction, { typ
   const issue = loveIssue(life, action);
   if (issue) return issue;
   const { source } = action;
-  const saved = playerDatingProfile(life);
-  const preferences = action.preferences ? { ...saved, age: action.preferences.age, netWorth: action.preferences.netWorth } : saved;
+  const preferences = action.preferences ?? defaultDatingPreferences;
   const attempt = consumeLoveSearch(life, source);
   const viewed = life.social.datingCycle?.viewed ?? [];
   const eligible = datingPool(life).filter((candidate) => !viewed.includes(candidate.index) &&
@@ -108,8 +108,8 @@ export function searchDatingPool(life: Life, action: Extract<SocialAction, { typ
 
 function interestResponse(life: Life, candidate: DatingCandidate) {
   const { person, profile, available } = candidate;
-  if (!available || !profile.preferences.includes(life.character.gender) || life.character.age < 18) return 'unavailable';
-  if (!compatibleGoals(playerDatingProfile(life).goal, profile.datingGoal)) return 'goals';
+  if (!available || !profile.preferences.includes(playerGender(life.character)) || life.character.age < 18) return 'unavailable';
+  if (profile.datingGoal === 'not-looking') return 'not-looking';
   const shares = new Set(profile.interests.flatMap(skillsForInterest));
   const shared = life.skills.hobbies.filter((id) => shares.has(id) && skills[id].age <= person.age).length;
   const affinity = 26 + life.character.attributes.looks * .19 + life.character.attributes.charisma * .11 +
@@ -131,7 +131,7 @@ export function answerDatingDiscovery(life: Life, liked: boolean) {
   }
   const result = interestResponse(life, pending);
   if (result !== 'matched') {
-    const story = result === 'goals' ? `${person.name} and I were looking for different things.` :
+    const story = result === 'not-looking' ? `${person.name} wasn’t looking to date right now.` :
       result === 'unavailable' ? `${person.name} was unavailable to connect.` : `${person.name} didn’t return my like.`;
     recordNotice(life, 'community', 'No Mutual Match', story);
     return;

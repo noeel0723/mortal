@@ -6,6 +6,7 @@ import type { RelationshipActivity } from './interactions.ts';
 import type { CareerAction, CareerEffect, CareerState, WorkContact } from './careerTypes.ts';
 import type { FinanceState, Transaction } from './financeTypes.ts';
 import type { HealthVisit, IllnessCase, IllnessId, MedicalState } from './healthTypes.ts';
+import type { IdentityAction, IdentityGender, Sexuality } from './identity.ts';
 import type { MedicalVisit } from './advancedMedicalTypes.ts';
 import type { ReproductiveHealth } from './reproductiveHealth.ts';
 import type { libraryHobbies } from '../data/libraryEvents.ts';
@@ -41,6 +42,8 @@ export type ProfileInput = {
 export type Character = ProfileInput & {
   birthCity: City;
   birthSurname?: string;
+  genderIdentity?: IdentityGender;
+  sexuality?: Sexuality;
   appearance: Appearance;
   genetics?: import('./geneticInheritance.ts').GeneticProfile;
   age: number;
@@ -154,6 +157,7 @@ export type Life = {
 };
 
 export type Action =
+  | IdentityAction
   | { type: 'age' }
   | { type: 'relocate'; city: City }
   | { type: 'choose'; event: string; choice: string }

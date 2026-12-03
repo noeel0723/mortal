@@ -1,6 +1,6 @@
 # Doctor Activity V1
 
-The web Activities directory contains **Doctor** and **Love**, in that order. Doctor uses the same flat, white rows, DM Sans typography and page header as Activities. Its four rows open in-place appointment dialogs. Escape or the close button returns focus to the service row. Back returns to Activities or the originating gameplay page.
+Doctor is the first entry in the web Activities directory. It uses the same flat, white rows, DM Sans typography and page header as Activities. Its four rows open in-place appointment dialogs. Escape or the close button returns focus to the service row. Back returns to Activities or the originating gameplay page.
 
 ## Doctor services
 

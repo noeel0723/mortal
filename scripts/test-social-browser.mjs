@@ -356,7 +356,7 @@ try {
   await click('Activities');
   const activities = page.getByRole('navigation', { name: 'Activities menu' });
   await activities.getByRole('button', { name: 'Love', exact: true }).waitFor();
-  assert.deepEqual(await activities.locator('.play-row-main > strong').allTextContents(), ['Doctor', 'Love']);
+  assert.deepEqual(await activities.locator('.play-row-main > strong').allTextContents(), ['Doctor', 'Identity', 'Love']);
   assert.equal(await page.locator('.play-group h2').count(), 0);
   await openPlayPage(page, slot, 'mind-body');
   await heading('Mind & Body').waitFor();
@@ -371,19 +371,13 @@ try {
   }
   for (const label of ['Spotlight Dating', 'Casual Date', 'Matchmaking']) assert.equal(await button(label).count(), 0);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  await click('Dating Profile');
-  await heading('Dating Profile').waitFor();
-  await page.getByRole('combobox', { name: 'Preferred Age' }).selectOption('25-34');
-  await page.getByRole('combobox', { name: 'Preferred Net Worth' }).selectOption('1000-4999');
-  await click('Save Profile');
-  await button('Profile Saved').waitFor();
-  await page.reload();
-  assert.equal(await page.getByRole('combobox', { name: 'Preferred Age' }).inputValue(), '25-34');
-  await click('Back to Love');
+  assert.equal(await button('Dating Profile').count(), 0);
   await prepareSearch('app', { age: '25-34', netWorth: '1000-4999' });
   await click('Dating App');
-  assert.equal(await appDialog.getByRole('combobox', { name: 'Preferred Age' }).inputValue(), '25-34');
-  assert.equal(await appDialog.getByRole('combobox', { name: 'Preferred Net Worth' }).inputValue(), '1000-4999');
+  assert.equal(await appDialog.getByRole('combobox', { name: 'Preferred Age' }).inputValue(), 'any');
+  assert.equal(await appDialog.getByRole('combobox', { name: 'Preferred Net Worth' }).inputValue(), 'any');
+  await appDialog.getByRole('combobox', { name: 'Preferred Age' }).selectOption('25-34');
+  await appDialog.getByRole('combobox', { name: 'Preferred Net Worth' }).selectOption('1000-4999');
   const formBounds = await appDialog.boundingBox();
   assert.ok(formBounds && formBounds.width < 320 && formBounds.height < 500);
   if (process.env.MORTAL_CAPTURE_DATING) await page.screenshot({ path: '.expo/web-qa/dating-filters.png' });
