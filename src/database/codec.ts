@@ -11,6 +11,7 @@ import { validMedicalCases } from './medicalCodec.ts';
 import { validPersonalCare } from './personalCareCodec.ts';
 import { contactIdentity, generateAppearance, validAppearance } from '../engine/appearance.ts';
 import { validateProfile } from '../engine/create.ts';
+import { repairLegacyGrandparentSurnames, validBirthSurname } from '../engine/familyNames.ts';
 import { advanceContactOccupation, createSchoolClass, isSchoolStage } from '../engine/school.ts';
 import { maxAge } from '../engine/simulation.ts';
 import { initialProperty, makeOwnership, movingAge } from '../engine/property.ts';
@@ -50,6 +51,9 @@ function savedPerson(person: unknown, withAppearance: boolean): person is Record
   return typeof person.id === 'string' && typeof person.name === 'string' && integer(person.age, 0, maxAge) &&
     (person.lastName === undefined || (typeof person.lastName === 'string' && person.lastName.length > 0 &&
       person.name.endsWith(` ${person.lastName}`))) &&
+    (person.birthSurname === undefined || validBirthSurname(person.birthSurname)) &&
+    (person.surnameRepair === undefined || (person.surnameRepair === 'assigned-lineage' && person.role === 'Grandparent' &&
+      typeof person.lastName === 'string' && person.birthSurname === undefined)) &&
     (person.birthCity === undefined || cities.some((city) => city === person.birthCity)) &&
     typeof person.occupation === 'string' && cities.some((city) => city === person.city) &&
     bounded(person.health) && typeof person.alive === 'boolean' &&
@@ -150,7 +154,8 @@ export function decodeLife(json: string): Life {
   if (!integer(version, 1, 11)) throw new Error('This saved life uses an unsupported version.');
   const { character, family, schoolContacts, journal, pending, scheduled, seen, usedActions, transactions, year } = value;
   if (!record(character) || typeof character.firstName !== 'string' || typeof character.lastName !== 'string' ||
-    validateProfile(character as ProfileInput) || (version >= 3 && !validAppearance(character.appearance)) || !integer(character.age, 0, maxAge) ||
+    validateProfile(character as ProfileInput) || (character.birthSurname !== undefined && !validBirthSurname(character.birthSurname)) ||
+    (version >= 3 && !validAppearance(character.appearance)) || !integer(character.age, 0, maxAge) ||
     !integer(year, 1950, 2100 + maxAge) || year !== Number(character.birthYear) + character.age ||
     !integer(character.bank, 0, Number.MAX_SAFE_INTEGER) ||
     !['early', 'primary', 'secondary', 'high', 'completed'].some((stage) => stage === character.education) ||
@@ -259,5 +264,6 @@ export function decodeLife(json: string): Life {
   if (!validPersonalCare(life)) throw new Error('This saved life has invalid personal care records.');
   life.version = 11;
   if (!validLifestyle(life)) throw new Error('This saved life has invalid lifestyle data.');
+  repairLegacyGrandparentSurnames(life);
   return life;
 }

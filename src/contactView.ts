@@ -14,6 +14,7 @@ import { romanceFor } from './engine/love.ts';
 import { activeFor, casualConnection, communicationEnded, earlyConnection, relationshipCondition, relationshipSatisfaction, relationshipState, togetherInPerson } from './engine/relationships.ts';
 import { connectionControls, contactContexts, friendshipContexts, parentTendency, perceivedConnection } from './engine/connectionActions.ts';
 import { familyRelation } from './engine/kinship.ts';
+import { lastNameOf } from './engine/familyNames.ts';
 import { findContact } from './engine/school.ts';
 import { childParents, personalityLabels, relationshipOverview, socialRole } from './socialView.ts';
 import type { Emoji } from './theme/tokens.ts';
@@ -67,6 +68,7 @@ export function contactProfileRows(life: Life, person: Contact) {
     ...(overview?.agreement ? [{ label: 'Agreement', value: overview.agreement }] : []),
     { label: person.alive ? 'Age' : 'Age at death', value: person.age },
     { label: 'Gender identity', value: genderLabels[person.gender] },
+    ...(person.birthSurname && person.birthSurname !== lastNameOf(person) ? [{ label: 'Birth surname', value: person.birthSurname }] : []),
     { label: 'City', value: person.city },
     ...(person.birthCity ? [{ label: 'Birthplace', value: person.birthCity }] : []),
     { label: 'Occupation', value: person.occupation },

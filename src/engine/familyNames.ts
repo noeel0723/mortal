@@ -1,9 +1,20 @@
+import { npcGivenNames, npcSurnames } from '../data/npcNames.ts';
+import { givenNames } from '../data/veyra.ts';
 import { record } from './journal.ts';
-import { activeNpcUnion, unionOther } from './npcUnions.ts';
+import { allContacts, npcRandom } from './npcs.ts';
+import { unionOther } from './npcUnions.ts';
 import { findContact } from './school.ts';
 import type { Contact, FamilyResponse, Life } from './types.ts';
 
-const lastNameOf = (person: Contact) => person.lastName ?? person.name.slice(person.name.lastIndexOf(' ') + 1);
+export const validBirthSurname = (value: unknown): value is string =>
+  typeof value === 'string' && value === value.trim() && /^\p{L}[\p{L}\p{M} '’.-]{0,27}$/u.test(value);
+
+export function lastNameOf(person: Contact) {
+  if (person.lastName) return person.lastName;
+  // The original parent factory stored a single given name followed by the full surname.
+  const boundary = person.id === 'parent-1' || person.id === 'parent-2' ? person.name.indexOf(' ') : person.name.lastIndexOf(' ');
+  return person.name.slice(boundary + 1);
+}
 
 export function setSurname(person: Contact, name: string) {
   const given = person.name.slice(0, -lastNameOf(person).length).trimEnd() || person.name;
@@ -18,17 +29,60 @@ export function surname(life: Life, id: string) {
   return person ? lastNameOf(person) : undefined;
 }
 
-export function normalizeGrandparentSurnames(life: Life) {
+export function familySurname(life: Pick<Life, 'seed'>, id: string, excluded: readonly string[]) {
+  const used = new Set(excluded.map((name) => name.normalize('NFC').toLowerCase()));
+  const choices = npcSurnames.filter((name) => !used.has(name.normalize('NFC').toLowerCase()));
+  return choices[npcRandom(life, `family-surname:${id}`).integer(0, choices.length - 1)] ?? npcSurnames[0]!;
+}
+
+export function initialLineageSurnames(life: Pick<Life, 'seed'>, familyName: string, bothParents: boolean) {
+  const maternal = bothParents ? familySurname(life, 'maternal', [familyName]) : familyName;
+  const paternalGrandmother = familySurname(life, 'paternal-grandmother', [familyName, maternal]);
+  const maternalGrandmother = familySurname(life, 'maternal-grandmother', [familyName, maternal, paternalGrandmother]);
+  return { maternal, paternalGrandmother, maternalGrandmother };
+}
+
+export function parentSurname(life: Life, parents: readonly string[]) {
+  const father = parents.find((id) => (id === 'self' ? life.character.gender : findContact(life, id)?.gender) === 'man');
+  return surname(life, father ?? parents[0] ?? '');
+}
+
+export function giveFamilyBirthSurname(life: Life, person: Contact, name: string) {
+  const used = new Set([`${life.character.firstName} ${life.character.lastName}`, ...allContacts(life)
+    .filter(({ id }) => id !== person.id).map((other) => other.name)].map((fullName) => fullName.normalize('NFC').toLowerCase()));
+  setSurname(person, name);
+  if (used.has(person.name.normalize('NFC').toLowerCase())) {
+    const choices = npcGivenNames[person.gender].map((given) => `${given} ${name}`)
+      .filter((fullName) => !used.has(fullName.normalize('NFC').toLowerCase()));
+    person.name = choices[npcRandom(life, `family-given-name:${person.id}`).integer(0, choices.length - 1)] ?? person.name;
+  }
+  person.birthSurname = name;
+}
+
+export function repairLegacyGrandparentSurnames(life: Life) {
+  if (life.character.birthSurname !== undefined) return;
+  const father = life.family.find(({ role }) => role === 'Father');
+  const mother = life.family.find(({ role }) => role === 'Mother');
+  const originalFamily = father ?? mother;
+  if (!originalFamily) return;
+  const lineages = initialLineageSurnames(life, lastNameOf(originalFamily), !!father && !!mother);
   for (const elder of life.social.people) {
-    if (elder.role !== 'Grandparent' || !/^npc-grandparent-[12](?:-second)?$/.test(elder.id)) continue;
+    if (elder.role !== 'Grandparent' || elder.birthSurname !== undefined || elder.surnameRepair || elder.gender === 'nonbinary' ||
+      !/^npc-grandparent-[12](?:-second)?$/.test(elder.id)) continue;
     const branches = life.family.filter(({ id }) => life.social.parents[id]?.includes(elder.id));
     const [parent] = branches;
-    if (!parent || branches.length !== 1) continue;
-    const union = activeNpcUnion(life, elder.id);
-    if (union?.married !== undefined && !life.social.parents[parent.id]?.includes(unionOther(union, elder.id))) continue;
-    // Older generated parents stored their single given name and full surname together.
-    const familyName = parent.lastName ?? parent.name.slice(parent.name.indexOf(' ') + 1);
-    if (familyName.trim() && familyName !== elder.lastName) setSurname(elder, familyName);
+    if (!parent || branches.length !== 1 || parent.id !== (parent.role === 'Mother' ? 'parent-1' : 'parent-2') ||
+      elder.lastName !== lastNameOf(parent) ||
+      !givenNames[parent.role === 'Mother' ? 'woman' : 'man'].some((name) => parent.name.startsWith(`${name} `))) continue;
+    if (life.social.unions?.some((union) => union.married !== undefined && union.people.includes(elder.id) &&
+      !life.social.parents[parent.id]?.includes(unionOther(union, elder.id)))) continue;
+    const maternal = parent.role === 'Mother';
+    const replacement = elder.gender === 'woman' ? (maternal ? lineages.maternalGrandmother : lineages.paternalGrandmother) :
+      parent.birthSurname ?? (maternal ? lineages.maternal : lastNameOf(parent));
+    if (validBirthSurname(replacement) && replacement !== elder.lastName) {
+      setSurname(elder, replacement);
+      elder.surnameRepair = 'assigned-lineage';
+    }
   }
 }
 
@@ -48,10 +102,12 @@ export function respondToSurname(life: Life, kind: 'wedding-names' | 'birth', id
   if (kind === 'wedding-names' && response === 'keep') return null;
   if (response !== 'first' && response !== 'second') return 'Choose a surname.';
   if (kind === 'birth') {
+    if (person.birthSurname !== undefined || !life.social.children[id] || life.social.children[id]!.adopted) return 'This birth surname has already been set.';
     const parent = birthParents(life, id)[response === 'first' ? 0 : 1];
     const name = parent && surname(life, parent.id);
     if (!name) return 'This surname is unavailable.';
     const given = setSurname(person, name);
+    person.birthSurname = name;
     record(life, 'family', `We chose the surname ${name} for ${given}.`);
   } else {
     if (response === 'first') {

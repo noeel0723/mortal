@@ -144,6 +144,8 @@ function openNotice(life: Life, title: string) {
 test('a wedding lets either spouse adopt the other surname without changing portraits or identity', () => {
   const { life, id } = marry();
   const spouse = findContact(life, id)!;
+  spouse.birthSurname = spouse.name.split(' ').at(-1)!;
+  const playerBirth = life.character.birthSurname;
   const surname = life.character.lastName = 'De la Cruz';
   let wedding = openNotice(life, 'Wedding Day');
   const popup = eventPopup(wedding)!;
@@ -153,12 +155,17 @@ test('a wedding lets either spouse adopt the other surname without changing port
   const renamed = act(wedding, popup.actions[1]!.action);
   const person = findContact(renamed, id)!;
   assert.equal(person.lastName, surname);
+  assert.equal(person.birthSurname, spouse.birthSurname);
   assert.equal(person.id, id);
   assert.deepEqual(person.appearance, spouse.appearance);
   assert.equal(findContact(wedding, id)!.name, spouse.name);
   assert.deepEqual(decodeLife(JSON.stringify(renamed)), renamed);
+  endRomance(renamed, person, 'We divorced.');
+  assert.equal(person.lastName, surname);
+  assert.equal(person.birthSurname, spouse.birthSurname);
   wedding = act(wedding, popup.actions[0]!.action);
   assert.equal(wedding.character.lastName, spouse.name.split(' ').at(-1));
+  assert.equal(wedding.character.birthSurname, playerBirth);
 });
 
 test('pregnancy from Make Love persists until the next age up, followed by a newborn surname choice', () => {

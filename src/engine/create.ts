@@ -6,6 +6,7 @@ import { initialFinance } from './finance.ts';
 import { initialProperty } from './property.ts';
 import { newSocial, syncNpcs } from './npcs.ts';
 import { grandparentsAtBirth, olderSiblingAtBirth } from './familyNetwork.ts';
+import { familySurname, giveFamilyBirthSurname, validBirthSurname } from './familyNames.ts';
 import { newSkills } from './skills.ts';
 import { newWorld } from './world.ts';
 import { initialWealth } from './wealth.ts';
@@ -26,7 +27,7 @@ const aptitude: Record<NonNullable<ProfileInput['talent']>, Stat> = {
 
 export function validateProfile(profile: ProfileInput) {
   for (const name of [profile.firstName.trim(), profile.lastName.trim()]) {
-    if (name.length === 0 || name.length > 28 || !/^\p{L}[\p{L}\p{M} '’.-]*$/u.test(name)) {
+    if (!validBirthSurname(name)) {
       return 'Enter a first and last name with 1–28 letters each.';
     }
   }
@@ -102,7 +103,8 @@ export function createLife(seed: number, profile?: ProfileInput, randomGenders: 
     version: 11,
     seed: seed >>> 0,
     random: random.state,
-    character: { ...input, birthCity: input.city, appearance, genetics, firstName, lastName, age: 0, attributes, bank, personality, education: 'early', causeOfDeath: null },
+    character: { ...input, birthCity: input.city, birthSurname: lastName, appearance, genetics, firstName, lastName, age: 0, attributes, bank,
+      personality, education: 'early', causeOfDeath: null },
     year: input.birthYear,
     family: birthParents,
     schoolContacts: [],
@@ -124,6 +126,10 @@ export function createLife(seed: number, profile?: ProfileInput, randomGenders: 
     usedActions: [],
     transactions: bank ? [{ year: input.birthYear, label: 'Birth savings', amount: bank }] : [],
   };
+  for (const parent of birthParents) {
+    giveFamilyBirthSurname(life, parent, lastName);
+    if (parent.role === 'Mother' && birthParents.length === 2) parent.birthSurname = familySurname(life, 'maternal', [lastName]);
+  }
   syncNpcs(life);
   olderSiblingAtBirth(life);
   grandparentsAtBirth(life);

@@ -107,40 +107,54 @@ async function creation(page) {
 async function legacyGrandparent(page) {
   const id = 'legacy-grandparent-gender';
   const life = lifeAt(10, 4, 'man');
+  delete life.character.birthSurname;
   delete life.social.unions;
+  life.family.forEach((parent) => { delete parent.birthSurname; setSurname(parent, 'Gabriel'); });
   for (const person of life.social.people) {
-    if (person.role === 'Grandparent') life.social.profiles[person.id].localPartner = null;
+    if (person.role === 'Grandparent') {
+      delete person.birthSurname;
+      life.social.profiles[person.id].localPartner = null;
+    }
   }
   const elder = life.social.people.find(({ role }) => role === 'Grandparent');
-  assert.ok(elder);
+  const other = life.social.people.find(({ role, id }) => role === 'Grandparent' && id !== elder.id);
+  assert.ok(elder && other);
   const parent = life.family.find(({ id }) => life.social.parents[id]?.includes(elder.id));
   assert.ok(parent);
-  setSurname(parent, 'Gabriel');
-  const given = setSurname(elder, 'Former');
-  elder.gender = 'nonbinary';
+  const given = setSurname(elder, 'Gabriel');
+  other.gender = 'nonbinary';
   elder.appearance = { ...elder.appearance, hair: 'Bald', aging: 0 };
-  const gender = activeGender(life.seed, elder.id, elder.gender);
+  const gender = activeGender(life.seed, other.id, other.gender);
+  const repaired = decodeLife(JSON.stringify(life)).social.people.find(({ id }) => id === elder.id);
+  assert.ok(repaired.name.startsWith(`${given} `));
+  assert.notEqual(repaired.lastName, 'Gabriel');
   await seedLife(page, id, life);
   await page.goto(url(id, `person-info/${elder.id}`));
   const profile = page.getByRole('dialog', { name: 'Character Profile', exact: true });
   await profile.getByText('Gender identity', { exact: true }).waitFor();
   assert.equal(await profile.getByText('Nonbinary', { exact: true }).count(), 0);
-  await profile.getByText(gender === 'woman' ? 'Female' : 'Male', { exact: true }).waitFor();
-  await profile.getByText(`${given} Gabriel`, { exact: true }).waitFor();
+  await profile.getByText('Female', { exact: true }).waitFor();
+  await profile.getByText(repaired.name, { exact: true }).waitFor();
+  assert.equal(await profile.getByText('Birth surname', { exact: true }).count(), 0);
   const branch = parent.role === 'Mother' ? 'Mom’s' : 'Dad’s';
-  assert.ok(await profile.getByText(`${gender === 'woman' ? 'Grandmother' : 'Grandfather'} (${branch})`, { exact: true }).count());
-  const old = decodeLife((await page.evaluate(saveSlot, { id })).payload).social.people.find(({ id }) => id === elder.id);
-  assert.equal(old.gender, 'nonbinary');
-  assert.equal(old.name, `${given} Former`);
+  assert.ok(await profile.getByText(`Grandmother (${branch})`, { exact: true }).count());
+  const old = JSON.parse((await page.evaluate(saveSlot, { id })).payload);
+  assert.equal(old.social.people.find(({ id }) => id === other.id).gender, 'nonbinary');
+  assert.equal(old.social.people.find(({ id }) => id === elder.id).name, `${given} Gabriel`);
   await page.goto(url(id));
   const next = await birthday(page, id, 5);
   const saved = next.social.people.find(({ id }) => id === elder.id);
-  assert.equal(saved.gender, gender);
-  assert.equal(saved.name, `${given} Gabriel`);
+  assert.equal(next.social.people.find(({ id }) => id === other.id).gender, gender);
+  assert.equal(saved.name, repaired.name);
+  assert.equal(saved.surnameRepair, 'assigned-lineage');
   assert.deepEqual(saved.appearance, elder.appearance);
   assert.deepEqual(next.social.people.filter(({ role }) => role === 'Grandparent').map(({ id }) => id),
     life.social.people.filter(({ role }) => role === 'Grandparent').map(({ id }) => id));
   assert.ok(!next.social.unions?.some(({ people }) => people.includes(elder.id)));
+  await page.goto(url(id, `person-info/${elder.id}`));
+  await profile.getByText(repaired.name, { exact: true }).waitFor();
+  await page.reload();
+  await profile.getByText(repaired.name, { exact: true }).waitFor();
 }
 
 async function upgrade(previousBuild) {

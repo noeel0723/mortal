@@ -24,7 +24,8 @@ function candidatesAt(life: Life, year: number, city: City, reconstruct = false)
     const lastName = surnames.splice(random.integer(0, surnames.length - 1), 1)[0]!;
     const age = index < 3 ? index + 1 : random.integer(1, 3);
     const birthplace = random.pick(cities);
-    const person = { ...makeNpc(life, id, age, 'Child', `${firstName} ${lastName}`, { legacyAppearance: reconstruct }), lastName, birthCity: birthplace };
+    const person = { ...makeNpc(life, id, age, 'Child', `${firstName} ${lastName}`, { legacyAppearance: reconstruct }), lastName,
+      birthSurname: lastName, birthCity: birthplace };
     return { person, birthplace, smarts: random.integer(35, 88), looks: random.integer(35, 88), behavior: random.integer(40, 95) };
   }).filter(({ person }) => !Object.hasOwn(life.social.children, person.id));
 }

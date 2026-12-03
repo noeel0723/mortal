@@ -88,7 +88,7 @@ export function newSocial(life: Pick<Life, 'family'>): SocialState {
   return { people: [], profiles: {}, parents: { self: life.family.map(({ id }) => id) }, children: {}, romances: [], relationships: {}, pendingPerson: null };
 }
 
-export function npcRandom(life: Life, key: string, year = 0) {
+export function npcRandom(life: Pick<Life, 'seed'>, key: string, year = 0) {
   let seed = life.seed ^ Math.imul(year, 0x9e3779b9);
   for (const letter of key) seed = Math.imul(seed ^ letter.charCodeAt(0), 16777619);
   return seededRandom(seed);

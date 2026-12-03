@@ -40,6 +40,7 @@ export type ProfileInput = {
 
 export type Character = ProfileInput & {
   birthCity: City;
+  birthSurname?: string;
   appearance: Appearance;
   genetics?: import('./geneticInheritance.ts').GeneticProfile;
   age: number;
@@ -54,6 +55,8 @@ export type Person<Role = 'Mother' | 'Father'> = {
   id: string;
   name: string;
   lastName?: string;
+  birthSurname?: string;
+  surnameRepair?: 'assigned-lineage';
   birthCity?: City;
   gender: Gender;
   appearance: Appearance;

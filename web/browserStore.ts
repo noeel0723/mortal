@@ -3,7 +3,6 @@ import { summarize } from '../src/database/repository.ts';
 import type { createRepository, Slot } from '../src/database/repository.ts';
 import type { Life } from '../src/engine/types.ts';
 import { activeGender, validAppearance } from '../src/engine/appearance.ts';
-import { normalizeGrandparentSurnames } from '../src/engine/familyNames.ts';
 import { genders } from '../src/data/veyra.ts';
 import { createGameStore } from '../src/stores/gameState.ts';
 import { webAppearanceCatalog, webNewLifeGenders } from './appearanceCatalog.ts';
@@ -12,11 +11,6 @@ import type { SaveRecord } from './browserDatabase.ts';
 import { normalizeSaveCharacterGenders } from './saveCharacterGenders.ts';
 
 type SavedPortrait = Pick<Life['character'], 'age' | 'gender' | 'appearance'>;
-
-function prepareWebLife(life: Life) {
-  normalizeGrandparentSurnames(life);
-  return normalizeSaveCharacterGenders(life);
-}
 
 function readPortrait(payload: string): SavedPortrait | undefined {
   try {
@@ -76,10 +70,10 @@ async function openRepository(): Promise<ReturnType<typeof createRepository> & {
     load: (id) => transaction('lives', 'readonly', async (store) => {
       const row: SaveRecord | undefined = await request(store.get(id));
       if (!row) throw new Error('This saved life no longer exists.');
-      return { id, life: prepareWebLife(decodeLife(row.payload)), revision: row.revision, updatedAt: row.updatedAt };
+      return { id, life: normalizeSaveCharacterGenders(decodeLife(row.payload)), revision: row.revision, updatedAt: row.updatedAt };
     }),
     insert: (id, life) => writeLife(async (store) => {
-      const slot = { id, life: prepareWebLife(life), revision: 0, updatedAt: Date.now() };
+      const slot = { id, life: normalizeSaveCharacterGenders(life), revision: 0, updatedAt: Date.now() };
       await request(store.add(record(slot)));
       return slot;
     }),

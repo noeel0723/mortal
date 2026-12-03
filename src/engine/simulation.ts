@@ -16,7 +16,7 @@ import { annualFinance } from './finance.ts';
 import { enqueueNotice, eventTitle, recordNotice, resultMeter } from './eventNotices.ts';
 import { applyFamilyDriving, offerFirstDrivingLessons } from './familyDriving.ts';
 import { ageFamilyOpportunities, applyFamily, deliverPregnancies } from './familyLife.ts';
-import { respondToSurname } from './familyNames.ts';
+import { lastNameOf, respondToSurname } from './familyNames.ts';
 import { advanceFriendships, friendshipExperience, friendshipResponse } from './friendships.ts';
 import { giveGift } from './gifts.ts';
 import { advanceIllnesses, startIllness, visitHealthcare } from './health.ts';
@@ -270,6 +270,13 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     const notice = previous.notices[0];
     if (previous.pending || notice?.entry !== action.entry) return { error: 'This event is no longer available.' };
     if (!previous.character.causeOfDeath && notice.details?.kind === 'death') return { error: 'Choose how to remember this person.' };
+    if (notice.details?.kind === 'birth') {
+      const life = structuredCloneLife(previous);
+      const child = findContact(life, notice.details.person);
+      if (child) child.birthSurname ??= lastNameOf(child);
+      life.notices.shift();
+      return { life };
+    }
     return { life: { ...previous, notices: previous.notices.slice(1) } };
   }
   if (previous.character.causeOfDeath) return { error: 'This life has already ended.' };

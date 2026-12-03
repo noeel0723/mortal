@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
 import { decodeLife } from '../src/database/codec.ts';
 import { createLife } from '../src/engine/create.ts';
 import { startIllness } from '../src/engine/health.ts';
@@ -21,7 +22,6 @@ try {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   const click = (name) => page.getByRole('button', { name, exact: true }).click();
-  const png = page.locator('[data-avatar-renderer="png"]');
   const id = 'avatar-modular-game';
   const life = createLife(1);
   const { character } = life;
@@ -62,11 +62,21 @@ try {
   await page.goto(new URL(`#play/${id}/journal`, url).href);
 
   async function checkPortrait(portrait, slots = 11) {
-    await portrait.and(png).waitFor();
-    assert.equal(await portrait.locator('[data-avatar-slot]').count(), slots);
-    assert.ok(await portrait.locator('[data-avatar-slot]').evaluateAll((layers) =>
-      layers.every((image) => image.complete && image.naturalWidth > 0)));
-    assert.ok(await portrait.evaluate((node) => node.offsetWidth === node.offsetHeight && node.offsetWidth > 0));
+    const ready = portrait.and(page.locator('[data-avatar-renderer="png"]:visible'))
+      .filter({ has: page.locator(`[data-avatar-slot]:nth-child(${slots}):last-child`) });
+    const readState = () => ready.evaluate((node) => {
+      const layers = [...node.querySelectorAll('[data-avatar-slot]')];
+      return { count: layers.length, decoded: layers.every((image) => image.complete && image.naturalWidth > 0),
+        width: node.offsetWidth, height: node.offsetHeight };
+    });
+    let state = await readState();
+    const deadline = Date.now() + 3000;
+    while ((!state.decoded || state.width !== state.height || state.width === 0) && Date.now() < deadline) {
+      await delay(50);
+      state = await readState();
+    }
+    assert.deepEqual(state, { count: slots, decoded: true, width: state.width, height: state.width });
+    assert.ok(state.width > 0, 'The portrait has a visible, square frame');
   }
   async function checkLayer(portrait, slot, directory, name) {
     const src = await portrait.locator(`[data-avatar-slot="${slot}"]`).getAttribute('src');
@@ -93,11 +103,15 @@ try {
     const linkedParent = life.family.find(({ id }) => life.social.parents[id]?.includes(elder.id));
     const branch = linkedParent.role === 'Mother' ? 'Mom’s' : 'Dad’s';
     const role = elder.gender === 'woman' ? 'Grandmother' : 'Grandfather';
-    assert.equal(elder.lastName, character.lastName);
+    assert.equal(elder.lastName, elder.birthSurname);
+    if (elder.gender === 'man') assert.equal(elder.lastName, linkedParent.birthSurname);
+    else assert.notEqual(elder.lastName, linkedParent.birthSurname);
     const rowRole = page.locator(`[id="relationship-role-${elder.id}"]`);
     await rowRole.waitFor();
     assert.equal(await rowRole.textContent(), `${role} (${branch})`);
   }
+  assert.equal(new Set(life.social.people.filter(({ role }) => role === 'Grandparent').map(({ lastName }) => lastName)).size,
+    life.social.people.filter(({ role }) => role === 'Grandparent').length);
   const relationship = page.getByRole('button', { name: new RegExp(father.name) }).locator('.relationship-avatar .portrait');
   await checkPortrait(relationship, 11);
   const femaleRelationship = page.getByRole('button', { name: new RegExp(mother.name) })

@@ -3,7 +3,7 @@ import { adoptionCandidates, adoptionIssue, adoptChild } from './adoption.ts';
 import { supportChildHobby } from './childSkills.ts';
 import { advanceFamilyNetwork } from './familyNetwork.ts';
 import { childStaysWithPlayer, familyPlanningWillingness } from './household.ts';
-import { setSurname } from './familyNames.ts';
+import { giveFamilyBirthSurname, parentSurname, setSurname } from './familyNames.ts';
 import { clamp } from './journal.ts';
 import { romanceFor } from './love.ts';
 import { communicationEnded, inPersonIssue, openConcern, recordSocialExperience, relationshipEpisode, relationshipMemory, takingSpace, trackConnection } from './relationships.ts';
@@ -51,6 +51,8 @@ export function ageFamilyOpportunities(life: Life) {
   }) || Math.min(...parents.map((id) => findContact(life, id)!.age)) > 44) return;
   const sibling = makeNpc(life, `npc-sibling-${life.year}`, 0, 'Sibling', undefined,
     { biologicalParents: recordedBiologicalParents(life, parents) });
+  const name = parentSurname(life, parents);
+  if (name) giveFamilyBirthSurname(life, sibling, name);
   sibling.city = living[0]!.city;
   life.social.people.push(sibling);
   ensureNpc(life, sibling);

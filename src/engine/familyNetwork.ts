@@ -1,5 +1,5 @@
 import { recordNotice } from './eventNotices.ts';
-import { normalizeGrandparentSurnames } from './familyNames.ts';
+import { familySurname, giveFamilyBirthSurname, initialLineageSurnames, lastNameOf, parentSurname } from './familyNames.ts';
 import { closeKin, familyRelation } from './kinship.ts';
 import { allContacts, ensureNpc, familyArchiveIds, hasPeopleRoom, initialNpcProfile, makeNpc, npcRandom, recordedBiologicalParents, remember } from './npcs.ts';
 import { activeNpcUnion, finishNpcUnion, npcUnionLimit, startNpcUnion, unionId, unionOther } from './npcUnions.ts';
@@ -18,10 +18,12 @@ function room(life: Life, count = 1) {
 }
 
 function addRelative(life: Life, id: string, age: number, role: SocialPerson['role'], parents: string[] = [], city = life.character.city,
-  biological: readonly string[] = [], gender?: Contact['gender']) {
+  biological: readonly string[] = [], naming?: { gender?: Contact['gender']; surname?: string }) {
   const person = makeNpc(life, id, age, role, undefined, {
-    gender, biologicalParents: biological.length ? recordedBiologicalParents(life, biological) : undefined,
+    gender: naming?.gender, biologicalParents: biological.length ? recordedBiologicalParents(life, biological) : undefined,
   });
+  const name = naming?.surname ?? parentSurname(life, parents);
+  if (name) giveFamilyBirthSurname(life, person, name);
   person.city = city;
   life.social.people.push(person);
   ensureNpc(life, person);
@@ -45,6 +47,7 @@ export function olderSiblingAtBirth(life: Life) {
 
 export function grandparentsAtBirth(life: Life) {
   if (life.character.age !== 0) return;
+  const lineages = initialLineageSurnames(life, life.character.birthSurname ?? life.character.lastName, life.family.length === 2);
   for (const [index, parent] of life.family.entries()) {
     if (life.social.parents[parent.id]?.length) continue;
     const random = npcRandom(life, `grandparents-at-birth:${parent.id}`);
@@ -54,24 +57,30 @@ export function grandparentsAtBirth(life: Life) {
     for (const [slot, gender] of candidates.entries()) {
       if (random.next() >= (slot === 0 ? .82 : .62) || !room(life)) continue;
       const id = `npc-grandparent-${index + 1}${slot === 0 ? '' : '-second'}`;
-      const elder = addRelative(life, id, parent.age + random.integer(19, 34), 'Grandparent', [], parent.city, [], gender);
+      const surname = gender === 'man' ? (parent.birthSurname ?? lastNameOf(parent)) :
+        parent.role === 'Mother' ? lineages.maternalGrandmother : lineages.paternalGrandmother;
+      const elder = addRelative(life, id, parent.age + random.integer(19, 34), 'Grandparent', [], parent.city, [], { gender, surname });
       elders.push(elder);
     }
     if (elders.length) life.social.parents[parent.id] = elders.map(({ id }) => id);
     const [firstElder, secondElder] = elders;
     if (firstElder && secondElder) startNpcUnion(life, firstElder, secondElder, true);
   }
-  normalizeGrandparentSurnames(life);
 }
 
 export function meetInLaws(life: Life, spouse: Contact) {
   const random = npcRandom(life, `in-laws:${spouse.id}`, life.year);
   const parents = [...(life.social.parents[spouse.id] ?? [])];
-  for (const id of [`npc-in-law-${spouse.id}`, `npc-in-law-two-${spouse.id}`]) {
+  const origin = spouse.birthSurname ?? parentSurname(life, parents) ?? lastNameOf(spouse);
+  for (const [id, usualGender] of [[`npc-in-law-${spouse.id}`, 'man'], [`npc-in-law-two-${spouse.id}`, 'woman']] as const) {
     if (parents.length >= 2 || !room(life) || findContact(life, id)) continue;
     const age = spouse.age + random.integer(19, 33);
     if (age >= 93 || random.next() >= .76) continue;
-    const inLaw = addRelative(life, id, age, 'Relative', [], spouse.city);
+    const otherGender = findContact(life, parents[0])?.gender;
+    const gender = otherGender === 'man' ? 'woman' : otherGender === 'woman' ? 'man' : usualGender;
+    const surname = gender === 'man' ? origin : familySurname(life, `in-law:${spouse.id}`,
+      [origin, ...parents.map((parent) => lastNameOf(findContact(life, parent)!))]);
+    const inLaw = addRelative(life, id, age, 'Relative', [], spouse.city, [], { gender, surname });
     parents.push(inLaw.id);
     life.social.parents[spouse.id] = parents;
     remember(life, inLaw, `I got to know ${spouse.name}’s family around our wedding.`);
@@ -80,7 +89,7 @@ export function meetInLaws(life: Life, spouse: Contact) {
     const parentAges = parents.map((id) => findContact(life, id)!.age);
     const age = Math.min(Math.max(18, spouse.age - 2), ...parentAges.map((age) => age - 18));
     addRelative(life, `npc-in-law-sibling-${spouse.id}`, age, 'Relative', parents, spouse.city,
-      spouse.genetics?.biologicalParents?.filter((id) => parents.includes(id)));
+      spouse.genetics?.biologicalParents?.filter((id) => parents.includes(id)), { surname: origin });
   }
 }
 
@@ -93,7 +102,7 @@ function advanceKin(life: Life, age: number) {
       const elderAges = life.social.parents[parent.id]!.map((id) => findContact(life, id)!.age);
       const aunt = addRelative(life, `npc-aunt-uncle-${parent.id}`, Math.min(parent.age - 2, ...elderAges.map((age) => age - 18)),
         'Relative', [...life.social.parents[parent.id]!], parent.city,
-        parent.genetics?.biologicalParents?.filter((id) => life.social.parents[parent.id]!.includes(id)));
+        parent.genetics?.biologicalParents?.filter((id) => life.social.parents[parent.id]!.includes(id)), { surname: parent.birthSurname });
       addRelative(life, `npc-cousin-${parent.id}`, Math.min(8, aunt.age - 18), 'Relative', [aunt.id], parent.city, [aunt.id]);
     }
   }
