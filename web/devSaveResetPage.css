@@ -1,0 +1,12 @@
+:root { color-scheme: light; font: 16px/1.5 system-ui, sans-serif; color: #172638; background: #edf3fb; }
+main { max-width: 42rem; margin: 3rem auto; padding: 1.5rem; background: #fff; border: 1px solid #cad7e6; border-radius: .75rem; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; }
+dt { font-weight: 600; }
+dd { margin: 0; overflow-wrap: anywhere; }
+label { display: block; margin: 1rem 0; }
+input { display: block; margin-top: .35rem; max-width: 100%; }
+input, button { font: inherit; }
+button { padding: .35rem .75rem; cursor: pointer; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+section { border-top: 1px solid #cad7e6; }
+.confirm:not(:disabled), [role="alert"] { color: #982829; }

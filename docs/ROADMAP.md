@@ -21,6 +21,8 @@
 
 Phase 9 added cross-age catalog queries. Phase 10 applied them to fresh NPC styling, and Phase 11 added deterministic inheritance from recorded biological parents. Phase 12 enables modular web rendering for supported appearances on all twelve anatomical templates. Its release audit records the asset inventory, fallback behavior, transition, offline and performance checks. The separate development save reset requires explicit authorization for the intended development storage and precedes fresh-world testing. [Lifespan production release](../assets/avatars/LIFESPAN-PRODUCTION-RELEASE.md) · [Genetic inheritance audit](../assets/avatars/GENETIC-INHERITANCE-AUDIT.md) · [NPC Appearance V2 audit](../assets/avatars/NPC-APPEARANCE-V2-AUDIT.md) · [Cross-age audit](../assets/avatars/CROSS-AGE-COMPATIBILITY-AUDIT.md)
 
+Phase 12.1 restricts new web selections and purchases to compatible artwork and retains legacy fallback. Phase 13 provides backup, verification, reset, and restoration for the explicitly selected Vite origin. Phase 14 starts after the owner verifies an empty Saved Lives list. [Catalog cleanup audit](../assets/avatars/FINAL-CATALOG-CLEANUP-AUDIT.md) · [Development save reset](DEVELOPMENT-SAVE-RESET.md)
+
 ## Phase 1 · Playable core
 
 The application includes random and custom lives, a persistent journal, age progression, 50 contextual event templates, mandatory decisions and delayed consequences, and local save slots. Basic school, family, activities, bank, milestones, and the life summary connect to the same simulation state.

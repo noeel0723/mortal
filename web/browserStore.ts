@@ -1,13 +1,14 @@
 import { decodeLife } from '../src/database/codec.ts';
 import { summarize } from '../src/database/repository.ts';
-import type { createRepository, SaveSummary, Slot } from '../src/database/repository.ts';
+import type { createRepository, Slot } from '../src/database/repository.ts';
 import type { Life } from '../src/engine/types.ts';
 import { validAppearance } from '../src/engine/appearance.ts';
 import { genders } from '../src/data/veyra.ts';
 import { createGameStore } from '../src/stores/gameState.ts';
 import { webAppearanceCatalog } from './appearanceCatalog.ts';
+import { browserTransaction, openBrowserDatabase, readSaveGeneration, request } from './browserDatabase.ts';
+import type { SaveRecord } from './browserDatabase.ts';
 
-type SaveRecord = SaveSummary & { payload: string };
 type SavedPortrait = Pick<Life['character'], 'age' | 'gender' | 'appearance'>;
 
 function readPortrait(payload: string): SavedPortrait | undefined {
@@ -22,34 +23,26 @@ function readPortrait(payload: string): SavedPortrait | undefined {
   }
 }
 
-function request<T>(operation: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    operation.onsuccess = () => resolve(operation.result);
-    operation.onerror = () => reject(operation.error);
-  });
-}
-
 async function openRepository(): Promise<ReturnType<typeof createRepository> & { portraits: () => Promise<Map<string, SavedPortrait>> }> {
-  if (!window.indexedDB) throw new Error('This browser doesn’t support Mortal’s local saves.');
-  const opening = indexedDB.open('mortal-web', 1);
-  opening.onupgradeneeded = () => {
-    opening.result.createObjectStore('lives', { keyPath: 'id' });
-    opening.result.createObjectStore('settings');
-  };
-  const database = await request(opening);
+  const database = await openBrowserDatabase();
   database.onversionchange = () => {
     database.close();
     repository = undefined;
   };
 
-  async function transaction<T>(table: 'lives' | 'settings', mode: IDBTransactionMode, run: (store: IDBObjectStore) => Promise<T>) {
-    const change = database.transaction(table, mode);
-    const completion = new Promise<void>((resolve, reject) => {
-      change.oncomplete = () => resolve();
-      change.onabort = () => reject(change.error ?? new Error('Mortal couldn’t complete the save.'));
+  const generation = await browserTransaction(database, 'settings', 'readonly', readSaveGeneration);
+
+  function transaction<T>(table: 'lives' | 'settings', mode: IDBTransactionMode, run: (store: IDBObjectStore) => Promise<T>) {
+    return browserTransaction(database, table, mode, (change) => run(change.objectStore(table)));
+  }
+
+  function writeLife<T>(run: (store: IDBObjectStore) => Promise<T>) {
+    return browserTransaction(database, ['lives', 'settings'], 'readwrite', async (change) => {
+      if (await readSaveGeneration(change) !== generation) {
+        throw new Error('Saved lives were reset or restored. Reload this tab before writing.');
+      }
+      return run(change.objectStore('lives'));
     });
-    const [result] = await Promise.all([run(change.objectStore(table)), completion]);
-    return result;
   }
 
   function record(slot: Slot): SaveRecord {
@@ -78,25 +71,21 @@ async function openRepository(): Promise<ReturnType<typeof createRepository> & {
       if (!row) throw new Error('This saved life no longer exists.');
       return { id, life: decodeLife(row.payload), revision: row.revision, updatedAt: row.updatedAt };
     }),
-    insert: (id, life) => transaction('lives', 'readwrite', async (store) => {
+    insert: (id, life) => writeLife(async (store) => {
       const slot = { id, life, revision: 0, updatedAt: Date.now() };
       await request(store.add(record(slot)));
       return slot;
     }),
-    save: (slot, life: Life) => transaction('lives', 'readwrite', (store) => new Promise<Slot>((resolve, reject) => {
-      const reading = store.get(slot.id);
-      reading.onerror = () => reject(reading.error);
-      reading.onsuccess = () => {
-        const previous: SaveRecord | undefined = reading.result;
-        if (!previous || previous.revision !== slot.revision) {
-          reject(new Error('This save changed in another tab. Reload the page to continue.'));
-          return;
-        }
-        const next = { ...slot, life, revision: slot.revision + 1, updatedAt: Date.now() };
-        void request(store.put(record(next))).then(() => resolve(next), reject);
-      };
-    })),
-    remove: (id) => transaction('lives', 'readwrite', (store) => request(store.delete(id))),
+    save: (slot, life: Life) => writeLife(async (store) => {
+      const previous: SaveRecord | undefined = await request(store.get(slot.id));
+      if (!previous || previous.revision !== slot.revision) {
+        throw new Error('This save changed in another tab. Reload the page to continue.');
+      }
+      const next = { ...slot, life, revision: slot.revision + 1, updatedAt: Date.now() };
+      await request(store.put(record(next)));
+      return next;
+    }),
+    remove: (id) => writeLife((store) => request(store.delete(id))),
     haptics: () => transaction('settings', 'readonly', async (store) => (await request(store.get('haptics'))) === true),
     setHaptics: (enabled) => transaction('settings', 'readwrite', async (store) => {
       await request(store.put(enabled, 'haptics'));
