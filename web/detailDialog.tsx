@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
 
-export function DetailDialog({ title, onDismiss, children, eventKey, special, identity }: {
+export function DetailDialog({ title, onDismiss, children, eventKey, special, identity, variant, titleIcon }: {
   title: string; onDismiss?: () => void; children: ReactNode; eventKey?: string; special?: 'enjoyment' | 'death' | 'match' | 'family'; identity?: ReactNode;
+  variant?: 'finances'; titleIcon?: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -20,7 +21,7 @@ export function DetailDialog({ title, onDismiss, children, eventKey, special, id
     };
   }, []);
 
-  return <dialog ref={dialog} className={`detail-dialog${eventKey ? ' event-dialog' : ''}${special ? ` event-dialog--${special}` : ''}`}
+  return <dialog ref={dialog} className={`detail-dialog${eventKey ? ' event-dialog' : ''}${special ? ` event-dialog--${special}` : ''}${variant ? ` detail-dialog--${variant}` : ''}`}
     data-life-event={eventKey} data-event-kind={special} aria-labelledby={id}
     onCancel={(event) => { event.preventDefault(); onDismiss?.(); }}
     onClick={(event) => {
@@ -30,7 +31,7 @@ export function DetailDialog({ title, onDismiss, children, eventKey, special, id
     }}>
     {identity}
     <header className="detail-dialog-header">
-      <h2 id={id} ref={heading} tabIndex={-1}>{title}</h2>
+      <h2 id={id} ref={heading} tabIndex={-1}>{titleIcon}{title}</h2>
       {onDismiss && !special && <button type="button" aria-label={`Close ${title}`} onClick={onDismiss}>×</button>}
     </header>
     <div className="detail-dialog-body">{children}</div>

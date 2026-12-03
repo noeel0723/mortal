@@ -4,9 +4,11 @@ import { medicalMobilityIssue } from './medicalFunction.ts';
 import { mostSevereIllness } from './healthTypes.ts';
 import { npcProfile, npcRandom } from './npcs.ts';
 import { communicationEnded, inPersonIssue, recentConnections, relationshipState, socialReturn, takingSpace, visibleConcerns } from './relationships.ts';
+import { conversationReactionsFor, socialNarratives } from './socialNarratives.ts';
+import { pickStory } from './stories.ts';
 import type { Contact, Life } from './types.ts';
 
-export type SocialOccasion = { key: string; location?: 'local' | 'remote'; cost?: number; group?: readonly string[]; demanding?: boolean };
+export type SocialOccasion = { key: string; location?: 'local' | 'remote'; cost?: number; group?: readonly string[]; demanding?: boolean; topic?: string };
 export type SocialAvailability = { reason: string; alternative?: string };
 
 export function availability(life: Life, person: Contact, occasion: SocialOccasion): SocialAvailability | null {
@@ -58,12 +60,12 @@ export function availability(life: Life, person: Contact, occasion: SocialOccasi
 }
 
 export const socialOutcomes = [
-  { title: 'Conflict', note: 'We disagreed, and the conversation got tense.', weight: -.60 },
-  { title: 'Unpleasant Experience', note: 'We parted on a sour note.', weight: -.35 },
-  { title: 'Awkward Experience', note: 'There were a few long pauses, and neither of us knew what to say.', weight: -.15 },
-  { title: 'Ordinary Interaction', note: 'We talked for a while and carried on with our day.', weight: .35 },
-  { title: 'Enjoyable Experience', note: 'We lost track of time while talking and were glad we made the effort.', weight: .75 },
-  { title: 'Memorable Experience', note: 'It turned into a moment we’d both talk about again.', weight: 1 },
+  { title: 'Conflict', weight: -.60 },
+  { title: 'Unpleasant Experience', weight: -.35 },
+  { title: 'Awkward Experience', weight: -.15 },
+  { title: 'Ordinary Interaction', weight: .35 },
+  { title: 'Enjoyable Experience', weight: .75 },
+  { title: 'Memorable Experience', weight: 1 },
 ] as const;
 export type SocialOutcome = { title: string; note: string; weight: number };
 
@@ -81,7 +83,11 @@ export function contextualOutcome(life: Life, person: Contact, occasion: SocialO
     profile.traits.empathy * .09 + charisma * .04 + (health + person.health) * .065 + shared + context + past -
     resentment * .30 - stress * .17 - concerns * .27 - Math.min(8, recent) * 2 - (occasion.demanding ? (100 - person.health) * .10 : 0) +
     npcRandom(life, `social-quality:${person.id}:${occasion.key}`, life.year).integer(-18, 18);
-  const outcome = socialOutcomes[score < 18 ? 0 : score < 31 ? 1 : score < 45 ? 2 : score < 62 ? 3 : score < 80 ? 4 : 5]!;
+  const index = score < 18 ? 0 : score < 31 ? 1 : score < 45 ? 2 : score < 62 ? 3 : score < 80 ? 4 : 5;
+  const outcome = socialOutcomes[index];
   const returns = socialReturn(life, person.id, occasion.key);
-  return outcome.weight > 0 && returns < 1 ? { ...outcome, weight: outcome.weight * returns } : outcome;
+  const contextual = occasion.key === 'conversation' ? conversationReactionsFor(life, person, index, profile.traits.empathy, Math.max(resentment, concerns)) : [];
+  const note = pickStory(life, `outcome:${person.id}:${occasion.key}:${outcome.title}:${occasion.topic ?? ''}`,
+    [...socialNarratives[index], ...contextual], { preferred: contextual });
+  return { ...outcome, note, weight: outcome.weight > 0 && returns < 1 ? outcome.weight * returns : outcome.weight };
 }

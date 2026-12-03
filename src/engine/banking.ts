@@ -37,8 +37,12 @@ export function transferSavings(life: Life, action: Extract<WealthAction, { type
   return null;
 }
 
+export function savingsInterest(life: Life) {
+  return Math.min(savingsCap - life.wealth.savings, indexedCents(life.wealth.savings, savingsRate(life)));
+}
+
 export function settleSavings(life: Life) {
-  const increment = Math.min(savingsCap - life.wealth.savings, indexedCents(life.wealth.savings, savingsRate(life)));
+  const increment = savingsInterest(life);
   if (!increment) return;
   life.wealth.savings += increment;
   postTransaction(life, 'Annual savings interest', 0, 'savings-interest', { kind: 'savings', delta: increment });

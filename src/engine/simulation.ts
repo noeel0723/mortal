@@ -184,7 +184,7 @@ function ageUp(life: Life) {
   const graduated = advanceAcademics(life, random);
   advanceCareer(life, random);
   if (age === movingAge) recordNotice(life, 'life', 'Moving Out',
-    'I can stay with family, rent a place, or ask a parent to help buy my first home. My options are in Assets under Housing.');
+    'I can stay with family, rent a place, or ask a parent to help buy my first home. I can manage where I live under Housing.');
   for (const consequence of life.scheduled) {
     if (consequence.year === life.year) recordNotice(life, 'decision', 'An Earlier Choice', consequence.text, consequence.effects);
   }
@@ -530,17 +530,21 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       const shared = sharedHobbies(life, person)[0];
       const occasion = { key: 'conversation', location: 'remote' } as const;
       const unavailable = availability(life, person, occasion);
-      const outcome = contextualOutcome(life, person, occasion);
-      const reception = unavailable ? 0 : outcome.weight;
+      let story: string;
+      let reception = 0;
+      if (unavailable) {
+        story = `I checked in with ${person.name}. ${unavailable.reason}`;
+      } else {
+        const intro = conversationStory(life, person, !!inPersonIssue(life, person));
+        const outcome = contextualOutcome(life, person, { ...occasion, topic: intro });
+        reception = outcome.weight;
+        story = `${intro} ${outcome.note}${shared && reception > 0 ? ` We also traded ideas about ${skills[shared].name}.` : ''}`;
+      }
       trackConnection(life, person.id, occasion.key);
       person.bond.affection = clamp(person.bond.affection + Math.round((shared ? 4 : 3) * reception));
       person.bond.trust = clamp(person.bond.trust + Math.round(2 * reception));
       if (!unavailable && reception > 0) person.bond.familiarity = clamp(person.bond.familiarity + Math.round(4 * reception));
       if (reception <= -.60) openConcern(life, person.id, 'argument', 31);
-      const intro = conversationStory(life, person);
-      const remote = inPersonIssue(life, person) ? ' We caught up by phone.' : '';
-      const story = unavailable ? `I checked in with ${person.name}. ${unavailable.reason}` :
-        `${intro}${remote} ${outcome.note}${shared && reception > 0 ? ` We also traded ideas about ${skills[shared].name}.` : ''}`;
       remember(life, person, story, reception <= -.60);
       if (!unavailable) recordSocialExperience(life, person, occasion.key, reception, story);
       friendshipExperience(life, person, reception);

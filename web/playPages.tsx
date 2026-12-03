@@ -44,9 +44,8 @@ import type { CosmeticSelection } from '../src/personalCareView';
 import { propertyIssue, propertyQuote } from '../src/engine/property';
 import { assetArt } from '../src/portraits/assetArt';
 import { assetDetails, householdRows, housingControls, listingsFor, ownedListings, ownershipDetail, propertyCategories, residenceLabel, shoppingCategory } from '../src/propertyView';
-import { estate } from '../src/engine/wealth';
 import { instrumentNames } from '../src/engine/investments';
-import { estateHistory, estateRows, familyMilestoneRows, finalAssetRows, finalSkillRows, findFund, funds, fundView, loanView, parseCashAmount, retirementView, savingsControls, savingsHistory, savingsRows } from '../src/wealthView';
+import { estateHistory, estateRows, familyMilestoneRows, finalAssetRows, finalSkillRows, financeSummaryRows, findFund, funds, fundView, loanView, parseCashAmount, retirementView, savingsControls, savingsHistory, savingsRows } from '../src/wealthView';
 import type { FinanceControl } from '../src/wealthView';
 import { activeCoworkers } from '../src/engine/workplace';
 import type { HealthService } from '../src/engine/healthTypes';
@@ -106,6 +105,7 @@ export const pageTitles = {
   'family-tree': 'Family Tree',
   assets: 'Assets',
   shopping: 'Shopping',
+  'vehicle-shopping': 'Vehicles',
   'shop-category': 'Catalog',
   'shop-item': 'Listing',
   housing: 'Housing',
@@ -193,14 +193,15 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'local-library': 'activities',
   'library-books': 'local-library',
   'reading-history': 'local-library',
-  finances: 'assets',
+  finances: 'transactions',
   shopping: 'assets',
+  'vehicle-shopping': 'shopping',
   'shop-category': 'shopping',
   'shop-item': 'shop-category',
-  housing: 'assets',
+  housing: 'properties',
   'owned-assets': 'assets',
   properties: 'assets',
-  vehicles: 'assets',
+  vehicles: 'properties',
   'asset-records': 'owned-assets',
   'owned-detail': 'owned-assets',
   banking: 'assets',
@@ -242,14 +243,19 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if (page === 'doctor' && (detail === 'journal' || detail === 'player-profile')) parent = detail;
   if (page === 'wellbeing-history' && detail === 'statistics') parent = 'statistics';
   if (page === 'love-life' && detail === 'love') parent = 'love';
+  if (page === 'loans' && detail === 'finances') parent = 'finances';
+  if (page === 'shop-category' && (detail === 'cars' || detail === 'motorcycles')) parent = 'vehicle-shopping';
+  if (page === 'asset-records' && (detail === 'housing' || detail === 'vehicles')) parent = detail;
+  const [, ownedSection, ownedOrigin] = page === 'owned-detail' ? detail?.split('~') ?? [] : [];
   if (page === 'owned-detail') {
-    const section = detail?.split('~')[1];
-    if (section === 'properties' || section === 'vehicles' || section === 'asset-records') parent = section;
+    if (ownedSection === 'properties') parent = 'housing';
+    if (ownedSection === 'housing' || ownedSection === 'vehicles' || ownedSection === 'asset-records') parent = ownedSection;
   }
   if (page === 'education' && schoolTitle) parent = 'journal';
   const trainingCategory = page === 'skill' ? skillCategory(detail?.split('~')[1]) : undefined;
   if (trainingCategory) parent = 'skill-training';
-  const parentDetail = page === 'shop-item' ? assetById.get(detail ?? '')?.kind : page === 'club-member' ? detail?.split('~')[0] : trainingCategory;
+  const parentDetail = page === 'shop-item' ? assetById.get(detail ?? '')?.kind : page === 'club-member' ? detail?.split('~')[0] :
+    ownedSection === 'asset-records' ? ownedOrigin : trainingCategory;
   const titleFor = (target: GamePage, value?: string) => {
     if (target === 'style-care') return styleScreens[styleScreen(value)];
     if (isSocialPage(target)) return localSocialTitle(life, target, value);
@@ -289,6 +295,10 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
 
 function PageGroup({ title, children }: { title: string; children: ReactNode }) {
   return <section className="play-group"><h2>{title}</h2><div className="play-group-content">{children}</div></section>;
+}
+
+function FlatDirectory({ label, children }: { label: string; children: ReactNode }) {
+  return <nav className="flat-directory" aria-label={label}>{children}</nav>;
 }
 
 function MenuRow({ title, detail, icon, avatar, value, children, onClick, disabled, opensDialog, pressed, chevron }: {
@@ -471,7 +481,7 @@ function JobListings({ life, go }: { life: Life; go: Navigate }) {
   </>;
 }
 
-function Finances({ life, historyOnly = false }: { life: Life; historyOnly?: boolean }) {
+function Finances({ life, historyOnly = false, go }: { life: Life; historyOnly?: boolean; go: Navigate }) {
   const [year, setYear] = useState<number | null>(life.year);
   const entries = financeEntries(life, year);
   return <>
@@ -489,6 +499,65 @@ function Finances({ life, historyOnly = false }: { life: Life; historyOnly?: boo
         <p className="play-empty">No transactions yet.</p>}
     </PageGroup>
     {!historyOnly && estateHistory(life).length > 0 && <PageGroup title="Annual Valuations"><Rows items={estateHistory(life)} /></PageGroup>}
+    {!historyOnly && <PageGroup title="Banking">
+      <MenuRow icon="bank" title="Loans & Debts" chevron onClick={() => go('loans', 'finances')} />
+    </PageGroup>}
+    {historyOnly && <PageGroup title="Financial Records">
+      <MenuRow icon="bank" title="View Detailed Finances" detail="Yearly breakdown and annual valuations" chevron onClick={() => go('finances')} />
+    </PageGroup>}
+  </>;
+}
+
+function AssetsPage({ life, go }: { life: Life; go: Navigate }) {
+  const [finances, setFinances] = useState(false);
+  const { firstName, lastName, appearance, age, gender } = life.character;
+  return <>
+    <PageGroup title="Banking">
+      <MenuRow icon="bank" title="Finances" detail="View your finances" opensDialog onClick={() => setFinances(true)} />
+      <MenuRow icon="savings" title="Savings Account" value={money(life.wealth.savings)} onClick={() => go('banking')} />
+      <MenuRow icon="assets" title="Owned Assets" value={String(ownedListings(life).length)} onClick={() => go('owned-assets')} />
+      <MenuRow icon="history" title="Transaction History" onClick={() => go('transactions')} />
+    </PageGroup>
+    <PageGroup title="Properties">
+      <MenuRow icon="home" title="Properties" detail="Manage your housing and vehicles" chevron onClick={() => go('properties')} />
+    </PageGroup>
+    <PageGroup title="Long-Term Finances">
+      <MenuRow icon="retire" title="Retirement" onClick={() => go('retirement')} />
+      <MenuRow icon="harder" title="Investments" onClick={() => go('investments')} />
+    </PageGroup>
+    <div className="assets-shopping">
+      <Button icon="cart" kind="primary" onClick={() => go('shopping')}>Go Shopping...</Button>
+    </div>
+    {finances && <DetailDialog title="Finances" variant="finances" titleIcon={<Icon name="bank" />} onDismiss={() => setFinances(false)}
+      identity={<div className="finance-identity">
+        <Portrait appearance={appearance} age={age} gender={gender} />
+        <div><strong>{firstName} {lastName}</strong><span>You</span></div>
+      </div>}>
+      <Rows items={financeSummaryRows(life)} />
+    </DetailDialog>}
+  </>;
+}
+
+function OwnedInventory({ life, page, origin, go }: {
+  life: Life; page: 'housing' | 'owned-assets' | 'vehicles' | 'asset-records'; origin?: string; go: Navigate;
+}) {
+  const history = page === 'asset-records';
+  const context = history ? origin : page;
+  const owned = ownedListings(life, history).filter(({ listing }) =>
+    context === 'housing' ? listing.kind === 'houses' : context === 'vehicles' ? listing.kind !== 'houses' : true);
+  const destination = history && origin ? `asset-records~${origin}` : page;
+  return <>
+    {owned.length ? assetKinds.map((kind) => {
+      const entries = owned.filter(({ listing }) => listing.kind === kind);
+      if (!entries.length) return null;
+      return <PageGroup key={kind} title={page === 'housing' ? 'Owned Houses' : propertyCategories[kind].label}>
+        {entries.map((item) => <MenuRow key={item.ownershipId} avatar={<AssetImage listing={item.listing} />} title={item.listing.name}
+          detail={ownershipDetail(item, life.property.residence)} onClick={() => go('owned-detail', `${item.ownershipId}~${destination}`)} />)}
+      </PageGroup>;
+    }) : <p className="play-empty">{page === 'housing' ? 'No owned houses.' : 'No assets to show.'}</p>}
+    {!history && <PageGroup title="Records">
+      <MenuRow icon="history" title="View Ownership History" onClick={() => go('asset-records', page === 'owned-assets' ? undefined : page)} />
+    </PageGroup>}
   </>;
 }
 
@@ -1181,24 +1250,12 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       </>;
     }
     case 'assets':
-      return <>
-        <PageGroup title="Banking">
-          <MenuRow icon="bank" title="Finances" detail="Net worth" value={money(estate(life).total)} onClick={() => go('finances')} />
-          <MenuRow icon="savings" title="Savings Account" value={money(life.wealth.savings)} onClick={() => go('banking')} />
-          <MenuRow icon="assets" title="Owned Assets" value={String(ownedListings(life).length)} onClick={() => go('owned-assets')} />
-          <MenuRow icon="history" title="Transaction History" onClick={() => go('transactions')} />
-        </PageGroup>
-        <PageGroup title="Property and vehicles">
-          <MenuRow icon="home" title="Properties" onClick={() => go('properties')} />
-          <MenuRow icon="car" title="Vehicles" onClick={() => go('vehicles')} />
-          <MenuRow icon="home" title="Housing" detail={residenceLabel(life)} onClick={() => go('housing')} />
-          <MenuRow icon="cart" title="Shopping" detail="Browse houses, cars, and motorcycles." onClick={() => go('shopping')} />
-        </PageGroup>
-        <PageGroup title="Long-Term Finances">
-          <MenuRow icon="retire" title="Retirement" onClick={() => go('retirement')} />
-          <MenuRow icon="harder" title="Investments" onClick={() => go('investments')} />
-        </PageGroup>
-      </>;
+      return <AssetsPage life={life} go={go} />;
+    case 'properties':
+      return <FlatDirectory label="Properties menu">
+        <MenuRow icon="car" title="Vehicles" detail="Manage your owned vehicles." chevron onClick={() => go('vehicles')} />
+        <MenuRow icon="home" title="Housing" detail="Manage your homes and residence." chevron onClick={() => go('housing')} />
+      </FlatDirectory>;
     case 'housing': {
       const household = householdRows(life);
       return <>
@@ -1207,11 +1264,19 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         <PageGroup title="Moving Out">{housingControls(life).map((item) => <MenuRow key={item.label} icon={item.icon}
           title={item.label} detail={item.issue ?? item.detail} disabled={busy || !!item.issue}
           onClick={() => void dispatch(item.action)} />)}</PageGroup>
+        <OwnedInventory life={life} page="housing" go={go} />
       </>;
     }
     case 'shopping':
-      return <PageGroup title="Browse">{assetKinds.map((kind) => <MenuRow key={kind} icon={propertyCategories[kind].icon}
-        title={propertyCategories[kind].label} value={String(listingsFor(kind).length)} onClick={() => go('shop-category', kind)} />)}</PageGroup>;
+      return <FlatDirectory label="Shopping menu">
+        <MenuRow icon="car" title="Vehicles" detail="Shop for cars and motorcycles." chevron onClick={() => go('vehicle-shopping')} />
+        <MenuRow icon="home" title="Real Estate" detail="Shop for houses and properties." chevron onClick={() => go('shop-category', 'houses')} />
+      </FlatDirectory>;
+    case 'vehicle-shopping':
+      return <FlatDirectory label="Vehicle shopping menu">
+        <MenuRow icon="car" title="Cars" detail="Browse cars for sale." chevron onClick={() => go('shop-category', 'cars')} />
+        <MenuRow icon="motorcycle" title="Motorcycles" detail="Browse motorcycles for sale." chevron onClick={() => go('shop-category', 'motorcycles')} />
+      </FlatDirectory>;
     case 'shop-category': {
       const kind = shoppingCategory(detail);
       if (!kind) return <p className="play-empty">This catalog is unavailable.</p>;
@@ -1230,31 +1295,21 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
           disabled={busy || !!issue} onClick={() => void dispatch(action)} />
       </PageGroup>;
     }
-    case 'owned-assets': case 'properties': case 'vehicles': case 'asset-records': {
-      const owned = ownedListings(life, page === 'asset-records').filter(({ listing }) =>
-        page === 'properties' ? listing.kind === 'houses' : page === 'vehicles' ? listing.kind !== 'houses' : true);
-      return <>{owned.length ? assetKinds.map((kind) => {
-        const entries = owned.filter(({ listing }) => listing.kind === kind);
-        return entries.length ? <PageGroup key={kind} title={propertyCategories[kind].label}>{entries.map((item) =>
-          <MenuRow key={item.ownershipId} avatar={<AssetImage listing={item.listing} />} title={item.listing.name}
-            detail={ownershipDetail(item, life.property.residence)} onClick={() => go('owned-detail', `${item.ownershipId}~${page}`)} />)}</PageGroup> : null;
-      }) : <p className="play-empty">No assets to show.</p>}
-        {page !== 'asset-records' && <PageGroup title="Records"><MenuRow icon="history" title="View Ownership History" onClick={() => go('asset-records')} /></PageGroup>}
-      </>;
-    }
+    case 'owned-assets': case 'vehicles': case 'asset-records':
+      return <OwnedInventory life={life} page={page} origin={detail} go={go} />;
     case 'owned-detail':
       return <OwnedDetail key={detail} life={life} id={detail?.split('~')[0]} />;
     case 'finances':
-      return <Finances life={life} />;
+      return <Finances life={life} go={go} />;
     case 'transactions':
-      return <Finances key="transactions" life={life} historyOnly />;
+      return <Finances key="transactions" life={life} go={go} historyOnly />;
     case 'banking': case 'loans': case 'retirement': case 'investments': case 'fund':
       return <WealthPage key={`${page}-${detail ?? ''}`} page={page} detail={detail} life={life} go={go} />;
     case 'activities':
-      return <nav className="activities-directory" aria-label="Activities menu">
+      return <FlatDirectory label="Activities menu">
         {activityCatalog.filter(({ visible }) => visible?.(life) ?? true).map(({ id, title, description, icon, route }) =>
           <MenuRow key={id} title={title} detail={description} icon={icon} chevron onClick={() => go(route)} />)}
-      </nav>;
+      </FlatDirectory>;
     case 'love': {
       const issue = intimacyIssue(life, { encounter: 'threesome' });
       return <>

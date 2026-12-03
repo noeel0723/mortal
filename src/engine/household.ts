@@ -129,16 +129,24 @@ export function hasSharedEssentials(life: Life, id: string) {
     !!spouse?.alive && spouse.city === life.character.city;
 }
 
-export function householdCosts(life: Life, housing: number, food: number, childcare: number) {
+export function householdContribution(life: Life, housing: number, food: number, childcare: number,
+  income = life.career.current?.salary ?? life.wealth.pension.lastBenefit) {
   const shared = life.social.household;
-  if (!shared || !hasSharedEssentials(life, shared.spouse)) return 0;
+  if (!shared || !hasSharedEssentials(life, shared.spouse)) return;
   const spouse = findContact(life, shared.spouse)!;
-  const profile = ensureNpc(life, spouse);
-  const income = life.career.current?.salary ?? life.wealth.pension.lastBenefit;
+  const profile = npcProfile(life, spouse);
   const fraction = shared.contribution === 'proportional' ? profile.income / Math.max(1, profile.income + income) :
     shared.contribution === 'primary' ? (profile.income > income ? .8 : .2) : .5;
   const total = housing + food + (shared.contribution === 'essentials' ? 0 : childcare);
-  const paid = postTransaction(life, `${spouse.name} contributed to shared household bills`, Math.min(profile.savings, Math.round(total * fraction)), 'relationships');
+  return { spouse, amount: Math.min(profile.savings, Math.round(total * fraction)) };
+}
+
+export function householdCosts(life: Life, housing: number, food: number, childcare: number) {
+  const contribution = householdContribution(life, housing, food, childcare);
+  if (!contribution) return 0;
+  const { spouse, amount } = contribution;
+  const profile = ensureNpc(life, spouse);
+  const paid = postTransaction(life, `${spouse.name} contributed to shared household bills`, amount, 'relationships');
   profile.savings -= paid;
   return paid;
 }
@@ -152,6 +160,12 @@ export function coveredChildCommitments(life: Life, id: string) {
     (shared || life.social.custody?.[person.id]?.other === id && childStaysWithPlayer(life, person.id))).length * 2000;
 }
 
+export function childSupportDue(life: Life, income: number, id: string) {
+  const custody = life.social.custody?.[id];
+  return custody?.residence === 'other' && findContact(life, custody.other)?.alive ?
+    Math.min(3600, Math.round(income * .09)) : 0;
+}
+
 export function settleChildSupport(life: Life) {
   for (const child of dependentChildren(life)) {
     const custody = life.social.custody?.[child.id];
@@ -161,7 +175,7 @@ export function settleChildSupport(life: Life) {
     const factor = custody.residence === 'shared' ? .045 : .09;
     if (custody.residence === 'other') {
       const income = life.career.current?.salary ?? life.wealth.pension.lastBenefit;
-      const due = Math.min(3600, Math.round(income * factor));
+      const due = childSupportDue(life, income, child.id);
       profile.savings += -postTransaction(life, `Child support for ${child.name}`, -due, 'relationships');
     } else {
       const support = Math.min(profile.savings, 3600, Math.round(profile.income * factor));

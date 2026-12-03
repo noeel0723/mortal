@@ -48,7 +48,8 @@ export function spendTimeWithAll(life: Life) {
     if (reception > 0) changeBond(person, { affection: 4, familiarity: 3 }, reception);
     else tenseInteraction(person, reception);
     enjoyed += Math.max(0, reception);
-    const entry = `${story} ${outcome.note}`;
+    const intro = reception < 0 ? `I ${remote ? 'called' : 'spent some time with'} ${person.name}.` : story;
+    const entry = `${intro} ${outcome.note}`;
     if (reception > 0) recordSocialExperience(life, person, occasion.key, reception, entry);
     remember(life, person, entry, reception <= -.60);
     friendshipExperience(life, person, reception);

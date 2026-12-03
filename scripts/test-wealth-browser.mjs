@@ -91,9 +91,11 @@ try {
   await click('Close Activities');
   await click('Assets');
   await click('Properties');
+  await click('Housing');
   await click('Cedar Starter House');
   assert.ok(await button('Sell Property').isDisabled());
   assert.ok(await button('Offer for Rent').isDisabled());
+  await click('Back to Housing');
   await click('Back to Properties');
   await click('Back to Assets');
   await click('Investments');

@@ -168,10 +168,12 @@ try {
   assert.equal(life.transactions.find(({ category }) => category === 'tax').amount, -incomeTax(gross));
   assert.equal(life.character.bank, life.transactions.reduce((sum, entry) => sum + entry.amount, 0));
   await click('Assets');
-  await click('Finances');
+  await click('Transaction History');
+  await click('View Detailed Finances');
   await page.getByText('Net savings', { exact: true }).waitFor();
   await page.getByRole('combobox', { name: 'Transaction year', exact: true }).selectOption('');
   await page.getByText('I paid income tax on the year’s salary.', { exact: true }).waitFor();
+  await click('Back to Transaction History');
   await click('Back to Assets');
   await click('Close Assets');
   await click('Career');

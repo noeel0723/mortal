@@ -112,7 +112,7 @@ try {
   await click('Age Up');
   await page.locator('dialog[data-life-event][open]').waitFor();
   await acknowledgeEvents(page, true);
-  assert.ok((await read('shopping-test')).journal.some(({ text }) => text.includes('My options are in Assets under Housing.')));
+  assert.ok((await read('shopping-test')).journal.some(({ text }) => text.includes('I can manage where I live under Housing.')));
   await openPlayPage(page, 'shopping-test', 'communities');
   await click('Reading Club');
   await click('Join Community');
@@ -167,17 +167,20 @@ try {
   const topGroup = page.locator('.play-group').first();
   await topGroup.getByRole('heading', { name: 'Banking', exact: true }).waitFor();
   assert.equal(await topGroup.getByRole('button', { name: 'Owned Assets', exact: true }).count(), 1);
+  await click('Properties');
   await click('Housing');
   await click('Rent My Own Place');
   await dialog('A Place of My Own').waitFor();
   await acknowledgeEvents(page);
   await page.getByText('Rented home', { exact: true }).waitFor();
+  await click('Back to Properties');
   await click('Back to Assets');
-  await click('Shopping');
+  await click('Go Shopping...');
 
   const images = [];
   for (const [kind, id] of [['Houses', 'cedar-starter'], ['Cars', 'toyota-yaris'], ['Motorcycles', 'honda-super-cub']]) {
-    await click(kind);
+    if (kind !== 'Houses') await click('Vehicles');
+    await click(kind === 'Houses' ? 'Real Estate' : kind);
     await page.getByRole('heading', { name: '10 listings' }).waitFor();
     const art = page.locator('.asset-art');
     assert.equal(await art.count(), 10);
@@ -196,15 +199,26 @@ try {
     await acknowledgeEvents(page);
     assert.ok(await button('Buy').isDisabled());
     await click(`Back to ${kind}`);
+    if (kind !== 'Houses') await click('Back to Vehicles');
     await click('Back to Shopping');
   }
   assert.equal(new Set(images).size, 30);
 
   await click('Back to Assets');
+  await click('Properties');
   await click('Housing');
   await click('Move Into Cedar Starter House');
   await dialog('New Home').waitFor();
   await acknowledgeEvents(page);
+  await click('Cedar Starter House');
+  assert.ok(await button('Sell Property').isDisabled());
+  await click('Back to Housing');
+  await click('Back to Properties');
+  await click('Vehicles');
+  await click('Toyota Yaris');
+  await button('Sell Vehicle').waitFor();
+  await click('Back to Vehicles');
+  await click('Back to Properties');
   await click('Back to Assets');
   await click('Owned Assets');
   await page.setViewportSize({ width: 390, height: 844 });
@@ -216,6 +230,21 @@ try {
   assert.equal(own.property.owned.length, 3);
   assert.equal(own.character.bank, own.transactions.reduce((sum, { amount }) => sum + amount, 0));
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth), true);
+  await click('Back to Assets');
+  await click('Properties');
+  await click('Vehicles');
+  await click('Toyota Yaris');
+  await click('Sell Vehicle');
+  await dialog('Sell Vehicle').getByRole('button', { name: 'Confirm', exact: true }).click();
+  await dialog('Asset Sold').waitFor();
+  await acknowledgeEvents(page);
+  await click('Back to Vehicles');
+  assert.equal(await button('Toyota Yaris').count(), 0);
+  await click('View Ownership History');
+  await click('Toyota Yaris');
+  await click('Back to Ownership History');
+  await click('Back to Vehicles');
+  assert.ok((await read('shopping-test')).property.owned.find(({ id }) => id === 'toyota-yaris').sale);
 
   const family = atAge(35);
   family.character.gender = 'man';

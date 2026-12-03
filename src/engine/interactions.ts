@@ -137,7 +137,7 @@ export function performRelationshipActivity(life: Life, id: string, activity: Re
   if (isWorkContact(person) && person.employerId === life.career.current?.employerId && conflict) {
     applyCareerEffect(life, { security: activity === 'insult' ? -9 : -5, reputation: -3 });
   }
-  const story = interactionStory(life, person, activity) + (conflict ? '' : ` ${outcome.note}`);
+  const story = interactionStory(life, person, activity, reception < 0) + (conflict ? '' : ` ${outcome.note}`);
   if (reception > 0 && !conflict && ['family-time', 'hang-out', 'work-break', 'study-together', 'ask-advice'].includes(activity)) {
     recordSocialExperience(life, person, activity, reception, story, activity === 'ask-advice' ? 'support' : 'time', 5);
   } else if (reception > 0) successfulContact(life, person);

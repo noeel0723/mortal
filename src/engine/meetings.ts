@@ -165,7 +165,9 @@ export function answerMeeting(life: Life, accepted: boolean) {
       `I asked ${name} about the book they were carrying. One question turned into a long conversation.`,
       `I helped ${name} track down a title and agreed to catch up on our next visit.`],
   };
-  const story = `${pickStory(life, `meeting-chat:${source}`, conversations[source], true)} ${outcome.note}`;
+  const intro = outcome.weight < 0 ? `I spoke with ${name} at ${{ neighborhood: 'a spot in the neighborhood', hobbies: 'the hobby group', library: 'the library' }[source]}.` :
+    pickStory(life, `meeting-chat:${source}`, conversations[source], true);
+  const story = `${intro} ${outcome.note}`;
   if (newcomer) relationshipMemory(life, person.id, 'meeting', 2, true, { text: story, source: 'experienced' });
   recordSocialExperience(life, person, occasion.key, outcome.weight, story);
   remember(life, person, story);

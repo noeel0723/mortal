@@ -5,6 +5,7 @@ import type { Life } from './types.ts';
 
 export const pensionAge = 65;
 export const pensionMinimumYears = 5;
+export const employeePensionContribution = (gross: number) => indexedCents(gross, 200);
 
 export function pensionEntitlement(life: Life) {
   const credits = life.wealth.pension.credits;
@@ -21,7 +22,7 @@ export function settlePension(life: Life, gross: number, elapsedAge: number) {
   pension.lastBenefit = 0;
   if (gross > 0) {
     const employer = indexedCents(gross, 110);
-    const employee = -postTransaction(life, 'Employee pension contribution', -indexedCents(gross, 200), 'pension-contribution', { kind: 'pension', employer });
+    const employee = -postTransaction(life, 'Employee pension contribution', -employeePensionContribution(gross), 'pension-contribution', { kind: 'pension', employer });
     pension.credits.push({ year: life.year, salary: gross, employee, employer });
   } else if (elapsedAge >= pensionAge && life.career.retiredYear !== null && life.career.retiredYear < life.year) {
     const payment = pensionEntitlement(life);

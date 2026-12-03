@@ -1,8 +1,12 @@
 import { findContact } from './engine/school.ts';
-import { bankAvailability, creditScore, lendingIssue, loanApplicationIssue, loanBalance, quoteLoan, repaymentIssue, savingsIssue, savingsRate } from './engine/banking.ts';
-import { instrumentNames, investmentIssue, investmentPrice, saleInvestmentQuote } from './engine/investments.ts';
-import { pensionEntitlement, pensionMinimumYears } from './engine/pension.ts';
-import { ownedAssets } from './engine/property.ts';
+import { bankAvailability, creditScore, lendingIssue, loanApplicationIssue, loanBalance, quoteLoan, repaymentIssue, savingsInterest, savingsIssue, savingsRate } from './engine/banking.ts';
+import { bondIncome, instrumentNames, investmentIssue, investmentPrice, saleInvestmentQuote } from './engine/investments.ts';
+import { employeePensionContribution, pensionAge, pensionEntitlement, pensionMinimumYears } from './engine/pension.ts';
+import { ownedAssets, rentalQuote, rentalTurnover } from './engine/property.ts';
+import { annualChildcare } from './engine/familyLife.ts';
+import { incomeTax, livingBudget } from './engine/finance.ts';
+import { childSupportDue, dependentChildren, householdContribution } from './engine/household.ts';
+import { localExpense } from './engine/pricing.ts';
 import { estate } from './engine/wealth.ts';
 import { instruments } from './engine/wealthTypes.ts';
 import type { InstrumentId, LoanTerm, WealthAction } from './engine/wealthTypes.ts';
@@ -28,6 +32,48 @@ export function estateRows(life: Life) {
   ];
 }
 
+export function currentFinanceSummary(life: Life) {
+  const value = estate(life);
+  const assets = value.liquid + value.property + value.vehicles;
+  if (life.character.age < 18 || life.character.causeOfDeath) return { ...value, assets, annualIncome: 0, monthlyOutflow: 0 };
+
+  const salary = life.career.current?.salary ?? 0;
+  const pension = !salary && life.career.retiredYear !== null && life.character.age >= pensionAge ? pensionEntitlement(life) : 0;
+  let rent = 0;
+  let turnover = 0;
+  for (const asset of ownedAssets(life)) {
+    if (!asset.rental?.offered || !asset.rental.occupied) continue;
+    const quote = rentalQuote(life, asset);
+    rent += quote.rent;
+    turnover += rentalTurnover(asset, quote.rent);
+  }
+  const annualIncome = salary + pension + rent + savingsInterest(life) + bondIncome(life);
+  const budget = livingBudget(life);
+  const living = Object.values(budget).reduce((total, amount) => total + amount, 0);
+  const childcare = localExpense(life.world, life.character.city, annualChildcare(life));
+  const sharedBills = householdContribution(life, budget.housing, budget['food-utilities'], childcare, salary || pension)?.amount ?? 0;
+  const support = dependentChildren(life).reduce((total, child) => total + childSupportDue(life, salary || pension, child.id), 0);
+  const loanPayments = life.wealth.loans.reduce((total, loan) =>
+    total + (loan.status === 'paid' ? 0 : Math.min(loan.installment, loanBalance(loan))), 0);
+  const annualOutflow = living + childcare - sharedBills + support + loanPayments + turnover + incomeTax(salary) + employeePensionContribution(salary);
+  return { ...value, assets, annualIncome, monthlyOutflow: Math.round(annualOutflow / 12) };
+}
+
+export function financeSummaryRows(life: Life) {
+  const { character: { firstName, lastName } } = life;
+  const { cash, savings, portfolio, annualIncome, monthlyOutflow, assets, liabilities, total } = currentFinanceSummary(life);
+  return [
+    { label: 'Name', value: `${firstName} ${lastName}` },
+    { label: 'Bank Balance', value: money(cash) },
+    { label: 'Savings', value: money(savings) },
+    { label: 'Investment Portfolio', value: money(portfolio) },
+    { label: 'Annual Income', value: money(annualIncome) },
+    { label: 'Monthly Outflow', value: money(monthlyOutflow) },
+    { label: 'Assets', value: money(assets) },
+    { label: 'Liabilities', value: money(liabilities) },
+    { label: 'Net Worth', value: money(total) },
+  ];
+}
 export function estateHistory(life: Life) {
   return [...life.wealth.snapshots.slice(-8)].reverse().map(({ year, total }) => ({ label: String(year), value: money(total) }));
 }

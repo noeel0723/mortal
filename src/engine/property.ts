@@ -62,6 +62,8 @@ export function rentalQuote(life: Life, asset: OwnedAsset) {
     demand: clamp(Math.round(53 + (city.housing - 9500) / 65 + (city.jobs - 50) * .6 + (asset.condition - 70) / 3)) };
 }
 
+export const rentalTurnover = (asset: OwnedAsset, rent: number) => indexedCents(rent, 1400 + (100 - asset.condition) * 13);
+
 export function upkeepQuote(life: Life, asset: OwnedAsset, operation: AssetOperation) {
   const price = propertyQuote(life, assetById.get(asset.id)!, asset.city).price;
   const rate = operation === 'maintain' ? 280 : operation === 'renovate' ? 1390 : operation === 'service' ? 390 : operation === 'repair' ? 820 : 0;
@@ -153,7 +155,7 @@ export function settleAssets(life: Life, elapsedYear: number) {
       rental.occupied = random.next() * 100 < Math.max(18, Math.min(92, quote.demand + (rental.occupied ? 10 : 0)));
       rental.lastRent = rental.occupied ? quote.rent : 0;
       if (rental.occupied) {
-        const cost = indexedCents(quote.rent, 1400 + (100 - asset.condition) * 13);
+        const cost = rentalTurnover(asset, quote.rent);
         const detail = { kind: 'asset', ref: asset.ownershipId } as const;
         rental.income += postTransaction(life, `Rent from ${assetById.get(asset.id)!.name}`, quote.rent, 'rental-income', detail);
         rental.expenses += -postTransaction(life, `Rental turnover at ${assetById.get(asset.id)!.name}`, -cost, 'maintenance', detail);

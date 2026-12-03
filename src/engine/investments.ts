@@ -58,9 +58,14 @@ export function tradeInvestment(life: Life, action: Extract<WealthAction, { type
 
 export const saleInvestmentQuote = (gross: number) => Math.max(0, gross - Math.max(1, Math.ceil(gross / 100)));
 
-export function settleBondIncome(life: Life) {
+export function bondIncome(life: Life) {
   const units = life.wealth.portfolio['government-bonds']?.units ?? 0;
-  if (!units) return;
+  if (!units) return 0;
   const rate = Math.min(360, Math.max(75, national(life.world).interest - 80));
-  postTransaction(life, 'Veyra government bond distribution', indexedCents(units * investmentPrice(life, 'government-bonds'), rate), 'investment-income');
+  return indexedCents(units * investmentPrice(life, 'government-bonds'), rate);
+}
+
+export function settleBondIncome(life: Life) {
+  const income = bondIncome(life);
+  if (income) postTransaction(life, 'Veyra government bond distribution', income, 'investment-income');
 }

@@ -57,17 +57,15 @@ function LifeStats({ character, go }: { character: Character; go: Navigate }) {
 }
 
 function Journal({ life, go }: { life: Life; go: Navigate }) {
-  const groups = new Map<number, JournalEntry[]>();
+  const groups = Array.from({ length: life.character.age + 1 }, (): JournalEntry[] => []);
   for (const entry of life.journal) {
-    const entries = groups.get(entry.age);
-    if (entries) entries.push(entry);
-    else groups.set(entry.age, [entry]);
+    groups[entry.age]?.push(entry);
   }
   return (
     <section className="journal" aria-labelledby="journal-heading">
       <h1 id="journal-heading" className="journal-accessible-title">{en.lifeJournal}</h1>
       <div className="timeline">
-        {Array.from(groups, ([age, entries]) => (
+        {groups.map((entries, age) => (
           <section key={age} className="timeline-group">
             <h2>{en.age(age)}</h2>
             {entries.map((entry, index) => {
@@ -101,12 +99,25 @@ export function Play({ life, page, personId, go, home, newLife }: {
 }) {
   const { busy, problem, notice, haptics, dispatch } = useGame();
   const viewport = useRef<HTMLDivElement>(null);
+  const lastJournalAge = useRef<number>(undefined);
   const visiblePage = backgroundPage(page);
   const journalLength = page === 'journal' ? life.journal.length : 0;
   const journalAge = page === 'journal' ? life.character.age : 0;
   useLayoutEffect(() => {
     const region = viewport.current;
-    if (region) region.scrollTop = visiblePage === 'journal' ? region.scrollHeight : 0;
+    if (!region) return;
+    if (visiblePage !== 'journal') {
+      region.scrollTop = 0;
+      return;
+    }
+    region.scrollTop = region.scrollHeight;
+    if (lastJournalAge.current !== undefined && journalAge > lastJournalAge.current) {
+      const latest = region.querySelector('.timeline-group:last-child h2');
+      if (latest && latest.getBoundingClientRect().top < region.getBoundingClientRect().top) {
+        latest.scrollIntoView({ block: 'start' });
+      }
+    }
+    lastJournalAge.current = journalAge;
   }, [visiblePage, personId, journalLength, journalAge]);
 
   async function age() {

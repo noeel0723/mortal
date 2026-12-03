@@ -2,6 +2,7 @@ import { jobById } from '../data/jobs.ts';
 import type { RelationshipActivity } from './interactions.ts';
 import type { ConnectionKind } from './connectionActions.ts';
 import { activeFor } from './relationships.ts';
+import { conversationContext } from './socialNarratives.ts';
 import { pickStory } from './stories.ts';
 import type { Contact, Life, Person, SchoolContact } from './types.ts';
 import { isWorkContact } from './workplace.ts';
@@ -67,11 +68,15 @@ function parentConversation(life: Life, parent: Person) {
     'what I might see on my next trip to the park',
     'why some clouds look like animals',
     'what we should put in our Sunday pancakes',
+    'which bedtime story I wanted to hear again',
+    'how far a paper boat might float',
   ] : [
     'which neighborhood spot makes the best snacks',
     'what we would do on a rainy day with nowhere to be',
     'who played better, Ronaldo or Messi',
     'the best meal we ever made together',
+    'a small job around the house I wanted to learn to do',
+    'how our neighborhood used to look',
     ...(age >= 12 ? ['what I was like as a child', 'the things we remember differently about my childhood'] : []),
   ];
   const current = life.career.current;
@@ -91,17 +96,21 @@ function teacherConversation(person: SchoolContact) {
     'which book would help me understand a difficult topic',
     'how to plan a semester around a long project',
     'what they enjoy about teaching their subject',
+    'how to tell a promising idea from a question that is too broad',
   ] : [
     'the most surprising thing we learned in class',
     'how to get unstuck when homework feels difficult',
     'which book would be fun to read next',
     'an example from class that helped me understand the lesson',
     'what made them want to become a teacher',
+    'the part of the next lesson I was most curious about',
   ];
   return topics.map((topic) => `I talked with my ${person.role.toLowerCase()}, ${person.name}, about ${topic}.`);
 }
 
-export function conversationStory(life: Life, person: Contact) {
+export function conversationStory(life: Life, person: Contact, remote = false) {
+  const context = conversationContext(life, person);
+  const young = Math.min(life.character.age, person.age) < 8;
   let stories: string[];
   if (isWorkContact(person)) {
     const active = life.career.current?.employerId === person.employerId;
@@ -110,25 +119,39 @@ export function conversationStory(life: Life, person: Contact) {
       'which lunch spots are worth the walk from work',
       'a task that took longer than either of us expected',
       'what helps us focus when the workplace gets busy',
+      'a shortcut we wish someone had shown us in our first week',
       ...(person.role !== 'Co-worker' ? ['how our team can make handovers clearer', 'what they wish they had learned in their first job'] : []),
     ] : [
       'an old story from our former workplace',
       'how much our daily routines have changed since we worked together',
       'what we miss about the team we used to work with',
       'the funniest thing we remember from our old break room',
+      'which habits we carried into our next jobs',
     ];
     stories = topics.map((topic) => `I talked with ${person.name} about ${topic}.`);
   } else if ('hobby' in person) stories = [
     `I talked with ${person.name} about ${person.hobby}, the hobby we bonded over at the library.`,
     `I asked ${person.name} what they had been reading since we last met.`,
     `I swapped library recommendations with ${person.name}.`,
+    `I talked with ${person.name} about a book that changed their mind about something.`,
   ];
-  else if (!('friend' in person)) stories = parentConversation(life, person);
+  else if (person.role === 'Mother' || person.role === 'Father') stories = parentConversation(life, person);
   else if ('stage' in person && (person.role === 'Teacher' || person.role === 'Professor')) stories = teacherConversation(person);
   else {
-    const topics = life.character.age < 12 ? [
+    const byRole: Partial<Record<typeof context, string[]>> = {
+      'parent-child': young ? ['a drawing they wanted to show me', 'which animal we should look for at the park'] :
+        ['a decision we each remembered differently', 'how much space to leave for trying things independently'],
+      grandparent: ['what the neighborhood was like when they were young', 'the story behind an old family photo', 'a recipe they learned from someone in the family'],
+      sibling: ['a game we used to make up at home', 'what we each remember about a family trip', 'which household rule we would rewrite first'],
+      'extended-family': ['where a family tradition started', 'someone we both hoped to see at the next family gathering'],
+      friend: young ? ['a secret hideout we could make out of pillows', 'which game to play next'] :
+        ['a recommendation we had been saving for each other', 'a plan we kept saying we would get around to making'],
+      acquaintance: ['what we liked about the neighborhood', 'something we had each been curious to try nearby'],
+      classmate: ['which part of our last class surprised us', 'how we were getting on with the latest class project'],
+      partner: ['what we noticed the first time we met', 'a small tradition we wanted to keep', 'what would make a busy week easier for both of us'],
+    };
+    const topics = Math.min(life.character.age, person.age) < 12 ? [
       'what aliens might eat for breakfast',
-      'the funniest thing that happened during recess',
       'which cartoon character we would take on an adventure',
       'how to build the best blanket fort',
     ] : [
@@ -137,11 +160,13 @@ export function conversationStory(life: Life, person: Contact) {
       'which songs we would put on a shared playlist',
       'what we would do with a whole weekend free',
       ...(life.academic.enrollment ? ['how we stay motivated during a week full of assignments'] : []),
-      ...(person.friend ? ['how much our lives have changed since we first met'] : []),
+      ...('friend' in person && person.friend ? ['how much our lives have changed since we first met'] : []),
     ];
-    stories = topics.map((topic) => `I talked with ${person.name} about ${topic}.`);
+    stories = [...(byRole[context] ?? []), ...topics].map((topic) => `I talked with ${person.name} about ${topic}.`);
   }
-  return pickStory(life, `${person.id}:conversation`, stories, true);
+  if (remote) stories = stories.map((story) => story.startsWith('I talked with') ?
+    story.replace('I talked with', 'I caught up by phone with') : `On a call, ${story}`);
+  return pickStory(life, `${person.id}:conversation`, stories, {});
 }
 
 export function timeTogetherStory(life: Life, person: Contact, remote = false, used?: Set<string>) {
@@ -239,7 +264,22 @@ export function friendshipStory(life: Life, person: Contact) {
 
 type TogetherActivity = 'family-time' | 'hang-out' | 'work-break';
 
-export function interactionStory(life: Life, person: Contact, activity: RelationshipActivity) {
+export function interactionStory(life: Life, person: Contact, activity: RelationshipActivity, difficult = false) {
+  if (difficult) {
+    const attempts: Partial<Record<RelationshipActivity, string>> = {
+      'family-time': 'I set aside some time to see',
+      'hang-out': 'I spent some time with',
+      'work-break': 'I took a break with',
+      'ask-advice': 'I asked for advice from',
+      'study-together': 'I sat down to study with',
+      'academic-help': 'I brought an assignment to',
+      'mentor-guidance': 'I asked for guidance from',
+      'discuss-work': 'I brought up a work task with',
+    };
+    const attempt = attempts[activity];
+    if (attempt) return `${attempt} ${person.name}.`;
+    if (activity === 'ask-allowance') return `I asked ${person.name} for pocket money and received it.`;
+  }
   if (activity === 'family-time' || activity === 'hang-out' || activity === 'work-break') return timeTogetherStory(life, person);
   const { name, role } = person;
   const compliment = isWorkContact(person) ? ['how clearly they explain a difficult task', 'how calm they stay on busy days', 'how easy they are to work with'] :

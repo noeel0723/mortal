@@ -88,8 +88,8 @@ try {
   await click('Back to My Profile');
   await click('Close My Profile');
   await click('Assets');
-  await click('Shopping');
-  await click('Houses');
+  await click('Go Shopping...');
+  await click('Real Estate');
   await click('Cedar Starter House');
   const quote = propertyQuote(await read(), assetById.get('cedar-starter'));
   await button('Buy').getByText(money(quote.price), { exact: true }).waitFor();
