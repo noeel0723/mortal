@@ -2,7 +2,7 @@
   color-scheme: light;
   color: #20334d;
   background: #f4f8fe;
-  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  font-family: "DM Sans Variable", "Segoe UI", system-ui, sans-serif;
   font-synthesis: none;
   font-weight: 400;
   --ink: #20334d;
@@ -246,7 +246,7 @@ p { color: var(--muted); line-height: 1.56; }
   color: var(--white);
   padding: .35rem .6rem;
 }
-.play-page-header h1 { font-size: 1.2rem; text-align: center; letter-spacing: -.022em; }
+.play-page-header h1 { font-size: 1.3rem; font-weight: 780; text-align: center; letter-spacing: -.025em; }
 .play-page-header h1:focus-visible { outline-color: #e4f4ff; outline-offset: .2rem; }
 .play-page-return {
   display: grid;
@@ -338,26 +338,24 @@ button.play-row:not(:disabled):active { background: #e0efff; }
 button.play-row:focus-visible { outline-offset: -3px; }
 button.play-row:disabled { background: #fbfcfe; }
 button.play-row:disabled .play-row-main > strong { color: #52647c; }
-button.play-row:disabled .play-row-icon { background: #edf2f7; opacity: .65; }
+button.play-row:disabled .play-row-icon { opacity: .65; }
 .play-row-icon, .play-row-avatar {
   display: grid;
   place-items: center;
   flex: 0 0 2.4rem;
   height: 2.4rem;
   width: 2.4rem;
-  border-radius: .7rem;
-  background: #e9f3fe;
 }
-.play-row-avatar { overflow: hidden; background: #deedff; }
+.play-row-avatar { overflow: hidden; border-radius: .7rem; background: #deedff; }
 .play-row-avatar:has(.portrait) { background: transparent; }
 .play-row-avatar .portrait { width: 100%; height: 100%; border-radius: inherit; }
 .play-row-avatar:has(.asset-art) { flex-basis: 3.4rem; width: 3.4rem; height: 3.4rem; }
 .asset-art { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
 .asset-art--large { display: block; width: min(100%, 12.5rem); height: auto; border-radius: .8rem; }
 .asset-preview { display: grid; justify-items: center; gap: .8rem; padding: .9rem; color: var(--muted); font-size: .89rem; text-align: center; }
-.play-row-icon .emoji { font-size: 1.6rem; line-height: 1; }
+.play-row-icon .emoji { font-size: clamp(2rem, 8.5cqi, 2.2rem); }
 .play-row-main { display: grid; gap: .18rem; min-width: 0; flex: 1; }
-.play-row-main > strong { color: var(--blue-dark); font-size: .96rem; font-weight: 740; line-height: 1.25; }
+.play-row-main > strong { color: var(--blue-dark); font-size: 1.03rem; font-weight: 740; line-height: 1.25; }
 .play-row-detail, .play-empty { color: var(--muted); font-size: .83rem; line-height: 1.42; }
 .play-row-detail { overflow-wrap: anywhere; }
 :is([data-play-page="activities"], [data-play-page="mind-body"], [data-play-page="love"], [data-play-page="doctor"],
