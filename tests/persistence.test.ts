@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { withoutInitialAncestorLinks } from '../scripts/fixtures/legacy-family.ts';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -173,7 +174,7 @@ test('SQLite opens a version 1 slot and saves the migrated payload on the next a
       assert.ok(next.life, next.error);
       life = next.life;
     }
-    const legacy = { ...life, version: 1, academic: undefined };
+    const legacy = { ...withoutInitialAncestorLinks(life), version: 1, academic: undefined };
     database.prepare('UPDATE lives SET payload = ? WHERE id = ?').run(JSON.stringify(legacy), slot.id);
     const restored = await repository.load(slot.id);
     assert.equal(restored.life.version, 11);

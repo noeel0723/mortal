@@ -12,7 +12,7 @@ import type { CosmeticTarget } from './plasticSurgery.ts';
 import type { Action, Life, ProfileInput } from './types.ts';
 
 type Context = Pick<Life['character'], 'age' | 'gender'>;
-type EditorField = keyof AppearanceChoices;
+type EditorField = Exclude<keyof AppearanceChoices, 'skin'>;
 type PhysicalPool = ReturnType<typeof lifespanPhysicalTraits>;
 const physicalFields = ['eyes', 'eyebrows', 'nose', 'mouth', 'freckles', 'eyeColor', 'hairColor'] as const;
 type PhysicalField = (typeof physicalFields)[number];
@@ -71,7 +71,8 @@ export function createAppearanceCatalog(sourceFor: (file: string) => string | un
       const value = next[field] ?? (field === 'eyebrows' ? 'Classic' : undefined);
       return value !== undefined && (!before || before[field] !== next[field]) && !birthChoice(pool, field, value);
     });
-    return invalid || (!before && !pool.skin.some((skin) => skin === next.skin)) ? 'Choose physical traits supported at every age.' : undefined;
+    const invalidSkin = (!before || before.skin !== next.skin) && !pool.skin.some((tone) => tone === next.skin);
+    return invalid || invalidSkin ? 'Choose physical traits supported at every age.' : undefined;
   }
 
   function editorIssue(context: Context, current: Appearance, next: Appearance) {

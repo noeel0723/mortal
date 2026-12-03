@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { withoutInitialAncestorLinks } from '../scripts/fixtures/legacy-family.ts';
 import { careerSummary } from '../src/careerView.ts';
 import { decodeLife } from '../src/database/codec.ts';
 import { employerById } from '../src/data/employers.ts';
@@ -53,7 +54,7 @@ function expectError(life: Life, action: Action, message: RegExp) {
 }
 
 test('version 3 migrates an adult neutrally and preserves portraits, ledger, diploma, contacts and seed', () => {
-  const life = adult();
+  const life = withoutInitialAncestorLinks(adult());
   life.character.appearance = { ...life.character.appearance, hair: 'Bob' };
   const snapshot = { ...life, version: 3, career: undefined, finance: undefined, illnesses: undefined, notices: undefined, lifestyle: undefined };
   const migrated = decodeLife(JSON.stringify(snapshot));

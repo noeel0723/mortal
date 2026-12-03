@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { creationAppearance } from '../src/engine/appearance.ts';
 import { resolvePlayableAvatar, webAvatarTemplateSupport } from '../src/portraits/avatarScene.ts';
-import { startBrowser, url } from './browserTestSupport.mjs';
+import { saveSlot, startBrowser, url } from './browserTestSupport.mjs';
 
 const browser = await startBrowser();
 const output = process.env.MORTAL_PORTRAIT_SCREENSHOTS;
@@ -145,13 +145,56 @@ async function loadFailure(page, persistent) {
   assert.deepEqual(requests, [false, true]);
 }
 
+async function skinTones(page) {
+  for (const gender of ['woman', 'man']) {
+    await custom(page);
+    await field(page, 'Gender identity').selectOption(gender);
+    for (let skin = 0; skin <= 5; skin++) {
+      const tone = page.getByRole('radio', { name: `Skin tone ${skin + 1} of 6`, exact: true });
+      await tone.check();
+      assert.ok(await tone.isChecked());
+      await checkPreview(page, 0, gender, { skin });
+      await checkPreview(page, 24, gender, { skin });
+      if (output && gender === 'woman' && (skin === 0 || skin === 5)) {
+        await page.locator('.portrait-previews').screenshot({ path: join(output, `custom-skin-${skin}.png`) });
+        if (skin === 5) await page.getByRole('group', { name: 'Skin tone', exact: true }).screenshot({ path: join(output, 'skin-tone-controls.png') });
+      }
+      if ((skin % 2 === 0) !== (gender === 'woman')) continue;
+      await page.getByLabel('First name').fill('Mira');
+      await page.getByLabel('Last name').fill('Vale');
+      await page.getByRole('button', { name: 'Begin Life', exact: true }).click();
+      const template = gender === 'woman' ? 'infant-female' : 'infant-male';
+      const head = page.getByRole('button', { name: 'Open my profile' })
+        .locator(`[data-avatar-template="${template}"][data-avatar-renderer="png"] [data-avatar-slot="head"]`);
+      const scene = resolvePlayableAvatar({ ...creationAppearance, skin }, 0, gender, (file) => file, undefined, webAvatarTemplateSupport);
+      const headFile = scene.scene.layers.find(({ slot }) => slot === 'head').source.split('/').at(-1).replace(/\.png$/, '');
+      assert.ok(decodeURIComponent(new URL(await head.getAttribute('src'), page.url()).pathname).split('/').at(-1).startsWith(headFile));
+      const id = new URL(page.url()).hash.split('/')[1];
+      const saved = JSON.parse((await page.evaluate(saveSlot, { id })).payload);
+      assert.equal(saved.character.appearance.skin, skin);
+      assert.equal(saved.character.genetics.traits.skin, skin);
+      assert.equal(saved.character.genetics.origin, 'customized');
+      assert.deepEqual(saved.character.genetics.biologicalParents, saved.family.map(({ id }) => id));
+      if (saved.family.length === 2) {
+        const parents = saved.family.map(({ genetics }) => genetics.traits.skin);
+        assert.ok(Math.min(...parents) <= skin && skin <= Math.max(...parents));
+      }
+      await page.reload();
+      await head.waitFor();
+      assert.equal(JSON.parse((await page.evaluate(saveSlot, { id })).payload).character.appearance.skin, skin);
+      await custom(page);
+      await field(page, 'Gender identity').selectOption(gender);
+    }
+  }
+}
+
 try {
-  for (const test of [happyPath, (page) => loadFailure(page, false), (page) => loadFailure(page, true)]) {
+  for (const test of [happyPath, (page) => loadFailure(page, false), (page) => loadFailure(page, true), skinTones]) {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, serviceWorkers: 'block' });
     try {
       page.setDefaultTimeout(30_000);
       await test(page);
     } finally { await page.close(); }
   }
-  console.log(`Custom Life ${dev ? 'Vite development' : 'production'}: both genders and all four hairstyles, exact Female Ink/Blue portrait, stale requests, retry and complete fallback passed.`);
+  console.log(`Custom Life ${dev ? 'Vite development' : 'production'}: both genders, four hairstyles, six skin tones and saved family phenotypes passed. Exact Female Ink/Blue portrait, stale requests, retry and complete fallback also passed.`);
 } finally { await browser.close(); }

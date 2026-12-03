@@ -9,7 +9,7 @@ import type { Gender } from './types.ts';
 export type GeneticTraits = Omit<Required<NpcPhysicalTraits>, 'hairColor'> & { naturalHairColor: Appearance['hairColor'] };
 export type GeneticProfile = Readonly<{
   version: 1;
-  origin: 'founder' | 'customized' | 'inherited';
+  origin: 'founder' | 'customized' | 'inherited' | 'initialized';
   traits: Readonly<Partial<GeneticTraits>>;
   biologicalParents?: readonly string[];
 }>;
@@ -28,14 +28,15 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 
 export function validGeneticProfile(value: unknown): value is GeneticProfile {
-  if (!record(value) || value.version !== 1 || !['founder', 'customized', 'inherited'].some((origin) => origin === value.origin) ||
+  if (!record(value) || value.version !== 1 || !['founder', 'customized', 'inherited', 'initialized'].some((origin) => origin === value.origin) ||
       !record(value.traits) || !Object.keys(value.traits).length) return false;
   if (!Object.keys(value).every((key) => ['version', 'origin', 'traits', 'biologicalParents'].includes(key))) return false;
   const parents = value.biologicalParents;
   return Object.entries(value.traits).every(([key, trait]) => Object.hasOwn(geneticTraitOptions, key) &&
     geneticTraitOptions[key as keyof GeneticTraits].some((option) => option === trait)) &&
-    (parents === undefined || (value.origin !== 'founder' && Array.isArray(parents) && parents.length >= 1 && parents.length <= 2 &&
-      new Set(parents).size === parents.length && parents.every((id) => typeof id === 'string' && id.length > 0)));
+    (parents === undefined ? value.origin !== 'initialized' : value.origin !== 'founder' && Array.isArray(parents) &&
+      parents.length >= 1 && parents.length <= 2 && new Set(parents).size === parents.length &&
+      parents.every((id) => typeof id === 'string' && id.length > 0));
 }
 
 function snapshot(traits: NpcPhysicalTraits): GeneticTraits {
@@ -59,6 +60,10 @@ function immutableProfile<T extends Partial<GeneticTraits>>(origin: GeneticProfi
 export function founderGenetics(appearance: Appearance, origin: 'founder' | 'customized' = 'founder', parents?: readonly string[]): GeneticProfile {
   const { naturalHairColor, ...traits } = snapshot(appearance);
   return immutableProfile(origin, { ...traits, ...(!appearance.dyed && { naturalHairColor }) }, parents);
+}
+
+export function initializedLineage(genetics: GeneticProfile, parents: readonly string[]) {
+  return immutableProfile('initialized', genetics.traits, parents);
 }
 
 export function customizeBirthGenetics(existing: GeneticProfile | undefined, before: Appearance, after: Appearance): GeneticProfile | undefined {

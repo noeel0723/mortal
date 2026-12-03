@@ -2,6 +2,7 @@ import { newWorld } from '../src/engine/world.ts';
 import { localExpense } from '../src/engine/pricing.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { withoutInitialAncestorLinks } from '../scripts/fixtures/legacy-family.ts';
 import { decodeLife } from '../src/database/codec.ts';
 import { datingIntent, defaultDatingProfile, npcLooks } from '../src/engine/dating.ts';
 import { discoveryEvent, pendingDatingProfile } from '../src/engine/datingDiscovery.ts';
@@ -1198,7 +1199,7 @@ test('V6 migration preserves old NPCs, illnesses, homes and decisions, with repr
   life = act(life, { type: 'move-into-home', id: 'cedar-starter' });
   startIllness(life, 'cold', findContact(life, friend.id)!);
   const legacyProperty = { residence: 'cedar-starter', owned: life.property.owned.map(({ id, year, source }) => ({ id, year, source })) };
-  const snapshot = JSON.stringify({ ...life, version: 6, social: undefined, property: legacyProperty });
+  const snapshot = JSON.stringify({ ...withoutInitialAncestorLinks(life), version: 6, social: undefined, property: legacyProperty });
   const restored = decodeLife(snapshot);
   assert.equal(restored.version, 11);
   assert.deepEqual(findContact(restored, friend.id), findContact(life, friend.id));

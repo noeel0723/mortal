@@ -12,6 +12,7 @@ import { newWorld } from './world.ts';
 import { initialWealth } from './wealth.ts';
 import { creationAppearance, mergeAppearance, validFace } from './appearance.ts';
 import { founderGenetics, inheritPhysicalTraits } from './geneticInheritance.ts';
+import { conditionInitialFamily } from './initialFamilyGenetics.ts';
 import { generateNpcAppearanceV2 } from './npcAppearance.ts';
 import type { Gender, Life, Person, ProfileInput, Stat } from './types.ts';
 
@@ -96,6 +97,7 @@ export function createLife(seed: number, profile?: ProfileInput, randomGenders: 
   const personality = random.pick(['curious', 'steady', 'outgoing', 'thoughtful'] as const);
   const birthParents = seededRandom((seed ^ 0x314b86a7) >>> 0).next() < .08 ? [family[(seed >>> 4) & 1]!] : family;
   const custom = input.appearance && mergeAppearance(creationAppearance, input.appearance);
+  if (custom) conditionInitialFamily(seed, 'self', founderGenetics(custom), birthParents);
   const inherited = custom ? undefined : inheritPhysicalTraits(seed, 'self', birthParents, input.gender);
   const appearance = custom ?? generateNpcAppearanceV2(seed, 'player', { age: 0, gender: input.gender }, inherited?.physical);
   const genetics = inherited?.genetics ?? founderGenetics(appearance, 'customized', birthParents.map(({ id }) => id));

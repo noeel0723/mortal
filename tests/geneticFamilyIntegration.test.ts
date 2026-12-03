@@ -4,9 +4,9 @@ import { decodeLife } from '../src/database/codec.ts';
 import { exportPortableLife, importPortableLife } from '../src/database/portableSave.ts';
 import { eventById } from '../src/data/events.ts';
 import { adoptionCandidates } from '../src/engine/adoption.ts';
-import { creationAppearance } from '../src/engine/appearance.ts';
+import { creationAppearance, mergeAppearance, validFace } from '../src/engine/appearance.ts';
 import { createLife } from '../src/engine/create.ts';
-import { founderGenetics, inheritPhysicalTraits } from '../src/engine/geneticInheritance.ts';
+import { founderGenetics, geneticTraitKeys, inheritPhysicalTraits } from '../src/engine/geneticInheritance.ts';
 import { postTransaction } from '../src/engine/journal.ts';
 import { ensureNpc, makeNpc, npcRandom, recordedBiologicalParents } from '../src/engine/npcs.ts';
 import { startNpcUnion } from '../src/engine/npcUnions.ts';
@@ -68,9 +68,78 @@ test('fresh players use recorded birth parents including single-parent starts an
   assert.equal(customized.character.genetics?.origin, 'customized');
   assert.equal(customized.character.genetics.traits.naturalHairColor, 'Plum');
   assert.equal(customized.character.genetics.traits.freckles, 'Freckles');
-  assert.deepEqual(customized.family, fresh.family);
+  const unchangedParent = ({ appearance, genetics: _genetics, ...other }: Life['family'][number]) => {
+    void _genetics;
+    const { hair, outfit, background } = appearance;
+    return { ...other, style: { hair, outfit, background } };
+  };
+  assert.deepEqual(customized.family.map(unchangedParent), fresh.family.map(unchangedParent));
+  assert.deepEqual(customized.social.parents, fresh.social.parents);
+  assert.deepEqual(customized.social.unions, fresh.social.unions);
+  assert.deepEqual(customized.social.profiles, fresh.social.profiles);
+  assert.deepEqual(customized.character.attributes, fresh.character.attributes);
   assert.equal(customized.random, fresh.random);
   assert.deepEqual(reload(customized), customized);
+});
+
+test('Custom Life keeps every selected skin and two generations have compatible recorded contributions', () => {
+  const check = (child: NonNullable<Life['character']['genetics']>, parents: Life['family'] | Life['social']['people']) => {
+    if (parents.length !== 2) return;
+    const first = parents[0]!.genetics!.traits;
+    const second = parents[1]!.genetics!.traits;
+    const skin = child.traits.skin!;
+    assert.ok(skin >= Math.min(first.skin!, second.skin!) && skin <= Math.max(first.skin!, second.skin!));
+    for (const key of geneticTraitKeys.filter((trait) => trait !== 'skin')) {
+      assert.ok([first[key], second[key]].includes(child.traits[key]), key);
+    }
+  };
+  for (const gender of ['woman', 'man'] as const) for (let skin = 0; skin <= 5; skin++) {
+    const life = createLife(1, { ...profile, gender, appearance: { ...creationAppearance, skin, eyes: 'Sharp', freckles: 'Freckles' } });
+    assert.equal(life.family.length, 2);
+    assert.equal(life.character.appearance.skin, skin);
+    assert.equal(life.character.genetics?.traits.skin, skin);
+    assert.equal(life.character.appearance.eyes, 'Sharp');
+    check(life.character.genetics!, life.family);
+    for (const parent of life.family) {
+      const elders = life.social.people.filter(({ id }) => life.social.parents[parent.id]?.includes(id));
+      assert.equal(parent.genetics?.traits.skin, parent.appearance.skin);
+      assert.deepEqual(parent.genetics?.biologicalParents ?? [], elders.map(({ id }) => id));
+      if (elders.length) assert.equal(parent.genetics?.origin, 'initialized');
+      check(parent.genetics!, elders);
+    }
+    assert.deepEqual(reload(life), life);
+  }
+});
+
+test('a newborn skin override changes its own identity without rewriting relatives or making skin an older-age style action', () => {
+  const life = createLife(1, { ...profile, appearance: { ...creationAppearance, skin: 0 } });
+  assert.equal(validFace({ ...creationAppearance, skin: -1 }), false);
+  assert.equal(validFace({ ...creationAppearance, skin: 6 }), false);
+  assert.equal(validFace({ ...creationAppearance, skin: 1.5 }), false);
+  assert.equal(validFace({ ...creationAppearance, skin: '2' }), false);
+  assert.throws(() => createLife(1, { ...profile, appearance: { ...creationAppearance, skin: 9 } }));
+  const edited = act(life, { type: 'change-appearance', choices: { ...creationAppearance, skin: 5 } });
+  assert.equal(edited.character.appearance.skin, 5);
+  assert.equal(edited.character.genetics?.traits.skin, 5);
+  assert.deepEqual(edited.character.genetics?.biologicalParents, life.character.genetics?.biologicalParents);
+  assert.deepEqual(edited.family, life.family);
+  assert.deepEqual(edited.social.people, life.social.people);
+  const older = birthday(edited);
+  assert.ok(advance(older, { type: 'change-appearance', choices: { ...creationAppearance, skin: 2 } }).error);
+  assert.equal(mergeAppearance(older.character.appearance, { ...creationAppearance, skin: 2 }, 1).skin, 5);
+  assert.equal(reload(older).character.genetics?.traits.skin, 5);
+});
+
+test('an existing incompatible family opens and round-trips without conditioning its members', () => {
+  const legacy = createLife(1, { ...profile, appearance: { ...creationAppearance, skin: 1 } });
+  for (const [index, parent] of legacy.family.entries()) {
+    parent.appearance = { ...parent.appearance, skin: 4 + index };
+    parent.genetics = founderGenetics(parent.appearance);
+  }
+  const restored = reload(legacy);
+  assert.deepEqual(restored, legacy);
+  assert.equal(restored.character.appearance.skin, 1);
+  assert.deepEqual(restored.family.map(({ genetics }) => genetics?.traits.skin), [4, 5]);
 });
 
 test('recorded deceased father contributes his original traits through actual Age Up and the child can later parent an NPC birth', () => {

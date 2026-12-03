@@ -72,7 +72,13 @@ test('parents, siblings, classmates, faculty, coworkers and local contacts use f
   assert.equal(life.character.genetics?.origin, 'inherited');
   for (const person of allContacts(life)) {
     const inherited = person.role === 'Sibling' ? inheritPhysicalTraits(life.seed, person.id, life.family, person.gender).physical : undefined;
-    assert.deepEqual(person.appearance, generateNpcAppearanceV2(life.seed, person.id, person, inherited));
+    const expected = generateNpcAppearanceV2(life.seed, person.id, person, inherited);
+    if (person.role === 'Grandparent') {
+      const { hair, outfit, background } = person.appearance;
+      assert.deepEqual({ hair, outfit, background }, { hair: expected.hair, outfit: expected.outfit, background: expected.background });
+      assert.equal(person.genetics?.origin, 'founder');
+      assert.equal(person.genetics?.traits.skin, person.appearance.skin);
+    } else assert.deepEqual(person.appearance, expected);
   }
   const { random } = life;
   const { appearance, genetics, ...person } = makeNpc(life, 'npc-fixture-child', 0, 'Child');

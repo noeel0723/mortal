@@ -6,6 +6,7 @@ import { portraitSize, portraitSrc } from '../src/portraits/portrait';
 import { useGame } from './browserStore';
 import { Button } from './ui';
 import { avatarManifest, avatarTemplateFor, fittedBasicOutfitLabels } from '../src/portraits/avatarManifest';
+import { avatarSkinMidtones, avatarSkinTones } from '../src/portraits/avatarPalettes';
 import { portraitAge } from '../src/portraits/portraitAge';
 import { resolvePlayableAvatar, webAvatarTemplateSupport } from '../src/portraits/avatarScene';
 import { WebAvatarPng } from './avatarPng';
@@ -70,6 +71,17 @@ export function PortraitEditor({ appearance, age, gender, hairOnly, onChange }: 
     </div>
     {adult?.mode === 'procedural' && gender !== 'nonbinary' &&
       <p className="play-empty">The adult preview uses a procedural portrait. Age-appropriate hairstyles are available through My Appearance as this character grows.</p>}
+    {birthPreview && <fieldset className="skin-tone-picker">
+      <legend>Skin tone</legend>
+      <div className="skin-tone-options">
+        {avatarSkinTones.map((skin, index) => <input key={skin} type="radio" name="portrait-skin"
+          aria-label={`Skin tone ${index + 1} of ${avatarSkinTones.length}`} value={skin}
+          style={{ backgroundColor: `#${avatarSkinMidtones[index]!.toString(16).padStart(6, '0')}` }}
+          checked={appearance.skin === skin}
+          disabled={!!webAppearanceCatalog.editorIssue(context, appearance, { ...appearance, skin })}
+          onChange={() => onChange({ ...appearance, skin })} />)}
+      </div>
+    </fieldset>}
     <div className="field-grid">
       {fields.map((key) => {
         const { label, values } = options[key];

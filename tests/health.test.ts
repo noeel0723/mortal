@@ -1,6 +1,7 @@
 import { newWorld } from '../src/engine/world.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { withoutInitialAncestorLinks } from '../scripts/fixtures/legacy-family.ts';
 import { decodeLife } from '../src/database/codec.ts';
 import { accessoryIssue, hasVisionPrescription } from '../src/engine/appearance.ts';
 import { createLife } from '../src/engine/create.ts';
@@ -374,7 +375,7 @@ test('choice popups precede queued notices after reload and dismissing a notice 
 });
 
 test('legacy V4 games preserve existing decisions and journal, and the current codec rejects invalid references', () => {
-  const life = apply(atAge(5), { type: 'age' });
+  const life = withoutInitialAncestorLinks(apply(atAge(5), { type: 'age' }));
   const restored = decodeLife(JSON.stringify({ ...life, version: 4, illnesses: undefined, notices: undefined }));
   assert.deepEqual({ ...restored, social: undefined, world: undefined, wealth: undefined },
     { ...life, notices: [], illnesses: [], social: undefined, world: undefined, wealth: undefined });

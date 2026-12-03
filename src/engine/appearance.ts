@@ -2,6 +2,7 @@ import { npcGivenNames } from '../data/npcNames.ts';
 import { activeGenders, genders } from '../data/veyra.ts';
 import { adultFemalePackStyles, eyebrowOptions, facialHairOptions, freckleOptions, newHairstyles, piercings, styleItems, tattoos } from '../data/personalStyle.ts';
 import type { FacialHair, StyleItem, StyleSlot } from '../data/personalStyle.ts';
+import { avatarSkinTones } from '../portraits/avatarPalettes.ts';
 import { seededRandom } from './random.ts';
 import type { Gender, Life } from './types.ts';
 
@@ -18,7 +19,7 @@ export const appearanceOptions = {
 
 export const facialDetails = { eyebrows: { label: 'Eyebrows', values: eyebrowOptions }, freckles: { label: 'Freckles', values: freckleOptions } } as const;
 type FaceDetails = { [K in keyof typeof facialDetails]?: typeof facialDetails[K]['values'][number] };
-export type AppearanceChoices = { [K in keyof typeof appearanceOptions]: typeof appearanceOptions[K]['values'][number] } & FaceDetails;
+export type AppearanceChoices = { [K in keyof typeof appearanceOptions]: typeof appearanceOptions[K]['values'][number] } & FaceDetails & { skin?: number };
 export type HairChoice = Pick<AppearanceChoices, 'hair' | 'hairColor'>;
 export const accessoryOptions = {
   hat: ['None', 'Ferrari Edition Cap', 'Knit Beanie', 'Bucket Hat', 'Fedora', 'Sun Hat', 'Black Cap', 'White Cap', 'New Era Cap'],
@@ -85,6 +86,7 @@ export function validHair(value: unknown): value is HairChoice {
 
 export function validFace(value: unknown): value is AppearanceChoices {
   return object(value) && validFields(value, [...hairFields, ...faceFields]) &&
+    (value.skin === undefined || avatarSkinTones.some((tone) => tone === value.skin)) &&
     Object.entries(facialDetails).every(([key, field]) => value[key] === undefined || field.values.some((item) => item === value[key]));
 }
 
@@ -161,6 +163,7 @@ export function mergeAppearance(current: Appearance, update: AppearanceChoices |
   if ('eyes' in update) {
     const { eyes, eyeColor, nose, mouth } = update;
     return { ...current, hair, hairColor, eyes, eyeColor, nose, mouth,
+      ...(age === 0 && update.skin !== undefined ? { skin: update.skin } : {}),
       ...(update.eyebrows ? { eyebrows: update.eyebrows } : {}), ...(update.freckles ? { freckles: update.freckles } : {}) };
   }
   return { ...current, hair, hairColor, ...(age > 0 && current.hairColor !== hairColor ? { dyed: true } : {}) };
@@ -172,5 +175,6 @@ export const appearancePreview = (current: Appearance, draft: Appearance, age: n
 export function appearanceChanged(current: Appearance, next: Appearance, hairOnly: boolean) {
   const keys = hairOnly ? hairFields : [...hairFields, ...faceFields];
   return keys.some((key) => current[key] !== next[key]) || !hairOnly &&
-    ((current.eyebrows ?? 'Classic') !== (next.eyebrows ?? 'Classic') || (current.freckles ?? 'None') !== (next.freckles ?? 'None'));
+    (current.skin !== next.skin || (current.eyebrows ?? 'Classic') !== (next.eyebrows ?? 'Classic') ||
+      (current.freckles ?? 'None') !== (next.freckles ?? 'None'));
 }

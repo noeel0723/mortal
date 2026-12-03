@@ -1,6 +1,7 @@
 import { newWorld } from '../src/engine/world.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { withoutInitialAncestorLinks } from '../scripts/fixtures/legacy-family.ts';
 import { decodeLife } from '../src/database/codec.ts';
 import { eventPopup } from '../src/eventView.ts';
 import { createLife } from '../src/engine/create.ts';
@@ -132,7 +133,7 @@ test('friends keep their identity and can still talk after graduation', () => {
 
 test('opening a legacy student save generates the current roster without losing progress', () => {
   const life = ageTo(7);
-  const legacy = JSON.stringify({ ...life, version: 1, academic: undefined, schoolContacts: undefined });
+  const legacy = JSON.stringify({ ...withoutInitialAncestorLinks(life), version: 1, academic: undefined, schoolContacts: undefined });
   const restored = decodeLife(legacy);
   assert.equal(restored.version, 11);
   assert.deepEqual(restored.schoolContacts, decodeLife(legacy).schoolContacts);
@@ -144,7 +145,8 @@ test('opening a legacy student save generates the current roster without losing 
   assert.equal(restored.academic.enrollment?.level, 'primary');
   assert.equal(restored.academic.enrollment?.performanceRecorded, false);
   assert.deepEqual(restored.academic.history, []);
-  assert.deepEqual(decodeLife(JSON.stringify({ ...createLife(10), version: 1, academic: undefined, schoolContacts: undefined })).schoolContacts, []);
+  const newborn = withoutInitialAncestorLinks(createLife(10));
+  assert.deepEqual(decodeLife(JSON.stringify({ ...newborn, version: 1, academic: undefined, schoolContacts: undefined })).schoolContacts, []);
 });
 
 test('pending events are mandatory and grant actual, bounded changes', () => {

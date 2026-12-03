@@ -1,5 +1,7 @@
 import { recordNotice } from './eventNotices.ts';
 import { familySurname, giveFamilyBirthSurname, initialLineageSurnames, lastNameOf, parentSurname } from './familyNames.ts';
+import { initializedLineage } from './geneticInheritance.ts';
+import { conditionInitialFamily } from './initialFamilyGenetics.ts';
 import { closeKin, familyRelation } from './kinship.ts';
 import { allContacts, ensureNpc, familyArchiveIds, hasPeopleRoom, initialNpcProfile, makeNpc, npcRandom, recordedBiologicalParents, remember } from './npcs.ts';
 import { activeNpcUnion, finishNpcUnion, npcUnionLimit, startNpcUnion, unionId, unionOther } from './npcUnions.ts';
@@ -62,7 +64,14 @@ export function grandparentsAtBirth(life: Life) {
       const elder = addRelative(life, id, parent.age + random.integer(19, 34), 'Grandparent', [], parent.city, [], { gender, surname });
       elders.push(elder);
     }
-    if (elders.length) life.social.parents[parent.id] = elders.map(({ id }) => id);
+    if (elders.length) {
+      const ancestors = elders.map(({ id }) => id);
+      life.social.parents[parent.id] = ancestors;
+      if (parent.genetics) {
+        conditionInitialFamily(life.seed, parent.id, parent.genetics, elders);
+        parent.genetics = initializedLineage(parent.genetics, ancestors);
+      }
+    }
     const [firstElder, secondElder] = elders;
     if (firstElder && secondElder) startNpcUnion(life, firstElder, secondElder, true);
   }

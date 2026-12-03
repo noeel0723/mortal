@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
+import { withoutInitialAncestorLinks } from './fixtures/legacy-family.ts';
 import { decodeLife } from '../src/database/codec.ts';
 import { caseId } from '../src/engine/healthTypes.ts';
 import { programById, programs } from '../src/data/academics.ts';
@@ -667,10 +668,11 @@ for (let seed = 1; seed <= count; seed++) {
       assert.ok(Object.values(life.finance.arrears).every((amount) => Number.isSafeInteger(amount) && amount >= 0));
     }
     if (seed % 47 === 0 && life.character.age === 17) {
-      const legacy = { ...life, version: 3, career: undefined, finance: undefined, illnesses: undefined, notices: undefined,
+      const priorFamily = withoutInitialAncestorLinks(life);
+      const legacy = { ...priorFamily, version: 3, career: undefined, finance: undefined, illnesses: undefined, notices: undefined,
         property: undefined, communityFriends: undefined, lifestyle: undefined };
       assert.deepEqual({ ...decodeLife(JSON.stringify(legacy)), social: undefined, skills: undefined, world: undefined, wealth: undefined, lifestyle: undefined },
-        { ...life, illnesses: [], notices: [], communityFriends: [], social: undefined, skills: undefined, world: undefined, wealth: undefined, lifestyle: undefined });
+        { ...priorFamily, illnesses: [], notices: [], communityFriends: [], social: undefined, skills: undefined, world: undefined, wealth: undefined, lifestyle: undefined });
     }
     const enrollment = life.academic.enrollment;
     if (enrollment) {

@@ -12,6 +12,7 @@ import { avatarManifest } from '../src/portraits/avatarManifest.ts';
 import { portraitAgeStages } from '../src/portraits/portraitAge.ts';
 import { webAvatarRuntimeFiles } from '../src/portraits/avatarRuntimeFiles.ts';
 import { webAvatarTemplateSupport } from '../src/portraits/avatarScene.ts';
+import { auditInitialFamilies } from './lib/initial-family-genetics-audit.mjs';
 
 const root = new URL('../assets/avatars/', import.meta.url);
 const paths = webAvatarRuntimeFiles(avatarManifest, lifespanAvatarTemplates.map(({ id }) => id));
@@ -102,6 +103,7 @@ const memoryAfter = process.memoryUsage();
 const missingPaths = paths.filter((path) => !assets.has(path));
 assert.deepEqual(missingPaths, []);
 console.log(JSON.stringify({ productionTemplates: webAvatarTemplateSupport, runtimePathsVerified: assets.size, missingPaths,
-  siblingPairs: { samples, distinctPairs }, cohorts, memory: { rssBeforeBytes: memoryBefore.rss, rssAfterBytes: memoryAfter.rss,
+  initialFamilies: auditInitialFamilies(source), siblingPairs: { samples, distinctPairs }, cohorts,
+  memory: { rssBeforeBytes: memoryBefore.rss, rssAfterBytes: memoryAfter.rss,
     heapBeforeBytes: memoryBefore.heapUsed, heapAfterBytes: memoryAfter.heapUsed, peakRssKiB: process.resourceUsage().maxRSS },
   note: 'This is a game phenotype model. PNG results use isolated template eligibility and include intentional nonbinary or unavailable inherited trait fallback.' }, null, 2));

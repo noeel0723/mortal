@@ -1,6 +1,7 @@
 import { newWorld } from '../src/engine/world.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { withoutInitialAncestorLinks } from '../scripts/fixtures/legacy-family.ts';
 import { decodeLife } from '../src/database/codec.ts';
 import { assetById, assetCatalog, assetKinds, starterHome } from '../src/data/shops.ts';
 import { createLife } from '../src/engine/create.ts';
@@ -132,7 +133,7 @@ test('each catalog has ten distinct pixel illustrations and V5 saves upgrade wit
   const images = assetCatalog.map(assetArt);
   assert.ok(images.every((src) => src.startsWith('data:image/png;base64,iVBOR')));
   assert.equal(new Set(images).size, 30);
-  const life = atAge(18);
+  const life = withoutInitialAncestorLinks(atAge(18));
   const legacy = { ...life, version: 5, property: undefined, communityFriends: undefined };
   assert.deepEqual({ ...decodeLife(JSON.stringify(legacy)), social: undefined }, { ...life, social: undefined });
   assert.throws(() => decodeLife(JSON.stringify({ ...life, property: { residence: 'toyota-yaris', owned: [] } })), /invalid assets/);

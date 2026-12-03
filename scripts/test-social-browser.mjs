@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { readFile } from 'node:fs/promises';
+import { withoutInitialAncestorLinks } from './fixtures/legacy-family.ts';
 import { adoptionCandidates } from '../src/engine/adoption.ts';
 import { eventById } from '../src/data/events.ts';
 import { giftById } from '../src/data/gifts.ts';
@@ -58,7 +59,7 @@ function scenario() {
     const friend = { ...makeNpc(life, id, 25, 'Acquaintance', 'Casey Books'), role: 'Friend', friend: true, hobby: 'playing chess' };
     Object.assign(friend.bond, { affection: 96, trust: 97, familiarity: 93, compatibility: 96, resentment: 0 });
     life.communityFriends.push(friend);
-    const payload = JSON.stringify({ ...life, version: 6, social: undefined });
+    const payload = JSON.stringify({ ...withoutInitialAncestorLinks(life), version: 6, social: undefined });
     let test = decodeLife(payload);
     test = advance(test, { type: 'romance', person: id, action: 'ask' }).life;
     if (activeRomance(test)?.status !== 'dating') continue;

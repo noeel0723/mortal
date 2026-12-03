@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { withoutInitialAncestorLinks } from '../scripts/fixtures/legacy-family.ts';
 import { decodeLife } from '../src/database/codec.ts';
 import { programById } from '../src/data/academics.ts';
 import { eventById } from '../src/data/events.ts';
@@ -220,7 +221,7 @@ test('low attendance and performance can fail graduation and dead NPCs cannot in
 });
 
 test('a version 1 graduate gets a migration credential with no invented grades or history', () => {
-  const life = resolve(ageTo(createLife(4), 18));
+  const life = withoutInitialAncestorLinks(resolve(ageTo(createLife(4), 18)));
   const legacy = {
     ...life, version: 1, academic: undefined, lifestyle: undefined,
     schoolContacts: life.schoolContacts.map((person) => person.role === 'Classmate' ? { ...person, occupation: 'Student' } : person),
