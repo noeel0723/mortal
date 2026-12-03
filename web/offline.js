@@ -11,7 +11,7 @@ self.addEventListener('install', (event) => {
     const cache = await caches.open(cacheName);
     await cache.addAll(files.filter((file) => !imageAsset(file)));
     const images = files.filter(imageAsset);
-    // A failed optional image leaves the complete procedural portrait available.
+    // A failed optional image leaves the bundled PNG recovery portrait available.
     // Bound concurrent cache writes on slow connections and low-storage devices.
     for (let index = 0; index < images.length; index += 12) {
       await Promise.allSettled(images.slice(index, index + 12).map((file) => cache.add(file)));

@@ -400,7 +400,8 @@ try {
   const legacy = { ...femaleLife, character: { ...woman, appearance: { ...woman.appearance, hair: 'Long' } } };
   await page.evaluate(saveSlot, { id: legacyId, entry: { ...femaleRecord, id: legacyId, payload: JSON.stringify(legacy) } });
   await page.goto(new URL(`#play/${legacyId}/journal`, url).href);
-  await header.and(page.locator('[data-avatar-renderer="procedural"]')).waitFor();
+  await header.and(page.locator('[data-avatar-renderer="png"][data-avatar-template="adult-female"][data-avatar-adapted="true"]')).waitFor();
+  await checkLayer(header, 'frontHair', 'aligned', 'hair_female_bob_front');
   await openPlayPage(page, legacyId, 'appearance');
   assert.ok(await page.getByRole('option', { name: 'Long (saved choice)', exact: true }).isDisabled());
   await page.getByLabel('Hairstyle').selectOption('Ponytail');
@@ -442,7 +443,7 @@ try {
     });
     await page.goto(femaleJournal);
     await page.reload();
-    await header.locator('img.portrait[src^="data:image/png"]').waitFor();
+    await header.locator('img.portrait-recovery[src^="data:image/png"]').waitFor();
     await header.locator('[data-avatar-slot="head"]').waitFor({ state: 'detached' });
     assert.ok(cut > 0);
     await page.unroute(bodyFile);
@@ -461,8 +462,9 @@ try {
     });
     await broken.goto(new URL(`#play/${id}/journal`, url).href);
     if (!failed) await broken.reload();
-    const failedPortrait = broken.getByRole('button', { name: 'Open my profile' }).locator('.portrait[data-avatar-renderer="procedural"]');
-    await failedPortrait.locator('img.portrait[src^="data:image/png"]').waitFor();
+    const failedPortrait = broken.getByRole('button', { name: 'Open my profile' })
+      .locator('.portrait[data-avatar-renderer="png"][data-avatar-template="adult-male"][data-avatar-state="fallback-image"]');
+    await failedPortrait.locator('img.portrait-recovery[src^="data:image/png"]').waitFor();
     await broken.waitForFunction(() => {
       const header = document.querySelector('.profile-portrait-button');
       return header?.querySelector('img[src^="data:image/png"]') && !header.querySelector('[data-avatar-slot]');

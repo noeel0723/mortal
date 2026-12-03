@@ -92,7 +92,8 @@ export const AvatarPngLayers = memo(function AvatarPngLayers({ scene, viewport, 
 });
 
 type WebAvatarPngProps = {
-  scene: AvatarScene<string>; templateId: AvatarTemplateId; label: string; className: string; fallback: ReactNode;
+  scene: AvatarScene<string>; templateId: AvatarTemplateId; label: string; className: string;
+  fallback?: ReactNode; recovery?: ReactNode; adapted?: boolean;
   viewport?: AvatarFrame; transparent?: boolean; smooth?: boolean;
 };
 
@@ -102,22 +103,25 @@ export function WebAvatarPng(props: WebAvatarPngProps) {
   return <ReadyAvatar key={key} {...props} />;
 }
 
-function ReadyAvatar({ scene, templateId, label, className, fallback, viewport, transparent, smooth }: WebAvatarPngProps) {
+function ReadyAvatar({ scene, templateId, label, className, fallback, recovery, adapted, viewport, transparent, smooth }: WebAvatarPngProps) {
   const { ready, failed, didLoad, didFail } = useAvatarLayerReadiness(scene.layers.length);
+  const recovered = failed && recovery !== undefined;
   const [failure, setFailure] = useState<LayerFailure>();
   const handleError = useCallback((_id: string, problem: LayerFailure) => {
     didFail();
     if (import.meta.env.DEV) setFailure((first) => first ?? problem);
   }, [didFail]);
   return <span className={className} role={label ? 'img' : undefined} aria-label={label || undefined}
-    data-avatar-renderer={ready ? 'png' : 'procedural'}
-    data-avatar-template={ready ? templateId : undefined}
+    aria-busy={!ready && !failed || undefined}
+    data-avatar-renderer={ready || recovered ? 'png' : fallback ? 'procedural' : 'loading'}
+    data-avatar-template={ready || recovered ? templateId : undefined}
+    data-avatar-adapted={ready && adapted || undefined}
     data-avatar-target-template={import.meta.env.DEV ? templateId : undefined}
-    data-avatar-state={import.meta.env.DEV ? (ready ? 'ready' : failure?.code ?? 'loading') : undefined}
+    data-avatar-state={recovered ? 'fallback-image' : import.meta.env.DEV ? (ready ? 'ready' : failure?.code ?? 'loading') : undefined}
     data-avatar-required-layers={import.meta.env.DEV ? scene.layers.length : undefined}
     data-avatar-issue={import.meta.env.DEV ? failure?.issue : undefined}
     style={{ position: 'relative', overflow: 'hidden', backgroundColor: ready && !transparent ? scene.background : undefined }}>
-    {!ready && fallback}
+    {recovered ? recovery : !ready && fallback}
     {!failed && <span aria-hidden="true" style={{ position: 'absolute', inset: 0, opacity: ready ? 1 : 0 }}>
       <AvatarPngLayers scene={scene} viewport={viewport} smooth={smooth} onLoad={didLoad} onError={handleError} />
     </span>}

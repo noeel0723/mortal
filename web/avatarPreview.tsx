@@ -319,11 +319,11 @@ function TemplatePreview({ templateId, preset, resolution, ...identity }: Previe
           'Hair occlusion checked with this basic outfit.' : child && hairstyle ?
             'Check garment occlusion in Complete Child Avatar.' : 'This hairstyle still needs an outfit occlusion check.'}</p>}
       {modular && <p className={issues.length ? 'problem' : 'supported'} role="status" data-testid="avatar-support">
-        {issues.length ? 'Gameplay uses the procedural fallback.' : 'Fully supported by the PNG renderer.'}
+        {issues.length ? 'The strict catalog check shows a procedural fallback comparison. Web gameplay uses PNG artwork.' : 'Fully supported by the PNG renderer.'}
       </p>}
       {modular && issues.length > 0 && <figure className="fallback-sample">
         <img className="portrait-thumbnail" width={96} height={96} src={portraitSrc(identity.appearance, identity.age, identity.gender)} alt="" />
-        <figcaption>Gameplay fallback</figcaption>
+        <figcaption>Procedural comparison</figcaption>
       </figure>}
       {modular && templateId === 'adult-female' && <p data-testid="upper-body-requirement">
         {scene.layers.some(({ slot }) => slot === 'upperBody') ? 'Upper body skin required by this outfit.' : 'This outfit uses the base head and neck.'}
@@ -549,7 +549,7 @@ function MaturePreview({ sex, reference, age, onAge }: {
       </div>
       <RenderStatus resolution={resolution} />
       {complete && <p className={assembled.issues.length ? 'problem' : 'supported'} data-testid="mature-support">
-        {assembled.issues.length ? 'Incomplete modular scene · gameplay uses a complete procedural portrait.' : 'Fully supported in the Mature workbench.'}
+        {assembled.issues.length ? 'Incomplete modular scene for the selected Appearance.' : 'Fully supported in the Mature workbench.'}
       </p>}
       {subject !== 'base' && assembled.issues.length > 0 &&
         <ul className="problem">{assembled.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
@@ -644,7 +644,7 @@ function RenderStatus({ resolution, broken = false }: { resolution: AvatarResolu
       resolution.mode === 'png' && resolution.stage === 'teen' ? ' · Exact' : '';
   return <dl className="render-status">
     <div><dt>Template availability</dt><dd data-testid="template-availability">{availability}{id && <> · <code>{id}</code></>}</dd></div>
-    <div><dt>Gameplay rendering</dt><dd data-testid="avatar-rendering">{resolution.mode === 'png' && !broken ? `Modular PNG${mapping}` : 'Procedural fallback'}</dd></div>
+    <div><dt>Strict catalog check</dt><dd data-testid="avatar-rendering">{resolution.mode === 'png' && !broken ? `Modular PNG${mapping}` : 'Procedural fallback'}</dd></div>
   </dl>;
 }
 
@@ -737,7 +737,7 @@ function ElderPreview({ sex, age, onAge }: {
       </div>
       <RenderStatus resolution={resolution} />
       {complete ? <p className={full.issues.length ? 'problem' : 'supported'} data-testid="elder-support">
-        {full.issues.length ? 'Incomplete modular scene · uses a whole procedural portrait in the renderer.' : 'Fully supported in the Elder workbench.'}
+        {full.issues.length ? 'Incomplete modular scene for the selected Appearance.' : 'Fully supported in the Elder workbench.'}
       </p> : <p className="fit-note">Facial calibration · Choose Complete Elder Avatar to inspect hair and wardrobe.</p>}
       {(complete || mode === 'face') && full.issues.length > 0 && <ul className="problem">{full.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
     </section>

@@ -2,17 +2,19 @@ import { memo, useState } from 'react';
 import { appearanceChanged, appearanceIssue, appearanceOptions, facialDetails, appearancePreview, canEditFace, faceFields, hairFields } from '../src/engine/appearance';
 import type { Appearance } from '../src/engine/appearance';
 import type { Gender, Life } from '../src/engine/types';
-import { portraitSize, portraitSrc } from '../src/portraits/portrait';
 import { useGame } from './browserStore';
 import { Button } from './ui';
-import { avatarManifest, avatarTemplateFor, fittedBasicOutfitLabels } from '../src/portraits/avatarManifest';
+import { avatarTemplateFor, fittedBasicOutfitLabels } from '../src/portraits/avatarManifest';
 import { avatarSkinMidtones, avatarSkinTones } from '../src/portraits/avatarPalettes';
 import { portraitAge } from '../src/portraits/portraitAge';
-import { resolvePlayableAvatar, webAvatarTemplateSupport } from '../src/portraits/avatarScene';
+import { webAvatarTemplateSupport } from '../src/portraits/avatarScene';
 import { WebAvatarPng } from './avatarPng';
 import { webAvatarSource } from './avatarSources';
 import { webAppearanceCatalog } from './appearanceCatalog';
-import { faceViewport, frameWithinViewport } from './portraitFraming';
+import { faceViewport } from './portraitFraming';
+import { resolveWebPortrait } from './resolvePortrait';
+
+const recoverySources = import.meta.glob<string>('./portrait-recovery/*.png', { eager: true, import: 'default', query: '?inline' });
 
 export function webFittedOutfitLabels({ age, gender }: Pick<Life['character'], 'age' | 'gender'>) {
   const stage = portraitAge(age);
@@ -25,30 +27,18 @@ export function webFittedOutfitLabels({ age, gender }: Pick<Life['character'], '
 export const Portrait = memo(function Portrait({ appearance, age, gender, label = '', large = false, focusFace = false }: {
   appearance: Appearance; age: number; gender: Gender; label?: string; large?: boolean; focusFace?: boolean;
 }) {
-  const avatar = resolvePlayableAvatar(appearance, age, gender, webAvatarSource, avatarManifest, webAvatarTemplateSupport);
+  const avatar = resolveWebPortrait(appearance, age, gender, webAvatarSource);
   const className = `portrait${large ? ' portrait--large' : ''}${focusFace ? ' portrait--face' : ''}`;
-  const src = portraitSrc(appearance, age, gender, true);
-  const stage = portraitAge(age);
-  const fallbackInset = stage === 'infant' ? 12 : stage === 'child' ? 8 : 3;
-  const fallbackStyle = focusFace ? {
-    position: 'absolute' as const, maxWidth: 'none',
-    ...frameWithinViewport({ x: 0, y: 0, width: 100, height: 100 },
-      { x: 6, y: fallbackInset, width: 88, height: 88 }),
-  } : { width: '100%' };
-  const fallback = <img className="portrait" src={src} alt="" width={portraitSize} height={portraitSize} style={fallbackStyle} />;
-  if (avatar.mode === 'procedural') {
-    const diagnostics = import.meta.env.DEV ? {
-      'data-avatar-target-template': avatar.templateId,
-      'data-avatar-state': avatar.issues.some((issue) => issue.startsWith('Missing PNG:')) ? 'missing-source' : 'unsupported',
-      'data-avatar-issue': avatar.issues.join(' · '),
-    } : undefined;
-    if (!focusFace) return <img className={className} src={src} alt={label} width={portraitSize} height={portraitSize}
-      data-avatar-renderer="procedural" {...diagnostics} />;
-    return <span className={className} role={label ? 'img' : undefined} aria-label={label || undefined}
-      data-avatar-renderer="procedural" {...diagnostics}>{fallback}</span>;
-  }
+  const recovery = <img className="portrait-recovery" src={recoverySources[`./portrait-recovery/${avatar.templateId}.png`]}
+    alt="" width={120} height={120} />;
+  if (avatar.mode === 'fallback-image') return <span className={className}
+    role={label ? 'img' : undefined} aria-label={label || undefined}
+    data-avatar-renderer="png" data-avatar-template={avatar.templateId} data-avatar-state="fallback-image">
+    {recovery}
+  </span>;
   return <WebAvatarPng scene={avatar.scene} templateId={avatar.templateId} label={label} className={className}
-    viewport={focusFace ? faceViewport(avatar.scene) : undefined} fallback={fallback} transparent smooth={focusFace} />;
+    viewport={focusFace ? faceViewport(avatar.scene) : undefined} recovery={recovery}
+    adapted={avatar.adapted} transparent smooth={focusFace} />;
 });
 
 export function PortraitEditor({ appearance, age, gender, hairOnly, onChange }: {
@@ -58,10 +48,9 @@ export function PortraitEditor({ appearance, age, gender, hairOnly, onChange }: 
   const options = { ...appearanceOptions, ...facialDetails };
   const birthPreview = !hairOnly && age === 0;
   const context = { age, gender };
-  const adult = birthPreview ?
-    resolvePlayableAvatar(appearance, 24, gender, webAvatarSource, avatarManifest, webAvatarTemplateSupport) : undefined;
+  const adult = birthPreview ? resolveWebPortrait(appearance, 24, gender, webAvatarSource) : undefined;
   const adultHair = adult?.mode === 'png' ?
-    adult.scene.compatibility?.find(({ component, status }) => component === 'hair' && status === 'represented')?.resolved : undefined;
+    adult.scene.compatibility?.find(({ component, resolved }) => component === 'hair' && resolved !== appearance.hair)?.resolved : undefined;
   return <div className="portrait-editor">
     <div className="portrait-previews">
       <figure><Portrait appearance={appearance} age={age} gender={gender} label="Portrait preview" large />
@@ -69,8 +58,6 @@ export function PortraitEditor({ appearance, age, gender, hairOnly, onChange }: 
       {birthPreview && <figure><Portrait appearance={appearance} age={24} gender={gender} label="Adult portrait preview" large />
         <figcaption>As an adult{adultHair && ` · ${adultHair}`}</figcaption></figure>}
     </div>
-    {adult?.mode === 'procedural' && gender !== 'nonbinary' &&
-      <p className="play-empty">The adult preview uses a procedural portrait. Age-appropriate hairstyles are available through My Appearance as this character grows.</p>}
     {birthPreview && <fieldset className="skin-tone-picker">
       <legend>Skin tone</legend>
       <div className="skin-tone-options">

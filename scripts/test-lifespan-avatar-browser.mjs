@@ -33,6 +33,13 @@ async function ready(locator, template) {
     images.every((image) => image.complete && image.naturalWidth > 0)));
 }
 
+async function recovery(locator, template) {
+  await locator.and(locator.page().locator(`[data-avatar-renderer="png"][data-avatar-template="${template}"][data-avatar-state="fallback-image"]`)).waitFor();
+  const image = locator.locator('img.portrait-recovery[src^="data:image/png"]');
+  assert.equal(await image.evaluate(async (node) => { await node.decode(); return node.naturalWidth; }), 120);
+  assert.equal(await locator.locator('[data-avatar-slot]').count(), 0);
+}
+
 async function birthday(page, id, age) {
   await page.getByRole('button', { name: 'Age Up', exact: true }).click();
   await page.waitForFunction(({ id, age }) => new Promise((done) => {
@@ -207,8 +214,7 @@ async function optionalImageFailure(status) {
     await seedLife(page, id, life);
     await control(page);
     await page.goto(url(id));
-    await header(page).and(page.locator('[data-avatar-renderer="procedural"]')).waitFor();
-    await header(page).locator(':scope > span[aria-hidden="true"]').waitFor({ state: 'detached' });
+    await recovery(header(page), 'child-male');
     await page.waitForFunction(async (source) => {
       const keys = (await caches.keys()).filter((key) => key.startsWith('mortal-web-'));
       const requests = await (await caches.open(keys[0])).keys();
@@ -216,7 +222,7 @@ async function optionalImageFailure(status) {
     }, '/male_child_base-');
     await context.setOffline(true);
     await page.reload();
-    await header(page).and(page.locator('[data-avatar-renderer="procedural"]')).waitFor();
+    await recovery(header(page), 'child-male');
     server.failImages(undefined);
     await context.setOffline(false);
     await page.reload();
@@ -405,8 +411,10 @@ try {
     life.character.appearance = { ...defaults, hair: 'Bald', eyes: 'Sharp' };
     await seedLife(page, id, life);
     await page.goto(url(id));
-    await header(page).and(page.locator('[data-avatar-renderer="procedural"]')).waitFor();
-    assert.equal(await header(page).locator('[data-avatar-slot]').count(), 0);
+    await ready(header(page), `infant-${suffix}`);
+    assert.equal(await header(page).getAttribute('data-avatar-adapted'), 'true');
+    assert.match(await header(page).locator('[data-avatar-slot="eyes"]').getAttribute('src'), /almond/);
+    assert.deepEqual(decodeLife((await page.evaluate(saveSlot, { id })).payload).character.appearance, life.character.appearance);
   }
   assert.deepEqual(errors, []);
   await context.close();

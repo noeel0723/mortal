@@ -10,8 +10,8 @@ import { createLife } from '../src/engine/create.ts';
 import { ensureNpc, makeNpc } from '../src/engine/npcs.ts';
 import { currentClass, educationAt } from '../src/engine/school.ts';
 import { newWorld } from '../src/engine/world.ts';
-import { avatarManifest, femaleAvatarDefaults, maleAvatarDefaults } from '../src/portraits/avatarManifest.ts';
-import { resolvePlayableAvatar, webAvatarTemplateSupport } from '../src/portraits/avatarScene.ts';
+import { femaleAvatarDefaults, maleAvatarDefaults } from '../src/portraits/avatarManifest.ts';
+import { resolveWebPortrait } from '../web/resolvePortrait.ts';
 import { acknowledgeEvents, saveSlot, startBrowser } from './browserTestSupport.mjs';
 
 const production = resolve('dist/web');
@@ -69,13 +69,15 @@ async function fixture(page, id, life) {
 async function png(portrait, id) {
   await portrait.and(portrait.page().locator('[data-avatar-renderer="png"][data-avatar-template="' + id + '"]')).waitFor();
   const images = portrait.locator('[data-avatar-slot]');
-  assert.ok(await images.count() >= 7);
+  assert.ok(await images.count() >= 6);
   assert.ok(await images.evaluateAll((layers) => layers.every((image) => image.complete && image.naturalWidth > 0)));
 }
-async function fallback(portrait) {
-  await portrait.and(portrait.page().locator('[data-avatar-renderer="procedural"]')).waitFor();
-  assert.ok(await portrait.evaluate((node) => (node instanceof HTMLImageElement ? node : node.querySelector('img[src^="data:image/png"]'))
-    ?.getAttribute('src')?.startsWith('data:image/png')));
+async function recovery(portrait, template) {
+  await portrait.and(portrait.page().locator(`[data-avatar-renderer="png"][data-avatar-state="fallback-image"][data-avatar-template="${template}"]`)).waitFor();
+  assert.equal(await portrait.locator('img.portrait-recovery[src^="data:image/png"]').evaluate(async (image) => {
+    await image.decode();
+    return image.naturalWidth;
+  }), 120);
 }
 async function activeWorker(page) {
   await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration())?.active), undefined,
@@ -151,14 +153,13 @@ try {
   assert.equal(classContacts.length, 7);
   const start = Date.now();
   await navigate(page, path(maleId, 'class'));
-  const exactCount = await Promise.all(classContacts.map(async (person) => {
+  await Promise.all(classContacts.map(async (person) => {
     const row = page.getByRole('button').filter({ hasText: person.name }).locator('.portrait');
-    const scene = resolvePlayableAvatar(person.appearance, person.age, person.gender, (file) => file, avatarManifest, webAvatarTemplateSupport);
-    if (scene.mode === 'png') await png(row, scene.templateId);
-    else await fallback(row);
-    return Number(scene.mode === 'png');
+    const scene = resolveWebPortrait(person.appearance, person.age, person.gender, (file) => file);
+    assert.equal(scene.mode, 'png');
+    await png(row, scene.templateId);
   }));
-  console.log('Seven class portraits settled in ' + (Date.now() - start) + ' ms, including ' + exactCount.reduce((a, b) => a + b, 0) + ' PNG portraits.');
+  console.log('Seven PNG class portraits settled in ' + (Date.now() - start) + ' ms.');
 
   await navigate(page, path(maleId, 'relationships'));
   const teenRow = page.getByRole('button', { name: teenContact.name, exact: true }).locator('.portrait');
@@ -202,10 +203,12 @@ try {
   }
 
   await navigate(page, path(unsupportedId));
-  await fallback(profile(page));
+  await png(profile(page), 'child-female');
   await birthday(page, unsupportedId, 12);
-  await fallback(profile(page));
-  assert.equal(await profile(page).locator('[data-avatar-slot]').count(), 0);
+  await png(profile(page), 'teen-female');
+  assert.equal(await profile(page).getAttribute('data-avatar-adapted'), 'true');
+  assert.deepEqual(decodeLife((await page.evaluate(saveSlot, { id: unsupportedId })).payload).character.appearance,
+    unsupported.character.appearance);
   await navigate(page, path(femaleId));
   await birthday(page, femaleId, 18);
   await png(profile(page), 'adult-female');
@@ -261,16 +264,16 @@ try {
     await fixture(testPage, maleId, lifeAt(16, 12, 'man', male.character.appearance));
     await testPage.goto(path(maleId), { waitUntil: 'domcontentloaded' });
     const portrait = profile(testPage);
-    await fallback(portrait);
     if (failure === 'delayed') {
+      await portrait.and(testPage.locator('[data-avatar-renderer="loading"][aria-busy="true"]')).waitFor();
+      assert.equal(await portrait.locator('img.portrait-recovery').count(), 0);
       const waitingLayer = portrait.locator('[data-avatar-slot="eyes"]');
       await waitingLayer.waitFor({ state: 'attached' });
       assert.equal(await waitingLayer.evaluate((img) => getComputedStyle(img.parentElement).opacity), '0');
       delayed.resolve();
       await png(portrait, 'teen-male');
     } else {
-      await portrait.locator('[data-avatar-slot="head"]').waitFor({ state: 'detached' });
-      await fallback(portrait);
+      await recovery(portrait, 'teen-male');
       assert.equal(await portrait.locator('[data-avatar-slot]').count(), 0);
     }
     await isolated.close();

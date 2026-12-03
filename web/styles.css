@@ -206,6 +206,7 @@ p { color: var(--muted); line-height: 1.56; }
 .portrait { display: block; width: 2.25rem; height: auto; aspect-ratio: 1; }
 .portrait--large { width: 8rem; max-width: 100%; }
 .portrait--face { position: relative; overflow: hidden; }
+.portrait-recovery { display: block; width: 100%; height: auto; }
 .profile-art { display: grid; justify-items: center; padding: .8rem; border-bottom: 1px solid var(--line); }
 .profile-art .portrait--large { width: 9rem; }
 .personal-care-form { display: grid; gap: .75rem; padding: .85rem var(--gutter); }

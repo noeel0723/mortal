@@ -19,19 +19,13 @@ import { agreementFor, boundaryEvidence, relationshipSatisfaction, relationshipS
 import { advance } from '../src/engine/simulation.ts';
 import { estate } from '../src/engine/wealth.ts';
 import { money } from '../src/i18n/en.ts';
-import { portraitSrc } from '../src/portraits/portrait.ts';
-import { avatarManifest } from '../src/portraits/avatarManifest.ts';
-import { resolvePlayableAvatar, webAvatarTemplateSupport } from '../src/portraits/avatarScene.ts';
+import { resolveWebPortrait } from '../web/resolvePortrait.ts';
 import { acknowledgeEvents, saveSlot, openPlayPage, startBrowser, url } from './browserTestSupport.mjs';
 
 async function assertPortrait(locator, { appearance, age, gender }) {
-  const resolution = resolvePlayableAvatar(appearance, age, gender, (path) => path, avatarManifest, webAvatarTemplateSupport);
+  const resolution = resolveWebPortrait(appearance, age, gender, (path) => path);
   const page = locator.page();
-  if (resolution.mode === 'procedural') {
-    await locator.and(page.locator('img[data-avatar-renderer="procedural"]')).waitFor();
-    assert.equal(await locator.getAttribute('src'), portraitSrc(appearance, age, gender, true));
-    return;
-  }
+  assert.equal(resolution.mode, 'png');
   await locator.and(page.locator(`[data-avatar-renderer="png"][data-avatar-template="${resolution.templateId}"]`)).waitFor();
   const painted = new Set(resolution.scene.layers.flatMap(({ pigment }) => pigment ? [pigment.parent] : []));
   for (const { slot, id, source, pigment } of resolution.scene.layers) {

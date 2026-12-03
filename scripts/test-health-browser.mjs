@@ -10,20 +10,13 @@ import { localExpense } from '../src/engine/pricing.ts';
 import { advance } from '../src/engine/simulation.ts';
 import { newWorld } from '../src/engine/world.ts';
 import { money } from '../src/i18n/en.ts';
-import { portraitSrc } from '../src/portraits/portrait.ts';
-import { avatarManifest } from '../src/portraits/avatarManifest.ts';
-import { resolvePlayableAvatar, webAvatarTemplateSupport } from '../src/portraits/avatarScene.ts';
+import { resolveWebPortrait } from '../web/resolvePortrait.ts';
 import { acknowledgeEvents, saveSlot, openPlayPage, startBrowser, url } from './browserTestSupport.mjs';
 
 async function verifyPortrait(portrait, { appearance, gender }, age) {
   const page = portrait.page();
-  const result = resolvePlayableAvatar(appearance, age, gender, (path) => path, avatarManifest, webAvatarTemplateSupport);
-  if (result.mode === 'procedural') {
-    const image = portrait.and(page.locator('img[data-avatar-renderer="procedural"]'));
-    await image.waitFor();
-    assert.ok(await image.getAttribute('src') === portraitSrc(appearance, age, gender, true));
-    return;
-  }
+  const result = resolveWebPortrait(appearance, age, gender, (path) => path);
+  assert.equal(result.mode, 'png');
   await portrait.and(page.locator(`[data-avatar-renderer="png"][data-avatar-template="${result.templateId}"]`)).waitFor();
   const painted = new Set(result.scene.layers.flatMap(({ pigment }) => pigment ? [pigment.parent] : []));
   for (const { id, slot, source, pigment } of result.scene.layers) {

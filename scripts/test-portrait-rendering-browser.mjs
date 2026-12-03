@@ -70,6 +70,7 @@ async function happyPath(page) {
   });
   await custom(page);
   await checkDefaultWoman(page);
+  assert.deepEqual(await field(page, 'Gender identity').locator('option').evaluateAll((nodes) => nodes.map((node) => node.value)), ['woman', 'man']);
   if (output) await page.locator('.portrait-previews').screenshot({ path: join(output, 'after-custom-female.png') });
   for (const gender of ['woman', 'man']) {
     await field(page, 'Gender identity').selectOption(gender);
@@ -128,11 +129,13 @@ async function loadFailure(page, persistent) {
     const infant = preview(page, 0);
     await infant.waitFor();
     await infant.locator(':scope > span[aria-hidden="true"]').waitFor({ state: 'detached' });
-    assert.equal(await infant.getAttribute('data-avatar-renderer'), 'procedural');
-    assert.equal(await infant.locator('img').count(), 1);
+    assert.equal(await infant.getAttribute('data-avatar-renderer'), 'png');
+    assert.equal(await infant.getAttribute('data-avatar-template'), 'infant-female');
+    assert.equal(await infant.getAttribute('data-avatar-state'), 'fallback-image');
+    const recovery = infant.locator('img.portrait-recovery[src^="data:image/png"]');
+    assert.equal(await recovery.evaluate(async (image) => { await image.decode(); return image.naturalWidth; }), 120);
     if (dev) {
       assert.equal(await infant.getAttribute('data-avatar-target-template'), 'infant-female');
-      assert.equal(await infant.getAttribute('data-avatar-state'), 'image-load-failed');
       assert.match(await infant.getAttribute('data-avatar-issue'), /hair_infant_female_tousled_front/);
     }
     await checkPreview(page, 24, 'woman');
