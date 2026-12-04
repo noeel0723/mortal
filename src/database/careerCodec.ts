@@ -1,9 +1,10 @@
 import { employerById } from '../data/employers.ts';
 import { jobById } from '../data/jobs.ts';
 import { partTimeWorkAge, retirementAge, workHours } from '../engine/career.ts';
-import { industries, interviewChoices, interviewEvent, jobOfferEvent, workRoles } from '../engine/careerTypes.ts';
+import { industries, interviewChoices, interviewEvent, jobOfferEvent, workRoles, workplaceIssues } from '../engine/careerTypes.ts';
 import { livingCategories } from '../engine/financeTypes.ts';
 import { salaryBand, salaryFactorBounds } from '../engine/pricing.ts';
+import { isWorkplaceEvent, workplaceDecisionPeople } from '../engine/workplaceEvents.ts';
 import type { Job } from '../data/jobs.ts';
 import type { Life } from '../engine/types.ts';
 
@@ -16,6 +17,17 @@ const int = (value: unknown, min: number, max: number): value is number =>
 const stat = (value: unknown) => int(value, 0, 100);
 const salaryWithin = (salary: unknown, job: Job, factor: unknown) =>
   (factor === undefined || int(factor, ...salaryFactorBounds)) && int(salary, ...salaryBand(job, factor));
+
+function workContactId(id: string, employerId: string) {
+  return [0, 1, 2, 3, 4].some((slot) => {
+    const stem = `work-${employerId}-${slot}`;
+    if (id === stem) return true;
+    if (!id.startsWith(`${stem}-`)) return false;
+    const suffix = id.slice(stem.length + 1);
+    const generation = Number(suffix);
+    return int(generation, 2, Number.MAX_SAFE_INTEGER) && String(generation) === suffix;
+  });
+}
 
 export function validateCareer(value: unknown, year: number, birthYear: number, enrolled: boolean, dead: boolean, savedPerson: (person: unknown) => person is Record<string, unknown>) {
   const minYear = birthYear + partTimeWorkAge;
@@ -95,15 +107,49 @@ export function validateCareer(value: unknown, year: number, birthYear: number, 
     if (!job || !employerById.get(application.employerId)?.industries.includes(job.industry) || !salaryWithin(application.salary, job, application.factor)) return false;
     ids.add(application.id);
   }
-  const contacts = new Set<unknown>();
+  const contacts = new Map<string, string>();
   for (const person of value.contacts) {
+    const departure = object(person) ? person.departure : undefined;
     if (!savedPerson(person) || typeof person.id !== 'string' || typeof person.employerId !== 'string' ||
       !employerById.has(person.employerId) || !workRoles.some((role) => role === person.role) ||
-      ![0, 1, 2, 3, 4].some((index) => person.id === `work-${person.employerId}-${index}`) ||
+      !workContactId(person.id, person.employerId) ||
+      (person.department !== undefined && !employerById.get(person.employerId)!.industries.some((industry) => industry === person.department)) ||
+      (departure !== undefined && (!object(departure) || !dated(departure.year) ||
+        !reasons.some((reason) => reason === departure.reason) || (departure.reason === 'died' && person.alive))) ||
       contacts.has(person.id) || typeof person.friend !== 'boolean') return false;
-    contacts.add(person.id);
+    contacts.set(person.id, person.employerId);
+  }
+  if (value.workplaceEventYear !== undefined && !dated(value.workplaceEventYear)) return false;
+  if (value.workplaceIssues !== undefined) {
+    if (!Array.isArray(value.workplaceIssues)) return false;
+    const open = new Set<string>();
+    for (const issue of value.workplaceIssues) {
+      if (!object(issue) || typeof issue.person !== 'string' || typeof issue.employerId !== 'string' ||
+        contacts.get(issue.person) !== issue.employerId || !workplaceIssues.some((kind) => kind === issue.kind) ||
+        !dated(issue.year) || !stat(issue.severity) || (issue.resolvedYear !== undefined && !int(issue.resolvedYear, issue.year, year)) ||
+        (issue.playerConduct !== undefined && issue.playerConduct !== true)) return false;
+      const key = `${issue.person}:${issue.kind}`;
+      if (issue.resolvedYear === undefined && open.has(key)) return false;
+      if (issue.resolvedYear === undefined) open.add(key);
+    }
   }
   return value.current === null || [0, 1, 2, 3, 4].every((index) => contacts.has(`work-${(value.current as Record<string, unknown>).employerId}-${index}`));
+}
+
+export function validateWorkplaceDecision(life: Life) {
+  const { pending, career } = life;
+  const decision = career.workplaceDecision;
+  if (!isWorkplaceEvent(pending)) return decision === undefined;
+  if (!object(decision) || decision.id !== pending || decision.year !== life.year || career.workplaceEventYear !== life.year ||
+    typeof decision.person !== 'string' || (decision.supportingPerson !== undefined &&
+      (typeof decision.supportingPerson !== 'string' || decision.supportingPerson === decision.person))) return false;
+  const context = workplaceDecisionPeople(life);
+  if (!context) return false;
+  const incident = pending === 'workplace-bullying' ? 'bullying' : pending === 'workplace-conflict' ? 'conflict' :
+    pending === 'workplace-unfair' ? 'unfair' : undefined;
+  if (incident) return !!context.supportingPerson && context.supportingPerson.role !== 'Co-worker' &&
+    !!career.workplaceIssues?.some((issue) => issue.person === decision.person && issue.kind === incident && issue.resolvedYear === undefined);
+  return pending !== 'workplace-recognition' || !!context.supportingPerson;
 }
 
 export function validateRecruitment(life: Life) {

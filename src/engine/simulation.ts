@@ -58,7 +58,8 @@ import { advanceContactOccupation, currentClass, findContact, isPeer } from './s
 import { ageSkills, cloneSkills, incidentalPractice, setHobby, trainSkill } from './skills.ts';
 import { developAcademicSkills } from './skillIntegration.ts';
 import { holdShowcase } from './skillShowcases.ts';
-import { ageWorkplace, canMakeFriend, coworkerAcquaintanceThreshold, isWorkAcquaintance, isWorkContact } from './workplace.ts';
+import { advanceWorkplace, ageWorkplace, canMakeFriend, coworkerAcquaintanceThreshold, isWorkContact, reconcileLegacyWorkplace } from './workplace.ts';
+import { answerWorkplaceDecision, isWorkplaceEvent, offerWorkplaceDecision } from './workplaceEvents.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
 import { advanceSocialGraph, introduceThroughFriend } from './socialGraph.ts';
 import { advanceWorld } from './world.ts';
@@ -92,6 +93,7 @@ export function isAcademicActivity(activity: Activity): activity is AcademicActi
 }
 
 function ageUp(life: Life) {
+  reconcileLegacyWorkplace(life);
   const random = seededRandom(life.random);
   const character = life.character;
   const elapsedAge = character.age;
@@ -189,6 +191,7 @@ function ageUp(life: Life) {
   ageFamilyOpportunities(life);
   const graduated = advanceAcademics(life, random, completedActions);
   advanceCareer(life, random);
+  advanceWorkplace(life);
   if (age === movingAge) recordNotice(life, 'life', 'Moving Out',
     'I can stay with family, rent a place, or ask a parent to help buy my first home. I can manage where I live under Housing.');
   for (const consequence of life.scheduled) {
@@ -206,7 +209,9 @@ function ageUp(life: Life) {
     !life.seen.includes(event.id) && !(life.academic.leftSchool && age < 18 && event.category === 'school') &&
     (event.eligible?.(life) ?? true));
   const graduationDecision = graduated && !life.seen.includes('graduation-plan') ? eventById.get('graduation-plan') : undefined;
-  const triggered = life.pending ? undefined : graduationDecision ?? eligible.find((event) => event.probability === 1) ??
+  const priority = graduationDecision ?? eligible.find((event) => event.probability === 1);
+  if (!priority) offerWorkplaceDecision(life);
+  const triggered = life.pending ? undefined : priority ??
     eligible.filter((event) => random.next() < event.probability * (event.modifier?.(life) ?? 1))
       .map((event) => ({ event, order: random.next() })).sort((a, b) => a.order - b.order)[0]?.event;
   if (triggered) {
@@ -268,7 +273,7 @@ export function befriendIssue(life: Life, id: string) {
   if (person.friend && !life.social.profiles[person.id]?.formerFriend) return 'You are already friends.';
   const issue = contactIssue(life, person);
   if (issue) return issue;
-  if (isWorkContact(person) && !person.friend && !isWorkAcquaintance(person)) {
+  if (isWorkContact(person) && !person.friend && person.bond.affection <= coworkerAcquaintanceThreshold) {
     return `Affection must be above ${coworkerAcquaintanceThreshold}% to become friends.`;
   }
   return null;
@@ -385,8 +390,8 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
         doWellbeing(life, action.activity, action.activity === 'movie' ? action.film : undefined);
       if (issue) return { error: issue };
       if (life.journal.length === previous.journal.length) return { life: previous };
-      if (action.type === 'lifestyle' && action.activity !== 'day-trip') {
-        const habit = action.activity === 'exercise' ? 'physical' : action.activity === 'meditate' ? 'coping' :
+      if (action.type === 'lifestyle' && action.activity !== 'day-trip' && action.activity !== 'meditate') {
+        const habit = action.activity === 'exercise' ? 'physical' :
           action.activity === 'balanced-meal' ? 'nutrition' : 'recreation';
         noteLifestyle(life, habit, previous.character.bank - life.character.bank);
         if (action.activity === 'exercise') exertionInjury(life, 9, 'exercise');
@@ -481,6 +486,11 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       const choice = eventById.get(action.event)?.choices?.find(({ id }) => id === action.choice);
       if (life.pending !== action.event || !choice) return { error: 'This decision is no longer available.' };
       life.pending = null;
+      if (isWorkplaceEvent(action.event)) {
+        const issue = answerWorkplaceDecision(life, action.event, action.choice);
+        if (issue) return { error: issue };
+        break;
+      }
       if (action.event === interviewEvent || action.event === jobOfferEvent) {
         const issue = answerRecruitment(life, action.event, action.choice);
         if (issue) return { error: issue };
@@ -516,7 +526,6 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       if (!action.plan) return { error: 'Choose a valid pace and duration.' };
       const issue = doWellbeing(life, 'walk', undefined, action.plan);
       if (issue) return { error: issue };
-      noteLifestyle(life, 'physical');
       break;
     }
     case 'activity': {
@@ -524,8 +533,8 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       if (activity === 'walk' || activity === 'rest') {
         const issue = doWellbeing(life, activity);
         if (issue) return { error: issue };
-        noteLifestyle(life, activity === 'walk' ? 'physical' : 'coping');
         if (activity === 'rest') {
+          noteLifestyle(life, 'coping');
           noteLifestyleRest(life);
           restAnInjury(life);
         }
@@ -618,7 +627,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       break;
     }
     case 'seek-work': case 'work-harder': case 'request-raise': case 'resign': case 'retire':
-    case 'apply-job': case 'accept-job': case 'decline-job': case 'work-hours': {
+    case 'apply-job': case 'accept-job': case 'decline-job': case 'work-hours': case 'workplace-interact': {
       const issue = performCareerAction(life, action);
       if (issue) return { error: issue };
       break;

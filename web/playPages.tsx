@@ -621,14 +621,16 @@ function PersonRow({ person, life, detail, onClick, opensDialog, disabled }: {
   </MenuRow>;
 }
 
-function RelationshipRow({ life, person, roster, onClick }: { life: Life; person: Contact; roster?: boolean; onClick: () => void }) {
+function RelationshipRow({ life, person, roster, rosterRole, onClick }: {
+  life: Life; person: Contact; roster?: boolean; rosterRole?: string; onClick: () => void;
+}) {
   const rosterRoleId = useId();
   const id = roster ? rosterRoleId : `relationship-role-${person.id}`;
   return <button type="button" className={`relationship-entry${roster ? ' relationship-entry--roster' : ''}`}
     aria-label={person.name} aria-describedby={id} onClick={onClick}>
     <span className="relationship-avatar" aria-hidden="true"><Portrait appearance={person.appearance} age={person.age} gender={person.gender} focusFace /></span>
     <span className="relationship-copy">
-      <span className="relationship-name"><strong>{person.name}</strong> <span id={id}>{contactRole(person, roster ? undefined : life)}</span></span>
+      <span className="relationship-name"><strong>{person.name}</strong> <span id={id}>{rosterRole ?? contactRole(person, roster ? undefined : life)}</span></span>
       {person.alive ? <span className="relationship-meter">
         <span>{roster ? 'Affection' : relationshipCondition(life, person)}</span>
         <progress aria-label={roster ? 'Affection' : 'Relationship'} max={100} value={roster ? person.bond.affection : relationshipSatisfaction(life, person)} />
@@ -1459,8 +1461,9 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
             careerControl(life, { type: 'request-raise' }, 'Request a Raise', 'bank', 'Ask for a salary review.'),
           ]} />
           <MenuRow icon="hours" title="Working Hours" detail={`${job.hours} hours per week`} chevron onClick={() => go('work-hours')} />
-          <MenuRow icon="guidance" title="Supervisor" detail={supervisor?.name ?? 'No supervisor is available.'} chevron disabled={!supervisor}
-            onClick={() => { if (supervisor) go('work-person', `${supervisor.id}~supervisor`); }} />
+          <MenuRow icon="guidance" title="Supervisor" detail={supervisor ? `${supervisor.name} · ${supervisor.occupation}` : 'No supervisor is available.'}
+            avatar={supervisor && <Portrait appearance={supervisor.appearance} age={supervisor.age} gender={supervisor.gender} focusFace />}
+            chevron disabled={!supervisor} onClick={() => { if (supervisor) go('work-person', `${supervisor.id}~supervisor`); }} />
           <MenuRow icon="relationships" title="Co-workers" detail="See your workplace contacts." chevron onClick={() => go('coworkers')} />
           <MenuRow icon="exit" title="Resign" detail="End your current contract." chevron onClick={() => go('career-exit', 'resign')} />
           {canShowRetirement(life) && <MenuRow icon="retire" title="Retirement" detail="Leave the workforce." chevron onClick={() => go('career-exit', 'retire')} />}
@@ -1493,10 +1496,22 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         <ControlRows go={go} controls={workHours(jobById.get(job.jobId)!).map((hours) =>
           careerControl(life, { type: 'work-hours', hours }, `${hours} Hours`, 'hours', 'Workload affects performance and stress.'))} />
       </PageGroup> : <p className="play-empty">You are not currently employed.</p>;
-    case 'coworkers':
-      return job ? <PageGroup title="Your workplace">
-        {activeCoworkers(life).map((contact) => <PersonRow key={contact.id} person={contact} onClick={() => go('work-person', contact.id)} />)}
-      </PageGroup> : <p className="play-empty">You are not currently employed.</p>;
+    case 'coworkers': {
+      if (!job) return <p className="play-empty">You are not currently employed.</p>;
+      const team = activeCoworkers(life);
+      return <>
+        <PageGroup title="Supervision">
+          {team.filter(({ role }) => role !== 'Co-worker').map((contact) =>
+            <RelationshipRow key={contact.id} life={life} person={contact} roster rosterRole={`${contact.role} · ${contact.occupation}`}
+              onClick={() => go('work-person', contact.id)} />)}
+        </PageGroup>
+        <PageGroup title="Co-workers">
+          {team.filter(({ role }) => role === 'Co-worker').map((contact) =>
+            <RelationshipRow key={contact.id} life={life} person={contact} roster rosterRole={contact.occupation}
+              onClick={() => go('work-person', contact.id)} />)}
+        </PageGroup>
+      </>;
+    }
     case 'career-history': {
       const timeline = careerTimeline(life);
       return <>

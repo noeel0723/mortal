@@ -59,6 +59,7 @@ function startStudies(life: Life, person: Contact, profile: NpcProfile, offer: O
     ...(offer.prerequisite && { prerequisite: offer.prerequisite }), funding };
   profile.status = 'student';
   profile.job = null;
+  delete profile.currentEmployerId;
   profile.income = 0;
   person.occupation = 'Student';
   remember(life, person, `Enrolled in ${program.title} at ${institutionById.get(program.institutionId)!.name}.`);

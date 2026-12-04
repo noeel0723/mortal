@@ -1,6 +1,5 @@
 import { isTuitionDue } from './academics.ts';
 import { applyAcademicResponse, courseworkResponse } from './academicFeedback.ts';
-import { applyCareerEffect } from './career.ts';
 import { eventTitle, recordNotice, resultMeter } from './eventNotices.ts';
 import { changeBond, relationshipResult, relationshipSnapshot, tenseInteraction } from './activityEffects.ts';
 import { clamp } from './journal.ts';
@@ -11,7 +10,9 @@ import { friendshipExperience } from './friendships.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
 import { ensureNpc, isParent, npcProfile, remember } from './npcs.ts';
 import { findContact, isCurrentClassContact, isPeer } from './school.ts';
-import { isCurrentCoworker, isWorkAcquaintance, isWorkContact } from './workplace.ts';
+import { isCurrentCoworker, isWorkContact } from './workplace.ts';
+import { performWorkplaceInteraction, workplaceInteractionIssue } from './workplaceInteractions.ts';
+import type { WorkInteraction } from './careerTypes.ts';
 import type { Contact, Effect, Life } from './types.ts';
 
 type ContactGroup = 'parent' | 'peer' | 'educator' | 'worker';
@@ -45,6 +46,9 @@ export const relationshipActivities = {
 } as const satisfies Record<string, Rule>;
 
 export type RelationshipActivity = keyof typeof relationshipActivities;
+const legacyWorkInteractions: Partial<Record<RelationshipActivity, WorkInteraction>> = {
+  'work-break': 'time', 'discuss-work': 'discuss-work', compliment: 'compliment', insult: 'argue', 'mess-with': 'argue',
+};
 
 export function contactGroup(person: Contact): ContactGroup {
   if (isWorkContact(person)) return 'worker';
@@ -57,8 +61,6 @@ export function contactIssue(life: Life, person: Contact, { allowUnmet = false }
   if (!person.alive) return 'This person is no longer available.';
   if (!allowUnmet && !hasMetPlayer(life, person.id)) return 'You haven’t met this person yet.';
   if (communicationEnded(life, person.id)) return 'Communication with this person has ended.';
-  if (isWorkContact(person) && !person.friend && !isWorkAcquaintance(person) &&
-    person.employerId !== life.career.current?.employerId) return 'This contact is from a previous workplace.';
   if ('stage' in person && !person.friend && !isCurrentClassContact(life, person)) return 'This contact is from a previous class.';
   return null;
 }
@@ -69,13 +71,16 @@ export function canStudyWith(life: Life, person: Contact) {
 
 export function relationshipIssue(life: Life, person: Contact, activity: RelationshipActivity) {
   if (!Object.hasOwn(relationshipActivities, activity)) return 'This interaction is unavailable.';
+  const work = legacyWorkInteractions[activity];
+  if (work && isWorkContact(person) && isCurrentCoworker(life, person)) return workplaceInteractionIssue(life, person, work);
+  if (activity === 'work-break' || activity === 'discuss-work') return 'Available with your current workplace.';
   const rule: Rule = relationshipActivities[activity];
   const unavailable = contactIssue(life, person);
   if (unavailable) return unavailable;
   if (takingSpace(life, person.id)) return 'They’ve asked for time apart.';
   if (!rule.groups.includes(contactGroup(person))) return 'This interaction is unavailable for this relationship.';
   if (life.character.age < rule.age) return `Available from age ${rule.age}.`;
-  if (['family-time', 'hang-out', 'study-together', 'work-break', 'mess-with'].includes(activity)) {
+  if (['family-time', 'hang-out', 'study-together', 'mess-with'].includes(activity)) {
     const location = inPersonIssue(life, person, activity === 'family-time' || activity === 'hang-out' ? 'local' : 'shared');
     if (location) return location;
   }
@@ -86,7 +91,6 @@ export function relationshipIssue(life: Life, person: Contact, activity: Relatio
     if (npcProfile(life, person).savings < allowance[life.character.background]) return 'They cannot afford pocket money right now.';
     if (life.usedActions.filter((key) => key === allowanceKey(person.id)).length >= 2) return 'They already gave you pocket money twice this year.';
   }
-  if (activity === 'discuss-work' && (!isWorkContact(person) || !isCurrentCoworker(life, person))) return 'Available with your current workplace.';
   if (rule.academic) {
     const enrollment = life.academic.enrollment;
     if (!enrollment || !canStudyWith(life, person)) return 'Available with your current class.';
@@ -98,6 +102,8 @@ export function relationshipIssue(life: Life, person: Contact, activity: Relatio
 export function performRelationshipActivity(life: Life, id: string, activity: RelationshipActivity, title?: string) {
   const person = findContact(life, id);
   if (!person) return 'This person is no longer available.';
+  const work = legacyWorkInteractions[activity];
+  if (work && isWorkContact(person) && isCurrentCoworker(life, person)) return performWorkplaceInteraction(life, id, work);
   const issue = relationshipIssue(life, person, activity);
   if (issue) return issue;
   const rule: Rule = relationshipActivities[activity];
@@ -141,12 +147,8 @@ export function performRelationshipActivity(life: Life, id: string, activity: Re
     profile.savings -= allowance[life.character.background];
     life.usedActions.push(allowanceKey(id));
   }
-  if (activity === 'discuss-work') applyCareerEffect(life, { performance: 4, stress: -2 });
-  if (isWorkContact(person) && person.employerId === life.career.current?.employerId && conflict) {
-    applyCareerEffect(life, { security: activity === 'insult' ? -9 : -5, reputation: -3 });
-  }
   const story = interactionStory(life, person, activity, reception < 0) + (conflict ? '' : ` ${outcome.note}`);
-  if (reception > 0 && !conflict && ['family-time', 'hang-out', 'work-break', 'study-together', 'ask-advice'].includes(activity)) {
+  if (reception > 0 && !conflict && ['family-time', 'hang-out', 'study-together', 'ask-advice'].includes(activity)) {
     recordSocialExperience(life, person, activity, reception, story, activity === 'ask-advice' ? 'support' : 'time', 5);
   } else if (reception > 0) successfulContact(life, person);
   remember(life, person, story, conflict || reception <= -.60);

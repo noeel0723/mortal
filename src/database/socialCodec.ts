@@ -1,4 +1,5 @@
 import { jobById } from '../data/jobs.ts';
+import { employerById } from '../data/employers.ts';
 import { isSkillId } from '../data/skills.ts';
 import { industries } from '../engine/careerTypes.ts';
 import { programById } from '../data/academics.ts';
@@ -131,6 +132,8 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
           validStudyPrerequisite(offer!.prerequisite, program, year - profile.born + program.duration, true);
       })()) ||
       (profile.job !== null && !jobById.has(profile.job)) ||
+      (profile.currentEmployerId !== undefined && (typeof profile.currentEmployerId !== 'string' ||
+        !employerById.has(profile.currentEmployerId) || profile.status !== 'employed')) ||
       (profile.industryExperience !== undefined && (!record(profile.industryExperience) ||
         !Object.entries(profile.industryExperience).every(([industry, years]) => industries.some((item) => item === industry) && integer(years, 0, profile.experience)) ||
         Object.values(profile.industryExperience).reduce((total, years) => total + Number(years), 0) > profile.experience)) ||

@@ -8,7 +8,18 @@ export const jobOfferEvent = 'job-offer-decision';
 export const interviewChoices = ['a', 'b', 'c'] as const;
 export type EndReason = 'resigned' | 'changed jobs' | 'dismissed' | 'redundant' | 'retired' | 'died';
 export const workRoles = ['Supervisor', 'Manager', 'Co-worker'] as const;
-export type WorkContact = Person<typeof workRoles[number]> & { employerId: string; friend: boolean };
+export type WorkContact = Person<typeof workRoles[number]> & { employerId: string; friend: boolean; department?: Industry;
+  departure?: { year: number; reason: EndReason } };
+export const workplaceEventIds = ['workplace-bullying', 'workplace-workload', 'workplace-assignment', 'workplace-conflict',
+  'workplace-recognition', 'workplace-gossip', 'workplace-unfair', 'workplace-outing'] as const;
+export type WorkplaceEventId = typeof workplaceEventIds[number];
+export const workplaceIssues = ['bullying', 'conflict', 'unfair'] as const;
+export type WorkplaceIssueKind = typeof workplaceIssues[number];
+export type WorkplaceIssue = { employerId: string; person: string; kind: WorkplaceIssueKind; year: number; severity: number;
+  resolvedYear?: number; playerConduct?: true };
+export type WorkplaceDecision = { id: WorkplaceEventId; employerId: string; person: string; supportingPerson?: string; year: number };
+export const workInteractions = ['conversation', 'compliment', 'discuss-work', 'advice', 'feedback', 'report', 'argue', 'help', 'time'] as const;
+export type WorkInteraction = typeof workInteractions[number];
 export type SalaryChange = { year: number; salary: number; reason: 'raise' | 'promotion'; factor?: number };
 export type Promotion = { year: number; from: string; to: string };
 
@@ -56,10 +67,14 @@ export type CareerState = {
   history: PastJob[];
   applications: JobApplication[];
   recruitment?: string;
+  workplaceDecision?: WorkplaceDecision;
+  workplaceEventYear?: number;
+  workplaceIssues?: WorkplaceIssue[];
   contacts: WorkContact[];
 };
 export type CareerAction =
   | { type: 'seek-work' | 'work-harder' | 'request-raise' | 'resign' | 'retire' }
   | { type: 'apply-job' | 'accept-job' | 'decline-job'; vacancy: string }
+  | { type: 'workplace-interact'; person: string; activity: WorkInteraction }
   | { type: 'work-hours'; hours: number };
 export type CareerEffect = Partial<Pick<CurrentJob, 'performance' | 'satisfaction' | 'security' | 'stress'>> & { reputation?: number };

@@ -52,3 +52,4 @@ for (const group of openingGroups) {
 }
 
 export const employersForJob = (jobId: string): readonly Employer[] => openingEmployers.get(jobId) ?? [];
+export const workplaceOffersRole = (employerId: string, jobId: string) => employersForJob(jobId).some(({ id }) => id === employerId);

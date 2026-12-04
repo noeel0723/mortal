@@ -1,6 +1,6 @@
 import { contextualStyle } from './personalStyle.ts';
 import { meetsJobQualification } from './academicRequirements.ts';
-import { employerById, employersForJob } from '../data/employers.ts';
+import { employerById, employersForJob, workplaceOffersRole } from '../data/employers.ts';
 import { jobById, jobs } from '../data/jobs.ts';
 import type { Job } from '../data/jobs.ts';
 import { schoolClub } from '../data/schoolClubs.ts';
@@ -15,7 +15,8 @@ import { npcRandom } from './npcs.ts';
 import { marketSalaryFactor, salaryBand } from './pricing.ts';
 import { seededRandom } from './random.ts';
 import { developJobSkills, jobSkillStrength } from './skillIntegration.ts';
-import { ensureWorkplace } from './workplace.ts';
+import { activeCoworkers, ensureWorkplace } from './workplace.ts';
+import { performWorkplaceInteraction, workplaceInteractionIssue } from './workplaceInteractions.ts';
 import { national } from './world.ts';
 import { indexBase } from './worldTypes.ts';
 import { interviewEvent, jobOfferEvent } from './careerTypes.ts';
@@ -26,6 +27,7 @@ export const workAge = 18;
 export const partTimeWorkAge = 16;
 export const retirementAge = 65;
 const yearRound = new Set(['retail-assistant', 'cashier', 'barista', 'office-assistant', 'records-clerk', 'junior-developer', 'it-support', 'teacher']);
+const extraEffortCount = (life: Life) => life.usedActions.filter((key) => key === 'work-harder').length;
 
 export function initialCareer(): CareerState {
   return { current: null, seeking: false, retiredYear: null, experience: 0, industryExperience: {}, reputation: 0, history: [], applications: [], contacts: [] };
@@ -111,6 +113,10 @@ export function careerActionIssue(life: Life, action: CareerAction) {
   if (career.retiredYear !== null) return 'You have retired.';
   if (action.type === 'retire') return character.age < retirementAge ? `Retirement opens at age ${retirementAge}.` : null;
   if (action.type === 'seek-work') return career.seeking || current ? 'You can already browse listings.' : null;
+  if (action.type === 'workplace-interact') {
+    const person = career.contacts.find(({ id }) => id === action.person);
+    return person ? workplaceInteractionIssue(life, person, action.activity) : 'This workplace contact is unavailable.';
+  }
   if ('vacancy' in action) {
     const previous = career.applications.find(({ id }) => id === action.vacancy);
     if (action.type === 'apply-job' && previous) return 'You already applied to this vacancy.';
@@ -120,7 +126,11 @@ export function careerActionIssue(life: Life, action: CareerAction) {
     return action.type === 'accept-job' ? vacancyIssue(life, vacancy) : null;
   }
   if (!current) return 'You are not currently employed.';
-  if (action.type === 'work-harder' && onMedicalLeave(life)) return 'Extra duties are unavailable while on medical leave.';
+  if (action.type === 'work-harder') {
+    if (onMedicalLeave(life)) return 'Extra duties are unavailable while on medical leave.';
+    if (current.stress >= 88 || character.attributes.health < 30) return 'Rest before taking on extra duties.';
+    return extraEffortCount(life) >= 3 ? 'You have already taken on enough extra work this year.' : null;
+  }
   if (action.type === 'resign') return null;
   if (action.type === 'work-hours') {
     if (!workHours(jobById.get(current.jobId)!).includes(action.hours)) return 'Choose a supported work week.';
@@ -240,6 +250,7 @@ function requestRaise(life: Life, current: CurrentJob) {
 }
 
 export function performCareerAction(life: Life, action: CareerAction) {
+  if (action.type === 'workplace-interact') return performWorkplaceInteraction(life, action.person, action.activity);
   const issue = careerActionIssue(life, action);
   if (issue) return issue;
   const career = life.career;
@@ -283,13 +294,14 @@ export function performCareerAction(life: Life, action: CareerAction) {
     career.current!.hours = action.hours;
     record(life, 'career', `I switched to working ${action.hours} hours a week.`);
   } else if (action.type === 'work-harder' || action.type === 'request-raise') {
+    const count = action.type === 'work-harder' ? extraEffortCount(life) : 0;
     life.usedActions.push(action.type);
     if (action.type === 'request-raise') requestRaise(life, career.current!);
     else {
       const job = jobById.get(career.current!.jobId)!;
-      applyCareerEffect(life, { performance: 9 + Math.floor(jobSkillStrength(life, job) / 25), stress: 6 });
-      developJobSkills(life, job, 1);
-      record(life, 'career', 'I put in extra effort at work.', { stress: 4 });
+      applyCareerEffect(life, { performance: [8, 5, 2][count]! + (count === 0 ? Math.floor(jobSkillStrength(life, job) / 30) : 0), stress: 5 + count * 2 });
+      if (count < 2) developJobSkills(life, job, 1);
+      record(life, 'career', count ? 'I took on more work, but the extra effort was starting to wear me down.' : 'I put in extra effort at work.', { stress: 3 + count });
     }
   }
   return null;
@@ -327,29 +339,41 @@ export function advanceCareer(life: Life, random: ReturnType<typeof seededRandom
   const capacity = (attributes[job.attributes[0]] + attributes[job.attributes[1]]) / 2;
   const skillStrength = jobSkillStrength(life, job);
   const workloadStress = Math.round((job.stress - current.stress) * .18 + overtime * 1.1);
-  const performance = Math.round((capacity - current.performance) * .12 + (attributes.discipline - 45) / 13 +
-    Math.min(4, overtime / 2) - current.stress / 23 + random.integer(-3, 3) + skillStrength * .04 + lifestyleReadiness(life) * .35);
+  const roster = activeCoworkers(life);
+  const supervisor = roster.find(({ role }) => role === 'Supervisor');
+  const peers = roster.filter(({ role }) => role === 'Co-worker');
+  const cooperation = peers.length ? peers.reduce((total, { bond }) => total + (bond.trust - bond.resentment * .5), 0) / peers.length : 40;
+  const supervisorTrust = supervisor ? supervisor.bond.trust - supervisor.bond.resentment * .55 : 40;
+  const trouble = (career.workplaceIssues ?? []).filter((issue) => issue.employerId === current.employerId &&
+    issue.playerConduct && issue.resolvedYear === undefined && issue.year >= life.year - 2 && issue.severity >= 60).length;
+  const performance = Math.round((capacity - current.performance) * .11 + (attributes.discipline - 45) / 15 +
+    (attributes.smarts - 50) / 35 + (attributes.health - 75) / 23 + (cooperation - 40) / 22 +
+    Math.min(3, overtime / 2) - Math.max(0, overtime - 6) * .6 - (current.stress + attributes.stress * .35) / 25 +
+    random.integer(-3, 3) + skillStrength * .05 + lifestyleReadiness(life) * .35 +
+    (supervisorTrust - 40) / 40 + (career.reputation - 35) / 42);
   applyCareerEffect(life, {
     performance, stress: workloadStress,
-    security: (current.performance >= 60 ? 3 : current.performance < 38 ? -12 : 0) - (economicPressure ? Math.max(0, Math.round((47 - company.demand) / 5)) : 0),
-    satisfaction: Math.round((employer.culture - current.satisfaction) * .12 - overtime * .55 - current.stress / 25),
+    security: (current.performance >= 60 ? 3 + Math.max(0, Math.min(2, Math.round((supervisorTrust - 45) / 20))) : current.performance < 38 ? -12 : 0) +
+      Math.round(life.career.reputation / 40) - Math.min(9, trouble * 4) - (economicPressure ? Math.max(0, Math.round((47 - company.demand) / 5)) : 0),
+    satisfaction: Math.round((employer.culture - current.satisfaction) * .12 - overtime * .55 - current.stress / 25 + (cooperation - 40) / 24),
     reputation: current.performance >= 65 ? 3 : current.performance < 38 ? -2 : 0,
   });
   attributes.health = clamp(attributes.health - (overtime > 2 && current.stress >= 65 ? 2 : 0));
   current.review = current.performance >= 70 ? 'strong' : 'steady';
 
-  if (current.performance < 36 || current.security < 24) {
+  if (current.performance < 36 || current.security < 24 || (trouble > 0 && current.security < 42)) {
     current.warnings += 1;
     current.review = 'warning';
     if (current.warnings >= 2) {
       endEmployment(life, 'dismissed');
-      recordNotice(life, 'career', 'Dismissal', `I was dismissed from ${employer.name} after poor performance reviews.`, { happiness: -8, stress: 8 });
-    } else recordNotice(life, 'career', 'Performance Warning', `I received a performance warning at ${employer.name}.`, { stress: 4 });
+      recordNotice(life, 'career', 'Dismissal', `I was dismissed from ${employer.name} after repeated warnings${trouble ? ' and unresolved workplace conflict' : ''}.`, { happiness: -8, stress: 8 });
+    } else recordNotice(life, 'career', 'Performance Warning', trouble ? `I received a formal warning at ${employer.name} after workplace conflict went unresolved.` :
+      `I received a performance warning at ${employer.name}.`, { stress: 4 });
     return;
   }
   current.warnings = 0;
   if (current.performance >= 45) developJobSkills(life, job, current.performance >= 70 ? 2 : 1);
-  const promotion = job.promotions.map((id) => jobById.get(id)!).find((next) => !jobRequirementsIssue(life, next));
+  const promotion = job.promotions.map((id) => jobById.get(id)!).find((next) => workplaceOffersRole(employer.id, next.id) && !jobRequirementsIssue(life, next));
   const factor = promotion ? marketSalaryFactor(life.world, promotion, employer.id) : indexBase;
   const [minimum, maximum] = promotion ? salaryBand(promotion, factor) : [0, 0];
   if (promotion && maximum > current.salary && current.performance >= 72 && career.reputation >= 12 && current.security >= 55 &&

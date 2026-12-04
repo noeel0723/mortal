@@ -20,6 +20,7 @@ import type { LifestyleAction, LifestyleState } from './lifestyleState.ts';
 import type { WorldState } from './worldTypes.ts';
 import type { WealthAction, WealthState } from './wealthTypes.ts';
 import type { WalkPlan } from './wellbeing.ts';
+import type { Emoji } from '../theme/tokens.ts';
 
 export const stats = ['health', 'happiness', 'smarts', 'looks', 'charisma', 'discipline', 'athleticism', 'creativity', 'stress', 'reputation'] as const;
 export type Stat = typeof stats[number] | 'energy'; // Existing saves retain their historical energy value and effects.
@@ -108,7 +109,7 @@ export type DeathResponse = 'honor' | 'skip' | 'surprise';
 export type EventChoice = {
   id: string;
   label: string;
-  emoji: 'accept' | 'decline' | 'study' | 'support' | 'art' | 'university' | 'vocational' | 'career' | 'random';
+  emoji: Emoji;
   outcome: string;
   effects: Effect;
   academicPath?: GraduationPath;

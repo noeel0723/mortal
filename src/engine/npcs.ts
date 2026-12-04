@@ -1,6 +1,6 @@
 import { progressNpcStyle } from './personalStyle.ts';
 import { jobs, jobById } from '../data/jobs.ts';
-import { employersForJob } from '../data/employers.ts';
+import { employersForJob, workplaceOffersRole } from '../data/employers.ts';
 import { jobCompetencies } from '../data/skillLinks.ts';
 import { cities, genders } from '../data/veyra.ts';
 import { activeGender, activeGenderPreferences, contactGender, generateAppearance } from './appearance.ts';
@@ -21,6 +21,7 @@ import { activeNpcUnion, npcUnionLimit, startNpcUnion } from './npcUnions.ts';
 import { qualifiedNpc } from './npcQualifications.ts';
 import { seededRandom } from './random.ts';
 import { national } from './world.ts';
+import { isCurrentCoworker, isWorkplaceEmployee } from './workplace.ts';
 import type { WorldState } from './worldTypes.ts';
 import { traits } from './socialTypes.ts';
 import type { NpcProfile, SocialPerson, SocialState, Traits } from './socialTypes.ts';
@@ -67,7 +68,7 @@ export function npcTiers(life: Life, contacts = allContacts(life)) {
       stage === 'best' || (state?.perspective?.npc ?? 0) >= 86 && life.year - (state?.contact?.success ?? profile.lastInteraction) <= 3;
     const recent = state?.contact?.success ?? profile.lastInteraction;
     const relevant = kin || stage === 'close' || stage === 'friend' || stage === 'casual' || shared.has(id) || recentFormer.has(id) ||
-      !!profile.familyStudies || ('employerId' in person && person.employerId === life.career.current?.employerId) ||
+      !!profile.familyStudies || ('employerId' in person && isCurrentCoworker(life, person)) ||
       (id.startsWith('npc-venue-neighborhood-') && person.city === life.character.city) ||
       (life.year - recent <= 2 && (state?.contact?.success !== undefined || state?.conflicts.some(({ state, severity }) => state !== 'resolved' && severity >= 45)));
     const tier = state?.archived ? 3 : core ? 1 : relevant ? 2 : 3;
@@ -293,35 +294,38 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
         updates++;
       }
     }
-    const education = advanceNpcEducation(life, person, profile, graduation);
-    if (education.graduated && reportToPlayer && updates < 2) {
+    const onStaff = isWorkplaceEmployee(person);
+    const education = onStaff ? undefined : advanceNpcEducation(life, person, profile, graduation);
+    if (education?.graduated && reportToPlayer && updates < 2) {
       recordNotice(life, family ? 'family' : 'community', 'A Graduation', `${person.name} graduated from ${education.graduated.title}.`);
       updates++;
     }
-    if (education.studying) continue;
+    if (education?.studying) continue;
     if (profile.status === 'student') {
       profile.status = 'seeking';
-      person.occupation = education.graduated ? 'Graduate' : 'Job seeker';
+      person.occupation = education?.graduated ? 'Graduate' : 'Job seeker';
     }
     const expenses = hasSharedEssentials(life, person.id) ? 7000 : profile.status === 'retired' ? 22000 : 36000;
     profile.savings = Math.min(20000000, Math.max(0, profile.savings + elapsed * (profile.income -
       localExpense(elapsedWorld, person.city, expenses) - Math.max(0, profile.commitments - coveredChildCommitments(life, person.id)))));
     const market = life.world.cities[person.city];
     const economy = national(life.world);
-    if (person.age >= 65 && profile.status !== 'retired' && (person.age >= 70 || random.next() < .42)) {
+    if (!onStaff && person.age >= 65 && profile.status !== 'retired' && (person.age >= 70 || random.next() < .42)) {
       profile.status = 'retired';
       profile.job = null;
+      delete profile.currentEmployerId;
       profile.income = indexedCents(12000, Math.round(10000 + (economy.priceIndex - 10000) * .45));
       person.occupation = 'Retired';
-    } else if (detailed && profile.status !== 'retired' && person.age >= graduation + 2 && (!('employerId' in person) || !life.career.current || person.employerId !== life.career.current.employerId)) {
+    } else if (!onStaff && detailed && profile.status !== 'retired' && person.age >= graduation + 2) {
       const current = profile.job ? jobById.get(profile.job) : undefined;
-      const company = 'employerId' in person ? life.world.employers[person.employerId] : undefined;
+      const company = profile.currentEmployerId ? life.world.employers[profile.currentEmployerId] : undefined;
       const demand = current ? life.world.industries[current.industry].demand : company?.demand ?? market.jobs;
       const downturn = economy.regime === 'crisis' || economy.regime === 'recession';
       const lostJob = profile.status === 'employed' && downturn && demand < 44 && random.next() < (45 - demand) / 210;
       if (lostJob) {
         profile.status = 'seeking';
         profile.job = null;
+        delete profile.currentEmployerId;
         profile.income = 0;
         person.occupation = 'Job seeker';
         if (reportToPlayer && updates < 2) {
@@ -330,8 +334,9 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
         }
       }
       const fits = (job: typeof jobs[number]) => qualifiedNpc(person.age, profile, job);
+      const existingEmployer = profile.currentEmployerId;
       const promoted = profile.status === 'employed' && current && random.next() < (profile.traits.ambition + profile.traits.discipline) / 900 * (demand / 55)
-        ? current.promotions.map((id) => jobById.get(id)!).find(fits) : undefined;
+        ? current.promotions.map((id) => jobById.get(id)!).find((job) => fits(job) && (!existingEmployer || workplaceOffersRole(existingEmployer, job.id))) : undefined;
       const canChange = profile.status === 'seeking' ? !lostJob && random.next() < Math.max(.18, Math.min(.82, .65 + (market.jobs - 53) / 105)) :
         (!current && (person.occupation === 'Employed' || person.occupation === 'Library member')) || random.next() < profile.traits.riskTolerance / 1800;
       const hiringCompanies = (jobId: string) => employersForJob(jobId).filter((employer) =>
@@ -342,7 +347,11 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
       if (next && next.id !== profile.job) {
         profile.job = next.id;
         profile.status = 'employed';
-        const companyId = hiringCompanies(next.id)[0]?.id;
+        const companyId = (promoted && existingEmployer) || hiringCompanies(next.id)[0]?.id;
+        if ('employerId' in person) {
+          if (companyId) profile.currentEmployerId = companyId;
+          else delete profile.currentEmployerId;
+        }
         profile.income = indexedCents((next.salary[0] + next.salary[1]) / 2, marketSalaryFactor(life.world, next, companyId ?? ''));
         person.occupation = next.title;
         if (promoted) profile.promotionYear = life.year;
@@ -360,7 +369,7 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
     const union = activeNpcUnion(life, person.id);
     const separated = union?.separation && union.separation.resumed === undefined;
     const coparent = Object.values(life.social.custody ?? {}).some(({ other }) => other === person.id);
-    if (detailed && (!family || directRelative && !dependent || coparent || separated) && !partners.has(person.id) && person.age >= 18) {
+    if (!onStaff && detailed && (!family || directRelative && !dependent || coparent || separated) && !partners.has(person.id) && person.age >= 18) {
       const previous = person.city;
       const movingHome = child && child.atHome !== true && !union && profile.status === 'seeking' &&
         profile.savings < 3200 && person.bond.trust >= 60 && random.next() < .16;

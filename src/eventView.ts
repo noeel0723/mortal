@@ -1,4 +1,5 @@
 import { eventById } from './data/events.ts';
+import { workplaceEventCatalog } from './data/workplaceEvents.ts';
 import { libraryFriendEvent } from './data/libraryEvents.ts';
 import { genderLabels } from './data/veyra.ts';
 import { currentRecruitment, vacancyIssue } from './engine/career.ts';
@@ -23,6 +24,7 @@ import type { Emoji } from './theme/tokens.ts';
 import { en, money, statLabels } from './i18n/en.ts';
 import { nightlife } from './engine/nightlife.ts';
 import { academicDecisionText, academicDecisionTitles, isAcademicDecision } from './engine/academicDecisions.ts';
+import { isWorkplaceEvent, workplaceDecisionPeople, workplaceDecisionText } from './engine/workplaceEvents.ts';
 
 const categories: Record<Category, { label: string; icon: Emoji }> = {
   life: { label: 'Life Event', icon: 'life' }, family: { label: 'Family', icon: 'family' },
@@ -91,6 +93,17 @@ export function eventPopup(life: Life): EventPopup | undefined {
   }
   const event = life.pending ? eventById.get(life.pending) : undefined;
   if (event?.choices?.length) {
+    if (isWorkplaceEvent(event.id)) {
+      const context = workplaceDecisionPeople(life);
+      if (!context) return undefined;
+      const { person, supportingPerson } = context;
+      return {
+        key: `decision-${event.id}-${person.id}`, title: workplaceEventCatalog[event.id].title, category: categories.career,
+        text: workplaceDecisionText(event.id, person, supportingPerson),
+        ...eventParticipants(life, person.id, supportingPerson?.id),
+        actions: event.choices.map(({ id, label, emoji }) => ({ label, icon: emoji, action: { type: 'choose', event: event.id, choice: id } })),
+      };
+    }
     if (isAcademicDecision(event.id)) {
       const decision = life.academic.decision;
       return {
@@ -291,7 +304,8 @@ export function eventPopup(life: Life): EventPopup | undefined {
   const nightlifeResult = entry.category === 'community' && Object.values(nightlife).some(({ title }) => title === notice.title);
   const fatigueRecovery = notice.title === 'Time to Rest' && !!entry.changes.energy;
   return { key: `notice-${notice.entry}`, title: notice.title, text: entry.text, category: categories[entry.category],
-    ...(notice.relationships?.length === 1 && eventParticipants(life, notice.relationships[0]?.person)),
+    ...((notice.relationships?.length === 1 || (entry.category === 'career' && notice.relationships?.length)) &&
+      eventParticipants(life, ...(notice.relationships ?? []).map(({ person }) => person))),
     relationships: notice.relationships?.map(({ person, before, after, bond }) => ({
       id: person, name: findContact(life, person)?.name ?? 'Contact', before, after,
       bond: Object.entries(bond).map(([key, { before, after }]) => ({

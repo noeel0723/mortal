@@ -3,6 +3,7 @@ import type { Industry } from '../engine/careerTypes.ts';
 import { interviewChoices, interviewEvent, jobOfferEvent } from '../engine/careerTypes.ts';
 import { outstanding } from '../engine/finance.ts';
 import type { Life, LifeEvent } from '../engine/types.ts';
+import { workplaceEvents } from './workplaceEvents.ts';
 
 type Details = Pick<LifeEvent, 'effects' | 'careerEffects' | 'choices'>;
 const working = (life: Life) => !!life.career.current;
@@ -23,6 +24,7 @@ const industryEvents: readonly [Industry, string, string, Details][] = [
 ];
 
 export const careerEvents: LifeEvent[] = [
+  ...workplaceEvents,
   { id: interviewEvent, category: 'career', ages: [16, 115], text: '', probability: 0, eligible: () => false,
     choices: interviewChoices.map((id) => ({ id, label: id, emoji: 'talk', outcome: '', effects: {} })) },
   { id: jobOfferEvent, category: 'career', ages: [16, 115], text: '', probability: 0, eligible: () => false,
@@ -36,13 +38,13 @@ export const careerEvents: LifeEvent[] = [
   event('first-shift', 'By the end of my first few shifts, I finally knew where everything was.',
     (life) => life.career.experience === 1 && working(life), { careerEffects: { satisfaction: 3 } }),
   event('hard-supervisor', 'My supervisor gave me blunt feedback. I had to decide how to respond.',
-    (life) => working(life) && life.career.current!.performance < 60, { choices: [
+    () => false, { choices: [
       { id: 'clarify', label: 'Ask for examples', emoji: 'study', outcome: 'The feedback made more sense once we discussed examples.', effects: { discipline: 2 }, careerEffects: { performance: 5 } },
       { id: 'move-on', label: 'Keep my head down', emoji: 'decline', outcome: 'I carried on with the rest of my work.', effects: { stress: 3 }, careerEffects: { satisfaction: -3 } },
     ] }),
-  event('disagreement', 'Two people at work disagreed about a task, and I helped find a way forward.', working, { effects: { charisma: 2 } }),
+  event('disagreement', 'Two people at work disagreed about a task, and I helped find a way forward.', () => false, { effects: { charisma: 2 } }),
   event('stretch-assignment', 'I was invited to take on an assignment that could strengthen my case for a promotion.',
-    (life) => life.career.current !== null && life.career.current.performance >= 62 && !!jobById.get(life.career.current.jobId)?.promotions.length, { choices: [
+    () => false, { choices: [
       { id: 'accept', label: 'Take on the assignment', emoji: 'accept', outcome: 'I showed I could handle more responsibility.', effects: { stress: 6 }, careerEffects: { performance: 6, reputation: 4 } },
       { id: 'decline', label: 'Keep my current workload', emoji: 'decline', outcome: 'I stayed focused on my existing responsibilities.', effects: { stress: -3 } },
     ] }),
@@ -51,7 +53,7 @@ export const careerEvents: LifeEvent[] = [
   event('dissatisfaction', 'I left work wondering whether the job still suited me.',
     (life) => life.career.current !== null && life.career.current.satisfaction < 45, { effects: { happiness: -3 } }),
   event('recognition', 'My work was singled out for praise at a team meeting.',
-    (life) => (life.career.current?.performance ?? 0) >= 66, { effects: { happiness: 4 }, careerEffects: { reputation: 5 } }),
+    () => false, { effects: { happiness: 4 }, careerEffects: { reputation: 5 } }),
   event('exhaustion', 'I struggled to switch off after work and woke up tired the next morning.',
     (life) => (life.career.current?.stress ?? 0) >= 57, { careerEffects: { satisfaction: -3 } }),
   event('career-change', 'I considered whether a different industry would suit me better.',

@@ -7,6 +7,7 @@ import { canStudyWith, contactGroup, relationshipActivities, relationshipIssue }
 import type { RelationshipActivity } from './engine/interactions.ts';
 import { befriendIssue, talkIssue } from './engine/simulation.ts';
 import { canMakeFriend, isCurrentCoworker, isWorkContact } from './engine/workplace.ts';
+import { assignedWorkInteractions, workInteractionRows, workplaceInteractionIssue } from './engine/workplaceInteractions.ts';
 import type { Action, Contact, Life } from './engine/types.ts';
 import { profileHealthRows } from './healthView.ts';
 import { npcProfile } from './engine/npcs.ts';
@@ -57,6 +58,7 @@ export function contactProfileRows(life: Life, person: Contact) {
   const venue = sharedMeetingPlace(life, person);
   const currentProgram = person.alive && profile.familyStudies && programById.get(profile.familyStudies.program);
   const funding = currentProgram && profile.familyStudies?.funding;
+  const employer = employerById.get(profile.currentEmployerId ?? (isWorkContact(person) && !person.departure ? person.employerId : ''));
   const qualifications = [...new Set([...(profile.educationHistory ?? []).map(({ program }) => program), profile.educationProgram])]
     .flatMap((id) => id && programById.get(id) ? [programById.get(id)!.qualification] : []);
   return [
@@ -81,6 +83,11 @@ export function contactProfileRows(life: Life, person: Contact) {
     ...(venue ? [{ label: `${venue.kind} city`, value: venue.city }] : []),
     ...(person.birthCity ? [{ label: 'Birthplace', value: person.birthCity }] : []),
     { label: 'Occupation', value: person.occupation },
+    ...(person.alive && employer ? [{ label: 'Employer', value: employer.name }] : []),
+    ...(isWorkContact(person) ? person.departure ?
+      [{ label: 'Former workplace', value: employerById.get(person.employerId)!.name },
+        { label: 'Departure', value: `${person.departure.reason} · ${person.departure.year}` }] :
+      [{ label: 'Workplace role', value: person.role }] : []),
     { label: 'Education', value: profile.education },
     ...(currentProgram ? [{ label: 'Current program', value: currentProgram.title }] : []),
     ...(funding ? [{ label: 'Education funding', value: [
@@ -104,7 +111,6 @@ export function contactProfileRows(life: Life, person: Contact) {
     ...(child?.atHome !== undefined && person.alive ? [{ label: 'Home', value: child.atHome ? 'Lives with you' : 'Lives independently' }] : []),
     ...(child ? [{ label: 'Learning', value: `${child.learning}%` }, { label: 'Wellbeing', value: `${child.wellbeing}%` },
       { label: 'Confidence', value: `${child.confidence}%` }] : []),
-    ...(isWorkContact(person) ? [{ label: 'Employer', value: employerById.get(person.employerId)?.name ?? person.employerId }] : []),
     ...('hobby' in person ? [{ label: 'Shared hobby', value: person.hobby }] : []),
     ...socialCircle(life, person),
     { label: 'Health', value: `${person.health}%` },
@@ -154,6 +160,17 @@ export function contactInteractions(life: Life, person: Contact) {
     life.pending ? 'Resolve the pending decision first.' : null;
   const rows: InteractionRow[] = [];
   const reconnect = npcProfile(life, person).formerFriend;
+  if (isWorkContact(person) && isCurrentCoworker(life, person)) {
+    for (const activity of assignedWorkInteractions(person)) {
+      if (activity === 'time' && (!person.friend || reconnect)) rows.push({
+        label: reconnect ? 'Reconnect' : 'Befriend', icon: 'relationships', detail: 'Ask how they feel about becoming friends.',
+        issue: blocked ?? befriendIssue(life, person.id), action: { type: 'befriend', person: person.id },
+      });
+      rows.push({ ...workInteractionRows[activity], issue: workplaceInteractionIssue(life, person, activity),
+        action: { type: 'workplace-interact', person: person.id, activity } });
+    }
+    return rows;
+  }
   if (possibleIntroduction(life, person)) rows.push({ label: 'Ask for an Introduction', icon: 'relationships',
     detail: 'Meet someone from their social circle.', issue: introductionIssue(life, person),
     action: { type: 'social-introduction', person: person.id } });
@@ -175,7 +192,7 @@ export function contactInteractions(life: Life, person: Contact) {
     if (!rule.groups.some((allowed) => allowed === group)) continue;
     if (activity === 'study-together' && !canStudyWith(life, person)) continue;
     if (activity === 'ask-allowance' && life.character.age >= 18) continue;
-    if (activity === 'discuss-work' && (!isWorkContact(person) || !isCurrentCoworker(life, person))) continue;
+    if (activity === 'discuss-work' || activity === 'work-break') continue;
     const item = presentation[activity];
     const label = activity === 'hang-out' && life.character.age < 12 ? 'Play Together' : item.label;
     rows.push({ ...item, label,

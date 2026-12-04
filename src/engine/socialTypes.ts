@@ -21,6 +21,7 @@ export type NpcProfile = {
   traits: Traits; interests: string[]; preferences: Gender[];
   education: typeof npcEducation[number]; educationProgram?: string; status: typeof employment[number];
   job: string | null; experience: number; income: number; savings: number; expenses: number; commitments: number;
+  currentEmployerId?: string;
   industryExperience?: Partial<Record<Industry, number>>;
   jobSkills?: Partial<Record<SkillId, number>>;
   born: number; met: number; friendsSince: number | null; lastInteraction: number; formerFriend: boolean;

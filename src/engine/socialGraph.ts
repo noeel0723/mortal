@@ -146,7 +146,7 @@ export function advanceSocialGraph(life: Life) {
   const domains = [
     { label: 'through family', people: residents.filter((person) => isFamily(life, person.id)) },
     { label: 'at school', people: residents.filter((person) => 'stage' in person && isCurrentClassContact(life, person)) },
-    { label: 'at work', people: residents.filter((person) => 'employerId' in person && person.employerId === life.career.current?.employerId) },
+    { label: 'at work', people: residents.filter((person) => 'employerId' in person && !person.departure && person.employerId === life.career.current?.employerId) },
     { label: 'around the neighborhood', people: residents.filter(({ id }) => id.startsWith('npc-venue-neighborhood-') &&
       !life.social.profiles[id]?.movedFrom) },
   ];
