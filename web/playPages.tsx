@@ -44,6 +44,8 @@ import type { DirectoryCategory, DirectorySort, RelationshipDialogKind } from '.
 import { accessoryIssue, applyAccessories, accessoryOptions, chooseGlasses, chooseLenses, hasVisionPrescription, noAccessories } from '../src/engine/appearance';
 import type { Accessories } from '../src/engine/appearance';
 import { adoptionCandidates, adoptionIssue, adoptionResidenceEligible, adoptionResidenceRequirement } from '../src/engine/adoption';
+import { fertilityQuote, fertilityServices } from '../src/engine/fertility';
+import type { FertilityService } from '../src/engine/fertility';
 import { findProcedure, procedures, surgeryIssue } from '../src/engine/plasticSurgery';
 import { accessoryFields, adoptionMetrics, adoptionProfile, cosmeticDetails, cosmeticProgress, eyewearField, newCosmeticSelection, prescriptionDetail } from '../src/personalCareView';
 import type { AccessoryField, CosmeticSelection } from '../src/personalCareView';
@@ -147,6 +149,7 @@ export const pageTitles = {
   doctor: 'Doctor',
   'medical-records': 'Health Records',
   'reproductive-care': 'Reproductive Care',
+  fertility: 'Fertility',
   appearance: 'Appearance',
   accessories: 'Accessories',
   'style-care': 'Personal Care',
@@ -243,6 +246,7 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   doctor: 'activities',
   'medical-records': 'player-profile',
   'reproductive-care': 'love',
+  fertility: 'activities',
   identity: 'activities',
   love: 'activities',
   threesome: 'love',
@@ -535,6 +539,47 @@ function ReproductiveCarePage({ life }: { life: Life }) {
       <AppointmentDialog {...info} appointments={options} close={() => setSelection(undefined)}>
         {'prompt' in info && <p>{info.prompt}</p>}
       </AppointmentDialog>}
+  </>;
+}
+
+const fertilityServiceIds = Object.keys(fertilityServices) as FertilityService[];
+const fertilityPrompts: Record<FertilityService, string> = {
+  'donate-sperm': 'The clinic handles the donation anonymously. This appointment does not add a dependent to your household.',
+  ivf: 'The clinic can try one IVF cycle with a consenting partner. If it succeeds, the pregnancy is recorded for next year’s birth.',
+  surrogate: 'The clinic arranges a placement with you as the intended parent. The child will arrive on your next Age Up.',
+  vasectomy: 'Confirm permanent contraception for this character. This does not change existing pregnancies or protect against infections.',
+};
+
+function FertilityPage({ life }: { life: Life }) {
+  const { busy, dispatch, problem, clearMessage } = useGame();
+  const [selection, select] = useState<FertilityService>();
+  const service = selection && fertilityServices[selection];
+  const quote = selection && fertilityQuote(life, selection);
+  const ongoing = life.social.pregnancies?.find(({ method }) => method !== undefined);
+  return <>
+    {ongoing && <p className="play-empty" role="status">
+      {ongoing.method === 'surrogate' ? 'Surrogacy placement' : 'IVF pregnancy'} · Expected in {ongoing.dueYear}
+    </p>}
+    <FlatDirectory label="Fertility services">
+      {fertilityServiceIds.map((id) => {
+        const { title, detail, icon } = fertilityServices[id];
+        return <MenuRow key={id} title={title} detail={detail} icon={icon} opensDialog disabled={busy}
+          onClick={() => { clearMessage(); select(id); }} />;
+      })}
+    </FlatDirectory>
+    {selection && service && quote && !life.pending && !life.notices.length &&
+      <DetailDialog title={service.title} titleIcon={<Icon name={service.icon} />} variant="activity"
+        onDismiss={() => { if (!busy) select(undefined); }}>
+        <div className="healthcare-dialog-body">
+          <p>{fertilityPrompts[selection]}</p>
+          <Rows items={[{ label: selection === 'donate-sperm' ? 'Clinic payment' : 'Appointment cost', value: money(quote.fee) }]} />
+          {quote.issue && <p className="healthcare-hint" role="status">{quote.issue}</p>}
+          <Feedback error={problem} />
+          <Button kind="primary" disabled={busy || !!quote.issue} onClick={() => {
+            void dispatch({ type: 'fertility', service: selection }).then((ok) => { if (ok) select(undefined); });
+          }}>{selection === 'vasectomy' ? 'Confirm Vasectomy' : 'Confirm Appointment'}</Button>
+        </div>
+      </DetailDialog>}
   </>;
 }
 
@@ -1129,16 +1174,18 @@ function SurgeryPage({ life, go }: { life: Life; go: Navigate }) {
       <MenuRow icon="close" title="Clear Consultation" disabled={busy}
         onClick={() => void dispatch({ type: 'cancel-cosmetic-consultation' })} />
     </PageGroup>}
-    <PageGroup title="Cosmetic Procedures">
-      {procedures.map((item) => {
+    <FlatDirectory label="Plastic surgery procedures">
+      {procedures.filter(({ area }) => area !== 'chest').map((item) => {
         const unavailable = surgeryIssue(life, item);
         return <MenuRow key={item.id} title={item.title} detail={unavailable ?? item.detail} icon={item.icon} opensDialog
           disabled={busy || !!unavailable} onClick={() => { clearMessage(); setSelection(newCosmeticSelection(life, item)); }} />;
       })}
-    </PageGroup>
+    </FlatDirectory>
     {!!history.length && <PageGroup title="Procedure History"><Rows items={history.map(({ key, ...row }) => ({ key: String(key), ...row }))} /></PageGroup>}
-    {details && selection && <DetailDialog title={details.procedure.title} onDismiss={() => { if (!busy) setSelection(undefined); }}>
+    {details && selection && !life.pending && !life.notices.length && <DetailDialog title={details.procedure.title} titleIcon={<Icon name="surgery" />} variant="activity"
+      onDismiss={() => { if (!busy) setSelection(undefined); }}>
       <div className="healthcare-dialog-body">
+        <p>Choose a surgeon for your consultation.</p>
         <p>{details.prediction}</p>
         {!!details.targets.length && <div className="healthcare-patient">
           <Portrait appearance={details.portrait} age={life.character.age} gender={life.character.gender} label="Requested shape preview" />
@@ -1155,7 +1202,9 @@ function SurgeryPage({ life, go }: { life: Life; go: Navigate }) {
         </div>}
         <div className="personal-care-providers">{details.providers.map(({ surgeon, detail }) =>
           <MenuRow key={surgeon.id} title={surgeon.name} icon="medical" detail={detail}
-            pressed={selection.surgeon === surgeon.id} disabled={busy} onClick={() => setSelection({ ...selection, surgeon: surgeon.id })} />)}</div>
+            pressed={selection.surgeon === surgeon.id} disabled={busy} onClick={() => setSelection({ ...selection, surgeon: surgeon.id })}>
+            <PageMeter label="Reputation" value={surgeon.base} />
+          </MenuRow>)}</div>
         <Rows items={[{ label: 'Elective procedure quote', value: details.fee }]} />
         <p className="healthcare-hint">{details.forecast} Follow-up is included.</p>
         {(details.issue || details.bookingIssue || shapeIssue || problem) && <p className="healthcare-hint">{details.issue ?? details.bookingIssue ?? shapeIssue ?? problem}</p>}
@@ -1735,6 +1784,8 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       return <MedicalRecordsPage life={life} />;
     case 'reproductive-care':
       return <ReproductiveCarePage life={life} />;
+    case 'fertility':
+      return <FertilityPage life={life} />;
     case 'accessories':
       if (detail === 'outfit') return <StyleCarePage life={life} screen="wardrobe" go={go} />;
       if (prescriptionAccessoryRoute(detail)) return <AccessoryEditor key={detail} life={life} field={eyewearField} go={go} />;

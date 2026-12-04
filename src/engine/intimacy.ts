@@ -13,6 +13,7 @@ import { boundaryEvidence, communicationEnded, inPersonIssue, meaningfulTime, re
 import { assessEncounterHealth, barrierFee, hasKnownInfection } from './reproductiveHealth.ts';
 import type { IntimacyAction } from './socialTypes.ts';
 import { pickStory } from './stories.ts';
+import { completedEnlargement } from './plasticSurgery.ts';
 import type { Contact, Life } from './types.ts';
 
 export const intimacyEvents = ['social-make-love', 'social-hookup', 'social-contact-hookup', 'social-threesome'] as const;
@@ -187,11 +188,16 @@ export function answerIntimacy(life: Life, event: IntimacyEvent, person: Contact
   const barrier = protection === 'barrier';
   const agreement = barrier ? 'We agreed to use barrier protection.' : 'We agreed to continue without barrier protection.';
   const stories = privateStories(life, person, event, guest).map((story) => `${story} ${agreement}`);
-  const story = pickStory(life, `intimacy:${event}:${person.id}`, stories);
+  const sizePreference = !guest && completedEnlargement(life) ? npcRandom(life, `size-preference:${person.id}`).integer(-1, 1) : undefined;
+  const reaction = sizePreference === 1 ? ` Later, ${person.name} told me they liked the larger size.` :
+    sizePreference === -1 ? ` Later, ${person.name} said they would have been more comfortable with a smaller size.` :
+      sizePreference === 0 ? ` Later, ${person.name} said the change in size hadn’t made a difference for them.` : '';
+  const story = pickStory(life, `intimacy:${event}:${person.id}`, stories) + reaction;
   if (event === 'social-hookup' && recordFirstMeeting(life, person, 'Through a casual social encounter')) {
     relationshipMemory(life, person.id, 'meeting', 2);
   }
   const scores = enjoyment(life, event, participants);
+  if (sizePreference) scores[1]!.value = clamp(scores[1]!.value + sizePreference * 5);
   for (const contact of participants) {
     const key = `intimacy-accepted:${contact.id}`;
     const score = scores.find(({ person: id }) => id === contact.id)!.value;

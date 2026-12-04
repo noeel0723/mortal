@@ -89,11 +89,14 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
   const pregnancies = social.pregnancies;
   if (pregnancies !== undefined && (!Array.isArray(pregnancies) || pregnancies.length + social.people.filter((person) =>
     person.alive && person.age < 18 && Object.hasOwn(social.children, person.id)).length > 4 || !pregnancies.every((item) => {
-      if (!record(item) || typeof item.mother !== 'string' || typeof item.father !== 'string' ||
-        (item.mother === 'self') === (item.father === 'self') || gender(item.mother) !== 'woman' || gender(item.father) !== 'man' ||
-        year - born(item.mother) < 18 || year - born(item.mother) > 45 || year - born(item.father) < 18 ||
-        item.dueYear !== year + 1 || (item.name !== undefined && (typeof item.name !== 'string' || !/^\p{L}[\p{L}\p{M} '’.-]{0,27}$/u.test(item.name))) ||
+      if (!record(item) || typeof item.mother !== 'string' || item.dueYear !== year + 1 ||
+        (item.name !== undefined && (typeof item.name !== 'string' || !/^\p{L}[\p{L}\p{M} '’.-]{0,27}$/u.test(item.name))) ||
         mothers.has(item.mother) || character.causeOfDeath) return false;
+      if (item.method === 'surrogate') {
+        if (item.mother !== 'clinic' || item.father !== undefined || character.age < 18) return false;
+      } else if ((item.method !== undefined && (item.method !== 'ivf' || item.mother !== 'self')) || typeof item.father !== 'string' ||
+        (item.mother === 'self') === (item.father === 'self') || gender(item.mother) !== 'woman' || gender(item.father) !== 'man' ||
+        year - born(item.mother) < 18 || year - born(item.mother) > 45 || year - born(item.father) < 18) return false;
       mothers.add(item.mother);
       return true;
     }))) return false;
@@ -149,7 +152,9 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
       (child.atHome !== undefined && (typeof child.atHome !== 'boolean' || year - born(id) < 18)) ||
       (child.driving !== undefined && (!Array.isArray(child.driving) || new Set(child.driving).size !== child.driving.length ||
         child.driving.some((kind) => kind !== 'cars' && kind !== 'motorcycles') || year - born(id) < 15)) ||
-      !social.parents[id]?.includes('self') || (!child.adopted && social.parents[id]?.length !== 2)) return false;
+      !social.parents[id]?.includes('self') || (child.assistedBirth !== undefined
+        ? child.assistedBirth !== 'surrogate' || child.adopted || social.parents[id]?.length !== 1
+        : !child.adopted && social.parents[id]?.length !== 2)) return false;
   }
   const seen = new Set<string>();
   let commitments = 0;

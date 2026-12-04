@@ -15,8 +15,10 @@ export const activityCatalog: readonly ActivityMenuEntry[] = [
   { id: 'accessories', title: 'Accessories', description: 'Change what you wear', icon: 'hat', route: 'accessories' },
   { id: 'adoption', title: 'Adoption', description: 'Meet children available for adoption', icon: 'adoption', route: 'adoption' },
   { id: 'doctor', title: 'Doctor', description: 'Seek medical care.', icon: 'medical', route: 'doctor' },
+  { id: 'fertility', title: 'Fertility', description: 'Visit a fertility clinic', icon: 'dna', route: 'fertility' },
   { id: 'identity', title: 'Identity', description: 'Define your identity', icon: 'person', route: 'identity' },
   { id: 'love', title: 'Love', description: 'Find love and meet new people', icon: 'rose', route: 'love' },
   { id: 'mind-body', title: 'Mind & Body', description: 'Make time for your wellbeing', icon: 'meditation', route: 'mind-body' },
+  { id: 'plastic-surgery', title: 'Plastic Surgery', description: 'Consult a cosmetic surgeon', icon: 'surgery', route: 'plastic-surgery' },
   { id: 'salon-spa', title: 'Salon & Spa', description: 'Book grooming and spa services', icon: 'massage', route: 'salon-spa' },
 ];

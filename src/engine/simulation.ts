@@ -18,6 +18,7 @@ import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
 import { applyFamilyDriving, offerFirstDrivingLessons } from './familyDriving.ts';
 import { ageFamilyOpportunities, applyFamily, deliverPregnancies } from './familyLife.ts';
 import { lastNameOf, respondToSurname } from './familyNames.ts';
+import { applyFertility } from './fertility.ts';
 import { advanceFriendships, friendshipExperience, friendshipResponse } from './friendships.ts';
 import { giveGift } from './gifts.ts';
 import { advanceIllnesses, startIllness, visitHealthcare } from './health.ts';
@@ -449,6 +450,11 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     }
     case 'adopt-child': {
       const issue = adoptChild(life, action.person, undefined, action.placement === 'immediate');
+      if (issue) return { error: issue };
+      break;
+    }
+    case 'fertility': {
+      const issue = applyFertility(life, action);
       if (issue) return { error: issue };
       break;
     }

@@ -2,6 +2,7 @@ import type { StyleAction } from './personalStyle.ts';
 import type { AcademicAction, AcademicLevel, AcademicState, GraduationPath } from './academicTypes.ts';
 import type { Accessories, Appearance, AppearanceChoices, HairChoice } from './appearance.ts';
 import type { CosmeticTarget, PersonalCareState, ProcedureId, SurgeonId } from './plasticSurgery.ts';
+import type { FertilityAction } from './fertility.ts';
 import type { RelationshipActivity } from './interactions.ts';
 import type { CareerAction, CareerEffect, CareerState, WorkContact } from './careerTypes.ts';
 import type { FinanceState, Transaction } from './financeTypes.ts';
@@ -185,6 +186,7 @@ export type Action =
   | { type: 'consult-cosmetic'; procedure: ProcedureId; surgeon: SurgeonId; target?: CosmeticTarget }
   | { type: 'cancel-cosmetic-consultation' }
   | { type: 'cosmetic-follow-up' }
+  | FertilityAction
   | AcademicAction
   | PropertyAction
   | SocialAction

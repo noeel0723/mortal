@@ -160,13 +160,13 @@ try {
   await checkPortrait(femaleDatingPortrait, 9);
   await checkLayer(femaleDatingPortrait, 'outfit', 'aligned', 'outfit_female_wardrobe_dress');
   await page.goto(new URL(`#play/${id}/plastic-surgery`, url).href);
-  await click('Nose Reshaping');
+  await click('Nose Job');
   const procedure = page.getByRole('img', { name: 'Requested shape preview' });
   await page.getByRole('combobox', { name: /^Requested Shape/ }).selectOption('Wide');
   await checkPortrait(procedure);
   await checkLayer(procedure, 'nose', 'palettes', 'nose_male_wide.skin-4');
   await checkLayer(procedure, 'facialHair', 'aligned', 'facial_hair_male_light_stubble');
-  await click('Close Nose Reshaping');
+  await click('Close Nose Job');
   await openPlayPage(page, id, 'style-care/salon');
   await click('Beard Grooming');
   const beardDialog = page.getByRole('dialog', { name: 'Beard Grooming' });

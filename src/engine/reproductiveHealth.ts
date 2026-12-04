@@ -17,6 +17,7 @@ export type ReproductiveRecord = {
   vaccinated?: true;
   hepatitisBImmunity?: true;
   birthControlYear?: number;
+  vasectomyYear?: number;
 };
 export type ReproductiveHealth = Record<string, ReproductiveRecord>;
 
@@ -39,6 +40,10 @@ function ensureRecord(life: Life, id: string) {
 export const protectionEvent = 'social-protection';
 export const barrierFee = (life: Life) => localExpense(life.world, life.character.city, 180);
 export const birthControlActive = (life: Life, id = 'self') => reproductiveRecord(life, id)?.birthControlYear === life.year;
+export const hasVasectomy = (life: Life) => reproductiveRecord(life)?.vasectomyYear !== undefined;
+export function recordVasectomy(life: Life) {
+  ensureRecord(life, 'self').vasectomyYear = life.year;
+}
 
 export function pregnancyFactor(life: Life, carrier: string, barrier: boolean) {
   return (barrier ? .16 : 1) * (birthControlActive(life, carrier) ? .08 : 1);
@@ -176,5 +181,6 @@ export function reproductiveSummary(life: Life) {
     hepatitis.chronic ? 'Chronic · care available' : 'Recent infection · monitoring' });
   if (clinic.vaccinated) rows.push({ label: 'Hepatitis B Vaccination', value: 'On record' });
   if (birthControlActive(life)) rows.push({ label: 'Birth Control', value: 'Active this year' });
+  if (hasVasectomy(life)) rows.push({ label: 'Vasectomy', value: 'On record' });
   return rows;
 }

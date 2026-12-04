@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { createLife } from '../src/engine/create.ts';
 import { defaultDatingProfile } from '../src/engine/dating.ts';
 import { pendingDatingProfile } from '../src/engine/datingDiscovery.ts';
-import { openPlayPage, saveSlot, startBrowser, url } from './browserTestSupport.mjs';
+import { fertilityQuote } from '../src/engine/fertility.ts';
+import { postTransaction } from '../src/engine/journal.ts';
+import { acknowledgeEvents, openPlayPage, saveSlot, startBrowser, url } from './browserTestSupport.mjs';
 import { lifeAt, seedLife } from './lib/lifespan-browser-fixtures.mjs';
 
 const browser = await startBrowser();
@@ -32,7 +34,7 @@ try {
     await love.getByText('Find love and meet new people', { exact: true }).waitFor();
     await doctor.getByText('Seek medical care.', { exact: true }).waitFor();
     assert.deepEqual(await region.locator('.play-row-main > strong').allTextContents(),
-      ['Accessories', 'Adoption', 'Doctor', 'Identity', 'Love', 'Mind & Body', 'Salon & Spa']);
+      ['Accessories', 'Adoption', 'Doctor', 'Fertility', 'Identity', 'Love', 'Mind & Body', 'Plastic Surgery', 'Salon & Spa']);
     assert.equal(await region.getByRole('heading').count(), 0);
     assert.equal(await love.locator('.emoji').count(), 1);
     assert.equal(await love.locator('.play-row-chevron').count(), 1);
@@ -148,8 +150,68 @@ try {
   assert.equal(updated.social.datingProfile.goal, 'not-looking');
   assert.equal(pendingDatingProfile(updated)?.person.gender, 'woman');
   assert.deepEqual(updated.character.appearance, adult.character.appearance);
+
+  const clinicLife = lifeAt(71, 30, 'man');
+  clinicLife.character.attributes.health = 95;
+  postTransaction(clinicLife, 'Clinic savings', 80000, 'other');
+  const clinicId = 'clinic-directory';
+  const readClinic = async () => JSON.parse((await page.evaluate(saveSlot, { id: clinicId })).payload);
+  await seedLife(page, clinicId, clinicLife);
+  await openPlayPage(page, clinicId, 'activities');
+  assert.equal(await button('Fertility').locator('.emoji').textContent(), '🧬');
+  await button('Fertility').click();
+  const fertility = page.getByRole('navigation', { name: 'Fertility services' });
+  assert.deepEqual(await fertility.locator('.play-row-main > strong').allTextContents(), ['Donate Sperm', 'IVF', 'Surrogate', 'Vasectomy']);
+  await page.setViewportSize({ width: 390, height: 740 });
+  if (process.env.MORTAL_CAPTURE_ACTIVITIES) await page.screenshot({ path: '.expo/web-qa/fertility-menu-390.png' });
+  await button('IVF').click();
+  assert.ok(await dialog('IVF').getByRole('button', { name: 'Confirm Appointment' }).isDisabled());
+  await button('Close IVF').click();
+  await button('Donate Sperm').click();
+  await dialog('Donate Sperm').getByText('Clinic payment', { exact: true }).waitFor();
+  await button('Confirm Appointment').click();
+  await dialog('Donate Sperm').getByText(/accepted my donation/).waitFor();
+  await acknowledgeEvents(page);
+  const donated = await readClinic();
+  assert.equal(donated.character.bank, clinicLife.character.bank + fertilityQuote(clinicLife, 'donate-sperm').fee);
+  await button('Vasectomy').click();
+  await button('Confirm Vasectomy').click();
+  await dialog('Vasectomy').getByText(/completed the procedure/).waitFor();
+  await acknowledgeEvents(page);
+  await page.reload();
+  assert.equal((await readClinic()).reproductive.self.vasectomyYear, clinicLife.year);
+  await button('Donate Sperm').click();
+  assert.ok(await dialog('Donate Sperm').getByRole('button', { name: 'Confirm Appointment' }).isDisabled());
+  await button('Close Donate Sperm').click();
+  await button('Back to Activities').click();
+  await button('Plastic Surgery').click();
+  const procedures = page.getByRole('navigation', { name: 'Plastic surgery procedures' });
+  const procedureTitles = ['Botox', 'Eyelid Surgery', 'Face Lift', 'Gender Reassignment', 'Liposuction',
+    'Nose Job', 'Penis Enlargement Surgery', 'Tummy Tuck'];
+  assert.deepEqual(await procedures.locator('.play-row-main > strong').allTextContents(), procedureTitles);
+  if (process.env.MORTAL_CAPTURE_ACTIVITIES) await page.screenshot({ path: '.expo/web-qa/surgery-menu-390.png' });
+  await page.setViewportSize({ width: 320, height: 740 });
+  for (const name of procedureTitles) {
+    await button(name).click();
+    const consultation = dialog(name);
+    assert.equal(await consultation.getByRole('progressbar', { name: 'Reputation' }).count(), 3);
+    assert.ok(await consultation.evaluate((node) => node.scrollWidth <= node.clientWidth && node.getBoundingClientRect().width <= innerWidth));
+    await button(`Close ${name}`).click();
+  }
+  await page.setViewportSize({ width: 390, height: 740 });
+  await button('Penis Enlargement Surgery').click();
+  const enlargement = dialog('Penis Enlargement Surgery');
+  await enlargement.getByRole('button', { name: 'Dr. Aoi Takahashi' }).click();
+  if (process.env.MORTAL_CAPTURE_ACTIVITIES) await page.screenshot({ path: '.expo/web-qa/surgeon-dialog-390.png' });
+  await button('Complete Consultation').click();
+  await button('Confirm Procedure').waitFor();
+  assert.equal((await readClinic()).personalCare.assessed.surgeon, 'specialist');
+  await button('Confirm Procedure').click();
+  const recovery = page.getByRole('dialog', { name: /^(Cosmetic Recovery|Surgery Complication)$/ });
+  await recovery.waitFor();
+  assert.equal((await readClinic()).personalCare.records.at(-1).procedure, 'enlargement');
   assert.deepEqual(errors, []);
-  console.log('Activities, Identity, sexuality-driven dating, age gates and save reload passed at 1280px, 390px and 320px.');
+  console.log('Activities, Identity, fertility appointments and surgery consultations passed at 1280px, 390px and 320px.');
 } finally {
   await browser.close();
 }

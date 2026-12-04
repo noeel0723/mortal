@@ -12,7 +12,7 @@ import { localExpense } from './pricing.ts';
 import type { City, Life } from './types.ts';
 import type { Emoji } from '../theme/tokens.ts';
 
-type Area = 'expression' | 'eyes' | 'contour' | 'nose' | 'abdomen' | 'chest';
+type Area = 'expression' | 'eyes' | 'contour' | 'nose' | 'abdomen' | 'chest' | 'gender-affirming' | 'enlargement';
 type Procedure = { id: string; title: string; detail: string; icon: Emoji; cost: number; area: Area; health: number;
   recovery: 0 | 1; interval: number; complexity: number; feature?: 'eyes' | 'nose' };
 export const procedures = [
@@ -20,13 +20,17 @@ export const procedures = [
     area: 'expression', health: 55, recovery: 0, interval: 1, complexity: 0 },
   { id: 'eyelid', title: 'Eyelid Surgery', detail: 'Choose an eye-shape adjustment', icon: 'eye', cost: 4500,
     area: 'eyes', feature: 'eyes', health: 62, recovery: 1, interval: 3, complexity: 2 },
-  { id: 'face-lift', title: 'Face Lift', detail: 'Adjust facial contours', icon: 'mirror', cost: 7800,
+  { id: 'face-lift', title: 'Face Lift', detail: 'Adjust facial contours', icon: 'clown', cost: 7800,
     area: 'contour', health: 70, recovery: 1, interval: 4, complexity: 3 },
-  { id: 'liposuction', title: 'Liposuction', detail: 'Adjust body contours', icon: 'ruler', cost: 5400,
+  { id: 'gender-affirming', title: 'Gender Reassignment', detail: 'Consult about gender-affirming surgery', icon: 'pride', cost: 10500,
+    area: 'gender-affirming', health: 72, recovery: 1, interval: 4, complexity: 3 },
+  { id: 'liposuction', title: 'Liposuction', detail: 'Adjust body contours', icon: 'lightning', cost: 5400,
     area: 'abdomen', health: 65, recovery: 1, interval: 2, complexity: 2 },
-  { id: 'nose', title: 'Nose Reshaping', detail: 'Choose a nose-shape adjustment', icon: 'nose', cost: 5700,
+  { id: 'nose', title: 'Nose Job', detail: 'Choose a nose-shape adjustment', icon: 'nose', cost: 5700,
     area: 'nose', feature: 'nose', health: 64, recovery: 1, interval: 3, complexity: 2 },
-  { id: 'tummy-tuck', title: 'Tummy Tuck', detail: 'Adjust abdominal contours', icon: 'bandage', cost: 6200,
+  { id: 'enlargement', title: 'Penis Enlargement Surgery', detail: 'Discuss a change in size with a specialist', icon: 'eggplant', cost: 7600,
+    area: 'enlargement', health: 70, recovery: 1, interval: 3, complexity: 3 },
+  { id: 'tummy-tuck', title: 'Tummy Tuck', detail: 'Adjust abdominal contours', icon: 'pregnancy', cost: 6200,
     area: 'abdomen', health: 70, recovery: 1, interval: 3, complexity: 3 },
   { id: 'chest-augmentation', title: 'Chest Augmentation', detail: 'Add volume to the chest', icon: 'blouse', cost: 6900,
     area: 'chest', health: 67, recovery: 1, interval: 3, complexity: 2 },
@@ -38,7 +42,7 @@ export type ProcedureId = typeof procedures[number]['id'];
 export const surgeons = [
   { id: 'local', name: 'Dr. Avery Brooks', quality: 'Standard', multiplier: 1, base: 66, focus: ['expression', 'abdomen'] },
   { id: 'experienced', name: 'Dr. Maya Patel', quality: 'Experienced', multiplier: 1.55, base: 72, focus: ['eyes', 'nose'] },
-  { id: 'specialist', name: 'Dr. Aoi Takahashi', quality: 'Specialist', multiplier: 2.3, base: 76, focus: ['contour', 'chest'] },
+  { id: 'specialist', name: 'Dr. Aoi Takahashi', quality: 'Specialist', multiplier: 2.3, base: 76, focus: ['contour', 'chest', 'gender-affirming', 'enlargement'] },
 ] as const satisfies readonly { id: string; name: string; quality: string; multiplier: number; base: number; focus: readonly Area[] }[];
 export type SurgeonId = typeof surgeons[number]['id'];
 export type CosmeticTarget = AppearanceChoices['eyes' | 'nose'];
@@ -60,6 +64,8 @@ export const findProcedure = (id?: string): (Procedure & { id: ProcedureId }) | 
 export const surgeryFee = (life: Life, procedure: Procedure, surgeon: typeof surgeons[number]) =>
   localExpense(life.world, life.character.city, Math.round(procedure.cost * surgeon.multiplier));
 export const currentRecovery = (life: Life) => life.personalCare?.records?.findLast((entry) => entry.stage === 'recovering');
+export const completedEnlargement = (life: Life) => life.personalCare?.records?.some(({ procedure, stage, outcome }) =>
+  procedure === 'enlargement' && stage === 'complete' && outcome === 'satisfactory') ?? false;
 
 export function cosmeticRecoveryIssue(life: Life, effort: number) {
   const healing = currentRecovery(life);
@@ -93,6 +99,8 @@ export function surgeryIssue(life: Life, procedure?: Procedure) {
   const currentIssue = blocked(life);
   if (currentIssue) return currentIssue;
   if (age < 18) return 'Available from age 18.';
+  if (procedure?.id === 'enlargement' && life.character.gender !== 'man') return 'This procedure is unavailable for your character’s anatomy.';
+  if (procedure?.id === 'enlargement' && completedEnlargement(life)) return 'This procedure already has a completed result on file.';
   if (life.personalCare?.style?.bodyArt?.year === life.year) return 'Let your body art settle before scheduling elective care.';
   if (currentRecovery(life)) return 'Complete recovery and follow-up for your existing procedure first.';
   if (life.social.pregnancies?.some(({ mother }) => mother === playerPatient)) return 'Elective procedures are deferred during pregnancy.';
@@ -224,20 +232,24 @@ export function finishSurgery(life: Life) {
   const remaining = Math.max(0, 6 - (care.records ?? []).reduce((sum, item) =>
     sum + (item.procedure !== 'botox' ? Math.max(0, item.change ?? 0) : 0), 0));
   const satisfactory = healing.outcome === 'satisfactory';
-  const delta = procedure.id === 'botox' ? Number(satisfactory) :
+  const privateProcedure = procedure.id === 'enlargement' || procedure.id === 'gender-affirming';
+  const delta = privateProcedure ? 0 : procedure.id === 'botox' ? Number(satisfactory) :
     satisfactory ? Math.min(remaining, procedure.feature ? 2 : 1) : healing.outcome === 'disappointing' ? -1 : 0;
   if (satisfactory) life.character.appearance = cosmeticPreview(appearance, procedure, healing.target);
   const result = satisfactory && procedure.feature ? `The chosen ${procedure.feature === 'eyes' ? 'eye shape' : 'nose shape'} is now visible in my portrait.` :
+    satisfactory && procedure.id === 'enlargement' ? 'At follow-up, the surgeon confirmed that the intended change in size had healed.' :
+    satisfactory && procedure.id === 'gender-affirming' ? 'The surgeon confirmed that I had healed and we reviewed the result together.' :
     satisfactory && procedure.id === 'botox' ? 'I was pleased with the subtle temporary change. It will fade after Age Up.' :
       satisfactory ? 'I was pleased with the result. This change is outside the detail shown in my pixel portrait.' :
         healing.outcome === 'complication' ? 'My complication was resolved. I kept the appearance I had before the procedure.' :
           healing.outcome === 'disappointing' ? 'The result did not meet my expectations. My portrait stayed as it was.' :
             'The result was subtle and my portrait stayed as it was.';
-  const notice = recordNotice(life, 'health', 'Cosmetic Follow-up', result, { looks: delta });
+  const notice = recordNotice(life, 'health', 'Cosmetic Follow-up', result,
+    procedure.id === 'gender-affirming' && satisfactory ? { happiness: 4 } : { looks: delta });
   const change = life.character.attributes.looks - before;
   if (procedure.id === 'botox' && change > 0) care.temporary = { until: life.year + 1, change };
   care.records = care.records!.map((item) => item === healing ? { ...item, stage: 'complete', followUp: life.year, change } : item);
-  notice.meter = resultMeter('Looks', before, life.character.attributes.looks);
+  if (!privateProcedure) notice.meter = resultMeter('Looks', before, life.character.attributes.looks);
   return null;
 }
 

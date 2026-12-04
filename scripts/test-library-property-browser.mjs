@@ -427,10 +427,10 @@ try {
   assert.deepEqual(await read('cosmetic-test'), beforePreview);
 
   await openPlayPage(page, 'cosmetic-test', 'plastic-surgery');
-  await button('Chest Contouring').waitFor();
-  await button('Chest Augmentation').waitFor();
-  await click('Nose Reshaping');
-  const clinic = dialog('Nose Reshaping');
+  assert.equal(await button('Chest Contouring').count(), 0);
+  await button('Gender Reassignment').waitFor();
+  await click('Nose Job');
+  const clinic = dialog('Nose Job');
   const clinicBounds = await clinic.boundingBox();
   assert.ok(clinicBounds && clinicBounds.width <= 320 && clinicBounds.height < 740);
   await clinic.getByText(/Veyra game odds/).waitFor();
@@ -440,7 +440,7 @@ try {
   await page.keyboard.press('Escape');
   assert.deepEqual(await read('cosmetic-test'), beforePreview);
   await page.setViewportSize({ width: 390, height: 844 });
-  await click('Nose Reshaping');
+  await click('Nose Job');
   await shape.selectOption(desired);
   await click('Dr. Maya Patel');
   await clinic.getByRole('button', { name: 'Dr. Maya Patel', pressed: true }).waitFor();
@@ -455,7 +455,7 @@ try {
   await click('Confirm Procedure');
   await dialog('Cosmetic Recovery').waitFor();
   await acknowledgeEvents(page);
-  assert.ok(await button('Nose Reshaping').isDisabled());
+  assert.ok(await button('Nose Job').isDisabled());
   assert.ok(await button('Attend Follow-up').isDisabled());
   const recovering = await read('cosmetic-test');
   assert.equal(recovering.character.bank, stable.character.bank - quote.personalCare.assessed.fee);

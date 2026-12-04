@@ -200,8 +200,9 @@ export function eventPopup(life: Life): EventPopup | undefined {
       if (detail.kind === 'birth') {
         icon = 'baby';
         role = `Newborn · ${genderLabels[person.gender]}`;
-        text = 'Choose which parent’s surname the baby will take.';
-        for (const [index, parent] of birthParents(life, person.id).entries()) {
+        const parents = birthParents(life, person.id);
+        text = parents.length === 1 ? `${entry.text} Confirm the baby’s surname.` : 'Choose which parent’s surname the baby will take.';
+        for (const [index, parent] of parents.entries()) {
           const owner = parent.label === 'You' ? 'Your' : `${parent.label}’s`;
           actions.push(select(`${owner} Surname · ${surname(life, parent.id)}`, 'custom', index === 0 ? 'first' : 'second', index === 0 ? 'primary' : undefined));
         }

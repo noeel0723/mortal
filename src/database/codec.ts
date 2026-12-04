@@ -75,6 +75,7 @@ function validHealthAndNotices(life: Life) {
     return flag(clinic.vaccinated) && flag(clinic.hepatitisBImmunity) &&
       (!clinic.hepatitisBImmunity || !Object.hasOwn(clinic.cases, 'hepatitisB')) &&
       (clinic.birthControlYear === undefined || (id === playerPatient && life.character.gender === 'woman' && date(clinic.birthControlYear))) &&
+      (clinic.vasectomyYear === undefined || (id === playerPatient && life.character.gender === 'man' && date(clinic.vasectomyYear))) &&
       Object.entries(clinic.cases).every(([infection, info]) => record(info) && date(info.year) && flag(info.diagnosed) &&
         (infection === 'chlamydia' ? info.chronic === undefined && info.managed === undefined :
           infection === 'hepatitisB' && flag(info.chronic) && flag(info.managed) && (!info.managed || (info.chronic && info.diagnosed))));

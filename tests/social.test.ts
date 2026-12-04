@@ -24,6 +24,7 @@ import { postTransaction } from '../src/engine/journal.ts';
 import { activeRomance, activeRomances, changeRomance, endRomance, loveIssue, partnerDateOutcome, partnerDatePrice, romanceFor } from '../src/engine/love.ts';
 import { annualLoveSearches, consumeLoveSearch } from '../src/engine/loveSearch.ts';
 import { pendingMeeting } from '../src/engine/meetings.ts';
+import { completedEnlargement, cosmeticQuote, findProcedure, surgeons } from '../src/engine/plasticSurgery.ts';
 import { allContacts, ensureNpc, initialNpcProfile, makeNpc, npcRandom, syncNpcs } from '../src/engine/npcs.ts';
 import { advanceFriendships, friendshipExperience } from '../src/engine/friendships.ts';
 import { assessEncounterHealth, barrierFee, pregnancyFactor, protectionEvent } from '../src/engine/reproductiveHealth.ts';
@@ -457,6 +458,45 @@ test('Hook Up with a known NPC survives reload, respects refusal, and keeps the 
   assert.deepEqual(findContact(declined, friend.id)?.bond, friend.bond);
   friend.age = 17;
   assert.match(advance(life, action).error ?? '', /adults/);
+});
+
+test('completed enlargement produces different stable reactions in consensual Make Love and Hook Up', () => {
+  for (const preference of [1, -1]) {
+    const life = adult();
+    life.character.gender = 'man';
+    life.character.attributes.health = 96;
+    const friend = knownFriend(life);
+    const procedure = findProcedure('enlargement')!;
+    const surgeon = surgeons[2];
+    const quote = cosmeticQuote(life, procedure, surgeon);
+    for (;;) {
+      const roll = npcRandom(life, 'cosmetic:enlargement', life.year).integer(0, 99);
+      const sizePreference = npcRandom(life, `size-preference:${friend.id}`).integer(-1, 1);
+      const consent = npcRandom(life, `intimacy:${friend.id}:private`, life.year + 1).next();
+      const event = preference > 0 ? 'social-make-love' : 'social-contact-hookup';
+      const protection = npcRandom(life, `protection-consent:${friend.id}:barrier:${event}`, life.year + 1).next();
+      if (sizePreference === preference && roll >= quote.complication && roll < quote.complication + quote.satisfactory &&
+        consent < .25 && protection >= .02) break;
+      life.seed++;
+    }
+    const consulted = act(life, { type: 'consult-cosmetic', procedure: procedure.id, surgeon: surgeon.id });
+    const recovering = act(consulted, { type: 'plastic-surgery', procedure: procedure.id, surgeon: surgeon.id });
+    assert.equal(completedEnlargement(recovering), false);
+    recovering.year++;
+    recovering.character.age++;
+    for (const person of allContacts(recovering)) person.age++;
+    recovering.world = newWorld(recovering.seed, recovering.year, true);
+    const settled = decodeLife(JSON.stringify(act(recovering, { type: 'cosmetic-follow-up' })));
+    assert.ok(completedEnlargement(settled));
+    assert.deepEqual(settled.character.appearance, life.character.appearance);
+    const encounter = preference > 0 ? 'make-love' : 'contact-hookup';
+    const event = preference > 0 ? 'social-make-love' : 'social-contact-hookup';
+    const invited = act(settled, { type: 'intimacy', encounter, person: friend.id });
+    const finished = completeEncounter(invited, { type: 'choose', event, choice: 'accept' });
+    const notice = finished.notices.find(({ details }) => details?.kind === 'enjoyment');
+    assert.ok(notice);
+    assert.match(finished.journal[notice.entry]!.text, preference > 0 ? /liked the larger size/ : /more comfortable with a smaller size/);
+  }
 });
 
 test('Hook Up keeps the match and choice through reload and remains a one-night encounter', () => {

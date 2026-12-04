@@ -51,9 +51,11 @@ export type DatingCycle = { year: number; viewed: number[]; background?: 2;
 export const meetingSources = ['neighborhood', 'hobbies', 'library'] as const;
 export type MeetingSource = typeof meetingSources[number];
 export type VehicleKind = 'cars' | 'motorcycles';
-export type ChildRecord = { year: number; adopted: boolean; wellbeing: number; learning: number; confidence: number; supportEnded: boolean;
+export type ChildRecord = { year: number; adopted: boolean; wellbeing: number; learning: number; confidence: number; supportEnded: boolean; assistedBirth?: 'surrogate';
   driving?: VehicleKind[]; atHome?: boolean };
-export type Pregnancy = { mother: string; father: string; dueYear: number; name?: string };
+export type Pregnancy = { dueYear: number; name?: string } & (
+  { mother: string; father: string; method?: 'ivf' } |
+  { mother: 'clinic'; father?: never; method: 'surrogate' });
 export type SocialState = {
   people: SocialPerson[]; profiles: Record<string, NpcProfile>;
   parents: Record<string, string[]>; children: Record<string, ChildRecord>;

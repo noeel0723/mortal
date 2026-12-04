@@ -10,7 +10,7 @@ import { clamp } from './journal.ts';
 import { romanceFor } from './love.ts';
 import { communicationEnded, inPersonIssue, openConcern, recordSocialExperience, relationshipEpisode, relationshipMemory, takingSpace, trackConnection } from './relationships.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
-import { pregnancyFactor } from './reproductiveHealth.ts';
+import { hasVasectomy, pregnancyFactor } from './reproductiveHealth.ts';
 import { ensureNpc, hasPeopleRoom, makeNpc, npcRandom, recordedBiologicalParents, remember } from './npcs.ts';
 import { activeNpcUnion } from './npcUnions.ts';
 import { findContact } from './school.ts';
@@ -73,11 +73,11 @@ export function roomForChild(life: Life) {
   return life.social.people.filter(({ id, age, alive }) => alive && age < 18 && life.social.children[id]).length + expected < 4 && hasPeopleRoom(life);
 }
 
-function welcomeChild(life: Life, partner: Contact, mother: string, father: string, name?: string) {
+function welcomeChild(life: Life, partner: Contact | undefined, biologicalParents: readonly string[], name?: string) {
   const id = `npc-child-${life.year}-${Object.keys(life.social.children).length + 1}`;
   const surname = life.character.lastName;
   const child = makeNpc(life, id, 0, 'Child', name ? `${name} ${surname}` : undefined,
-    { biologicalParents: recordedBiologicalParents(life, [mother, father]) });
+    { biologicalParents: recordedBiologicalParents(life, biologicalParents) });
   if (name) child.lastName = surname;
   else setSurname(child, surname);
   registerChild(life, child, partner, false);
@@ -110,6 +110,7 @@ function eligiblePregnancy(life: Life, partner: Contact) {
   const mother = player.gender === 'woman' && partner.gender === 'man' ? 'self' :
     player.gender === 'man' && partner.gender === 'woman' ? partner.id : undefined;
   if (!mother || player.age < 18 || partner.age < 18 || !partner.alive ||
+    (mother !== 'self' && hasVasectomy(life)) ||
     (mother === 'self' ? player.age : partner.age) > 45 || !roomForChild(life) ||
     life.social.pregnancies?.some((entry) => entry.mother === mother)) return;
   return mother;
@@ -132,14 +133,19 @@ export function deliverPregnancies(life: Life) {
   if (remaining.length) life.social.pregnancies = remaining;
   else delete life.social.pregnancies;
   if (life.character.causeOfDeath) return;
-  for (const { mother, father, dueYear, name } of pregnancies) {
+  for (const { mother, father, dueYear, name, method } of pregnancies) {
     if (dueYear > life.year) continue;
+    if (method === 'surrogate') {
+      const child = welcomeChild(life, undefined, ['self'], name);
+      life.social.children[child.id]!.assistedBirth = 'surrogate';
+      continue;
+    }
     const partner = findContact(life, mother === 'self' ? father : mother);
     if (!partner) continue;
     if (mother !== 'self' && !partner.alive) {
       recordNotice(life, 'family', 'Pregnancy Loss', `After ${partner.name} died, I learned that we had lost the pregnancy as well.`);
     } else {
-      const child = welcomeChild(life, partner, mother, father, name);
+      const child = welcomeChild(life, partner, [mother, father], name);
       if (partner.alive && (partner.city !== life.character.city || life.social.household?.living === 'separate')) {
         const residence = mother === 'self' ? 'player' : 'other';
         child.city = residence === 'player' ? life.character.city : partner.city;

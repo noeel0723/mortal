@@ -88,6 +88,7 @@ export function repairLegacyGrandparentSurnames(life: Life) {
 
 export function birthParents(life: Life, child: string) {
   const parents = life.social.parents[child];
+  if (life.social.children[child]?.assistedBirth === 'surrogate') return [{ id: 'self', label: 'You' }];
   if (parents?.length !== 2) return [];
   const gender = (id: string) => id === 'self' ? life.character.gender : findContact(life, id)?.gender;
   const mother = parents.find((id) => gender(id) === 'woman');

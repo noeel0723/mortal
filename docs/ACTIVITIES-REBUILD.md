@@ -9,9 +9,11 @@ The web Activities page is a flat, full-width directory. Its rows use an accessi
 | `accessories` | Accessories | Change what you wear | `hat` | `accessories` | All ages |
 | `adoption` | Adoption | Meet children available for adoption | `adoption` | `adoption` | All ages |
 | `doctor` | Doctor | Seek medical care. | `medical` | `doctor` | All ages |
+| `fertility` | Fertility | Visit a fertility clinic | `dna` | `fertility` | All ages |
 | `identity` | Identity | Define your identity | `person` | `identity` | All ages |
 | `love` | Love | Find love and meet new people | `rose` | `love` | All ages |
 | `mind-body` | Mind & Body | Make time for your wellbeing | `meditation` | `mind-body` | All ages |
+| `plastic-surgery` | Plastic Surgery | Consult a cosmetic surgeon | `surgery` | `plastic-surgery` | All ages |
 | `salon-spa` | Salon & Spa | Book grooming and spa services | `massage` | `salon-spa` | All ages |
 
 `web/activityCatalog.ts` defines the typed menu entries. An optional visibility predicate can check the current life for future entries. Eligibility is still enforced by the destination and engine actions. In particular, Love stays visible for younger players and the existing age restrictions still apply to dating and intimate encounters.
@@ -26,6 +28,10 @@ Mind & Body offers Walk, Meditate, Library and Gym. Walk lets players choose an 
 
 Salon & Spa offers Barber, Dye Job, Massage, Nail Salon, Tanning Salon and Waxing Salon. Each opens a service-specific dialog with options, the current local price and a booking button. Barber and Dye Job show an avatar preview. Massage reduces Stress. Spray tanning and waxing affect Looks and record the service in the existing salon history.
 
+Fertility offers Donate Sperm, IVF, Surrogate and Vasectomy. Each appointment shows the local price or clinic payment and any eligibility issue. IVF uses the existing pregnancy flow for the player and a willing partner. Surrogacy uses the same birth flow with the player as the sole intended parent. Vasectomy is saved in the clinic record and prevents future natural conception through the player.
+
+Plastic Surgery lists eight procedures. Each eligible procedure opens the shared consultation dialog with its surgeon choices, reputation and price. Booking, outcomes and follow-up reuse Cosmetic Recovery. A successful, completed enlargement can add a private reaction based on the NPC’s stable preference. Gender Reassignment records the surgery and its recovery outcome, with gender identity managed under Identity.
+
 ## Entries paused by the initial reset
 
 | Former section | Entries removed from the directory | Preserved implementation and dependencies |
@@ -34,7 +40,7 @@ Salon & Spa offers Barber, Dye Job, Massage, Nail Salon, Tanning Salon and Waxin
 | Healthcare | Doctors | The Doctors screen, medical cases, coverage, appointments, reproductive care and emergencies. An active visible condition can open Doctors from a dismissible health notice. My Profile offers the same route while the player has a recorded condition. Existing clinical-care and surgery recovery links continue to work. |
 | Appearance | My Appearance, Customize Appearance or Change Hairstyle, Accessories, Facial Hair, Wardrobe, Tattoo & Piercing, Appearance History | Existing editors, ownership, shop and style routes, layered portraits, and the accessory shop nested under Accessories. |
 | Wellbeing | Former grouped Mind & Body directory | Life Statistics → Wellbeing & Routines opens rest, exercise, nutrition, cinema, lifestyle management and history. |
-| Personal Care | Personal Hygiene, full Barbershop & Salon directory, Skin & Hair Care, Oral Care, Beauty & Grooming, Care Routine, Plastic Surgery | Existing style and procedure screens, consultations, recovery and follow-up. Salon & Spa exposes six selected services. Oral and other clinical-style screens retain their existing medical links. |
+| Personal Care | Personal Hygiene, full Barbershop & Salon directory, Skin & Hair Care, Oral Care, Beauty & Grooming, Care Routine | Existing style and procedure screens, consultations, recovery and follow-up. Salon & Spa exposes six selected services. Oral and other clinical-style screens retain their existing medical links. |
 | Social Activities | Meet a Neighbor, Join a Hobby Group, Go to Library | Neighborhood, Clubs & Communities and Library routes, discovery, memberships, NPC contacts, and first-meeting provenance. |
 | Skill Training | Sports, Music, Creative, Knowledge & Learning, Practical | Existing training routes, skills and hobbies. Life Statistics still opens My Skills. |
 | Finance | Loans & Debts | The existing Loans route, debt lifecycle, finances and the Assets links to banking and investments. |
