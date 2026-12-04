@@ -42,9 +42,10 @@ export function workplaceIssueFor(life: Life, except?: string) {
 
 export function logWorkplaceIssue(life: Life, person: WorkContact, kind: WorkplaceIssueKind, severity: number, playerConduct?: true) {
   const issues = life.career.workplaceIssues ?? [];
-  const existing = issues.find((item) => item.employerId === person.employerId && item.person === person.id && item.kind === kind && item.resolvedYear === undefined);
+  const employerId = life.career.current!.employerId;
+  const existing = issues.find((item) => item.employerId === employerId && item.person === person.id && item.kind === kind && item.resolvedYear === undefined);
   const conduct = playerConduct ?? existing?.playerConduct;
-  const issue: WorkplaceIssue = { employerId: person.employerId, person: person.id, kind, year: life.year,
+  const issue: WorkplaceIssue = { employerId, person: person.id, kind, year: life.year,
     severity: Math.max(severity, existing?.severity ?? 0), ...(conduct && { playerConduct: conduct }) };
   life.career.workplaceIssues = [...issues.filter((item) => item !== existing), issue];
   return issue;

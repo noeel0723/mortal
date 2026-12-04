@@ -30,7 +30,7 @@ import { jobById } from '../src/data/jobs';
 import { isSkillId, skillCategories, skills } from '../src/data/skills';
 import { academicProgramName, educationStatus, institutionName } from '../src/engine/academics';
 import type { Enrollment } from '../src/engine/academicTypes';
-import { partTimeWorkAge, workAge, workHours } from '../src/engine/career';
+import { partTimeWorkAge, promotionPositions, workAge, workHours } from '../src/engine/career';
 import { industries } from '../src/engine/careerTypes';
 import type { EmploymentType } from '../src/engine/careerTypes';
 import { currentClass, findContact, isPeer, isSchoolStage } from '../src/engine/school';
@@ -60,7 +60,7 @@ import { assetDetails, householdRows, housingControls, listingsFor, ownedListing
 import { instrumentNames } from '../src/engine/investments';
 import { estateHistory, estateRows, familyMilestoneRows, finalAssetRows, finalSkillRows, financeSummaryRows, findFund, funds, fundView, loanView, parseCashAmount, retirementView, savingsControls, savingsHistory, savingsRows } from '../src/wealthView';
 import type { FinanceControl } from '../src/wealthView';
-import { activeCoworkers } from '../src/engine/workplace';
+import { activeCoworkers, supervisorFor } from '../src/engine/workplace';
 import { caseId, playerPatient } from '../src/engine/healthTypes';
 import { reproductiveServices } from '../src/engine/reproductiveHealth';
 import { careSelection, careServices, illnessSummary, profileHealthRows } from '../src/healthView';
@@ -1450,18 +1450,26 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'current-job': {
       if (!job) return <p className="play-empty">You are not currently employed.</p>;
       const career = careerCard(life);
-      const supervisor = activeCoworkers(life).find((person) => person.alive && person.role === 'Supervisor');
+      const supervisor = supervisorFor(life);
+      const nextPosition = promotionPositions(job)[0];
+      const review = job.performanceReviews?.at(-1);
       return <>
         <div className="school-summary"><MenuRow icon={career.icon} title={career.title} detail={career.detail}>
           <PageMeter label="Performance" value={job.performance} />
+          {review && <span className="play-row-detail">
+            Latest review · {review.rating}{review.score === undefined ? '' : ` · ${review.score}%`}
+          </span>}
+          {job.warnings === 3 && <span className="play-row-detail">Improvement plan · Aim for at least 53% in your next review.</span>}
         </MenuRow></div>
         <FlatDirectory label="Job actions">
           <ControlRows go={go} controls={[
             careerControl(life, { type: 'work-harder' }, 'Work Harder', 'harder', 'Put in extra effort to improve performance.'),
             careerControl(life, { type: 'request-raise' }, 'Request a Raise', 'bank', 'Ask for a salary review.'),
+            ...(nextPosition ? [careerControl(life, { type: 'request-promotion' },
+              'Request a Promotion', 'harder', `Ask to be considered for ${nextPosition.title}.`)] : []),
           ]} />
           <MenuRow icon="hours" title="Working Hours" detail={`${job.hours} hours per week`} chevron onClick={() => go('work-hours')} />
-          <MenuRow icon="guidance" title="Supervisor" detail={supervisor ? `${supervisor.name} · ${supervisor.occupation}` : 'No supervisor is available.'}
+          <MenuRow icon="guidance" title={supervisor?.role ?? 'Supervisor'} detail={supervisor ? `${supervisor.name} · ${supervisor.occupation}` : 'No direct supervisor is available.'}
             avatar={supervisor && <Portrait appearance={supervisor.appearance} age={supervisor.age} gender={supervisor.gender} focusFace />}
             chevron disabled={!supervisor} onClick={() => { if (supervisor) go('work-person', `${supervisor.id}~supervisor`); }} />
           <MenuRow icon="relationships" title="Co-workers" detail="See your workplace contacts." chevron onClick={() => go('coworkers')} />

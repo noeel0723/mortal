@@ -39,5 +39,5 @@ const industryCompetencies: Partial<Record<Industry, readonly SkillId[]>> = {
 export function jobCompetencies(job: Job): SkillId[] {
   const tagged = job.tags.flatMap((tag) => tagCompetencies[tag] ?? []);
   const preferred: readonly SkillId[] = tagged.length ? tagged : industryCompetencies[job.industry] ?? ['communication'];
-  return [...new Set<SkillId>([...preferred, ...(job.skill ? [job.skill.id] : [])])];
+  return [...new Set<SkillId>([...preferred, ...(job.leadership ? ['leadership' as const] : []), ...(job.skill ? [job.skill.id] : [])])];
 }

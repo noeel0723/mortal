@@ -15,12 +15,12 @@ import { npcRandom } from './npcs.ts';
 import { marketSalaryFactor, salaryBand } from './pricing.ts';
 import { seededRandom } from './random.ts';
 import { developJobSkills, jobSkillStrength } from './skillIntegration.ts';
-import { activeCoworkers, ensureWorkplace } from './workplace.ts';
-import { performWorkplaceInteraction, workplaceInteractionIssue } from './workplaceInteractions.ts';
+import { activeCoworkers, ensureWorkplace, leadershipAvailable, supervisorFor } from './workplace.ts';
+import { performWorkplaceInteraction, showWorkplaceOutcome, workplaceInteractionIssue, workplaceReception } from './workplaceInteractions.ts';
 import { national } from './world.ts';
 import { indexBase } from './worldTypes.ts';
 import { interviewEvent, jobOfferEvent } from './careerTypes.ts';
-import type { CareerAction, CareerEffect, CareerState, CurrentJob, EndReason } from './careerTypes.ts';
+import type { CareerAction, CareerEffect, CareerState, CurrentJob, EndReason, PerformanceRating, SalaryChange } from './careerTypes.ts';
 import type { Life } from './types.ts';
 
 export const workAge = 18;
@@ -46,6 +46,7 @@ export function vacancies(life: Life) {
   const world = life.world;
   const economy = national(world);
   const availableJobs = jobs.flatMap((job) => employersForJob(job.id).flatMap((employer) => {
+    if (!leadershipAvailable(life, employer.id, job)) return [];
     const id = `${life.year}-${job.id}-${employer.id}`;
     const random = npcRandom(life, `vacancy:${id}`, life.year);
     const company = world.employers[employer.id]!;
@@ -95,6 +96,7 @@ export function vacancyIssue(life: Life, vacancy: Vacancy) {
   if (life.career.current?.jobId === vacancy.job.id && life.career.current.employerId === vacancy.employer.id) return 'You already hold this job.';
   const requirement = jobRequirementsIssue(life, vacancy.job);
   if (requirement) return requirement;
+  if (!leadershipAvailable(life, vacancy.employer.id, vacancy.job)) return 'That leadership position is filled.';
   return life.character.age < workAge && vacancy.employer.city !== life.character.city ?
     `Workers under ${workAge} must work in their home city.` : null;
 }
@@ -132,6 +134,12 @@ export function careerActionIssue(life: Life, action: CareerAction) {
     return extraEffortCount(life) >= 3 ? 'You have already taken on enough extra work this year.' : null;
   }
   if (action.type === 'resign') return null;
+  if (action.type === 'request-promotion') {
+    if (!promotionPositions(current).length) return 'There is no next position on this career path at this employer.';
+    if (onMedicalLeave(life)) return 'Promotion meetings resume after medical leave.';
+    if (life.usedActions.includes(action.type)) return 'You already requested a promotion this year.';
+    return null;
+  }
   if (action.type === 'work-hours') {
     if (!workHours(jobById.get(current.jobId)!).includes(action.hours)) return 'Choose a supported work week.';
     if (character.age < workAge && action.hours > 20) return 'Workers under 18 can work up to 20 hours a week.';
@@ -154,7 +162,13 @@ function applicationScore(life: Life, vacancy: Vacancy) {
   return attributes.smarts * .13 + attributes.discipline * .17 + attributes.charisma * .13 + attributes.health * .09 +
     attributesForRole * .32 + grade * .07 + life.career.reputation * .12 + Math.min(12, relevant * 3) +
     (matched.length ? 5 : 0) + (!job.qualification ? 5 : 0) + jobSkillStrength(life, job) * .13 +
-    Math.min(6, clubMerit * 2) + Math.min(5, academicMerit) + contextualStyle(life, 'interview');
+    Math.min(6, clubMerit * 2) + Math.min(5, academicMerit) + contextualStyle(life, 'interview') - recentDismissalPenalty(life, job);
+}
+
+function recentDismissalPenalty(life: Life, job: Job) {
+  const record = [...life.career.history].reverse().find(({ reason, jobId }) =>
+    reason === 'dismissed' && jobById.get(jobId)?.industry === job.industry);
+  return record ? Math.max(0, 10 - (life.year - record.endedYear) * 3) : 0;
 }
 
 function queueRecruitment(life: Life, vacancyId: string, event: typeof interviewEvent | typeof jobOfferEvent) {
@@ -205,9 +219,12 @@ export function answerRecruitment(life: Life, event: string, choice: string) {
 export function endEmployment(life: Life, reason: EndReason) {
   const job = life.career.current;
   if (!job) return;
-  const { jobId, initialJobId, employerId, startedYear, startingSalary, startingFactor, salary, salaryHistory, promotions } = job;
+  const { jobId, initialJobId, employerId, startedYear, startingSalary, startingFactor, salary, salaryHistory,
+    promotions, demotions, performanceReviews, achievements } = job;
   life.career.history.push({ jobId, initialJobId, employerId, startedYear, startingSalary, salary, salaryHistory, promotions,
-    ...(startingFactor !== undefined ? { startingFactor } : {}), endedYear: life.year, reason });
+    ...(startingFactor !== undefined ? { startingFactor } : {}),
+    ...(demotions && { demotions }), ...(performanceReviews && { performanceReviews }), ...(achievements && { achievements }),
+    endedYear: life.year, reason });
   life.career.current = null;
   life.career.seeking = reason === 'dismissed' || reason === 'redundant';
 }
@@ -225,7 +242,7 @@ function startEmployment(life: Life, vacancy: Vacancy) {
   ensureWorkplace(life, employer.id);
 }
 
-function salaryChange(current: CurrentJob, year: number, salary: number, reason: 'raise' | 'promotion', factor: number) {
+function salaryChange(current: CurrentJob, year: number, salary: number, reason: SalaryChange['reason'], factor: number) {
   current.salary = salary;
   current.salaryHistory.push({ year, salary, reason, factor });
 }
@@ -233,20 +250,106 @@ function salaryChange(current: CurrentJob, year: number, salary: number, reason:
 function requestRaise(life: Life, current: CurrentJob) {
   const job = jobById.get(current.jobId)!;
   const employer = employerById.get(current.employerId)!;
-  const random = seededRandom(life.random);
-  const last = current.salaryHistory.at(-1);
   const factor = marketSalaryFactor(life.world, job, employer.id);
   const [minimum, maximum] = salaryBand(job, factor);
-  const room = current.salary < maximum;
   const company = life.world.employers[employer.id]!;
-  const chance = clamp(current.performance * .65 + company.flexibility * .21 + Math.min(14, (life.year - current.startedYear) * 4) - 23 +
-    (national(life.world).labor - 55) * .27);
-  const approved = room && life.year > current.startedYear && (!last || last.year < life.year - 1) &&
-    current.performance >= 55 && random.next() * 100 < chance;
-  life.random = random.state;
-  if (approved) salaryChange(current, life.year, Math.min(maximum, Math.max(minimum, current.salary + Math.max(100, Math.round(current.salary * .055)))), 'raise', factor);
-  recordNotice(life, 'career', 'Raise Request', approved ? `My raise request at ${employer.name} was approved.` : `My raise request at ${employer.name} was declined.`,
-    { happiness: approved ? 3 : -2 });
+  const sector = life.world.industries[job.industry];
+  const tenure = life.year - current.startedYear;
+  const recent = current.performanceReviews?.at(-1);
+  const evaluation = recent?.score ?? current.performance;
+  const chance = clamp(evaluation * .49 + company.flexibility * .19 + Math.min(12, tenure * 4) + (sector.demand - 50) * .18 +
+    (national(life.world).labor - 55) * .18 + (life.character.attributes.charisma - 50) * .14 - 19);
+  const drawback = tenure < 1 ? 'I needed a full year in the role before salary negotiations.' :
+    current.salaryHistory.at(-1)?.year === life.year ? 'My salary had already changed this year.' :
+    current.salary >= maximum ? 'I was at the top of the current salary band.' :
+    current.warnings > 0 || evaluation < 55 ? 'My employer wanted to see a stronger performance review first.' :
+    company.health < 36 || company.flexibility < 25 ? 'The company had frozen discretionary pay increases.' :
+    npcRandom(life, `raise:${job.id}:${employer.id}`, life.year).next() * 100 >= chance ?
+      'The company decided it could not justify a pay increase in this review cycle.' : null;
+  if (!drawback) salaryChange(current, life.year, Math.min(maximum, Math.max(minimum, Math.round(current.salary * 1.055))), 'raise', factor);
+  recordNotice(life, 'career', 'Raise Request', drawback ? `${employer.name} declined my raise request. ${drawback}` :
+    `${employer.name} approved a raise based on my review and time in the role. The new rate applies to my next pay period.`,
+  { happiness: drawback ? -1 : 3 });
+}
+
+export function promotionPositions(current: CurrentJob) {
+  return jobById.get(current.jobId)!.promotions.flatMap((id) => {
+    const role = jobById.get(id);
+    return role && workplaceOffersRole(current.employerId, role.id) ? [role] : [];
+  });
+}
+
+function recentConduct(life: Life, current: CurrentJob) {
+  return (life.career.workplaceIssues ?? []).filter((issue) => issue.employerId === current.employerId && issue.playerConduct &&
+    issue.resolvedYear === undefined && issue.year >= Math.max(current.startedYear, life.year - 2) && issue.severity >= 60).length;
+}
+
+function internalOpening(life: Life, current: CurrentJob, job: Job) {
+  if (!leadershipAvailable(life, current.employerId, job)) return false;
+  if (job.leadership) return true;
+  const company = life.world.employers[current.employerId]!;
+  const demand = life.world.industries[job.industry].demand;
+  const labor = national(life.world).labor;
+  return npcRandom(life, `internal-opening:${current.employerId}:${job.id}`, life.year).next() <
+    Math.max(.18, Math.min(.9, .5 + (company.demand - 50) / 160 + (demand - 50) / 200 + (labor - 50) / 240));
+}
+
+function tryPromotion(life: Life, current: CurrentJob, requested: boolean) {
+  const teamLead = supervisorFor(life);
+  const company = life.world.employers[current.employerId]!;
+  const employerName = employerById.get(current.employerId)!.name;
+  const mover = jobById.get(current.jobId)!;
+  const options = promotionPositions(current);
+  const viable = options.filter((job) => !jobRequirementsIssue(life, job));
+  const lastChange = Math.max(current.startedYear, current.promotions.at(-1)?.year ?? 0, current.demotions?.at(-1)?.year ?? 0);
+  const conduct = recentConduct(life, current);
+  const response = teamLead ? workplaceReception(life, teamLead, 'promotion', (current.performance - 65) * .15) : 'neutral';
+  const economy = national(life.world);
+  const position = viable.find((job) => internalOpening(life, current, job));
+  const salaryFactor = position && marketSalaryFactor(life.world, position, current.employerId);
+  const range = position && salaryBand(position, salaryFactor);
+  const latest = current.performanceReviews?.at(-1);
+  const annualScore = latest?.score ?? current.performance;
+  const reason = !options.length ? 'There was no next position on this career path at my employer.' :
+    !viable.length ? jobRequirementsIssue(life, options[0]!) :
+    lastChange === life.year ? 'I needed more time in my present role before another move.' :
+    conduct || current.warnings ? 'My employer wanted me to resolve the outstanding conduct or performance concerns first.' :
+    company.health < 41 || company.demand < 33 ? 'The company had paused promotions while reviewing its staffing budget.' :
+    !position ? 'The next position was filled or there was no opening this year.' :
+    !range || range[1] <= current.salary ? 'The pay band for the opening did not support a higher salary this year.' :
+    current.performance < 66 || annualScore < 60 || current.security < 43 ? 'My employer wanted more consistent results before increasing my responsibilities.' : null;
+  const support = response === 'supportive' ? 8 : response === 'negative' ? -10 : 0;
+  const chance = position ? Math.min(79, Math.max(4, 16 + (annualScore - 67) * .8 + (current.performance - 65) * .45 +
+    Math.min(14, (life.career.industryExperience[mover.industry] ?? 0) * 2) + jobSkillStrength(life, position) * .24 +
+    life.career.reputation * .22 + support + (company.health - 55) * .18 + (economy.labor - 50) * .25 + (requested ? 7 : 0))) : 0;
+  if (!reason && position && range && salaryFactor !== undefined &&
+    npcRandom(life, `promotion:${current.employerId}:${position.id}`, life.year).next() * 100 < chance) {
+    moveRole(life, current, position, 'promotion', salaryFactor, Math.min(range[1], Math.max(range[0], Math.round(current.salary * 1.10))));
+    const text = `I was promoted to ${position.title} at ${employerName}. The new salary applies to my next pay period.`;
+    const bonds = teamLead ? [{ person: teamLead, changes: { respect: 2 } }] : undefined;
+    showWorkplaceOutcome(life, 'Promotion', { text, effects: { happiness: 6 }, career: { reputation: 4, security: 8 }, bonds });
+    if (requested) ensureWorkplace(life, current.employerId);
+    return true;
+  }
+  if (requested) {
+    const message = reason ?? (response === 'negative' ? 'The review panel did not see enough evidence that I was ready for the opening.' :
+      'My work was considered, and the decision was deferred until the next staffing review.');
+    const text = teamLead ? response === 'supportive' ? `${teamLead.name} backed my request. ${message}` :
+      response === 'negative' ? `${teamLead.name} declined to recommend my promotion. ${message}` :
+        `${teamLead.name} reviewed my request. ${message}` : `${employerName} reviewed my request. ${message}`;
+    showWorkplaceOutcome(life, 'Promotion Request', { text, bonds: teamLead ? [{ person: teamLead, changes: {} }] : undefined });
+  }
+  return false;
+}
+
+function moveRole(life: Life, current: CurrentJob, job: Job, reason: 'promotion' | 'demotion', factor: number, salary: number) {
+  const change = { year: life.year, from: current.jobId, to: job.id };
+  if (reason === 'promotion') current.promotions.push(change);
+  else current.demotions = [...(current.demotions ?? []), change];
+  current.jobId = job.id;
+  current.hours = job.hours;
+  current.review = reason === 'promotion' ? 'promoted' : 'warning';
+  salaryChange(current, life.year, salary, reason, factor);
 }
 
 export function performCareerAction(life: Life, action: CareerAction) {
@@ -293,6 +396,9 @@ export function performCareerAction(life: Life, action: CareerAction) {
   } else if (action.type === 'work-hours') {
     career.current!.hours = action.hours;
     record(life, 'career', `I switched to working ${action.hours} hours a week.`);
+  } else if (action.type === 'request-promotion') {
+    life.usedActions.push(action.type);
+    tryPromotion(life, career.current!, true);
   } else if (action.type === 'work-harder' || action.type === 'request-raise') {
     const count = action.type === 'work-harder' ? extraEffortCount(life) : 0;
     life.usedActions.push(action.type);
@@ -314,38 +420,111 @@ export function applyCareerEffect(life: Life, effect: CareerEffect) {
   for (const key of ['performance', 'satisfaction', 'security', 'stress'] as const) current[key] = clamp(current[key] + (effect[key] ?? 0));
 }
 
-export function advanceCareer(life: Life, random: ReturnType<typeof seededRandom>) {
+function ratingFor(score: number): Exclude<PerformanceRating, 'Medical Leave'> {
+  return score >= 83 ? 'Excellent' : score >= 69 ? 'Good' : score >= 53 ? 'Satisfactory' :
+    score >= 39 ? 'Needs Improvement' : 'Poor';
+}
+
+function respondToPerformance(life: Life, current: CurrentJob, score: number, conduct: number) {
+  const employer = employerById.get(current.employerId)!;
+  if (score >= 53 && !conduct) {
+    if (current.warnings > 0) {
+      current.warnings = 0;
+      record(life, 'career', `My work at ${employer.name} met expectations again, and the performance warning was closed.`);
+    }
+    return false;
+  }
+  if (score >= 48 && !conduct && current.warnings === 0) return false;
+  current.review = 'warning';
+  const step = current.warnings + 1;
+  const focus = conduct ? 'Resolve the workplace conduct issue and meet the review target.' : 'Bring the next performance review to at least 53%.';
+  const supervisor = supervisorFor(life);
+  const bonds = supervisor ? [{ person: supervisor, changes: {} }] : undefined;
+  if (step <= 3) {
+    current.warnings = step;
+    applyCareerEffect(life, { security: -step * 3, reputation: -Math.max(0, step - 1), stress: step });
+    if (step === 1) record(life, 'career', `I received a verbal warning at ${employer.name}. ${focus}`);
+    else showWorkplaceOutcome(life, step === 2 ? 'Formal Warning' : 'Performance Improvement Plan', {
+      text: `${supervisor?.name ?? employer.name} ${step === 2 ? 'issued a formal warning' : 'put me on an improvement plan for the next full review cycle'}. ${focus}`,
+      effects: { happiness: -step, stress: step + 1 }, bonds,
+    });
+    return true;
+  }
+
+  const job = jobById.get(current.jobId)!;
+  const history = [...current.promotions, ...(current.demotions ?? [])].sort((a, b) => b.year - a.year);
+  const prior = history.find((entry) => entry.to === job.id)?.from;
+  const lower = jobs.filter((candidate) => (candidate.promotions.includes(job.id) || candidate.legacyPromotions?.includes(job.id)) &&
+    workplaceOffersRole(employer.id, candidate.id) && !jobRequirementsIssue(life, candidate) && internalOpening(life, current, candidate));
+  const openings = lower.sort((a, b) => Number(b.id === prior) - Number(a.id === prior) || b.salary[0] - a.salary[0]);
+  for (const next of openings) {
+    const factor = marketSalaryFactor(life.world, next, employer.id);
+    const [minimum, maximum] = salaryBand(next, factor);
+    if (minimum >= current.salary) continue;
+    moveRole(life, current, next, 'demotion', factor,
+      Math.min(maximum, current.salary - 1, Math.max(minimum, Math.round(current.salary * .86))));
+    current.warnings = 1;
+    applyCareerEffect(life, { performance: Math.max(0, 46 - current.performance), reputation: -7, security: 14, stress: -5 });
+    showWorkplaceOutcome(life, 'Demotion', {
+      text: `I did not meet the improvement plan at ${employer.name}. ${supervisor?.name ?? 'My employer'} moved me to ${next.title} at a lower salary for the next pay period.`,
+      effects: { happiness: -6, stress: 4 }, bonds,
+    });
+    return true;
+  }
+  applyCareerEffect(life, { reputation: conduct ? -13 : -9 });
+  endEmployment(life, 'dismissed');
+  recordNotice(life, 'career', 'Dismissal', `I did not meet the improvement plan at ${employer.name}. ${conduct ?
+    'Unresolved conduct concerns were part of the decision. ' : ''}There was no suitable lower position, so my employer ended my contract.`, { happiness: -9, stress: 9 });
+  return true;
+}
+
+function annualPayReview(life: Life, current: CurrentJob, job: Job, score: number) {
+  const company = life.world.employers[current.employerId]!;
+  if (score < 68 || company.health < 40 || company.flexibility < 32 || current.warnings ||
+    current.salaryHistory.at(-1)?.year === life.year) return;
+  const economy = national(life.world);
+  const demand = life.world.industries[job.industry].demand;
+  const factor = marketSalaryFactor(life.world, job, current.employerId);
+  const [minimum, maximum] = salaryBand(job, factor);
+  if (maximum <= current.salary) return;
+  const chance = Math.min(76, 18 + (score - 68) * 1.25 + (company.health - 50) * .42 +
+    (company.flexibility - 50) * .3 + (demand - 50) * .28 + Math.min(12, (life.year - current.startedYear) * 2));
+  if (npcRandom(life, `merit-pay:${current.employerId}:${job.id}`, life.year).next() * 100 >= chance) return;
+  const increase = Math.max(.015, Math.min(.08, .017 + (score - 68) / 1500 +
+    Math.min(.03, Math.max(0, economy.inflation / 10000)) + (demand - 50) / 3000));
+  salaryChange(current, life.year, Math.min(maximum, Math.max(minimum, Math.round(current.salary * (1 + increase)))), 'merit', factor);
+  record(life, 'career', 'My annual review earned a merit raise for the next pay period.');
+}
+
+export function advanceCareer(life: Life, random: ReturnType<typeof seededRandom>, medicalLeave = false) {
   const career = life.career;
   const current = career.current;
-  if (!current) return;
-  if (onMedicalLeave(life)) {
-    record(life, 'career', 'My employer kept my role on limited duties for this medical review period.');
-    return;
-  }
+  if (!current || current.startedYear >= life.year) return;
+  const protectedReview = medicalLeave || onMedicalLeave(life);
   const job = jobById.get(current.jobId)!;
   const employer = employerById.get(current.employerId)!;
   const company = life.world.employers[employer.id]!;
   const economy = national(life.world);
   const economicPressure = economy.regime === 'recession' || economy.regime === 'crisis';
   const redundancyRisk = economicPressure ? Math.max(0, (45 - company.demand) / 215 + (66 - company.health) / 330) : 0;
-  if (current.startedYear < life.year && redundancyRisk > 0 &&
-    seededRandom(life.seed ^ life.world.random ^ Math.imul(life.year, 0x82f27c03)).next() < Math.min(.36, redundancyRisk)) {
-    endEmployment(life, 'redundant');
-    recordNotice(life, 'career', 'Role Made Redundant', `${employer.name} cut jobs during the downturn. My role was made redundant.`, { happiness: -6, stress: 7 });
+  if (protectedReview) {
+    current.performanceReviews = [...(current.performanceReviews ?? []), { year: life.year, jobId: job.id, rating: 'Medical Leave' }];
+    record(life, 'career', `${employer.name} recorded my medical leave and deferred the performance rating and any active improvement plan.`);
     return;
   }
+  const laidOff = redundancyRisk > 0 &&
+    seededRandom(life.seed ^ life.world.random ^ Math.imul(life.year, 0x82f27c03)).next() < Math.min(.36, redundancyRisk);
   const attributes = life.character.attributes;
   const overtime = current.hours - job.hours;
   const capacity = (attributes[job.attributes[0]] + attributes[job.attributes[1]]) / 2;
   const skillStrength = jobSkillStrength(life, job);
   const workloadStress = Math.round((job.stress - current.stress) * .18 + overtime * 1.1);
   const roster = activeCoworkers(life);
-  const supervisor = roster.find(({ role }) => role === 'Supervisor');
+  const supervisor = supervisorFor(life);
   const peers = roster.filter(({ role }) => role === 'Co-worker');
   const cooperation = peers.length ? peers.reduce((total, { bond }) => total + (bond.trust - bond.resentment * .5), 0) / peers.length : 40;
   const supervisorTrust = supervisor ? supervisor.bond.trust - supervisor.bond.resentment * .55 : 40;
-  const trouble = (career.workplaceIssues ?? []).filter((issue) => issue.employerId === current.employerId &&
-    issue.playerConduct && issue.resolvedYear === undefined && issue.year >= life.year - 2 && issue.severity >= 60).length;
+  const trouble = recentConduct(life, current);
   const performance = Math.round((capacity - current.performance) * .11 + (attributes.discipline - 45) / 15 +
     (attributes.smarts - 50) / 35 + (attributes.health - 75) / 23 + (cooperation - 40) / 22 +
     Math.min(3, overtime / 2) - Math.max(0, overtime - 6) * .6 - (current.stress + attributes.stress * .35) / 25 +
@@ -359,32 +538,27 @@ export function advanceCareer(life: Life, random: ReturnType<typeof seededRandom
     reputation: current.performance >= 65 ? 3 : current.performance < 38 ? -2 : 0,
   });
   attributes.health = clamp(attributes.health - (overtime > 2 && current.stress >= 65 ? 2 : 0));
-  current.review = current.performance >= 70 ? 'strong' : 'steady';
-
-  if (current.performance < 36 || current.security < 24 || (trouble > 0 && current.security < 42)) {
-    current.warnings += 1;
-    current.review = 'warning';
-    if (current.warnings >= 2) {
-      endEmployment(life, 'dismissed');
-      recordNotice(life, 'career', 'Dismissal', `I was dismissed from ${employer.name} after repeated warnings${trouble ? ' and unresolved workplace conflict' : ''}.`, { happiness: -8, stress: 8 });
-    } else recordNotice(life, 'career', 'Performance Warning', trouble ? `I received a formal warning at ${employer.name} after workplace conflict went unresolved.` :
-      `I received a performance warning at ${employer.name}.`, { stress: 4 });
+  const score = clamp(Math.round(current.performance * .76 + skillStrength * .09 + attributes.discipline * .1 + attributes.health * .05 +
+    (supervisorTrust - 40) / 15 + (cooperation - 40) / 15 - Math.max(0, overtime - 4) * .45 -
+    Math.max(0, current.stress - 45) * .16 - Math.min(16, trouble * 7)));
+  const rating = ratingFor(score);
+  current.performanceReviews = [...(current.performanceReviews ?? []), { year: life.year, jobId: job.id, rating, score }];
+  current.review = rating === 'Excellent' || rating === 'Good' ? 'strong' : 'steady';
+  record(life, 'career', `My annual review at ${employer.name} rated my work ${rating.toLowerCase()} (${score}%).`);
+  if (laidOff) {
+    endEmployment(life, 'redundant');
+    recordNotice(life, 'career', 'Layoff', `${employer.name} cut jobs during the downturn. My role was eliminated in the restructuring.`, { happiness: -5, stress: 6 });
     return;
   }
-  current.warnings = 0;
+  if (respondToPerformance(life, current, score, trouble)) return;
   if (current.performance >= 45) developJobSkills(life, job, current.performance >= 70 ? 2 : 1);
-  const promotion = job.promotions.map((id) => jobById.get(id)!).find((next) => workplaceOffersRole(employer.id, next.id) && !jobRequirementsIssue(life, next));
-  const factor = promotion ? marketSalaryFactor(life.world, promotion, employer.id) : indexBase;
-  const [minimum, maximum] = promotion ? salaryBand(promotion, factor) : [0, 0];
-  if (promotion && maximum > current.salary && current.performance >= 72 && career.reputation >= 12 && current.security >= 55 &&
-    random.next() < .13 + company.stability / 500 + (current.performance - 72) / 95 + jobSkillStrength(life, promotion) * .0015 + (economy.labor - 55) / 210) {
-    current.promotions.push({ year: life.year, from: job.id, to: promotion.id });
-    current.jobId = promotion.id;
-    current.hours = promotion.hours;
-    current.review = 'promoted';
-    salaryChange(current, life.year, Math.min(maximum, Math.max(minimum, Math.round(current.salary * 1.10))), 'promotion', factor);
-    recordNotice(life, 'career', 'Promotion', `I was promoted to ${promotion.title} at ${employer.name}.`, { happiness: 6 });
-  } else record(life, 'career', `My performance review at ${employer.name} was ${current.review === 'strong' ? 'strong' : 'steady'}.`);
+  const promoted = tryPromotion(life, current, false);
+  if (rating === 'Excellent' && !current.achievements?.some((entry) => entry.jobId === job.id)) {
+    current.achievements = [...(current.achievements ?? []), { year: life.year, jobId: job.id, title: 'Outstanding Performance' }];
+    if (promoted) record(life, 'career', `My review also earned Outstanding Performance recognition as ${job.title}.`);
+    else recordNotice(life, 'career', 'Outstanding Performance', `${employer.name} recognized my excellent annual review as ${job.title}.`, { happiness: 4 });
+  }
+  if (!promoted) annualPayReview(life, current, job, score);
 }
 
 export function closeCareerYear(life: Life) {

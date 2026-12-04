@@ -8,8 +8,11 @@ export const jobOfferEvent = 'job-offer-decision';
 export const interviewChoices = ['a', 'b', 'c'] as const;
 export type EndReason = 'resigned' | 'changed jobs' | 'dismissed' | 'redundant' | 'retired' | 'died';
 export const workRoles = ['Supervisor', 'Manager', 'Co-worker'] as const;
+export type WorkplaceRole = typeof workRoles[number];
+export type NpcPosition = { employerId: string; jobId: string; salary: number; role: WorkplaceRole;
+  startedYear?: number; endedYear: number; reason: EndReason | 'promotion' };
 export type WorkContact = Person<typeof workRoles[number]> & { employerId: string; friend: boolean; department?: Industry;
-  departure?: { year: number; reason: EndReason } };
+  departure?: { year: number; reason: EndReason }; positionStartedYear?: number; positions?: NpcPosition[] };
 export const workplaceEventIds = ['workplace-bullying', 'workplace-workload', 'workplace-assignment', 'workplace-conflict',
   'workplace-recognition', 'workplace-gossip', 'workplace-unfair', 'workplace-outing'] as const;
 export type WorkplaceEventId = typeof workplaceEventIds[number];
@@ -20,8 +23,14 @@ export type WorkplaceIssue = { employerId: string; person: string; kind: Workpla
 export type WorkplaceDecision = { id: WorkplaceEventId; employerId: string; person: string; supportingPerson?: string; year: number };
 export const workInteractions = ['conversation', 'compliment', 'discuss-work', 'advice', 'feedback', 'report', 'argue', 'help', 'time'] as const;
 export type WorkInteraction = typeof workInteractions[number];
-export type SalaryChange = { year: number; salary: number; reason: 'raise' | 'promotion'; factor?: number };
-export type Promotion = { year: number; from: string; to: string };
+export type SalaryChange = { year: number; salary: number; reason: 'raise' | 'merit' | 'promotion' | 'demotion'; factor?: number };
+export type RoleChange = { year: number; from: string; to: string };
+export const performanceRatings = ['Excellent', 'Good', 'Satisfactory', 'Needs Improvement', 'Poor', 'Medical Leave'] as const;
+export type PerformanceRating = typeof performanceRatings[number];
+export type PerformanceReview = { year: number; jobId: string } & (
+  { rating: Exclude<PerformanceRating, 'Medical Leave'>; score: number } | { rating: 'Medical Leave'; score?: never }
+);
+export type CareerAchievement = { year: number; jobId: string; title: 'Outstanding Performance' };
 
 export type JobRecord = {
   jobId: string;
@@ -32,7 +41,10 @@ export type JobRecord = {
   startingFactor?: number;
   salary: number;
   salaryHistory: SalaryChange[];
-  promotions: Promotion[];
+  promotions: RoleChange[];
+  demotions?: RoleChange[];
+  performanceReviews?: PerformanceReview[];
+  achievements?: CareerAchievement[];
 };
 export type CurrentJob = JobRecord & {
   hours: number;
@@ -73,7 +85,7 @@ export type CareerState = {
   contacts: WorkContact[];
 };
 export type CareerAction =
-  | { type: 'seek-work' | 'work-harder' | 'request-raise' | 'resign' | 'retire' }
+  | { type: 'seek-work' | 'work-harder' | 'request-raise' | 'request-promotion' | 'resign' | 'retire' }
   | { type: 'apply-job' | 'accept-job' | 'decline-job'; vacancy: string }
   | { type: 'workplace-interact'; person: string; activity: WorkInteraction }
   | { type: 'work-hours'; hours: number };

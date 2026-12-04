@@ -1,12 +1,13 @@
 import { genderLabels } from './data/veyra.ts';
 import { employerById } from './data/employers.ts';
+import { jobById } from './data/jobs.ts';
 import { programById } from './data/academics.ts';
 import { isSkillId, skills } from './data/skills.ts';
 import { canShareHobby, sharedHobbies, sharedHobbyIssue } from './engine/hobbies.ts';
 import { canStudyWith, contactGroup, relationshipActivities, relationshipIssue } from './engine/interactions.ts';
 import type { RelationshipActivity } from './engine/interactions.ts';
 import { befriendIssue, talkIssue } from './engine/simulation.ts';
-import { canMakeFriend, isCurrentCoworker, isWorkContact } from './engine/workplace.ts';
+import { canMakeFriend, isCurrentCoworker, isWorkContact, workplaceEmployer } from './engine/workplace.ts';
 import { assignedWorkInteractions, workInteractionRows, workplaceInteractionIssue } from './engine/workplaceInteractions.ts';
 import type { Action, Contact, Life } from './engine/types.ts';
 import { profileHealthRows } from './healthView.ts';
@@ -58,7 +59,8 @@ export function contactProfileRows(life: Life, person: Contact) {
   const venue = sharedMeetingPlace(life, person);
   const currentProgram = person.alive && profile.familyStudies && programById.get(profile.familyStudies.program);
   const funding = currentProgram && profile.familyStudies?.funding;
-  const employer = employerById.get(profile.currentEmployerId ?? (isWorkContact(person) && !person.departure ? person.employerId : ''));
+  const work = isWorkContact(person) ? person : undefined;
+  const employer = employerById.get((work ? workplaceEmployer(life, work) : profile.currentEmployerId) ?? '');
   const qualifications = [...new Set([...(profile.educationHistory ?? []).map(({ program }) => program), profile.educationProgram])]
     .flatMap((id) => id && programById.get(id) ? [programById.get(id)!.qualification] : []);
   return [
@@ -84,10 +86,11 @@ export function contactProfileRows(life: Life, person: Contact) {
     ...(person.birthCity ? [{ label: 'Birthplace', value: person.birthCity }] : []),
     { label: 'Occupation', value: person.occupation },
     ...(person.alive && employer ? [{ label: 'Employer', value: employer.name }] : []),
-    ...(isWorkContact(person) ? person.departure ?
-      [{ label: 'Former workplace', value: employerById.get(person.employerId)!.name },
-        { label: 'Departure', value: `${person.departure.reason} · ${person.departure.year}` }] :
-      [{ label: 'Workplace role', value: person.role }] : []),
+    ...(work && person.alive && employer ? [{ label: 'Workplace role', value: work.role }] : []),
+    ...(work?.departure && !work.positions?.length ? [{ label: 'Previous workplace', value: employerById.get(work.employerId)!.name },
+      { label: 'Departure', value: `${work.departure.reason} · ${work.departure.year}` }] : []),
+    ...(work?.positions ?? []).slice().reverse().map((position) => ({ label: `Work history · ${position.endedYear}`,
+      value: `${jobById.get(position.jobId)!.title} · ${employerById.get(position.employerId)!.name} · ${position.reason}` })),
     { label: 'Education', value: profile.education },
     ...(currentProgram ? [{ label: 'Current program', value: currentProgram.title }] : []),
     ...(funding ? [{ label: 'Education funding', value: [

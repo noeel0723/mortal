@@ -1,10 +1,11 @@
 import { employerById } from '../data/employers.ts';
 import { jobById } from '../data/jobs.ts';
 import { partTimeWorkAge, retirementAge, workHours } from '../engine/career.ts';
-import { industries, interviewChoices, interviewEvent, jobOfferEvent, workRoles, workplaceIssues } from '../engine/careerTypes.ts';
+import { industries, interviewChoices, interviewEvent, jobOfferEvent, performanceRatings, workRoles, workplaceIssues } from '../engine/careerTypes.ts';
 import { livingCategories } from '../engine/financeTypes.ts';
 import { salaryBand, salaryFactorBounds } from '../engine/pricing.ts';
 import { isWorkplaceEvent, workplaceDecisionPeople } from '../engine/workplaceEvents.ts';
+import { workplaceEmployer } from '../engine/workplace.ts';
 import type { Job } from '../data/jobs.ts';
 import type { Life } from '../engine/types.ts';
 
@@ -50,34 +51,69 @@ export function validateCareer(value: unknown, year: number, birthYear: number, 
       !Array.isArray(item.promotions) || !Array.isArray(item.salaryHistory)) return false;
     const start = item.startedYear;
     const end = typeof item.endedYear === 'number' ? item.endedYear : year;
+    if (item.demotions !== undefined && !Array.isArray(item.demotions)) return false;
+    const changesOfRole: { year: number; from: string; job: Job; kind: 'promotion' | 'demotion' }[] = [];
+    for (const kind of ['promotion', 'demotion'] as const) {
+      const entries = kind === 'promotion' ? item.promotions : item.demotions ?? [];
+      let previous = start;
+      for (const change of entries) {
+        if (!object(change) || typeof change.from !== 'string' || typeof change.to !== 'string' || !int(change.year, previous + 1, end)) return false;
+        const next = jobById.get(change.to);
+        if (!next || next.industry !== first.industry) return false;
+        changesOfRole.push({ year: change.year, from: change.from, job: next, kind });
+        previous = change.year;
+      }
+    }
+    changesOfRole.sort((a, b) => a.year - b.year);
     let previousJob = first;
     let previousYear = start;
-    const changesOfRole: { year: number; job: Job }[] = [];
-    for (const promotion of item.promotions) {
-      if (!object(promotion) || promotion.from !== previousJob.id || typeof promotion.to !== 'string' ||
-        !previousJob.promotions.includes(promotion.to) || !int(promotion.year, previousYear + 1, end)) return false;
-      previousJob = jobById.get(promotion.to)!;
-      previousYear = promotion.year;
-      changesOfRole.push({ year: previousYear, job: previousJob });
+    for (const change of changesOfRole) {
+      const [lower, higher] = change.kind === 'promotion' ? [previousJob, change.job] : [change.job, previousJob];
+      if (change.from !== previousJob.id || change.year <= previousYear ||
+        (!lower.promotions.includes(higher.id) && !lower.legacyPromotions?.includes(higher.id))) return false;
+      previousJob = change.job;
+      previousYear = change.year;
     }
     if (previousJob.id !== job.id) return false;
     let lastSalary = Number(item.startingSalary);
     let lastYear = start;
     let paidRole = first;
-    let promoted = 0;
+    let moves = 0;
     for (const change of item.salaryHistory) {
       if (!object(change) || !int(change.year, lastYear, end)) return false;
-      const promotion = changesOfRole[promoted];
-      if (change.reason === 'promotion') {
-        if (promotion?.year !== change.year) return false;
-        paidRole = promotion.job;
-        promoted++;
-      } else if (change.reason !== 'raise' || (promotion && promotion.year <= change.year)) return false;
-      if (!salaryWithin(change.salary, paidRole, change.factor) || Number(change.salary) <= lastSalary) return false;
+      const move = changesOfRole[moves];
+      if (change.reason === 'promotion' || change.reason === 'demotion') {
+        if (!move || move.year !== change.year || move.kind !== change.reason) return false;
+        paidRole = move.job;
+        moves++;
+      } else if ((change.reason !== 'raise' && change.reason !== 'merit') || (move && move.year < change.year)) return false;
+      if (!salaryWithin(change.salary, paidRole, change.factor) ||
+        (change.reason === 'demotion' ? Number(change.salary) >= lastSalary : Number(change.salary) <= lastSalary)) return false;
       lastSalary = Number(change.salary);
       lastYear = change.year;
     }
-    return lastSalary === item.salary && promoted === changesOfRole.length;
+    if (lastSalary !== item.salary || moves !== changesOfRole.length) return false;
+    if (item.performanceReviews !== undefined && !Array.isArray(item.performanceReviews)) return false;
+    const reviewed = new Map<number, Record<string, unknown>>();
+    previousYear = start;
+    for (const review of item.performanceReviews ?? []) {
+      if (!object(review) || !int(review.year, previousYear + 1, end) || !performanceRatings.some((rating) => rating === review.rating) ||
+        (review.rating === 'Medical Leave' ? review.score !== undefined : !stat(review.score))) return false;
+      const assessed = changesOfRole.findLast(({ year: changeYear }) => changeYear < Number(review.year))?.job ?? first;
+      if (review.jobId !== assessed.id) return false;
+      reviewed.set(review.year, review);
+      previousYear = review.year;
+    }
+    if (item.achievements !== undefined && !Array.isArray(item.achievements)) return false;
+    const awarded = new Set<string>();
+    for (const award of item.achievements ?? []) {
+      if (!object(award) || !int(award.year, start + 1, end) || typeof award.jobId !== 'string' ||
+        award.title !== 'Outstanding Performance' || awarded.has(award.jobId)) return false;
+      const review = reviewed.get(award.year);
+      if (review?.rating !== 'Excellent' || review.jobId !== award.jobId) return false;
+      awarded.add(award.jobId);
+    }
+    return true;
   }
 
   let previousEnd = minYear;
@@ -90,7 +126,7 @@ export function validateCareer(value: unknown, year: number, birthYear: number, 
     const current = value.current;
     if (dead || value.seeking || value.retiredYear !== null || !jobRecord(current) || Number(current.startedYear) < previousEnd ||
       ![current.performance, current.satisfaction, current.security, current.stress].every(stat) ||
-      !int(current.warnings, 0, 1) || !reviews.some((review) => review === current.review)) return false;
+      !int(current.warnings, 0, 3) || !reviews.some((review) => review === current.review)) return false;
     const job = jobById.get(String(current.jobId))!;
     if (!workHours(job).some((hours) => hours === current.hours) || (enrolled && job.type === 'full-time')) return false;
   }
@@ -113,10 +149,26 @@ export function validateCareer(value: unknown, year: number, birthYear: number, 
     if (!savedPerson(person) || typeof person.id !== 'string' || typeof person.employerId !== 'string' ||
       !employerById.has(person.employerId) || !workRoles.some((role) => role === person.role) ||
       !workContactId(person.id, person.employerId) ||
-      (person.department !== undefined && !employerById.get(person.employerId)!.industries.some((industry) => industry === person.department)) ||
+      (person.department !== undefined && !industries.some((industry) => industry === person.department)) ||
+      (person.positionStartedYear !== undefined && !dated(person.positionStartedYear)) ||
       (departure !== undefined && (!object(departure) || !dated(departure.year) ||
         !reasons.some((reason) => reason === departure.reason) || (departure.reason === 'died' && person.alive))) ||
       contacts.has(person.id) || typeof person.friend !== 'boolean') return false;
+    if (person.positions !== undefined) {
+      if (!Array.isArray(person.positions)) return false;
+      let previous = minYear;
+      for (const position of person.positions) {
+        if (!object(position) || typeof position.jobId !== 'string' || typeof position.employerId !== 'string' ||
+          !int(position.endedYear, previous, year) ||
+          (position.startedYear !== undefined && !int(position.startedYear, previous, position.endedYear)) ||
+          !int(position.salary, 0, Number.MAX_SAFE_INTEGER) || !workRoles.some((role) => role === position.role) ||
+          !(position.reason === 'promotion' || reasons.some((reason) => reason === position.reason))) return false;
+        const job = jobById.get(position.jobId);
+        if (!job || !employerById.get(position.employerId)?.industries.includes(job.industry)) return false;
+        previous = position.endedYear;
+      }
+      if (typeof person.positionStartedYear === 'number' && person.positionStartedYear < previous) return false;
+    }
     contacts.set(person.id, person.employerId);
   }
   if (value.workplaceEventYear !== undefined && !dated(value.workplaceEventYear)) return false;
@@ -125,15 +177,29 @@ export function validateCareer(value: unknown, year: number, birthYear: number, 
     const open = new Set<string>();
     for (const issue of value.workplaceIssues) {
       if (!object(issue) || typeof issue.person !== 'string' || typeof issue.employerId !== 'string' ||
-        contacts.get(issue.person) !== issue.employerId || !workplaceIssues.some((kind) => kind === issue.kind) ||
+        !contacts.has(issue.person) || !employerById.has(issue.employerId) || !workplaceIssues.some((kind) => kind === issue.kind) ||
         !dated(issue.year) || !stat(issue.severity) || (issue.resolvedYear !== undefined && !int(issue.resolvedYear, issue.year, year)) ||
         (issue.playerConduct !== undefined && issue.playerConduct !== true)) return false;
-      const key = `${issue.person}:${issue.kind}`;
+      const key = `${issue.employerId}:${issue.person}:${issue.kind}`;
       if (issue.resolvedYear === undefined && open.has(key)) return false;
       if (issue.resolvedYear === undefined) open.add(key);
     }
   }
-  return value.current === null || [0, 1, 2, 3, 4].every((index) => contacts.has(`work-${(value.current as Record<string, unknown>).employerId}-${index}`));
+  return true;
+}
+
+export function validateWorkplaceEmployment(life: Life) {
+  const contacts = new Map(life.career.contacts.map((person) => [person.id, person]));
+  for (const contact of contacts.values()) {
+    const company = workplaceEmployer(life, contact);
+    if (company && contact.department && contact.positionStartedYear !== undefined &&
+      !employerById.get(company)?.industries.includes(contact.department)) return false;
+  }
+  return (life.career.workplaceIssues ?? []).every((issue) => {
+    const person = contacts.get(issue.person);
+    return person && (person.employerId === issue.employerId || workplaceEmployer(life, person) === issue.employerId ||
+      person.positions?.some((position) => position.employerId === issue.employerId));
+  });
 }
 
 export function validateWorkplaceDecision(life: Life) {
@@ -148,7 +214,8 @@ export function validateWorkplaceDecision(life: Life) {
   const incident = pending === 'workplace-bullying' ? 'bullying' : pending === 'workplace-conflict' ? 'conflict' :
     pending === 'workplace-unfair' ? 'unfair' : undefined;
   if (incident) return !!context.supportingPerson && context.supportingPerson.role !== 'Co-worker' &&
-    !!career.workplaceIssues?.some((issue) => issue.person === decision.person && issue.kind === incident && issue.resolvedYear === undefined);
+    !!career.workplaceIssues?.some((issue) => issue.employerId === decision.employerId && issue.person === decision.person &&
+      issue.kind === incident && issue.resolvedYear === undefined);
   return pending !== 'workplace-recognition' || !!context.supportingPerson;
 }
 

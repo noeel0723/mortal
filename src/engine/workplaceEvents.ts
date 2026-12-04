@@ -9,7 +9,7 @@ import { onMedicalLeave } from './medicalFunction.ts';
 import { npcProfile, npcRandom } from './npcs.ts';
 import { communicationEnded, knownRelationship, openConcern, recordSocialExperience, takingSpace } from './relationships.ts';
 import { jobSkillStrength } from './skillIntegration.ts';
-import { activeCoworkers, isCurrentCoworker } from './workplace.ts';
+import { activeCoworkers, isCurrentCoworker, supervisorFor } from './workplace.ts';
 import { logWorkplaceIssue, reportWorkplaceIssue, settleWorkplaceIssue, showWorkplaceOutcome, workplaceReception } from './workplaceInteractions.ts';
 import type { WorkplaceOutcome } from './workplaceInteractions.ts';
 import type { Life } from './types.ts';
@@ -57,7 +57,8 @@ export function offerWorkplaceDecision(life: Life) {
   const colleague = peers[random.integer(0, Math.max(0, peers.length - 1))];
   const hostile = peers.filter(({ bond }) => bond.resentment >= 25 || bond.trust <= 28)
     .sort((a, b) => b.bond.resentment - a.bond.resentment || a.bond.trust - b.bond.trust)[0];
-  const lead = supervisor ?? manager;
+  const direct = supervisorFor(life);
+  const lead = roster.find((person) => person.id === direct?.id);
   const candidates: { id: WorkplaceEventId; person: WorkContact; supportingPerson?: WorkContact; weight: number }[] = [];
   const add = (id: WorkplaceEventId, person: WorkContact | undefined, weight: number, supportingPerson?: WorkContact) => {
     if (person) candidates.push({ id, person, supportingPerson, weight: weight * (life.seen.includes(id) ? .72 : 1) });
@@ -70,7 +71,9 @@ export function offerWorkplaceDecision(life: Life) {
   if (lead && (job.stress >= 38 || company.health < 62)) add('workplace-workload', lead, job.stress >= 60 ? 7 : 4);
   add('workplace-assignment', colleague, job.performance < 58 ? 5 : 2);
   if (job.performance >= 63 && colleague) add('workplace-recognition', lead, 5, colleague);
-  if (supervisor && manager && (supervisor.bond.trust < 36 || npcProfile(life, supervisor).traits.empathy < 35)) add('workplace-unfair', supervisor, 3, manager);
+  if (supervisor && lead === supervisor && manager && (supervisor.bond.trust < 36 || npcProfile(life, supervisor).traits.empathy < 35)) {
+    add('workplace-unfair', supervisor, 3, manager);
+  }
   if (colleague) {
     const traits = npcProfile(life, colleague).traits;
     if (traits.sociability >= 43) add('workplace-gossip', colleague, traits.loyalty < 50 ? 3 : 1);

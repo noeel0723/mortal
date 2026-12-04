@@ -16,6 +16,7 @@ import { answerCasualFollowup } from './casualConnections.ts';
 import { recordContactDeath, recordPlayerDeath, respondToDeath } from './death.ts';
 import { annualFinance } from './finance.ts';
 import { enqueueNotice, eventTitle, recordNotice, resultMeter } from './eventNotices.ts';
+import { onMedicalLeave } from './medicalFunction.ts';
 import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
 import { applyFamilyDriving, offerFirstDrivingLessons } from './familyDriving.ts';
 import { ageFamilyOpportunities, applyFamily, deliverPregnancies } from './familyLife.ts';
@@ -58,7 +59,7 @@ import { advanceContactOccupation, currentClass, findContact, isPeer } from './s
 import { ageSkills, cloneSkills, incidentalPractice, setHobby, trainSkill } from './skills.ts';
 import { developAcademicSkills } from './skillIntegration.ts';
 import { holdShowcase } from './skillShowcases.ts';
-import { advanceWorkplace, ageWorkplace, canMakeFriend, coworkerAcquaintanceThreshold, isWorkContact, reconcileLegacyWorkplace } from './workplace.ts';
+import { advanceWorkplace, advanceWorkplaceDepartures, ageWorkplace, canMakeFriend, coworkerAcquaintanceThreshold, isWorkContact, reconcileLegacyWorkplace } from './workplace.ts';
 import { answerWorkplaceDecision, isWorkplaceEvent, offerWorkplaceDecision } from './workplaceEvents.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
 import { advanceSocialGraph, introduceThroughFriend } from './socialGraph.ts';
@@ -103,6 +104,7 @@ function ageUp(life: Life) {
   recoverNightlifeEnergy(life);
   character.age += 1;
   life.year += 1;
+  const employmentLeave = onMedicalLeave(life);
   recoverAnnualStress(life);
   const age = character.age;
   const naturalHealthChange = age < 18 ? random.integer(0, 1) : age < 45 ? random.integer(-1, 1) :
@@ -190,7 +192,8 @@ function ageUp(life: Life) {
   offerFirstDrivingLessons(life);
   ageFamilyOpportunities(life);
   const graduated = advanceAcademics(life, random, completedActions);
-  advanceCareer(life, random);
+  advanceWorkplaceDepartures(life);
+  advanceCareer(life, random, employmentLeave);
   advanceWorkplace(life);
   if (age === movingAge) recordNotice(life, 'life', 'Moving Out',
     'I can stay with family, rent a place, or ask a parent to help buy my first home. I can manage where I live under Housing.');
@@ -626,7 +629,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       friendshipResponse(life, person);
       break;
     }
-    case 'seek-work': case 'work-harder': case 'request-raise': case 'resign': case 'retire':
+    case 'seek-work': case 'work-harder': case 'request-raise': case 'request-promotion': case 'resign': case 'retire':
     case 'apply-job': case 'accept-job': case 'decline-job': case 'work-hours': case 'workplace-interact': {
       const issue = performCareerAction(life, action);
       if (issue) return { error: issue };

@@ -27,7 +27,7 @@ import type { Life, ProfileInput } from '../engine/types.ts';
 import { cities, genders } from '../data/veyra.ts';
 import { identityGenders, sexualities } from '../engine/identity.ts';
 import { validAcademicDecision, validAcademicState, validSchoolClubHistory } from './academicCodec.ts';
-import { validateCareer, validateFinance, validateRecruitment, validateWorkplaceDecision } from './careerCodec.ts';
+import { validateCareer, validateFinance, validateRecruitment, validateWorkplaceDecision, validateWorkplaceEmployment } from './careerCodec.ts';
 import { allContacts, newSocial, syncNpcs } from '../engine/npcs.ts';
 import { reconcileLegacyWorkplace } from '../engine/workplace.ts';
 import { restoreLegacyNpcUnions } from '../engine/npcUnions.ts';
@@ -229,7 +229,7 @@ export function decodeLife(json: string): Life {
     life.finance = initialFinance();
   } else if (!validateCareer(value.career, year, Number(character.birthYear), !!life.academic.enrollment,
     !!character.causeOfDeath, (person): person is Record<string, unknown> => savedPerson(person, true)) ||
-    !validateFinance(value.finance, year, Number(character.birthYear)) || !validateRecruitment(life) || !validateWorkplaceDecision(life)) {
+    !validateFinance(value.finance, year, Number(character.birthYear)) || !validateRecruitment(life)) {
     throw new Error('This saved life has invalid career or finance data.');
   }
   if (version < 6) {
@@ -248,6 +248,7 @@ export function decodeLife(json: string): Life {
     }
     restoreLegacyNpcUnions(life, allContacts(life));
   }
+  if (!validateWorkplaceEmployment(life) || !validateWorkplaceDecision(life)) throw new Error('This saved life has invalid workplace data.');
   if (!validAcademicDecision(life)) throw new Error('This saved life has an invalid academic decision.');
   if (!validSchoolClubHistory(life)) throw new Error('This saved life has invalid school club history.');
   if (!validGeneticRecords(life)) throw new Error('This saved life has invalid genetic data.');

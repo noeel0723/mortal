@@ -15,7 +15,7 @@ import { indexedCents, marketSalaryFactor } from './pricing.ts';
 import { national } from './world.ts';
 import { seededRandom } from './random.ts';
 import { workRoles } from './careerTypes.ts';
-import type { EndReason, Industry, WorkContact } from './careerTypes.ts';
+import type { EndReason, Industry, NpcPosition, WorkContact } from './careerTypes.ts';
 import type { Contact, Life } from './types.ts';
 
 export const coworkerAcquaintanceThreshold = 70;
@@ -37,12 +37,36 @@ export function activeCoworkers(life: Life) {
   return life.career.contacts.filter((person) => isCurrentCoworker(life, person) && (!person.department || person.department === job?.industry));
 }
 
-export function isCurrentCoworker(life: Life, person: WorkContact) {
-  return person.alive && !person.departure && person.employerId === life.career.current?.employerId;
+export function workplaceEmployer(life: Life, person: WorkContact) {
+  const profile = life.social.profiles[person.id];
+  return profile?.currentEmployerId ?? (person.departure ? undefined : person.employerId);
 }
 
-export function isWorkplaceEmployee(person: Contact): person is WorkContact {
-  return isWorkContact(person) && person.alive && !person.departure;
+export function isCurrentCoworker(life: Life, person: WorkContact) {
+  const employer = life.career.current?.employerId;
+  return !!employer && person.alive && workplaceEmployer(life, person) === employer;
+}
+
+export function isWorkplaceEmployee(life: Life, person: Contact): person is WorkContact {
+  return isWorkContact(person) && person.alive && !!workplaceEmployer(life, person);
+}
+
+export function supervisorFor(life: Life) {
+  const role = life.career.current && jobById.get(life.career.current.jobId)?.leadership;
+  const team = activeCoworkers(life);
+  if (role === 'Manager') return undefined;
+  const manager = team.find((person) => person.role === 'Manager');
+  return role === 'Supervisor' ? manager : team.find((person) => person.role === 'Supervisor') ?? manager;
+}
+
+export function leadershipAvailable(life: Life, employerId: string, job: Job, candidate?: string) {
+  const role = job.leadership;
+  if (!role) return true;
+  const player = life.career.current?.employerId === employerId ? jobById.get(life.career.current.jobId) : undefined;
+  if (candidate && player?.industry === job.industry && player.leadership === role) return false;
+  return !life.career.contacts.some((person) => person.id !== candidate && person.role === role &&
+    isWorkplaceEmployee(life, person) && workplaceEmployer(life, person) === employerId &&
+    (!person.department || person.department === job.industry));
 }
 
 const slots = [workRoles[0], workRoles[1], workRoles[2], workRoles[2], workRoles[2]] as const;
@@ -51,11 +75,11 @@ const departments: Record<Industry, { jobs: readonly string[]; leads: readonly [
   Healthcare: { jobs: ['doctor', 'clinic-lead', 'doctor', 'registered-nurse', 'medical-assistant'], leads: ['Medical Supervisor', 'Clinic Manager'] },
   Education: { jobs: ['department-head', 'department-head', 'teacher', 'teacher', 'teaching-assistant'], leads: ['Department Head', 'Principal'] },
   Legal: { jobs: ['lawyer', 'legal-coordinator', 'lawyer', 'legal-assistant', 'legal-coordinator'], leads: ['Senior Lawyer', 'Legal Manager'] },
-  Retail: { jobs: ['retail-supervisor', 'retail-supervisor', 'cashier', 'retail-assistant', 'weekend-cashier'], leads: ['Shift Supervisor', 'Store Manager'] },
+  Retail: { jobs: ['retail-supervisor', 'store-manager', 'cashier', 'retail-assistant', 'weekend-cashier'], leads: ['Shift Supervisor', 'Store Manager'] },
   Hospitality: { jobs: ['restaurant-supervisor', 'restaurant-supervisor', 'cook', 'restaurant-crew', 'barista'], leads: ['Shift Supervisor', 'Service Manager'] },
   Administration: { jobs: ['office-coordinator', 'operations-manager', 'administrator', 'office-assistant', 'records-clerk'], leads: ['Office Coordinator', 'Operations Manager'] },
-  Finance: { jobs: ['senior-analyst', 'senior-analyst', 'financial-analyst', 'accountant', 'accounts-assistant'], leads: ['Finance Supervisor', 'Finance Manager'] },
-  Engineering: { jobs: ['senior-engineer', 'senior-engineer', 'junior-engineer', 'research-technician', 'junior-engineer'], leads: ['Lead Engineer', 'Engineering Manager'] },
+  Finance: { jobs: ['senior-analyst', 'finance-manager', 'financial-analyst', 'accountant', 'accounts-assistant'], leads: ['Finance Supervisor', 'Finance Manager'] },
+  Engineering: { jobs: ['senior-engineer', 'engineering-department-manager', 'junior-engineer', 'research-technician', 'junior-engineer'], leads: ['Lead Engineer', 'Engineering Manager'] },
   'Creative & Media': { jobs: ['design-lead', 'communications-specialist', 'communications-specialist', 'media-assistant', 'freelance-assistant'], leads: ['Production Supervisor', 'Studio Manager'] },
 };
 
@@ -87,6 +111,16 @@ function appoint(life: Life, person: WorkContact, job: Job, employerId: string) 
   profile.currentEmployerId = employerId;
   profile.job = job.id;
   profile.income = indexedCents((job.salary[0] + job.salary[1]) / 2, marketSalaryFactor(life.world, job, employerId));
+  person.department = job.industry;
+  person.positionStartedYear = life.year;
+}
+
+function archivePosition(life: Life, person: WorkContact, employerId: string, reason: NpcPosition['reason']) {
+  const profile = ensureNpc(life, person);
+  if (profile.job) person.positions = [...(person.positions ?? []), { employerId, jobId: profile.job,
+    salary: profile.income, role: person.role, endedYear: life.year, reason,
+    ...(person.positionStartedYear !== undefined && { startedYear: person.positionStartedYear }) }];
+  delete person.positionStartedYear;
 }
 
 function assignStaffBackground(life: Life, person: WorkContact, job: Job, credential: ReturnType<typeof credentialFor>) {
@@ -106,10 +140,22 @@ function assignStaffBackground(life: Life, person: WorkContact, job: Job, creden
 
 export function reconcileLegacyWorkplace(life: Life) {
   for (const person of life.career.contacts) {
-    if (!isWorkplaceEmployee(person) || person.department) continue;
+    if (!isWorkplaceEmployee(life, person)) continue;
     const profile = ensureNpc(life, person);
-    const employer = employerById.get(person.employerId)!;
     const currentJob = profile.job ? jobById.get(profile.job) : undefined;
+    if (person.department) {
+      if (person.positionStartedYear === undefined && currentJob) {
+        const employerId = workplaceEmployer(life, person)!;
+        if (workplaceOffersRole(employerId, currentJob.id)) {
+          person.department = currentJob.industry;
+          if (person.departure || person.occupation === currentJob.title) {
+            person.role = currentJob.leadership ?? 'Co-worker';
+          }
+        }
+      }
+      continue;
+    }
+    const employer = employerById.get(person.employerId)!;
     const hasLeft = profile.status !== 'employed' || profile.familyStudies || (currentJob && !workplaceOffersRole(employer.id, currentJob.id));
     if (hasLeft) {
       person.departure = { year: life.year, reason: profile.status === 'retired' ? 'retired' : currentJob ? 'changed jobs' : 'resigned' };
@@ -136,14 +182,20 @@ export function ensureWorkplace(life: Life, employerId: string) {
   const current = life.career.current;
   const industry = (current && jobById.get(current.jobId)?.industry) ?? employer.industries[0]!;
   const known = life.career.contacts.filter((person) => person.employerId === employerId);
+  const roster = life.career.contacts.filter((person) => isWorkplaceEmployee(life, person) &&
+    workplaceEmployer(life, person) === employerId && (!person.department || person.department === industry));
+  const playerRole = current?.employerId === employerId ? jobById.get(current.jobId)?.leadership : undefined;
+  const peers = roster.filter((person) => person.role === 'Co-worker').length;
   const pickName = npcNamePicker(life);
   const team: WorkContact[] = [];
   for (const [index, role] of slots.entries()) {
+    if (role === 'Co-worker' ? index < peers + 2 : playerRole === role || roster.some((person) => person.role === role)) continue;
+    if (role !== 'Co-worker' && life.career.contacts.some((person) => person.positions?.some((position) =>
+      position.employerId === employerId && position.endedYear === life.year && position.role === role &&
+      jobById.get(position.jobId)?.industry === industry))) continue;
     const stem = `work-${employerId}-${index}`;
     const people = known.filter(({ id }) => id === stem || id.startsWith(`${stem}-`));
-    const existing = people.find((person) => isWorkplaceEmployee(person) && (!person.department || person.department === industry));
     const job = roleAt(employerId, industry, index);
-    if (existing) continue;
     let id = stem;
     for (let generation = 2; people.some((person) => person.id === id); generation++) id = `${stem}-${generation}`;
     const random = npcRandom(life, id);
@@ -167,19 +219,22 @@ export function ensureWorkplace(life: Life, employerId: string) {
   if (team.length) record(life, 'career', `I met ${known.length ? 'new team members' : 'my team'} at ${employer.name}: ${introductionsList(team)}.`);
 }
 
-export function advanceWorkplace(life: Life) {
+export function advanceWorkplaceDepartures(life: Life) {
   reconcileLegacyWorkplace(life);
   const active = life.career.current?.employerId;
   const economy = national(life.world);
-  for (const person of life.career.contacts.filter(isWorkplaceEmployee)) {
+  for (const person of life.career.contacts.filter((contact) => isWorkplaceEmployee(life, contact))) {
+    if (person.positionStartedYear === life.year) continue;
     const profile = ensureNpc(life, person);
-    const employer = life.world.employers[person.employerId]!;
+    const employerId = workplaceEmployer(life, person)!;
+    const employer = life.world.employers[employerId]!;
     const random = npcRandom(life, `staff:${person.id}`, life.year);
     const { ambition, discipline, riskTolerance } = profile.traits;
     const stress = 100 - employer.health;
     const current = profile.job ? jobById.get(profile.job) : undefined;
     const vacancies = () => jobs.filter((job) => job.industry === current?.industry && qualifiedNpc(person.age, profile, job))
-      .flatMap((job) => employersForJob(job.id).filter((company) => company.id !== person.employerId && company.city === person.city &&
+      .flatMap((job) => employersForJob(job.id).filter((company) => company.id !== employerId && company.city === person.city &&
+        leadershipAvailable(life, company.id, job, person.id) &&
         (life.world.employers[company.id]?.demand ?? 0) >= employer.demand).map((company) => ({ job, company })));
     let reason: EndReason | undefined;
     if (profile.status === 'retired' || (person.age >= 65 && (person.age >= 70 || random.next() < .42))) reason = 'retired';
@@ -190,11 +245,13 @@ export function advanceWorkplace(life: Life) {
     const movement = options[random.integer(0, Math.max(0, options.length - 1))];
     if (movement) reason = 'changed jobs';
     if (reason) {
+      archivePosition(life, person, employerId, reason);
       person.departure = { year: life.year, reason };
       delete profile.currentEmployerId;
       if (movement) {
         appoint(life, person, movement.job, movement.company.id);
         person.occupation = movement.job.title;
+        person.role = movement.job.leadership ?? 'Co-worker';
       } else {
         profile.job = null;
         profile.status = reason === 'retired' ? 'retired' : 'seeking';
@@ -204,17 +261,31 @@ export function advanceWorkplace(life: Life) {
       const text = movement ? `${person.name} left for a ${movement.job.title} position at ${movement.company.name}.` :
         `${person.name} ${reason === 'retired' ? 'retired' : reason === 'resigned' ? 'resigned' : reason === 'dismissed' ? 'was dismissed' : 'lost their role in a restructuring'}.`;
       remember(life, person, text);
-      if (active === person.employerId || person.friend) record(life, 'career', text);
-      continue;
+      if (active === employerId || person.friend) record(life, 'career', text);
     }
-    const promotion = current?.promotions.map((id) => jobById.get(id)!).find((job) => workplaceOffersRole(person.employerId, job.id) && qualifiedNpc(person.age, profile, job));
-    if (promotion && random.next() < (ambition + discipline) / 2600) {
-      appoint(life, person, promotion, person.employerId);
+  }
+}
+
+export function advanceWorkplace(life: Life) {
+  const active = life.career.current?.employerId;
+  for (const person of life.career.contacts.filter((contact) => isWorkplaceEmployee(life, contact))) {
+    const profile = ensureNpc(life, person);
+    const employerId = workplaceEmployer(life, person)!;
+    const employer = life.world.employers[employerId]!;
+    if (person.positionStartedYear === life.year || employer.health < 40 || employer.demand < 31) continue;
+    const current = profile.job ? jobById.get(profile.job) : undefined;
+    const promotion = current?.promotions.map((id) => jobById.get(id)!).find((job) =>
+      workplaceOffersRole(employerId, job.id) && leadershipAvailable(life, employerId, job, person.id) && qualifiedNpc(person.age, profile, job));
+    const { ambition, discipline } = profile.traits;
+    if (promotion && npcRandom(life, `staff-promotion:${person.id}`, life.year).next() < (ambition + discipline + employer.demand) / 2100) {
+      archivePosition(life, person, employerId, 'promotion');
+      appoint(life, person, promotion, employerId);
       person.occupation = promotion.title;
+      person.role = promotion.leadership ?? 'Co-worker';
       profile.promotionYear = life.year;
-      const text = `${person.name} was promoted to ${promotion.title} at ${employerById.get(person.employerId)!.name}.`;
+      const text = `${person.name} was promoted to ${promotion.title} at ${employerById.get(employerId)!.name}.`;
       remember(life, person, text);
-      if (active === person.employerId || person.friend) record(life, 'career', text);
+      if (active === employerId || person.friend) record(life, 'career', text);
     }
   }
   if (active) ensureWorkplace(life, active);
@@ -227,7 +298,10 @@ export function ageWorkplace(life: Life, maxAge: number, aged = new Set<string>(
     person.age += 1;
     if (person.age > 60) person.health = clamp(person.health - 2);
     if (person.age >= maxAge || !person.health) {
-      if (!person.departure) person.departure = { year: life.year, reason: 'died' };
+      const employerId = workplaceEmployer(life, person);
+      if (employerId) archivePosition(life, person, employerId, 'died');
+      delete ensureNpc(life, person).currentEmployerId;
+      person.departure = { year: life.year, reason: 'died' };
       recordContactDeath(life, person, !person.health ? 'Declining health' : 'Natural causes', 'career');
     }
     progressNpcHairAtBoundary(life.seed, person, person.age - 1);

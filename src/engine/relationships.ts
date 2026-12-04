@@ -215,7 +215,7 @@ export function relationshipCondition(life: Life, person: Contact) {
 export function sharedMeetingPlace(life: Life, person: Contact): { kind: 'Campus' | 'Workplace'; city: City } | undefined {
   if (!person.alive) return;
   if (isWorkContact(person) && isCurrentCoworker(life, person)) {
-    const employer = employerById.get(person.employerId);
+    const employer = employerById.get(life.career.current!.employerId);
     if (employer) return { kind: 'Workplace', city: employer.city };
   }
   const enrollment = life.academic.enrollment;

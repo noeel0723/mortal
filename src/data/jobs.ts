@@ -1,5 +1,5 @@
 import type { QualificationLevel } from '../engine/academicTypes.ts';
-import type { EmploymentType, Industry } from '../engine/careerTypes.ts';
+import type { EmploymentType, Industry, WorkplaceRole } from '../engine/careerTypes.ts';
 import type { Stat } from '../engine/types.ts';
 import type { SkillId } from './skills.ts';
 
@@ -8,6 +8,8 @@ export type Job = {
   qualification: QualificationLevel | null; tags: readonly string[]; experience: number;
   attributes: readonly [Stat, Stat]; salary: readonly [number, number]; hours: number; stress: number; promotions: readonly string[];
   skill?: { id: SkillId; minimum: number };
+  leadership?: Exclude<WorkplaceRole, 'Co-worker'>;
+  legacyPromotions?: readonly string[];
 };
 
 export const legacyRecruitmentJobs: readonly Job[] = [
@@ -60,8 +62,41 @@ export const legacyRecruitmentJobs: readonly Job[] = [
   { id: 'business-executive', title: 'Business Executive', industry: 'Administration', age: 26, type: 'full-time', qualification: 'undergraduate', tags: ['management', 'executive'], experience: 6, skill: { id: 'business-management', minimum: 20 }, attributes: ['discipline', 'charisma'], salary: [144000, 198000], hours: 46, stress: 61, promotions: [] },
 ];
 
+const progression: Readonly<Partial<Record<string, Partial<Pick<Job, 'leadership' | 'promotions' | 'legacyPromotions'>>>>> = {
+  'retail-assistant': { promotions: ['cashier'] },
+  'retail-supervisor': { leadership: 'Supervisor', promotions: ['store-manager'] },
+  'barista': { promotions: ['restaurant-crew'] },
+  'restaurant-supervisor': { leadership: 'Supervisor' },
+  'office-coordinator': { leadership: 'Supervisor' },
+  administrator: { leadership: 'Supervisor' },
+  'operations-manager': { leadership: 'Manager' },
+  'business-executive': { leadership: 'Manager' },
+  'support-lead': { leadership: 'Supervisor' },
+  'senior-software': { leadership: 'Supervisor' },
+  'engineering-manager': { leadership: 'Manager' },
+  'clinic-lead': { leadership: 'Supervisor' },
+  'senior-analyst': { leadership: 'Supervisor', promotions: ['finance-manager'] },
+  'teaching-assistant': { promotions: ['teacher'] },
+  'department-head': { leadership: 'Supervisor' },
+  'senior-engineer': { leadership: 'Supervisor', promotions: ['engineering-department-manager'] },
+  'legal-coordinator': { leadership: 'Supervisor' },
+  'graphic-designer': { promotions: ['senior-designer'], legacyPromotions: ['design-lead'] },
+  'design-lead': { leadership: 'Supervisor' },
+};
+
 export const jobs: readonly Job[] = [
-  ...legacyRecruitmentJobs.map((job) => job.id === 'retail-assistant' || job.id === 'barista' ? { ...job, age: 16 } : job),
+  ...legacyRecruitmentJobs.map((job) => ({ ...job, ...(job.id === 'retail-assistant' || job.id === 'barista' ? { age: 16 } : {}), ...progression[job.id] })),
+  { id: 'store-manager', title: 'Store Manager', industry: 'Retail', age: 23, type: 'full-time', qualification: null, tags: [], experience: 5,
+    attributes: ['discipline', 'charisma'], salary: [86000, 119000], hours: 42, stress: 52, promotions: [], leadership: 'Manager' },
+  { id: 'finance-manager', title: 'Finance Manager', industry: 'Finance', age: 26, type: 'full-time', qualification: 'undergraduate',
+    tags: ['finance', 'economic-research'], experience: 6, attributes: ['smarts', 'discipline'], salary: [138000, 183000],
+    hours: 42, stress: 57, promotions: [], leadership: 'Manager' },
+  { id: 'engineering-department-manager', title: 'Engineering Manager', industry: 'Engineering', age: 26, type: 'full-time',
+    qualification: 'undergraduate', tags: ['engineering'], experience: 6, attributes: ['discipline', 'charisma'], salary: [149000, 201000],
+    hours: 42, stress: 56, promotions: [], leadership: 'Manager' },
+  { id: 'senior-designer', title: 'Senior Designer', industry: 'Creative & Media', age: 21, type: 'full-time',
+    qualification: 'undergraduate', tags: ['design'], experience: 2, attributes: ['creativity', 'discipline'], salary: [88000, 123000],
+    hours: 39, stress: 40, promotions: ['design-lead'] },
   { id: 'weekend-cashier', title: 'Weekend Cashier', industry: 'Retail', age: 16, type: 'part-time', qualification: null, tags: [], experience: 0, attributes: ['discipline', 'charisma'], salary: [27000, 39000], hours: 12, stress: 25, promotions: [] },
   { id: 'weekend-restaurant-crew', title: 'Weekend Restaurant Crew', industry: 'Hospitality', age: 16, type: 'part-time', qualification: null, tags: [], experience: 0, attributes: ['discipline', 'health'], salary: [29000, 41000], hours: 16, stress: 29, promotions: [] },
   { id: 'library-assistant', title: 'Library Assistant', industry: 'Education', age: 16, type: 'part-time', qualification: null, tags: [], experience: 0, attributes: ['smarts', 'discipline'], salary: [24000, 36500], hours: 12, stress: 17, promotions: [] },

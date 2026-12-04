@@ -58,6 +58,7 @@ export function careerRows(life: Life) {
   const rows: { label: string; value: string | number }[] = [];
   if (job) {
     const definition = jobById.get(job.jobId)!;
+    const review = job.performanceReviews?.at(-1);
     rows.push(
       { label: 'Employment', value: employmentStatus(life) },
       { label: 'Industry', value: definition.industry },
@@ -69,6 +70,7 @@ export function careerRows(life: Life) {
       { label: 'Employer stability', value: `${life.world.employers[job.employerId]!.stability} / 100` },
       { label: 'Economic regime', value: regimeLabels[national(life.world).regime] },
     );
+    if (review) rows.push({ label: 'Latest review', value: review.score === undefined ? review.rating : `${review.rating} · ${review.score}%` });
   } else if (life.career.experience > 0) rows.push({ label: 'Professional experience', value: `${life.career.experience} years` });
   if (life.career.retiredYear !== null) rows.push({ label: 'Retired in', value: life.career.retiredYear });
   return rows;
@@ -151,11 +153,20 @@ export function careerTimeline(life: Life) {
     title: jobById.get(item.jobId)!.title,
     rows: [
       { label: 'Employer', value: employerById.get(item.employerId)!.name },
+      { label: 'Starting position', value: jobById.get(item.initialJobId)!.title },
       { label: 'Employment dates', value: `${item.startedYear}–${item.endedYear ?? 'present'}` },
-      { label: 'Reason', value: item.reason },
-      { label: 'Starting salary', value: money(item.startingSalary) }, { label: 'Final salary', value: money(item.salary) },
-      ...item.promotions.map((promotion) => ({ label: `Promotion · ${promotion.year}`, value: jobById.get(promotion.to)!.title })),
-      ...item.salaryHistory.map((change) => ({ label: `Salary after ${change.reason} · ${change.year}`, value: money(change.salary) })),
+      ...(item.endedYear !== null ? [{ label: 'Reason for leaving', value: item.reason === 'redundant' ? 'Layoff' : item.reason }] : []),
+      { label: 'Starting salary', value: money(item.startingSalary) },
+      { label: item.endedYear === null ? 'Current salary' : 'Final salary', value: money(item.salary) },
+      ...[
+        ...item.promotions.map((move) => ({ year: move.year, label: 'Promotion', value: jobById.get(move.to)!.title })),
+        ...(item.demotions ?? []).map((move) => ({ year: move.year, label: 'Demotion', value: jobById.get(move.to)!.title })),
+        ...item.salaryHistory.map((change) => ({ year: change.year,
+          label: change.reason === 'merit' ? 'Merit raise' : `Salary after ${change.reason}`, value: money(change.salary) })),
+        ...(item.performanceReviews ?? []).map(({ year, rating, score, jobId }) => ({ year, label: 'Performance review',
+          value: `${rating}${score === undefined ? '' : ` · ${score}%`} · ${jobById.get(jobId)!.title}` })),
+        ...(item.achievements ?? []).map(({ year, title }) => ({ year, label: 'Achievement', value: title })),
+      ].sort((a, b) => b.year - a.year).map(({ year, label, value }) => ({ label: `${label} · ${year}`, value })),
     ],
   }));
 }
