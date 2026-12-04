@@ -374,7 +374,7 @@ try {
   const activities = page.getByRole('navigation', { name: 'Activities menu' });
   await activities.getByRole('button', { name: 'Love', exact: true }).waitFor();
   assert.deepEqual(await activities.locator('.play-row-main > strong').allTextContents(),
-    ['Accessories', 'Adoption', 'Doctor', 'Fertility', 'Identity', 'Love', 'Mind & Body', 'Plastic Surgery', 'Salon & Spa']);
+    ['Accessories', 'Adoption', 'Doctor', 'Fertility', 'Identity', 'Love', 'Mind & Body', 'Nightlife', 'Plastic Surgery', 'Salon & Spa']);
   assert.equal(await page.locator('.play-group h2').count(), 0);
   await openPlayPage(page, slot, 'mind-body');
   await heading('Mind & Body').waitFor();

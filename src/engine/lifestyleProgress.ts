@@ -6,7 +6,7 @@ import { clamp, postTransaction } from './journal.ts';
 import { dependentChildren } from './household.ts';
 import { isFamily } from './npcs.ts';
 import { localExpense } from './pricing.ts';
-import { activeFor, communicationEnded, recordSocialExperience, trackConnection } from './relationships.ts';
+import { activeFor, communicationEnded, inPersonIssue, recordSocialExperience, trackConnection } from './relationships.ts';
 import { findContact } from './school.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
 import { openingIssue, skillAt, skillRandom } from './skills.ts';
@@ -110,7 +110,10 @@ export function lifestyleActionIssue(life: Life, action: LifestyleAction): strin
   } else {
     const person = findContact(life, action.person);
     if (!Object.hasOwn(togetherLabels, action.activity) || age < 6 || !person || !eligibleCompanion(life, person)) return 'Choose an eligible family member, friend, or partner.';
-    if (action.activity !== 'support' && person.city !== life.character.city) return 'Meet in the same city first.';
+    if (action.activity !== 'support') {
+      const location = inPersonIssue(life, person);
+      if (location) return location;
+    }
     if (action.activity === 'exercise' && (age < 8 || person.age < 8 || Math.min(attributes.health, person.health) < 43 || illness(life) === 'severe')) {
       return 'Choose a lighter shared activity.';
     }

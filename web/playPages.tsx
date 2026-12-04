@@ -6,6 +6,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { cinemaOptions, opensCinema, type ActivityControl } from '../src/activityView';
 import { activityCatalog } from './activityCatalog';
+import { afterpartyVisible, nightlife, nightlifeCompanions, nightlifeIds, nightlifeIssue, nightlifePrice } from '../src/engine/nightlife';
+import type { NightlifeAction, NightlifeId } from '../src/engine/nightlife';
 import { walkIssue, walkMinutes, walkPaces, wellbeingIssue } from '../src/engine/wellbeing';
 import type { WalkPlan } from '../src/engine/wellbeing';
 import { lifestyleDetails, lifestyleFacts, lifestylePages, mindAndBodyGroups } from '../src/lifestyleView';
@@ -143,6 +145,7 @@ export const pageTitles = {
   love: 'Love',
   threesome: 'Threesome',
   'mind-body': 'Mind & Body',
+  nightlife: 'Nightlife',
   'wellbeing-routines': 'Wellbeing & Routines',
   'salon-spa': 'Salon & Spa',
   ...lifestylePages,
@@ -251,6 +254,7 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   love: 'activities',
   threesome: 'love',
   'mind-body': 'activities',
+  nightlife: 'activities',
   'wellbeing-routines': 'statistics',
   'salon-spa': 'activities',
   fitness: 'wellbeing-routines', nutrition: 'wellbeing-routines', sleep: 'wellbeing-routines', mental: 'wellbeing-routines', entertainment: 'wellbeing-routines', leisure: 'wellbeing-routines',
@@ -1065,6 +1069,62 @@ function MindAndBodyPage({ life, go }: { life: Life; go: Navigate }) {
   </>;
 }
 
+function NightlifePage({ life }: { life: Life }) {
+  const { busy, dispatch, problem, clearMessage } = useGame();
+  const [selection, select] = useState<NightlifeAction>();
+  const option = selection && nightlife[selection.outing];
+  const companions = selection ? nightlifeCompanions(life, selection.outing) : [];
+  const issue = selection && nightlifeIssue(life, selection);
+  const note = selection && {
+    bar: 'A drink can help you unwind. Having too much can leave you tired or make the evening take a bad turn.',
+    club: 'You’re more likely to meet someone here, but a crowded night out can be tiring.',
+    'house-party': 'Go with someone you know or see who’s there. The mix of guests can make the evening fun or tense.',
+    hangout: 'A quiet place to catch up with a friend or partner.',
+    afterparty: 'Stay out a little longer. You can decide whether to pursue anything further.',
+  }[selection.outing];
+
+  function open(outing: NightlifeId) {
+    clearMessage();
+    const action: NightlifeAction = { type: 'nightlife', outing };
+    const firstCompanion = nightlifeCompanions(life, outing)[0];
+    select(firstCompanion && (outing === 'afterparty' || outing === 'hangout') ? { ...action, person: firstCompanion.id } : action);
+  }
+
+  return <>
+    <FlatDirectory label="Nightlife menu">
+      {nightlifeIds.filter((id) => id !== 'afterparty' || afterpartyVisible(life)).map((id) => {
+        const item = nightlife[id];
+        return <MenuRow key={id} title={item.title} icon={item.icon} opensDialog
+          detail={life.character.age < item.age ? `Available from age ${item.age}` : item.description}
+          disabled={busy || !!life.character.causeOfDeath} onClick={() => open(id)} />;
+      })}
+    </FlatDirectory>
+    {selection && option && !life.pending && !life.notices.length && <DetailDialog title={option.title}
+      titleIcon={<Icon name={option.icon} />} variant="activity" onDismiss={() => { if (!busy) select(undefined); }}>
+      <form className="activity-form field-grid" onSubmit={(event) => {
+        event.preventDefault();
+        if (!busy && !issue) void dispatch(selection).then((ok) => { if (ok) select(undefined); });
+      }}>
+        <p>{note}</p>
+        {companions.length > 0 && <label>{selection.outing === 'house-party' ? 'Host' : 'Company'}
+          <select value={selection.person ?? ''} onChange={(event) => select({ ...selection, person: event.target.value || undefined })}>
+            <option value="">{selection.outing === 'afterparty' ? 'Meet someone new' :
+              selection.outing === 'house-party' ? 'See who invited you' : 'Go alone'}</option>
+            {companions.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+          </select>
+        </label>}
+        {(selection.outing === 'club' || selection.outing === 'house-party') && life.character.age >= option.age &&
+          <label className="nightlife-option"><input type="checkbox" checked={!!selection.flirt}
+            onChange={(event) => select({ ...selection, flirt: event.target.checked })} /> Open to flirting</label>}
+        <Rows items={[{ label: 'Cost', value: money(nightlifePrice(life, selection.outing)) }]} />
+        {issue && <p className="healthcare-hint" role="status">{issue}</p>}
+        <Feedback error={problem} />
+        <Button type="submit" kind="primary" disabled={busy || !!issue}>{selection.outing === 'afterparty' ? 'Go to the Afterparty' : 'Go Out'}</Button>
+      </form>
+    </DetailDialog>}
+  </>;
+}
+
 function SalonSpaPage({ life }: { life: Life }) {
   const { busy, dispatch, problem, clearMessage } = useGame();
   const [selection, select] = useState<{ service: typeof salonSpaMenu[number]; index: number }>();
@@ -1765,6 +1825,8 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       return <GroupEncounter life={life} />;
     case 'mind-body':
       return <MindAndBodyPage life={life} go={go} />;
+    case 'nightlife':
+      return <NightlifePage life={life} />;
     case 'salon-spa':
       return <SalonSpaPage life={life} />;
     case 'wellbeing-routines':

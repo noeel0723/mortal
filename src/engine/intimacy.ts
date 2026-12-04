@@ -17,6 +17,7 @@ import { completedEnlargement } from './plasticSurgery.ts';
 import type { Contact, Life } from './types.ts';
 
 export const intimacyEvents = ['social-make-love', 'social-hookup', 'social-contact-hookup', 'social-threesome'] as const;
+export const afterpartyInvitation = 'nightlife:afterparty-invitation';
 export type IntimacyEvent = typeof intimacyEvents[number];
 export const isIntimacyEvent = (id: string | null): id is IntimacyEvent => intimacyEvents.some((event) => event === id);
 const isPartner = (life: Life, person: Contact) => isActiveRomance(romanceFor(life, person.id));
@@ -74,7 +75,7 @@ export function intimacyIssue(life: Life, action: IntimacyAction | { encounter: 
     (first && second && canShareInvitation(life, first, second) ? null : 'Choose two different, unrelated people.');
 }
 
-export function prepareIntimacy(life: Life, action: IntimacyAction) {
+export function prepareIntimacy(life: Life, action: IntimacyAction, afterparty = false) {
   const issue = intimacyIssue(life, action);
   if (issue) return issue;
   if (action.encounter === 'make-love') return { event: 'social-make-love', person: action.person } as const;
@@ -87,22 +88,22 @@ export function prepareIntimacy(life: Life, action: IntimacyAction) {
     const person = makeNpc(life, index === 1 ? prefix : `${prefix}-guest-${index}`,
       Math.min(114, Math.max(18, life.character.age + random.integer(-5, 5))), 'Acquaintance');
     if (!matchesDeclaredLoveInterest(life, person.gender)) continue;
-    if (!agrees(life, person, undefined)) continue;
+    if (!agrees(life, person, undefined, afterparty)) continue;
     life.social.people.push(person);
     ensureNpc(life, person).unmet = true;
     return { event: 'social-hookup', person: person.id } as const;
   }
-  recordNotice(life, 'community', 'No Suitable Profiles', 'I didn’t meet anyone who wanted the same kind of evening.');
+  if (!afterparty) recordNotice(life, 'community', 'No Suitable Profiles', 'I didn’t meet anyone who wanted the same kind of evening.');
   return null;
 }
 
-function agrees(life: Life, person: Contact, other: Contact | undefined) {
+function agrees(life: Life, person: Contact, other: Contact | undefined, afterparty = false) {
   const profile = npcProfile(life, person);
   if (!profile.preferences.includes(playerGender(life.character)) || profile.localPartner || person.bond.resentment >= 65) return false;
   if (other && !profile.preferences.includes(other.gender)) return false;
   const { trust, affection, compatibility, resentment } = person.bond;
   const chance = Math.max(7, Math.min(96, 13 + (isPartner(life, person) ? 28 : 0) + trust * .35 + affection * .2 +
-    compatibility * .12 + profile.traits.riskTolerance * .12 - resentment * .4 - (other ? 14 : 0)));
+    compatibility * .12 + profile.traits.riskTolerance * .12 - resentment * .4 - (other ? 14 : 0) + (afterparty ? 20 : 0)));
   return npcRandom(life, `intimacy:${person.id}:${other?.id ?? 'private'}`, life.year).next() * 100 < chance;
 }
 
@@ -151,7 +152,7 @@ function enjoyment(life: Life, event: IntimacyEvent, participants: readonly Cont
 }
 
 export function answerIntimacy(life: Life, event: IntimacyEvent, person: Contact, guest: Contact | undefined,
-  protection: 'barrier' | 'no-barrier' | 'pass') {
+  protection: 'barrier' | 'no-barrier' | 'pass', afterparty = false) {
   if (event === 'social-threesome' && !guest?.alive) return false;
   const participants = guest ? [person, guest] : [person];
   if (protection === 'pass') {
@@ -160,7 +161,7 @@ export function answerIntimacy(life: Life, event: IntimacyEvent, person: Contact
       `I kept my plans with ${names} as they were and decided to leave the invitation for another time.`);
     return false;
   }
-  const declined = event === 'social-hookup' ? [] : participants.filter((contact) => !agrees(life, contact, contact === person ? guest : person));
+  const declined = event === 'social-hookup' ? [] : participants.filter((contact) => !agrees(life, contact, contact === person ? guest : person, afterparty));
   if (declined.length) {
     const names = declined.map(({ name }) => name).join(' and ');
     const story = pickStory(life, `intimacy-declined:${names}`, [
@@ -187,13 +188,16 @@ export function answerIntimacy(life: Life, event: IntimacyEvent, person: Contact
   }
   const barrier = protection === 'barrier';
   const agreement = barrier ? 'We agreed to use barrier protection.' : 'We agreed to continue without barrier protection.';
-  const stories = privateStories(life, person, event, guest).map((story) => `${story} ${agreement}`);
+  const stories = (afterparty ? [
+    `The afterparty was winding down when ${person.name} and I stepped outside. Neither of us wanted to say goodnight. We talked about what felt right, spent the night together, and caught ourselves still smiling over breakfast.`,
+    `I stayed up talking with ${person.name} long after the music stopped. The connection felt stronger than I expected. We both wanted to spend the night together and checked in again the next morning.`,
+  ] : privateStories(life, person, event, guest)).map((story) => `${story} ${agreement}`);
   const sizePreference = !guest && completedEnlargement(life) ? npcRandom(life, `size-preference:${person.id}`).integer(-1, 1) : undefined;
   const reaction = sizePreference === 1 ? ` Later, ${person.name} told me they liked the larger size.` :
     sizePreference === -1 ? ` Later, ${person.name} said they would have been more comfortable with a smaller size.` :
       sizePreference === 0 ? ` Later, ${person.name} said the change in size hadn’t made a difference for them.` : '';
   const story = pickStory(life, `intimacy:${event}:${person.id}`, stories) + reaction;
-  if (event === 'social-hookup' && recordFirstMeeting(life, person, 'Through a casual social encounter')) {
+  if (event === 'social-hookup' && recordFirstMeeting(life, person, afterparty ? 'At an afterparty' : 'Through a casual social encounter')) {
     relationshipMemory(life, person.id, 'meeting', 2);
   }
   const scores = enjoyment(life, event, participants);

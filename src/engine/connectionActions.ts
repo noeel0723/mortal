@@ -8,7 +8,7 @@ import { clamp, postTransaction } from './journal.ts';
 import { ensureNpc, isFamily, npcProfile, npcRandom, remember } from './npcs.ts';
 import { activeNpcUnion } from './npcUnions.ts';
 import { activeFor, communicationEnded, inPersonIssue, openConcern, recordConnectionPerspective, recordSocialExperience, relationshipCondition,
-  relationshipEpisode, relationshipMemory, relationshipState, stateFor, takingSpace, trackConnection } from './relationships.ts';
+  relationshipEpisode, relationshipMemory, relationshipState, stateFor, takingSpace, togetherInPerson, trackConnection } from './relationships.ts';
 import { findContact } from './school.ts';
 import { hasMetPlayer } from './introductions.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
@@ -113,7 +113,7 @@ export function friendshipContexts(life: Life, person: Contact) {
     Community: 'Hobby Friend', Library: 'Hobby Friend', Family: 'Family Friend' } as const;
   const result: string[] = contexts.flatMap((item) => Object.hasOwn(types, item) ? [types[item as keyof typeof types]] : []);
   if (profile.met - life.character.birthYear < 13) result.unshift('Childhood Friend');
-  if (person.city !== life.character.city) result.push('Long-Distance Friend');
+  if (!togetherInPerson(life, person)) result.push('Long-Distance Friend');
   return [...new Set(result)];
 }
 

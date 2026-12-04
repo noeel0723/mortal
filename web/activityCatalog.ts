@@ -19,6 +19,7 @@ export const activityCatalog: readonly ActivityMenuEntry[] = [
   { id: 'identity', title: 'Identity', description: 'Define your identity', icon: 'person', route: 'identity' },
   { id: 'love', title: 'Love', description: 'Find love and meet new people', icon: 'rose', route: 'love' },
   { id: 'mind-body', title: 'Mind & Body', description: 'Make time for your wellbeing', icon: 'meditation', route: 'mind-body' },
+  { id: 'nightlife', title: 'Nightlife', description: 'Go out after dark', icon: 'nightlife', route: 'nightlife' },
   { id: 'plastic-surgery', title: 'Plastic Surgery', description: 'Consult a cosmetic surgeon', icon: 'surgery', route: 'plastic-surgery' },
   { id: 'salon-spa', title: 'Salon & Spa', description: 'Book grooming and spa services', icon: 'massage', route: 'salon-spa' },
 ];

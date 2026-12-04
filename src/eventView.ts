@@ -19,6 +19,7 @@ import type { Appearance } from './engine/appearance.ts';
 import type { Action, CasualResponse, Category, FamilyResponse, Gender, Life, ResultMeter, Stat } from './engine/types.ts';
 import type { Emoji } from './theme/tokens.ts';
 import { en, money, statLabels } from './i18n/en.ts';
+import { nightlife } from './engine/nightlife.ts';
 
 const categories: Record<Category, { label: string; icon: Emoji }> = {
   life: { label: 'Life Event', icon: 'life' }, family: { label: 'Family', icon: 'family' },
@@ -230,6 +231,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
     return { key: `notice-${notice.entry}`, title: notice.title, text: entry.text, special: 'family',
       category: { label: 'Family', icon: 'pregnancy' }, dismiss, actions: [{ label: 'Continue', icon: 'next', tone: 'primary', action: dismiss }] };
   }
+  const nightlifeResult = entry.category === 'community' && Object.values(nightlife).some(({ title }) => title === notice.title);
   return { key: `notice-${notice.entry}`, title: notice.title, text: entry.text, category: categories[entry.category],
     relationships: notice.relationships?.map(({ person, before, after, bond }) => ({
       id: person, name: findContact(life, person)?.name ?? 'Contact', before, after,
@@ -237,9 +239,9 @@ export function eventPopup(life: Life): EventPopup | undefined {
         label: eventTitle(key), value: `${before} → ${after} (${resultChange(after - before)})`,
       })),
     })),
-    playerChanges: notice.relationships && Object.entries(entry.changes).map(([key, amount]) => key === 'bank' ?
+    playerChanges: (notice.relationships || nightlifeResult) ? Object.entries(entry.changes).map(([key, amount]) => key === 'bank' ?
       { label: 'Bank balance', value: `${amount > 0 ? '+' : ''}${money(amount)}` } :
-      { label: statLabels[key as Stat], value: resultChange(amount) }),
+      { label: statLabels[key as Stat], value: resultChange(amount) }) : undefined,
     meter: notice.meter?.label === 'Energy' ? undefined : notice.meter, dismiss, actions: [{ label: 'Continue', icon: 'next', action: dismiss }] };
 }
 

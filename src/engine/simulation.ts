@@ -40,6 +40,7 @@ import { advanceClubMemberships, advanceNeighborhood, performLocalSocial } from 
 import { applyLove } from './love.ts';
 import { changeIdentity } from './identity.ts';
 import { advanceNpcLives, ageNewPeople, cloneSocial, remember, syncNpcs } from './npcs.ts';
+import { nightlifeFatigue, performNightlife } from './nightlife.ts';
 import { progressNpcHairAtBoundary } from './npcAppearance.ts';
 import { applyPropertyAction, movingAge } from './property.ts';
 import { advanceAppearance, cancelConsultation, closeAppearanceOnDeath, consultSurgery, finishSurgery, performSurgery, personalCareState } from './plasticSurgery.ts';
@@ -104,6 +105,7 @@ function ageUp(life: Life) {
     age < 66 ? random.integer(-2, 0) : random.integer(-4, -1);
   const lifestyleOffset = longTermAgingOffset(life, naturalHealthChange);
   const nutritionOffset = Math.max(0, lifestyleOffset, activityAgingOffset(life, naturalHealthChange)) + Math.min(0, lifestyleOffset);
+  if (life.usedActions.includes(nightlifeFatigue)) character.attributes.energy = 100;
   life.usedActions = [];
   advanceConnections(life);
   delete life.social.datingCycle;
@@ -295,6 +297,11 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     }
     case 'lifestyle-routine': case 'fitness-session': case 'gym': case 'personal-leisure': case 'lifestyle-together': {
       const issue = performAdvancedLifestyle(life, action);
+      if (issue) return { error: issue };
+      break;
+    }
+    case 'nightlife': {
+      const issue = performNightlife(life, action);
       if (issue) return { error: issue };
       break;
     }

@@ -5,12 +5,15 @@ import { playerGender } from './identity.ts';
 import { outstanding } from './finance.ts';
 import { friendshipExperience } from './friendships.ts';
 import { sharedHobbies } from './hobbies.ts';
+import { institutionById } from '../data/academics.ts';
+import { employerById } from '../data/employers.ts';
 import { skills } from '../data/skills.ts';
 import { clamp } from './journal.ts';
 import { hasMetPlayer } from './introductions.ts';
 import { ensureNpc, isFamily, npcProfile, npcRandom, remember } from './npcs.ts';
 import { localExpense } from './pricing.ts';
-import { findContact } from './school.ts';
+import { findContact, isCurrentClassContact } from './school.ts';
+import { isCurrentCoworker, isWorkContact } from './workplace.ts';
 import { activeRomanceStatuses } from './socialTypes.ts';
 import type { Romance } from './socialTypes.ts';
 import { careActions, episodeLimit, milestoneKinds } from './relationshipTypes.ts';
@@ -210,9 +213,22 @@ export function relationshipCondition(life: Life, person: Contact) {
   return score >= 66 ? 'Healthy' : 'Stable';
 }
 
+export function sharedMeetingPlace(life: Life, person: Contact): { kind: 'Campus' | 'Workplace'; city: City } | undefined {
+  if (!person.alive) return;
+  if (isWorkContact(person) && isCurrentCoworker(life, person)) {
+    const employer = employerById.get(person.employerId);
+    if (employer) return { kind: 'Workplace', city: employer.city };
+  }
+  const enrollment = life.academic.enrollment;
+  if (enrollment && 'stage' in person && isCurrentClassContact(life, person)) {
+    return { kind: 'Campus', city: institutionById.get(enrollment.institutionId)?.city ?? life.character.city };
+  }
+}
+
 export function togetherInPerson(life: Life, person: Contact) {
+  if (person.city === life.character.city || sharedMeetingPlace(life, person)) return true;
   const visit = relationshipState(life, person.id)?.visit;
-  return person.city === life.character.city || (visit?.year === life.year && visit.city === person.city);
+  return visit?.year === life.year && visit.city === person.city;
 }
 
 export function inPersonIssue(life: Life, person: Contact) {
@@ -601,7 +617,7 @@ export function advanceRelationships(life: Life) {
     let issue: [Concern, number] | undefined;
     if (years >= 2) issue = ['neglect', Math.min(84, 23 + years * 8)];
     else if (age >= 2 && romance.status === 'married' && outstanding(life) >= 4000) issue = ['money', 35 + Math.min(25, Math.floor(outstanding(life) / 4000))];
-    else if (age >= 2 && person.city !== life.character.city) issue = ['distance', 38];
+    else if (age >= 2 && !togetherInPerson(life, person)) issue = ['distance', 38];
     else if ((life.career.current?.hours ?? 0) > 45 && life.character.attributes.stress >= 60) issue = ['workload', 40];
     else if (romance.status === 'married' && life.character.attributes.stress >= 65 &&
       Object.values(life.social.children).some((child) => !child.supportEnded && child.wellbeing < 55)) issue = ['parenting', 36];

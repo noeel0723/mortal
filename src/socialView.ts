@@ -157,7 +157,7 @@ export function datingCandidates(life: Life) {
   if (life.character.age < 18) return [];
   return allContacts(life).filter((person) => hasMetPlayer(life, person.id) && person.alive && person.age >= 18 &&
     matchesDeclaredLoveInterest(life, person.gender) &&
-    (person.city === life.character.city || earlyConnection(life, person.id)) && !communicationEnded(life, person.id) &&
+    (togetherInPerson(life, person) || earlyConnection(life, person.id)) && !communicationEnded(life, person.id) &&
     !isFamily(life, person.id) && !isActiveRomance(romanceFor(life, person.id)) && !npcProfile(life, person).localPartner &&
     (person.role === 'Acquaintance' || ('friend' in person && person.friend)));
 }
@@ -198,7 +198,7 @@ export function relationshipOverview(life: Life, person: Contact) {
   const agreement = active ? agreementLabels[agreementFor(life, person.id)] : undefined;
   const summary = [socialRole(life, person), person.alive ? en.age(person.age) : 'Deceased',
     active ? `${years} ${years === 1 ? 'year' : 'years'} together` : undefined,
-    condition, person.alive && person.city !== life.character.city ? 'Long-distance' : undefined].filter(Boolean).join(' · ');
+    condition, person.alive && !togetherInPerson(life, person) ? 'Long-distance' : undefined].filter(Boolean).join(' · ');
   const concerns = visibleConcerns(life, person.id).map((entry) => ({ label: concernLabels[entry.kind],
     value: `${entry.state === 'repairing' ? 'Working on it' : 'Open'} · Since ${entry.year}` }));
   if (state?.promise) concerns.push({ label: state.promise.kind === 'time' ? 'Promise to make time' : 'Promise to offer support',

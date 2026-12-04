@@ -10,7 +10,7 @@ import { friendshipExperience } from './friendships.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
 import { ensureNpc, isParent, npcProfile, remember } from './npcs.ts';
 import { findContact, isCurrentClassContact, isPeer } from './school.ts';
-import { isWorkAcquaintance, isWorkContact } from './workplace.ts';
+import { isCurrentCoworker, isWorkAcquaintance, isWorkContact } from './workplace.ts';
 import type { Contact, Effect, Life } from './types.ts';
 
 type ContactGroup = 'parent' | 'peer' | 'educator' | 'worker';
@@ -85,7 +85,7 @@ export function relationshipIssue(life: Life, person: Contact, activity: Relatio
     if (npcProfile(life, person).savings < allowance[life.character.background]) return 'They cannot afford pocket money right now.';
     if (life.usedActions.filter((key) => key === allowanceKey(person.id)).length >= 2) return 'They already gave you pocket money twice this year.';
   }
-  if (activity === 'discuss-work' && (!isWorkContact(person) || person.employerId !== life.career.current?.employerId)) return 'Available with your current workplace.';
+  if (activity === 'discuss-work' && (!isWorkContact(person) || !isCurrentCoworker(life, person))) return 'Available with your current workplace.';
   if (rule.academic) {
     const enrollment = life.academic.enrollment;
     if (!enrollment || !canStudyWith(life, person)) return 'Available with your current class.';

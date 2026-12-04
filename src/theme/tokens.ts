@@ -35,6 +35,7 @@ export const emoji = {
   guitar: '🎸', piano: '🎹', violin: '🎻', drums: '🥁', singing: '🎤', drawing: '✏️',
   photography: '📷', acting: '🎭', math: '📐', leadership: '🧑‍💼', chess: '♟️', languages: '💬',
   fitness: '🏋️', meditation: '🧘', food: '🥗', cinema: '🎬', park: '🌳', train: '🚆', music: '🎵',
+  nightlife: '🌙', beer: '🍺', dance: '🕺', party: '🎉', fire: '🔥',
   wash: '🧼', tooth: '🦷', makeup: '💄', nails: '💅', foot: '🦶', necklace: '📿', massage: '💆', sun: '☀️',
   news: '📰',
   download: '📥', upload: '📤', savings: '🏦', key: '🔑', build: '🧱', repair: '🔧', bonds: '📜',

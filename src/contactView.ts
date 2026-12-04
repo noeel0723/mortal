@@ -5,13 +5,13 @@ import { canShareHobby, sharedHobbies, sharedHobbyIssue } from './engine/hobbies
 import { canStudyWith, contactGroup, relationshipActivities, relationshipIssue } from './engine/interactions.ts';
 import type { RelationshipActivity } from './engine/interactions.ts';
 import { befriendIssue, talkIssue } from './engine/simulation.ts';
-import { canMakeFriend, isWorkContact } from './engine/workplace.ts';
+import { canMakeFriend, isCurrentCoworker, isWorkContact } from './engine/workplace.ts';
 import type { Action, Contact, Life } from './engine/types.ts';
 import { profileHealthRows } from './healthView.ts';
 import { npcProfile } from './engine/npcs.ts';
 import { introductionIssue, possibleIntroduction, socialCircle } from './engine/socialGraph.ts';
 import { romanceFor } from './engine/love.ts';
-import { activeFor, casualConnection, communicationEnded, earlyConnection, relationshipCondition, relationshipSatisfaction, relationshipState, togetherInPerson } from './engine/relationships.ts';
+import { activeFor, casualConnection, communicationEnded, earlyConnection, relationshipCondition, relationshipSatisfaction, relationshipState, sharedMeetingPlace, togetherInPerson } from './engine/relationships.ts';
 import { connectionControls, contactContexts, friendshipContexts, parentTendency, perceivedConnection } from './engine/connectionActions.ts';
 import { familyRelation } from './engine/kinship.ts';
 import { lastNameOf } from './engine/familyNames.ts';
@@ -52,6 +52,7 @@ export function contactProfileRows(life: Life, person: Contact) {
   const impression = perceivedConnection(life, person);
   const contexts = [...contactContexts(life, person), ...friendshipContexts(life, person)];
   const recent = profile.memories.filter(({ year }) => year >= life.year - 2).at(-1);
+  const venue = sharedMeetingPlace(life, person);
   return [
     { label: 'Relationship', value: contactRole(person, life) },
     ...(person.alive ? [{ label: 'Relationship condition', value: relationshipCondition(life, person) },
@@ -70,7 +71,8 @@ export function contactProfileRows(life: Life, person: Contact) {
     { label: person.alive ? 'Age' : 'Age at death', value: person.age },
     { label: 'Gender identity', value: genderLabels[person.gender] },
     ...(person.birthSurname && person.birthSurname !== lastNameOf(person) ? [{ label: 'Birth surname', value: person.birthSurname }] : []),
-    { label: 'City', value: person.city },
+    { label: venue ? 'Home city' : 'City', value: person.city },
+    ...(venue ? [{ label: `${venue.kind} city`, value: venue.city }] : []),
     ...(person.birthCity ? [{ label: 'Birthplace', value: person.birthCity }] : []),
     { label: 'Occupation', value: person.occupation },
     { label: 'Education', value: profile.education },
@@ -160,7 +162,7 @@ export function contactInteractions(life: Life, person: Contact) {
     if (!rule.groups.some((allowed) => allowed === group)) continue;
     if (activity === 'study-together' && !canStudyWith(life, person)) continue;
     if (activity === 'ask-allowance' && life.character.age >= 18) continue;
-    if (activity === 'discuss-work' && (!isWorkContact(person) || person.employerId !== life.career.current?.employerId)) continue;
+    if (activity === 'discuss-work' && (!isWorkContact(person) || !isCurrentCoworker(life, person))) continue;
     const item = presentation[activity];
     const label = activity === 'hang-out' && life.character.age < 12 ? 'Play Together' : item.label;
     rows.push({ ...item, label,

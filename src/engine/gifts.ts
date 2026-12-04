@@ -7,7 +7,7 @@ import { clamp } from './journal.ts';
 import { romanceHistory } from './love.ts';
 import { isFamily, npcProfile, npcRandom, remember } from './npcs.ts';
 import { localExpense } from './pricing.ts';
-import { activeFor, communicationEnded, relationshipMemory, socialReturn, successfulContact, takingSpace, trackConnection } from './relationships.ts';
+import { activeFor, communicationEnded, relationshipMemory, socialReturn, successfulContact, takingSpace, togetherInPerson, trackConnection } from './relationships.ts';
 import { findContact } from './school.ts';
 import { pickStory } from './stories.ts';
 import type { Contact, Life } from './types.ts';
@@ -69,7 +69,7 @@ export function giveGift(life: Life, id: string, item: string) {
     score >= 53 ? ['They thanked me and looked pleased.', 'They smiled and said they appreciated the thought.'] :
       score >= 32 ? ['They thanked me politely. It wasn’t quite their taste.', 'They appreciated the gesture more than the gift itself.'] :
         ['They thanked me, but it clearly missed the mark.', 'They looked unsure what to do with it.'];
-  const intro = `${person.city === life.character.city ? 'I gave' : 'I sent'} ${person.name} ${gift.name}.`;
+  const intro = `${togetherInPerson(life, person) ? 'I gave' : 'I sent'} ${person.name} ${gift.name}.`;
   const story = pickStory(life, `gift:${id}:${item}`, response.map((text) => `${intro} ${text}`));
   person.bond.affection = clamp(person.bond.affection + warmth);
   person.bond.trust = clamp(person.bond.trust + (score >= 75 ? Math.round(2 * returns) : 0));

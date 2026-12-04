@@ -100,6 +100,7 @@ try {
   await click('Class');
   await heading('Professor').waitFor();
   await heading('Students').waitFor();
+  assert.notEqual((await read()).character.city, 'Bellmere');
   const roster = (title) => page.locator('.play-group').filter({ has: heading(title) }).getByRole('button');
   await roster('Professor').click();
   await click('Ask for Academic Help');
@@ -111,10 +112,17 @@ try {
   const student = roster('Students').first();
   const newFriend = await student.locator('strong').textContent();
   await student.click();
+  assert.ok(await button('Study Together').isEnabled());
   await click('Become Friends');
   await page.getByRole('dialog', { name: 'A New Friend' }).waitFor();
   await acknowledgeEvents(page);
   await page.getByText(/^Casual Friend · Age /).waitFor();
+  assert.equal(await heading('Relationship & Communication').count(), 0);
+  assert.equal(await page.getByText(/Long-distance/).count(), 0);
+  await click(newFriend);
+  const campusProfile = page.getByRole('dialog', { name: 'Character Profile' });
+  await campusProfile.getByText('Campus city', { exact: true }).locator('..').getByText('Bellmere', { exact: true }).waitFor();
+  await click('Close Character Profile');
   await click('Back to Class');
   await click('Back to University');
   await click('Academic Records');

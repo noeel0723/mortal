@@ -4,6 +4,10 @@ import { defaultDatingProfile } from '../src/engine/dating.ts';
 import { pendingDatingProfile } from '../src/engine/datingDiscovery.ts';
 import { fertilityQuote } from '../src/engine/fertility.ts';
 import { postTransaction } from '../src/engine/journal.ts';
+import { changeRomance } from '../src/engine/love.ts';
+import { afterpartyVisible, nightlifePrice } from '../src/engine/nightlife.ts';
+import { ensureNpc, makeNpc } from '../src/engine/npcs.ts';
+import { advance } from '../src/engine/simulation.ts';
 import { acknowledgeEvents, openPlayPage, saveSlot, startBrowser, url } from './browserTestSupport.mjs';
 import { lifeAt, seedLife } from './lib/lifespan-browser-fixtures.mjs';
 
@@ -34,7 +38,7 @@ try {
     await love.getByText('Find love and meet new people', { exact: true }).waitFor();
     await doctor.getByText('Seek medical care.', { exact: true }).waitFor();
     assert.deepEqual(await region.locator('.play-row-main > strong').allTextContents(),
-      ['Accessories', 'Adoption', 'Doctor', 'Fertility', 'Identity', 'Love', 'Mind & Body', 'Plastic Surgery', 'Salon & Spa']);
+      ['Accessories', 'Adoption', 'Doctor', 'Fertility', 'Identity', 'Love', 'Mind & Body', 'Nightlife', 'Plastic Surgery', 'Salon & Spa']);
     assert.equal(await region.getByRole('heading').count(), 0);
     assert.equal(await love.locator('.emoji').count(), 1);
     assert.equal(await love.locator('.play-row-chevron').count(), 1);
@@ -76,6 +80,18 @@ try {
     await button('Change Basic Outfit').waitFor();
     await button('Back to Accessories').click();
     await heading('Accessories').waitFor();
+    await button('Back to Activities').click();
+    await button('Nightlife').click();
+    await heading('Nightlife').waitFor();
+    const nightlife = page.getByRole('navigation', { name: 'Nightlife menu' });
+    assert.deepEqual(await nightlife.locator('.play-row-main > strong').allTextContents(),
+      ['Go to a Bar', 'Club Night', 'House Party', 'Late Night Hangout']);
+    await button('Go to a Bar').click();
+    const bar = dialog('Go to a Bar');
+    await bar.getByRole('status').getByText('Available from age 18.').waitFor();
+    assert.ok(await bar.getByRole('button', { name: 'Go Out' }).isDisabled());
+    assert.ok(await bar.evaluate((node) => node.scrollWidth <= node.clientWidth && node.getBoundingClientRect().width <= innerWidth));
+    await page.keyboard.press('Escape');
     await button('Back to Activities').click();
     await doctor.click();
     await heading('Doctor').waitFor();
@@ -210,8 +226,53 @@ try {
   const recovery = page.getByRole('dialog', { name: /^(Cosmetic Recovery|Surgery Complication)$/ });
   await recovery.waitFor();
   assert.equal((await readClinic()).personalCare.records.at(-1).procedure, 'enlargement');
+
+  const nightId = 'activities-nightlife';
+  const night = Array.from({ length: 12 }, (_, index) => lifeAt(180 + index, 26, 'man')).find((life) => {
+    postTransaction(life, 'Savings', 25000, 'other');
+    const outing = advance(life, { type: 'nightlife', outing: 'bar' });
+    return outing.life && afterpartyVisible(outing.life);
+  });
+  assert.ok(night);
+  const partner = makeNpc(night, 'npc-nightlife-browser-partner', 26, 'Acquaintance', undefined, { gender: 'woman' });
+  partner.health = 90;
+  night.social.people.push(partner);
+  ensureNpc(night, partner).preferences = ['man'];
+  changeRomance(night, partner.id, 'dating', 'We started dating.');
+  await seedLife(page, nightId, night);
+  await openPlayPage(page, nightId, 'nightlife');
+  await heading('Nightlife').waitFor();
+  assert.equal(await button('Afterparty').count(), 0);
+  await button('Club Night').click();
+  const club = dialog('Club Night');
+  await club.getByRole('checkbox', { name: 'Open to flirting' }).check();
+  assert.ok(await club.getByRole('checkbox', { name: 'Open to flirting' }).isChecked());
+  assert.ok(await club.evaluate((node) => node.scrollWidth <= node.clientWidth));
+  await page.keyboard.press('Escape');
+  await button('Go to a Bar').click();
+  await dialog('Go to a Bar').getByText('Cost', { exact: true }).waitFor();
+  await button('Go Out').click();
+  const barResult = dialog('Go to a Bar');
+  await barResult.getByText('Bank balance', { exact: true }).waitFor();
+  await barResult.getByRole('button', { name: 'Continue', exact: true }).click();
+  const readNight = async () => JSON.parse((await page.evaluate(saveSlot, { id: nightId })).payload);
+  assert.equal((await readNight()).character.bank, night.character.bank - nightlifePrice(night, 'bar'));
+  await button('Afterparty').click();
+  const afterparty = dialog('Afterparty');
+  await afterparty.getByRole('combobox', { name: 'Company' }).selectOption(partner.id);
+  if (process.env.MORTAL_CAPTURE_ACTIVITIES) await page.screenshot({ path: '.expo/web-qa/nightlife-afterparty-390.png' });
+  await button('Go to the Afterparty').click();
+  const invitation = page.locator('dialog[data-life-event="decision-social-make-love"][open]');
+  await invitation.getByText(/The afterparty is winding down/).waitFor();
+  await invitation.getByRole('button', { name: 'Not Now' }).click();
+  await acknowledgeEvents(page);
+  assert.equal((await readNight()).social.pendingPerson, null);
+  assert.equal((await readNight()).character.bank, night.character.bank - nightlifePrice(night, 'bar') - nightlifePrice(night, 'afterparty'));
+  assert.equal(await button('Afterparty').count(), 0);
+  await button('Back to Activities').click();
+  await heading('Activities').waitFor();
   assert.deepEqual(errors, []);
-  console.log('Activities, Identity, fertility appointments and surgery consultations passed at 1280px, 390px and 320px.');
+  console.log('Activities, Identity, fertility appointments, surgery consultations and Nightlife passed.');
 } finally {
   await browser.close();
 }

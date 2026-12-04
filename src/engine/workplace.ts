@@ -24,7 +24,11 @@ export function canMakeFriend(person: Contact) {
 }
 
 export function activeCoworkers(life: Life) {
-  return life.career.contacts.filter(({ employerId }) => employerId === life.career.current?.employerId);
+  return life.career.contacts.filter((person) => isCurrentCoworker(life, person));
+}
+
+export function isCurrentCoworker(life: Life, person: WorkContact) {
+  return person.employerId === life.career.current?.employerId;
 }
 
 export function ensureWorkplace(life: Life, employerId: string) {

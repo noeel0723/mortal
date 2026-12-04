@@ -2,15 +2,18 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { withoutInitialAncestorLinks } from '../scripts/fixtures/legacy-family.ts';
 import { careerSummary } from '../src/careerView.ts';
+import { contactMenus, contactProfileRows } from '../src/contactView.ts';
 import { decodeLife } from '../src/database/codec.ts';
 import { employerById } from '../src/data/employers.ts';
 import { eventById } from '../src/data/events.ts';
 import { jobById } from '../src/data/jobs.ts';
+import { cities } from '../src/data/veyra.ts';
 import { academicActionIssue } from '../src/engine/academics.ts';
 import { careerActionIssue, employmentStatus, jobRequirementsIssue, vacancies } from '../src/engine/career.ts';
 import { createLife } from '../src/engine/create.ts';
 import { annualFinance, incomeTax, outstanding } from '../src/engine/finance.ts';
 import { seededRandom } from '../src/engine/random.ts';
+import { inPersonIssue, stateFor } from '../src/engine/relationships.ts';
 import { findContact } from '../src/engine/school.ts';
 import { advance, talkIssue } from '../src/engine/simulation.ts';
 import { skillAt } from '../src/engine/skills.ts';
@@ -81,6 +84,26 @@ test('preferred career skills improve performance and cannot replace mandatory q
   const trained = act(expert, work);
   assert.ok(trained.career.current!.performance > novice.career.current!.performance);
   assert.ok(skillAt(novice, 'communication').proficiency > skillAt(hired, 'communication').proficiency);
+});
+
+test('a current coworker can meet at work even when their saved home is in a different city', () => {
+  const life = hire(adult());
+  const workplace = employerById.get(life.career.current!.employerId)!;
+  const colleague = activeCoworkers(life).find(({ role }) => role === 'Co-worker')!;
+  colleague.city = cities.find((city) => city !== life.character.city && city !== workplace.city)!;
+  colleague.friend = true;
+  const loaded = decodeLife(JSON.stringify(life));
+  const contact = findContact(loaded, colleague.id)!;
+  assert.deepEqual(contact, colleague);
+  assert.equal(inPersonIssue(loaded, contact), null);
+  assert.ok(contactProfileRows(loaded, contact).some(({ label, value }) => label === 'Workplace city' && value === workplace.city));
+  assert.deepEqual(contactMenus(loaded, contact).remote, []);
+  assert.ok(advance(loaded, { type: 'interact', person: contact.id, activity: 'work-break' }).life);
+  stateFor(loaded, contact.id).apartUntil = loaded.year + 1;
+  assert.match(inPersonIssue(loaded, contact) ?? '', /time apart/);
+  delete stateFor(loaded, contact.id).apartUntil;
+  const resigned = act(loaded, { type: 'resign' });
+  assert.match(inPersonIssue(resigned, findContact(resigned, contact.id)!) ?? '', /different cities/);
 });
 
 test('job listings are deterministic and gate professional roles by academic level, tags and experience', () => {

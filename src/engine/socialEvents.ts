@@ -4,7 +4,7 @@ import { datingIntent } from './dating.ts';
 import { recordNotice } from './eventNotices.ts';
 import { acceptFriendship, friendshipExperience, friendshipStage, friendshipWillingness, rememberedSupport } from './friendships.ts';
 import { outstanding } from './finance.ts';
-import { answerIntimacy, isIntimacyEvent, prepareIntimacy } from './intimacy.ts';
+import { afterpartyInvitation, answerIntimacy, isIntimacyEvent, prepareIntimacy } from './intimacy.ts';
 import { clamp, postTransaction, record } from './journal.ts';
 import { hasMetPlayer, recordFirstMeeting } from './introductions.ts';
 import { activeRomances, canPropose, changeRomance, endRomance, romanceFor, romanceHistory } from './love.ts';
@@ -39,6 +39,10 @@ export function socialEventText(life: Life, event: LifeEvent) {
     if (other) return `${person.name} found out I was also dating ${other.name}. ${person.name} told me our relationship was over. How will I respond?`;
   }
   if (!person) return event.text;
+  if (isIntimacyEvent(event.id) && life.usedActions.includes(afterpartyInvitation)) {
+    if (event.id === 'social-hookup') return `I met ${person.name} (age ${person.age}) at the afterparty. They’d like to spend the night together. How do I feel about the invitation?`;
+    return `The afterparty is winding down. Would I like to ask ${person.name} to spend the night together? ${event.text}`;
+  }
   if (event.id === 'social-expectations') return `${person.name} asked if we could agree to ${agreementPhrase(suggestedAgreement(life, person))}.`;
   if (event.id === 'social-concern') {
     const concern = visibleConcerns(life, person.id)[0];
@@ -55,10 +59,11 @@ export function socialEventText(life: Life, event: LifeEvent) {
   return `${identity} ${event.text}`;
 }
 
-export function applyIntimacy(life: Life, action: IntimacyAction) {
-  const invitation = prepareIntimacy(life, action);
+export function applyIntimacy(life: Life, action: IntimacyAction, afterparty = false) {
+  const invitation = prepareIntimacy(life, action, afterparty);
   if (typeof invitation === 'string') return invitation;
   if (!invitation) return null;
+  if (afterparty) life.usedActions.push(afterpartyInvitation);
   if (invitation.guest) life.social.pendingGuest = invitation.guest;
   queueSocialEvent(life, invitation.event, invitation.person);
   return null;
@@ -256,6 +261,8 @@ export function answerSocialEvent(life: Life, id: string, choice: string) {
   }
   const encounter = id === protectionEvent ? life.social.pendingEncounter : isIntimacyEvent(id) ? id : undefined;
   if (id === protectionEvent && choice === 'barrier' && life.character.bank < barrierFee(life)) return 'Your balance does not cover barrier protection.';
+  const afterparty = !!encounter && life.usedActions.includes(afterpartyInvitation);
+  if (afterparty) life.usedActions = life.usedActions.filter((key) => key !== afterpartyInvitation);
   life.social.pendingPerson = null;
   delete life.social.pendingGuest;
   delete life.social.pendingEncounter;
@@ -274,7 +281,7 @@ export function answerSocialEvent(life: Life, id: string, choice: string) {
       ensureNpc(life, person).unmet = true;
     }
     const method = choice === 'barrier' || choice === 'no-barrier' ? choice : 'pass';
-    const completed = answerIntimacy(life, encounter, person, guest, method);
+    const completed = answerIntimacy(life, encounter, person, guest, method, afterparty);
     if (encounter === 'social-hookup' && !completed) discardSearchMatch(life, person.id);
     return;
   }

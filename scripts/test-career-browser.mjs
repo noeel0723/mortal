@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { eventById } from '../src/data/events.ts';
+import { employerById } from '../src/data/employers.ts';
+import { cities } from '../src/data/veyra.ts';
 import { createLife } from '../src/engine/create.ts';
 import { incomeTax } from '../src/engine/finance.ts';
 import { allContacts } from '../src/engine/npcs.ts';
@@ -104,6 +106,8 @@ try {
   const savedSlot = await page.evaluate(saveSlot, { id: slotId });
   const workplaceFixture = JSON.parse(savedSlot.payload);
   const coworker = workplaceFixture.career.contacts.find(({ name }) => name === coworkerName);
+  const workplaceCity = employerById.get(coworker.employerId).city;
+  coworker.city = cities.find((city) => city !== workplaceFixture.character.city && city !== workplaceCity);
   Object.assign(coworker.bond, { affection: 67, trust: 92, respect: 89, familiarity: 90, compatibility: 94, resentment: 0 });
   workplaceFixture.character.attributes.stress = 0;
   await page.evaluate(saveSlot, { id: slotId, entry: { ...savedSlot, payload: JSON.stringify(workplaceFixture) } });
@@ -117,6 +121,7 @@ try {
   assert.equal((await read()).career.contacts.find(({ id }) => id === coworker.id).friend, false);
   await page.goto(coworkersUrl);
   await colleague.click();
+  assert.ok(await button('Spend Time Together').isEnabled());
   assert.ok(await button('Become Friends').isDisabled());
   await click('Have a Conversation');
   const conversation = page.getByRole('dialog', { name: 'A Conversation' });
@@ -150,6 +155,13 @@ try {
   assert.equal((await read()).career.contacts.find(({ id }) => id === coworker.id).bond.affection, affectionBeforeFriendship);
   await page.goto(coworkersUrl);
   await click(coworkerName);
+  assert.equal(await page.getByRole('heading', { name: 'Relationship & Communication', exact: true }).count(), 0);
+  assert.equal(await page.getByText(/Long-distance/).count(), 0);
+  await click(coworkerName);
+  const location = page.getByRole('dialog', { name: 'Character Profile' });
+  await location.getByText('Home city', { exact: true }).locator('..').getByText(coworker.city, { exact: true }).waitFor();
+  await location.getByText('Workplace city', { exact: true }).locator('..').getByText(workplaceCity, { exact: true }).waitFor();
+  await click('Close Character Profile');
   await click('Give a Compliment');
   const compliment = page.getByRole('dialog', { name: 'A Kind Word' });
   await compliment.getByText(new RegExp(coworkerName)).waitFor();

@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { withoutInitialAncestorLinks } from '../scripts/fixtures/legacy-family.ts';
+import { contactMenus, contactProfileRows } from '../src/contactView.ts';
 import { decodeLife } from '../src/database/codec.ts';
-import { programById } from '../src/data/academics.ts';
+import { institutionById, programById } from '../src/data/academics.ts';
+import { cities } from '../src/data/veyra.ts';
 import { eventById } from '../src/data/events.ts';
 import { highestQualification, latestApplication } from '../src/engine/academics.ts';
 import { createLife } from '../src/engine/create.ts';
 import { contactIdentity } from '../src/engine/appearance.ts';
-import { currentClass } from '../src/engine/school.ts';
+import { currentClass, findContact } from '../src/engine/school.ts';
+import { inPersonIssue, stateFor } from '../src/engine/relationships.ts';
 import { programCompetencies } from '../src/engine/skillIntegration.ts';
 import { skillAt } from '../src/engine/skills.ts';
 import { advance, talkIssue } from '../src/engine/simulation.ts';
@@ -65,6 +68,29 @@ test('all academic metadata maps to catalog skills and funded coursework develop
   assert.equal(skillAt(studied, 'mathematics').proficiency, before + 1);
   const completed = ageTo(studied, 19);
   assert.ok(skillAt(completed, 'programming').proficiency > 1 && skillAt(completed, 'programming').proficiency < 15);
+});
+
+test('the active campus permits meeting a classmate across home cities, including after reload', () => {
+  const university = enrollWithAid(qualified(), 'education');
+  const campus = institutionById.get(university.academic.enrollment!.institutionId)!;
+  const student = currentClass(university).find(({ role }) => role === 'Student')!;
+  student.city = cities.find((city) => city !== university.character.city && city !== campus.city)!;
+  student.friend = true;
+  const loaded = decodeLife(JSON.stringify(university));
+  const savedStudent = findContact(loaded, student.id)!;
+  assert.deepEqual(savedStudent, student);
+  assert.equal(inPersonIssue(loaded, savedStudent), null);
+  const rows = contactProfileRows(loaded, savedStudent);
+  assert.ok(rows.some(({ label, value }) => label === 'Campus city' && value === campus.city));
+  assert.ok(rows.some(({ label, value }) => label === 'Home city' && value === student.city));
+  assert.deepEqual(contactMenus(loaded, savedStudent).remote, []);
+  assert.ok(advance(loaded, { type: 'interact', person: student.id, activity: 'study-together' }).life);
+  const withdrawn = act(loaded, { type: 'drop-out' });
+  const former = findContact(withdrawn, student.id)!;
+  assert.match(inPersonIssue(withdrawn, former) ?? '', /different cities/);
+  assert.ok(contactMenus(withdrawn, former).remote.some(({ label }) => label === 'Plan a Visit'));
+  stateFor(withdrawn, student.id).visit = { year: withdrawn.year, city: student.city };
+  assert.equal(inPersonIssue(withdrawn, former), null);
 });
 
 test('school records progress in sequence and the high school plan must be resolved after reload', () => {
