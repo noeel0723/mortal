@@ -1,5 +1,6 @@
 import { genderLabels } from './data/veyra.ts';
 import { employerById } from './data/employers.ts';
+import { programById } from './data/academics.ts';
 import { isSkillId, skills } from './data/skills.ts';
 import { canShareHobby, sharedHobbies, sharedHobbyIssue } from './engine/hobbies.ts';
 import { canStudyWith, contactGroup, relationshipActivities, relationshipIssue } from './engine/interactions.ts';
@@ -53,6 +54,9 @@ export function contactProfileRows(life: Life, person: Contact) {
   const contexts = [...contactContexts(life, person), ...friendshipContexts(life, person)];
   const recent = profile.memories.filter(({ year }) => year >= life.year - 2).at(-1);
   const venue = sharedMeetingPlace(life, person);
+  const currentProgram = profile.familyStudies && programById.get(profile.familyStudies.program);
+  const qualifications = [...new Set([...(profile.educationHistory ?? []).map(({ program }) => program), profile.educationProgram])]
+    .flatMap((id) => id && programById.get(id) ? [programById.get(id)!.qualification] : []);
   return [
     { label: 'Relationship', value: contactRole(person, life) },
     ...(person.alive ? [{ label: 'Relationship condition', value: relationshipCondition(life, person) },
@@ -76,6 +80,8 @@ export function contactProfileRows(life: Life, person: Contact) {
     ...(person.birthCity ? [{ label: 'Birthplace', value: person.birthCity }] : []),
     { label: 'Occupation', value: person.occupation },
     { label: 'Education', value: profile.education },
+    ...(currentProgram ? [{ label: 'Current program', value: currentProgram.title }] : []),
+    ...(qualifications.length ? [{ label: 'Qualifications', value: qualifications.join(' · ') }] : []),
     { label: 'Personality', value: personalityLabels(life, person) },
     { label: 'Interests', value: profile.interests.map((interest) => isSkillId(interest) ? skills[interest].name : interest).join(', ') },
     ...(life.skills.children[person.id] ?? []).map(({ skill, proficiency }) => ({ label: skills[skill].name, value: `${proficiency}%` })),

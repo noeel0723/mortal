@@ -9,6 +9,11 @@ export type GraduationPath = Exclude<EducationPath, 'undecided'>;
 export type QualificationLevel = 'high-school' | 'vocational' | 'undergraduate' | 'postgraduate';
 export const tuitionFunding = ['cash', 'parents', 'student-loan'] as const;
 export type TuitionFunding = typeof tuitionFunding[number];
+export const scholarshipKinds = ['academic', 'athletic', 'need-based'] as const;
+export type ScholarshipKind = typeof scholarshipKinds[number];
+export const academicDecisionIds = ['academic-bullying', 'academic-poor-grades', 'academic-attendance', 'academic-competition', 'academic-probation'] as const;
+export type AcademicDecisionId = typeof academicDecisionIds[number];
+export type AcademicDecision = { id: AcademicDecisionId; enrollmentId: string; teacher: string; peer?: string; parent?: string };
 
 export type Enrollment = {
   id: string;
@@ -27,9 +32,11 @@ export type Enrollment = {
   extracurricular?: SchoolClubId;
   clubYears?: number;
   clubLeader?: true;
+  clubPerformance?: number;
   studyEffort?: number;
   repeatedYear?: true;
   probation?: true;
+  improvementPlan?: true;
   funding?: TuitionFunding;
 };
 
@@ -76,6 +83,9 @@ export type Scholarship = {
   awardedYear: number;
   annualAmount: number;
   receivedTotal: number;
+  kind?: ScholarshipKind;
+  warningYear?: number;
+  endedYear?: number;
 };
 
 export type AcademicState = {
@@ -88,12 +98,14 @@ export type AcademicState = {
   applications: Application[];
   scholarships: Scholarship[];
   achievements?: AcademicAchievement[];
+  decision?: AcademicDecision;
 };
 
 export type AcademicAction =
-  | { type: 'apply-program' | 'apply-scholarship'; programId: string }
+  | { type: 'apply-program'; programId: string }
+  | { type: 'apply-scholarship'; programId: string; scholarship?: ScholarshipKind }
   | { type: 'enroll-program'; programId: string; funding?: TuitionFunding }
   | { type: 'change-school'; institutionId: string }
-  | { type: 'school-club'; action: 'join' | 'leave'; club: SchoolClubId }
+  | { type: 'school-club'; action: 'join' | 'leave' | 'practice'; club: SchoolClubId }
   | { type: 'pay-tuition'; funding?: TuitionFunding }
   | { type: 'drop-out' };

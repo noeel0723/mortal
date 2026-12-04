@@ -1,7 +1,9 @@
 import { institutionById, programById, schoolCampusById, schoolCohortId } from '../data/academics.ts';
 import { clubOffered, isSchoolClubId } from '../data/schoolClubs.ts';
-import { academicLevels, educationPaths, tuitionFunding } from '../engine/academicTypes.ts';
-import { isSchoolStage } from '../engine/school.ts';
+import { academicDecisionIds, academicLevels, educationPaths, scholarshipKinds, tuitionFunding } from '../engine/academicTypes.ts';
+import { currentClass, isPeer, isSchoolStage } from '../engine/school.ts';
+import { isParent } from '../engine/npcs.ts';
+import type { Life } from '../engine/types.ts';
 
 const qualifications = ['high-school', 'vocational', 'undergraduate', 'postgraduate'];
 const outcomes = ['completed', 'graduated', 'withdrawn', 'failed', 'transferred'];
@@ -42,8 +44,12 @@ export function validAcademicState(value: unknown, birthYear: number, year: numb
     const application = applications.find((entry) => entry.id === award.applicationId);
     return !!program?.scholarshipScore && !!application && application.result !== 'rejected' &&
       application.programId === award.programId && int(award.awardedYear, application.year, year) &&
-      award.annualAmount === program.tuition && int(award.receivedTotal, 0, program.duration * program.tuition) &&
-      award.receivedTotal % program.tuition === 0;
+      int(award.annualAmount, 1, program.tuition) &&
+      (award.kind === undefined ? award.annualAmount === program.tuition : scholarshipKinds.some((kind) => kind === award.kind)) &&
+      int(award.receivedTotal, 0, program.duration * award.annualAmount) && award.receivedTotal % award.annualAmount === 0 &&
+      (award.warningYear === undefined || int(award.warningYear, award.awardedYear, year)) &&
+      (award.endedYear === undefined || (int(award.warningYear, award.awardedYear, year - 1) &&
+        int(award.endedYear, award.warningYear + 1, year)));
   }) || new Set(awards.map((award) => award.applicationId)).size !== awards.length) return false;
 
   if (!value.history.every((entry: unknown) => record(entry) && knownInstitution(entry.institutionId) &&
@@ -69,6 +75,8 @@ export function validAcademicState(value: unknown, birthYear: number, year: numb
     (enrollment.funding !== undefined && !tuitionFunding.some((method) => method === enrollment.funding)) ||
     (enrollment.repeatedYear !== undefined && (enrollment.repeatedYear !== true || !isSchoolStage(enrollment.level))) ||
     (enrollment.probation !== undefined && enrollment.probation !== true) ||
+    (enrollment.improvementPlan !== undefined && enrollment.improvementPlan !== true) ||
+    (enrollment.clubPerformance !== undefined && (!enrollment.extracurricular || !stat(enrollment.clubPerformance))) ||
     (enrollment.extracurricular !== undefined &&
       (!isSchoolClubId(enrollment.extracurricular) || !clubOffered(enrollment.level as typeof academicLevels[number], enrollment.extracurricular))) ||
     (enrollment.clubYears !== undefined && (!enrollment.extracurricular || !int(enrollment.clubYears, 1, 115))) ||
@@ -85,4 +93,17 @@ export function validAcademicState(value: unknown, birthYear: number, year: numb
     program.tuition === enrollment.tuition && program.duration === enrollment.duration &&
     applications.some((item) => item.id === enrollment.id && item.programId === program.id &&
       item.result === 'enrolled' && item.year <= Number(enrollment.startedYear));
+}
+
+export function validAcademicDecision(life: Life) {
+  const event = life.academic.decision;
+  if (!academicDecisionIds.some((id) => id === life.pending)) return event === undefined;
+  if (!record(event) || life.character.causeOfDeath || life.academic.enrollment?.id !== event.enrollmentId ||
+    event.id !== life.pending || typeof event.teacher !== 'string') return false;
+  const roster = currentClass(life);
+  if (!roster.some((person) => person.alive && !isPeer(person) && person.id === event.teacher)) return false;
+  if (event.id !== 'academic-bullying') return event.peer === undefined && event.parent === undefined;
+  return roster.some((person) => person.alive && isPeer(person) && person.id === event.peer) &&
+    (event.parent === undefined || (typeof event.parent === 'string' &&
+      life.family.some((person) => person.id === event.parent && person.alive && isParent(life, person.id))));
 }

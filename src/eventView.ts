@@ -14,12 +14,13 @@ import { npcProfile } from './engine/npcs.ts';
 import { barrierFee, birthControlActive, protectionEvent } from './engine/reproductiveHealth.ts';
 import { isSocialEvent, socialEventText } from './engine/socialEvents.ts';
 import { visibleConcerns } from './engine/relationships.ts';
-import { findContact } from './engine/school.ts';
+import { findContact, isSchoolStage } from './engine/school.ts';
 import type { Appearance } from './engine/appearance.ts';
 import type { Action, CasualResponse, Category, FamilyResponse, Gender, Life, ResultMeter, Stat } from './engine/types.ts';
 import type { Emoji } from './theme/tokens.ts';
 import { en, money, statLabels } from './i18n/en.ts';
 import { nightlife } from './engine/nightlife.ts';
+import { academicDecisionText, academicDecisionTitles, isAcademicDecision } from './engine/academicDecisions.ts';
 
 const categories: Record<Category, { label: string; icon: Emoji }> = {
   life: { label: 'Life Event', icon: 'life' }, family: { label: 'Family', icon: 'family' },
@@ -50,6 +51,16 @@ type EventPopup = {
 export function eventPopup(life: Life): EventPopup | undefined {
   const event = life.pending ? eventById.get(life.pending) : undefined;
   if (event?.choices?.length) {
+    if (isAcademicDecision(event.id)) {
+      const decision = life.academic.decision;
+      return {
+        key: `decision-${event.id}`,
+        title: event.id === 'academic-attendance' && isSchoolStage(life.academic.enrollment?.level) ? 'Principal’s Office' : academicDecisionTitles[event.id],
+        category: categories.school, text: academicDecisionText(life, event.id),
+        actions: event.choices.filter(({ id }) => id !== 'parents' || !!decision?.parent).map(({ id, label, emoji }) =>
+          ({ label, icon: emoji, action: { type: 'choose', event: event.id, choice: id } })),
+      };
+    }
     if (event.id === protectionEvent) {
       const quote = barrierFee(life);
       const canPay = life.character.bank >= quote;

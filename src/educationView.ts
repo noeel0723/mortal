@@ -9,7 +9,9 @@ import {
 import { isSchoolStage } from './engine/school.ts';
 import { quoteStudentLoan } from './engine/banking.ts';
 import { activityIssue } from './engine/simulation.ts';
-import type { AcademicAction, EducationPath, Enrollment, ProgramLevel, TuitionFunding } from './engine/academicTypes.ts';
+import { scholarshipKinds } from './engine/academicTypes.ts';
+import { scholarshipLabels } from './engine/scholarships.ts';
+import type { AcademicAction, EducationPath, Enrollment, ProgramLevel, Scholarship, TuitionFunding } from './engine/academicTypes.ts';
 import type { Action, Life } from './engine/types.ts';
 import { money } from './i18n/en.ts';
 import type { Emoji } from './theme/tokens.ts';
@@ -63,6 +65,27 @@ export function academicControl(life: Life, action: AcademicAction, label: strin
   return { action, label, icon, issue: academicActionIssue(life, action) };
 }
 
+const scholarshipDetails = {
+  academic: 'Grades, Smarts and academic achievements.',
+  athletic: 'Sports performance, skills and extracurricular awards.',
+  'need-based': 'Household finances and academic standing.',
+};
+
+function scholarshipControls(life: Life, programId: string): EducationControl[] {
+  return scholarshipKinds.map((scholarship) => ({
+    ...academicControl(life, { type: 'apply-scholarship', programId, scholarship },
+      `Apply for ${scholarshipLabels[scholarship]}`, 'university'),
+    detail: scholarshipDetails[scholarship],
+  }));
+}
+
+function scholarshipSummary(award: Scholarship, tuition: number) {
+  const label = scholarshipLabels[award.kind ?? 'academic'];
+  const coverage = award.annualAmount === tuition ? 'Full' : 'Partial';
+  const status = award.endedYear !== undefined ? ` · Ended ${award.endedYear}` : award.warningYear !== undefined ? ' · Renewal warning' : '';
+  return `${label} · ${coverage} · ${money(award.annualAmount)}/year${status}`;
+}
+
 export function enrollmentControls(life: Life) {
   const enrollment = life.academic.enrollment;
   if (!enrollment) return [];
@@ -73,7 +96,7 @@ export function enrollmentControls(life: Life) {
   }
   const program = programById.get(enrollment.programId);
   if (program?.scholarshipScore && !life.academic.scholarships.some((item) => item.applicationId === enrollment.id)) {
-    controls.push(academicControl(life, { type: 'apply-scholarship', programId: program.id }, 'Apply for Scholarship', 'university'));
+    controls.push(...scholarshipControls(life, program.id));
   }
   return controls;
 }
@@ -90,7 +113,8 @@ export function enrollmentRows(life: Life) {
     { label: 'Study sessions', value: `${enrollment.studyEffort ?? 0}/3 this year` },
     { label: 'Academic stress', value: `${enrollment.stress}%` },
     ...(enrollment.tuition ? [{ label: 'Tuition each year', value: money(enrollment.tuition) }] : []),
-    ...(award ? [{ label: 'Scholarship per year', value: money(award.annualAmount) }] : []),
+    ...(award ? [{ label: 'Scholarship', value: scholarshipSummary(award, enrollment.tuition) }] : []),
+    ...(enrollment.tuition ? [{ label: 'Your tuition after aid', value: money(termCost(life, enrollment)) }] : []),
     ...(isTuitionDue(enrollment) ? [{ label: 'Enrollment', value: 'On hold · tuition due' }] : []),
     ...(enrollment.probation ? [{ label: 'Academic standing', value: 'On probation' }] : []),
     ...(enrollment.repeatedYear ? [{ label: 'Progress note', value: 'Repeated a school year' }] : []),
@@ -102,7 +126,7 @@ export function academicActivities(life: Life): EducationControl[] {
   if (!enrollment) return [];
   const entries = [
     { activity: 'study', label: 'Study Harder', icon: 'study', detail: 'Build study habits and improve your Grades.' },
-    { activity: 'library', label: 'Visit Library', icon: 'library', detail: 'Review a lesson and browse the public library.' },
+    { activity: 'library', label: 'Visit Library', icon: 'library', detail: 'Review course material at the school library.' },
   ] as const;
   return entries.map(({ activity, label, icon, detail }) => ({
     label, icon, action: { type: 'activity', activity },
@@ -151,7 +175,7 @@ export function programRows(life: Life, program: Program) {
     { label: 'Skills', value: program.skills.join(', ') },
     { label: 'Develops', value: programCompetencies(program.id).map((id) => skills[id].name).join(', ') },
     { label: 'Career routes', value: program.careerEligibility.map((id) => id.replaceAll('-', ' ')).join(', ') },
-    ...(program.scholarshipScore ? [{ label: 'Scholarship', value: aid ? `Awarded · ${money(aid.annualAmount)}/year` : 'Merit or financial need' }] : []),
+    ...(program.scholarshipScore ? [{ label: 'Scholarship', value: aid ? scholarshipSummary(aid, program.tuition) : 'Academic, athletic or need-based' }] : []),
     ...(application ? [{ label: 'Latest application', value: currentOffer ? `Accepted · valid until ${application.year + 2}` :
       application.result === 'accepted' ? 'Offer expired' : application.result === 'enrolled' ? 'Enrollment accepted' : `Declined · ${application.year}` }] : []),
   ];
@@ -173,11 +197,10 @@ export function programControls(life: Life, program: Program) {
   const valid = application?.result === 'accepted' && life.year <= application.year + 2;
   if (!valid) return [academicControl(life, { type: 'apply-program', programId: program.id }, 'Apply to Program', 'university')];
   const award = life.academic.scholarships.find((item) => item.applicationId === application.id);
-  const controls = fundingControls(life, program.tuition - (award?.annualAmount ?? 0),
+  const controls = fundingControls(life, program.tuition - (award?.endedYear === undefined ? award?.annualAmount ?? 0 : 0),
     (funding) => ({ type: 'enroll-program', programId: program.id, funding }), 'Enroll in Program');
   if (program.scholarshipScore && !award) {
-    controls.unshift({ ...academicControl(life, { type: 'apply-scholarship', programId: program.id }, 'Apply for Scholarship', 'university'),
-      detail: 'Request a waiver based on merit or financial need.' });
+    controls.unshift(...scholarshipControls(life, program.id));
   }
   return controls;
 }
@@ -202,7 +225,7 @@ export function academicRecordGroups(life: Life) {
     })) },
     { title: 'Scholarships', rows: scholarships.map((item) => ({
       key: item.applicationId, label: `${item.awardedYear} · ${academicProgramName(item.programId)}`,
-      value: `${money(item.annualAmount)}/year · ${money(item.receivedTotal)} received`,
+      value: `${scholarshipSummary(item, programById.get(item.programId)!.tuition)} · ${money(item.receivedTotal)} received`,
     })) },
   ];
 }

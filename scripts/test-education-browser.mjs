@@ -86,7 +86,8 @@ try {
   await click('Apply to Program');
   await page.getByRole('dialog', { name: 'Admission Offer' }).waitFor();
   await acknowledgeEvents(page);
-  await click('Apply for Scholarship');
+  await click('Apply for Academic Scholarship');
+  await acknowledgeEvents(page);
   await click('Enroll in Program');
   await heading('University').waitFor();
   assert.equal(await page.locator('.bottom-nav').count(), 0);
@@ -95,7 +96,7 @@ try {
   assert.equal(await page.getByText('Tuition each year', { exact: true }).count(), 0);
   await click('Bellmere University');
   await institution.getByText('Tuition each year', { exact: true }).waitFor();
-  await institution.getByText('Scholarship per year', { exact: true }).waitFor();
+  await institution.getByText('Scholarship', { exact: true }).waitFor();
   await click('Close Institution Details');
   await click('Class');
   await heading('Professor').waitFor();

@@ -69,9 +69,20 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
       !validateFriendship(profile.friendship, life, 'friend' in person && person.friend, profile.formerFriend) ||
       !npcEducation.includes(profile.education) || !employment.includes(profile.status) ||
       (profile.educationProgram !== undefined && !validNpcProgram(profile.educationProgram, profile.education, year - profile.born)) ||
+      (profile.educationHistory !== undefined && (!Array.isArray(profile.educationHistory) ||
+        new Set(profile.educationHistory.map((entry) => entry?.program)).size !== profile.educationHistory.length ||
+        !profile.educationHistory.every((entry) => {
+          const program = record(entry) && typeof entry.program === 'string' && programById.get(entry.program);
+          return !!program && program.level !== 'equivalency' &&
+            (entry.grades === undefined || integer(entry.grades, 0, 100)) &&
+            (entry.graduated === undefined || (date(entry.graduated) && entry.graduated >= profile.born + 18)) &&
+            (entry.started === undefined || (date(entry.started) && entry.started >= profile.born + 18 &&
+              entry.graduated !== undefined && entry.graduated >= entry.started + program.duration));
+        }))) ||
       (profile.familyStudies !== undefined && (!record(profile.familyStudies) || typeof profile.familyStudies.program !== 'string' ||
         !date(profile.familyStudies.started) || profile.familyStudies.started < profile.born + 18 ||
-        !['vocational', 'undergraduate'].includes(programById.get(profile.familyStudies.program)?.level ?? '') ||
+        !['vocational', 'undergraduate', 'postgraduate'].includes(programById.get(profile.familyStudies.program)?.level ?? '') ||
+        (profile.familyStudies.grades !== undefined && !integer(profile.familyStudies.grades, 0, 100)) ||
         profile.familyStudies.graduation !== profile.familyStudies.started + programById.get(profile.familyStudies.program)!.duration ||
         profile.familyStudies.graduation <= year)) ||
       (profile.job !== null && !jobById.has(profile.job)) ||

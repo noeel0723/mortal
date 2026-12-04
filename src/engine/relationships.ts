@@ -12,7 +12,7 @@ import { clamp } from './journal.ts';
 import { hasMetPlayer } from './introductions.ts';
 import { ensureNpc, isFamily, npcProfile, npcRandom, remember } from './npcs.ts';
 import { localExpense } from './pricing.ts';
-import { findContact, isCurrentClassContact } from './school.ts';
+import { findContact, isCurrentClassContact, schoolClubMemberIds } from './school.ts';
 import { isCurrentCoworker, isWorkContact } from './workplace.ts';
 import { activeRomanceStatuses } from './socialTypes.ts';
 import type { Romance } from './socialTypes.ts';
@@ -220,7 +220,10 @@ export function sharedMeetingPlace(life: Life, person: Contact): { kind: 'Campus
     if (employer) return { kind: 'Workplace', city: employer.city };
   }
   const enrollment = life.academic.enrollment;
-  if (enrollment && 'stage' in person && isCurrentClassContact(life, person)) {
+  if (!enrollment) return;
+  const classmate = 'stage' in person && isCurrentClassContact(life, person);
+  const clubMember = enrollment.extracurricular && schoolClubMemberIds(enrollment, enrollment.extracurricular).includes(person.id);
+  if (classmate || clubMember) {
     return { kind: 'Campus', city: institutionById.get(enrollment.institutionId)?.city ?? life.character.city };
   }
 }

@@ -40,8 +40,6 @@ const existingPrograms: readonly Program[] = [
   { id: 'master-education', title: 'Educational Leadership', institutionId: 'bellmere-university', level: 'postgraduate', category: 'Education', duration: 2, minimumScore: 54, tuition: 4300, scholarshipScore: 62, aptitude: 'social', requires: 'undergraduate', prerequisite: 'education', qualification: 'Master of Educational Leadership', skills: ['Leadership', 'Education policy'], careerEligibility: ['education-leadership'] },
   { id: 'master-economics', title: 'Applied Economics', institutionId: 'northwick-university', level: 'postgraduate', category: 'Economics', duration: 2, minimumScore: 57, tuition: 5100, scholarshipScore: 66, aptitude: 'academic', requires: 'undergraduate', prerequisite: 'economics', qualification: 'Master of Applied Economics', skills: ['Econometrics', 'Policy research'], careerEligibility: ['economic-research', 'policy'] },
 ];
-export const npcAcademicPrograms = existingPrograms;
-
 type Major = Pick<Program, 'id' | 'title' | 'duration' | 'minimumScore' | 'tuition' | 'aptitude' | 'skills' | 'careerEligibility'>;
 const majors: readonly Major[] = [
   { id: 'biology', title: 'Biology', duration: 4, minimumScore: 55, tuition: 4800, aptitude: 'academic', skills: ['Clinical reasoning', 'Statistics'], careerEligibility: ['life-sciences'] },
@@ -120,6 +118,8 @@ export const programs: readonly Program[] = [
 ];
 
 export const programById: ReadonlyMap<string, Program> = new Map(programs.map((program) => [program.id, program]));
+export const npcAcademicPrograms = programs.filter((program) => !program.legacy && program.level !== 'equivalency');
+export const legacyDatingPrograms = existingPrograms;
 export const institutionById = new Map(institutions.map((institution) => [institution.id, institution]));
 
 export function schoolCampuses(city: City) {

@@ -1,7 +1,7 @@
 import { recordNotice } from './eventNotices.ts';
 import { annualChildcare } from './familyLife.ts';
 import { incomeTax, livingBudget, outstanding } from './finance.ts';
-import { clamp, postTransaction } from './journal.ts';
+import { clamp, postTransaction, record } from './journal.ts';
 import { indexedCents, localExpense } from './pricing.ts';
 import { national } from './world.ts';
 import { loanTerms } from './wealthTypes.ts';
@@ -152,10 +152,26 @@ export function issueStudentLoan(life: Life, amount: number, enrollmentId: strin
 
 export function endStudentLoanDeferral(life: Life, enrollmentId: string) {
   for (const loan of life.wealth.loans) {
-    if (loan.student?.enrollmentId === enrollmentId && loan.student.repaymentYear === null) {
-      loan.student = { enrollmentId, repaymentYear: life.year + 1 };
+    const student = loan.student;
+    if (student?.repaymentYear === null && (student.deferredEnrollmentId ?? student.enrollmentId) === enrollmentId) {
+      loan.student = { ...student, repaymentYear: life.year + 1 };
     }
   }
+}
+
+export function continueStudentLoanDeferral(life: Life, enrollmentId: string, immediatelyCompletedPrograms: readonly string[]) {
+  let deferred = false;
+  for (const loan of life.wealth.loans) {
+    const student = loan.student;
+    if (!student || loan.status === 'paid' || student.repaymentYear !== life.year + 1) continue;
+    const lastEnrollment = student.deferredEnrollmentId ?? student.enrollmentId;
+    const application = life.academic.applications.find(({ id }) => id === lastEnrollment);
+    if (application && immediatelyCompletedPrograms.includes(application.programId)) {
+      loan.student = { ...student, deferredEnrollmentId: enrollmentId, repaymentYear: null };
+      deferred = true;
+    }
+  }
+  if (deferred) record(life, 'finance', 'My existing student loan payments remain deferred while I continue full-time studies.');
 }
 
 function payLoan(life: Life, loan: PersonalLoan, amount: number, kind: 'early' | 'annual', due: number) {

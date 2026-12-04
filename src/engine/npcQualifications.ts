@@ -21,7 +21,10 @@ export function qualifiedNpc(lifeAge: number, profile: NpcProfile, job: Job) {
   if (lifeAge < job.age || profile.experience < job.experience ||
     (job.qualification && educationRank[profile.education] < jobRank[job.qualification])) return false;
   if (!job.tags.length) return true;
-  const program = profile.educationProgram && programById.get(profile.educationProgram);
-  return !!program && validNpcProgram(program.id, profile.education, lifeAge) &&
-    job.tags.some((tag) => program.careerEligibility.includes(tag));
+  const programs = [profile.educationProgram, ...(profile.educationHistory ?? []).map(({ program }) => program)];
+  return programs.some((id) => {
+    const program = id && programById.get(id);
+    return !!program && program.level !== 'equivalency' && validNpcProgram(program.id, programEducation[program.level], lifeAge) &&
+      job.tags.some((tag) => program.careerEligibility.includes(tag));
+  });
 }

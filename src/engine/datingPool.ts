@@ -1,5 +1,5 @@
 import { jobs } from '../data/jobs.ts';
-import { npcAcademicPrograms } from '../data/academics.ts';
+import { institutionById, legacyDatingPrograms, npcAcademicPrograms } from '../data/academics.ts';
 import { npcGivenNames, npcSurnames } from '../data/npcNames.ts';
 import { cities, genders } from '../data/veyra.ts';
 import { datingAgeOptions, datingWorthOptions } from './dating.ts';
@@ -24,7 +24,7 @@ export type DatingCandidate = {
   available: boolean;
 };
 
-export function datingCandidate(life: Life, index: number): DatingCandidate {
+export function datingCandidate(life: Life, index: number, background: 1 | 2 | 3 = 3): DatingCandidate {
   const id = `npc-pool-${life.year}-${index}`;
   const random = npcRandom(life, `${id}:dating-details`);
   const city = cities[index % cities.length]!;
@@ -63,22 +63,24 @@ export function datingCandidate(life: Life, index: number): DatingCandidate {
     financialTier < .87 ? random.integer(42001, 350000) : random.integer(350001, 1100000);
   profile.commitments = random.integer(0, Math.floor(profile.savings / 4));
   const available = random.next() >= .14;
-  if (!life.social.datingCycle || life.social.datingCycle.background === 2) {
-    setCandidateBackground(life, person, profile, status, credential);
+  if (background !== 1) {
+    setCandidateBackground(life, person, profile, status, credential, background === 2);
   }
   return { index, person, profile, available };
 }
 
-function setCandidateBackground(life: Life, person: SocialPerson, profile: NpcProfile, status: number, credential: number) {
+function setCandidateBackground(life: Life, person: SocialPerson, profile: NpcProfile, status: number, credential: number, legacy: boolean) {
   const random = npcRandom(life, `${person.id}:work-and-finances`);
   const age = person.age;
   const attending = age <= 25 && status < .25;
   const retired = age >= 70 || (age >= 65 && status < .75);
-  const completed = npcAcademicPrograms.filter((program) => program.level !== 'equivalency' && age >= 18 + programYears(program) &&
+  const completed = (legacy ? legacyDatingPrograms : npcAcademicPrograms).filter((program) => program.level !== 'equivalency' && age >= 18 + programYears(program) &&
     qualifications.indexOf(program.level) <= credential);
   const highest = completed.at(-1)?.level;
   const level = completed.filter((program) => program.level === highest);
-  const program = !attending && level.length ? level[random.integer(0, level.length - 1)] : undefined;
+  const local = legacy ? [] : level.filter((program) => institutionById.get(program.institutionId)?.city === person.city);
+  const choices = local.length ? local : level;
+  const program = !attending && choices.length ? choices[random.integer(0, choices.length - 1)] : undefined;
   profile.education = educationLevels[program ? qualifications.indexOf(program.level) : 2]!;
   if (program) profile.educationProgram = program.id;
   const workingYears = Math.max(0, Math.min(age, retired ? 67 : age) - 18 - (program ? programYears(program) : 0));

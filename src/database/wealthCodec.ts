@@ -63,7 +63,9 @@ function validLoan(loan: PersonalLoan, minYear: number, life: Life) {
   if (loan.student !== undefined) {
     const student = loan.student;
     if (!obj(student) || loan.term !== 7 || !life.academic.applications.some(({ id, result }) => result === 'enrolled' && id === student.enrollmentId) ||
-      (student.repaymentYear === null ? life.academic.enrollment?.id !== student.enrollmentId :
+      (student.deferredEnrollmentId !== undefined && !life.academic.applications.some(({ id, result }) =>
+        result === 'enrolled' && id === student.deferredEnrollmentId)) ||
+      (student.repaymentYear === null ? life.academic.enrollment?.id !== (student.deferredEnrollmentId ?? student.enrollmentId) :
         !integer(student.repaymentYear, loan.year + 1, year + 1))) return false;
   }
   const firstDue = loanFirstDue(loan);

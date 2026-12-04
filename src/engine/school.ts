@@ -1,4 +1,5 @@
 import { institutionById } from '../data/academics.ts';
+import type { SchoolClubId } from '../data/schoolClubs.ts';
 import { educationLabels } from '../data/veyra.ts';
 import { seededRandom } from './random.ts';
 import { generateNpcAppearanceV2 } from './npcAppearance.ts';
@@ -85,6 +86,11 @@ export function isCurrentClassContact(life: Life, person: SchoolContact) {
 
 export function currentClass(life: Life) {
   return life.schoolContacts.filter((person) => isCurrentClassContact(life, person));
+}
+
+export function schoolClubMemberIds(enrollment: Enrollment, club: SchoolClubId) {
+  const first = `npc-school-club-${enrollment.id}-${club}`;
+  return [first, `${first}-2`, `${first}-3`];
 }
 
 export function isPeer(person: SchoolContact) {

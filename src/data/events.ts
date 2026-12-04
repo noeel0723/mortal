@@ -3,8 +3,10 @@ import { libraryEvents } from './libraryEvents.ts';
 import { socialEventCatalog } from './socialEvents.ts';
 import { activeCaseLimit, eyeCase, patientCaseLimit, playerPatient } from '../engine/healthTypes.ts';
 import { careerEvents } from './careerEvents.ts';
+import { academicEvents } from './academicEvents.ts';
 
 export const events: readonly LifeEvent[] = [
+  ...academicEvents,
   { id: 'first-steps', ages: [1, 2], category: 'family', probability: 1, text: 'I took my first steps across the living room.', effects: { happiness: 3 } },
   { id: 'first-word', ages: [2, 3], category: 'family', probability: .8, text: 'I learned to say my own name. My family repeated it back to me all afternoon.', effects: { charisma: 2 } },
   { id: 'rain-puddles', ages: [2, 5], category: 'life', probability: .35, text: 'I stamped through rain puddles until my boots filled with water.', effects: { happiness: 4 } },
@@ -20,7 +22,7 @@ export const events: readonly LifeEvent[] = [
   },
   { id: 'loose-tooth', ages: [6, 8], category: 'family', probability: .5, text: 'I lost my first tooth while eating an apple and found a small gift the next morning.', effects: { bank: 500, happiness: 2 } },
   { id: 'paper-kite', ages: [6, 9], category: 'life', probability: .35, text: 'I made a paper kite and finally got it into the air on the third try.', effects: { creativity: 3, discipline: 2 } },
-  { id: 'spelling-round', ages: [7, 10], category: 'school', probability: .37, text: 'I stayed up practicing for a spelling round and remembered the hardest word.', effects: { smarts: 3, discipline: 2 } },
+  { id: 'spelling-round', ages: [7, 10], category: 'school', probability: 0, eligible: () => false, text: 'I stayed up practicing for a spelling round and remembered the hardest word.', effects: { smarts: 3, discipline: 2 } },
   { id: 'harbor-walk', ages: [7, 13], category: 'community', probability: .65, eligible: (life) => life.character.city === 'Alder Bay', text: 'I watched fog lift from the harbor while counting boats with my family.', effects: { stress: -3, happiness: 3 } },
   { id: 'market-stall', ages: [8, 14], category: 'community', probability: .65, eligible: (life) => life.character.city === 'Bellmere', text: 'A fruit seller at the market taught me to tell which pears were ripe by smell.', effects: { smarts: 2, happiness: 2 } },
   { id: 'railway-museum', ages: [8, 14], category: 'community', probability: .65, eligible: (life) => life.character.city === 'Northwick', text: 'I climbed into an old locomotive cab on a school trip to the railway museum.', effects: { smarts: 2, happiness: 2 } },
@@ -33,8 +35,8 @@ export const events: readonly LifeEvent[] = [
       { id: 'pass', label: 'Keep Saturdays free', emoji: 'decline', outcome: 'I kept borrowing books and spent Saturdays with my family.', effects: { happiness: 3, stress: -3 } },
     ],
   },
-  { id: 'science-fair', ages: [11, 15], category: 'school', probability: .33, eligible: (life) => life.character.attributes.smarts >= 50, text: 'I explained my homemade water filter at the school science fair.', effects: { smarts: 4, reputation: 3 } },
-  { id: 'missed-bus', ages: [11, 17], category: 'school', probability: .22, text: 'I missed the school bus and had to explain why I arrived late.', effects: { stress: 4, discipline: 2 } },
+  { id: 'science-fair', ages: [11, 15], category: 'school', probability: 0, eligible: () => false, text: 'I explained my homemade water filter at the school science fair.', effects: { smarts: 4, reputation: 3 } },
+  { id: 'missed-bus', ages: [11, 17], category: 'school', probability: 0, eligible: () => false, text: 'I missed the school bus and had to explain why I arrived late.', effects: { stress: 4, discipline: 2 } },
   { id: 'family-budget', ages: [12, 17], category: 'family', probability: .45, eligible: (life) => life.character.background === 'working-class', text: 'I started comparing prices with my family before our weekly shop.', effects: { discipline: 4 } },
   { id: 'instrument', ages: [12, 17], category: 'life', probability: .3, modifier: (life) => life.character.talent === 'creative' ? 1.7 : 1, text: 'I borrowed a battered keyboard and learned a song by ear.', effects: { creativity: 5, happiness: 2 } },
   { id: 'tutor', ages: [13, 17], category: 'school', probability: .48, eligible: (life) => life.character.background === 'affluent', text: 'My family arranged tutoring before exams. I learned to explain the problems myself.', effects: { smarts: 5, stress: -2 } },

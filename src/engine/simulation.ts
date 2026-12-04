@@ -1,7 +1,8 @@
 import { advancePersonalStyle, applyStyle, finishStyleOnDeath, logStyle } from './personalStyle.ts';
 import { eventById, events } from '../data/events.ts';
 import { libraryEvents, libraryFriendEvent } from '../data/libraryEvents.ts';
-import { advanceAcademics, chooseEducationPath, isTuitionDue, performAcademicAction } from './academics.ts';
+import { academicActionIssue, advanceAcademics, chooseEducationPath, isTuitionDue, performAcademicAction } from './academics.ts';
+import { answerAcademicDecision, isAcademicDecision } from './academicDecisions.ts';
 import { activityStory } from './activityStories.ts';
 import { adoptChild, advanceAdoption } from './adoption.ts';
 import { accessoryIssue, applyAccessories, appearanceChanged, appearanceIssue, mergeAppearance, validFace, validHair } from './appearance.ts';
@@ -23,7 +24,7 @@ import { advanceFriendships, friendshipExperience, friendshipResponse } from './
 import { giveGift } from './gifts.ts';
 import { advanceIllnesses, startIllness, visitHealthcare } from './health.ts';
 import { performMedical } from './advancedMedical.ts';
-import { exertionInjury, medicalMobilityIssue, restAnInjury } from './medicalFunction.ts';
+import { exertionInjury, restAnInjury } from './medicalFunction.ts';
 import { archivePatientCases } from './medicalRecords.ts';
 import { playerPatient } from './healthTypes.ts';
 import { applyHousehold, reconcileCustody } from './household.ts';
@@ -78,10 +79,9 @@ export const activities = {
 type Activity = Extract<Action, { type: 'activity' }>['activity'];
 
 const academicEffects = {
-  study: { performance: 6, attendance: 2, stress: 5 },
+  study: { performance: 0, attendance: 1, stress: 5 },
   library: { performance: 3, attendance: 0, stress: -2 },
   socialize: { performance: 0, attendance: 2, stress: -6 },
-  extracurricular: { performance: 2, attendance: 3, stress: 4 },
   'academic-talk': { performance: 3, attendance: 2, stress: -4 },
   exams: { performance: 7, attendance: 0, stress: 7 },
 } as const;
@@ -107,6 +107,7 @@ function ageUp(life: Life) {
     age < 66 ? random.integer(-2, 0) : random.integer(-4, -1);
   const lifestyleOffset = longTermAgingOffset(life, naturalHealthChange);
   const nutritionOffset = Math.max(0, lifestyleOffset, activityAgingOffset(life, naturalHealthChange)) + Math.min(0, lifestyleOffset);
+  const completedActions = life.usedActions;
   life.usedActions = [];
   advanceConnections(life);
   delete life.social.datingCycle;
@@ -186,7 +187,7 @@ function ageUp(life: Life) {
   advanceAdoption(life);
   offerFirstDrivingLessons(life);
   ageFamilyOpportunities(life);
-  const graduated = advanceAcademics(life, random);
+  const graduated = advanceAcademics(life, random, completedActions);
   advanceCareer(life, random);
   if (age === movingAge) recordNotice(life, 'life', 'Moving Out',
     'I can stay with family, rent a place, or ask a parent to help buy my first home. I can manage where I live under Housing.');
@@ -205,7 +206,7 @@ function ageUp(life: Life) {
     !life.seen.includes(event.id) && !(life.academic.leftSchool && age < 18 && event.category === 'school') &&
     (event.eligible?.(life) ?? true));
   const graduationDecision = graduated && !life.seen.includes('graduation-plan') ? eventById.get('graduation-plan') : undefined;
-  const triggered = graduationDecision ?? eligible.find((event) => event.probability === 1) ??
+  const triggered = life.pending ? undefined : graduationDecision ?? eligible.find((event) => event.probability === 1) ??
     eligible.filter((event) => random.next() < event.probability * (event.modifier?.(life) ?? 1))
       .map((event) => ({ event, order: random.next() })).sort((a, b) => a.order - b.order)[0]?.event;
   if (triggered) {
@@ -229,8 +230,8 @@ function ageUp(life: Life) {
 export function activityIssue(life: Life, activity: Activity) {
   if (activity === 'rest' || activity === 'walk') return wellbeingIssue(life, activity);
   if (activity === 'extracurricular') {
-    const restriction = medicalMobilityIssue(life, 4);
-    if (restriction) return restriction;
+    const club = life.academic.enrollment?.extracurricular;
+    return club ? academicActionIssue(life, { type: 'school-club', action: 'practice', club }) : 'Join an activity first.';
   }
   const entry = activities[activity];
   if (life.character.age < entry.age) return `Available from age ${entry.age}.`;
@@ -239,10 +240,9 @@ export function activityIssue(life: Life, activity: Activity) {
     if (!enrollment) return 'Only available while attending school or a program.';
     if (isTuitionDue(enrollment)) return 'Pay this year’s tuition to attend.';
     if (activity === 'study') return (enrollment.studyEffort ?? 0) >= 3 ? 'You have finished your study sessions for this school year.' : null;
-    if (activity === 'extracurricular' && !enrollment.extracurricular) return 'Join an activity first.';
     if (activity === 'academic-talk' && !currentClass(life).some((person) => person.alive && !isPeer(person))) return 'Your adviser is unavailable.';
     if (activity === 'socialize' && !currentClass(life).some((person) => person.alive && isPeer(person))) return 'No classmates are available.';
-    if (activity !== 'socialize' && activity !== 'academic-talk' && activity !== 'extracurricular' && life.usedActions.includes(activity)) return 'Already done this year.';
+    if (activity !== 'socialize' && activity !== 'academic-talk' && life.usedActions.includes(activity)) return 'Already done this year.';
   }
   return null;
 }
@@ -478,6 +478,11 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       const choice = eventById.get(action.event)?.choices?.find(({ id }) => id === action.choice);
       if (life.pending !== action.event || !choice) return { error: 'This decision is no longer available.' };
       life.pending = null;
+      if (isAcademicDecision(action.event)) {
+        const issue = answerAcademicDecision(life, action.event, action.choice);
+        if (issue) return { error: issue };
+        break;
+      }
       if (isSocialEvent(action.event)) {
         const issue = answerSocialEvent(life, action.event, action.choice);
         if (issue) return { error: issue };
@@ -520,6 +525,12 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       }
       const issue = activityIssue(life, action.activity);
       if (issue) return { error: issue };
+      if (activity === 'extracurricular') {
+        const club = life.academic.enrollment!.extracurricular!;
+        const practiceIssue = performAcademicAction(life, { type: 'school-club', action: 'practice', club });
+        if (practiceIssue) return { error: practiceIssue };
+        break;
+      }
       const item = activities[activity];
       const academic = isAcademicActivity(activity);
       const beforeGrades = life.academic.enrollment?.performance ?? 0;
@@ -529,8 +540,8 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
         const enrollment = life.academic.enrollment;
         const effort = enrollment.studyEffort ?? 0;
         if (activity === 'study') enrollment.studyEffort = effort + 1;
-        enrollment.performance = clamp(enrollment.performance + (activity === 'study' ? effect.performance - effort * 2 : effect.performance));
-        if (effect.performance) enrollment.performanceRecorded = true;
+        enrollment.performance = clamp(enrollment.performance + (activity === 'study' ? Math.max(0, 2 - effort) : effect.performance));
+        if (effect.performance || activity === 'study') enrollment.performanceRecorded = true;
         enrollment.attendance = clamp(enrollment.attendance + effect.attendance);
         enrollment.stress = clamp(enrollment.stress + effect.stress);
         if (activity === 'study' || activity === 'library' || activity === 'exams') developAcademicSkills(life, enrollment.programId, 1);
@@ -549,7 +560,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       record(life, academic ? 'school' : 'life', activityStory(life, activity, adviser?.name), effects);
       if (activity === 'study' && life.academic.enrollment) {
         enqueueNotice(life, item.title, resultMeter('Grades', beforeGrades, life.academic.enrollment.performance));
-      } else if ((activity !== 'go-to-library' && activity !== 'library') || !visitLibrary(life)) {
+      } else if (activity !== 'go-to-library' || !visitLibrary(life)) {
         enqueueNotice(life, item.title, resultMeter(eventTitle(item.meter), before, life.character.attributes[item.meter]));
       }
       break;

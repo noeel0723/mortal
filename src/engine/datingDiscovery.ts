@@ -49,10 +49,10 @@ export function pendingDatingProfile(life: Life) {
   const cycle = life.social.datingCycle;
   const pending = cycle?.pending;
   if (!pending) return undefined;
-  const candidate = datingCandidate(life, pending.candidate);
+  const candidate = datingCandidate(life, pending.candidate, cycle.background ?? 1);
   if (pending.appearance) candidate.person.appearance = pending.appearance;
   if (pending.genetics) candidate.person.genetics = pending.genetics;
-  const intro = pending.source === 'date' && cycle.background === 2 ?
+  const intro = pending.source === 'date' && cycle.background !== undefined ?
     npcRandom(life, `introduction:${candidate.person.id}`).pick([
       'We started talking while waiting for coffee at a local café.',
       'We stopped to talk on the same walking path in the park.',
@@ -69,7 +69,7 @@ export function validDatingState(life: Life) {
   if (datingProfile !== undefined && (!validDatingProfile(datingProfile) || life.character.age < 18)) return false;
   if (datingCycle === undefined) return !discovering;
   if (!datingCycle || datingCycle.year !== life.year || life.character.age < 18 ||
-    (datingCycle.background !== undefined && datingCycle.background !== 2) ||
+    (datingCycle.background !== undefined && datingCycle.background !== 2 && datingCycle.background !== 3) ||
     !Array.isArray(datingCycle.viewed) || datingCycle.viewed.length > datingSources.length * annualLoveSearches ||
     new Set(datingCycle.viewed).size !== datingCycle.viewed.length ||
     !datingCycle.viewed.every((index) => Number.isInteger(index) && index >= 0 && index < datingPoolSize)) return false;
@@ -98,7 +98,7 @@ export function searchDatingPool(life: Life, action: Extract<SocialAction, { typ
     return null;
   }
   const appearance = generateNpcAppearanceV2(life.seed, candidate.person.id, candidate.person);
-  life.social.datingCycle = { ...life.social.datingCycle ?? { background: 2 }, year: life.year,
+  life.social.datingCycle = { background: 3, year: life.year,
     viewed: [...viewed, candidate.index], pending: { candidate: candidate.index, source, appearance, genetics: founderGenetics(appearance) } };
   life.pending = discoveryEvent;
   if (!life.seen.includes(discoveryEvent)) life.seen.push(discoveryEvent);

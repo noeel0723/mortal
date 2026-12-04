@@ -30,7 +30,8 @@ export type NpcProfile = {
   // Keep NPC simulation dates independent of when the player actually meets them.
   unmet?: true;
   firstMeeting?: { year: number; source: string };
-  familyStudies?: { program: string; started: number; graduation: number };
+  familyStudies?: { program: string; started: number; graduation: number; grades?: number };
+  educationHistory?: { program: string; started?: number; graduated?: number; grades?: number }[];
   progression?: { year: number; detailed?: number; updates: number; tier: 1 | 2 | 3 };
   promotionYear?: number;
   lastHelpOffer?: number;
@@ -46,7 +47,7 @@ export const socialEvents = ['social-dinner', 'social-time', 'social-proposal', 
 export type SocialEventId = typeof socialEvents[number];
 export const datingSources = ['spotlight', 'date', 'app', 'lgbtq', 'casual', 'matchmaking'] as const;
 export type DatingSource = typeof datingSources[number];
-export type DatingCycle = { year: number; viewed: number[]; background?: 2;
+export type DatingCycle = { year: number; viewed: number[]; background?: 2 | 3;
   pending?: { candidate: number; source: DatingSource; appearance?: Appearance; genetics?: GeneticProfile } };
 export const meetingSources = ['neighborhood', 'hobbies', 'library'] as const;
 export type MeetingSource = typeof meetingSources[number];

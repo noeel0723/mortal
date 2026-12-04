@@ -25,7 +25,7 @@ import { newWorld } from '../engine/world.ts';
 import type { Life, ProfileInput } from '../engine/types.ts';
 import { cities, genders } from '../data/veyra.ts';
 import { identityGenders, sexualities } from '../engine/identity.ts';
-import { validAcademicState } from './academicCodec.ts';
+import { validAcademicDecision, validAcademicState } from './academicCodec.ts';
 import { validateCareer, validateFinance } from './careerCodec.ts';
 import { allContacts, newSocial, syncNpcs } from '../engine/npcs.ts';
 import { restoreLegacyNpcUnions } from '../engine/npcUnions.ts';
@@ -245,6 +245,7 @@ export function decodeLife(json: string): Life {
     }
     restoreLegacyNpcUnions(life, allContacts(life));
   }
+  if (!validAcademicDecision(life)) throw new Error('This saved life has an invalid academic decision.');
   if (!validGeneticRecords(life)) throw new Error('This saved life has invalid genetic data.');
   if (version < 5) {
     life.notices = [];

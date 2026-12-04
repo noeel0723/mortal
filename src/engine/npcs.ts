@@ -1,6 +1,5 @@
 import { progressNpcStyle } from './personalStyle.ts';
 import { jobs, jobById } from '../data/jobs.ts';
-import { institutionById, npcAcademicPrograms, programById } from '../data/academics.ts';
 import { employers } from '../data/employers.ts';
 import { cities, genders } from '../data/veyra.ts';
 import { activeGender, activeGenderPreferences, contactGender, generateAppearance } from './appearance.ts';
@@ -16,6 +15,7 @@ import { familyRelation } from './kinship.ts';
 import { friendshipStage } from './friendships.ts';
 import { indexedCents, localExpense, marketSalaryFactor } from './pricing.ts';
 import { npcNamePicker } from './npcNames.ts';
+import { advanceNpcEducation } from './npcEducation.ts';
 import { activeNpcUnion, npcUnionLimit, startNpcUnion } from './npcUnions.ts';
 import { qualifiedNpc } from './npcQualifications.ts';
 import { seededRandom } from './random.ts';
@@ -265,9 +265,9 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
     }
     if (profile.education === 'School' || profile.education === 'Early childhood') profile.education = 'High school';
     if ('stage' in person && person.age === graduation) {
-      if (person.stage === 'undergraduate') profile.education = 'Undergraduate';
-      if (person.stage === 'postgraduate') profile.education = 'Postgraduate';
-      if (person.stage === 'vocational') profile.education = 'Vocational';
+      if (!profile.educationProgram && person.stage === 'undergraduate') profile.education = 'Undergraduate';
+      if (!profile.educationProgram && person.stage === 'postgraduate') profile.education = 'Postgraduate';
+      if (!profile.educationProgram && person.stage === 'vocational') profile.education = 'Vocational';
     }
     const directRelative = person.role === 'Sibling' || person.role === 'Child' || familyRelation(life, person.id) === 'step-sibling';
     const child = life.social.children[person.id];
@@ -277,36 +277,17 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
         recordNotice(life, 'family', person.role === 'Sibling' ? 'Sibling Graduation' : 'A Family Graduation', `${person.name} finished high school.`);
         updates++;
       }
-      const learning = life.social.children[person.id]?.learning ?? 50;
-      const choices = npcAcademicPrograms.filter((program) => (program.level === 'undergraduate' || program.level === 'vocational') &&
-        institutionById.get(program.institutionId)?.city === person.city);
-      const readiness = profile.traits.ambition + profile.traits.discipline + learning + ((child?.confidence ?? 50) - 50) * .25;
-      if (choices.length && readiness >= 155 && random.next() < .62) {
-        const fit = (aptitude: string) => (aptitude === 'creative' && profile.interests.some((interest) => ['music', 'sketching', 'photography', 'cooking'].includes(interest))) ||
-          (aptitude === 'academic' && profile.interests.some((interest) => ['chess', 'reading'].includes(interest))) ||
-          (aptitude === 'social' && profile.traits.sociability >= 65);
-        const preferred = choices.filter((program) => 'aptitude' in program && fit(program.aptitude));
-        const available = preferred.length && random.next() < .7 ? preferred : choices;
-        const program = available[random.integer(0, available.length - 1)]!;
-        profile.familyStudies = { program: program.id, started: life.year, graduation: life.year + program.duration };
-        person.occupation = 'Student';
-        profile.status = 'student';
-        remember(life, person, `Chose to study ${program.title}.`);
-      }
     }
-    if (profile.familyStudies) {
-      if (profile.familyStudies.graduation > life.year) continue;
-      const program = programById.get(profile.familyStudies.program)!;
-      profile.education = program.level === 'vocational' ? 'Vocational' : 'Undergraduate';
-      profile.educationProgram = program.id;
-      delete profile.familyStudies;
-      remember(life, person, `Graduated from ${program.title}.`);
-      if (updates < 2) {
-        recordNotice(life, 'family', 'A Family Graduation', `${person.name} graduated from ${program.title}.`);
-        updates++;
-      }
+    const education = advanceNpcEducation(life, person, profile, graduation);
+    if (education.graduated && reportToPlayer && updates < 2) {
+      recordNotice(life, family ? 'family' : 'community', 'A Graduation', `${person.name} graduated from ${education.graduated.title}.`);
+      updates++;
     }
-    if (profile.status === 'student') profile.status = 'seeking';
+    if (education.studying) continue;
+    if (profile.status === 'student') {
+      profile.status = 'seeking';
+      person.occupation = education.graduated ? 'Graduate' : 'Job seeker';
+    }
     const expenses = hasSharedEssentials(life, person.id) ? 7000 : profile.status === 'retired' ? 22000 : 36000;
     profile.savings = Math.min(20000000, Math.max(0, profile.savings + elapsed * (profile.income -
       localExpense(elapsedWorld, person.city, expenses) - Math.max(0, profile.commitments - coveredChildCommitments(life, person.id)))));

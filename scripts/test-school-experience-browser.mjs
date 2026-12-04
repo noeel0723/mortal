@@ -111,8 +111,12 @@ try {
   await page.getByRole('dialog', { name: 'Study Session' }).waitFor();
   await acknowledgeEvents(page);
   await click('Visit Library');
-  await page.locator('dialog[data-life-event][open]').waitFor();
-  await acknowledgeEvents(page, true);
+  await page.getByRole('dialog', { name: 'School Library Visit' }).waitFor();
+  await acknowledgeEvents(page);
+  await heading('School').waitFor();
+  const schoolVisit = await saved();
+  assert.ok(schoolVisit.usedActions.includes('library'));
+  assert.ok(schoolVisit.usedActions.every((key) => !key.startsWith('library-check-') && key !== 'repeat:go-to-library'));
   await click('Extracurricular Activities');
   await click('Art Club');
   await click('Join Activity');
