@@ -2,12 +2,24 @@ import type { Industry } from '../engine/careerTypes.ts';
 import type { City } from '../engine/types.ts';
 import { cityCatalog, cityIds, cityIdFor } from './geography.ts';
 import type { CityId, CountryId } from './geography.ts';
-import { jobs } from './jobs.ts';
+import { jobs, jobById } from './jobs.ts';
 import { venueFor } from './localVenues.ts';
+import { institutions } from './academics.ts';
 
-type Employer = { id: string; name: string; city: City; cityId: CityId; countryId: CountryId; type: 'employer'; industries: readonly Industry[]; stability: number; payFlex: number; culture: number };
+type Organization = 'technology' | 'professional-services' | 'school' | 'university' | 'retail' | 'hospital' | 'clinic' |
+  'pharmacy' | 'veterinary' | 'bank' | 'law-firm' | 'engineering' | 'public-agency' | 'studio';
+export type EmployerCapability = 'operating-theatre' | 'emergency-department' | 'clinical-pharmacy' | 'critical-care' |
+  'security-team' | 'civil-infrastructure' | 'electrical-systems' | 'corporate-law';
+type Employer = { id: string; name: string; city: City; cityId: CityId; countryId: CountryId; type: 'employer'; organization: Organization;
+  capabilities: readonly EmployerCapability[]; industries: readonly Industry[]; stability: number; payFlex: number; culture: number };
 
-const legacyEmployers: readonly Omit<Employer, 'cityId' | 'countryId' | 'type'>[] = [
+export const organizationLabels: Record<Organization, string> = {
+  technology: 'Technology company', 'professional-services': 'Professional services', school: 'School', university: 'University',
+  retail: 'Retail & hospitality', hospital: 'Hospital', clinic: 'Clinic', pharmacy: 'Pharmacy', veterinary: 'Veterinary clinic',
+  bank: 'Bank', 'law-firm': 'Law firm', engineering: 'Engineering company', 'public-agency': 'Public agency', studio: 'Creative studio',
+};
+
+const legacyEmployers: readonly Omit<Employer, 'cityId' | 'countryId' | 'type' | 'organization' | 'capabilities'>[] = [
   { id: 'tidebyte', name: 'Tidebyte Systems', city: 'Alder Bay', industries: ['Technology'], stability: 72, payFlex: 68, culture: 62 },
   { id: 'signalworks', name: 'Signalworks Veyra', city: 'Northwick', industries: ['Technology', 'Engineering'], stability: 80, payFlex: 56, culture: 65 },
   { id: 'lifeline', name: 'Lifeline Medical Centre', city: 'Northwick', industries: ['Healthcare'], stability: 91, payFlex: 42, culture: 58 },
@@ -31,22 +43,50 @@ const employerNames = {
   id: (name: string) => [`PT ${name} Teknologi`, `Kantor Konsultan ${name}`, `Yayasan Pendidikan ${name}`, `PT Niaga ${name}`],
 };
 const sectors = [
-  ['technology', ['Technology', 'Engineering', 'Creative & Media']],
-  ['services', ['Finance', 'Legal', 'Administration']],
-  ['education', ['Education']],
-  ['market', ['Retail', 'Hospitality']],
-  ['health', ['Healthcare']],
-] as const satisfies readonly (readonly [string, readonly Industry[]])[];
+  ['technology', 'technology', ['Technology', 'Engineering', 'Creative & Media'], ['security-team', 'electrical-systems']],
+  ['services', 'professional-services', ['Finance', 'Legal', 'Administration'], ['corporate-law']],
+  ['education', 'school', ['Education'], []],
+  ['market', 'retail', ['Retail', 'Hospitality'], []],
+  ['health', 'hospital', ['Healthcare'], ['operating-theatre', 'emergency-department', 'clinical-pharmacy', 'critical-care']],
+  ['clinic', 'clinic', ['Healthcare'], []],
+  ['pharmacy', 'pharmacy', ['Healthcare'], []],
+  ['veterinary', 'veterinary', ['Healthcare'], []],
+  ['university', 'university', ['Education'], []],
+  ['bank', 'bank', ['Finance', 'Administration'], []],
+  ['law', 'law-firm', ['Legal'], ['corporate-law']],
+  ['engineering', 'engineering', ['Engineering'], ['civil-infrastructure', 'electrical-systems']],
+] as const satisfies readonly (readonly [string, Organization, readonly Industry[], readonly EmployerCapability[]])[];
+
+const addedNames = {
+  us: (name: string) => [`${name} Pharmacy`, `${name} Animal Hospital`, `${name} Community Bank`, `${name} Law Partners`, `${name} Engineering`],
+  jp: (name: string) => [`${name} Yakkyoku`, `${name} Dōbutsu Clinic`, `${name} Ginkō`, `${name} Hōritsu Office`, `${name} Engineering`],
+  id: (name: string) => [`Apotek ${name}`, `Klinik Hewan ${name}`, `Bank ${name}`, `Kantor Hukum ${name}`, `PT Rekayasa ${name}`],
+};
+
+const legacyOrganizations: Record<string, Organization> = {
+  tidebyte: 'technology', signalworks: 'technology', lifeline: 'hospital', 'mere-health': 'clinic', aster: 'bank', cedar: 'law-firm',
+  'harbour-learning': 'university', 'bellmere-academy': 'school', 'ridge-line': 'engineering', 'civic-veyra': 'public-agency',
+  orchard: 'retail', 'harbour-hall': 'retail', switchback: 'retail', inkwater: 'studio', northprint: 'studio',
+};
+const legacyCapabilities: Partial<Record<string, readonly EmployerCapability[]>> = {
+  tidebyte: ['security-team'], signalworks: ['electrical-systems'], 'ridge-line': ['civil-infrastructure'], cedar: ['corporate-law'],
+  lifeline: ['operating-theatre', 'emergency-department', 'clinical-pharmacy', 'critical-care'],
+};
 
 const localEmployers = cityIds.flatMap((id): Employer[] => {
   const { countryId, name: city, identity } = cityCatalog[id];
   if (countryId === 'veyra') return [];
-  const names = [...employerNames[countryId](identity), venueFor(city, 'hospital').name];
-  return sectors.map(([key, industries], index) => ({ id: `${id}-${key}-employer`, name: names[index]!, city, cityId: id, countryId, type: 'employer',
-    industries, stability: 72 + index * 3, payFlex: 63 - index * 3, culture: 61 + index }));
+  const [pharmacy, veterinary, bank, law, engineering] = addedNames[countryId](identity);
+  const university = institutions.find((school) => school.city === city && school.type === 'university')!;
+  const names = [...employerNames[countryId](identity), venueFor(city, 'hospital').name, venueFor(city, 'clinic').name,
+    pharmacy, veterinary, university.name, bank, law, engineering];
+  return sectors.map(([key, organization, industries, capabilities], index) => ({ id: `${id}-${key}-employer`, name: names[index]!, city, cityId: id, countryId, type: 'employer',
+    organization, capabilities, industries, stability: index < 5 ? 72 + index * 3 : 70 + (index % 5) * 4,
+    payFlex: index < 5 ? 63 - index * 3 : 56 + (index % 4) * 4, culture: 61 + index }));
 });
 export const employers: readonly Employer[] = [
-  ...legacyEmployers.map((employer): Employer => ({ ...employer, cityId: cityIdFor(employer.city), countryId: 'veyra', type: 'employer' })), ...localEmployers,
+  ...legacyEmployers.map((employer): Employer => ({ ...employer, cityId: cityIdFor(employer.city), countryId: 'veyra', type: 'employer',
+    organization: legacyOrganizations[employer.id]!, capabilities: legacyCapabilities[employer.id] ?? [] })), ...localEmployers,
 ];
 export const employerById = new Map(employers.map((employer) => [employer.id, employer]));
 export const employersIn = (countryId: CountryId) => employers.filter((employer) => employer.countryId === countryId);
@@ -80,10 +120,48 @@ for (const group of openingGroups) {
     openingEmployers.set(job, [...(openingEmployers.get(job) ?? []), ...group.employers.map((id) => employerById.get(id)!)]);
   }
 }
+const medicalRoles: Partial<Record<Organization, readonly string[]>> = {
+  hospital: ['medical-assistant', 'clinic-lead', 'doctor', 'senior-doctor', 'medical-director', 'registered-nurse', 'senior-nurse',
+    'charge-nurse', 'pharmacist', 'senior-pharmacist', 'dentist', 'senior-dentist'],
+  clinic: ['medical-assistant', 'clinic-lead', 'doctor', 'senior-doctor', 'registered-nurse', 'senior-nurse', 'dentist', 'senior-dentist'],
+  pharmacy: ['pharmacist', 'senior-pharmacist'], veterinary: ['veterinarian', 'senior-veterinarian'],
+};
+const academicRoles = ['lecturer', 'senior-lecturer', 'professor', 'behavioral-research-assistant'];
+function regionalOpening(company: Employer, job: typeof jobs[number]) {
+  const { organization, industries } = company;
+  if (!industries.includes(job.industry)) return false;
+  if (job.industry === 'Healthcare') return medicalRoles[organization]?.includes(job.id) ?? false;
+  if (job.industry === 'Education') {
+    const academic = academicRoles.includes(job.id);
+    if (organization === 'university') return academic || job.id === 'library-assistant' || job.id === 'peer-tutor';
+    return !academic;
+  }
+  if (job.industry === 'Legal') return organization === 'law-firm' || organization === 'professional-services';
+  return true;
+}
 for (const job of jobs) {
-  const local = localEmployers.filter(({ industries }) => industries.includes(job.industry));
+  const local = localEmployers.filter((company) => regionalOpening(company, job));
   openingEmployers.set(job.id, [...(openingEmployers.get(job.id) ?? []), ...local]);
 }
 
 export const employersForJob = (jobId: string): readonly Employer[] => openingEmployers.get(jobId) ?? [];
 export const workplaceOffersRole = (employerId: string, jobId: string) => employersForJob(jobId).some(({ id }) => id === employerId);
+export const employerHasCapability = (employerId: string, capability: EmployerCapability) =>
+  employerById.get(employerId)?.capabilities.includes(capability) ?? false;
+
+export const hasLegacyEmployerMarket = (employer: Employer) => employer.countryId === 'veyra' ||
+  sectors.slice(0, 5).some(([key]) => employer.id === `${employer.cityId}-${key}-employer`);
+
+// The original regional groups advertised every role in their industries. Honor existing positions and market records.
+export function workplaceSupportsExistingRole(employerId: string, jobId: string) {
+  if (workplaceOffersRole(employerId, jobId)) return true;
+  const employer = employerById.get(employerId);
+  const role = jobById.get(jobId);
+  return !!employer && !!role && employer.countryId !== 'veyra' &&
+    hasLegacyEmployerMarket(employer) && employer.industries.includes(role.industry);
+}
+
+export function workplaceOffersPromotion(employerId: string, currentJob: string, targetJob: string) {
+  return workplaceOffersRole(employerId, targetJob) || (!workplaceOffersRole(employerId, currentJob) &&
+    workplaceSupportsExistingRole(employerId, currentJob) && workplaceSupportsExistingRole(employerId, targetJob));
+}

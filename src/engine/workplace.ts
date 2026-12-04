@@ -1,4 +1,4 @@
-import { employerById, employersForJob, workplaceOffersRole } from '../data/employers.ts';
+import { employerById, employersForJob, workplaceOffersPromotion, workplaceOffersRole, workplaceSupportsExistingRole } from '../data/employers.ts';
 import { jobs, jobById } from '../data/jobs.ts';
 import type { Job } from '../data/jobs.ts';
 import { professionForJob, professions } from '../data/professions.ts';
@@ -151,7 +151,7 @@ export function reconcileLegacyWorkplace(life: Life) {
     if (person.department) {
       if (person.positionStartedYear === undefined && currentJob) {
         const employerId = workplaceEmployer(life, person)!;
-        if (workplaceOffersRole(employerId, currentJob.id)) {
+        if (workplaceSupportsExistingRole(employerId, currentJob.id)) {
           person.department = currentJob.industry;
           if (person.departure || person.occupation === currentJob.title) {
             person.role = currentJob.leadership ?? 'Co-worker';
@@ -161,7 +161,7 @@ export function reconcileLegacyWorkplace(life: Life) {
       continue;
     }
     const employer = employerById.get(person.employerId)!;
-    const hasLeft = profile.status !== 'employed' || profile.familyStudies || (currentJob && !workplaceOffersRole(employer.id, currentJob.id));
+    const hasLeft = profile.status !== 'employed' || profile.familyStudies || (currentJob && !workplaceSupportsExistingRole(employer.id, currentJob.id));
     if (hasLeft) {
       person.departure = { year: life.year, reason: profile.status === 'retired' ? 'retired' : currentJob ? 'changed jobs' : 'resigned' };
       continue;
@@ -283,8 +283,8 @@ export function advanceWorkplace(life: Life) {
     const employer = life.world.employers[employerId]!;
     if (person.positionStartedYear === life.year || employer.health < 40 || employer.demand < 31) continue;
     const current = profile.job ? jobById.get(profile.job) : undefined;
-    const promotion = current?.promotions.map((id) => jobById.get(id)!).find((job) =>
-      workplaceOffersRole(employerId, job.id) && leadershipAvailable(life, employerId, job, person.id) && qualifiedNpc(person.age, profile, job));
+    const promotion = current && current.promotions.map((id) => jobById.get(id)!).find((job) =>
+      workplaceOffersPromotion(employerId, current.id, job.id) && leadershipAvailable(life, employerId, job, person.id) && qualifiedNpc(person.age, profile, job));
     const { ambition, discipline } = profile.traits;
     if (promotion && npcRandom(life, `staff-promotion:${person.id}`, life.year).next() < (ambition + discipline + employer.demand) / 2100) {
       archivePosition(life, person, employerId, 'promotion');

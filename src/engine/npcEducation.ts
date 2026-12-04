@@ -6,6 +6,7 @@ import { recordNotice } from './eventNotices.ts';
 import { clamp, postTransaction } from './journal.ts';
 import { ensureNpc, npcProfile, npcRandom, remember } from './npcs.ts';
 import { programPrerequisite, validNpcProgram } from './npcQualifications.ts';
+import { localExpense, programTuition } from './pricing.ts';
 import { findContact } from './school.ts';
 import type { NpcEducationFunding, NpcProfile } from './socialTypes.ts';
 import type { Contact, Life } from './types.ts';
@@ -41,7 +42,7 @@ function estimateFunding(life: Life, person: Contact, profile: NpcProfile, offer
       if (!gap) break;
     }
   }
-  return { gap, funding: { cost: offer.cost, scholarship: offer.scholarship, savings, family } };
+  return { gap, funding: { cost: offer.cost, scholarship: offer.scholarship, savings, family, ...(offer.pricing && { pricing: offer.pricing }) } };
 }
 
 function startStudies(life: Life, person: Contact, profile: NpcProfile, offer: Offer, funding: NpcEducationFunding) {
@@ -141,8 +142,9 @@ function chooseProgram(life: Life, person: Contact, profile: NpcProfile, educati
     const financiallyLimited = Math.max(0, profile.savings - profile.commitments) < 9000;
     const aid = financiallyLimited && readiness >= 80 ? 1 : readiness >= (program.scholarshipScore ?? 100) ? .6 :
       financiallyLimited && readiness >= 52 ? .35 : 0;
-    const cost = (program.tuition + (away ? 1500 : 0)) * program.duration;
-    const offer: Offer = { program: program.id, year: life.year, cost, scholarship: Math.round(program.tuition * aid * program.duration),
+    const pricing = { tuition: programTuition(life.world, program), room: away ? localExpense(life.world, institution.city, 1500) : 0 };
+    const cost = (pricing.tuition + pricing.room) * program.duration;
+    const offer: Offer = { program: program.id, year: life.year, cost, pricing, scholarship: Math.round(pricing.tuition * aid * program.duration),
       grades: clamp(Math.round(readiness + random.integer(-7, 14))), ...(advanced && previous && { prerequisite: previous.id }) };
     const budget = estimateFunding(life, person, profile, offer);
     if (budget.gap && !canAskPlayer) return [];

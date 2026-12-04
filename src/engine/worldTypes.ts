@@ -25,10 +25,14 @@ export type NationalSnapshot = {
   qualityOfLife: number;
   education: number;
   healthcare: number;
+  wages?: number;
+  costOfLiving?: number;
+  medicalCost?: number;
 };
 
 export type IndustryEconomy = { growth: number; demand: number; employment: number; wages: number; confidence: number };
-export type CityEconomy = { population: number; cost: number; housing: number; jobs: number; education: number; healthcare: number; qualityOfLife: number };
+export type CityEconomy = { population: number; cost: number; housing: number; rent?: number; salaryIndex?: number;
+  jobs: number; education: number; healthcare: number; qualityOfLife: number; industryDemand?: Record<Industry, number> };
 export type EmployerEconomy = { health: number; demand: number; stability: number; flexibility: number };
 export type WorldNews = { id: string; year: number; endYear: number };
 export type WorldState = {

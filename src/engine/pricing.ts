@@ -1,9 +1,11 @@
 import { cityEconomies } from '../data/cityEconomies.ts';
 import { employerById } from '../data/employers.ts';
+import { institutionById } from '../data/academics.ts';
+import type { Program } from '../data/academics.ts';
 import type { Job } from '../data/jobs.ts';
 import type { City } from './types.ts';
 import { national } from './world.ts';
-import { indexBase } from './worldTypes.ts';
+import { indexBase, worldBounds } from './worldTypes.ts';
 import type { WorldState } from './worldTypes.ts';
 
 export const salaryFactorBounds = [8000, 18500] as const;
@@ -19,13 +21,41 @@ export function localExpense(world: WorldState, city: City, base: number, housin
   return indexedCents(base, national(world).priceIndex, adjustment);
 }
 
-export function marketSalaryFactor(world: WorldState, job: Job, employerId: string) {
-  const city = employerById.get(employerId)?.city;
+export function residentialRent(world: WorldState, city: City) {
+  const rent = world.cities[city].rent;
+  return rent === undefined ? localExpense(world, city, cityEconomies[city].rent, true) : indexedCents(rent, national(world).priceIndex);
+}
+
+export function healthExpense(world: WorldState, city: City, base: number) {
+  return indexedCents(base, national(world).priceIndex, world.cities[city].cost, national(world).medicalCost ?? indexBase);
+}
+
+export function programTuition(world: WorldState, program: Program) {
+  return localExpense(world, institutionById.get(program.institutionId)!.city, program.tuition);
+}
+
+export function validQuotedCost(value: unknown, base: number) {
+  return typeof value === 'number' && Number.isSafeInteger(value) &&
+    value >= indexedCents(base, worldBounds.priceIndex[0], worldBounds.localIndex[0]) &&
+    value <= indexedCents(base, worldBounds.priceIndex[1], worldBounds.localIndex[1]);
+}
+
+export function residentEarningsFactor(world: WorldState | undefined, city: City) {
+  if (!world || !Array.isArray(world.history)) return indexBase;
+  const wages = world.history.at(-1)?.wages;
+  return wages === undefined ? indexBase : wages + (world.cities?.[city]?.salaryIndex ?? indexBase) - indexBase;
+}
+
+export function marketSalaryFactor(world: WorldState, job: Job, employerId: string, home?: City) {
+  const city = employerById.get(employerId)?.city ?? home;
+  const local = city ? world.cities[city] : undefined;
   const sector = world.industries[job.industry];
   const employer = world.employers[employerId];
-  const purchasingPower = (national(world).priceIndex - indexBase) * .54;
-  const pressure = (sector.wages - indexBase) * .62 + ((city ? world.cities[city].jobs : 55) - 55) * 8 + ((employer?.flexibility ?? 55) - 55) * 7;
-  return Math.round(Math.max(salaryFactorBounds[0], Math.min(salaryFactorBounds[1], indexBase + purchasingPower + pressure)));
+  const market = national(world);
+  const wages = market.wages ?? indexBase + (market.priceIndex - indexBase) * .54;
+  const regional = local?.salaryIndex === undefined ? ((local?.jobs ?? 55) - 55) * 8 : local.salaryIndex - indexBase;
+  const pressure = (sector.wages - indexBase) * .62 + regional + ((employer?.flexibility ?? 55) - 55) * 7;
+  return Math.round(Math.max(salaryFactorBounds[0], Math.min(salaryFactorBounds[1], wages + pressure)));
 }
 
 export function salaryBand(job: Job, factor = indexBase): [number, number] {

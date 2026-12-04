@@ -35,10 +35,10 @@ function achievementsFor(life: Life, program: Program) {
   return { academic, athletics, relevant };
 }
 
-function scholarshipStrength(life: Life, program: Program, kind: ScholarshipKind, grades: number) {
+function scholarshipStrength(life: Life, program: Program, kind: ScholarshipKind, grades: number, tuition: number) {
   const { smarts, athleticism, discipline } = life.character.attributes;
   const { academic, athletics, relevant } = achievementsFor(life, program);
-  const need = financialNeed(life, program.tuition);
+  const need = financialNeed(life, tuition);
   const academicScore = grades * .55 + smarts * .25 + discipline * .12 + Math.min(13, academic * 4) + Math.min(5, relevant * 2);
   const athleticScore = athleticism * .55 + grades * .15 + discipline * .12 + Math.min(20, athletics * 7) + Math.min(5, relevant * 2);
   const needScore = need * .64 + grades * .23 + smarts * .10 + Math.min(6, academic + athletics + relevant);
@@ -49,7 +49,7 @@ function scholarshipStrength(life: Life, program: Program, kind: ScholarshipKind
 
 const requestKey = (id: string, kind: ScholarshipKind) => `scholarship:${id}:${kind}`;
 
-export function scholarshipRequestIssue(life: Life, program: Program, id: string, kind: ScholarshipKind, grades: number) {
+export function scholarshipRequestIssue(life: Life, program: Program, id: string, kind: ScholarshipKind, grades: number, tuition: number) {
   if (!scholarshipKinds.includes(kind)) return 'Choose a scholarship type.';
   if (life.academic.scholarships.some(({ applicationId }) => applicationId === id)) return 'A scholarship has already been awarded for this place.';
   if (life.usedActions.includes(requestKey(id, kind))) return 'You already applied for this scholarship this year.';
@@ -58,13 +58,13 @@ export function scholarshipRequestIssue(life: Life, program: Program, id: string
   if (kind === 'athletic' && (athleticism < 47 || !achievementsFor(life, program).athletics)) {
     return 'Athletic scholarships require 47% Athleticism and a school sports achievement.';
   }
-  if (kind === 'need-based' && financialNeed(life, program.tuition) < 38) return 'Your household resources are above the need-based limit.';
+  if (kind === 'need-based' && financialNeed(life, tuition) < 38) return 'Your household resources are above the need-based limit.';
   return null;
 }
 
-export function applyForScholarship(life: Life, program: Program, id: string, kind: ScholarshipKind, grades: number) {
+export function applyForScholarship(life: Life, program: Program, id: string, kind: ScholarshipKind, grades: number, tuition: number) {
   life.usedActions.push(requestKey(id, kind));
-  const score = scholarshipStrength(life, program, kind, grades) + npcRandom(life, requestKey(id, kind), life.year).integer(-12, 9);
+  const score = scholarshipStrength(life, program, kind, grades, tuition) + npcRandom(life, requestKey(id, kind), life.year).integer(-12, 9);
   const threshold = Math.max(53, (program.scholarshipScore ?? 60) - (kind === 'academic' ? 3 : 5));
   const name = scholarshipLabels[kind];
   if (score < threshold) {
@@ -72,7 +72,7 @@ export function applyForScholarship(life: Life, program: Program, id: string, ki
     return;
   }
   const coverage = score >= Math.max(88, threshold + 23) ? 1 : score >= threshold + 14 ? .75 : score >= threshold + 7 ? .5 : .25;
-  const annualAmount = Math.max(1, Math.round(program.tuition * coverage));
+  const annualAmount = Math.max(1, Math.round(tuition * coverage));
   life.academic.scholarships.push({ applicationId: id, programId: program.id, awardedYear: life.year, annualAmount, receivedTotal: 0, kind });
   recordNotice(life, 'school', coverage === 1 ? 'Full Scholarship Awarded' : 'Partial Scholarship Awarded',
     `I received a ${name} covering ${Math.round(coverage * 100)}% of tuition for ${program.title}.`);

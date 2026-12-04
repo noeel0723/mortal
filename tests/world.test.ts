@@ -6,6 +6,8 @@ import { jobById } from '../src/data/jobs.ts';
 import { eventById } from '../src/data/events.ts';
 import { assetById, starterHome } from '../src/data/shops.ts';
 import { worldEvents } from '../src/data/worldEvents.ts';
+import { employerById, employersIn, hasLegacyEmployerMarket, workplaceOffersRole } from '../src/data/employers.ts';
+import { specialties, workplaceSupportsSpecialty } from '../src/data/professions.ts';
 import { countries, countryCities, countryOf } from '../src/data/geography.ts';
 import { programById, schoolCampuses } from '../src/data/academics.ts';
 import { venueFor } from '../src/data/localVenues.ts';
@@ -89,6 +91,33 @@ test('seeded regional births and postgraduate prerequisites use catalog identifi
   const doctorate = programById.get('doctorate-computer-science-at-osaka-university')!;
   assert.equal(meetsProgramPrerequisite(doctorate, 'postgraduate', master.id), true);
   assert.equal(meetsProgramPrerequisite(doctorate, 'postgraduate', 'master-education-at-osaka-university'), false);
+});
+
+test('legacy regional markets load without changing existing employer records, balances or transactions', () => {
+  const life = createLife(42, { firstName: 'Yui', lastName: 'Nakamura', gender: 'woman', country: 'Japan', city: 'Tokyo',
+    birthYear: 2026, talent: null, background: 'middle-income' });
+  postTransaction(life, 'Savings', 3250, 'other');
+  const previous = life.world.history[0]!;
+  delete previous.wages;
+  delete previous.costOfLiving;
+  delete previous.medicalCost;
+  for (const city of Object.values(life.world.cities)) {
+    delete city.rent;
+    delete city.salaryIndex;
+    delete city.industryDemand;
+  }
+  for (const employer of employersIn('jp')) if (!hasLegacyEmployerMarket(employer)) delete life.world.employers[employer.id];
+  const restored = decodeLife(JSON.stringify(life));
+  assert.deepEqual(restored.world.history, life.world.history);
+  assert.deepEqual(restored.transactions, life.transactions);
+  assert.equal(restored.character.bank, life.character.bank);
+  assert.deepEqual(restored.world.employers['tokyo-health-employer'], life.world.employers['tokyo-health-employer']);
+  assert.ok(restored.world.employers['tokyo-veterinary-employer']);
+  assert.equal(employerById.get('tokyo-veterinary-employer')?.organization, 'veterinary');
+  assert.equal(workplaceOffersRole('tokyo-veterinary-employer', 'veterinarian'), true);
+  assert.equal(workplaceOffersRole('tokyo-health-employer', 'veterinarian'), false);
+  assert.equal(workplaceSupportsSpecialty(specialties.surgery!, 'tokyo-health-employer'), true);
+  assert.equal(workplaceSupportsSpecialty(specialties.surgery!, 'tokyo-clinic-employer'), false);
 });
 
 test('the world seed and starting year are deterministic and nonannual actions leave the world stream untouched', () => {

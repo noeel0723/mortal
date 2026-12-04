@@ -1,6 +1,6 @@
 import { employerById } from '../data/employers.ts';
 import { jobById } from '../data/jobs.ts';
-import { professionForJob, professionHasSpecialty, specialties } from '../data/professions.ts';
+import { professionForJob, professionHasSpecialty, specialties, workplaceSupportsSpecialty } from '../data/professions.ts';
 import { professionalScenarios } from '../data/professionalEvents.ts';
 import { partTimeWorkAge, retirementAge, workHours } from '../engine/career.ts';
 import { industries, interviewChoices, interviewEvent, jobOfferEvent, performanceRatings, professionalEvent, workRoles, workplaceIssues } from '../engine/careerTypes.ts';
@@ -157,7 +157,7 @@ export function validateCareer(value: unknown, year: number, birthYear: number, 
       const profession = professionForJob(assignment.jobId);
       const specialty = specialties[assignment.id];
       if (!profession || !specialty || !professionHasSpecialty(profession, assignment.id) ||
-        (specialty.employers && !specialty.employers.includes(employer.id)) ||
+        !workplaceSupportsSpecialty(specialty, employer.id) ||
         !training.some((course) => course.id === assignment.id && typeof course.completedYear === 'number' &&
           course.completedYear <= Number(assignment.year))) return false;
       previousYear = assignment.year;

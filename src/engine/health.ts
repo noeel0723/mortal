@@ -17,7 +17,7 @@ import type { HealthVisit, IllnessCase, IllnessId, IllnessLevel, PatientService,
 import type { Contact, Life } from './types.ts';
 import { conditioning } from './lifestyleState.ts';
 import { allContacts, ensureNpc, isFamily, npcProfile, npcRandom, npcTiers } from './npcs.ts';
-import { localExpense } from './pricing.ts';
+import { healthExpense } from './pricing.ts';
 import { activeFor, takingSpace, togetherInPerson } from './relationships.ts';
 import { pickStory } from './stories.ts';
 import { hasKnownInfection, isReproductiveService, reproductiveQuote, visitReproductiveCare } from './reproductiveHealth.ts';
@@ -69,7 +69,7 @@ function performance(condition: IllnessCase, provider: typeof doctors[number]) {
 }
 
 function localFee(life: Life, patient: Contact | undefined, base: number) {
-  return localExpense(life.world, patient?.city ?? life.character.city, base);
+  return healthExpense(life.world, patient?.city ?? life.character.city, base);
 }
 
 function strongestGrief(life: Life) {

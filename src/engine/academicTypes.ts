@@ -82,6 +82,7 @@ export type Application = {
   year: number;
   result: 'accepted' | 'rejected' | 'enrolled';
   score: number;
+  tuition?: number;
 };
 
 export type Scholarship = {

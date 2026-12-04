@@ -1,6 +1,6 @@
 import { contextualStyle } from './personalStyle.ts';
 import { meetsJobQualification } from './academicRequirements.ts';
-import { employerById, employersForJob, workplaceOffersRole } from '../data/employers.ts';
+import { employerById, employersForJob, workplaceOffersPromotion } from '../data/employers.ts';
 import { jobById, jobs } from '../data/jobs.ts';
 import { hasProfessionalCertificate, professionForJob } from '../data/professions.ts';
 import type { Job } from '../data/jobs.ts';
@@ -54,14 +54,16 @@ export function vacancies(life: Life) {
     const random = npcRandom(life, `vacancy:${id}`, life.year);
     const company = world.employers[employer.id]!;
     const sector = world.industries[job.industry];
+    const market = world.cities[employer.city];
+    const demand = market.industryDemand?.[job.industry] ?? sector.demand;
     const factor = marketSalaryFactor(world, job, employer.id);
     const [minimum, maximum] = salaryBand(job, factor);
     const seniority = Math.min(.34, (life.career.industryExperience[job.industry] ?? 0) * .035);
     const salary = random.integer(minimum + Math.floor((maximum - minimum) * seniority), minimum + Math.floor((maximum - minimum) * (.62 + seniority)));
-    const pressure = (economy.unemployment - 560) / 135 + (53 - sector.demand) / 14;
+    const pressure = (economy.unemployment - 560) / 135 + (53 - demand) / 14;
     const competition = random.integer(34, 66) + Math.min(9, job.experience * 2) + Math.round(Math.max(-8, Math.min(13, pressure)));
-    const hiring = .47 + (economy.labor - 55) / 125 + (sector.demand - 54) / 135 + (company.demand - 55) / 110 +
-      (company.health - 60) / 165 + (world.cities[employer.city].jobs - 53) / 180 + (yearRound.has(job.id) ? .19 : 0) - job.experience * .024;
+    const hiring = .47 + (economy.labor - 55) / 125 + (demand - 54) / 135 + (company.demand - 55) / 110 +
+      (company.health - 60) / 165 + (market.jobs - 53) / 180 + (yearRound.has(job.id) ? .19 : 0) - job.experience * .024;
     return random.next() < Math.min(.94, Math.max(.05, hiring)) ? [{ id, job, employer, salary, factor, competition }] : [];
   }));
   const offers = new Map(availableJobs.map((vacancy) => [vacancy.id, vacancy]));
@@ -286,7 +288,7 @@ function requestRaise(life: Life, current: CurrentJob) {
 export function promotionPositions(current: CurrentJob) {
   return jobById.get(current.jobId)!.promotions.flatMap((id) => {
     const role = jobById.get(id);
-    return role && workplaceOffersRole(current.employerId, role.id) ? [role] : [];
+    return role && workplaceOffersPromotion(current.employerId, current.jobId, role.id) ? [role] : [];
   });
 }
 
@@ -470,7 +472,7 @@ function respondToPerformance(life: Life, current: CurrentJob, score: number, co
   const history = [...current.promotions, ...(current.demotions ?? [])].sort((a, b) => b.year - a.year);
   const prior = history.find((entry) => entry.to === job.id)?.from;
   const lower = jobs.filter((candidate) => (candidate.promotions.includes(job.id) || candidate.legacyPromotions?.includes(job.id)) &&
-    workplaceOffersRole(employer.id, candidate.id) && !jobRequirementsIssue(life, candidate) && internalOpening(life, current, candidate));
+    workplaceOffersPromotion(employer.id, current.jobId, candidate.id) && !jobRequirementsIssue(life, candidate) && internalOpening(life, current, candidate));
   const openings = lower.sort((a, b) => Number(b.id === prior) - Number(a.id === prior) || b.salary[0] - a.salary[0]);
   for (const next of openings) {
     const factor = marketSalaryFactor(life.world, next, employer.id);

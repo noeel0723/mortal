@@ -2,11 +2,12 @@ import { cityEconomies } from './data/cityEconomies.ts';
 import { cityCatalog, cityIds, cityIdFor, cityInfo, countryCities, countryOf } from './data/geography.ts';
 import { venues } from './data/localVenues.ts';
 import { institutions, schoolCampuses } from './data/academics.ts';
-import { employersIn } from './data/employers.ts';
+import { employersIn, organizationLabels } from './data/employers.ts';
 import { worldEvents } from './data/worldEvents.ts';
 import { industries } from './engine/careerTypes.ts';
 import { relocationIssue, relocationQuote } from './engine/relocation.ts';
 import { national } from './engine/world.ts';
+import { indexedCents, residentEarningsFactor, residentialRent } from './engine/pricing.ts';
 import { indexBase } from './engine/worldTypes.ts';
 import type { EconomicRegime } from './engine/worldTypes.ts';
 import type { City, Life } from './engine/types.ts';
@@ -29,15 +30,19 @@ export const worldReports: { id: 'industries' | 'cities' | 'news' | 'history'; l
 
 export function worldOverview(life: Life) {
   const info = national(life.world);
+  const markets = Object.values(life.world.cities);
+  const costOfLiving = info.costOfLiving ?? Math.round(markets.reduce((total, city) => total + city.cost, 0) / markets.length);
   return {
     countryRows: [{ label: 'Simulation year', value: info.year }, { label: 'Your city', value: life.character.city },
-      { label: 'Population estimate', value: populationLabel(info.population) }, { label: 'Economic regime', value: regimeLabels[info.regime] }],
+      { label: 'Population covered by the simulation', value: populationLabel(info.population) }, { label: 'Economic regime', value: regimeLabels[info.regime] }],
     economyRows: [{ label: 'Economic output index', value: indexLabel(info.output) }, { label: 'Annual growth', value: ratioLabel(info.growth) },
       { label: 'Inflation', value: ratioLabel(info.inflation) }, { label: 'Consumer price index', value: indexLabel(info.priceIndex) },
+      { label: 'Average wage index', value: indexLabel(info.wages ?? indexBase) },
+      { label: 'Average cost of living index', value: indexLabel(indexedCents(costOfLiving, info.priceIndex)) },
       { label: 'Unemployment', value: ratioLabel(info.unemployment) }, { label: 'Hiring demand', value: scoreLabel(info.labor) },
       { label: 'Interest rate', value: ratioLabel(info.interest) }],
-    communityRows: [{ label: 'Political stability', value: scoreLabel(info.stability) }, { label: 'Quality of life', value: scoreLabel(info.qualityOfLife) },
-      { label: 'Education quality', value: scoreLabel(info.education) }, { label: 'Healthcare quality', value: scoreLabel(info.healthcare) }],
+    communityRows: [{ label: 'Economic stability', value: scoreLabel(info.stability) }, { label: 'Quality of life', value: scoreLabel(info.qualityOfLife) },
+      { label: 'Education access', value: scoreLabel(info.education) }, { label: 'Healthcare access', value: scoreLabel(info.healthcare) }],
   };
 }
 
@@ -54,21 +59,34 @@ export const citySlug = cityIdFor;
 export const cityFromSlug = (slug?: string) => cityIds.map((id) => ({ id, name: cityCatalog[id].name })).find(({ id }) => id === slug)?.name;
 
 export function compareCities(life: Life) {
-  return countryCities(countryOf(life.character.city)).map((city) => ({ city, id: citySlug(city), detail: `${life.character.city === city ? 'Current city · ' : ''}` +
-      `Jobs ${life.world.cities[city].jobs}/100 · Cost index ${indexLabel(life.world.cities[city].cost)}` }));
+  const prices = national(life.world).priceIndex;
+  return countryCities(countryOf(life.character.city)).map((city) => {
+    const market = life.world.cities[city];
+    const costs = `Living costs ${indexLabel(indexedCents(market.cost, prices))} · Housing ${indexLabel(indexedCents(market.housing, prices))}`;
+    const access = `Education ${market.education}/100 · Healthcare ${market.healthcare}/100 · Quality of life ${market.qualityOfLife}/100`;
+    return { city, id: citySlug(city),
+      detail: `${life.character.city === city ? 'Current city · ' : ''}${costs} · Annual rent ${money(residentialRent(life.world, city))} · ` +
+        `Jobs ${market.jobs}/100 · Wages ${indexLabel(residentEarningsFactor(life.world, city))} · ${access}` };
+  });
 }
 
 export function cityReport(life: Life, city: City) {
   const report = life.world.cities[city];
-  return { description: cityInfo(city).description, rows: [{ label: 'Population estimate', value: populationLabel(report.population) },
-    { label: 'Local cost index', value: indexLabel(report.cost) }, { label: 'Housing market index', value: indexLabel(report.housing) },
-    { label: 'Job opportunities', value: scoreLabel(report.jobs) }, { label: 'Industry specialization', value: cityEconomies[city].specializations.join(', ') },
+  const prices = national(life.world).priceIndex;
+  return { description: cityInfo(city).description, rows: [{ label: 'Population covered by the simulation', value: populationLabel(report.population) },
+    { label: 'Cost of living index', value: indexLabel(indexedCents(report.cost, prices)) },
+    { label: 'Housing price index', value: indexLabel(indexedCents(report.housing, prices)) },
+    { label: 'Annual rent estimate', value: money(residentialRent(life.world, city)) },
+    { label: 'Salary index', value: indexLabel(residentEarningsFactor(life.world, city)) },
+    { label: 'Job opportunities', value: scoreLabel(report.jobs) },
     { label: 'Education access', value: scoreLabel(report.education) }, { label: 'Healthcare access', value: scoreLabel(report.healthcare) },
     { label: 'Quality of life', value: scoreLabel(report.qualityOfLife) }],
-  places: [
+  industries: cityEconomies[city].specializations.map((industry) => ({ label: industry,
+    value: scoreLabel(report.industryDemand?.[industry] ?? life.world.industries[industry].demand) })), places: [
     { title: 'Schools', names: [...new Set((['primary', 'secondary', 'high'] as const).flatMap((stage) => schoolCampuses(city, stage).map(({ name }) => name))) ] },
     { title: 'Higher Education', names: institutions.filter((site) => site.city === city).map(({ name }) => name) },
-    { title: 'Employers', names: employersIn(countryOf(city)).filter((site) => site.city === city).map(({ name }) => name) },
+    { title: 'Employers', names: employersIn(countryOf(city)).filter((site) => site.city === city)
+      .map(({ name, organization }) => `${name} · ${organizationLabels[organization]}`) },
     { title: 'Local Venues', names: venues.filter((site) => site.city === city).map(({ name }) => name) },
   ], current: life.character.city === city, fee: money(relocationQuote(life, city)), issue: relocationIssue(life, city) };
 }

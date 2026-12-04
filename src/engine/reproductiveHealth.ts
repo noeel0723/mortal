@@ -1,6 +1,6 @@
 import { recordNotice } from './eventNotices.ts';
 import { npcRandom } from './npcs.ts';
-import { localExpense } from './pricing.ts';
+import { healthExpense } from './pricing.ts';
 import { findContact } from './school.ts';
 import { medicalVisitLimit } from './healthTypes.ts';
 import { medicalEntry } from './medicalFinance.ts';
@@ -38,7 +38,7 @@ function ensureRecord(life: Life, id: string) {
 }
 
 export const protectionEvent = 'social-protection';
-export const barrierFee = (life: Life) => localExpense(life.world, life.character.city, 180);
+export const barrierFee = (life: Life) => healthExpense(life.world, life.character.city, 180);
 export const birthControlActive = (life: Life, id = 'self') => reproductiveRecord(life, id)?.birthControlYear === life.year;
 export const hasVasectomy = (life: Life) => reproductiveRecord(life)?.vasectomyYear !== undefined;
 export function recordVasectomy(life: Life) {
@@ -60,7 +60,7 @@ const treats = (clinic: ReproductiveRecord | undefined) => !!clinic?.cases.chlam
 export function reproductiveQuote(life: Life, service: ReproductiveService) {
   const { character } = life;
   const clinic = reproductiveRecord(life);
-  const fee = localExpense(life.world, character.city, fees[service]);
+  const fee = healthExpense(life.world, character.city, fees[service]);
   let rule: string | null = null;
   if (service === 'sti-treatment' && !treats(clinic)) rule = clinic?.cases.hepatitisB?.diagnosed && !clinic.cases.hepatitisB.chronic ?
     'The clinic is monitoring this recent infection.' : 'There is no diagnosed infection that needs this treatment.';

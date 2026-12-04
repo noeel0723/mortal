@@ -6,7 +6,7 @@ import { clubLeadershipTitle, schoolClub } from './data/schoolClubs.ts';
 import { programCompetencies } from './engine/skillIntegration.ts';
 import {
   academicActionIssue, academicProgramName, admissionMinimum, admissionsScore, educationStatus, entryQualifications,
-  highestQualification, institutionName, isTuitionDue, latestApplication, termCost,
+  highestQualification, institutionName, isTuitionDue, latestApplication, termCost, tuitionForProgram,
 } from './engine/academics.ts';
 import { isSchoolStage } from './engine/school.ts';
 import { quoteStudentLoan } from './engine/banking.ts';
@@ -163,13 +163,14 @@ export function programRows(life: Life, program: Program) {
   const institution = institutionById.get(program.institutionId)!;
   const application = latestApplication(life, program.id);
   const currentOffer = application?.result === 'accepted' && life.year <= application.year + 2;
-  const aid = application && life.academic.scholarships.find((item) => item.applicationId === application.id);
+  const aid = application && (currentOffer || application.result === 'enrolled') && life.academic.scholarships.find((item) => item.applicationId === application.id);
+  const tuition = tuitionForProgram(life, program);
   return [
     { label: 'Institution', value: `${institution.name} · ${institution.city}` },
     { label: 'Institution reputation', value: `${institution.reputation}/100` },
     { label: 'Education level', value: educationLevel(program.level, program.id) },
     { label: 'Duration', value: `${program.duration} ${program.duration === 1 ? 'year' : 'years'}` },
-    { label: 'Annual tuition', value: money(program.tuition) },
+    { label: 'Annual tuition', value: money(tuition) },
     { label: 'Admission score', value: `${admissionsScore(life, program)} / ${admissionMinimum(program)} target` },
     { label: 'Qualification', value: program.qualification },
     ...(program.prerequisite ? [{ label: 'Required qualification', value: academicProgramName(program.prerequisite) }] : []),
@@ -178,7 +179,7 @@ export function programRows(life: Life, program: Program) {
     { label: 'Skills', value: program.skills.join(', ') },
     { label: 'Develops', value: programCompetencies(program.id).map((id) => skills[id].name).join(', ') },
     { label: 'Career routes', value: program.careerEligibility.map((id) => id.replaceAll('-', ' ')).join(', ') },
-    ...(program.scholarshipScore ? [{ label: 'Scholarship', value: aid ? scholarshipSummary(aid, program.tuition) : 'Academic, athletic or need-based' }] : []),
+    ...(program.scholarshipScore ? [{ label: 'Scholarship', value: aid ? scholarshipSummary(aid, application?.tuition ?? program.tuition) : 'Academic, athletic or need-based' }] : []),
     ...(application ? [{ label: 'Latest application', value: currentOffer ? `Accepted · valid until ${application.year + 2}` :
       application.result === 'accepted' ? 'Offer expired' : application.result === 'enrolled' ? 'Enrollment accepted' : `Declined · ${application.year}` }] : []),
   ];
@@ -200,7 +201,7 @@ export function programControls(life: Life, program: Program) {
   const valid = application?.result === 'accepted' && life.year <= application.year + 2;
   if (!valid) return [academicControl(life, { type: 'apply-program', programId: program.id }, 'Apply to Program', 'university')];
   const award = life.academic.scholarships.find((item) => item.applicationId === application.id);
-  const controls = fundingControls(life, program.tuition - (award?.endedYear === undefined ? award?.annualAmount ?? 0 : 0),
+  const controls = fundingControls(life, (application.tuition ?? program.tuition) - (award?.endedYear === undefined ? award?.annualAmount ?? 0 : 0),
     (funding) => ({ type: 'enroll-program', programId: program.id, funding }), 'Enroll in Program');
   if (program.scholarshipScore && !award) {
     controls.unshift(...scholarshipControls(life, program.id));
@@ -235,7 +236,8 @@ export function academicRecordGroups(life: Life) {
     }) },
     { title: 'Scholarships', rows: scholarships.map((item) => ({
       key: item.applicationId, label: `${item.awardedYear} · ${academicProgramName(item.programId)}`,
-      value: `${scholarshipSummary(item, programById.get(item.programId)!.tuition)} · ${money(item.receivedTotal)} received`,
+      value: `${scholarshipSummary(item, life.academic.applications.find(({ id }) => id === item.applicationId)?.tuition ??
+        programById.get(item.programId)!.tuition)} · ${money(item.receivedTotal)} received`,
     })) },
   ];
 }

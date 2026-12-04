@@ -79,8 +79,15 @@ const indonesian = {
   surnames: ['Pratama', 'Maharani', 'Saputra', 'Purnama', 'Permata', 'Wibowo', 'Wijaya', 'Santoso', 'Kusuma', 'Nugraha', 'Putra', 'Lestari', 'Wardana', 'Hidayat', 'Firmansyah', 'Anwar', 'Hakim', 'Rahman', 'Mahendra', 'Utama', 'Ningsih', 'Damayanti', 'Kurniawan', 'Hartono', 'Simanjuntak', 'Siregar', 'Manurung', 'Nasution', 'Pangaribuan', 'Situmorang', 'Sitorus', 'Tanuwijaya', 'Kalla', 'Lihawa', 'Tangkilisan', 'Paat'],
 };
 
-export type NamePool = Record<Gender, readonly string[]> & { surnames: readonly string[] };
+export type NamePool = Record<Gender, readonly string[]> & { surnames: readonly string[]; mononymChance?: number };
 export const culturalNames: Record<CountryId, NamePool> = {
   veyra: { ...npcGivenNames, surnames: npcSurnames }, us: { ...american, woman: [...american.woman, 'Olivia'], man: [...american.man, 'Ethan'],
-    surnames: [...american.surnames, 'Mitchell', 'Bennett'] }, jp: japanese, id: indonesian,
+    surnames: [...american.surnames, 'Mitchell', 'Bennett'] }, jp: japanese, id: { ...indonesian, mononymChance: .17 },
 };
+
+export const namePoolDistribution = {
+  veyra: [['veyra', 100]],
+  us: [['us', 84], ['jp', 8], ['id', 8]],
+  jp: [['jp', 84], ['us', 8], ['id', 8]],
+  id: [['id', 84], ['us', 8], ['jp', 8]],
+} as const satisfies Record<CountryId, readonly [readonly [CountryId, number], ...(readonly [CountryId, number])[]]>;

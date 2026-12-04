@@ -1,5 +1,6 @@
 import { institutionById, programById, schoolCampusById, schoolCampuses, schoolCohortId } from '../data/academics.ts';
 import { countryOf } from '../data/geography.ts';
+import { programTuition } from './pricing.ts';
 import { schoolClub } from '../data/schoolClubs.ts';
 import { offerAcademicDecision } from './academicDecisions.ts';
 import { meetsProgramPrerequisite, qualificationRank } from './academicRequirements.ts';
@@ -167,6 +168,13 @@ function availableOffer(life: Life, programId: string) {
   return application?.result === 'accepted' && life.year <= application.year + 2 ? application : undefined;
 }
 
+export function tuitionForProgram(life: Life, program: Program) {
+  const enrollment = life.academic.enrollment;
+  const offer = availableOffer(life, program.id);
+  if (enrollment?.programId === program.id) return enrollment.tuition;
+  return offer ? offer.tuition ?? program.tuition : programTuition(life.world, program);
+}
+
 export function termCost(life: Life, enrollment: Enrollment) {
   return enrollment.tuition - (scholarshipFor(life, enrollment.id)?.annualAmount ?? 0);
 }
@@ -232,7 +240,7 @@ export function academicActionIssue(life: Life, action: AcademicAction): string 
     const eligibility = enrollment?.programId === program.id ? enrollment : offer;
     if (!eligibility || !program.scholarshipScore) return 'This scholarship requires an eligible offer or enrollment.';
     return scholarshipRequestIssue(life, program, eligibility.id, action.scholarship ?? 'academic',
-      enrollment?.programId === program.id ? enrollment.performance : admissionGrades(life, program));
+      enrollment?.programId === program.id ? enrollment.performance : admissionGrades(life, program), tuitionForProgram(life, program));
   }
   const issue = issueForApplication(life, program, action.type === 'enroll-program' && !!offer);
   if (issue) return issue;
@@ -244,7 +252,7 @@ export function academicActionIssue(life: Life, action: AcademicAction): string 
   if (!offer) return 'Apply and receive an offer before enrolling.';
   if (life.career.current && jobById.get(life.career.current.jobId)?.type === 'full-time') return 'Switch to part-time work or resign before enrolling.';
   const aid = scholarshipFor(life, offer.id)?.annualAmount ?? 0;
-  return tuitionIssue(life, offer.id, program.tuition - aid, action.funding ?? 'cash');
+  return tuitionIssue(life, offer.id, (offer.tuition ?? program.tuition) - aid, action.funding ?? 'cash');
 }
 
 function fundTerm(life: Life, enrollment: Enrollment) {
@@ -316,23 +324,24 @@ export function performAcademicAction(life: Life, action: AcademicAction) {
       const accepted = score >= admissionMinimum(program) - 4 && score + roll >= admissionMinimum(program);
       life.academic.applications.push({
         id: `${program.id}-${life.year}`, programId: program.id, year: life.year, score,
-        result: accepted ? 'accepted' : 'rejected',
+        result: accepted ? 'accepted' : 'rejected', ...(accepted && { tuition: programTuition(life.world, program) }),
       });
       recordNotice(life, 'school', accepted ? 'Admission Offer' : 'Admission Decision',
         accepted ? `I was offered a place in ${program.title}.` : `My application for ${program.title} was declined.`);
     } else if (action.type === 'apply-scholarship') {
       const active = life.academic.enrollment?.programId === program.id ? life.academic.enrollment : undefined;
       applyForScholarship(life, program, active?.id ?? availableOffer(life, program.id)!.id, action.scholarship ?? 'academic',
-        active?.performance ?? admissionGrades(life, program));
+        active?.performance ?? admissionGrades(life, program), tuitionForProgram(life, program));
     } else if (action.type === 'enroll-program') {
       const offer = availableOffer(life, program.id)!;
       const method = action.funding ?? 'cash';
-      const amount = program.tuition - (scholarshipFor(life, offer.id)?.annualAmount ?? 0);
+      const tuition = offer.tuition ?? program.tuition;
+      const amount = tuition - (scholarshipFor(life, offer.id)?.annualAmount ?? 0);
       if (!arrangeTuition(life, offer.id, amount, method)) return null;
       offer.result = 'enrolled';
       const enrollment: Enrollment = {
         id: offer.id, programId: program.id, level: program.level, institutionId: program.institutionId,
-        startedYear: life.year, duration: program.duration, yearsCompleted: 0, yearsFunded: 0, tuition: program.tuition,
+        startedYear: life.year, duration: program.duration, yearsCompleted: 0, yearsFunded: 0, tuition,
         performance: startingPerformance(life.character), performanceRecorded: true, attendance: 86, stress: 12, funding: method,
       };
       life.academic.enrollment = enrollment;

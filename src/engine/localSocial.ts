@@ -17,7 +17,7 @@ import type { ClubMembership, LocalSocialAction } from './localSocialTypes.ts';
 import { allContacts, communicationCapacity, ensureNpc, initialNpcProfile, isFamily, makeNpc, npcRandom, remember } from './npcs.ts';
 import { neighborhoodSite, recordFirstMeeting } from './introductions.ts';
 import { culturalIdentity } from './npcNames.ts';
-import { localExpense } from './pricing.ts';
+import { indexedCents, localExpense, residentEarningsFactor } from './pricing.ts';
 import { activeFor, communicationEnded, openConcern, recordSocialExperience, relationshipMemory, trackConnection } from './relationships.ts';
 import { findContact } from './school.ts';
 import { incidentalPractice } from './skills.ts';
@@ -66,7 +66,7 @@ function preview(life: Life, id: string, slot: number, origin: number, interest?
     const job = jobById.get(neighborhoodJob ?? random.pick(jobs))!;
     profile.status = 'employed';
     profile.job = job.id;
-    profile.income = job.salary[0];
+    profile.income = indexedCents(job.salary[0], residentEarningsFactor(life.world, person.city));
     profile.experience = Math.max(0, age - 18);
     person.occupation = job.title;
   }

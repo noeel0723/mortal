@@ -8,6 +8,7 @@ import { datingAgeOptions, datingWorthOptions } from './dating.ts';
 import type { DatingGoal, DatingPreferences } from './dating.ts';
 import { matchesLoveInterest, playerGender } from './identity.ts';
 import { initialNpcProfile, makeNpc, npcRandom } from './npcs.ts';
+import { indexedCents, residentEarningsFactor } from './pricing.ts';
 import { legacyProgramYears, programPrerequisite, programYears, qualifiedNpc } from './npcQualifications.ts';
 import type { DatingSource, NpcProfile, SocialPerson } from './socialTypes.ts';
 import type { Life } from './types.ts';
@@ -59,7 +60,7 @@ export function datingCandidate(life: Life, index: number, background: 1 | 2 | 3
     if (job) {
       profile.job = job.id;
       profile.status = 'employed';
-      profile.income = random.integer(job.salary[0], job.salary[1]);
+      profile.income = indexedCents(random.integer(job.salary[0], job.salary[1]), residentEarningsFactor(life.world, city));
       person.occupation = job.title;
     }
   }
@@ -119,13 +120,14 @@ function setCandidateBackground(life: Life, person: SocialPerson, profile: NpcPr
   const employed = !attending && !retired && status > .16 && !!job;
   profile.status = retired ? 'retired' : attending ? 'student' : employed ? 'employed' : 'seeking';
   profile.job = employed ? job!.id : null;
-  profile.income = retired ? 12000 + profile.experience * 120 : employed ? random.integer(job!.salary[0], job!.salary[1]) : 0;
+  const payFactor = residentEarningsFactor(life.world, person.city);
+  profile.income = retired ? 12000 + profile.experience * 120 : employed ? indexedCents(random.integer(job!.salary[0], job!.salary[1]), payFactor) : 0;
   person.occupation = retired ? 'Retired' : attending ? 'Student' : employed ? job!.title : 'Job seeker';
 
   // The background represents abstract support and obligations without inventing contacts or dependents.
   const familyResources = random.integer(0, 100);
   const familyObligations = age >= 24 ? random.integer(0, 18000) : random.integer(0, 2000);
-  const earlierIncome = job ? (job.salary[0] + job.salary[1]) / 2 : 39000;
+  const earlierIncome = indexedCents(job ? (job.salary[0] + job.salary[1]) / 2 : 39000, payFactor);
   const yearlySavings = Math.max(0, earlierIncome - 35000 - familyObligations) * random.integer(12, 55) / 100;
   const startingSupport = familyResources < 65 ? familyResources * 220 : 15000 + (familyResources - 65) * 3500;
   const drawdown = retired ? Math.max(0, age - 67) * (22000 - Math.min(22000, profile.income)) : 0;

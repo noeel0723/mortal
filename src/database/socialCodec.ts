@@ -1,6 +1,7 @@
 import { jobById } from '../data/jobs.ts';
 import { employerById } from '../data/employers.ts';
-import { professionForJob, professionHasSpecialty, professionIds, specialties } from '../data/professions.ts';
+import { professionForJob, professionHasSpecialty, professionIds, specialties, workplaceSupportsSpecialty } from '../data/professions.ts';
+import { validQuotedCost } from '../engine/pricing.ts';
 import { isSkillId } from '../data/skills.ts';
 import { industries } from '../engine/careerTypes.ts';
 import { institutionById, programById, schoolCampusById } from '../data/academics.ts';
@@ -56,13 +57,19 @@ function validMeetingPlace(value: unknown) {
   return value.site.startsWith(prefix) && /^[a-z0-9]+$/.test(value.site.slice(prefix.length));
 }
 
-function validStudyCost(cost: unknown, scholarship: unknown, program: Program) {
-  const tuition = program.tuition * program.duration;
-  return (cost === tuition || cost === tuition + 1500 * program.duration) && integer(scholarship, 0, tuition);
+function validStudyCost(cost: unknown, scholarship: unknown, program: Program, pricing?: unknown) {
+  if (pricing === undefined) {
+    const tuition = program.tuition * program.duration;
+    return (cost === tuition || cost === tuition + 1500 * program.duration) && integer(scholarship, 0, tuition);
+  }
+  if (!record(pricing) || !validQuotedCost(pricing.tuition, program.tuition) ||
+    !(pricing.room === 0 || validQuotedCost(pricing.room, 1500))) return false;
+  const tuition = Number(pricing.tuition) * program.duration;
+  return cost === tuition + Number(pricing.room) * program.duration && integer(scholarship, 0, tuition);
 }
 
 function validStudyFunding(funding: unknown, program: Program, parents: readonly string[]) {
-  if (!record(funding) || !validStudyCost(funding.cost, funding.scholarship, program) ||
+  if (!record(funding) || !validStudyCost(funding.cost, funding.scholarship, program, funding.pricing) ||
     !integer(funding.savings, 0, Number(funding.cost)) || !Array.isArray(funding.family) || funding.family.length > 2) return false;
   const payers = new Set<string>();
   let total = Number(funding.scholarship) + Number(funding.savings);
@@ -151,7 +158,7 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
         const program = record(offer) && typeof offer.program === 'string' && programById.get(offer.program);
         return !!program && !program.legacy && program.level !== 'equivalency' && !profile.familyStudies && person.alive &&
           parents.includes('self') && offer!.year === year &&
-          year - profile.born >= 18 && integer(offer!.grades, 0, 100) && validStudyCost(offer!.cost, offer!.scholarship, program) &&
+          year - profile.born >= 18 && integer(offer!.grades, 0, 100) && validStudyCost(offer!.cost, offer!.scholarship, program, offer!.pricing) &&
           validStudyPrerequisite(offer!.prerequisite, program, year - profile.born + program.duration, true);
       })()) ||
       (profile.job !== null && !jobById.has(profile.job)) ||
@@ -167,7 +174,7 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
         const employer = profile.currentEmployerId;
         const specialty = typeof id === 'string' ? specialties[id] : undefined;
         return typeof id === 'string' && !!profession && !!employer && profile.status === 'employed' &&
-          !!specialty && professionHasSpecialty(profession, id) && (!specialty.employers || specialty.employers.includes(employer)) &&
+          !!specialty && professionHasSpecialty(profession, id) && workplaceSupportsSpecialty(specialty, employer) &&
           !!profile.professionalTraining?.some((course) => course.id === id && course.completedYear !== undefined);
       })()) ||
       (profile.industryExperience !== undefined && (!record(profile.industryExperience) ||

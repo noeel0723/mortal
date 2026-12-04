@@ -3,7 +3,7 @@ import type { AdvancedMedical, MedicalEntry, MedicalExpense, MedicalVisit } from
 import { caseId, playerPatient } from './healthTypes.ts';
 import { clinicalDefinition } from '../data/medicalCatalog.ts';
 import type { IllnessCase } from './healthTypes.ts';
-import { localExpense } from './pricing.ts';
+import { healthExpense } from './pricing.ts';
 import type { Life } from './types.ts';
 import { record } from './journal.ts';
 import { recordNotice } from './eventNotices.ts';
@@ -72,7 +72,7 @@ export function coverageOffer(life: Life, visit: CoverageVisit) {
   const id = visit.change === 'join' ? visit.id : policy?.id;
   const plan = id && Object.hasOwn(coverageCatalog, id) ? coverageCatalog[id] : undefined;
   const purchase = visit.change === 'join' || visit.change === 'renew';
-  const fee = purchase && plan ? localExpense(life.world, life.character.city, plan.premium) : 0;
+  const fee = purchase && plan ? healthExpense(life.world, life.character.city, plan.premium) : 0;
   const issue = life.character.age < 18 ? 'Coverage is available from age 18.' :
     !plan ? 'Select a local coverage plan.' :
     visit.change === 'join' && current && policy?.status !== 'lapsed' ? 'You can change plans next coverage year.' :
@@ -107,7 +107,7 @@ export function updateCoverage(life: Life, visit: CoverageVisit) {
 export function renewCoverage(life: Life, state: AdvancedMedical | undefined) {
   const policy = state?.coverage;
   if (!policy || policy.status !== 'active' || policy.year >= life.year) return;
-  const fee = localExpense(life.world, life.character.city, coverageCatalog[policy.id].premium);
+  const fee = healthExpense(life.world, life.character.city, coverageCatalog[policy.id].premium);
   const renewed = policy.auto && life.character.bank >= fee;
   state!.coverage = { ...policy, year: life.year, premium: renewed ? fee : 0, status: renewed ? 'active' : 'lapsed',
     spent: 0, deductible: 0, insurer: 0 };

@@ -11,7 +11,7 @@ import { canStartIllness, startIllness } from './health.ts';
 import { caseId, playerPatient } from './healthTypes.ts';
 import { clamp, record } from './journal.ts';
 import { npcRandom } from './npcs.ts';
-import { localExpense } from './pricing.ts';
+import { healthExpense } from './pricing.ts';
 import type { City, Life } from './types.ts';
 import type { Emoji } from '../theme/tokens.ts';
 
@@ -69,7 +69,7 @@ export function personalCareState(life: Life) {
 export const findProcedure = (id?: string): (Procedure & { id: ProcedureId }) | undefined =>
   procedures.find((procedure) => procedure.id === id);
 export const surgeryFee = (life: Life, procedure: Procedure, surgeon: typeof surgeons[number]) =>
-  localExpense(life.world, life.character.city, Math.round(procedure.cost * surgeon.multiplier));
+  healthExpense(life.world, life.character.city, Math.round(procedure.cost * surgeon.multiplier));
 export const currentRecovery = (life: Life) => life.personalCare?.records?.findLast((entry) => entry.stage === 'recovering');
 export const completedEnlargement = (life: Life) => life.personalCare?.records?.some(({ procedure, stage, outcome }) =>
   procedure === 'enlargement' && stage === 'complete' && outcome === 'satisfactory') ?? false;

@@ -45,12 +45,13 @@ export type NpcProfile = {
   firstMeeting?: { year: number; source: string; place?: MeetingPlace };
   familyStudies?: { program: string; started: number; graduation: number; grades?: number; prerequisite?: string; funding?: NpcEducationFunding };
   educationHistory?: { program: string; started?: number; graduated?: number; grades?: number; prerequisite?: string; funding?: NpcEducationFunding }[];
-  educationOffer?: { program: string; year: number; grades: number; scholarship: number; cost: number; prerequisite?: string };
+  educationOffer?: { program: string; year: number; grades: number; scholarship: number; cost: number; prerequisite?: string; pricing?: NpcStudyPricing };
   progression?: { year: number; detailed?: number; updates: number; tier: 1 | 2 | 3 };
   promotionYear?: number;
   lastHelpOffer?: number;
 };
-export type NpcEducationFunding = { cost: number; scholarship: number; savings: number; family: { person: string; amount: number }[] };
+type NpcStudyPricing = { tuition: number; room: number };
+export type NpcEducationFunding = { cost: number; scholarship: number; savings: number; family: { person: string; amount: number }[]; pricing?: NpcStudyPricing };
 export const activeRomanceStatuses = ['dating', 'committed', 'engaged', 'married'] as const;
 export const romanceStatuses = ['getting-to-know', 'interest', ...activeRomanceStatuses, 'contact-ended', 'broken-up', 'divorced', 'widowed'] as const;
 export type Romance = { person: string; status: typeof romanceStatuses[number]; started: number; engagement: number | null;

@@ -4,7 +4,7 @@ import { roomForChild } from './familyLife.ts';
 import { familyPlanningWillingness } from './household.ts';
 import { activeRomances } from './love.ts';
 import { npcRandom } from './npcs.ts';
-import { localExpense } from './pricing.ts';
+import { healthExpense } from './pricing.ts';
 import { birthControlActive, hasVasectomy, recordVasectomy } from './reproductiveHealth.ts';
 import { inPersonIssue } from './relationships.ts';
 import { findContact } from './school.ts';
@@ -52,7 +52,7 @@ function fertilityIssue(life: Life, service: FertilityService) {
 }
 
 export function fertilityQuote(life: Life, service: FertilityService) {
-  const fee = localExpense(life.world, life.character.city, Math.abs(fertilityServices[service].fee));
+  const fee = healthExpense(life.world, life.character.city, Math.abs(fertilityServices[service].fee));
   const issue = fertilityIssue(life, service) ??
     (service !== 'donate-sperm' && life.character.bank < fee ? 'Your balance does not cover this appointment.' : null);
   return { fee, issue };

@@ -1,4 +1,4 @@
-import { employersIn } from '../data/employers.ts';
+import { employersIn, hasLegacyEmployerMarket } from '../data/employers.ts';
 import { countryCities, countryIdFor } from '../data/geography.ts';
 import { worldEvents } from '../data/worldEvents.ts';
 import { industries } from '../engine/careerTypes.ts';
@@ -26,6 +26,9 @@ export function validWorld(value: unknown, year: number, birthYear: number) {
       !int(snapshot.output, ...worldBounds.output) || !int(snapshot.growth, ...worldBounds.growth) ||
       !int(snapshot.inflation, ...worldBounds.inflation) || !int(snapshot.priceIndex, ...worldBounds.priceIndex) ||
       !int(snapshot.unemployment, ...worldBounds.unemployment) || !int(snapshot.interest, ...worldBounds.interest) ||
+      (snapshot.wages !== undefined && !int(snapshot.wages, 8000, 15000)) ||
+      (snapshot.costOfLiving !== undefined && !int(snapshot.costOfLiving, ...worldBounds.localIndex)) ||
+      (snapshot.medicalCost !== undefined && !int(snapshot.medicalCost, 8900, 12600)) ||
       ![snapshot.labor, snapshot.stability, snapshot.qualityOfLife, snapshot.education, snapshot.healthcare].every(score)) return false;
     const indexFor = (last: number, rate: number, [min, max]: readonly [number, number]) =>
       Math.round(Math.min(max, Math.max(min, last * (1 + rate / indexBase))));
@@ -45,20 +48,27 @@ export function validWorld(value: unknown, year: number, birthYear: number) {
   for (const city of cities) {
     const state = cityStates[city];
     if (!object(state) || !int(state.population, ...worldBounds.population) || !int(state.housing, ...worldBounds.localIndex) ||
+      (state.rent !== undefined && !int(state.rent, 6000, 45000)) ||
+      (state.salaryIndex !== undefined && !int(state.salaryIndex, ...worldBounds.localIndex)) ||
       !int(state.cost, ...worldBounds.localIndex) || ![state.jobs, state.education, state.healthcare, state.qualityOfLife].every(score)) return false;
+    const regional = state.industryDemand;
+    if (regional !== undefined && (!object(regional) || Object.keys(regional).length !== industries.length ||
+      !industries.every((industry) => score(regional[industry])))) return false;
     population += state.population;
   }
   if (Object.keys(cityStates).length !== cities.length || value.history.at(-1).population !== population) return false;
   const employerStates = value.employers;
-  if (Object.keys(employerStates).length !== employers.length || !employers.every(({ id }) => {
-    const state = employerStates[id];
-    return object(state) && [state.health, state.demand, state.stability, state.flexibility].every(score);
-  })) return false;
+  const known = new Set(employers.map(({ id }) => id));
+  if (employers.some((employer) => (value.history.at(-1).wages !== undefined || hasLegacyEmployerMarket(employer)) &&
+    !Object.hasOwn(employerStates, employer.id)) || !Object.entries(employerStates).every(([id, state]) =>
+    known.has(id) && object(state) && [state.health, state.demand, state.stability, state.flexibility].every(score))) return false;
   let previousYear = start;
   const unique = new Set<string>();
   return value.news.length <= 2 * value.history.length && value.news.every((notice) => {
     if (!object(notice) || typeof notice.id !== 'string' || !Object.hasOwn(worldEvents, notice.id) ||
       !int(notice.year, previousYear, year) || notice.endYear !== notice.year + worldEvents[notice.id]!.duration - 1) return false;
+    const city = worldEvents[notice.id]!.city;
+    if (city && !cities.includes(city)) return false;
     const key = `${notice.id}:${notice.year}`;
     if (unique.has(key)) return false;
     unique.add(key);

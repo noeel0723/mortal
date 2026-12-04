@@ -984,6 +984,7 @@ function WorldCity({ life, city }: { life: Life; city: City }) {
   return <>
     <p className="play-empty">{report.description}</p>
     <PageGroup title="City Indicators"><Rows items={report.rows} /></PageGroup>
+    <PageGroup title="Local Industry Demand"><Rows items={report.industries} /></PageGroup>
     {!report.current && <PageGroup title="Relocation">
       <MenuRow title={`Move to ${city}`} icon="train" detail={report.issue ?? `Moving cost ${report.fee}`} opensDialog
         disabled={busy || !!report.issue} onClick={() => setConfirm(true)} />

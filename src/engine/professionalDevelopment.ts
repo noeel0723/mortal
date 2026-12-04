@@ -1,7 +1,7 @@
 import { jobById } from '../data/jobs.ts';
 import { employersForJob } from '../data/employers.ts';
 import type { Job } from '../data/jobs.ts';
-import { professionForJob, professionHasSpecialty, professions, specialties } from '../data/professions.ts';
+import { professionForJob, professionHasSpecialty, professions, specialties, workplaceSupportsSpecialty } from '../data/professions.ts';
 import type { ProfessionId, Specialty } from '../data/professions.ts';
 import { skills } from '../data/skills.ts';
 import { qualificationRank } from './academicRequirements.ts';
@@ -15,10 +15,9 @@ import { npcRandom } from './npcs.ts';
 import { indexedCents, localExpense, marketSalaryFactor } from './pricing.ts';
 import { incidentalPractice } from './skills.ts';
 import type { NpcProfile } from './socialTypes.ts';
-import type { Contact, Life } from './types.ts';
+import type { City, Contact, Life } from './types.ts';
 
 type Credential = Pick<Qualification, 'level' | 'careerEligibility'>;
-const compatibleEmployer = (specialty: Specialty, employer: string) => !specialty.employers || specialty.employers.includes(employer);
 const qualificationFits = (entry: Specialty, credential: Credential) =>
   qualificationRank[credential.level] >= qualificationRank[entry.level] &&
   entry.tags.some((tag) => credential.careerEligibility.includes(tag));
@@ -46,7 +45,7 @@ export function activeSpecialty(job: CurrentJob | null) {
   if (!job || !selected) return undefined;
   const profession = professionForJob(job.jobId);
   const entry = specialties[selected.id];
-  return profession && entry && professionHasSpecialty(profession, selected.id) && compatibleEmployer(entry, job.employerId) ? entry : undefined;
+  return profession && entry && professionHasSpecialty(profession, selected.id) && workplaceSupportsSpecialty(entry, job.employerId) ? entry : undefined;
 }
 
 export function specialtyAllowance(job: CurrentJob) {
@@ -70,7 +69,7 @@ export function specialtyIssue(life: Life, id: string, inTraining: boolean) {
   const profession = professionForJob(job.jobId)!;
   const entry = specialties[id];
   if (!entry || !professionHasSpecialty(profession, id)) return 'This specialty is outside your profession.';
-  if (!compatibleEmployer(entry, job.employerId)) return 'This employer does not offer this specialty.';
+  if (!workplaceSupportsSpecialty(entry, job.employerId)) return 'This employer does not offer this specialty.';
   const training = life.career.professionalTraining ?? [];
   const course = training.find((item) => item.id === id);
   if (inTraining && course) return course.completedYear === undefined ? 'This course is already in progress.' : 'You already hold this certificate.';
@@ -114,15 +113,15 @@ export function finishProfessionalTraining(life: Life) {
     { stress: -1 });
 }
 
-export function npcSpecialtyPay(life: Life, profile: NpcProfile, job: Job, employer: string) {
+export function npcSpecialtyPay(life: Life, profile: NpcProfile, job: Job, employer: string, city?: City) {
   const id = profile.professionalSpecialty;
   const profession = professionForJob(job.id);
   const entry = id ? specialties[id] : undefined;
-  if (!id || !entry || !profession || !professionHasSpecialty(profession, id) || !compatibleEmployer(entry, employer)) {
+  if (!id || !entry || !profession || !professionHasSpecialty(profession, id) || !workplaceSupportsSpecialty(entry, employer)) {
     delete profile.professionalSpecialty;
   }
   const premium = profile.professionalSpecialty && entry ? entry.premium : 0;
-  return indexedCents((job.salary[0] + job.salary[1]) / 2 * (1 + premium / 100), marketSalaryFactor(life.world, job, employer));
+  return indexedCents((job.salary[0] + job.salary[1]) / 2 * (1 + premium / 100), marketSalaryFactor(life.world, job, employer, city));
 }
 
 export function advanceNpcProfession(life: Life, person: Contact, profile: NpcProfile, elapsed: number, visible: boolean) {
@@ -150,13 +149,13 @@ export function advanceNpcProfession(life: Life, person: Contact, profile: NpcPr
   const years = profile.professionalYears?.[profession] ?? 0;
   const credentials: Credential[] = npcSpecialtyCredentials(person.age, profile).flatMap((program) =>
     program.level === 'equivalency' ? [] : [{ level: program.level, careerEligibility: program.careerEligibility }]);
-  const accepts = (entry: Specialty, learning: boolean) => compatibleEmployer(entry, employer) &&
+  const accepts = (entry: Specialty, learning: boolean) => workplaceSupportsSpecialty(entry, employer) &&
     !specialtyFits(entry, credentials, years, npcJobSkill(profile, entry.skill), learning);
   const choices = professions[profession].specialties.filter((id) => !training.some((course) => course.id === id) && accepts(specialties[id]!, true));
   const { ambition, discipline, empathy, riskTolerance } = profile.traits;
   const random = npcRandom(life, `professional-development:${person.id}`, life.year);
   const practice = professions[profession].specialties.map((id) => specialties[id]!).filter((entry) =>
-    compatibleEmployer(entry, employer) && credentials.some((credential) => qualificationFits(entry, credential)) &&
+    workplaceSupportsSpecialty(entry, employer) && credentials.some((credential) => qualificationFits(entry, credential)) &&
     npcJobSkill(profile, entry.skill) < entry.minimum).sort((a, b) =>
     (a.minimum - npcJobSkill(profile, a.skill)) - (b.minimum - npcJobSkill(profile, b.skill)))[0];
   if (practice && discipline >= 40) {

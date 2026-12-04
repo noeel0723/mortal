@@ -22,7 +22,7 @@ import { indexedCents } from '../engine/pricing.ts';
 import { worldBounds } from '../engine/worldTypes.ts';
 import { stats } from '../engine/types.ts';
 import { newSkills } from '../engine/skills.ts';
-import { newWorld } from '../engine/world.ts';
+import { newWorld, restoreEmployerMarkets } from '../engine/world.ts';
 import type { Life, ProfileInput } from '../engine/types.ts';
 import { genders } from '../data/veyra.ts';
 import { birthLocation, countryOf, isCity, isCountryId, residenceLocation } from '../data/geography.ts';
@@ -281,6 +281,7 @@ export function decodeLife(json: string): Life {
   } else if (!validWorld(value.world, year, Number(character.birthYear)) || life.world.country !== life.character.country) {
     throw new Error('This saved life has invalid world data.');
   }
+  restoreEmployerMarkets(life.world);
   if (version < 10) {
     life.wealth = initialWealth();
     const { residence } = life.property;

@@ -1,5 +1,4 @@
 import { employerById } from '../data/employers.ts';
-import { cityEconomies } from '../data/cityEconomies.ts';
 import { jobById } from '../data/jobs.ts';
 import { postTransaction, record } from './journal.ts';
 import { foodLifestyleFactor } from './lifestyleProgress.ts';
@@ -11,7 +10,7 @@ import { settleLoans, settleSavings } from './banking.ts';
 import { settlePension } from './pension.ts';
 import { settleBondIncome } from './investments.ts';
 import { assetById } from '../data/shops.ts';
-import { localExpense } from './pricing.ts';
+import { localExpense, residentialRent } from './pricing.ts';
 import { livingCategories } from './financeTypes.ts';
 import type { FinanceState, LivingCategory, Transaction, TransactionCategory } from './financeTypes.ts';
 import type { Life } from './types.ts';
@@ -51,8 +50,8 @@ export function livingBudget(life: Life): Record<LivingCategory, number> {
   const job = career.current;
   const commute = job && employerById.get(job.employerId)?.city !== city;
   const vehicle = ownedAssets(life).find((asset) => asset.city === city && assetById.get(asset.id)?.kind !== 'houses' && (asset.reliability ?? 0) >= 50);
-  const housing = cityEconomies[city].rent * (property.residence === 'family' ? .65 : property.residence === 'rent' ? 1 : .25);
-  return { housing: localExpense(world, city, housing, true), 'food-utilities': localExpense(world, city, Math.round(9600 * foodLifestyleFactor(life))),
+  const housing = Math.round(residentialRent(world, city) * (property.residence === 'family' ? .65 : property.residence === 'rent' ? 1 : .25));
+  return { housing, 'food-utilities': localExpense(world, city, Math.round(9600 * foodLifestyleFactor(life))),
     transport: localExpense(world, city, (job ? commute ? 4600 : 4000 : 2800) - (vehicle && !commute ? 450 : 0)),
     personal: localExpense(world, city, 3200) };
 }

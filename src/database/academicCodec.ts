@@ -3,6 +3,7 @@ import { clubOffered, isSchoolClubId } from '../data/schoolClubs.ts';
 import { academicDecisionIds, academicLevels, educationPaths, scholarshipKinds, tuitionFunding } from '../engine/academicTypes.ts';
 import { currentClass, findContact, isPeer, isSchoolStage } from '../engine/school.ts';
 import { isParent } from '../engine/npcs.ts';
+import { validQuotedCost } from '../engine/pricing.ts';
 import type { Life } from '../engine/types.ts';
 
 const qualifications = ['high-school', 'vocational', 'undergraduate', 'postgraduate'];
@@ -46,9 +47,12 @@ export function validAcademicState(value: unknown, birthYear: number, year: numb
     typeof entry.title === 'string' && entry.title.length > 0 &&
     (entry.kind === 'academic' ? entry.club === undefined : entry.kind === 'extracurricular' && isSchoolClubId(entry.club))))) return false;
   const applications = value.applications;
-  if (!applications.every((app: unknown) => record(app) && typeof app.programId === 'string' &&
-    programById.has(app.programId) && dated(app.year) && app.id === `${app.programId}-${app.year}` &&
-    stat(app.score) && results.some((result) => result === app.result))) return false;
+  if (!applications.every((app: unknown) => {
+    const program = record(app) && typeof app.programId === 'string' ? programById.get(app.programId) : undefined;
+    return !!program && record(app) && dated(app.year) && app.id === `${program.id}-${app.year}` && stat(app.score) &&
+      results.some((result) => result === app.result) &&
+      (app.tuition === undefined || (app.result !== 'rejected' && validQuotedCost(app.tuition, program.tuition)));
+  })) return false;
   if (new Set(applications.map((app) => app.id)).size !== applications.length) return false;
 
   const awards = value.scholarships;
@@ -56,10 +60,11 @@ export function validAcademicState(value: unknown, birthYear: number, year: numb
     if (!record(award) || typeof award.programId !== 'string') return false;
     const program = programById.get(award.programId);
     const application = applications.find((entry) => entry.id === award.applicationId);
+    const tuition = application?.tuition ?? program?.tuition ?? 0;
     return !!program?.scholarshipScore && !!application && application.result !== 'rejected' &&
       application.programId === award.programId && int(award.awardedYear, application.year, year) &&
-      int(award.annualAmount, 1, program.tuition) &&
-      (award.kind === undefined ? award.annualAmount === program.tuition : scholarshipKinds.some((kind) => kind === award.kind)) &&
+      int(award.annualAmount, 1, tuition) &&
+      (award.kind === undefined ? award.annualAmount === tuition : scholarshipKinds.some((kind) => kind === award.kind)) &&
       int(award.receivedTotal, 0, program.duration * award.annualAmount) && award.receivedTotal % award.annualAmount === 0 &&
       (award.warningYear === undefined || int(award.warningYear, award.awardedYear, year)) &&
       (award.endedYear === undefined || (int(award.warningYear, award.awardedYear, year - 1) &&
@@ -104,9 +109,9 @@ export function validAcademicState(value: unknown, birthYear: number, year: numb
   }
   const program = programById.get(enrollment.programId);
   return !!program && program.level === enrollment.level && program.institutionId === enrollment.institutionId &&
-    program.tuition === enrollment.tuition && program.duration === enrollment.duration &&
+    program.duration === enrollment.duration &&
     applications.some((item) => item.id === enrollment.id && item.programId === program.id &&
-      item.result === 'enrolled' && item.year <= Number(enrollment.startedYear));
+      item.result === 'enrolled' && item.year <= Number(enrollment.startedYear) && enrollment.tuition === (item.tuition ?? program.tuition));
 }
 
 export function validAcademicDecision(life: Life) {
