@@ -1,6 +1,7 @@
 import { employerById, employersForJob, workplaceOffersRole } from '../data/employers.ts';
 import { jobs, jobById } from '../data/jobs.ts';
 import type { Job } from '../data/jobs.ts';
+import { professionForJob, professions } from '../data/professions.ts';
 import { npcAcademicPrograms } from '../data/academics.ts';
 import { meetsJobQualification } from './academicRequirements.ts';
 import { generateNpcAppearanceV2, progressNpcHairAtBoundary } from './npcAppearance.ts';
@@ -11,7 +12,8 @@ import { introductionsList, recordFirstMeeting } from './introductions.ts';
 import { npcNamePicker } from './npcNames.ts';
 import { ensureNpc, npcRandom, remember } from './npcs.ts';
 import { programPrerequisite, programYears, qualifiedNpc } from './npcQualifications.ts';
-import { indexedCents, marketSalaryFactor } from './pricing.ts';
+import { npcSpecialtyPay } from './professionalDevelopment.ts';
+import { indexedCents } from './pricing.ts';
 import { national } from './world.ts';
 import { seededRandom } from './random.ts';
 import { workRoles } from './careerTypes.ts';
@@ -86,7 +88,7 @@ const departments: Record<Industry, { jobs: readonly string[]; leads: readonly [
 function roleAt(employerId: string, industry: Industry, index: number) {
   const requested = departments[industry].jobs[index];
   if (requested && workplaceOffersRole(employerId, requested)) return jobById.get(requested)!;
-  const available = jobs.filter((job) => job.industry === industry && workplaceOffersRole(employerId, job.id));
+  const available = jobs.filter((job) => !job.certified && job.industry === industry && workplaceOffersRole(employerId, job.id));
   return (index < 2 ? [...available].sort((a, b) => b.experience - a.experience)[0] : available.find((job) => job.type === 'full-time')) ?? available[0];
 }
 
@@ -110,7 +112,7 @@ function appoint(life: Life, person: WorkContact, job: Job, employerId: string) 
   profile.status = 'employed';
   profile.currentEmployerId = employerId;
   profile.job = job.id;
-  profile.income = indexedCents((job.salary[0] + job.salary[1]) / 2, marketSalaryFactor(life.world, job, employerId));
+  profile.income = npcSpecialtyPay(life, profile, job, employerId);
   person.department = job.industry;
   person.positionStartedYear = life.year;
 }
@@ -119,6 +121,7 @@ function archivePosition(life: Life, person: WorkContact, employerId: string, re
   const profile = ensureNpc(life, person);
   if (profile.job) person.positions = [...(person.positions ?? []), { employerId, jobId: profile.job,
     salary: profile.income, role: person.role, endedYear: life.year, reason,
+    ...(profile.professionalSpecialty && { specialty: profile.professionalSpecialty }),
     ...(person.positionStartedYear !== undefined && { startedYear: person.positionStartedYear }) }];
   delete person.positionStartedYear;
 }
@@ -181,6 +184,9 @@ export function ensureWorkplace(life: Life, employerId: string) {
   const employer = employerById.get(employerId)!;
   const current = life.career.current;
   const industry = (current && jobById.get(current.jobId)?.industry) ?? employer.industries[0]!;
+  const profession = current && professionForJob(current.jobId);
+  const peer = profession ? professions[profession].jobs.map((id) => jobById.get(id)!).find((job) =>
+    !job.certified && !job.leadership && workplaceOffersRole(employerId, job.id)) : undefined;
   const known = life.career.contacts.filter((person) => person.employerId === employerId);
   const roster = life.career.contacts.filter((person) => isWorkplaceEmployee(life, person) &&
     workplaceEmployer(life, person) === employerId && (!person.department || person.department === industry));
@@ -195,7 +201,7 @@ export function ensureWorkplace(life: Life, employerId: string) {
       jobById.get(position.jobId)?.industry === industry))) continue;
     const stem = `work-${employerId}-${index}`;
     const people = known.filter(({ id }) => id === stem || id.startsWith(`${stem}-`));
-    const job = roleAt(employerId, industry, index);
+    const job = (index === 2 ? peer : undefined) ?? roleAt(employerId, industry, index);
     let id = stem;
     for (let generation = 2; people.some((person) => person.id === id); generation++) id = `${stem}-${generation}`;
     const random = npcRandom(life, id);
@@ -254,6 +260,7 @@ export function advanceWorkplaceDepartures(life: Life) {
         person.role = movement.job.leadership ?? 'Co-worker';
       } else {
         profile.job = null;
+        delete profile.professionalSpecialty;
         profile.status = reason === 'retired' ? 'retired' : 'seeking';
         profile.income = reason === 'retired' ? indexedCents(12000, Math.round(10000 + (economy.priceIndex - 10000) * .45)) : 0;
         person.occupation = reason === 'retired' ? 'Retired' : 'Job seeker';
@@ -301,6 +308,7 @@ export function ageWorkplace(life: Life, maxAge: number, aged = new Set<string>(
       const employerId = workplaceEmployer(life, person);
       if (employerId) archivePosition(life, person, employerId, 'died');
       delete ensureNpc(life, person).currentEmployerId;
+      delete ensureNpc(life, person).professionalSpecialty;
       person.departure = { year: life.year, reason: 'died' };
       recordContactDeath(life, person, !person.health ? 'Declining health' : 'Natural causes', 'career');
     }

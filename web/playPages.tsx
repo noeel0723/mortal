@@ -23,10 +23,13 @@ import { householdGroups } from '../src/householdView';
 import { communicationEnded, relationshipCondition, relationshipSatisfaction } from '../src/engine/relationships';
 import {
   canShowRetirement, careerCard, careerControl, careerRows, careerSummary, careerTimeline, defaultJobFilters, employmentLabels,
-  financeEntries, financeOverview, financeYears, hiringOverview, jobIcon, jobListings, jobRatings, lifetimeEarnings, vacancyActions, vacancyRows,
+  financeEntries, financeOverview, financeYears, hiringOverview, jobIcon, jobListings, jobRatings, lifetimeEarnings, professionalCredentials, vacancyActions, vacancyRows,
 } from '../src/careerView';
 import type { JobFilters } from '../src/careerView';
 import { jobById } from '../src/data/jobs';
+import { professionForJob, professions, specialties } from '../src/data/professions';
+import { professionalScenarios } from '../src/data/professionalEvents';
+import { activeSpecialty, professionalYears, trainingPrice } from '../src/engine/professionalDevelopment';
 import { isSkillId, skillCategories, skills } from '../src/data/skills';
 import { academicProgramName, educationStatus, institutionName } from '../src/engine/academics';
 import type { Enrollment } from '../src/engine/academicTypes';
@@ -93,6 +96,8 @@ export const pageTitles = {
   jobs: 'Jobs',
   'part-time-jobs': 'Part-Time Jobs',
   'current-job': 'Job',
+  'professional-specialization': 'Specialization',
+  'professional-development': 'Professional Development',
   job: 'Job Details',
   'work-hours': 'Working Hours',
   coworkers: 'Co-workers',
@@ -197,6 +202,8 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   jobs: 'career',
   'part-time-jobs': 'career',
   'current-job': 'career',
+  'professional-specialization': 'current-job',
+  'professional-development': 'current-job',
   job: 'jobs',
   'work-hours': 'current-job',
   coworkers: 'current-job',
@@ -1453,6 +1460,8 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       const supervisor = supervisorFor(life);
       const nextPosition = promotionPositions(job)[0];
       const review = job.performanceReviews?.at(-1);
+      const profession = professionForJob(job.jobId);
+      const specialty = activeSpecialty(job);
       return <>
         <div className="school-summary"><MenuRow icon={career.icon} title={career.title} detail={career.detail}>
           <PageMeter label="Performance" value={job.performance} />
@@ -1468,6 +1477,14 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
             ...(nextPosition ? [careerControl(life, { type: 'request-promotion' },
               'Request a Promotion', 'harder', `Ask to be considered for ${nextPosition.title}.`)] : []),
           ]} />
+          {profession && <>
+            <MenuRow icon="guidance" title="Specialization" detail={specialty?.title ?? 'Choose an assignment in your field.'}
+              chevron onClick={() => go('professional-specialization')} />
+            <ControlRows go={go} controls={[careerControl(life, { type: 'professional-activity' }, 'Professional Activities',
+              'work', professionalScenarios[professions[profession].activity]!.title)]} />
+            <MenuRow icon="study" title="Professional Development" detail="Take continuing education courses and earn certificates."
+              chevron onClick={() => go('professional-development')} />
+          </>}
           <MenuRow icon="hours" title="Working Hours" detail={`${job.hours} hours per week`} chevron onClick={() => go('work-hours')} />
           <MenuRow icon="guidance" title={supervisor?.role ?? 'Supervisor'} detail={supervisor ? `${supervisor.name} · ${supervisor.occupation}` : 'No direct supervisor is available.'}
             avatar={supervisor && <Portrait appearance={supervisor.appearance} age={supervisor.age} gender={supervisor.gender} focusFace />}
@@ -1475,6 +1492,32 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
           <MenuRow icon="relationships" title="Co-workers" detail="See your workplace contacts." chevron onClick={() => go('coworkers')} />
           <MenuRow icon="exit" title="Resign" detail="End your current contract." chevron onClick={() => go('career-exit', 'resign')} />
           {canShowRetirement(life) && <MenuRow icon="retire" title="Retirement" detail="Leave the workforce." chevron onClick={() => go('career-exit', 'retire')} />}
+        </FlatDirectory>
+      </>;
+    }
+    case 'professional-specialization':
+    case 'professional-development': {
+      const profession = job && professionForJob(job.jobId);
+      if (!profession) return <p className="play-empty">Your current job has no professional program.</p>;
+      const training = page === 'professional-development';
+      return <>
+        <div className="school-summary">
+          <MenuRow icon={training ? 'study' : 'guidance'} title={professions[profession].title}
+            detail={`${professionalYears(life, profession)} years in this profession`} />
+        </div>
+        <FlatDirectory label={training ? 'Continuing education' : 'Specialty assignments'}>
+          {professions[profession].specialties.map((id) => {
+            const entry = specialties[id]!;
+            const control = careerControl(life, { type: training ? 'professional-training' : 'professional-specialization', specialty: id },
+              entry.title, training ? 'study' : 'work');
+            const course = life.career.professionalTraining?.find((record) => record.id === id);
+            const progress = course && (course.completedYear === undefined ? `Due in ${course.startedYear + 1}.` : `Certified in ${course.completedYear}.`);
+            const detail = training ? `${money(trainingPrice(life, entry))} · 1 year · ${skills[entry.skill].name}` :
+              `+${entry.premium}% annual allowance · ${entry.pressure ? `+${entry.pressure} workload pressure` : 'Standard workload'}`;
+            return <MenuRow key={id} icon={control.icon} title={control.label}
+              detail={[detail, progress, control.issue].filter(Boolean).join(' · ')} disabled={busy || !!control.issue}
+              onClick={() => { void dispatch(control.action); }} />;
+          })}
         </FlatDirectory>
       </>;
     }
@@ -1522,9 +1565,11 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     }
     case 'career-history': {
       const timeline = careerTimeline(life);
+      const credentials = professionalCredentials(life);
       return <>
         <PageGroup title="Career totals"><Rows items={[{ label: 'Lifetime gross earnings', value: money(lifetimeEarnings(life)) },
           { label: 'Professional experience', value: `${life.career.experience} years` }]} /></PageGroup>
+        {credentials.length > 0 && <PageGroup title="Professional Credentials"><Rows items={credentials} /></PageGroup>}
         {timeline.length ? timeline.map((entry, index) => <PageGroup key={index} title={entry.title}><Rows items={entry.rows} /></PageGroup>) :
           <p className="play-empty">No employment records yet.</p>}
       </>;

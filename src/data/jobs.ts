@@ -10,6 +10,7 @@ export type Job = {
   skill?: { id: SkillId; minimum: number };
   leadership?: Exclude<WorkplaceRole, 'Co-worker'>;
   legacyPromotions?: readonly string[];
+  certified?: true;
 };
 
 export const legacyRecruitmentJobs: readonly Job[] = [
@@ -77,6 +78,15 @@ const progression: Readonly<Partial<Record<string, Partial<Pick<Job, 'leadership
   'clinic-lead': { leadership: 'Supervisor' },
   'senior-analyst': { leadership: 'Supervisor', promotions: ['finance-manager'] },
   'teaching-assistant': { promotions: ['teacher'] },
+  doctor: { promotions: ['senior-doctor'] },
+  lawyer: { promotions: ['senior-lawyer'] },
+  dentist: { promotions: ['senior-dentist'] },
+  pharmacist: { promotions: ['senior-pharmacist'] },
+  veterinarian: { promotions: ['senior-veterinarian'] },
+  'registered-nurse': { promotions: ['senior-nurse'] },
+  accountant: { promotions: ['senior-accountant'] },
+  teacher: { promotions: ['senior-teacher'], legacyPromotions: ['department-head'] },
+  lecturer: { promotions: ['senior-lecturer'], legacyPromotions: ['professor'] },
   'department-head': { leadership: 'Supervisor' },
   'senior-engineer': { leadership: 'Supervisor', promotions: ['engineering-department-manager'] },
   'legal-coordinator': { leadership: 'Supervisor' },
@@ -84,8 +94,27 @@ const progression: Readonly<Partial<Record<string, Partial<Pick<Job, 'leadership
   'design-lead': { leadership: 'Supervisor' },
 };
 
+function professionalPosition(base: string, id: string, title: string, age: number, experience: number,
+  salary: Job['salary'], stress: number, promotions: readonly string[] = [], leadership?: Job['leadership']): Job {
+  return { ...legacyRecruitmentJobs.find((job) => job.id === base)!, id, title, age, experience, salary, stress,
+    certified: true, promotions, ...(leadership && { leadership }) };
+}
+
 export const jobs: readonly Job[] = [
   ...legacyRecruitmentJobs.map((job) => ({ ...job, ...(job.id === 'retail-assistant' || job.id === 'barista' ? { age: 16 } : {}), ...progression[job.id] })),
+  professionalPosition('doctor', 'senior-doctor', 'Senior Physician', 30, 4, [169000, 226000], 65, ['medical-director']),
+  professionalPosition('doctor', 'medical-director', 'Medical Director', 35, 8, [198000, 264000], 69, [], 'Manager'),
+  professionalPosition('lawyer', 'senior-lawyer', 'Senior Lawyer', 28, 4, [146000, 194000], 61, ['lead-counsel']),
+  professionalPosition('lawyer', 'lead-counsel', 'Lead Counsel', 33, 7, [177000, 229000], 65, [], 'Manager'),
+  professionalPosition('dentist', 'senior-dentist', 'Senior Dentist', 30, 4, [156000, 213000], 55),
+  professionalPosition('pharmacist', 'senior-pharmacist', 'Senior Pharmacist', 29, 4, [137000, 184000], 51),
+  professionalPosition('veterinarian', 'senior-veterinarian', 'Senior Veterinarian', 30, 4, [143000, 195000], 59),
+  professionalPosition('registered-nurse', 'senior-nurse', 'Senior Nurse', 25, 3, [110000, 144000], 55, ['charge-nurse']),
+  professionalPosition('registered-nurse', 'charge-nurse', 'Charge Nurse', 28, 5, [132000, 174000], 61, [], 'Supervisor'),
+  professionalPosition('accountant', 'senior-accountant', 'Senior Accountant', 25, 3, [110000, 146000], 48, ['accounting-manager']),
+  professionalPosition('accountant', 'accounting-manager', 'Accounting Manager', 29, 6, [135000, 173000], 55, [], 'Manager'),
+  professionalPosition('teacher', 'senior-teacher', 'Senior Teacher', 25, 4, [92000, 124000], 48, ['department-head']),
+  professionalPosition('lecturer', 'senior-lecturer', 'Senior Lecturer', 28, 4, [99000, 134000], 46, ['professor']),
   { id: 'store-manager', title: 'Store Manager', industry: 'Retail', age: 23, type: 'full-time', qualification: null, tags: [], experience: 5,
     attributes: ['discipline', 'charisma'], salary: [86000, 119000], hours: 42, stress: 52, promotions: [], leadership: 'Manager' },
   { id: 'finance-manager', title: 'Finance Manager', industry: 'Finance', age: 26, type: 'full-time', qualification: 'undergraduate',

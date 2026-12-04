@@ -1,11 +1,14 @@
 import { employerById } from '../data/employers.ts';
 import { jobById } from '../data/jobs.ts';
+import { professionForJob, professionHasSpecialty, specialties } from '../data/professions.ts';
+import { professionalScenarios } from '../data/professionalEvents.ts';
 import { partTimeWorkAge, retirementAge, workHours } from '../engine/career.ts';
-import { industries, interviewChoices, interviewEvent, jobOfferEvent, performanceRatings, workRoles, workplaceIssues } from '../engine/careerTypes.ts';
+import { industries, interviewChoices, interviewEvent, jobOfferEvent, performanceRatings, professionalEvent, workRoles, workplaceIssues } from '../engine/careerTypes.ts';
 import { livingCategories } from '../engine/financeTypes.ts';
 import { salaryBand, salaryFactorBounds } from '../engine/pricing.ts';
 import { isWorkplaceEvent, workplaceDecisionPeople } from '../engine/workplaceEvents.ts';
 import { workplaceEmployer } from '../engine/workplace.ts';
+import { professionalDecisionContext } from '../engine/professionalDecisions.ts';
 import type { Job } from '../data/jobs.ts';
 import type { Life } from '../engine/types.ts';
 
@@ -30,6 +33,23 @@ function workContactId(id: string, employerId: string) {
   });
 }
 
+export function validProfessionalTraining(value: unknown, birthYear: number, year: number) {
+  if (value === undefined) return true;
+  if (!Array.isArray(value)) return false;
+  const ids = new Set<string>();
+  let previous = birthYear + 17;
+  let underway = false;
+  for (const item of value) {
+    if (underway || !object(item) || typeof item.id !== 'string' || !Object.hasOwn(specialties, item.id) ||
+      ids.has(item.id) || !int(item.startedYear, previous + 1, year) ||
+      (item.completedYear !== undefined && !int(item.completedYear, item.startedYear + 1, year))) return false;
+    ids.add(item.id);
+    underway = item.completedYear === undefined;
+    previous = item.startedYear;
+  }
+  return true;
+}
+
 export function validateCareer(value: unknown, year: number, birthYear: number, enrolled: boolean, dead: boolean, savedPerson: (person: unknown) => person is Record<string, unknown>) {
   const minYear = birthYear + partTimeWorkAge;
   const dated = (date: unknown) => int(date, minYear, year);
@@ -39,7 +59,10 @@ export function validateCareer(value: unknown, year: number, birthYear: number, 
     !Object.entries(value.industryExperience).every(([key, years]) => industries.some((industry) => industry === key) && int(years, 0, 115)) ||
     Object.values(value.industryExperience).reduce<number>((total, years) => total + Number(years), 0) !== value.experience ||
     (value.retiredYear !== null && (!int(value.retiredYear, birthYear + retirementAge, year) || value.seeking)) ||
-    !Array.isArray(value.history) || !Array.isArray(value.contacts) || !Array.isArray(value.applications)) return false;
+    !Array.isArray(value.history) || !Array.isArray(value.contacts) || !Array.isArray(value.applications) ||
+    !validProfessionalTraining(value.professionalTraining, birthYear, year) ||
+    (value.professionalEventYear !== undefined && !int(value.professionalEventYear, birthYear + 18, year))) return false;
+  const training = Array.isArray(value.professionalTraining) ? value.professionalTraining : [];
 
   function jobRecord(item: unknown): item is Record<string, unknown> {
     if (!object(item) || typeof item.jobId !== 'string' || typeof item.initialJobId !== 'string' || typeof item.employerId !== 'string') return false;
@@ -106,12 +129,38 @@ export function validateCareer(value: unknown, year: number, birthYear: number, 
     }
     if (item.achievements !== undefined && !Array.isArray(item.achievements)) return false;
     const awarded = new Set<string>();
+    const roleInYear = (jobId: string, yearOfAction: number) => {
+      const active = changesOfRole.findLast(({ year: moved }) => moved <= yearOfAction);
+      if (!active) return jobId === first.id;
+      return jobId === active.job.id || (active.year === yearOfAction && jobId === active.from);
+    };
     for (const award of item.achievements ?? []) {
-      if (!object(award) || !int(award.year, start + 1, end) || typeof award.jobId !== 'string' ||
-        award.title !== 'Outstanding Performance' || awarded.has(award.jobId)) return false;
-      const review = reviewed.get(award.year);
-      if (review?.rating !== 'Excellent' || review.jobId !== award.jobId) return false;
-      awarded.add(award.jobId);
+      if (!object(award) || typeof award.jobId !== 'string') return false;
+      if (award.title === 'Outstanding Performance') {
+        if (!int(award.year, start + 1, end) || awarded.has(award.jobId)) return false;
+        const review = reviewed.get(award.year);
+        if (review?.rating !== 'Excellent' || review.jobId !== award.jobId) return false;
+        awarded.add(award.jobId);
+      } else {
+        if (award.title !== 'Professional Excellence' || !int(award.year, start, end) || !roleInYear(award.jobId, award.year) ||
+          typeof award.scenario !== 'string' || !Object.hasOwn(professionalScenarios, award.scenario)) return false;
+        const profession = professionForJob(award.jobId);
+        if (!profession || !professionalScenarios[award.scenario]?.professions.includes(profession) || awarded.has(award.scenario)) return false;
+        awarded.add(award.scenario);
+      }
+    }
+    if (item.specialties !== undefined && !Array.isArray(item.specialties)) return false;
+    previousYear = start - 1;
+    for (const assignment of item.specialties ?? []) {
+      if (!object(assignment) || !int(assignment.year, previousYear + 1, end) || typeof assignment.jobId !== 'string' ||
+        typeof assignment.id !== 'string' || !roleInYear(assignment.jobId, assignment.year)) return false;
+      const profession = professionForJob(assignment.jobId);
+      const specialty = specialties[assignment.id];
+      if (!profession || !specialty || !professionHasSpecialty(profession, assignment.id) ||
+        (specialty.employers && !specialty.employers.includes(employer.id)) ||
+        !training.some((course) => course.id === assignment.id && typeof course.completedYear === 'number' &&
+          course.completedYear <= Number(assignment.year))) return false;
+      previousYear = assignment.year;
     }
     return true;
   }
@@ -165,6 +214,10 @@ export function validateCareer(value: unknown, year: number, birthYear: number, 
           !(position.reason === 'promotion' || reasons.some((reason) => reason === position.reason))) return false;
         const job = jobById.get(position.jobId);
         if (!job || !employerById.get(position.employerId)?.industries.includes(job.industry)) return false;
+        if (position.specialty !== undefined) {
+          const profession = professionForJob(job.id);
+          if (typeof position.specialty !== 'string' || !profession || !professionHasSpecialty(profession, position.specialty)) return false;
+        }
         previous = position.endedYear;
       }
       if (typeof person.positionStartedYear === 'number' && person.positionStartedYear < previous) return false;
@@ -200,6 +253,16 @@ export function validateWorkplaceEmployment(life: Life) {
     return person && (person.employerId === issue.employerId || workplaceEmployer(life, person) === issue.employerId ||
       person.positions?.some((position) => position.employerId === issue.employerId));
   });
+}
+
+export function validateProfessionalDecision(life: Life) {
+  const decision = life.career.professionalDecision;
+  if (life.pending !== professionalEvent) return decision === undefined;
+  if (!object(decision) || typeof decision.scenario !== 'string' || !Object.hasOwn(professionalScenarios, decision.scenario) ||
+    (decision.colleague !== undefined && typeof decision.colleague !== 'string') || life.character.causeOfDeath) return false;
+  const context = professionalDecisionContext(life);
+  return !!context && (context.scenario.activity ? life.usedActions.includes('profession:activity') :
+    life.career.professionalEventYear === life.year);
 }
 
 export function validateWorkplaceDecision(life: Life) {

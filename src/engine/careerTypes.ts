@@ -10,7 +10,7 @@ export type EndReason = 'resigned' | 'changed jobs' | 'dismissed' | 'redundant' 
 export const workRoles = ['Supervisor', 'Manager', 'Co-worker'] as const;
 export type WorkplaceRole = typeof workRoles[number];
 export type NpcPosition = { employerId: string; jobId: string; salary: number; role: WorkplaceRole;
-  startedYear?: number; endedYear: number; reason: EndReason | 'promotion' };
+  startedYear?: number; endedYear: number; reason: EndReason | 'promotion'; specialty?: string };
 export type WorkContact = Person<typeof workRoles[number]> & { employerId: string; friend: boolean; department?: Industry;
   departure?: { year: number; reason: EndReason }; positionStartedYear?: number; positions?: NpcPosition[] };
 export const workplaceEventIds = ['workplace-bullying', 'workplace-workload', 'workplace-assignment', 'workplace-conflict',
@@ -30,7 +30,13 @@ export type PerformanceRating = typeof performanceRatings[number];
 export type PerformanceReview = { year: number; jobId: string } & (
   { rating: Exclude<PerformanceRating, 'Medical Leave'>; score: number } | { rating: 'Medical Leave'; score?: never }
 );
-export type CareerAchievement = { year: number; jobId: string; title: 'Outstanding Performance' };
+export type CareerAchievement = { year: number; jobId: string } & (
+  { title: 'Outstanding Performance' } | { title: 'Professional Excellence'; scenario: string }
+);
+export type ProfessionalTraining = { id: string; startedYear: number; completedYear?: number };
+export type SpecialtyAssignment = { id: string; year: number; jobId: string };
+export const professionalEvent = 'professional-decision';
+export type ProfessionalDecision = { scenario: string; employerId: string; jobId: string; year: number; colleague?: string };
 
 export type JobRecord = {
   jobId: string;
@@ -45,6 +51,7 @@ export type JobRecord = {
   demotions?: RoleChange[];
   performanceReviews?: PerformanceReview[];
   achievements?: CareerAchievement[];
+  specialties?: SpecialtyAssignment[];
 };
 export type CurrentJob = JobRecord & {
   hours: number;
@@ -82,11 +89,16 @@ export type CareerState = {
   workplaceDecision?: WorkplaceDecision;
   workplaceEventYear?: number;
   workplaceIssues?: WorkplaceIssue[];
+  professionalTraining?: ProfessionalTraining[];
+  professionalDecision?: ProfessionalDecision;
+  professionalEventYear?: number;
   contacts: WorkContact[];
 };
 export type CareerAction =
   | { type: 'seek-work' | 'work-harder' | 'request-raise' | 'request-promotion' | 'resign' | 'retire' }
   | { type: 'apply-job' | 'accept-job' | 'decline-job'; vacancy: string }
   | { type: 'workplace-interact'; person: string; activity: WorkInteraction }
+  | { type: 'professional-specialization' | 'professional-training'; specialty: string }
+  | { type: 'professional-activity' }
   | { type: 'work-hours'; hours: number };
 export type CareerEffect = Partial<Pick<CurrentJob, 'performance' | 'satisfaction' | 'security' | 'stress'>> & { reputation?: number };

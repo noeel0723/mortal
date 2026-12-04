@@ -17,6 +17,9 @@ import { recordContactDeath, recordPlayerDeath, respondToDeath } from './death.t
 import { annualFinance } from './finance.ts';
 import { enqueueNotice, eventTitle, recordNotice, resultMeter } from './eventNotices.ts';
 import { onMedicalLeave } from './medicalFunction.ts';
+import { professionalEvent } from './careerTypes.ts';
+import { finishProfessionalTraining } from './professionalDevelopment.ts';
+import { answerProfessionalDecision, offerProfessionalDecision } from './professionalDecisions.ts';
 import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
 import { applyFamilyDriving, offerFirstDrivingLessons } from './familyDriving.ts';
 import { ageFamilyOpportunities, applyFamily, deliverPregnancies } from './familyLife.ts';
@@ -192,6 +195,7 @@ function ageUp(life: Life) {
   offerFirstDrivingLessons(life);
   ageFamilyOpportunities(life);
   const graduated = advanceAcademics(life, random, completedActions);
+  finishProfessionalTraining(life);
   advanceWorkplaceDepartures(life);
   advanceCareer(life, random, employmentLeave);
   advanceWorkplace(life);
@@ -213,7 +217,10 @@ function ageUp(life: Life) {
     (event.eligible?.(life) ?? true));
   const graduationDecision = graduated && !life.seen.includes('graduation-plan') ? eventById.get('graduation-plan') : undefined;
   const priority = graduationDecision ?? eligible.find((event) => event.probability === 1);
-  if (!priority) offerWorkplaceDecision(life);
+  if (!priority) {
+    if (!employmentLeave) offerProfessionalDecision(life);
+    offerWorkplaceDecision(life);
+  }
   const triggered = life.pending ? undefined : priority ??
     eligible.filter((event) => random.next() < event.probability * (event.modifier?.(life) ?? 1))
       .map((event) => ({ event, order: random.next() })).sort((a, b) => a.order - b.order)[0]?.event;
@@ -489,6 +496,11 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       const choice = eventById.get(action.event)?.choices?.find(({ id }) => id === action.choice);
       if (life.pending !== action.event || !choice) return { error: 'This decision is no longer available.' };
       life.pending = null;
+      if (action.event === professionalEvent) {
+        const issue = answerProfessionalDecision(life, action.choice);
+        if (issue) return { error: issue };
+        break;
+      }
       if (isWorkplaceEvent(action.event)) {
         const issue = answerWorkplaceDecision(life, action.event, action.choice);
         if (issue) return { error: issue };
@@ -630,7 +642,8 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       break;
     }
     case 'seek-work': case 'work-harder': case 'request-raise': case 'request-promotion': case 'resign': case 'retire':
-    case 'apply-job': case 'accept-job': case 'decline-job': case 'work-hours': case 'workplace-interact': {
+    case 'apply-job': case 'accept-job': case 'decline-job': case 'work-hours': case 'workplace-interact':
+    case 'professional-specialization': case 'professional-training': case 'professional-activity': {
       const issue = performCareerAction(life, action);
       if (issue) return { error: issue };
       break;

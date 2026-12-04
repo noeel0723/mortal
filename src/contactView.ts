@@ -1,6 +1,7 @@
 import { genderLabels } from './data/veyra.ts';
 import { employerById } from './data/employers.ts';
 import { jobById } from './data/jobs.ts';
+import { specialties } from './data/professions.ts';
 import { programById } from './data/academics.ts';
 import { isSkillId, skills } from './data/skills.ts';
 import { canShareHobby, sharedHobbies, sharedHobbyIssue } from './engine/hobbies.ts';
@@ -87,10 +88,12 @@ export function contactProfileRows(life: Life, person: Contact) {
     { label: 'Occupation', value: person.occupation },
     ...(person.alive && employer ? [{ label: 'Employer', value: employer.name }] : []),
     ...(work && person.alive && employer ? [{ label: 'Workplace role', value: work.role }] : []),
+    ...(person.alive && profile.professionalSpecialty ? [{ label: 'Specialization', value: specialties[profile.professionalSpecialty]!.title }] : []),
     ...(work?.departure && !work.positions?.length ? [{ label: 'Previous workplace', value: employerById.get(work.employerId)!.name },
       { label: 'Departure', value: `${work.departure.reason} · ${work.departure.year}` }] : []),
     ...(work?.positions ?? []).slice().reverse().map((position) => ({ label: `Work history · ${position.endedYear}`,
-      value: `${jobById.get(position.jobId)!.title} · ${employerById.get(position.employerId)!.name} · ${position.reason}` })),
+      value: `${jobById.get(position.jobId)!.title} · ${employerById.get(position.employerId)!.name} · ${position.reason}${position.specialty ?
+        ` · ${specialties[position.specialty]!.title}` : ''}` })),
     { label: 'Education', value: profile.education },
     ...(currentProgram ? [{ label: 'Current program', value: currentProgram.title }] : []),
     ...(funding ? [{ label: 'Education funding', value: [

@@ -4,7 +4,9 @@ import { libraryFriendEvent } from './data/libraryEvents.ts';
 import { afterpartyInvitation, isIntimacyEvent } from './engine/intimacy.ts';
 import { genderLabels } from './data/veyra.ts';
 import { currentRecruitment, vacancyIssue } from './engine/career.ts';
-import { interviewEvent, jobOfferEvent } from './engine/careerTypes.ts';
+import { interviewEvent, jobOfferEvent, professionalEvent } from './engine/careerTypes.ts';
+import { professionalChoices } from './data/professionalEvents.ts';
+import { professionalDecisionContext, professionalDecisionText } from './engine/professionalDecisions.ts';
 import { interviewQuestion } from './engine/interview.ts';
 import { eventTitle } from './engine/eventNotices.ts';
 import { drivingIssue } from './engine/familyDriving.ts';
@@ -67,6 +69,17 @@ function eventParticipants(life: Life, ...ids: (string | null | undefined)[]) {
 }
 
 export function eventPopup(life: Life): EventPopup | undefined {
+  if (life.pending === professionalEvent) {
+    const context = professionalDecisionContext(life);
+    if (!context) return undefined;
+    return {
+      key: `professional-${context.decision.scenario}-${life.year}`, title: context.scenario.title, category: categories.career,
+      text: professionalDecisionText(life, context), ...eventParticipants(life, context.colleague?.id),
+      actions: professionalChoices.map((choice, index) => ({ label: context.scenario.choices[index]!,
+        icon: choice === 'consult' ? 'support' : choice === 'refer' ? 'decline' : 'career',
+        action: { type: 'choose', event: professionalEvent, choice } })),
+    };
+  }
   if (life.pending === interviewEvent || life.pending === jobOfferEvent) {
     const recruitment = currentRecruitment(life);
     if (!recruitment) return undefined;

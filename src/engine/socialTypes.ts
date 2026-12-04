@@ -9,7 +9,7 @@ import type { Friendship, LocalSocialAction, LocalSocialState, SocialEdge } from
 import type { AdoptionApplication, Custody, Household, HouseholdAction, JointTitle } from './householdTypes.ts';
 import type { ConnectionAction } from './connectionActions.ts';
 import type { NpcUnion } from './npcUnions.ts';
-import type { Industry } from './careerTypes.ts';
+import type { Industry, ProfessionalTraining } from './careerTypes.ts';
 import type { SkillId } from '../data/skills.ts';
 
 export const traits = ['ambition', 'loyalty', 'empathy', 'sociability', 'discipline', 'confidence', 'temperament', 'materialism', 'riskTolerance'] as const;
@@ -22,6 +22,9 @@ export type NpcProfile = {
   education: typeof npcEducation[number]; educationProgram?: string; status: typeof employment[number];
   job: string | null; experience: number; income: number; savings: number; expenses: number; commitments: number;
   currentEmployerId?: string;
+  professionalYears?: Partial<Record<string, number>>;
+  professionalTraining?: ProfessionalTraining[];
+  professionalSpecialty?: string;
   industryExperience?: Partial<Record<Industry, number>>;
   jobSkills?: Partial<Record<SkillId, number>>;
   born: number; met: number; friendsSince: number | null; lastInteraction: number; formerFriend: boolean;

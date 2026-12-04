@@ -1,6 +1,7 @@
 import { progressNpcStyle } from './personalStyle.ts';
 import { jobs, jobById } from '../data/jobs.ts';
 import { employersForJob, workplaceOffersRole } from '../data/employers.ts';
+import { professionForJob } from '../data/professions.ts';
 import { jobCompetencies } from '../data/skillLinks.ts';
 import { cities, genders } from '../data/veyra.ts';
 import { activeGender, activeGenderPreferences, contactGender, generateAppearance } from './appearance.ts';
@@ -14,11 +15,12 @@ import { coveredChildCommitments, hasSharedEssentials, settleHousehold } from '.
 import { clamp } from './journal.ts';
 import { familyRelation } from './kinship.ts';
 import { friendshipStage } from './friendships.ts';
-import { indexedCents, localExpense, marketSalaryFactor } from './pricing.ts';
+import { indexedCents, localExpense } from './pricing.ts';
 import { npcNamePicker } from './npcNames.ts';
 import { advanceNpcEducation } from './npcEducation.ts';
 import { activeNpcUnion, npcUnionLimit, startNpcUnion } from './npcUnions.ts';
 import { qualifiedNpc } from './npcQualifications.ts';
+import { advanceNpcProfession, npcSpecialtyPay } from './professionalDevelopment.ts';
 import { seededRandom } from './random.ts';
 import { national } from './world.ts';
 import { isCurrentCoworker, isWorkplaceEmployee, leadershipAvailable } from './workplace.ts';
@@ -300,7 +302,10 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
       recordNotice(life, family ? 'family' : 'community', 'A Graduation', `${person.name} graduated from ${education.graduated.title}.`);
       updates++;
     }
-    if (education?.studying) continue;
+    if (education?.studying) {
+      advanceNpcProfession(life, person, profile, 0, false);
+      continue;
+    }
     if (profile.status === 'student') {
       profile.status = 'seeking';
       person.occupation = education?.graduated ? 'Graduate' : 'Job seeker';
@@ -308,12 +313,14 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
     const expenses = hasSharedEssentials(life, person.id) ? 7000 : profile.status === 'retired' ? 22000 : 36000;
     profile.savings = Math.min(20000000, Math.max(0, profile.savings + elapsed * (profile.income -
       localExpense(elapsedWorld, person.city, expenses) - Math.max(0, profile.commitments - coveredChildCommitments(life, person.id)))));
+    advanceNpcProfession(life, person, profile, elapsed, onStaff || detailed);
     const market = life.world.cities[person.city];
     const economy = national(life.world);
     if (!onStaff && person.age >= 65 && profile.status !== 'retired' && (person.age >= 70 || random.next() < .42)) {
       profile.status = 'retired';
       profile.job = null;
       delete profile.currentEmployerId;
+      delete profile.professionalSpecialty;
       profile.income = indexedCents(12000, Math.round(10000 + (economy.priceIndex - 10000) * .45));
       person.occupation = 'Retired';
     } else if (!onStaff && detailed && profile.status !== 'retired' && person.age >= graduation + 2) {
@@ -326,6 +333,7 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
         profile.status = 'seeking';
         profile.job = null;
         delete profile.currentEmployerId;
+        delete profile.professionalSpecialty;
         profile.income = 0;
         person.occupation = 'Job seeker';
         if (reportToPlayer && updates < 2) {
@@ -349,16 +357,14 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
         profile.job = next.id;
         profile.status = 'employed';
         const companyId = (promoted && existingEmployer) || hiringCompanies(next.id)[0]?.id;
-        if ('employerId' in person) {
-          if (companyId) {
-            profile.currentEmployerId = companyId;
-            person.department = next.industry;
-            person.role = next.leadership ?? 'Co-worker';
-            person.positionStartedYear = life.year;
-          }
-          else delete profile.currentEmployerId;
+        if (companyId && ('employerId' in person || professionForJob(next.id))) profile.currentEmployerId = companyId;
+        else delete profile.currentEmployerId;
+        if ('employerId' in person && companyId) {
+          person.department = next.industry;
+          person.role = next.leadership ?? 'Co-worker';
+          person.positionStartedYear = life.year;
         }
-        profile.income = indexedCents((next.salary[0] + next.salary[1]) / 2, marketSalaryFactor(life.world, next, companyId ?? ''));
+        profile.income = npcSpecialtyPay(life, profile, next, companyId ?? '');
         person.occupation = next.title;
         if (promoted) profile.promotionYear = life.year;
         if (reportToPlayer && promoted && updates < 2) {

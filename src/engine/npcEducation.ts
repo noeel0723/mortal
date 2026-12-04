@@ -60,6 +60,7 @@ function startStudies(life: Life, person: Contact, profile: NpcProfile, offer: O
   profile.status = 'student';
   profile.job = null;
   delete profile.currentEmployerId;
+  delete profile.professionalSpecialty;
   profile.income = 0;
   person.occupation = 'Student';
   remember(life, person, `Enrolled in ${program.title} at ${institutionById.get(program.institutionId)!.name}.`);

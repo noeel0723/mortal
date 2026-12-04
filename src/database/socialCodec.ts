@@ -1,5 +1,6 @@
 import { jobById } from '../data/jobs.ts';
 import { employerById } from '../data/employers.ts';
+import { professionForJob, professionHasSpecialty, professionIds, specialties } from '../data/professions.ts';
 import { isSkillId } from '../data/skills.ts';
 import { industries } from '../engine/careerTypes.ts';
 import { programById } from '../data/academics.ts';
@@ -22,6 +23,7 @@ import { protectionEvent } from '../engine/reproductiveHealth.ts';
 import { validPendingMeeting } from '../engine/meetings.ts';
 import { canShareInvitation, contactHookupIssue, isIntimacyContact, isIntimacyEvent } from '../engine/intimacy.ts';
 import { validateRelationships } from './relationshipCodec.ts';
+import { validProfessionalTraining } from './careerCodec.ts';
 import { validateFriendship, validateLocalSocial } from './localSocialCodec.ts';
 import { inPersonIssue, knownRelationship, visibleConcerns } from '../engine/relationships.ts';
 import { employment, npcEducation, romanceStatuses, socialEvents, traits } from '../engine/socialTypes.ts';
@@ -134,6 +136,19 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
       (profile.job !== null && !jobById.has(profile.job)) ||
       (profile.currentEmployerId !== undefined && (typeof profile.currentEmployerId !== 'string' ||
         !employerById.has(profile.currentEmployerId) || profile.status !== 'employed')) ||
+      !validProfessionalTraining(profile.professionalTraining, profile.born, year) ||
+      (profile.professionalYears !== undefined && (!record(profile.professionalYears) ||
+        !Object.entries(profile.professionalYears).every(([profession, years]) =>
+          professionIds.some((id) => id === profession) && integer(years, 0, 115)))) ||
+      (profile.professionalSpecialty !== undefined && !(() => {
+        const id = profile.professionalSpecialty;
+        const profession = profile.job && professionForJob(profile.job);
+        const employer = profile.currentEmployerId;
+        const specialty = typeof id === 'string' ? specialties[id] : undefined;
+        return typeof id === 'string' && !!profession && !!employer && profile.status === 'employed' &&
+          !!specialty && professionHasSpecialty(profession, id) && (!specialty.employers || specialty.employers.includes(employer)) &&
+          !!profile.professionalTraining?.some((course) => course.id === id && course.completedYear !== undefined);
+      })()) ||
       (profile.industryExperience !== undefined && (!record(profile.industryExperience) ||
         !Object.entries(profile.industryExperience).every(([industry, years]) => industries.some((item) => item === industry) && integer(years, 0, profile.experience)) ||
         Object.values(profile.industryExperience).reduce((total, years) => total + Number(years), 0) > profile.experience)) ||

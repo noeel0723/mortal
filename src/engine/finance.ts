@@ -3,6 +3,7 @@ import { cityEconomies } from '../data/cityEconomies.ts';
 import { jobById } from '../data/jobs.ts';
 import { postTransaction, record } from './journal.ts';
 import { foodLifestyleFactor } from './lifestyleProgress.ts';
+import { specialtyAllowance } from './professionalDevelopment.ts';
 import { annualChildcare } from './familyLife.ts';
 import { householdCosts, settleChildSupport } from './household.ts';
 import { settleAssets, ownedAssets } from './property.ts';
@@ -63,9 +64,11 @@ export function annualFinance(life: Life, elapsedAge: number) {
   life.finance.lastSettledYear = life.year;
   let gross = 0;
   if (paidWork) {
-    gross = paidWork.salary;
+    const allowance = specialtyAllowance(paidWork);
+    gross = paidWork.salary + allowance;
     const employer = employerById.get(paidWork.employerId)!;
-    record(life, 'finance', `I received my annual ${jobById.get(paidWork.jobId)!.type} salary from ${employer.name}.`, { bank: gross }, 'salary');
+    record(life, 'finance', `I received my annual ${jobById.get(paidWork.jobId)!.type} salary from ${employer.name}.` +
+      (allowance ? ' It included my specialty allowance.' : ''), { bank: gross }, 'salary');
     const tax = incomeTax(gross);
     if (tax) record(life, 'finance', 'I paid income tax on the year’s salary.', { bank: -tax }, 'tax');
   }

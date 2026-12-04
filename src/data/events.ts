@@ -4,9 +4,11 @@ import { socialEventCatalog } from './socialEvents.ts';
 import { activeCaseLimit, eyeCase, patientCaseLimit, playerPatient } from '../engine/healthTypes.ts';
 import { careerEvents } from './careerEvents.ts';
 import { academicEvents } from './academicEvents.ts';
+import { professionalEventDefinition } from './professionalEvents.ts';
 
 export const events: readonly LifeEvent[] = [
   ...academicEvents,
+  professionalEventDefinition,
   { id: 'first-steps', ages: [1, 2], category: 'family', probability: 1, text: 'I took my first steps across the living room.', effects: { happiness: 3 } },
   { id: 'first-word', ages: [2, 3], category: 'family', probability: .8, text: 'I learned to say my own name. My family repeated it back to me all afternoon.', effects: { charisma: 2 } },
   { id: 'rain-puddles', ages: [2, 5], category: 'life', probability: .35, text: 'I stamped through rain puddles until my boots filled with water.', effects: { happiness: 4 } },

@@ -1,6 +1,7 @@
 import { npcAcademicPrograms, programById } from '../data/academics.ts';
 import type { Program } from '../data/academics.ts';
 import type { Job } from '../data/jobs.ts';
+import { hasProfessionalCertificate, professionForJob } from '../data/professions.ts';
 import type { SkillId } from '../data/skills.ts';
 import type { NpcProfile } from './socialTypes.ts';
 import type { QualificationLevel } from './academicTypes.ts';
@@ -47,7 +48,7 @@ function npcCredentials(profile: NpcProfile) {
   return credentials;
 }
 
-function npcJobSkill(profile: NpcProfile, skill: SkillId) {
+export function npcJobSkill(profile: NpcProfile, skill: SkillId) {
   return npcCredentials(profile).reduce((best, { program: id, grades }) => {
     const program = programById.get(id);
     if (!program || !programCompetencies(id).includes(skill)) return best;
@@ -55,17 +56,24 @@ function npcJobSkill(profile: NpcProfile, skill: SkillId) {
   }, profile.jobSkills?.[skill] ?? 0);
 }
 
+export function npcSpecialtyCredentials(age: number, profile: NpcProfile) {
+  return npcCredentials(profile).flatMap(({ program: id, prerequisite }) => {
+    const program = programById.get(id);
+    return program && program.level !== 'equivalency' &&
+      validNpcProgram(id, programEducation[program.level], age, prerequisite, prerequisite === undefined) ? [program] : [];
+  });
+}
+
 export function qualifiedNpc(lifeAge: number, profile: NpcProfile, job: Job, legacyBackground = false) {
   const experience = legacyBackground ? profile.experience : profile.industryExperience?.[job.industry] ?? 0;
-  if (lifeAge < job.age || experience < job.experience ||
+  const profession = professionForJob(job.id);
+  const unqualified = job.certified && (!profession || (profile.professionalYears?.[profession] ?? 0) < job.experience ||
+    !hasProfessionalCertificate(job.id, profile.professionalTraining));
+  if (lifeAge < job.age || experience < job.experience || unqualified ||
     (!legacyBackground && job.skill && npcJobSkill(profile, job.skill.id) < job.skill.minimum)) return false;
   if (!job.qualification && !job.tags.length) return true;
   const level = genericLevel[profile.education];
   if (!job.tags.length && level && meetsJobQualification(job, { level, careerEligibility: [] })) return true;
-  return npcCredentials(profile).some(({ program: id, prerequisite }) => {
-    const program = programById.get(id);
-    return !!program && program.level !== 'equivalency' &&
-      validNpcProgram(id, programEducation[program.level], lifeAge, prerequisite, prerequisite === undefined) &&
-      meetsJobQualification(job, { level: program.level, careerEligibility: program.careerEligibility });
-  });
+  return npcSpecialtyCredentials(lifeAge, profile).some((program) => program.level !== 'equivalency' &&
+    meetsJobQualification(job, { level: program.level, careerEligibility: program.careerEligibility }));
 }
