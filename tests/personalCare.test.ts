@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { decodeLife } from '../src/database/codec.ts';
 import { eventById } from '../src/data/events.ts';
-import { adoptionApplicationFee, adoptionCandidates } from '../src/engine/adoption.ts';
+import { adoptionBackgrounds } from '../src/data/adoption.ts';
+import { adoptionApplicationFee, adoptionCandidates, adoptionIssue } from '../src/engine/adoption.ts';
 import { accessoryOptions, appearancePreview, chooseGlasses, chooseLenses, noAccessories, visionCorrected } from '../src/engine/appearance.ts';
 import { createLife } from '../src/engine/create.ts';
+import { vacancies } from '../src/engine/career.ts';
 import { recordContactDeath } from '../src/engine/death.ts';
 import { adoptionCost } from '../src/engine/familyLife.ts';
 import { postTransaction } from '../src/engine/journal.ts';
@@ -12,13 +14,15 @@ import { cosmeticPreview, cosmeticQuote, findProcedure, followUpIssue, procedure
 import { healthcareQuote, startIllness } from '../src/engine/health.ts';
 import { medicalFocusPenalty } from '../src/engine/medicalFunction.ts';
 import { makeNpc } from '../src/engine/npcs.ts';
+import { makeOwnership } from '../src/engine/property.ts';
 import { styleQuote } from '../src/engine/personalStyle.ts';
 import { advance } from '../src/engine/simulation.ts';
 import type { Action, Life } from '../src/engine/types.ts';
 import { newWorld } from '../src/engine/world.ts';
 import { eventPopup } from '../src/eventView.ts';
 import { portraitSrc } from '../src/portraits/portrait.ts';
-import { adoptionProfile } from '../src/personalCareView.ts';
+import { adoptionMetrics, adoptionProfile } from '../src/personalCareView.ts';
+import { starterHome } from '../src/data/shops.ts';
 
 function adult(seed = 4, age = 18) {
   const life = createLife(seed);
@@ -80,9 +84,10 @@ test('all hats and glasses render distinctly, equip together, and survive a save
 
 test('a single adult can adopt the exact shortlisted child after reload', () => {
   const life = adult();
+  life.property.residence = 'rent';
   const candidates = adoptionCandidates(life);
   assert.equal(candidates.length, 5);
-  assert.deepEqual(new Set(candidates.map(({ person }) => person.age)), new Set([1, 2, 3]));
+  assert.deepEqual(candidates.slice(0, 3).map(({ person }) => person.age), [1, 2, 3]);
   assert.deepEqual(adoptionCandidates(decodeLife(JSON.stringify(life))), candidates);
   const selected = candidates[2]!;
   const action = { type: 'adopt-child', person: selected.person.id } as const;
@@ -91,6 +96,7 @@ test('a single adult can adopt the exact shortlisted child after reload', () => 
   assert.equal(application.character.bank, life.character.bank - adoptionApplicationFee);
   assert.equal(application.social.children[selected.person.id], undefined);
   assert.match(advance(application, action).error ?? '', /reviewed/);
+  application.property.residence = 'family';
   const adopted = act(decodeLife(JSON.stringify(application)), { type: 'age' });
   const child = adopted.social.people.find(({ id }) => id === selected.person.id);
   assert.deepEqual(child, { ...selected.person, age: selected.person.age + 1 });
@@ -101,6 +107,56 @@ test('a single adult can adopt the exact shortlisted child after reload', () => 
   assert.equal(adoptionCandidates(adopted).some(({ person }) => person.id === selected.person.id), false);
   assert.equal(adopted.social.adoption, undefined);
   assert.deepEqual(decodeLife(JSON.stringify(adopted)), adopted);
+});
+
+test('adoption rotates 30 family backgrounds without changing them on reload or repeating them within a shortlist', () => {
+  assert.equal(new Set(adoptionBackgrounds).size, 30);
+  const life = adult();
+  const seen = new Set<string>();
+  for (let year = life.year; year < life.year + 60; year++) {
+    const shortlist = adoptionCandidates(life, year);
+    const backgrounds = shortlist.map(({ background }) => background);
+    assert.equal(new Set(backgrounds).size, 5);
+    backgrounds.forEach((background) => seen.add(background));
+    assert.ok(shortlist[3]!.person.age >= 4 && shortlist[3]!.person.age <= 11);
+    assert.ok(shortlist[4]!.person.age >= 12 && shortlist[4]!.person.age <= 16);
+  }
+  assert.deepEqual(seen, new Set(adoptionBackgrounds));
+  assert.deepEqual(adoptionCandidates(decodeLife(JSON.stringify(life))), adoptionCandidates(life));
+});
+
+test('direct adoption needs employment or independent housing and places the selected child that year', () => {
+  const life = adult(4, 25);
+  life.character.attributes.health = 80;
+  const { person: candidate, background, behavior } = adoptionCandidates(life)[4]!;
+  const adopt = { type: 'adopt-child', placement: 'immediate', person: candidate.id } as const;
+  assert.match(advance(life, adopt).error ?? '', /job or live in a home/);
+  assert.match(advance(life, { type: 'adopt-child', person: candidate.id }).error ?? '', /job or live in a home/);
+  const rent = act(life, { type: 'rent-home' });
+  const first = decodeLife(JSON.stringify(act(rent, adopt)));
+  assert.equal(first.year, life.year);
+  assert.equal(first.social.adoption, undefined);
+  assert.equal(first.character.bank, rent.character.bank - adoptionCost);
+  assert.deepEqual(first.social.people.find(({ id }) => id === candidate.id),
+    { ...candidate, city: life.character.city });
+  assert.equal(first.social.children[candidate.id]?.adopted, true);
+  assert.deepEqual(first.social.parents[candidate.id], ['self']);
+  assert.equal(first.social.profiles[candidate.id]?.traits.discipline, behavior);
+  assert.ok(first.social.profiles[candidate.id]?.memories.some(({ text }) => text === background));
+  assert.match(advance(first, adopt).error ?? '', /no longer available/);
+  postTransaction(rent, 'Empty balance', -rent.character.bank, 'other');
+  assert.match(advance(rent, adopt).error ?? '', /adoption fee/);
+  const home = makeOwnership({ id: starterHome.id, city: life.character.city, year: life.year, source: 'gift', acquisition: null }, 1);
+  life.property.owned.push(home);
+  assert.match(adoptionIssue(life, true) ?? '', /job or live in a home/);
+  life.property.residence = home.ownershipId;
+  assert.equal(adoptionIssue(life, true), null);
+  life.property.residence = 'family';
+  Object.assign(life.character.attributes, { discipline: 95, charisma: 95 });
+  const vacancy = vacancies(life).find(({ job }) => job.id === 'cashier')!;
+  const employed = act(act(life, { type: 'apply-job', vacancy: vacancy.id }), { type: 'accept-job', vacancy: vacancy.id });
+  assert.equal(employed.property.residence, 'family');
+  assert.equal(adoptionIssue(employed, true), null);
 });
 
 test('elective consultation previews shape without charging or rerolling, then applies the requested change after follow-up', () => {
@@ -283,8 +339,8 @@ test('legacy Looks and adoption identities are untouched at load, and death ends
   assert.equal(decodeLife(JSON.stringify(life)).personalCare, undefined);
   const available = adoptionCandidates(life);
   const profile = adoptionProfile(life, available[0]!);
-  assert.ok(profile.some(({ label }) => label === 'Support needs'));
-  assert.ok(!profile.some(({ label }) => ['Looks', 'Behavior', 'Smarts'].includes(label)));
+  assert.ok(profile.care.some(({ label }) => label === 'Support needs'));
+  assert.deepEqual(adoptionMetrics(available[0]!).map(({ label }) => label), ['Health', 'Smarts', 'Looks', 'Behavior']);
   assert.deepEqual(adoptionCandidates(life), available);
   const target = procedureTarget(life, findProcedure('nose')!)[0]!;
   const action = { procedure: 'nose', surgeon: 'experienced' } as const;

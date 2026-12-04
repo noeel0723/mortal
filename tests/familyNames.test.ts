@@ -232,6 +232,7 @@ test('adoption preserves the candidate’s original identity and creates no biol
   const life = createLife(5, custom);
   moveYears(life, 23);
   life.character.attributes.health = 85;
+  life.property.residence = 'rent';
   postTransaction(life, 'Savings', 100000, 'other');
   const { person: candidate } = adoptionCandidates(life)[0]!;
   assert.equal(adoptChild(life, candidate.id), null);

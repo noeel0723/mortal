@@ -3,7 +3,7 @@ import { offerCasualFollowup } from './casualConnections.ts';
 import { chanceOfPregnancy } from './familyLife.ts';
 import { matchesDeclaredLoveInterest, playerGender } from './identity.ts';
 import { clamp, record } from './journal.ts';
-import { recordFirstMeeting } from './introductions.ts';
+import { hasMetPlayer, recordFirstMeeting } from './introductions.ts';
 import { isActiveRomance, romanceFor, romanceHistory } from './love.ts';
 import { closeKin } from './kinship.ts';
 import { consumeLoveSearch, hookupCandidateLimit, loveSearchIssue } from './loveSearch.ts';
@@ -15,7 +15,7 @@ import type { IntimacyAction } from './socialTypes.ts';
 import { pickStory } from './stories.ts';
 import type { Contact, Life } from './types.ts';
 
-export const intimacyEvents = ['social-make-love', 'social-hookup', 'social-threesome'] as const;
+export const intimacyEvents = ['social-make-love', 'social-hookup', 'social-contact-hookup', 'social-threesome'] as const;
 export type IntimacyEvent = typeof intimacyEvents[number];
 export const isIntimacyEvent = (id: string | null): id is IntimacyEvent => intimacyEvents.some((event) => event === id);
 const isPartner = (life: Life, person: Contact) => isActiveRomance(romanceFor(life, person.id));
@@ -32,6 +32,17 @@ function contactIssue(life: Life, person: Contact | undefined) {
   const travel = inPersonIssue(life, person);
   if (travel) return travel;
   return null;
+}
+
+export function contactHookupIssue(life: Life, person: Contact | undefined) {
+  if (!person?.alive || !hasMetPlayer(life, person.id)) return 'Choose someone you have met.';
+  if (life.character.age < 18 || person.age < 18) return 'Both people must be adults.';
+  if (isPartner(life, person)) return 'Use Make Love with a current partner.';
+  if (isFamily(life, person.id)) return 'This invitation is unavailable with relatives.';
+  if (communicationEnded(life, person.id)) return 'Communication with this person has ended.';
+  if (!matchesDeclaredLoveInterest(life, person.gender)) return 'They are outside your current dating interest.';
+  if (npcProfile(life, person).localPartner) return 'This person is seeing someone.';
+  return inPersonIssue(life, person);
 }
 
 export function canShareInvitation(life: Life, first: Contact, second: Contact) {
@@ -54,6 +65,7 @@ export function intimacyIssue(life: Life, action: IntimacyAction | { encounter: 
     return communicationCapacity(life) ? null : 'Your social circle is full.';
   }
   if (action.encounter === 'make-love') return contactIssue(life, findContact(life, action.person));
+  if (action.encounter === 'contact-hookup') return contactHookupIssue(life, findContact(life, action.person));
   if (!('first' in action)) return intimacyGuests(life).length < 2 ? 'You need two eligible adults in your city.' : null;
   const first = findContact(life, action.first);
   const second = findContact(life, action.second);
@@ -65,6 +77,7 @@ export function prepareIntimacy(life: Life, action: IntimacyAction) {
   const issue = intimacyIssue(life, action);
   if (issue) return issue;
   if (action.encounter === 'make-love') return { event: 'social-make-love', person: action.person } as const;
+  if (action.encounter === 'contact-hookup') return { event: 'social-contact-hookup', person: action.person } as const;
   if (action.encounter === 'threesome') return { event: 'social-threesome', person: action.first, guest: action.second } as const;
   const attempt = consumeLoveSearch(life, 'hookup');
   const random = npcRandom(life, `hookup-introduction:${attempt}`, life.year);
@@ -103,6 +116,10 @@ function privateStories(life: Life, person: Contact, event: IntimacyEvent, guest
     `I met ${name} after a late show. We spent one night together and said a warm goodbye the next morning.`,
     `A conversation with ${name} lasted until closing time. We spent the night together, then parted over coffee with the same understanding we had at the start.`,
     `I clicked with ${name} a little faster than I expected. We spent the night together and laughed about how neither of us had ordered dessert by the time the kitchen closed.`,
+  ];
+  if (event === 'social-contact-hookup') return [
+    `I invited ${name} to spend the night together. We talked about what we wanted and agreed to keep it casual.`,
+    `${name} and I spent the night together after talking about what felt right for both of us. We checked in the next morning.`,
   ];
   if (isPartner(life, person)) return [
     `${name} and I put on the playlist from our first dates and spent the night together. In the morning, they teased me for remembering the song order.`,
@@ -189,7 +206,8 @@ export function answerIntimacy(life: Life, event: IntimacyEvent, person: Contact
     if (isPartner(life, contact)) romanceHistory(life, contact.id, story);
   }
   boundaryEvidence(life, participants.map(({ id }) => id), 'intimacy');
-  const titles = { 'social-hookup': 'A Night Together', 'social-make-love': 'A Private Evening', 'social-threesome': 'Just the Three of Us' };
+  const titles = { 'social-hookup': 'A Night Together', 'social-contact-hookup': 'A Night Together',
+    'social-make-love': 'A Private Evening', 'social-threesome': 'Just the Three of Us' };
   const enjoyed = scores[0]!.value >= 45 && life.usedActions.filter((item) => item === 'intimacy-player-benefit').length < 3;
   if (enjoyed) life.usedActions.push('intimacy-player-benefit');
   const notice = recordNotice(life, 'community', titles[event], story,

@@ -16,7 +16,7 @@ import { programById, schoolCampuses } from '../src/data/academics';
 import { clubOffered, isSchoolClubId, schoolClub, schoolClubIds } from '../src/data/schoolClubs';
 import type { AssetListing } from '../src/data/shops';
 import { backgroundLabels, genderLabels, talentLabels } from '../src/data/veyra';
-import { contactBondRows, contactConnectionGroups, contactHistory, contactInteractions, contactProfileRows, contactRole } from '../src/contactView';
+import { contactBondRows, contactConnectionGroups, contactHistory, contactMenus, contactProfileRows, contactRole } from '../src/contactView';
 import { householdGroups } from '../src/householdView';
 import { communicationEnded, relationshipCondition, relationshipSatisfaction } from '../src/engine/relationships';
 import {
@@ -38,14 +38,14 @@ import { isDatingApp } from '../src/engine/dating';
 import type { DatingAppSource } from '../src/engine/dating';
 import { identityMenu, identityMenuIds, identityOptions, identityValues, loveInterestLabel } from '../src/identityView';
 import type { IdentityMenu } from '../src/identityView';
-import { acquaintanceCatalog, acquaintanceSource, acquaintanceSources, childParents, datingCandidates, datingControls, datingSummary, directoryCategories, directorySorts, familyTreeGroups, hookupControl, relationshipCareControls,
-  relationshipControls, relationshipDialog, relationshipGroups, relationshipOverview, relationshipSections } from '../src/socialView';
+import { acquaintanceCatalog, acquaintanceSource, acquaintanceSources, childParents, datingCandidates, datingControls, datingSummary, directoryCategories, directorySorts, familyTreeGroups, hookupControl,
+  relationshipDialog, relationshipGroups, relationshipOverview, relationshipSections } from '../src/socialView';
 import type { DirectoryCategory, DirectorySort, RelationshipDialogKind } from '../src/socialView';
 import { accessoryIssue, applyAccessories, accessoryOptions, chooseGlasses, chooseLenses, hasVisionPrescription, noAccessories } from '../src/engine/appearance';
 import type { Accessories } from '../src/engine/appearance';
-import { adoptionCandidates, adoptionIssue } from '../src/engine/adoption';
+import { adoptionCandidates, adoptionIssue, adoptionResidenceEligible, adoptionResidenceRequirement } from '../src/engine/adoption';
 import { findProcedure, procedures, surgeryIssue } from '../src/engine/plasticSurgery';
-import { accessoryFields, adoptionProfile, cosmeticDetails, cosmeticProgress, eyewearField, newCosmeticSelection, prescriptionDetail } from '../src/personalCareView';
+import { accessoryFields, adoptionMetrics, adoptionProfile, cosmeticDetails, cosmeticProgress, eyewearField, newCosmeticSelection, prescriptionDetail } from '../src/personalCareView';
 import type { AccessoryField, CosmeticSelection } from '../src/personalCareView';
 import { propertyIssue, propertyQuote } from '../src/engine/property';
 import { assetArt } from '../src/portraits/assetArt';
@@ -1059,32 +1059,52 @@ function SalonSpaPage({ life }: { life: Life }) {
 }
 
 function AdoptionPage({ life }: { life: Life }) {
-  const { busy, dispatch } = useGame();
+  const { busy, dispatch, problem, clearMessage } = useGame();
   const [selected, setSelected] = useState<string>();
   const candidates = adoptionCandidates(life);
   const candidate = candidates.find(({ person }) => person.id === selected);
   const profile = candidate && adoptionProfile(life, candidate);
-  const issue = adoptionIssue(life);
+  const issue = adoptionIssue(life, true);
   if (life.social.adoption) return <PageGroup title="Application Under Review">
     <MenuRow icon="calendar" title={`Review in ${life.social.adoption.due}`} detail="The agency will respond when you age up." />
   </PageGroup>;
   return <>
-    <PageGroup title="Children Available">
-      {candidates.map(({ person }) =>
+    <FlatDirectory label="Children available for adoption">
+      {candidates.length === 0 && <p className="play-empty">There are no child profiles available right now.</p>}
+      {candidates.map(({ person, behavior }) =>
         <MenuRow key={person.id} title={person.name} detail={en.age(person.age)}
-          avatar={<Portrait appearance={person.appearance} age={person.age} gender={person.gender} />} opensDialog onClick={() => setSelected(person.id)} />)}
-    </PageGroup>
-    {candidate && profile && <DetailDialog title="Adoption Profile" onDismiss={() => setSelected(undefined)}>
-      <div className="personal-care-identity">
-        <Portrait appearance={candidate.person.appearance} age={candidate.person.age} gender={candidate.person.gender} label={`Portrait of ${candidate.person.name}`} />
-        <strong>{candidate.person.name}</strong>
+          avatar={<Portrait appearance={person.appearance} age={person.age} gender={person.gender} focusFace />} opensDialog
+          onClick={() => { clearMessage(); setSelected(person.id); }}>
+          <PageMeter label="Behavior" value={behavior} />
+        </MenuRow>)}
+    </FlatDirectory>
+    {candidate && profile && !life.pending && !life.notices.length && <DetailDialog title="Adoption Profile" titleIcon={<Icon name="adoption" />} variant="activity"
+      onDismiss={() => { if (!busy) { clearMessage(); setSelected(undefined); } }} footer={<footer className="adoption-footer">
+        <section className="adoption-requirements">
+          <h3>Adoption Requirement</h3>
+          <p>{adoptionResidenceRequirement} <strong>{adoptionResidenceEligible(life) ? 'Met' : 'Not met'}</strong></p>
+          {issue && issue !== adoptionResidenceRequirement && <p role="status">{issue}</p>}
+        </section>
+        <Feedback error={problem} />
+        <Button kind="primary" icon="adoption" disabled={busy || !!issue} onClick={() => {
+          void dispatch({ type: 'adopt-child', person: candidate.person.id, placement: 'immediate' })
+            .then((ok) => { if (ok) setSelected(undefined); });
+        }}>Adopt</Button>
+      </footer>}>
+      <div className="adoption-profile">
+        <div className="personal-care-identity">
+          <Portrait appearance={candidate.person.appearance} age={candidate.person.age} gender={candidate.person.gender}
+            label={`Portrait of ${candidate.person.name}`} focusFace />
+          <strong>{candidate.person.name}</strong>
+        </div>
+        <section className="adoption-background">
+          <h3>Family Background</h3>
+          <p>{candidate.background}</p>
+        </section>
+        <Rows items={profile.details} />
+        <div className="adoption-meters">{adoptionMetrics(candidate).map((stat) => <PageMeter key={stat.label} {...stat} />)}</div>
+        <details><summary>Interests & Support</summary><Rows items={profile.care} /></details>
       </div>
-      <Rows items={profile} />
-      {issue && <p className="play-empty">{issue}</p>}
-      <Button kind="primary" icon="adoption" className="personal-care-action" disabled={busy || !!issue} onClick={() => {
-        setSelected(undefined);
-        void dispatch({ type: 'adopt-child', person: candidate.person.id });
-      }}>Submit Application</Button>
     </DetailDialog>}
   </>;
 }
@@ -1533,17 +1553,15 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'class-person-info': {
       if (!person) return <p className="play-empty">This character is unavailable.</p>;
       const contact = person;
-      const social = relationshipControls(life, contact);
-      const care = relationshipCareControls(life, contact);
+      const { relationship, remote, interactions } = contactMenus(life, contact);
       const overview = relationshipOverview(life, contact);
       const memories = contactHistory(life, contact);
-      const interactions = contactInteractions(life, contact);
       const showGift = contact.alive && !communicationEnded(life, contact.id);
-      const connections = contactConnectionGroups(life, contact, [...interactions, ...social, ...care].map(({ label }) => label));
+      const connections = contactConnectionGroups(life, contact, [...interactions, ...relationship, ...remote].map(({ label }) => label));
       const household = householdGroups(life, contact);
       const giftUnavailable = giftIssue(life, contact);
       const dialog = relationshipSelection?.person === contact.id ? relationshipDialog(life, contact, relationshipSelection.kind, relationshipSelection.round) : undefined;
-      const socialRow = (item: (typeof social)[number]) => <MenuRow key={item.label} icon={item.icon} title={item.label}
+      const socialRow = (item: (typeof interactions)[number]) => <MenuRow key={item.label} icon={item.icon} title={item.label}
         detail={item.issue ?? item.detail} disabled={busy || !!item.issue} opensDialog={!!item.dialog || item.action.type === 'intimacy'}
         onClick={() => {
           if (item.dialog) setRelationshipSelection({ person: contact.id, kind: item.dialog, round: item.dialog === 'movie' ? partnerCinemaRound.current++ : 0 });
@@ -1562,18 +1580,17 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
             <MenuRow icon="medical" title="Arrange Medical Care" detail="Review the conditions they have shared with you."
               chevron onClick={() => go('doctor', `${base}~${profileDetail}`)} />}
         </PageGroup>
-        {social.length > 0 && <PageGroup title={contact.role === 'Child' ? 'Parenting' : 'Love Life'}>
-          {social.map(socialRow)}
+        {relationship.length > 0 && <PageGroup title={contact.role === 'Child' ? 'Parenting' : 'Love Life'}>
+          {relationship.map(socialRow)}
         </PageGroup>}
-        {care.length > 0 && <PageGroup title="Relationship & Communication">
+        {remote.length > 0 && <PageGroup title="Relationship & Communication">
           {overview?.agreement && <MenuRow title="Agreement" detail={overview.agreement} />}
           {overview?.goal && <MenuRow title="Relationship Goal" detail={overview.goal} />}
           {overview?.concerns.map(({ label, value }) => <MenuRow key={label} title={label} detail={value} />)}
-          {care.map(socialRow)}
+          {remote.map(socialRow)}
         </PageGroup>}
         {(interactions.length > 0 || showGift) && <PageGroup title="Interactions">
-          {interactions.map((item) => <MenuRow key={item.label} icon={item.icon} title={item.label}
-            detail={item.issue ?? item.detail} disabled={busy || !!item.issue} onClick={() => void dispatch(item.action)} />)}
+          {interactions.map(socialRow)}
           {showGift && <MenuRow icon="gift" title="Give a Gift" detail={giftUnavailable ?? undefined}
             disabled={busy || !!giftUnavailable} opensDialog onClick={() => setGiftShop({ person: contact.id, round: giftRound.current++ })} />}
         </PageGroup>}

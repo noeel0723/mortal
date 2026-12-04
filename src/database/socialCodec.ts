@@ -16,7 +16,7 @@ import { discoveryEvent, validDatingState } from '../engine/datingDiscovery.ts';
 import { validSearchMatchId } from '../engine/loveSearch.ts';
 import { protectionEvent } from '../engine/reproductiveHealth.ts';
 import { validPendingMeeting } from '../engine/meetings.ts';
-import { canShareInvitation, isIntimacyContact, isIntimacyEvent } from '../engine/intimacy.ts';
+import { canShareInvitation, contactHookupIssue, isIntimacyContact, isIntimacyEvent } from '../engine/intimacy.ts';
 import { validateRelationships } from './relationshipCodec.ts';
 import { validateFriendship, validateLocalSocial } from './localSocialCodec.ts';
 import { inPersonIssue, knownRelationship, visibleConcerns } from '../engine/relationships.ts';
@@ -211,6 +211,7 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
       return validSearchMatchId(participant.id, year, 'hookup') && participant.role === 'Acquaintance' && !seen.has(participant.id) &&
         social.profiles[participant.id]!.preferences.includes(playerGender(character));
     }
+    if (encounter === 'social-contact-hookup') return !contactHookupIssue(life, participant);
     if (!isIntimacyContact(life, participant)) return false;
     if (encounter === 'social-make-love') return true;
     const guest = contacts.find(({ id }) => id === social.pendingGuest);

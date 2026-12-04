@@ -15,7 +15,7 @@ import { communicationCapacity, ensureNpc, isFamily, npcProfile, npcRandom, reme
 import { localExpense } from './pricing.ts';
 import { findContact } from './school.ts';
 import { hasMetPlayer } from './introductions.ts';
-import { agreementFor, attraction, boundaryEvidence, inPersonIssue, meaningfulTime, openConcern, recentConnections, relationshipEnded, relationshipEpisode, relationshipMemory,
+import { agreementFor, attraction, boundaryEvidence, communicationEnded, inPersonIssue, meaningfulTime, openConcern, recentConnections, relationshipEnded, relationshipEpisode, relationshipMemory,
   repairRelationship, restartRelationship, responseScale, socialReturn, successfulContact, takingSpace, trackConnection, visibleConcerns } from './relationships.ts';
 import type { RelationshipState } from './relationshipTypes.ts';
 import { pickStory } from './stories.ts';
@@ -190,19 +190,23 @@ export function loveIssue(life: Life, action: LoveAction, checkPartnerPrice = tr
     return inPersonIssue(life, person) ?? (life.character.bank < weddingPlans[action.plan].cost ? 'Your balance does not cover this wedding.' : null);
   }
   const kind = action.action;
-  if (romance?.status === 'contact-ended') return 'Communication with this person has ended.';
+  if (communicationEnded(life, person.id)) return 'Communication with this person has ended.';
   if (takingSpace(life, person.id) && kind !== 'breakup' && kind !== 'divorce') return 'They’ve asked for time apart.';
-  if (kind === 'interest' || kind === 'ask') {
+  if (kind === 'interest' || kind === 'ask' || kind === 'flirt') {
     if (related(life, person.id)) return 'Dating is unavailable with relatives.';
     if (isActiveRomance(romance)) return 'You are already together.';
     if (!matchesDeclaredLoveInterest(life, person.gender)) return 'They are outside your current dating interest.';
-    if (kind === 'ask' && inPersonIssue(life, person)) return inPersonIssue(life, person);
+    if (kind !== 'interest') {
+      const distance = inPersonIssue(life, person);
+      if (distance) return distance;
+    }
     if (action.action === 'ask' && action.venue !== undefined) {
       const issue = firstDateIssue(life, person, action.venue);
       if (issue) return issue;
     }
     if (npcProfile(life, person).localPartner) return 'This person is seeing someone.';
     if (kind === 'interest' && romance?.status === 'interest') return 'You already marked this interest.';
+    if (kind === 'flirt' && life.usedActions.includes(`flirt:${person.id}`)) return 'You have already flirted with them this year.';
   } else if (!romance || !isActiveRomance(romance)) return 'Available with a current partner.';
   else if (kind === 'propose' && !canPropose(life, romance)) return datingIntent(life, person, 'engage').allowed ?
     'Discuss commitment first. Only one engagement or marriage can be active.' : 'Their current relationship goals don’t include engagement.';
@@ -257,6 +261,21 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
     title = 'Romantic Interest';
     story = `I told ${person.name} I was interested in getting to know them romantically. I gave them room to decide how they felt.`;
     changeRomance(life, person.id, 'interest', story);
+  } else if (action.action === 'flirt') {
+    const interest = attraction(life, person);
+    const intention = datingIntent(life, person, 'date');
+    const chance = Math.min(90, interest + intention.adjustment);
+    const welcomed = intention.allowed && interest > 0 && npcRandom(life, `flirt:${person.id}`, life.year).next() * 100 < chance;
+    life.usedActions.push(`flirt:${person.id}`);
+    trackConnection(life, person.id, 'flirt');
+    title = 'Flirt';
+    story = welcomed ? `I flirted with ${person.name}, and they flirted back.` :
+      `${person.name} didn’t reciprocate. I respected their response and changed the subject.`;
+    if (welcomed) {
+      person.bond.affection = clamp(previous + 3);
+      successfulContact(life, person);
+      effect = { happiness: 1 };
+    }
   } else if (action.action === 'ask' || action.action === 'propose') {
     const proposing = action.action === 'propose';
     const venue = action.action === 'ask' ? action.venue ?? 'park' : 'park';

@@ -239,6 +239,7 @@ p { color: var(--muted); line-height: 1.56; }
 .game-content--page { background: #f2f7fc; padding: .85rem 0 .55rem; }
 .game-content:is([data-play-page="activities"], [data-play-page="identity"], [data-play-page="doctor"], [data-play-page="medical-records"], [data-play-page="reproductive-care"],
   [data-play-page="mind-body"], [data-play-page="salon-spa"],
+  [data-play-page="adoption"]:has(> .flat-directory),
   [data-play-page="accessories"]:has(> .flat-directory),
   [data-play-page="properties"], [data-play-page="shopping"], [data-play-page="vehicle-shopping"],
   [data-play-page="acquaintances"], [data-play-page="acquaintance-source"], [data-play-page="change-schools"], [data-play-page="extracurriculars"]) {
@@ -446,6 +447,23 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
 .activity-form .profile-art .portrait--large { width: 7.25rem; }
 .activity-form .rows { margin: 0; padding-inline: .7rem; border-radius: .6rem; background: var(--blue-soft); }
 .activity-form .data-row { border-bottom: 0; }
+[data-play-page="adoption"] .flat-directory .play-meter {
+  width: min(100%, 13rem);
+  grid-template-columns: max-content minmax(0, 1fr) 2.15rem;
+}
+[data-play-page="adoption"] .flat-directory .play-row-avatar { flex-basis: 2.85rem; width: 2.85rem; height: 2.85rem; }
+.detail-dialog:has(.adoption-footer) { max-height: min(calc(100dvh - 2rem), 39rem); }
+.adoption-profile { display: grid; gap: .85rem; }
+.adoption-profile .personal-care-identity { margin: 0; }
+.adoption-profile .rows { margin: 0; }
+.adoption-profile h3, .adoption-footer h3 { margin: 0 0 .25rem; color: var(--blue-dark); font-size: .9rem; }
+.adoption-profile p, .adoption-footer p { margin: 0; font-size: .86rem; line-height: 1.45; }
+.adoption-profile summary { cursor: pointer; color: var(--text-link, var(--blue-dark)); font-size: .86rem; }
+.adoption-meters { display: grid; gap: .4rem; }
+.adoption-meters .play-meter { width: 100%; grid-template-columns: 4.65rem minmax(0, 1fr) 2.15rem; margin: 0; }
+.adoption-footer { flex: none; display: grid; gap: .55rem; padding: .65rem .9rem .85rem; border-top: 1px solid var(--line); background: #f2f7fc; }
+.adoption-requirements strong { color: var(--blue-dark); }
+.adoption-requirements p + p { margin-top: .35rem; }
 .detail-dialog .data-row { padding-block: .52rem; font-size: .91rem; }
 .detail-dialog--finances { width: min(calc(100% - 1.5rem), 25rem); }
 .finance-identity { display: flex; align-items: center; gap: .65rem; padding: .58rem 3.65rem .58rem .85rem; background: var(--blue-soft); }

@@ -7,6 +7,7 @@ The web Activities page is a flat, full-width directory. Its rows use an accessi
 | ID | Title | Description | Icon | Route | Visibility |
 |---|---|---|---|---|---|
 | `accessories` | Accessories | Change what you wear | `hat` | `accessories` | All ages |
+| `adoption` | Adoption | Meet children available for adoption | `adoption` | `adoption` | All ages |
 | `doctor` | Doctor | Seek medical care. | `medical` | `doctor` | All ages |
 | `identity` | Identity | Define your identity | `person` | `identity` | All ages |
 | `love` | Love | Find love and meet new people | `rose` | `love` | All ages |
@@ -18,6 +19,8 @@ The web Activities page is a flat, full-width directory. Its rows use an accessi
 Identity offers Gender, Name Change and Sexuality. The selected gender is listed on My Profile and used for dating. Straight and Gay use the current gender to find opposite- or same-gender candidates, and Bisexual allows candidates of either supported gender on web. The Dating App provides optional age and net-worth filters for each search. New dating actions require no player relationship goal. Existing relationships and family records survive identity edits, and legacy Dating Profile links open Love.
 
 Accessories offers Eyewear, Headwear and Outfit. Eyewear and Headwear preview and save the selected slot. The Accessory Shop handles purchases and owned accessories. Outfit opens the existing wardrobe, including basic outfit changes and owned clothing. The Optometrist still links directly to the Eyewear editor for prescription frames.
+
+Adoption lists five candidates per city and year before placements, with portraits, ages and behavior. Child profiles show a family background from a catalog of 30, the placement fee and the current eligibility. Adults qualify through a current job or a rented or occupied owned home, subject to the existing placement checks. Adopt records the selected child in the same year. Saved applications already awaiting review retain their original review date.
 
 Mind & Body offers Walk, Meditate, Library and Gym. Walk lets players choose an Easy, Steady or Brisk pace and a duration of 15, 30, 45 or 60 minutes. Age and health can restrict the available combinations. Configured walks share the annual walk limit. Meditate uses the existing stress-relief action. Library opens the public library and its book catalog. Gym opens the existing membership and workout options. The broader wellness controls are under Life Statistics → Wellbeing & Routines.
 
@@ -32,7 +35,6 @@ Salon & Spa offers Barber, Dye Job, Massage, Nail Salon, Tanning Salon and Waxin
 | Appearance | My Appearance, Customize Appearance or Change Hairstyle, Accessories, Facial Hair, Wardrobe, Tattoo & Piercing, Appearance History | Existing editors, ownership, shop and style routes, layered portraits, and the accessory shop nested under Accessories. |
 | Wellbeing | Former grouped Mind & Body directory | Life Statistics → Wellbeing & Routines opens rest, exercise, nutrition, cinema, lifestyle management and history. |
 | Personal Care | Personal Hygiene, full Barbershop & Salon directory, Skin & Hair Care, Oral Care, Beauty & Grooming, Care Routine, Plastic Surgery | Existing style and procedure screens, consultations, recovery and follow-up. Salon & Spa exposes six selected services. Oral and other clinical-style screens retain their existing medical links. |
-| Family Services | Adoption | Adoption candidates, applications, review, family records, and the existing Adoption route. Family and relationship actions remain in their original screens. |
 | Social Activities | Meet a Neighbor, Join a Hobby Group, Go to Library | Neighborhood, Clubs & Communities and Library routes, discovery, memberships, NPC contacts, and first-meeting provenance. |
 | Skill Training | Sports, Music, Creative, Knowledge & Learning, Practical | Existing training routes, skills and hobbies. Life Statistics still opens My Skills. |
 | Finance | Loans & Debts | The existing Loans route, debt lifecycle, finances and the Assets links to banking and investments. |

@@ -13,6 +13,7 @@ type ActivityMenuEntry = {
 
 export const activityCatalog: readonly ActivityMenuEntry[] = [
   { id: 'accessories', title: 'Accessories', description: 'Change what you wear', icon: 'hat', route: 'accessories' },
+  { id: 'adoption', title: 'Adoption', description: 'Meet children available for adoption', icon: 'adoption', route: 'adoption' },
   { id: 'doctor', title: 'Doctor', description: 'Seek medical care.', icon: 'medical', route: 'doctor' },
   { id: 'identity', title: 'Identity', description: 'Define your identity', icon: 'person', route: 'identity' },
   { id: 'love', title: 'Love', description: 'Find love and meet new people', icon: 'rose', route: 'love' },

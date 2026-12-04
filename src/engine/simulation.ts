@@ -448,7 +448,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       break;
     }
     case 'adopt-child': {
-      const issue = adoptChild(life, action.person);
+      const issue = adoptChild(life, action.person, undefined, action.placement === 'immediate');
       if (issue) return { error: issue };
       break;
     }

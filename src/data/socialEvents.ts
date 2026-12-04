@@ -63,6 +63,12 @@ export const socialEventCatalog: readonly LifeEvent[] = [
       { id: 'accept', label: 'Spend the Night', emoji: 'accept', outcome: '', effects: {} },
       { id: 'pass', label: 'Pass', emoji: 'decline', outcome: '', effects: {} },
     ] },
+  { id: 'social-contact-hookup', category: 'community', ages: [18, 115], probability: 0,
+    text: 'I’ll only go ahead if they feel the same.',
+    choices: [
+      { id: 'accept', label: 'Ask Them', emoji: 'accept', outcome: '', effects: {} },
+      { id: 'pass', label: 'Not Now', emoji: 'decline', outcome: '', effects: {} },
+    ] },
   { id: 'social-threesome', category: 'community', ages: [18, 115], probability: 0,
     text: 'Would I like to invite both of them to spend a private evening together?',
     choices: [

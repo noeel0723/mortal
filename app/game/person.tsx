@@ -5,7 +5,7 @@ import { DetailMeter, DetailModal } from '../../src/components/detailModal';
 import { GiftPicker } from '../../src/components/giftPicker';
 import { Portrait } from '../../src/components/portrait';
 import { ActionButton, DataRow, Heading, Page, Section, shared } from '../../src/components/ui';
-import { contactBondRows, contactConnectionGroups, contactHistory, contactInteractions, contactProfileRows, contactRole } from '../../src/contactView';
+import { contactBondRows, contactConnectionGroups, contactHistory, contactMenus, contactProfileRows, contactRole } from '../../src/contactView';
 import { householdGroups } from '../../src/householdView';
 import { communicationEnded, relationshipCondition, relationshipSatisfaction } from '../../src/engine/relationships';
 import { genderLabels } from '../../src/data/veyra';
@@ -14,7 +14,7 @@ import { giftIssue } from '../../src/engine/gifts';
 import { playerGender } from '../../src/engine/identity';
 import { findContact } from '../../src/engine/school';
 import { profileHealthRows } from '../../src/healthView';
-import { relationshipCareControls, relationshipControls, relationshipDialog, relationshipOverview } from '../../src/socialView';
+import { relationshipDialog, relationshipOverview } from '../../src/socialView';
 import type { RelationshipDialogKind } from '../../src/socialView';
 import { useGame } from '../../src/stores/game';
 import { space } from '../../src/theme/tokens';
@@ -50,17 +50,15 @@ export default function Person() {
     <ActionButton icon="world" label="World" detail="News, cities, and relocation" onPress={() => router.push('/game/world')} />
   </Page>;
   const person = findContact(life, id);
-  const controls = person ? relationshipControls(life, person) : [];
-  const care = person ? relationshipCareControls(life, person) : [];
+  const { relationship, remote, interactions } = person ? contactMenus(life, person) : { relationship: [], remote: [], interactions: [] };
   const overview = person ? relationshipOverview(life, person) : null;
   const memories = person ? contactHistory(life, person) : [];
-  const interactions = person ? contactInteractions(life, person) : [];
   const showGift = person?.alive && !communicationEnded(life, person.id);
-  const connections = person ? contactConnectionGroups(life, person, [...interactions, ...controls, ...care].map(({ label }) => label)) : [];
+  const connections = person ? contactConnectionGroups(life, person, [...interactions, ...relationship, ...remote].map(({ label }) => label)) : [];
   const household = person ? householdGroups(life, person) : [];
   const giftUnavailable = person ? giftIssue(life, person) : null;
   const dialog = person && selection?.person === person.id ? relationshipDialog(life, person, selection.kind, selection.round) : undefined;
-  const actionRow = (item: (typeof controls)[number]) => <ActionButton key={item.label} icon={item.icon} label={item.label}
+  const actionRow = (item: (typeof interactions)[number]) => <ActionButton key={item.label} icon={item.icon} label={item.label}
     detail={item.issue ?? item.detail} disabled={busy || !!item.issue} onPress={() => {
       if (item.dialog && person) setSelection({ person: person.id, kind: item.dialog, round: item.dialog === 'movie' ? cinemaRound.current++ : 0 });
       else void dispatch(item.action);
@@ -74,21 +72,18 @@ export default function Person() {
           leading={<Portrait appearance={person.appearance} age={person.age} gender={person.gender} />}
           detail={person.alive ? `${overview?.summary ?? `Age ${person.age}`} · ${relationshipCondition(life, person)} · ${relationshipSatisfaction(life, person)}%` : 'Deceased'} />
         {(interactions.length > 0 || showGift) && <Section title="Interactions">
-          {interactions.map((item) => (
-            <ActionButton key={item.label} icon={item.icon} label={item.label} detail={item.issue ?? item.detail}
-              disabled={busy || !!item.issue} onPress={() => void dispatch(item.action)} />
-          ))}
+          {interactions.map(actionRow)}
           {showGift && <ActionButton icon="gift" label="Give a Gift" detail={giftUnavailable ?? undefined}
             disabled={busy || !!giftUnavailable} onPress={() => setGiftShop({ person: person.id, round: giftRound.current++ })} />}
         </Section>}
-        {controls.length > 0 && <Section title={person.role === 'Child' ? 'Parenting' : 'Love Life'}>
-          {controls.map(actionRow)}
+        {relationship.length > 0 && <Section title={person.role === 'Child' ? 'Parenting' : 'Love Life'}>
+          {relationship.map(actionRow)}
         </Section>}
-        {care.length > 0 && <Section title="Relationship & Communication">
+        {remote.length > 0 && <Section title="Relationship & Communication">
           {overview?.agreement && <DataRow label="Agreement" value={overview.agreement} />}
           {overview?.goal && <DataRow label="Relationship Goal" value={overview.goal} />}
           {overview?.concerns.map((row) => <DataRow key={row.label} {...row} />)}
-          {care.map(actionRow)}
+          {remote.map(actionRow)}
         </Section>}
         {connections.map(({ title, rows }) => <Section key={title} title={title}>
           {rows.map((item) => <ActionButton key={item.label} icon={item.icon} label={item.label} detail={item.issue ?? undefined}

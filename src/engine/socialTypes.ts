@@ -40,7 +40,7 @@ export const romanceStatuses = ['getting-to-know', 'interest', ...activeRomanceS
 export type Romance = { person: string; status: typeof romanceStatuses[number]; started: number; engagement: number | null;
   wedding: number | null; ended: number | null; history: { year: number; text: string }[] };
 export const socialEvents = ['social-dinner', 'social-time', 'social-proposal', 'social-support', 'social-school', 'social-finances',
-  'social-dating-match', 'social-casual-match', 'social-affair', 'social-make-love', 'social-hookup', 'social-threesome',
+  'social-dating-match', 'social-casual-match', 'social-affair', 'social-make-love', 'social-hookup', 'social-contact-hookup', 'social-threesome',
   'social-expectations', 'social-space', 'social-concern', 'social-reconnect', 'social-meeting', 'social-dating-discovery', 'social-protection', 'social-friendship',
   'social-friend-aid', 'social-celebrate-promotion'] as const;
 export type SocialEventId = typeof socialEvents[number];
@@ -81,6 +81,7 @@ export const parentingActivities = ['care', 'read', 'school', 'hobby', 'lesson',
 export type IntimacyAction =
   | { type: 'intimacy'; encounter: 'make-love'; person: string }
   | { type: 'intimacy'; encounter: 'hookup' }
+  | { type: 'intimacy'; encounter: 'contact-hookup'; person: string }
   | { type: 'intimacy'; encounter: 'threesome'; first: string; second: string };
 export type SocialAction =
   | IntimacyAction
@@ -94,7 +95,7 @@ export type SocialAction =
   | { type: 'dating-profile'; profile: DatingProfile }
   | ({ type: 'romance'; person: string } & ({ action: 'ask'; venue?: FirstDateVenue } |
     { action: PaidRomanticActivity; tier?: DateTier; film?: string } |
-    { action: 'interest' | 'propose' | 'breakup' | 'divorce' | 'support' | 'future' | 'apologize' }))
+    { action: 'interest' | 'flirt' | 'propose' | 'breakup' | 'divorce' | 'support' | 'future' | 'apologize' }))
   | { type: 'wedding'; person: string; plan: 'civil' | 'gathering' | 'celebration' }
   | { type: 'plan-child'; person: string; method: 'family' | 'adoption'; name?: string }
   | { type: 'parent-child'; person: string; action: typeof parentingActivities[number] };

@@ -16,7 +16,8 @@ import { connectionControls, contactContexts, friendshipContexts, parentTendency
 import { familyRelation } from './engine/kinship.ts';
 import { lastNameOf } from './engine/familyNames.ts';
 import { findContact } from './engine/school.ts';
-import { childParents, personalityLabels, relationshipOverview, socialRole } from './socialView.ts';
+import { childParents, contactRomanceControls, personalityLabels, relationshipCareMenu, relationshipControls, relationshipOverview, socialRole } from './socialView.ts';
+import type { RelationshipDialogKind } from './socialView.ts';
 import type { Emoji } from './theme/tokens.ts';
 
 const presentation: Record<RelationshipActivity, { label: string; icon: Emoji; detail: string }> = {
@@ -123,7 +124,13 @@ export function contactBondRows(person: Contact) {
   return Object.entries(person.bond).map(([key, value]) => ({ label: key.charAt(0).toUpperCase() + key.slice(1), value }));
 }
 
-type InteractionRow = { label: string; icon: Emoji; detail: string; issue: string | null; action: Action };
+type InteractionRow = { label: string; icon: Emoji; detail?: string; issue: string | null; action: Action; dialog?: RelationshipDialogKind };
+
+export function contactMenus(life: Life, person: Contact) {
+  const { remote, local } = relationshipCareMenu(life, person);
+  const interactions: InteractionRow[] = [...contactInteractions(life, person), ...contactRomanceControls(life, person), ...local];
+  return { interactions, remote, relationship: relationshipControls(life, person) };
+}
 
 export function contactInteractions(life: Life, person: Contact) {
   if (!person.alive || communicationEnded(life, person.id)) return [];

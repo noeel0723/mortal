@@ -1,10 +1,12 @@
 import { npcGivenNames, npcSurnames } from '../data/npcNames.ts';
+import { adoptionBackgrounds } from '../data/adoption.ts';
 import { cities, genders } from '../data/veyra.ts';
 import { adoptionCost, registerChild, roomForChild } from './familyLife.ts';
 import { recordNotice } from './eventNotices.ts';
 import { familyPlanningWillingness } from './household.ts';
-import { ensureNpc, makeNpc, npcRandom } from './npcs.ts';
+import { ensureNpc, makeNpc, npcRandom, remember } from './npcs.ts';
 import { progressNpcHairAtBoundary } from './npcAppearance.ts';
+import { isHouse, ownedAssets } from './property.ts';
 import { findContact } from './school.ts';
 import type { City, Life } from './types.ts';
 
@@ -14,43 +16,66 @@ export function adoptionCandidates(life: Life, year = life.year, city: City = li
   return candidatesAt(life, year, city);
 }
 
-function candidatesAt(life: Life, year: number, city: City, reconstruct = false) {
+function candidatesAt(life: Life, year: number, city: City, mode: 'catalog' | 'application' | 'review' = 'catalog') {
   const random = npcRandom(life, `adoption:${city}`, year);
+  const catalogRandom = npcRandom(life, `adoption-catalog:${city}`, year);
+  const backgrounds = [...adoptionBackgrounds];
+  const olderAges = [catalogRandom.integer(4, 11), catalogRandom.integer(12, 16)];
   const surnames = [...npcSurnames];
   return Array.from({ length: 5 }, (_, index) => {
     const id = `npc-adoption-${year}-${index + 1}`;
     const gender = random.pick(genders);
     const firstName = random.pick(npcGivenNames[gender]);
     const lastName = surnames.splice(random.integer(0, surnames.length - 1), 1)[0]!;
-    const age = index < 3 ? index + 1 : random.integer(1, 3);
+    const originalAge = index < 3 ? index + 1 : random.integer(1, 3);
+    const age = mode === 'catalog' ? olderAges[index - 3] ?? originalAge : originalAge;
     const birthplace = random.pick(cities);
-    const person = { ...makeNpc(life, id, age, 'Child', `${firstName} ${lastName}`, { legacyAppearance: reconstruct }), lastName,
+    const person = { ...makeNpc(life, id, age, 'Child', `${firstName} ${lastName}`, { legacyAppearance: mode === 'review' }), lastName,
       birthSurname: lastName, birthCity: birthplace };
-    return { person, birthplace, smarts: random.integer(35, 88), looks: random.integer(35, 88), behavior: random.integer(40, 95) };
+    const background = backgrounds.splice(catalogRandom.integer(0, backgrounds.length - 1), 1)[0]!;
+    return { person, birthplace, background, smarts: random.integer(35, 88), looks: random.integer(35, 88), behavior: random.integer(40, 95) };
   }).filter(({ person }) => !Object.hasOwn(life.social.children, person.id));
 }
 
-export function adoptionIssue(life: Life) {
+export const adoptionResidenceRequirement = 'Have a job or live in a home you rent or own.';
+
+export function adoptionResidenceEligible(life: Life) {
+  const { residence } = life.property;
+  return !!life.career.current || residence === 'rent' ||
+    ownedAssets(life).some((asset) => asset.ownershipId === residence && asset.city === life.character.city && isHouse(asset));
+}
+
+const stableForPlacement = (life: Life) => life.character.attributes.health >= 40 && life.character.attributes.stress < 90;
+
+export function adoptionIssue(life: Life, immediate = false) {
   if (life.character.causeOfDeath || life.pending) return 'Resolve the current life event first.';
   if (life.character.age < 18) return 'Adoption opens at age 18.';
+  if (!adoptionResidenceEligible(life)) return adoptionResidenceRequirement;
   if (!roomForChild(life)) return 'Your household is full.';
   if (life.social.adoption) return 'Your adoption application is already being reviewed.';
   if (life.usedActions.includes('family-planning')) return 'Family planning is available again next year.';
-  if (life.character.bank < adoptionApplicationFee) return 'Your balance does not cover the application fee.';
+  if (immediate && !stableForPlacement(life)) return 'Your current health or stress level needs attention before placement.';
+  if (life.character.bank < (immediate ? adoptionCost : adoptionApplicationFee)) {
+    return immediate ? 'Your balance does not cover the adoption fee.' : 'Your balance does not cover the application fee.';
+  }
   return null;
 }
 
-export function adoptChild(life: Life, id: string, willingPartner?: string) {
-  const issue = adoptionIssue(life);
+export function adoptChild(life: Life, id: string, willingPartner?: string, immediate = false) {
+  const issue = adoptionIssue(life, immediate);
   if (issue) return issue;
-  const selected = adoptionCandidates(life).find(({ person }) => person.id === id);
+  const selected = candidatesAt(life, life.year, life.character.city, immediate ? 'catalog' : 'application').find(({ person }) => person.id === id);
   if (!selected) return 'This child profile is no longer available.';
   const marriage = life.social.romances.find(({ status }) => status === 'married');
   const spouse = findContact(life, marriage?.person);
   const partner = spouse?.alive && spouse.city === life.character.city && life.social.household?.living !== 'separate' &&
-    (willingPartner === spouse.id || familyPlanningWillingness(life, spouse) >= 52) ? spouse.id : undefined;
+    (willingPartner === spouse.id || familyPlanningWillingness(life, spouse) >= 52) ? spouse : undefined;
+  if (immediate) {
+    completePlacement(life, selected, partner, adoptionCost);
+    return null;
+  }
   life.social.adoption = { candidate: id, city: life.character.city, applied: life.year, due: life.year + 1,
-    fee: adoptionApplicationFee, appearance: selected.person.appearance, genetics: selected.person.genetics, ...(partner ? { partner } : {}) };
+    fee: adoptionApplicationFee, appearance: selected.person.appearance, genetics: selected.person.genetics, ...(partner ? { partner: partner.id } : {}) };
   recordNotice(life, 'family', 'Application Submitted', `I applied to adopt ${selected.person.name}. The agency will review the application next year.`,
     { bank: -adoptionApplicationFee }, 'personal');
   return null;
@@ -61,14 +86,13 @@ export function advanceAdoption(life: Life) {
   if (!application || application.due > life.year) return;
   delete life.social.adoption;
   if (life.character.causeOfDeath) return;
-  const selected = candidatesAt(life, application.applied, application.city, true).find(({ person }) => person.id === application.candidate);
+  const selected = candidatesAt(life, application.applied, application.city, 'review').find(({ person }) => person.id === application.candidate);
   const partner = findContact(life, application.partner);
   const stillTogether = !application.partner || (partner?.alive && partner.city === life.character.city && life.social.household?.living !== 'separate' &&
     life.social.romances.some(({ person, status }) => person === partner.id && status === 'married'));
   const fee = adoptionCost - application.fee;
   const affordable = life.character.bank >= fee;
-  const stable = life.character.attributes.health >= 40 && life.character.attributes.stress < 90;
-  if (!selected || !roomForChild(life) || !stillTogether || !affordable || !stable) {
+  if (!selected || !roomForChild(life) || !stillTogether || !affordable || !stableForPlacement(life)) {
     recordNotice(life, 'family', 'Adoption Application Closed', 'The agency closed the application after reviewing our current finances, health, and household. I can submit a new application when my circumstances allow.');
     return;
   }
@@ -79,7 +103,12 @@ export function advanceAdoption(life: Life) {
     if (application.genetics) selected.person.genetics = application.genetics;
     progressNpcHairAtBoundary(life.seed, selected.person, previousAge);
   }
+  completePlacement(life, selected, partner, fee);
+}
+
+function completePlacement(life: Life, selected: ReturnType<typeof candidatesAt>[number], partner: ReturnType<typeof findContact>, fee: number) {
   selected.person.city = life.character.city;
   registerChild(life, selected.person, partner, true, selected.smarts, fee);
   ensureNpc(life, selected.person).traits.discipline = selected.behavior;
+  remember(life, selected.person, selected.background);
 }

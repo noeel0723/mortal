@@ -195,6 +195,7 @@ test('recorded deceased father contributes his original traits through actual Ag
 
 test('adoption snapshots preserve independent provenance and reject invented adoptive biological links', () => {
   const life = adult(18);
+  life.property.residence = 'rent';
   const candidate = adoptionCandidates(life)[2]!.person;
   const pending = act(life, { type: 'adopt-child', person: candidate.id });
   assert.deepEqual(pending.social.adoption?.genetics, candidate.genetics);

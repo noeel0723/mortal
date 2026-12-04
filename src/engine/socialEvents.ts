@@ -45,6 +45,7 @@ export function socialEventText(life: Life, event: LifeEvent) {
     if (concern) return `${person.name} wants to talk about ${concernLabels[concern.kind].toLowerCase()}.`;
   }
   if (event.id === 'social-make-love') return `I want to ask ${person.name} to spend the night together. ${event.text}`;
+  if (event.id === 'social-contact-hookup') return `I’m thinking about a casual night with ${person.name}. ${event.text}`;
   if (event.id === 'social-threesome') {
     const guest = findContact(life, life.social.pendingGuest);
     return guest ? `I'm thinking about inviting ${person.name} and ${guest.name}. I’ll only go ahead if both of them agree.` : event.text;

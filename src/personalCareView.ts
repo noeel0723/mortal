@@ -1,8 +1,8 @@
 import { genderLabels } from './data/veyra.ts';
-import { adoptionApplicationFee, type adoptionCandidates } from './engine/adoption.ts';
+import type { adoptionCandidates } from './engine/adoption.ts';
 import { hasVisionPrescription, usesPrescribedLenses } from './engine/appearance.ts';
 import type { Accessories } from './engine/appearance.ts';
-import { adoptionCost, roomForChild } from './engine/familyLife.ts';
+import { adoptionCost } from './engine/familyLife.ts';
 import { npcRandom } from './engine/npcs.ts';
 import { bookingIssue, cosmeticPreview, cosmeticQuote, currentRecovery, findProcedure, followUpIssue, procedureTarget, surgeons } from './engine/plasticSurgery.ts';
 import type { CosmeticTarget, ProcedureId, SurgeonId } from './engine/plasticSurgery.ts';
@@ -24,25 +24,34 @@ export function prescriptionDetail(life: Life, accessories?: Accessories) {
 export type Candidate = ReturnType<typeof adoptionCandidates>[number];
 export function adoptionProfile(life: Life, candidate: Candidate) {
   const { person, birthplace } = candidate;
-  const hobbies = person.age === 1 ? ['Board books and sing-alongs', 'Stacking cups and playing peekaboo', 'Picture books and soft toys'] as const :
+  const hobbies = person.age >= 12 ? ['Music and writing', 'Team sports and drawing', 'Reading and puzzles'] as const :
+    person.age >= 4 ? ['Drawing and outdoor games', 'Reading and building things', 'Music and crafts'] as const :
+    person.age === 1 ? ['Board books and sing-alongs', 'Stacking cups and playing peekaboo', 'Picture books and soft toys'] as const :
     person.age === 2 ? ['Coloring and picture books', 'Toy animals and music', 'Building blocks and simple puzzles'] as const :
       ['Story time and drawing', 'Pretend play and simple puzzles', 'Building with blocks and outdoor play'] as const;
   const interest = npcRandom(life, `adoption-profile:${person.id}`).pick(hobbies);
   const needs = person.health < 60 ? 'A calm settling-in routine and coordination with a care provider' :
     person.age === 1 ? 'Predictable feeding, rest, and close daily supervision' : 'A predictable routine and help settling in';
-  const household = !roomForChild(life) ? 'Your household is currently at its care capacity.' :
-    (life.career.current?.hours ?? 0) >= 40 ? 'The agency will review how the household can arrange daily care around work.' :
-      life.social.household?.living === 'together' ? 'The agency will discuss daily care and the settling-in routine with your household.' :
-        'The agency will discuss your daily care plan and support network.';
+  return {
+    details: [
+      { label: 'Age', value: person.age },
+      { label: 'Gender identity', value: genderLabels[person.gender] },
+      { label: 'Birthplace', value: birthplace },
+      { label: 'Adoption fee', value: money(adoptionCost) },
+    ],
+    care: [
+      { label: 'Interests', value: interest },
+      { label: 'Support needs', value: needs },
+    ],
+  };
+}
+
+export function adoptionMetrics(candidate: Candidate) {
   return [
-    { label: 'Age', value: person.age },
-    { label: 'Gender identity', value: genderLabels[person.gender] },
-    { label: 'Birthplace', value: birthplace },
-    { label: 'Interests', value: interest },
-    { label: 'Support needs', value: needs },
-    { label: 'Household review', value: household },
-    { label: 'Application fee', value: money(adoptionApplicationFee) },
-    { label: 'Placement fee if approved', value: money(adoptionCost - adoptionApplicationFee) },
+    { label: 'Health', value: candidate.person.health },
+    { label: 'Smarts', value: candidate.smarts },
+    { label: 'Looks', value: candidate.looks },
+    { label: 'Behavior', value: candidate.behavior },
   ];
 }
 

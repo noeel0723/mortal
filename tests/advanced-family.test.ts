@@ -198,6 +198,7 @@ test('a saved pregnancy follows the birth parent’s residence when the couple l
 
 test('adoption review can close safely; grief and the deceased profile survive reload', () => {
   const life = adult();
+  life.property.residence = 'rent';
   const candidate = adoptionCandidates(life)[0]!;
   const filed = act(life, { type: 'adopt-child', person: candidate.person.id });
   assert.equal(life.character.bank - filed.character.bank, adoptionApplicationFee);

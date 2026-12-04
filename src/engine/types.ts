@@ -180,7 +180,7 @@ export type Action =
   | { type: 'change-appearance'; choices: AppearanceChoices }
   | { type: 'change-hair'; choices: HairChoice }
   | { type: 'change-accessories'; choices: Accessories }
-  | { type: 'adopt-child'; person: string }
+  | { type: 'adopt-child'; person: string; placement?: 'immediate' }
   | { type: 'plastic-surgery'; procedure: ProcedureId; surgeon: SurgeonId }
   | { type: 'consult-cosmetic'; procedure: ProcedureId; surgeon: SurgeonId; target?: CosmeticTarget }
   | { type: 'cancel-cosmetic-consultation' }

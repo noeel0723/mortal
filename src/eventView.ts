@@ -106,7 +106,8 @@ export function eventPopup(life: Life): EventPopup | undefined {
         })),
       };
     }
-    const hookup = event.id === 'social-hookup';
+    const contactHookup = event.id === 'social-contact-hookup';
+    const hookup = event.id === 'social-hookup' || contactHookup;
     const meeting = event.id === 'social-meeting' ? pendingMeeting(life) : undefined;
     const guest = meeting?.person ?? (event.id === libraryFriendEvent ? libraryGuest(life) : undefined);
     const person = (hookup || event.id === 'social-dating-match') ? findContact(life, life.social.pendingPerson ?? undefined) : undefined;
@@ -114,7 +115,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
       key: `decision-${event.id}`, title: meeting?.title ?? (event.id === 'social-affair' ? 'Caught Dating' :
         event.id === 'social-expectations' ? 'Relationship Expectations' : event.id === 'social-friend-aid' ? 'A Friend Offers Help' :
           event.id === 'social-celebrate-promotion' ? 'An Invitation to Celebrate' : hookup ? 'Hook Up' : eventTitle(event.id.replace(/^social-/, ''))),
-      text: meeting?.intro ?? (person ? `${person.name} ${event.text}` : isSocialEvent(event.id) ? socialEventText(life, event) : eventStory(life, event)),
+      text: meeting?.intro ?? (person && !contactHookup ? `${person.name} ${event.text}` : isSocialEvent(event.id) ? socialEventText(life, event) : eventStory(life, event)),
       category: categories[event.category],
       ...(person && {
         special: 'match',

@@ -145,6 +145,7 @@ test('adoption preserves a shortlisted face through reload and legacy pending ap
   life.year += 24;
   life.family.forEach((person) => { person.age += 24; });
   life.world = newWorld(life.seed, life.year, true);
+  life.property.residence = 'rent';
   postTransaction(life, 'Adoption fixture budget', 100_000, 'other');
   const selected = adoptionCandidates(life)[2]!.person;
   assert.deepEqual(selected.appearance, appearanceFor(life.seed, selected));

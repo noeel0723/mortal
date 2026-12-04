@@ -253,6 +253,14 @@ export function relationshipCareControls(life: Life, person: Contact): Control[]
   return rows;
 }
 
+export function relationshipCareMenu(life: Life, person: Contact) {
+  const rows = relationshipCareControls(life, person);
+  if (!togetherInPerson(life, person)) return { remote: rows, local: [] };
+  const local = rows.filter(({ action }) => action.type === 'relationship-care' &&
+    !['phone', 'message', 'video', 'visit', 'relocation'].includes(action.action));
+  return { remote: [], local };
+}
+
 export const datingApps: Record<DatingAppSource, { label: string; icon: Emoji }> = {
   app: { label: 'Dating App', icon: 'datingPhone' },
   lgbtq: { label: 'LGBTQ+ Dating', icon: 'pride' },
@@ -311,9 +319,9 @@ export function relationshipControls(life: Life, person: Contact) {
 
   const romance = romanceFor(life, id);
   const status = romance?.status;
-  const privateEvening = isIntimacyContact(life, person) ?
-    [intimacy(life, { type: 'intimacy', encounter: 'make-love', person: id }, 'Make Love', 'loveLetter', 'Invite them to spend a private evening together.')] : [];
   if (isActiveRomance(romance)) {
+    const privateEvening = isIntimacyContact(life, person) ?
+      [intimacy(life, { type: 'intimacy', encounter: 'make-love', person: id }, 'Make Love', 'loveLetter', 'Invite them to spend a private evening together.')] : [];
     const dates = (Object.keys(romanceIcons) as (keyof typeof romanceIcons)[]).map((action) => {
       const request = { type: 'romance', person: id, action } as const;
       const item = love(life, request, dateActivities[action].label, romanceIcons[action]);
@@ -332,11 +340,16 @@ export function relationshipControls(life: Life, person: Contact) {
       status === 'married' ? 'Settle joint savings and arrange care for dependent children.' : undefined));
     return rows;
   }
-  if (communicationEnded(life, id) || life.character.age < 18 || person.age < 18 || isFamily(life, id) || !person.alive ||
+  return [];
+}
+
+export function contactRomanceControls(life: Life, person: Contact): Control[] {
+  const { id } = person;
+  if (activeFor(life, id) || communicationEnded(life, id) || life.character.age < 18 || person.age < 18 || isFamily(life, id) || !person.alive ||
     !(person.role === 'Acquaintance' || ('friend' in person && person.friend))) return [];
   return [
-    ...privateEvening,
-    ...(status !== 'interest' ? [love(life, { type: 'romance', person: id, action: 'interest' }, 'Express Romantic Interest', 'loveLetter')] : []),
-    { ...love(life, { type: 'romance', person: id, action: 'ask' }, 'Ask on a Date', 'rose'), dialog: 'first-date' as const },
+    intimacy(life, { type: 'intimacy', encounter: 'contact-hookup', person: id }, 'Hook Up', 'blackHeart', 'Invite them to spend a casual evening together.'),
+    { ...love(life, { type: 'romance', person: id, action: 'ask' }, 'Ask on a Date', 'rose', 'Choose a venue for a first date.'), dialog: 'first-date' },
+    love(life, { type: 'romance', person: id, action: 'flirt' }, 'Flirt', 'loveLetter', 'See if they return your interest.'),
   ];
 }

@@ -1,18 +1,18 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { DetailModal } from '../../src/components/detailModal';
+import { DetailMeter, DetailModal } from '../../src/components/detailModal';
 import { Portrait } from '../../src/components/portrait';
 import { ActionButton, DataRow, Heading, Page, Section, shared } from '../../src/components/ui';
 import { styleItems } from '../../src/data/personalStyle';
-import { adoptionCandidates, adoptionIssue } from '../../src/engine/adoption';
+import { adoptionCandidates, adoptionIssue, adoptionResidenceEligible, adoptionResidenceRequirement } from '../../src/engine/adoption';
 import { accessoryIssue, applyAccessories, accessoryOptions, chooseGlasses, chooseLenses, hasVisionPrescription, noAccessories } from '../../src/engine/appearance';
 import type { Accessories } from '../../src/engine/appearance';
 import { styleQuote } from '../../src/engine/personalStyle';
 import { findProcedure, procedures, surgeryIssue } from '../../src/engine/plasticSurgery';
 import type { Life } from '../../src/engine/types';
 import { en } from '../../src/i18n/en';
-import { accessoryFields, adoptionProfile, cosmeticDetails, cosmeticProgress, newCosmeticSelection, prescriptionDetail } from '../../src/personalCareView';
+import { accessoryFields, adoptionMetrics, adoptionProfile, cosmeticDetails, cosmeticProgress, newCosmeticSelection, prescriptionDetail } from '../../src/personalCareView';
 import type { AccessoryField, CosmeticSelection } from '../../src/personalCareView';
 import { useGame } from '../../src/stores/game';
 import { space } from '../../src/theme/tokens';
@@ -77,26 +77,30 @@ function AdoptionAgency({ life }: { life: Life }) {
   const candidates = adoptionCandidates(life);
   const candidate = candidates.find(({ person }) => person.id === selected);
   const profile = candidate && adoptionProfile(life, candidate);
-  const issue = adoptionIssue(life);
+  const issue = adoptionIssue(life, true);
   if (life.social.adoption) return <Section title="Application Under Review">
     <DataRow label="Review year" value={life.social.adoption.due} />
     <Text style={shared.small}>The agency will respond when you age up.</Text>
   </Section>;
   return <>
-    <Section title="Children Available">{candidates.map(({ person }) =>
-      <ActionButton key={person.id} icon="adoption" label={person.name} detail={en.age(person.age)}
+    <Section title="Children Available">{candidates.map(({ person, behavior }) =>
+      <ActionButton key={person.id} icon="adoption" label={person.name} detail={`${en.age(person.age)} · Behavior ${behavior}%`}
         leading={<Portrait appearance={person.appearance} age={person.age} gender={person.gender} size={40} />} onPress={() => setSelected(person.id)} />
     )}</Section>
-    {candidate && profile && <DetailModal title="Adoption Profile" open onDismiss={() => setSelected(undefined)}>
+    {candidate && profile && !life.pending && !life.notices.length && <DetailModal title="Adoption Profile" open onDismiss={() => setSelected(undefined)}>
       <View style={styles.identity}>
         <Portrait appearance={candidate.person.appearance} age={candidate.person.age} gender={candidate.person.gender} size={56} label={`Portrait of ${candidate.person.name}`} />
         <Text style={shared.strong}>{candidate.person.name}</Text>
       </View>
-      <View>{profile.map((row) => <DataRow key={row.label} {...row} />)}</View>
-      {issue && <Text style={shared.small}>{issue}</Text>}
-      <ActionButton icon="adoption" label="Submit Application" variant="primary" disabled={busy || !!issue} onPress={() => {
-        setSelected(undefined);
-        void dispatch({ type: 'adopt-child', person: candidate.person.id });
+      <Text style={shared.strong}>Family Background</Text>
+      <Text style={shared.body}>{candidate.background}</Text>
+      <View>{[...profile.details, ...profile.care].map((row) => <DataRow key={row.label} {...row} />)}</View>
+      {adoptionMetrics(candidate).map((stat) => <DetailMeter key={stat.label} {...stat} />)}
+      <Text style={shared.small}>{adoptionResidenceRequirement} {adoptionResidenceEligible(life) ? 'Met' : 'Not met'}</Text>
+      {issue && issue !== adoptionResidenceRequirement && <Text style={shared.small}>{issue}</Text>}
+      <ActionButton icon="adoption" label="Adopt" variant="primary" disabled={busy || !!issue} onPress={() => {
+        void dispatch({ type: 'adopt-child', person: candidate.person.id, placement: 'immediate' })
+          .then((ok) => { if (ok) setSelected(undefined); });
       }} />
     </DetailModal>}
   </>;

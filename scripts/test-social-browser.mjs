@@ -47,8 +47,9 @@ function scenario() {
     const life = createLife(seed);
     life.character.age = 25;
     life.year += 25;
+    life.property.residence = 'rent';
     for (const parent of life.family) parent.age += 25;
-    postTransaction(life, 'Savings', 120000, 'other');
+    postTransaction(life, 'Savings', 180000, 'other');
     const id = `library-${life.year}`;
     const friend = { ...makeNpc(life, id, 25, 'Acquaintance', 'Casey Books'), role: 'Friend', friend: true, hobby: 'playing chess' };
     Object.assign(friend.bond, { affection: 96, trust: 97, familiarity: 93, compatibility: 96, resentment: 0 });
@@ -110,7 +111,8 @@ try {
     await click('My Love Life');
     await heading('Getting to Know Each Other').waitFor();
     await click(name);
-    await button('Send a Message').waitFor();
+    assert.equal(await heading('Relationship & Communication').count(), 0);
+    assert.equal(await button('Send a Message').count(), 0);
     await button('Discuss Shared Interests').waitFor();
     assert.equal(await button('Discuss Exclusivity').count(), 0);
     await click('Ask on a Date');
@@ -148,12 +150,17 @@ try {
   await heading('Dating Profiles').waitFor();
   await page.getByText(/compatibility/).first().waitFor();
   await click(friend.name);
+  const interactions = section('Interactions');
+  for (const name of ['Hook Up', 'Ask on a Date', 'Flirt']) await interactions.getByRole('button', { name, exact: true }).waitFor();
+  assert.equal(await heading('Love Life').count(), 0);
+  assert.equal(await heading('Relationship & Communication').count(), 0);
   await click('Ask on a Date');
   await click('Walk in the Park');
   await dialog('A First Date').waitFor();
   await page.reload();
   await dialog('A First Date').waitFor();
   await acknowledgeEvents(page);
+  await section('Love Life').getByRole('button', { name: 'Make Love', exact: true }).waitFor();
   for (const option of ['Call', 'Video Call', 'Discuss Exclusivity', 'Discuss Non-Exclusivity', 'Discuss the Future']) {
     assert.equal(await button(option).count(), 0);
   }
@@ -281,19 +288,18 @@ try {
   await click('Cancel');
   await click('Back to Relationships');
   await click('Close Relationships');
-  await openPlayPage(page, slot, 'adoption');
+  await click('Activities');
+  await click('Adoption');
   await click(adoptionCandidates(await read())[0].person.name);
-  await click('Submit Application');
-  await dialog('Application Submitted').waitFor();
+  await click('Adopt');
+  await dialog('Adoption Day').waitFor();
   await acknowledgeEvents(page);
-  await heading('Application Under Review').waitFor();
+  const adoptionAge = (await read()).character.age;
   await click('Back to Activities');
   await click('Close Activities');
   await click('Age Up');
-  await page.locator('dialog[data-life-event][open]').waitFor();
-  await acknowledgeEvents(page, true, 'Adoption Day');
-  await dialog('Adoption Day').waitFor();
-  await acknowledgeEvents(page);
+  await heading(`Age ${adoptionAge + 1}`).waitFor();
+  await acknowledgeEvents(page, true);
   const child = (await read()).social.people.find(({ role }) => role === 'Child');
   await click('Family');
   const spouseRole = { woman: 'Wife', man: 'Husband', nonbinary: 'Spouse' }[friend.gender];
@@ -345,10 +351,21 @@ try {
   assert.equal(saved.communityFriends.filter(({ id }) => id === friend.id).length, 1);
   assert.equal(saved.character.bank, saved.transactions.reduce((sum, { amount }) => sum + amount, 0));
   await click(friend.name);
-  await click('Make Love');
-  await dialog('Make Love').waitFor();
+  assert.equal(await heading('Love Life').count(), 0);
+  await click('Hook Up');
+  const contactInvitation = dialog('Hook Up');
+  await contactInvitation.getByText(new RegExp(friend.name)).last().waitFor();
+  assert.equal((await read()).social.pendingPerson, friend.id);
+  await page.reload();
+  await contactInvitation.waitFor();
   await click('Not Now');
-  await dialog('Make Love').waitFor({ state: 'hidden' });
+  await contactInvitation.waitFor({ state: 'hidden' });
+  assert.ok((await read()).communityFriends.some(({ id }) => id === friend.id));
+  await click('Flirt');
+  await dialog('Flirt').waitFor();
+  await acknowledgeEvents(page);
+  assert.equal(romanceFor(await read(), friend.id)?.status, 'divorced');
+  assert.ok(await button('Flirt').isDisabled());
   await click('Back to Relationships');
 
   await click('Close Relationships');
@@ -357,7 +374,7 @@ try {
   const activities = page.getByRole('navigation', { name: 'Activities menu' });
   await activities.getByRole('button', { name: 'Love', exact: true }).waitFor();
   assert.deepEqual(await activities.locator('.play-row-main > strong').allTextContents(),
-    ['Accessories', 'Doctor', 'Identity', 'Love', 'Mind & Body', 'Salon & Spa']);
+    ['Accessories', 'Adoption', 'Doctor', 'Identity', 'Love', 'Mind & Body', 'Salon & Spa']);
   assert.equal(await page.locator('.play-group h2').count(), 0);
   await openPlayPage(page, slot, 'mind-body');
   await heading('Mind & Body').waitFor();
@@ -586,6 +603,9 @@ try {
   await page.reload();
   await click('Family');
   await click(distant.name);
+  const communication = section('Relationship & Communication');
+  await communication.getByRole('button', { name: 'Plan a Visit', exact: true }).waitFor();
+  await communication.getByRole('button', { name: 'Send a Message', exact: true }).waitFor();
   assert.equal(await button('Video Call').count(), 0);
   await click('Have a Conversation');
   const conversation = dialog('Have a Conversation');

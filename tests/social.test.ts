@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { withoutInitialAncestorLinks } from '../scripts/fixtures/legacy-family.ts';
 import { decodeLife } from '../src/database/codec.ts';
+import { contactMenus } from '../src/contactView.ts';
 import { datingIntent, defaultDatingPreferences, defaultDatingProfile, npcLooks } from '../src/engine/dating.ts';
 import { discoveryEvent, pendingDatingProfile } from '../src/engine/datingDiscovery.ts';
 import { candidateNetWorth, datingPool, matchesSearch } from '../src/engine/datingPool.ts';
@@ -29,7 +30,7 @@ import { assessEncounterHealth, barrierFee, pregnancyFactor, protectionEvent } f
 import { qualifiedNpc, validNpcProgram } from '../src/engine/npcQualifications.ts';
 import { createSchoolClass, findContact } from '../src/engine/school.ts';
 import { advanceEarlyConnections, agreementFor, attraction, boundaryEvidence, careIssue, knownRelationship, openConcern,
-  relationshipMemory, relationshipState, setAgreement, visibleConcerns, visitFee } from '../src/engine/relationships.ts';
+  relationshipMemory, relationshipState, setAgreement, stateFor, visibleConcerns, visitFee } from '../src/engine/relationships.ts';
 import { cities } from '../src/data/veyra.ts';
 import { advance } from '../src/engine/simulation.ts';
 import { offerSocialEvent } from '../src/engine/socialEvents.ts';
@@ -350,7 +351,8 @@ test('Make Love works with a current partner or adult friend and respects a refu
   const choice = { type: 'choose', event: 'social-make-love', choice: 'accept' } as const;
   assert.match(advance(createLife(30), action).error ?? '', /age 18/);
   assert.match(advance(single, { ...action, person: single.family[0]!.id }).error ?? '', /adult friend/);
-  assert.ok(relationshipControls(single, friend).some((item) => item.label === 'Make Love'));
+  assert.ok(contactMenus(single, friend).interactions.some((item) => item.label === 'Hook Up'));
+  assert.deepEqual(relationshipControls(single, friend), []);
   forceRoll(single, `intimacy:${friend.id}:private`);
   const invited = act(single, action);
   const first = completeEncounter(decodeLife(JSON.stringify(invited)), choice);
@@ -380,6 +382,81 @@ test('Make Love works with a current partner or adult friend and respects a refu
   assert.deepEqual(findContact(declined, friend.id)!.bond, friend.bond);
   const declinedAgain = completeEncounter(act(declined, action), choice);
   assert.equal(declinedAgain.notices.at(-1)?.title, 'Invitation Declined');
+});
+
+test('contact menus use actual proximity and reserve Love Life controls for current partners', () => {
+  const life = adult();
+  const friend = knownFriend(life);
+  const singles = contactMenus(life, friend);
+  assert.deepEqual(singles.remote, []);
+  assert.deepEqual(singles.relationship, []);
+  assert.ok(singles.interactions.some(({ label }) => label === 'Check In and Offer Support'));
+  assert.deepEqual(singles.interactions.filter(({ action }) => action.type === 'romance' || action.type === 'intimacy').map(({ label }) => label),
+    ['Hook Up', 'Ask on a Date', 'Flirt']);
+  friend.city = cities.find((city) => city !== life.character.city)!;
+  const distant = contactMenus(life, friend);
+  assert.ok(distant.remote.some(({ label }) => label === 'Plan a Visit'));
+  assert.ok(distant.interactions.filter(({ action }) => action.type === 'romance' || action.type === 'intimacy').every(({ issue }) => issue?.includes('different cities')));
+  stateFor(life, friend.id).visit = { year: life.year, city: friend.city };
+  assert.deepEqual(contactMenus(life, friend).remote, []);
+  assert.ok(contactMenus(life, friend).interactions.filter(({ action }) => action.type === 'romance' || action.type === 'intimacy').every(({ issue }) => !issue));
+  changeRomance(life, friend.id, 'dating', 'We went on a date.');
+  const partner = contactMenus(life, friend);
+  assert.ok(partner.relationship.some(({ label }) => label === 'Make Love'));
+  assert.ok(!partner.interactions.some(({ label }) => ['Hook Up', 'Ask on a Date', 'Flirt'].includes(label)));
+  life.year++;
+  assert.ok(contactMenus(life, friend).remote.some(({ label }) => label === 'Have a Conversation'));
+});
+
+test('Flirt reports whether interest is returned and never starts or replaces a relationship', () => {
+  const life = adult();
+  const friend = knownFriend(life);
+  const action = { type: 'romance', person: friend.id, action: 'flirt' } as const;
+  forceRoll(life, `flirt:${friend.id}`);
+  const welcomed = decodeLife(JSON.stringify(act(life, action)));
+  assert.match(welcomed.journal.at(-1)?.text ?? '', /flirted back/);
+  assert.equal(findContact(welcomed, friend.id)!.bond.affection, friend.bond.affection + 3);
+  assert.deepEqual(welcomed.social.romances, []);
+  assert.match(advance(welcomed, action).error ?? '', /already flirted/);
+  const profile = ensureNpc(life, friend);
+  profile.datingGoal = 'not-looking';
+  const declined = act(life, action);
+  assert.match(declined.journal.at(-1)?.text ?? '', /didn’t reciprocate/);
+  assert.deepEqual(findContact(declined, friend.id)!.bond, friend.bond);
+  assert.match(advance(life, { ...action, person: life.family[0]!.id }).error ?? '', /relatives/);
+  friend.age = 17;
+  assert.match(advance(life, action).error ?? '', /adults/);
+});
+
+test('Hook Up with a known NPC survives reload, respects refusal, and keeps the same contact', () => {
+  const life = adult();
+  const friend = knownFriend(life);
+  const action = { type: 'intimacy', encounter: 'contact-hookup', person: friend.id } as const;
+  const invite = { type: 'choose', event: 'social-contact-hookup', choice: 'accept' } as const;
+  forceRoll(life, `intimacy:${friend.id}:private`);
+  forceRoll(life, `protection-consent:${friend.id}:barrier:social-contact-hookup`, .98);
+  const pending = decodeLife(JSON.stringify(act(life, action)));
+  assert.equal(pending.social.pendingPerson, friend.id);
+  assert.equal(eventPopup(pending)?.title, 'Hook Up');
+  assert.equal(eventPopup(pending)?.portrait?.name, friend.name);
+  const pass = act(pending, { ...invite, choice: 'pass' });
+  assert.equal(findContact(pass, friend.id)?.name, friend.name);
+  assert.equal(pass.character.bank, life.character.bank);
+  const protectedChoice = decodeLife(JSON.stringify(act(pending, invite)));
+  assert.equal(protectedChoice.pending, protectionEvent);
+  const completed = act(protectedChoice, { type: 'choose', event: protectionEvent, choice: 'barrier' });
+  assert.ok(completed.notices.some(({ title }) => title === 'A Night Together'));
+  assert.equal(findContact(completed, friend.id)?.name, friend.name);
+  assert.deepEqual(completed.social.romances, []);
+  assert.deepEqual(completed.social.people.map(({ id }) => id), life.social.people.map(({ id }) => id));
+  assert.equal(completed.character.bank, life.character.bank - barrierFee(life));
+  ensureNpc(life, friend).preferences = [];
+  const declined = completeEncounter(act(life, action), invite);
+  assert.equal(declined.notices.at(-1)?.title, 'Invitation Declined');
+  assert.equal(declined.character.bank, life.character.bank);
+  assert.deepEqual(findContact(declined, friend.id)?.bond, friend.bond);
+  friend.age = 17;
+  assert.match(advance(life, action).error ?? '', /adults/);
 });
 
 test('Hook Up keeps the match and choice through reload and remains a one-night encounter', () => {
@@ -1312,6 +1389,7 @@ test('marriage, both child paths, parenting, childcare, and divorce preserve fam
   annualFinance(life, life.character.age - 1);
   assert.equal(life.transactions.filter(({ year, label }) => year === life.year && label === 'Childcare').length, 1);
   forceRoll(life, `planning:${id}`);
+  life.property.residence = 'rent';
   life = act(life, { type: 'plan-child', person: id, method: 'adoption' });
   assert.ok(life.social.adoption);
   life = age(life);

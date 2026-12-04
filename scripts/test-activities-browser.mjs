@@ -32,7 +32,7 @@ try {
     await love.getByText('Find love and meet new people', { exact: true }).waitFor();
     await doctor.getByText('Seek medical care.', { exact: true }).waitFor();
     assert.deepEqual(await region.locator('.play-row-main > strong').allTextContents(),
-      ['Accessories', 'Doctor', 'Identity', 'Love', 'Mind & Body', 'Salon & Spa']);
+      ['Accessories', 'Adoption', 'Doctor', 'Identity', 'Love', 'Mind & Body', 'Salon & Spa']);
     assert.equal(await region.getByRole('heading').count(), 0);
     assert.equal(await love.locator('.emoji').count(), 1);
     assert.equal(await love.locator('.play-row-chevron').count(), 1);
