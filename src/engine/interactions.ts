@@ -1,4 +1,5 @@
 import { isTuitionDue } from './academics.ts';
+import { applyAcademicResponse, courseworkResponse } from './academicFeedback.ts';
 import { applyCareerEffect } from './career.ts';
 import { eventTitle, recordNotice, resultMeter } from './eventNotices.ts';
 import { changeBond, relationshipResult, relationshipSnapshot, tenseInteraction } from './activityEffects.ts';
@@ -94,7 +95,7 @@ export function relationshipIssue(life: Life, person: Contact, activity: Relatio
   return null;
 }
 
-export function performRelationshipActivity(life: Life, id: string, activity: RelationshipActivity) {
+export function performRelationshipActivity(life: Life, id: string, activity: RelationshipActivity, title?: string) {
   const person = findContact(life, id);
   if (!person) return 'This person is no longer available.';
   const issue = relationshipIssue(life, person, activity);
@@ -113,6 +114,13 @@ export function performRelationshipActivity(life: Life, id: string, activity: Re
   if (unavailable) {
     const story = `I reached out to ${person.name}. ${unavailable.reason} ${unavailable.alternative ?? ''}`.trim();
     recordNotice(life, 'community', 'Maybe Another Time', story).relationships = [relationshipResult(life, person, before)];
+    return null;
+  }
+  if (activity === 'academic-help' && life.academic.enrollment) {
+    const enrollment = life.academic.enrollment;
+    const response = courseworkResponse(life, enrollment, person);
+    if ((response.grades ?? 0) > 0) successfulContact(life, person);
+    applyAcademicResponse(life, enrollment, title ?? rule.title, response);
     return null;
   }
   const reception = conflict ? 1 : outcome.weight;

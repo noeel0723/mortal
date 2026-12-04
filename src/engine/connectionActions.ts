@@ -7,6 +7,8 @@ import { familyRelation } from './kinship.ts';
 import { clamp, postTransaction } from './journal.ts';
 import { ensureNpc, isFamily, npcProfile, npcRandom, remember } from './npcs.ts';
 import { activeNpcUnion } from './npcUnions.ts';
+import { approveChildEducation, childEducationSupport } from './npcEducation.ts';
+import { money } from '../i18n/en.ts';
 import { activeFor, communicationEnded, inPersonIssue, openConcern, recordConnectionPerspective, recordSocialExperience, relationshipCondition,
   relationshipEpisode, relationshipMemory, relationshipState, stateFor, takingSpace, togetherInPerson, trackConnection } from './relationships.ts';
 import { findContact } from './school.ts';
@@ -66,14 +68,14 @@ const options = {
   boundaries: { label: 'Discuss Boundaries', topic: 'the boundaries and freedoms that felt fair to both of us', icon: 'talk' },
   ambitions: { label: 'Support Ambitions', topic: 'the goal they cared most about pursuing', icon: 'guidance' },
   independence: { label: 'Encourage Independence', topic: 'what they felt ready to handle for themselves', icon: 'home' },
-  'support-university': { label: 'Support University', topic: 'funding for their education', icon: 'university', money: 'give' },
+  'support-university': { label: 'Support University', topic: 'funding for their education', icon: 'university' },
   'help-housing': { label: 'Help Find Housing', topic: 'places they could afford and what they needed near home', icon: 'home' },
   wedding: { label: 'Celebrate Their Wedding', topic: 'how they felt about starting married life', icon: 'ring', place: 'local' },
   grandchildren: { label: 'Spend Time with Grandchildren', topic: 'what their children had been enjoying lately', icon: 'family', place: 'local' },
 } as const satisfies Record<string, Option>;
 
 export type ConnectionKind = keyof typeof options;
-export type ConnectionAction = { type: 'connection'; person: string; action: ConnectionKind };
+export type ConnectionAction = { type: 'connection'; person: string; action: ConnectionKind; educationAmount?: number };
 
 const materialKey = (id: string, kind: ConnectionKind) => `family-request:${id}:${kind}`;
 
@@ -133,7 +135,7 @@ function roleOptions(life: Life, person: Contact): ConnectionKind[] {
     if (person.age < 13) return ['school-event', 'responsibility', 'family-time'];
     if (person.age < 18) return ['problems', 'advice', 'boundaries', 'ambitions', 'school', 'independence'];
     if (person.age < 25) return ['support-university', 'career', 'help-housing', 'money', 'future'];
-    return ['visit', 'emotional', 'achievement',
+    return [...(npcProfile(life, person).educationOffer ? ['support-university' as const] : []), 'visit', 'emotional', 'achievement',
       ...(activeNpcUnion(life, person.id)?.married !== undefined ? ['wedding' as const] : []),
       ...(Object.values(life.social.parents).some((parents) => parents.includes(person.id)) ? ['grandchildren' as const] : [])];
   }
@@ -162,11 +164,16 @@ export function connectionIssue(life: Life, person: Contact, kind: ConnectionKin
   if (item.place && inPersonIssue(life, person)) return inPersonIssue(life, person);
   if (kind === 'visit' && life.character.age < 8 && !visitCaregiver(life)) return 'A caregiver needs to come along for this visit.';
   if (kind === 'play' && !isFamily(life, person.id)) return 'Available with family.';
+  if (kind === 'support-university') {
+    const support = childEducationSupport(life, person);
+    if (!support) return npcProfile(life, person).familyStudies ? 'This program’s tuition is already funded.' : 'There is no current education funding request.';
+    if (life.character.age < 18 || life.character.bank < support.gap) return `This contribution requires ${money(support.gap)} in available cash.`;
+    return null;
+  }
   if (item.money === 'give' && (life.character.age < 18 || life.character.bank < 1200)) return 'Available to adults with $12 to contribute.';
   if ((item.money === 'request' || item.money === 'toy') && npcProfile(life, person).savings < (item.money === 'toy' ? 350 : 1200)) return 'They cannot cover this expense.';
   if ((item.money === 'request' || item.money === 'toy') && life.usedActions.includes(materialKey(person.id, kind))) return 'They already helped with this request this year.';
   if (kind === 'secret' && (life.character.age < 13 || person.age < 13 || person.bond.trust < 50)) return 'Share this with a friend you trust.';
-  if (kind === 'support-university' && !npcProfile(life, person).familyStudies) return 'Available when they are enrolled in a program.';
   if (kind === 'appointment' && !life.illnesses.some((item) => item.patient === person.id && visibleCase(item))) return 'They don’t need help with an appointment right now.';
   return null;
 }
@@ -178,12 +185,16 @@ export function connectionControls(life: Life, person: Contact) {
     [...roleOptions(life, person), 'mark-close', 'mark-distant', ...archiveActions];
   const management: ConnectionKind[] = ['archive', 'unarchive', 'mark-close', 'mark-distant', 'end-friendship', 'reconnect'];
   const support: ConnectionKind[] = ['money', 'funding', 'emotional', 'help', 'care', 'appointment', 'support-university', 'comfort', 'child-comfort'];
-  return kinds.filter((kind) => life.character.age >= 3 || kind === 'memorial' || kind === 'archive' || kind === 'unarchive').map((kind) => ({
-    group: management.includes(kind) ? 'Relationship Management' : support.includes(kind) ? 'Support' :
-      kind === 'memorial' ? 'Remembrance' : isFamily(life, person.id) ? 'Family Responsibilities' : 'Meaningful Conversations',
-    label: options[kind].label, icon: options[kind].icon, issue: connectionIssue(life, person, kind),
-    action: { type: 'connection', person: person.id, action: kind } as const,
-  }));
+  return kinds.filter((kind) => life.character.age >= 3 || kind === 'memorial' || kind === 'archive' || kind === 'unarchive').map((kind) => {
+    const education = kind === 'support-university' ? childEducationSupport(life, person) : undefined;
+    return {
+      group: management.includes(kind) ? 'Relationship Management' : support.includes(kind) ? 'Support' :
+        kind === 'memorial' ? 'Remembrance' : isFamily(life, person.id) ? 'Family Responsibilities' : 'Meaningful Conversations',
+      label: options[kind].label, icon: options[kind].icon, issue: connectionIssue(life, person, kind),
+      detail: education ? `${education.program.title} · ${money(education.gap)} remaining to fund enrollment` : undefined,
+      action: { type: 'connection', person: person.id, action: kind, ...(education && { educationAmount: education.gap }) } as const,
+    };
+  });
 }
 
 export function applyConnection(life: Life, action: ConnectionAction) {
@@ -233,6 +244,18 @@ export function applyConnection(life: Life, action: ConnectionAction) {
     const transaction = life.character.bank - bank;
     if (transaction) life.journal[notice.entry]!.changes.bank = transaction;
   };
+  if (kind === 'support-university') {
+    const support = childEducationSupport(life, person);
+    if (support && action.educationAmount !== undefined && action.educationAmount !== support.gap) return 'The contribution changed. Review the updated amount before approving.';
+    if (!support || !approveChildEducation(life, person)) return 'That education contribution is no longer available.';
+    changeBond(person, connectionEffects[kind].bond, 1);
+    const story = support.gap ? `I approved a ${money(support.gap)} contribution so ${name} could enroll in ${support.program.title}.` :
+      `${name} had enough funding to enroll in ${support.program.title}.`;
+    trackConnection(life, id, `connection:${kind}`);
+    recordSocialExperience(life, person, `connection:${kind}`, 1, story, 'support');
+    finish(story);
+    return null;
+  }
   const occasion = { key: `connection:${kind}`, location: item.place ?? 'remote', demanding: !!item.place } as const;
   const unavailable = availability(life, person, occasion);
   const result = contextualOutcome(life, person, occasion);
@@ -300,7 +323,7 @@ export function applyConnection(life: Life, action: ConnectionAction) {
     const response = result.weight * (profile.traits.discipline + 65) / 140;
     child.confidence = clamp(child.confidence + Math.round(response * 4));
     child.wellbeing = clamp(child.wellbeing + Math.round(response * 3));
-    if (['school-event', 'school', 'basic-skills', 'support-university', 'ambitions', 'career'].some((item) => item === kind)) {
+    if (['school-event', 'school', 'basic-skills', 'ambitions', 'career'].some((item) => item === kind)) {
       child.learning = clamp(child.learning + Math.round(response * 4));
     }
     if (constructive && ['independence', 'responsibility', 'boundaries', 'help-housing'].some((item) => item === kind)) {

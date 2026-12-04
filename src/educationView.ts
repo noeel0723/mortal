@@ -1,6 +1,7 @@
 import { institutionById, programById, programs } from './data/academics.ts';
 import type { Program } from './data/academics.ts';
 import { skills } from './data/skills.ts';
+import { clubLeadershipTitle, schoolClub } from './data/schoolClubs.ts';
 import { programCompetencies } from './engine/skillIntegration.ts';
 import {
   academicActionIssue, academicProgramName, admissionMinimum, admissionsScore, educationStatus, entryQualifications,
@@ -223,6 +224,13 @@ export function academicRecordGroups(life: Life) {
     { title: 'Academic and Extracurricular Achievements', rows: [...achievements].reverse().map((item, index) => ({
       key: String(index), label: `${item.year} · ${item.title}`, value: `${institutionName(item.institutionId)} · ${academicProgramName(item.programId)}`,
     })) },
+    { title: 'Extracurricular Membership History', rows: [...(life.academic.clubHistory ?? [])].reverse().flatMap((item, index) => {
+      if (!item.ended) return [];
+      const { year, reason, activeYears, leader, performance } = item.ended;
+      const dates = item.startedYear === undefined ? String(year) : `${item.startedYear}–${year}`;
+      return [{ key: String(index), label: `${dates} · ${schoolClub(item.club).name}`,
+        value: `${institutionName(item.institutionId)} · ${reason} · ${activeYears} active ${activeYears === 1 ? 'year' : 'years'} · ${leader ? clubLeadershipTitle(item.club) : 'Member'} · ${performance}% Performance` }];
+    }) },
     { title: 'Scholarships', rows: scholarships.map((item) => ({
       key: item.applicationId, label: `${item.awardedYear} · ${academicProgramName(item.programId)}`,
       value: `${scholarshipSummary(item, programById.get(item.programId)!.tuition)} · ${money(item.receivedTotal)} received`,

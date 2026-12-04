@@ -1,4 +1,4 @@
-import { institutionById } from '../data/academics.ts';
+import { institutionById, programById, schoolCampusById } from '../data/academics.ts';
 import type { SchoolClubId } from '../data/schoolClubs.ts';
 import { educationLabels } from '../data/veyra.ts';
 import { seededRandom } from './random.ts';
@@ -6,6 +6,7 @@ import { generateNpcAppearanceV2 } from './npcAppearance.ts';
 import { activeGender, generateAppearance } from './appearance.ts';
 import { founderGenetics } from './geneticInheritance.ts';
 import { npcNamePicker } from './npcNames.ts';
+import { programYears } from './npcQualifications.ts';
 import type { Education, Life, SchoolContact, SchoolStage } from './types.ts';
 import type { Enrollment } from './academicTypes.ts';
 
@@ -59,9 +60,11 @@ export function createProgramClass(life: Life, enrollment: Enrollment): SchoolCo
   const random = seededRandom(seed);
   const pickName = npcNamePicker(life);
   const city = institutionById.get(enrollment.institutionId)?.city ?? life.character.city;
+  const program = programById.get(enrollment.programId);
+  const entryAge = program?.level === 'postgraduate' ? 18 + programYears(program) - program.duration : 18;
   return Array.from({ length: 7 }, (_, index) => {
     const professor = index === 0;
-    const age = professor ? random.integer(31, 58) : random.integer(enrollment.level === 'postgraduate' ? 22 : 18, 32);
+    const age = professor ? random.integer(31, 58) : random.integer(enrollment.level === 'postgraduate' ? Math.max(22, entryAge) : 18, 32);
     const id = `class-${enrollment.id}-${index}`;
     const identity = pickName(seededRandom(random.integer(0, 0xffffffff)));
     const role = professor ? 'Professor' : 'Student';
@@ -81,16 +84,26 @@ export function createProgramClass(life: Life, enrollment: Enrollment): SchoolCo
 
 export function isCurrentClassContact(life: Life, person: SchoolContact) {
   const active = life.academic.enrollment;
-  return !!active && (person.cohortId ?? `school-${person.stage}`) === active.id;
+  return !!active && (person.cohortId ?? `school-${person.stage}`) === active.id &&
+    (!person.clubAdviser || activeClubMembership(life, active)?.adviser === person.id);
 }
 
 export function currentClass(life: Life) {
-  return life.schoolContacts.filter((person) => isCurrentClassContact(life, person));
+  return life.schoolContacts.filter((person) => !person.clubAdviser && isCurrentClassContact(life, person));
 }
 
 export function schoolClubMemberIds(enrollment: Enrollment, club: SchoolClubId) {
   const first = `npc-school-club-${enrollment.id}-${club}`;
   return [first, `${first}-2`, `${first}-3`];
+}
+
+export function enrollmentCity(life: Life, enrollment: Enrollment) {
+  return institutionById.get(enrollment.institutionId)?.city ?? schoolCampusById.get(enrollment.institutionId)?.city ?? life.character.city;
+}
+
+export function activeClubMembership(life: Life, enrollment: Enrollment) {
+  return life.academic.clubHistory?.findLast(({ ended, enrollmentId, institutionId, club }) =>
+    !ended && enrollmentId === enrollment.id && institutionId === enrollment.institutionId && club === enrollment.extracurricular);
 }
 
 export function isPeer(person: SchoolContact) {

@@ -1,6 +1,7 @@
 import { institutionById, programById, schoolCampusById, schoolCampuses, schoolCohortId } from '../data/academics.ts';
 import { schoolClub } from '../data/schoolClubs.ts';
 import { offerAcademicDecision } from './academicDecisions.ts';
+import { meetsProgramPrerequisite, qualificationRank } from './academicRequirements.ts';
 import { jobById } from '../data/jobs.ts';
 import type { Program } from '../data/academics.ts';
 import { educationLabels } from '../data/veyra.ts';
@@ -13,16 +14,15 @@ import { ensureNpc, isParent, npcProfile, npcRandom } from './npcs.ts';
 import { seededRandom } from './random.ts';
 import { recordNotice } from './eventNotices.ts';
 import { createProgramClass, createSchoolClass, educationAt, isSchoolStage } from './school.ts';
-import { performSchoolClubAction, schoolClubIssue, settleSchoolClub } from './schoolActivities.ts';
+import { closeSchoolClubMembership, performSchoolClubAction, schoolClubIssue, settleSchoolClub } from './schoolActivities.ts';
 import { developAcademicSkills, programCompetencies } from './skillIntegration.ts';
 import { applyForScholarship, reviewScholarship, scholarshipFor, scholarshipRequestIssue } from './scholarships.ts';
 import { tuitionFunding } from './academicTypes.ts';
-import type { AcademicAction, AcademicRecord, AcademicState, Enrollment, GraduationPath, Qualification, QualificationLevel, TuitionFunding } from './academicTypes.ts';
+import type { AcademicAction, AcademicRecord, AcademicState, Enrollment, GraduationPath, Qualification, TuitionFunding } from './academicTypes.ts';
 import type { Character, Life, SchoolContact, SchoolStage } from './types.ts';
 
 const schoolDurations: Record<SchoolStage, number> = { primary: 6, secondary: 3, high: 3 };
 const schoolAges: Record<SchoolStage, number> = { primary: 6, secondary: 12, high: 15 };
-const qualificationRank: Record<QualificationLevel, number> = { 'high-school': 0, vocational: 1, undergraduate: 2, postgraduate: 3 };
 
 function meetClass(life: Life, roster: SchoolContact[], setting: string, college = false) {
   const [teacher, ...classmates] = roster;
@@ -96,10 +96,7 @@ export function isTuitionDue(enrollment: Enrollment) {
 const majorOf = (id: string) => programById.get(id)?.major ?? id;
 
 export function entryQualifications(life: Life, program: Program): Qualification[] {
-  return life.academic.qualifications.filter(({ level, programId }) =>
-    level === program.requires && (!program.prerequisite ||
-      (level === 'undergraduate' ? majorOf(programId) === program.prerequisite : programId === program.prerequisite)) &&
-    (!program.entry?.majors || program.entry.majors.includes(majorOf(programId))));
+  return life.academic.qualifications.filter(({ level, programId }) => meetsProgramPrerequisite(program, level, programId));
 }
 
 export function academicMerit(life: Life) {
@@ -264,6 +261,7 @@ function fundTerm(life: Life, enrollment: Enrollment) {
 }
 
 function recordCompletion(life: Life, enrollment: Enrollment, outcome: AcademicRecord['outcome']) {
+  closeSchoolClubMembership(life, enrollment, outcome);
   life.academic.history.push({
     institutionId: enrollment.institutionId, programId: enrollment.programId, level: enrollment.level,
     startedYear: enrollment.startedYear, endedYear: life.year,

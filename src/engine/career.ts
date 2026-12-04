@@ -1,4 +1,5 @@
 import { contextualStyle } from './personalStyle.ts';
+import { meetsJobQualification } from './academicRequirements.ts';
 import { employerById, employers } from '../data/employers.ts';
 import { jobById, jobs } from '../data/jobs.ts';
 import type { Job } from '../data/jobs.ts';
@@ -15,13 +16,11 @@ import { developJobSkills, jobSkillStrength } from './skillIntegration.ts';
 import { ensureWorkplace } from './workplace.ts';
 import { national } from './world.ts';
 import { indexBase } from './worldTypes.ts';
-import type { QualificationLevel } from './academicTypes.ts';
 import type { CareerAction, CareerEffect, CareerState, CurrentJob, EndReason } from './careerTypes.ts';
 import type { Life } from './types.ts';
 
 export const workAge = 18;
 export const retirementAge = 65;
-const rank: Record<QualificationLevel, number> = { 'high-school': 0, vocational: 1, undergraduate: 2, postgraduate: 3 };
 const yearRound = new Set(['retail-assistant', 'cashier', 'barista', 'office-assistant', 'records-clerk', 'junior-developer', 'it-support', 'teacher']);
 
 export function initialCareer(): CareerState {
@@ -74,9 +73,7 @@ export function vacancies(life: Life) {
 export type Vacancy = ReturnType<typeof vacancies>[number];
 
 export function matchingQualifications(life: Life, job: Job) {
-  return life.academic.qualifications.filter((credential) =>
-    (!job.qualification || rank[credential.level] >= rank[job.qualification]) &&
-    (!job.tags.length || job.tags.some((tag) => credential.careerEligibility.includes(tag))));
+  return life.academic.qualifications.filter((credential) => meetsJobQualification(job, credential));
 }
 
 export function jobRequirementsIssue(life: Life, job: Job) {

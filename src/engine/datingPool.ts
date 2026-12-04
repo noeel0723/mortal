@@ -6,7 +6,7 @@ import { datingAgeOptions, datingWorthOptions } from './dating.ts';
 import type { DatingGoal, DatingPreferences } from './dating.ts';
 import { matchesLoveInterest, playerGender } from './identity.ts';
 import { initialNpcProfile, makeNpc, npcRandom } from './npcs.ts';
-import { programYears, qualifiedNpc } from './npcQualifications.ts';
+import { legacyProgramYears, programPrerequisite, programYears, qualifiedNpc } from './npcQualifications.ts';
 import type { DatingSource, NpcProfile, SocialPerson } from './socialTypes.ts';
 import type { Life } from './types.ts';
 
@@ -24,7 +24,7 @@ export type DatingCandidate = {
   available: boolean;
 };
 
-export function datingCandidate(life: Life, index: number, background: 1 | 2 | 3 = 3): DatingCandidate {
+export function datingCandidate(life: Life, index: number, background: 1 | 2 | 3 | 4 = 4): DatingCandidate {
   const id = `npc-pool-${life.year}-${index}`;
   const random = npcRandom(life, `${id}:dating-details`);
   const city = cities[index % cities.length]!;
@@ -64,26 +64,38 @@ export function datingCandidate(life: Life, index: number, background: 1 | 2 | 3
   profile.commitments = random.integer(0, Math.floor(profile.savings / 4));
   const available = random.next() >= .14;
   if (background !== 1) {
-    setCandidateBackground(life, person, profile, status, credential, background === 2);
+    setCandidateBackground(life, person, profile, status, credential, background);
   }
   return { index, person, profile, available };
 }
 
-function setCandidateBackground(life: Life, person: SocialPerson, profile: NpcProfile, status: number, credential: number, legacy: boolean) {
+function setCandidateBackground(life: Life, person: SocialPerson, profile: NpcProfile, status: number, credential: number, background: 2 | 3 | 4) {
   const random = npcRandom(life, `${person.id}:work-and-finances`);
   const age = person.age;
   const attending = age <= 25 && status < .25;
   const retired = age >= 70 || (age >= 65 && status < .75);
-  const completed = (legacy ? legacyDatingPrograms : npcAcademicPrograms).filter((program) => program.level !== 'equivalency' && age >= 18 + programYears(program) &&
+  const duration = background === 4 ? programYears : legacyProgramYears;
+  const completed = (background === 2 ? legacyDatingPrograms : npcAcademicPrograms).filter((program) => program.level !== 'equivalency' && age >= 18 + duration(program) &&
     qualifications.indexOf(program.level) <= credential);
   const highest = completed.at(-1)?.level;
   const level = completed.filter((program) => program.level === highest);
-  const local = legacy ? [] : level.filter((program) => institutionById.get(program.institutionId)?.city === person.city);
+  const local = background === 2 ? [] : level.filter((program) => institutionById.get(program.institutionId)?.city === person.city);
   const choices = local.length ? local : level;
   const program = !attending && choices.length ? choices[random.integer(0, choices.length - 1)] : undefined;
   profile.education = educationLevels[program ? qualifications.indexOf(program.level) : 2]!;
-  if (program) profile.educationProgram = program.id;
-  const workingYears = Math.max(0, Math.min(age, retired ? 67 : age) - 18 - (program ? programYears(program) : 0));
+  if (program) {
+    profile.educationProgram = program.id;
+    if (background === 4) {
+      const history: NonNullable<NpcProfile['educationHistory']> = [];
+      for (let current: typeof program | undefined = program; current;) {
+        const prerequisite = programPrerequisite(current);
+        history.unshift({ program: current.id, ...(prerequisite && { prerequisite: prerequisite.id }) });
+        current = prerequisite;
+      }
+      profile.educationHistory = history;
+    }
+  }
+  const workingYears = Math.max(0, Math.min(age, retired ? 67 : age) - 18 - (program ? duration(program) : 0));
   profile.experience = attending ? 0 : Math.round(workingYears * (retired || status > .16 ? random.integer(65, 100) : random.integer(30, 80)) / 100);
   const eligible = jobs.filter((job) => qualifiedNpc(age, profile, job));
   const specialty = eligible.filter((job) => job.tags.length > 0);

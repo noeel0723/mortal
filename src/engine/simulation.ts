@@ -30,7 +30,7 @@ import { playerPatient } from './healthTypes.ts';
 import { applyHousehold, reconcileCustody } from './household.ts';
 import { sharedHobbies, spendTimeOnHobby } from './hobbies.ts';
 import { physicalSkill, skills, type SkillId } from '../data/skills.ts';
-import { contactIssue, performRelationshipActivity } from './interactions.ts';
+import { contactIssue, performRelationshipActivity, relationshipIssue } from './interactions.ts';
 import { clamp, record } from './journal.ts';
 import { befriendLibraryGuest, visitLibrary } from './library.ts';
 import { doDayTrip } from './lifestyle.ts';
@@ -82,7 +82,6 @@ const academicEffects = {
   study: { performance: 0, attendance: 1, stress: 5 },
   library: { performance: 3, attendance: 0, stress: -2 },
   socialize: { performance: 0, attendance: 2, stress: -6 },
-  'academic-talk': { performance: 3, attendance: 2, stress: -4 },
   exams: { performance: 7, attendance: 0, stress: 7 },
 } as const;
 type AcademicActivity = keyof typeof academicEffects;
@@ -235,14 +234,17 @@ export function activityIssue(life: Life, activity: Activity) {
   }
   const entry = activities[activity];
   if (life.character.age < entry.age) return `Available from age ${entry.age}.`;
-  if (isAcademicActivity(activity)) {
+  if (isAcademicActivity(activity) || activity === 'academic-talk') {
     const enrollment = life.academic.enrollment;
     if (!enrollment) return 'Only available while attending school or a program.';
     if (isTuitionDue(enrollment)) return 'Pay this year’s tuition to attend.';
     if (activity === 'study') return (enrollment.studyEffort ?? 0) >= 3 ? 'You have finished your study sessions for this school year.' : null;
-    if (activity === 'academic-talk' && !currentClass(life).some((person) => person.alive && !isPeer(person))) return 'Your adviser is unavailable.';
+    if (activity === 'academic-talk') {
+      const adviser = currentClass(life).find((person) => person.alive && !isPeer(person));
+      return adviser ? relationshipIssue(life, adviser, 'academic-help') : 'Your adviser is unavailable.';
+    }
     if (activity === 'socialize' && !currentClass(life).some((person) => person.alive && isPeer(person))) return 'No classmates are available.';
-    if (activity !== 'socialize' && activity !== 'academic-talk' && life.usedActions.includes(activity)) return 'Already done this year.';
+    if (activity !== 'socialize' && life.usedActions.includes(activity)) return 'Already done this year.';
   }
   return null;
 }
@@ -531,6 +533,12 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
         if (practiceIssue) return { error: practiceIssue };
         break;
       }
+      if (activity === 'academic-talk') {
+        const adviser = currentClass(life).find((person) => person.alive && !isPeer(person))!;
+        const feedbackIssue = performRelationshipActivity(life, adviser.id, 'academic-help', activities[activity].title);
+        if (feedbackIssue) return { error: feedbackIssue };
+        break;
+      }
       const item = activities[activity];
       const academic = isAcademicActivity(activity);
       const beforeGrades = life.academic.enrollment?.performance ?? 0;
@@ -546,8 +554,6 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
         enrollment.stress = clamp(enrollment.stress + effect.stress);
         if (activity === 'study' || activity === 'library' || activity === 'exams') developAcademicSkills(life, enrollment.programId, 1);
       }
-      const adviser = action.activity === 'academic-talk' ?
-        currentClass(life).find((person) => person.alive && (person.role === 'Teacher' || person.role === 'Professor')) : undefined;
       const before = life.character.attributes[item.meter];
       let effects: Effect = item.effects;
       if (activity === 'go-to-library') {
@@ -557,7 +563,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
         if (count < 4) incidentalPractice(life, 'writing', 1, 25);
         effects = { smarts: Math.max(0, 2 - Math.floor(count / 2)), happiness: count < 4 ? 1 : 0 };
       }
-      record(life, academic ? 'school' : 'life', activityStory(life, activity, adviser?.name), effects);
+      record(life, academic ? 'school' : 'life', activityStory(life, activity), effects);
       if (activity === 'study' && life.academic.enrollment) {
         enqueueNotice(life, item.title, resultMeter('Grades', beforeGrades, life.academic.enrollment.performance));
       } else if (activity !== 'go-to-library' || !visitLibrary(life)) {
@@ -700,6 +706,7 @@ function structuredCloneLife(life: Life): Life {
       history: [...life.academic.history],
       qualifications: [...life.academic.qualifications],
       ...(life.academic.achievements ? { achievements: [...life.academic.achievements] } : {}),
+      ...(life.academic.clubHistory ? { clubHistory: life.academic.clubHistory.map((item) => ({ ...item, members: [...item.members] })) } : {}),
       applications: life.academic.applications.map((item) => ({ ...item })),
       scholarships: life.academic.scholarships.map((item) => ({ ...item })),
     },

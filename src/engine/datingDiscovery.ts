@@ -69,7 +69,7 @@ export function validDatingState(life: Life) {
   if (datingProfile !== undefined && (!validDatingProfile(datingProfile) || life.character.age < 18)) return false;
   if (datingCycle === undefined) return !discovering;
   if (!datingCycle || datingCycle.year !== life.year || life.character.age < 18 ||
-    (datingCycle.background !== undefined && datingCycle.background !== 2 && datingCycle.background !== 3) ||
+    (datingCycle.background !== undefined && datingCycle.background !== 2 && datingCycle.background !== 3 && datingCycle.background !== 4) ||
     !Array.isArray(datingCycle.viewed) || datingCycle.viewed.length > datingSources.length * annualLoveSearches ||
     new Set(datingCycle.viewed).size !== datingCycle.viewed.length ||
     !datingCycle.viewed.every((index) => Number.isInteger(index) && index >= 0 && index < datingPoolSize)) return false;
@@ -98,7 +98,7 @@ export function searchDatingPool(life: Life, action: Extract<SocialAction, { typ
     return null;
   }
   const appearance = generateNpcAppearanceV2(life.seed, candidate.person.id, candidate.person);
-  life.social.datingCycle = { background: 3, year: life.year,
+  life.social.datingCycle = { background: 4, year: life.year,
     viewed: [...viewed, candidate.index], pending: { candidate: candidate.index, source, appearance, genetics: founderGenetics(appearance) } };
   life.pending = discoveryEvent;
   if (!life.seen.includes(discoveryEvent)) life.seen.push(discoveryEvent);

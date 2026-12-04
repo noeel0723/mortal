@@ -50,6 +50,12 @@ export type AcademicRecord = {
   outcome: 'completed' | 'graduated' | 'withdrawn' | 'failed' | 'transferred';
 };
 
+export type SchoolClubMembership = {
+  club: SchoolClubId; enrollmentId: string; institutionId: string;
+  members: string[]; adviser?: string; startedYear?: number;
+  ended?: { year: number; reason: AcademicRecord['outcome'] | 'left'; performance: number; activeYears: number; leader?: true };
+};
+
 export type AcademicAchievement = {
   kind: 'academic' | 'extracurricular';
   title: string;
@@ -98,6 +104,7 @@ export type AcademicState = {
   applications: Application[];
   scholarships: Scholarship[];
   achievements?: AcademicAchievement[];
+  clubHistory?: SchoolClubMembership[];
   decision?: AcademicDecision;
 };
 

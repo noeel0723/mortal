@@ -1,16 +1,16 @@
-import { institutionById } from '../data/academics.ts';
 import { clubLeadershipTitle, clubOffered, isSchoolClubId, schoolClub } from '../data/schoolClubs.ts';
 import type { SchoolClubId } from '../data/schoolClubs.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
-import { recordFirstMeeting } from './introductions.ts';
+import { skillsForInterest } from './hobbies.ts';
+import { hasMetPlayer, recordFirstMeeting } from './introductions.ts';
 import { record } from './journal.ts';
 import { medicalMobilityIssue } from './medicalFunction.ts';
-import { communicationCapacity, makeNpc, npcRandom } from './npcs.ts';
-import { currentClass, findContact, isPeer, isSchoolStage, schoolClubMemberIds } from './school.ts';
+import { communicationCapacity, ensureNpc, makeNpc, npcProfile, npcRandom } from './npcs.ts';
+import { activeClubMembership, currentClass, enrollmentCity, findContact, isPeer, isSchoolStage, schoolClubMemberIds } from './school.ts';
 import { relationshipMemory, successfulContact } from './relationships.ts';
 import { incidentalPractice, skillAt } from './skills.ts';
-import type { AcademicAction, Enrollment } from './academicTypes.ts';
-import type { Contact, Life } from './types.ts';
+import type { AcademicAction, Enrollment, SchoolClubMembership } from './academicTypes.ts';
+import type { Contact, Life, SchoolContact } from './types.ts';
 
 type ClubAction = Extract<AcademicAction, { type: 'school-club' }>;
 const practiceGains = [8, 5, 2] as const;
@@ -43,27 +43,108 @@ export function schoolClubIssue(life: Life, action: ClubAction) {
   return null;
 }
 
-function introduceClubPeers(life: Life, enrollment: Enrollment, club: SchoolClubId) {
-  const peers: Contact[] = [];
-  for (const id of schoolClubMemberIds(enrollment, club)) {
-    if (findContact(life, id) || !communicationCapacity(life)) continue;
-    const peer = makeNpc(life, id, life.character.age, 'Acquaintance');
-    peer.city = institutionById.get(enrollment.institutionId)?.city ?? life.character.city;
-    life.social.people.push(peer);
-    recordFirstMeeting(life, peer, `At ${isSchoolStage(enrollment.level) ? 'school' : 'university'} in ${schoolClub(club).name}`);
-    peers.push(peer);
+function legacyMembers(life: Life, enrollment: Enrollment, club: SchoolClubId) {
+  return schoolClubMemberIds(enrollment, club).filter((id) => findContact(life, id)?.city === enrollmentCity(life, enrollment));
+}
+
+function clubInterest(life: Life, person: Contact, club: SchoolClubId) {
+  const { skill, category } = schoolClub(club);
+  return npcProfile(life, person).interests.some((interest) => skillsForInterest(interest).includes(skill) ||
+    (category === 'Academic Clubs' && ['reading', 'chess'].includes(interest)) ||
+    (category === 'Arts & Creative' && ['music', 'sketching', 'photography'].includes(interest)));
+}
+
+function membership(life: Life, enrollment: Enrollment, club: SchoolClubId, joined = false): SchoolClubMembership {
+  const existing = activeClubMembership(life, enrollment);
+  if (existing) return existing;
+  const record: SchoolClubMembership = { club, enrollmentId: enrollment.id, institutionId: enrollment.institutionId,
+    members: legacyMembers(life, enrollment, club), ...(joined && { startedYear: life.year }) };
+  (life.academic.clubHistory ??= []).push(record);
+  return record;
+}
+
+function populateClub(life: Life, enrollment: Enrollment, club: SchoolClubId, joined = false) {
+  const history = membership(life, enrollment, club, joined);
+  const city = enrollmentCity(life, enrollment);
+  const activity = schoolClub(club);
+  const classmates = currentClass(life).filter((person) => person.alive && person.city === city && hasMetPlayer(life, person.id));
+  const last = life.academic.clubHistory?.findLast((item) => item.ended && item.club === club &&
+    item.enrollmentId === enrollment.id && item.institutionId === enrollment.institutionId);
+  const clubId = `${enrollment.id}-${enrollment.institutionId}-${club}`.toLowerCase().replaceAll(/[^a-z0-9-]/g, '-');
+  const activeMembers = history.members.filter((id) => {
+    const person = findContact(life, id);
+    return person?.alive && person.city === city;
+  });
+  const interested = classmates.filter((person) => isPeer(person) && clubInterest(life, person, club));
+  for (const id of [...new Set([...(last?.members ?? []), ...interested.map((person) => person.id)])]) {
+    if (activeMembers.length >= 2) break;
+    const person = findContact(life, id);
+    if (person?.alive && person.city === city && !history.members.includes(id)) {
+      history.members.push(id);
+      activeMembers.push(id);
+    }
   }
-  return peers;
+  let introduced: Contact | undefined;
+  for (let index = 1; activeMembers.length < 3 && index <= history.members.length + 3; index++) {
+    const id = `npc-school-club-${clubId}-${index}`;
+    const returning = findContact(life, id);
+    if (returning) {
+      if (returning.alive && returning.city === city && !history.members.includes(id)) {
+        history.members.push(id);
+        activeMembers.push(id);
+      }
+      continue;
+    }
+    if (!communicationCapacity(life)) break;
+    const peer = makeNpc(life, id, life.character.age, 'Acquaintance');
+    peer.city = city;
+    life.social.people.push(peer);
+    recordFirstMeeting(life, peer, `At ${isSchoolStage(enrollment.level) ? 'school' : 'university'} in ${activity.name}`);
+    history.members.push(id);
+    activeMembers.push(id);
+    introduced ??= peer;
+  }
+  const currentAdviser = findContact(life, history.adviser);
+  if (currentAdviser?.alive && currentAdviser.city === city) return introduced;
+  const faculty = classmates.find((person) => !isPeer(person) && clubInterest(life, person, club));
+  const adviserBase = `npc-school-adviser-${clubId}`;
+  const returning = findContact(life, last?.adviser ?? adviserBase);
+  if (faculty || (returning?.alive && returning.city === city)) {
+    history.adviser = faculty?.id ?? returning!.id;
+  } else {
+    let adviserId = adviserBase;
+    for (let suffix = 2; findContact(life, adviserId); suffix++) adviserId = `${adviserBase}-${suffix}`;
+    const adviser: SchoolContact = { ...makeNpc(life, adviserId, npcRandom(life, adviserId).integer(28, 53), 'Acquaintance'),
+      city, role: isSchoolStage(enrollment.level) ? 'Teacher' : 'Professor', stage: enrollment.level,
+      ...(enrollment.id !== enrollment.programId || !isSchoolStage(enrollment.level) ? { cohortId: enrollment.id } : {}),
+      occupation: activity.category === 'Sports' ? `${activity.name} Coach` : `${activity.name} Adviser`, clubAdviser: club };
+    life.schoolContacts.push(adviser);
+    recordFirstMeeting(life, adviser, `As my adviser for ${activity.name}`);
+    const profile = ensureNpc(life, adviser);
+    profile.interests = [activity.skill, profile.interests.find((interest) => interest !== activity.skill)!];
+    history.adviser = adviser.id;
+  }
+  return introduced;
 }
 
 export function schoolClubRoster(life: Life, enrollment: Enrollment) {
   const club = enrollment.extracurricular;
-  const classmates = currentClass(life).filter((person) => person.alive);
-  const peers = club ? schoolClubMemberIds(enrollment, club).flatMap((id) => {
+  const history = activeClubMembership(life, enrollment);
+  const city = enrollmentCity(life, enrollment);
+  const ids = history?.members ?? (club ? legacyMembers(life, enrollment, club) : []);
+  const peers = ids.flatMap((id) => {
     const person = findContact(life, id);
-    return person?.alive ? [person] : [];
-  }) : [];
-  return { adviser: classmates.find((person) => !isPeer(person)), peers: [...peers, ...classmates.filter(isPeer)].slice(0, 3) };
+    return person?.alive && person.city === city ? [person] : [];
+  });
+  const adviser = findContact(life, history?.adviser);
+  return { adviser: adviser?.alive && adviser.city === city ? adviser : undefined, peers };
+}
+
+export function closeSchoolClubMembership(life: Life, enrollment: Enrollment, reason: NonNullable<SchoolClubMembership['ended']>['reason']) {
+  if (!enrollment.extracurricular) return;
+  const entry = membership(life, enrollment, enrollment.extracurricular);
+  entry.ended = { year: life.year, reason, performance: schoolClubPerformance(life, enrollment),
+    activeYears: enrollment.clubYears ?? 0, ...(enrollment.clubLeader && { leader: true }) };
 }
 
 function activityReadiness(life: Life, club: SchoolClubId) {
@@ -81,6 +162,7 @@ export function performSchoolClubAction(life: Life, { action, club }: ClubAction
   const enrollment = life.academic.enrollment!;
   const item = schoolClub(club);
   if (action === 'leave') {
+    closeSchoolClubMembership(life, enrollment, 'left');
     delete enrollment.extracurricular;
     delete enrollment.clubYears;
     delete enrollment.clubLeader;
@@ -97,7 +179,7 @@ export function performSchoolClubAction(life: Life, { action, club }: ClubAction
     const physical = item.category === 'Sports' || club === 'dance';
     enrollment.stress = Math.min(100, enrollment.stress + count + 1);
     incidentalPractice(life, item.skill, 3 - count, 60);
-    introduceClubPeers(life, enrollment, club);
+    populateClub(life, enrollment, club);
     const notice = recordNotice(life, 'school', 'Extra Practice', count ?
       `I practiced ${item.name} again. Fatigue made it harder to improve this time.` : `I put in extra practice for ${item.name}.`,
     { stress: 2 + count, health: physical && count === 2 ? -1 : 0 });
@@ -114,7 +196,7 @@ export function performSchoolClubAction(life: Life, { action, club }: ClubAction
   }
   enrollment.extracurricular = club;
   enrollment.clubPerformance = schoolClubPerformance(life, enrollment);
-  const [peer] = introduceClubPeers(life, enrollment, club);
+  const peer = populateClub(life, enrollment, club, true);
   const intro = item.tryout === undefined ? `I joined ${item.name}.` : `I made the ${item.name} team after tryouts.`;
   recordNotice(life, 'school', 'Activity Joined', `${intro}${peer ? ` I met ${peer.name} at our first session.` : ''}`);
 }
@@ -128,7 +210,7 @@ export function settleSchoolClub(life: Life, enrollment: Enrollment, completedAc
   const practice = practiceCount(completedActions, enrollment, club);
   const before = schoolClubPerformance(life, enrollment);
   enrollment.clubPerformance = Math.max(0, Math.min(100, before + (consistent ? 2 + practice : -4)));
-  introduceClubPeers(life, enrollment, club);
+  populateClub(life, enrollment, club);
   record(life, 'school', consistent ? `I kept up with ${activity.name} this school year and made progress.` :
     `I stayed in ${activity.name}, though I struggled to attend regularly this year.`,
   consistent ? { [activity.benefit]: 1, happiness: activity.benefit === 'happiness' ? 2 : 1 } : undefined);
@@ -136,8 +218,8 @@ export function settleSchoolClub(life: Life, enrollment: Enrollment, completedAc
   const years = (enrollment.clubYears ?? 0) + 1;
   enrollment.clubYears = years;
   incidentalPractice(life, activity.skill, enrollment.clubLeader ? 3 : 2, 55);
-  const peer = findContact(life, `npc-school-club-${enrollment.id}-${club}`);
-  if (peer?.alive) {
+  const [peer] = schoolClubRoster(life, enrollment).peers;
+  if (peer) {
     successfulContact(life, peer);
     relationshipMemory(life, peer.id, 'experience', 3);
   }

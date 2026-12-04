@@ -1,14 +1,14 @@
 import { academicDecisionIds } from './academicTypes.ts';
 import type { AcademicDecisionId, Enrollment } from './academicTypes.ts';
-import { changeBond, relationshipResult, relationshipSnapshot } from './activityEffects.ts';
-import { recordNotice, resultMeter } from './eventNotices.ts';
+import { applyAcademicResponse, courseworkResponse, teacherResponse } from './academicFeedback.ts';
+import type { AcademicOutcome } from './academicFeedback.ts';
 import { hasMetPlayer } from './introductions.ts';
-import { clamp, record } from './journal.ts';
+import { record } from './journal.ts';
 import { onMedicalLeave } from './medicalFunction.ts';
-import { isParent, npcProfile, npcRandom, remember } from './npcs.ts';
+import { isParent, npcProfile, npcRandom } from './npcs.ts';
 import { currentClass, findContact, isPeer, isSchoolStage } from './school.ts';
 import { developAcademicSkills } from './skillIntegration.ts';
-import type { Contact, Effect, Life } from './types.ts';
+import type { Contact, Life } from './types.ts';
 
 export function isAcademicDecision(id: unknown): id is AcademicDecisionId {
   return academicDecisionIds.some((event) => event === id);
@@ -64,10 +64,7 @@ export function offerAcademicDecision(life: Life, enrollment: Enrollment) {
   record(life, 'school', academicDecisionText(life, id));
 }
 
-type Outcome = { text: string; grades?: number; attendance?: number; pressure?: number; effort?: number; effects?: Effect;
-  relationship?: { person: Contact; trust?: number; respect?: number; affection?: number; resentment?: number } };
-
-function resolveOutcome(life: Life, enrollment: Enrollment, id: AcademicDecisionId, choice: string, teacher: Contact): Outcome | null {
+function resolveOutcome(life: Life, enrollment: Enrollment, id: AcademicDecisionId, choice: string, teacher: Contact): AcademicOutcome | null {
   const event = life.academic.decision!;
   const peer = findContact(life, event.peer);
   const parent = findContact(life, event.parent);
@@ -75,8 +72,15 @@ function resolveOutcome(life: Life, enrollment: Enrollment, id: AcademicDecision
   const random = npcRandom(life, `academic-response:${enrollment.id}:${id}`, life.year);
   const name = teacher.name;
   if (id === 'academic-bullying' && peer?.alive) {
-    if (choice === 'report') return { text: `I reported what ${peer.name} had been doing. ${name} listened and arranged for us to work separately.`,
-      pressure: -5, attendance: 2, effects: { stress: -4, happiness: 2 }, relationship: { person: teacher, trust: 4 } };
+    if (choice === 'report') {
+      const response = teacherResponse(life, enrollment, teacher, 'bullying', peer);
+      if (response === 'supportive') return { text: `I reported what ${peer.name} had been doing. ${name} listened and arranged for us to work separately.`,
+        pressure: -5, attendance: 2, effects: { stress: -4, happiness: 2 }, relationship: { person: teacher, trust: 4 } };
+      if (response === 'neutral') return { text: `${name} took down my account about ${peer.name} and said they would watch what happened after class.`,
+        pressure: -1, effects: { stress: -1 }, relationship: { person: teacher, trust: 1 } };
+      return { text: `${name} brushed off my report about ${peer.name}. I went back to class worried the situation would continue.`,
+        grades: -1, pressure: 4, effects: { stress: 4, happiness: -3 }, relationship: { person: teacher, trust: -4 } };
+    }
     if (choice === 'parents' && parent?.alive) {
       const supportive = npcProfile(life, parent).traits.empathy + parent.bond.trust >= 90;
       return { text: supportive ? `I told ${parent.name}, who listened and helped me plan how to ask ${name} for support.` :
@@ -95,18 +99,25 @@ function resolveOutcome(life: Life, enrollment: Enrollment, id: AcademicDecision
       grades: -2, pressure: 5, effects: { happiness: -4, stress: 5 } };
   }
   if (id === 'academic-poor-grades') {
-    if (choice === 'help') return { text: `${name} showed me where my reasoning went wrong. I worked through an example with their help.`,
-      grades: 3, pressure: -3, effects: { smarts: 1, stress: -3 }, relationship: { person: teacher, trust: 3 } };
+    if (choice === 'help') return courseworkResponse(life, enrollment, teacher);
     if (choice === 'study') return { text: 'I made time to redo my weakest assignments before the next set of lessons.',
       grades: 1, effort: 1, pressure: 3, effects: { discipline: 2, stress: 3 } };
     if (choice === 'accept') return { text: 'I accepted my marks and gave myself time to think about what to change next.',
       effects: { happiness: -1, stress: -1 } };
   }
   if (id === 'academic-attendance') {
-    if (choice === 'explain') return { text: `I explained why I had missed classes. ${name} helped me arrange a practical way to catch up.`,
-      attendance: 5, pressure: -3, effects: { stress: -3 }, relationship: { person: teacher, trust: 3 } };
-    if (choice === 'apologize') return { text: `I apologized to ${name} and agreed to follow a stricter timetable.`,
-      attendance: 3, effects: { discipline: 3, stress: 1 }, relationship: { person: teacher, respect: 4 } };
+    if (choice === 'explain' || choice === 'apologize') {
+      const apologized = choice === 'apologize';
+      const response = teacherResponse(life, enrollment, teacher, 'attendance');
+      const opening = apologized ? `I apologized to ${name} for missing classes.` : `I explained to ${name} why I had missed classes.`;
+      if (response === 'supportive') return { text: `${opening} We worked out a timetable and a way to catch up.`,
+        attendance: apologized ? 4 : 5, pressure: -3, effects: { stress: -3, discipline: apologized ? 2 : 0, happiness: 1 },
+        relationship: { person: teacher, trust: 3, respect: apologized ? 2 : 0 } };
+      if (response === 'neutral') return { text: `${opening} They reminded me of the attendance target and asked me to check in later.`,
+        attendance: apologized ? 2 : 1, effects: { discipline: 1 }, relationship: { person: teacher, respect: 1 } };
+      return { text: `${opening} They cut the discussion short and left the warning in place.`, pressure: 3,
+        effects: { stress: 3, happiness: -2 }, relationship: { person: teacher, trust: -2 } };
+    }
     if (choice === 'accept') return { text: 'I accepted the formal warning and the work I missed was marked late.',
       grades: -2, pressure: 2, effects: { happiness: -2, stress: 2 } };
   }
@@ -127,8 +138,13 @@ function resolveOutcome(life: Life, enrollment: Enrollment, id: AcademicDecision
   if (id === 'academic-probation') {
     if (choice === 'improve') {
       enrollment.improvementPlan = true;
-      return { text: `${name} helped me set up an attendance and study plan. I’ll have to follow through this year to stay on track.`,
-        attendance: 4, effects: { discipline: 2, stress: 2 }, relationship: { person: teacher, trust: 3 } };
+      const response = teacherResponse(life, enrollment, teacher, 'probation');
+      if (response === 'supportive') return { text: `${name} helped me set up an attendance and study plan. I’ll have to follow through this year.`,
+        attendance: 4, pressure: -2, effects: { discipline: 2, stress: -2, happiness: 1 }, relationship: { person: teacher, trust: 3 } };
+      if (response === 'neutral') return { text: `${name} handed me the requirements. I put together a plan based on the listed deadlines.`,
+        attendance: 2, effects: { discipline: 2, stress: 1 }, relationship: { person: teacher, respect: 1 } };
+      return { text: `${name} dismissed my request for help. I made my own plan and signed up to review the material independently.`,
+        pressure: 3, effects: { discipline: 1, stress: 4, happiness: -2 }, relationship: { person: teacher, trust: -2 } };
     }
     if (choice === 'ignore') return { text: 'I left without agreeing to a plan. The probation warning stayed on my record.',
       attendance: -3, pressure: 3, effects: { discipline: -2, stress: 3 }, relationship: { person: teacher, trust: -3 } };
@@ -144,19 +160,6 @@ export function answerAcademicDecision(life: Life, id: AcademicDecisionId, choic
   const outcome = resolveOutcome(life, enrollment, id, choice, teacher);
   if (!outcome) return 'That response is unavailable.';
   delete life.academic.decision;
-  const before = enrollment.performance;
-  enrollment.performance = clamp(before + (outcome.grades ?? 0));
-  enrollment.attendance = clamp(enrollment.attendance + (outcome.attendance ?? 0));
-  enrollment.stress = clamp(enrollment.stress + (outcome.pressure ?? 0));
-  if (outcome.effort) enrollment.studyEffort = Math.min(3, (enrollment.studyEffort ?? 0) + outcome.effort);
-  const result = recordNotice(life, 'school', academicDecisionTitles[id], outcome.text, outcome.effects);
-  if (outcome.relationship) {
-    const { person, ...bond } = outcome.relationship;
-    const previous = relationshipSnapshot(life, person);
-    changeBond(person, bond, 1);
-    remember(life, person, outcome.text);
-    result.relationships = [relationshipResult(life, person, previous)];
-  }
-  if (before !== enrollment.performance) result.meter = resultMeter('Grades', before, enrollment.performance);
+  applyAcademicResponse(life, enrollment, academicDecisionTitles[id], outcome);
   return null;
 }

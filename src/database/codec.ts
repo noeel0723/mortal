@@ -1,6 +1,7 @@
 import { isSchoolCampusCohort } from '../data/academics.ts';
 import { eventById } from '../data/events.ts';
 import { libraryHobbies } from '../data/libraryEvents.ts';
+import { isSchoolClubId } from '../data/schoolClubs.ts';
 import { assetById, starterHome } from '../data/shops.ts';
 import { academicStateAtBirth, migrateAcademics } from '../engine/academics.ts';
 import { academicLevels } from '../engine/academicTypes.ts';
@@ -25,7 +26,7 @@ import { newWorld } from '../engine/world.ts';
 import type { Life, ProfileInput } from '../engine/types.ts';
 import { cities, genders } from '../data/veyra.ts';
 import { identityGenders, sexualities } from '../engine/identity.ts';
-import { validAcademicDecision, validAcademicState } from './academicCodec.ts';
+import { validAcademicDecision, validAcademicState, validSchoolClubHistory } from './academicCodec.ts';
 import { validateCareer, validateFinance } from './careerCodec.ts';
 import { allContacts, newSocial, syncNpcs } from '../engine/npcs.ts';
 import { restoreLegacyNpcUnions } from '../engine/npcUnions.ts';
@@ -183,6 +184,7 @@ export function decodeLife(json: string): Life {
       savedPerson(person, version >= 3) && (person.role === 'Mother' || person.role === 'Father')) ||
     ((version !== 1 || schoolContacts !== undefined) && (!Array.isArray(schoolContacts) ||
       !schoolContacts.every((person: unknown) => savedPerson(person, version >= 3) && academicLevels.some((level) => level === person.stage) &&
+        (person.clubAdviser === undefined || (isSchoolClubId(person.clubAdviser) && (person.role === 'Teacher' || person.role === 'Professor'))) &&
         typeof person.friend === 'boolean' && (isSchoolStage(person.stage) ?
           (person.role === 'Teacher' || person.role === 'Classmate') && (person.role === 'Classmate' || !person.friend) &&
             (person.cohortId === undefined ||
@@ -246,6 +248,7 @@ export function decodeLife(json: string): Life {
     restoreLegacyNpcUnions(life, allContacts(life));
   }
   if (!validAcademicDecision(life)) throw new Error('This saved life has an invalid academic decision.');
+  if (!validSchoolClubHistory(life)) throw new Error('This saved life has invalid school club history.');
   if (!validGeneticRecords(life)) throw new Error('This saved life has invalid genetic data.');
   if (version < 5) {
     life.notices = [];

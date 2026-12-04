@@ -226,6 +226,9 @@ export function ageNewPeople(life: Life, maxAge: number, aged = new Set<string>(
 }
 
 export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.world) {
+  for (const profile of Object.values(life.social.profiles)) {
+    if (profile.educationOffer && profile.educationOffer.year < life.year) delete profile.educationOffer;
+  }
   const contacts = allContacts(life);
   const byId = new Map(contacts.map((person) => [person.id, person]));
   for (const [id, child] of Object.entries(life.social.children)) {

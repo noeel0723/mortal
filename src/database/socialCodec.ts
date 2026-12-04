@@ -4,7 +4,8 @@ import { cities, genders } from '../data/veyra.ts';
 import { allContacts, hasPeopleRoom, storedPeopleLimit } from '../engine/npcs.ts';
 import { npcUnionLimit, unionEndReasons, unionId, unionOther } from '../engine/npcUnions.ts';
 import { familyRelation } from '../engine/kinship.ts';
-import { validNpcProgram } from '../engine/npcQualifications.ts';
+import { programPrerequisite, programYears, validNpcProgram } from '../engine/npcQualifications.ts';
+import type { Program } from '../data/academics.ts';
 import { isActiveRomance } from '../engine/love.ts';
 import { adoptionApplicationFee, validAdoptionCandidateId } from '../engine/adoption.ts';
 import { validAppearance } from '../engine/appearance.ts';
@@ -29,6 +30,31 @@ const record = (value: unknown): value is Record<string, unknown> =>
 const integer = (value: unknown, min: number, max: number) =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
 
+function validStudyCost(cost: unknown, scholarship: unknown, program: Program) {
+  const tuition = program.tuition * program.duration;
+  return (cost === tuition || cost === tuition + 1500 * program.duration) && integer(scholarship, 0, tuition);
+}
+
+function validStudyFunding(funding: unknown, program: Program, parents: readonly string[]) {
+  if (!record(funding) || !validStudyCost(funding.cost, funding.scholarship, program) ||
+    !integer(funding.savings, 0, Number(funding.cost)) || !Array.isArray(funding.family) || funding.family.length > 2) return false;
+  const payers = new Set<string>();
+  let total = Number(funding.scholarship) + Number(funding.savings);
+  for (const contribution of funding.family) {
+    if (!record(contribution) || typeof contribution.person !== 'string' || !parents.includes(contribution.person) ||
+      payers.has(contribution.person) ||
+      !integer(contribution.amount, 1, Number(funding.cost))) return false;
+    payers.add(contribution.person);
+    total += Number(contribution.amount);
+  }
+  return total === funding.cost;
+}
+
+function validStudyPrerequisite(prerequisite: unknown, program: Program, completionAge: number, required = false) {
+  if (prerequisite === undefined) return !required || program.level !== 'postgraduate';
+  return typeof prerequisite === 'string' && !!programPrerequisite(program, prerequisite) && completionAge >= 18 + programYears(program, prerequisite);
+}
+
 export function validateSocial(life: Life, savedPerson: (value: unknown) => value is Record<string, unknown>) {
   const social = life.social;
   const { year, character } = life;
@@ -51,6 +77,9 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
     const { id } = person;
     if (!Object.hasOwn(social.profiles, id)) return false;
     const profile = social.profiles[id];
+    const parents = Array.isArray(social.parents[id]) ? social.parents[id]! : [];
+    const currentCredential = Array.isArray(profile?.educationHistory) ?
+      profile.educationHistory.find((entry) => entry?.program === profile.educationProgram) : undefined;
     if (!record(profile) || !record(profile.traits) || !traits.every((trait) => integer(profile.traits[trait], 0, 100)) ||
       !Array.isArray(profile.interests) || profile.interests.length !== 2 || !profile.interests.every((item) => typeof item === 'string') ||
       !Array.isArray(profile.preferences) || !profile.preferences.length || !profile.preferences.every((item) => genders.includes(item)) ||
@@ -68,12 +97,15 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
         !integer(profile.progression.updates, 0, year - character.birthYear + 1) || ![1, 2, 3].includes(profile.progression.tier))) ||
       !validateFriendship(profile.friendship, life, 'friend' in person && person.friend, profile.formerFriend) ||
       !npcEducation.includes(profile.education) || !employment.includes(profile.status) ||
-      (profile.educationProgram !== undefined && !validNpcProgram(profile.educationProgram, profile.education, year - profile.born)) ||
+      (profile.educationProgram !== undefined && !validNpcProgram(profile.educationProgram, profile.education, year - profile.born,
+        currentCredential?.prerequisite, currentCredential?.prerequisite === undefined)) ||
       (profile.educationHistory !== undefined && (!Array.isArray(profile.educationHistory) ||
         new Set(profile.educationHistory.map((entry) => entry?.program)).size !== profile.educationHistory.length ||
         !profile.educationHistory.every((entry) => {
           const program = record(entry) && typeof entry.program === 'string' && programById.get(entry.program);
           return !!program && program.level !== 'equivalency' &&
+            validStudyPrerequisite(entry.prerequisite, program, (entry.graduated ?? year) - profile.born, entry.funding !== undefined) &&
+            (entry.funding === undefined || (entry.started !== undefined && validStudyFunding(entry.funding, program, parents))) &&
             (entry.grades === undefined || integer(entry.grades, 0, 100)) &&
             (entry.graduated === undefined || (date(entry.graduated) && entry.graduated >= profile.born + 18)) &&
             (entry.started === undefined || (date(entry.started) && entry.started >= profile.born + 18 &&
@@ -84,7 +116,18 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
         !['vocational', 'undergraduate', 'postgraduate'].includes(programById.get(profile.familyStudies.program)?.level ?? '') ||
         (profile.familyStudies.grades !== undefined && !integer(profile.familyStudies.grades, 0, 100)) ||
         profile.familyStudies.graduation !== profile.familyStudies.started + programById.get(profile.familyStudies.program)!.duration ||
-        profile.familyStudies.graduation <= year)) ||
+        !validStudyPrerequisite(profile.familyStudies.prerequisite, programById.get(profile.familyStudies.program)!,
+          profile.familyStudies.graduation - profile.born, profile.familyStudies.funding !== undefined) ||
+        (profile.familyStudies.funding !== undefined && !validStudyFunding(profile.familyStudies.funding, programById.get(profile.familyStudies.program)!, parents)) ||
+        (person.alive && profile.familyStudies.graduation <= year))) ||
+      (profile.educationOffer !== undefined && !(() => {
+        const offer = profile.educationOffer;
+        const program = record(offer) && typeof offer.program === 'string' && programById.get(offer.program);
+        return !!program && !program.legacy && program.level !== 'equivalency' && !profile.familyStudies && person.alive &&
+          parents.includes('self') && offer!.year === year &&
+          year - profile.born >= 18 && integer(offer!.grades, 0, 100) && validStudyCost(offer!.cost, offer!.scholarship, program) &&
+          validStudyPrerequisite(offer!.prerequisite, program, year - profile.born + program.duration, true);
+      })()) ||
       (profile.job !== null && !jobById.has(profile.job)) ||
       ![profile.income, profile.expenses, profile.savings, profile.commitments, profile.experience, profile.conflicts].every(amount) ||
       !integer(profile.born, 1800, year) || !date(profile.met) || !date(profile.lastInteraction) || profile.lastInteraction < profile.met ||

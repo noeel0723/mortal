@@ -1796,7 +1796,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
             disabled={busy || !!giftUnavailable} opensDialog onClick={() => setGiftShop({ person: contact.id, round: giftRound.current++ })} />}
         </PageGroup>}
         {connections.map(({ title, rows }) => <PageGroup key={title} title={title}>
-          {rows.map((item) => <MenuRow key={item.label} icon={item.icon} title={item.label} detail={item.issue ?? undefined}
+          {rows.map((item) => <MenuRow key={item.label} icon={item.icon} title={item.label} detail={item.issue ?? item.detail}
             disabled={busy || !!item.issue} onClick={() => void dispatch(item.action)} />)}
         </PageGroup>)}
         {household.map(({ title, summary, controls }) => {

@@ -12,6 +12,7 @@ import type { NightlifeAction } from './nightlife.ts';
 import type { MedicalVisit } from './advancedMedicalTypes.ts';
 import type { ReproductiveHealth } from './reproductiveHealth.ts';
 import type { libraryHobbies } from '../data/libraryEvents.ts';
+import type { SchoolClubId } from '../data/schoolClubs.ts';
 import type { PropertyAction, PropertyState } from './property.ts';
 import type { SocialAction, SocialPerson, SocialState } from './socialTypes.ts';
 import type { SkillAction, SkillState } from './skillTypes.ts';
@@ -77,7 +78,7 @@ export type Person<Role = 'Mother' | 'Father'> = {
 };
 
 export type SchoolContact = Person<'Teacher' | 'Classmate' | 'Professor' | 'Student'> & {
-  stage: AcademicLevel; friend: boolean; cohortId?: string; graduationAge?: number;
+  stage: AcademicLevel; friend: boolean; cohortId?: string; graduationAge?: number; clubAdviser?: SchoolClubId;
 };
 export type CommunityFriend = Person<'Friend'> & { friend: true; hobby: typeof libraryHobbies[number] };
 export type Contact = Person | SchoolContact | WorkContact | CommunityFriend | SocialPerson;

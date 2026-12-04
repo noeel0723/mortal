@@ -5,14 +5,13 @@ import { playerGender } from './identity.ts';
 import { outstanding } from './finance.ts';
 import { friendshipExperience } from './friendships.ts';
 import { sharedHobbies } from './hobbies.ts';
-import { institutionById } from '../data/academics.ts';
 import { employerById } from '../data/employers.ts';
 import { skills } from '../data/skills.ts';
 import { clamp } from './journal.ts';
 import { hasMetPlayer } from './introductions.ts';
 import { ensureNpc, isFamily, npcProfile, npcRandom, remember } from './npcs.ts';
 import { localExpense } from './pricing.ts';
-import { findContact, isCurrentClassContact, schoolClubMemberIds } from './school.ts';
+import { activeClubMembership, enrollmentCity, findContact, isCurrentClassContact, schoolClubMemberIds } from './school.ts';
 import { isCurrentCoworker, isWorkContact } from './workplace.ts';
 import { activeRomanceStatuses } from './socialTypes.ts';
 import type { Romance } from './socialTypes.ts';
@@ -222,10 +221,11 @@ export function sharedMeetingPlace(life: Life, person: Contact): { kind: 'Campus
   const enrollment = life.academic.enrollment;
   if (!enrollment) return;
   const classmate = 'stage' in person && isCurrentClassContact(life, person);
-  const clubMember = enrollment.extracurricular && schoolClubMemberIds(enrollment, enrollment.extracurricular).includes(person.id);
-  if (classmate || clubMember) {
-    return { kind: 'Campus', city: institutionById.get(enrollment.institutionId)?.city ?? life.character.city };
-  }
+  const membership = activeClubMembership(life, enrollment);
+  const clubMember = membership ? membership.members.includes(person.id) || membership.adviser === person.id :
+    enrollment.extracurricular && schoolClubMemberIds(enrollment, enrollment.extracurricular).includes(person.id);
+  const city = enrollmentCity(life, enrollment);
+  if (classmate || (clubMember && person.city === city)) return { kind: 'Campus', city };
 }
 
 export function canMeetRecreationally(life: Life, person: Contact) {

@@ -1,7 +1,7 @@
 import { institutionById, programById, schoolCampusById, schoolCohortId } from '../data/academics.ts';
 import { clubOffered, isSchoolClubId } from '../data/schoolClubs.ts';
 import { academicDecisionIds, academicLevels, educationPaths, scholarshipKinds, tuitionFunding } from '../engine/academicTypes.ts';
-import { currentClass, isPeer, isSchoolStage } from '../engine/school.ts';
+import { currentClass, findContact, isPeer, isSchoolStage } from '../engine/school.ts';
 import { isParent } from '../engine/npcs.ts';
 import type { Life } from '../engine/types.ts';
 
@@ -27,6 +27,15 @@ export function validAcademicState(value: unknown, birthYear: number, year: numb
     !Array.isArray(value.applications) || !Array.isArray(value.scholarships)) return false;
 
   const dated = (item: unknown) => int(item, birthYear, year);
+  if (value.clubHistory !== undefined && (!Array.isArray(value.clubHistory) || !value.clubHistory.every((entry: unknown) =>
+    record(entry) && isSchoolClubId(entry.club) && typeof entry.enrollmentId === 'string' && entry.enrollmentId.length > 0 &&
+    knownInstitution(entry.institutionId) && (entry.startedYear === undefined || dated(entry.startedYear)) &&
+    Array.isArray(entry.members) && entry.members.every((id) => typeof id === 'string' && id.length > 0) &&
+    new Set(entry.members).size === entry.members.length && (entry.adviser === undefined ||
+      (typeof entry.adviser === 'string' && entry.adviser.length > 0 && !entry.members.includes(entry.adviser))) &&
+    (entry.ended === undefined || (record(entry.ended) && int(entry.ended.year, Number(entry.startedYear ?? birthYear), year) &&
+      (entry.ended.reason === 'left' || outcomes.includes(String(entry.ended.reason))) && stat(entry.ended.performance) &&
+      int(entry.ended.activeYears, 0, 115) && (entry.ended.leader === undefined || (entry.ended.leader === true && entry.ended.activeYears >= 2))))))) return false;
   if (value.achievements !== undefined && (!Array.isArray(value.achievements) || !value.achievements.every((entry: unknown) =>
     record(entry) && dated(entry.year) && knownInstitution(entry.institutionId) && knownProgram(entry.programId) &&
     typeof entry.title === 'string' && entry.title.length > 0 &&
@@ -106,4 +115,19 @@ export function validAcademicDecision(life: Life) {
   return roster.some((person) => person.alive && isPeer(person) && person.id === event.peer) &&
     (event.parent === undefined || (typeof event.parent === 'string' &&
       life.family.some((person) => person.id === event.parent && person.alive && isParent(life, person.id))));
+}
+
+export function validSchoolClubHistory(life: Life) {
+  const history = life.academic.clubHistory ?? [];
+  const enrollment = life.academic.enrollment;
+  if (history.filter(({ ended }) => !ended).length > 1) return false;
+  return history.every((entry) => {
+    if (entry.members.some((id) => !findContact(life, id))) return false;
+    if (entry.adviser) {
+      const adviser = findContact(life, entry.adviser);
+      if (!adviser || !('stage' in adviser) || isPeer(adviser) || (adviser.clubAdviser && adviser.clubAdviser !== entry.club)) return false;
+    }
+    return !!entry.ended || (!!enrollment && entry.enrollmentId === enrollment.id &&
+      entry.institutionId === enrollment.institutionId && entry.club === enrollment.extracurricular);
+  });
 }
