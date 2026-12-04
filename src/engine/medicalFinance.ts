@@ -57,7 +57,7 @@ export function medicalPayment(life: Life, gross: number, options: { service?: M
   const insurer = plan && policy ? Math.min(Math.max(0, plan.limit - policy.insurer), Math.round((balance - deductible) * plan.percent)) : 0;
   const due = balance - insurer;
   const patient = options.publicCare && rules.protectEmergency ? Math.min(options.cash ?? life.character.bank, due) : due;
-  return { gross, insurer, patient, public: due - patient, deductible: Math.min(deductible, patient) };
+  return { gross, insurer, patient, public: publicBase + (due - patient), deductible: Math.min(deductible, patient) };
 }
 
 export function commitMedicalPayment(life: Life, payment: MedicalPayment): MedicalExpense {

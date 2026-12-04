@@ -9,6 +9,7 @@ import { initialCareer } from '../engine/career.ts';
 import { initialFinance } from '../engine/finance.ts';
 import { transactionCategories } from '../engine/financeTypes.ts';
 import { playerPatient } from '../engine/healthTypes.ts';
+import { repairPhase4MedicalSubsidies } from './advancedMedicalCodec.ts';
 import { validMedicalCases } from './medicalCodec.ts';
 import { validPersonalCare } from './personalCareCodec.ts';
 import { contactIdentity, generateAppearance, validAppearance } from '../engine/appearance.ts';
@@ -266,6 +267,7 @@ export function decodeLife(json: string): Life {
   if (!validAcademicDecision(life)) throw new Error('This saved life has an invalid academic decision.');
   if (!validSchoolClubHistory(life)) throw new Error('This saved life has invalid school club history.');
   if (!validGeneticRecords(life)) throw new Error('This saved life has invalid genetic data.');
+  if (version === 11) repairPhase4MedicalSubsidies(life);
   if (version < 5) {
     life.notices = [];
     life.illnesses = [];

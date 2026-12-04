@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { decodeLife } from '../src/database/codec.ts';
 import { advancedOffer, inpatient } from '../src/engine/advancedMedical.ts';
-import type { MedicalVisit } from '../src/engine/advancedMedicalTypes.ts';
+import { recentMedicalLimit } from '../src/engine/advancedMedicalTypes.ts';
+import type { MedicalExpense, MedicalVisit } from '../src/engine/advancedMedicalTypes.ts';
 import { createLife } from '../src/engine/create.ts';
 import { advanceIllnesses, startIllness } from '../src/engine/health.ts';
 import { caseId } from '../src/engine/healthTypes.ts';
 import { postTransaction } from '../src/engine/journal.ts';
+import { medicalEntry } from '../src/engine/medicalFinance.ts';
 import { ensureNpc, makeNpc } from '../src/engine/npcs.ts';
 import { advance } from '../src/engine/simulation.ts';
 import type { Action, Life } from '../src/engine/types.ts';
@@ -178,6 +180,74 @@ test('private insurance reconciles premium, deductible, funded care, and lapse w
   assert.equal(selfCase(treated).clinical?.plan?.status, 'paused');
   assert.equal(treated.character.bank, 0);
   assert.deepEqual(reload(treated), treated);
+});
+
+test('Phase 4 public subsidies balance medical expenses and can be recovered from older saves', () => {
+  function regionalLife(age: number, cash: number) {
+    const life = createLife(4, { firstName: 'Avery', lastName: 'Reed', gender: 'woman', country: 'United States', city: 'New York',
+      background: 'middle-income', birthYear: 2000, talent: null });
+    life.character.age = age;
+    life.year += age;
+    life.world = newWorld(life.seed, life.year, true, 'us');
+    postTransaction(life, 'Starting cash for test', cash - life.character.bank, 'other');
+    return life;
+  }
+  const balances = ({ gross, patient, public: publicPaid, insurer, family = 0 }: MedicalExpense) =>
+    assert.equal(gross, patient + publicPaid + insurer + family);
+
+  let life = book(regionalLife(46, 20000), { service: 'coverage', change: 'join', id: 'standard' });
+  startIllness(life, 'heart-disease');
+  const specialist = { service: 'specialist', caseId: caseId(selfCase(life)) } as const;
+  const specialistQuote = advancedOffer(life, specialist).payment!;
+  const consultationSubsidy = Math.round(specialistQuote.gross * .15);
+  assert.equal(specialistQuote.public, consultationSubsidy);
+  assert.equal(specialistQuote.deductible, 900);
+  assert.equal(specialistQuote.insurer, Math.round((specialistQuote.gross - consultationSubsidy - 900) * .60));
+  life = book(life, specialist);
+  postTransaction(life, 'Financial shock', 100 - life.character.bank, 'other');
+  const trauma = startIllness(life, 'major-trauma')!;
+  const admission = { service: 'hospital', caseId: caseId(trauma), step: 'admit' } as const;
+  const emergency = advancedOffer(life, admission).payment!;
+  const emergencySubsidy = Math.round(emergency.gross * .50);
+  assert.equal(emergency.patient, 100);
+  assert.ok(emergency.public > emergencySubsidy);
+  balances(emergency);
+  life = book(life, admission);
+  const state = life.medical!.advanced!;
+  balances(state.expenses!);
+  assert.equal(state.expenses!.patient, -life.transactions.filter(({ category }) => category === 'medical')
+    .reduce((total, { amount }) => total + amount, 0));
+  assert.deepEqual(reload(life), life);
+
+  const old = structuredClone(life);
+  const oldState = old.medical!.advanced!;
+  oldState.milestones!.find(({ caseId, expense }) => caseId === specialist.caseId && expense)!.expense!.public -= consultationSubsidy;
+  oldState.milestones!.find(({ event }) => event === 'admission')!.expense!.public -= emergencySubsidy;
+  oldState.expenses!.public -= consultationSubsidy + emergencySubsidy;
+  assert.deepEqual(reload(old), life);
+  oldState.milestones!.find(({ event }) => event === 'admission')!.expense!.public--;
+  assert.throws(() => reload(old), /invalid health/);
+
+  const child = regionalLife(13, 0);
+  for (const parent of child.family) {
+    const profile = ensureNpc(child, parent);
+    Object.assign(profile, { savings: 30_000, income: 20_000, expenses: 18_000, commitments: 0 });
+    Object.assign(profile.traits, { empathy: 95, loyalty: 95, materialism: 5 });
+  }
+  const exam = { service: 'eye-exam' } as const;
+  const quote = advancedOffer(child, exam);
+  assert.ok(quote.support && 'parent' in quote.support);
+  const withSupport = act(child, { type: 'medical', visit: exam });
+  const familyState = withSupport.medical!.advanced!;
+  balances(familyState.expenses!);
+  assert.equal(familyState.expenses!.public, Math.round(quote.payment!.gross * .12));
+  assert.equal(familyState.expenses!.family, quote.fee);
+  assert.equal(withSupport.social.profiles[quote.support.parent.id]!.savings, 30_000 - quote.fee);
+  assert.deepEqual(withSupport.transactions, child.transactions);
+  const archived = structuredClone(withSupport);
+  archived.medical!.advanced!.expenses!.public = 0;
+  for (let i = 0; i < recentMedicalLimit; i++) medicalEntry(archived, { patient: 'self', event: 'support', detail: 'Follow-up recorded.' });
+  assert.deepEqual(reload(archived).medical!.advanced!.expenses, familyState.expenses);
 });
 
 test('preventive screening detects only its matching conditions and reproductive care leaves birth scheduled', () => {

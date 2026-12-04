@@ -1,7 +1,10 @@
 import { isCity } from '../data/geography.ts';
 import { clinicalDefinition, specialties } from '../data/medicalCatalog.ts';
+import { policyForCity } from '../data/nationalPolicies.ts';
+import type { MedicalService } from '../data/nationalPolicies.ts';
 import { clinicScreenings, coverageCatalog, hospitalStages, majorMedicalLimit, medicalEvents, planCategories, recentMedicalLimit } from '../engine/advancedMedicalTypes.ts';
-import { illnesses } from '../engine/healthTypes.ts';
+import type { MedicalExpense } from '../engine/advancedMedicalTypes.ts';
+import { illnesses, playerPatient } from '../engine/healthTypes.ts';
 import type { Life } from '../engine/types.ts';
 
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -10,9 +13,70 @@ const integer = (value: unknown, min: number, max: number): value is number =>
 const cents = (value: unknown): value is number => integer(value, 0, Number.MAX_SAFE_INTEGER);
 const text = (value: unknown, max = 256): value is string => typeof value === 'string' && value.length > 0 && value.length <= max;
 const city = isCity;
-const amount = (record: unknown) => object(record) && cents(record.patient) && cents(record.public) &&
-  cents(record.insurer) && cents(record.gross) && (record.family === undefined || cents(record.family)) &&
-  record.gross === record.patient + record.public + record.insurer + (record.family ?? 0);
+const expenseAmounts = (record: unknown): record is MedicalExpense => object(record) && cents(record.patient) && cents(record.public) &&
+  cents(record.insurer) && cents(record.gross) && (record.family === undefined || cents(record.family));
+const unallocated = ({ gross, patient, public: publicPaid, insurer, family = 0 }: MedicalExpense) =>
+  gross - patient - publicPaid - insurer - family;
+const amount = (record: unknown) => expenseAmounts(record) && unallocated(record) === 0;
+
+const visitSubsidies: readonly MedicalService[] = ['consultation', 'mental', 'medication', 'dental', 'optometry'];
+
+function subsidyServices(entry: Record<string, unknown>, publicPaid: number): readonly MedicalService[] {
+  // The only contribution the old quote retained on an underallocated expense was emergency shortfall protection.
+  if (publicPaid) return entry.event === 'admission' || entry.event === 'treatment' ? ['emergency'] : [];
+  if (entry.event === 'admission') return ['emergency', 'hospital', 'surgery'];
+  if (entry.event === 'prevention') return ['preventive', 'dental', 'optometry', 'medication'];
+  if (entry.event === 'procedure') return entry.detail === 'IVF' ? ['fertility'] : [];
+  if (entry.event === 'treatment') return [...visitSubsidies, 'emergency'];
+  if (entry.event === 'diagnosis' || entry.event === 'recovery') return visitSubsidies;
+  return [];
+}
+
+export function repairPhase4MedicalSubsidies(life: Life) {
+  const state: unknown = life.medical?.advanced;
+  if (!object(state) || !cents(state.serial)) return;
+  const { coverage } = policyForCity(life.character.city).health;
+  const highestRate = Math.max(...Object.values(coverage));
+  if (!highestRate) return;
+  const recent = state.recent ?? [];
+  const milestones = state.milestones ?? [];
+  if (!Array.isArray(recent) || recent.length > recentMedicalLimit ||
+    !Array.isArray(milestones) || milestones.length > majorMedicalLimit) return;
+
+  const repairs: { expense: MedicalExpense; missing: number }[] = [];
+  let retainedShortfall = 0;
+  let playerShortfall = 0;
+  let playerGross = 0;
+  for (const entry of [...recent, ...milestones] as unknown[]) {
+    if (!object(entry)) return;
+    const expense = entry.expense;
+    if (expense === undefined) continue;
+    if (!expenseAmounts(expense)) return;
+    if (entry.patient === playerPatient) playerGross += expense.gross;
+    const missing = unallocated(expense);
+    if (!missing) continue;
+    if (missing < 0 || !subsidyServices(entry, expense.public).some((service) =>
+      missing === Math.round(expense.gross * coverage[service] / 100))) return;
+    retainedShortfall += missing;
+    if (entry.patient === playerPatient) playerShortfall += missing;
+    repairs.push({ expense, missing });
+  }
+
+  const summary = state.expenses;
+  if (summary !== undefined && !expenseAmounts(summary)) return;
+  const missing = summary ? unallocated(summary) : 0;
+  // The summary is cumulative and excludes independently funded NPC care. A retained history is not a ledger.
+  const evicted = state.serial > recent.length + milestones.length &&
+    (recent.length === recentMedicalLimit || milestones.length === majorMedicalLimit);
+  const maxMissing = evicted && summary
+    ? Math.round(summary.gross * highestRate / 100) + Math.ceil(state.serial / 2)
+    : retainedShortfall;
+  if (missing < playerShortfall || missing > maxMissing ||
+    (missing > 0 && summary && missing > playerShortfall + summary.gross - playerGross)) return;
+
+  for (const { expense, missing: subsidy } of repairs) expense.public += subsidy;
+  if (summary && missing > 0) summary.public += missing;
+}
 
 export function validClinicalCase(item: Record<string, unknown>, latest: number) {
   if (typeof item.illness !== 'string' || typeof item.started !== 'number') return false;
