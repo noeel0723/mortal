@@ -29,6 +29,13 @@ const institutionNames = {
   us: (name: string) => [`${name} University`, `${name} Technical College`],
   jp: (name: string) => [`${name} University`, `${name} Senmon College`],
   id: (name: string) => [`Universitas ${name}`, `Politeknik ${name}`],
+  gb: (name: string) => [`${name} University`, `${name} College of Further Education`],
+  kr: (name: string) => [`${name} University`, `${name} Polytechnic College`],
+  fr: (name: string) => [`Université de ${name}`, `Institut technique ${name}`],
+  de: (name: string) => [`Universität ${name}`, `Fachschule ${name}`],
+  it: (name: string) => [`Università di ${name}`, `Istituto tecnico ${name}`],
+  cn: (name: string) => [`${name} University`, `${name} Vocational College`],
+  au: (name: string) => [`${name} University`, `${name} TAFE College`],
 };
 const localInstitutions = cityIds.flatMap((cityId): Institution[] => {
   const { name: city, countryId, identity } = cityCatalog[cityId];
@@ -150,11 +157,37 @@ export const npcAcademicPrograms = programs.filter((program) => !program.legacy 
 export const legacyDatingPrograms = existingPrograms;
 export const institutionById = new Map(institutions.map((institution) => [institution.id, institution]));
 
+const npcProgramsByCountry = new Map<CountryId, Program[]>();
+for (const program of npcAcademicPrograms) {
+  const { countryId } = institutionById.get(program.institutionId)!;
+  const local = npcProgramsByCountry.get(countryId);
+  if (local) local.push(program);
+  else npcProgramsByCountry.set(countryId, [program]);
+}
+export const npcProgramsIn = (countryId?: CountryId): readonly Program[] => countryId ? npcProgramsByCountry.get(countryId) ?? [] : [];
+
 const schoolStages = ['primary', 'secondary', 'high'] as const;
 const schoolNames = {
   us: { primary: 'Elementary School', secondary: 'Middle School', high: 'High School' },
   jp: { primary: 'Shōgakkō', secondary: 'Chūgakkō', high: 'Kōtō Gakkō' },
   id: { primary: 'SD', secondary: 'SMP', high: 'SMA' },
+  gb: { primary: 'Primary School', secondary: 'Secondary School', high: 'Sixth Form College' },
+  kr: { primary: 'Elementary School', secondary: 'Middle School', high: 'High School' },
+  fr: { primary: 'École élémentaire', secondary: 'Collège', high: 'Lycée' },
+  de: { primary: 'Grundschule', secondary: 'Realschule', high: 'Gymnasium' },
+  it: { primary: 'Scuola primaria', secondary: 'Scuola secondaria', high: 'Liceo' },
+  cn: { primary: 'Primary School', secondary: 'Junior Middle School', high: 'Senior High School' },
+  au: { primary: 'Primary School', secondary: 'Secondary School', high: 'Senior College' },
+};
+const schoolNaming: Partial<Record<Exclude<CountryId, 'veyra'>, (identity: string, level: string) => readonly [string, string]>> = {
+  id: (name, level) => [`${level} Negeri ${name}`, `${level} Harapan ${name}`],
+  jp: (name, level) => [`${name} ${level}`, `Midorino ${name} ${level}`],
+  kr: (name, level) => [`${name} ${level}`, `Saebom ${name} ${level}`],
+  fr: (name, level) => [`${level} ${name}`, `${level} des Jardins de ${name}`],
+  de: (name, level) => [`${name} ${level}`, `${name}-West ${level}`],
+  it: (name, level) => [`${level} ${name}`, `${level} Nuova ${name}`],
+  cn: (name, level) => [`${name} ${level}`, `${name} Mingde ${level}`],
+  au: (name, level) => [`${name} ${level}`, `South ${name} ${level}`],
 };
 type SchoolCampus = { id: string; name: string; code: string; city: City; cityId: CityId; countryId: CountryId; type: 'school'; stage?: SchoolStage; public: boolean };
 export function schoolCampuses(city: City, stage: SchoolStage = 'primary'): readonly [SchoolCampus, SchoolCampus] {
@@ -166,8 +199,8 @@ export function schoolCampuses(city: City, stage: SchoolStage = 'primary'): read
     { ...options, id: `community-school-${city}`, name: `${city} Community School`, code: `${slug}-community`, public: false },
   ];
   const level = schoolNames[countryId][stage];
-  const name = countryId === 'id' ? `${level} Negeri ${identity}` : `${identity} ${level}`;
-  const alternate = countryId === 'id' ? `${level} Harapan ${identity}` : countryId === 'jp' ? `Midorino ${identity} ${level}` : `West ${identity} ${level}`;
+  const [name, alternate] = schoolNaming[countryId]?.(identity, level) ??
+    [`${identity} ${level}`, `West ${identity} ${level}`];
   return [
     { ...options, id: `public-${slug}-${stage}`, code: `${slug}-public-${stage}`, name, stage, public: true },
     { ...options, id: `community-school-${slug}-${stage}`, code: `${slug}-community-${stage}`, name: alternate, stage, public: false },

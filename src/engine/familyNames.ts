@@ -1,6 +1,7 @@
 import { culturalNames } from '../data/npcNames.ts';
 import { countryOf } from '../data/geography.ts';
-import { fullName } from './npcNames.ts';
+import { characterName, fullName } from './personNames.ts';
+import type { NameOrder } from './personNames.ts';
 import { givenNames } from '../data/veyra.ts';
 import { record } from './journal.ts';
 import { allContacts, npcRandom } from './npcs.ts';
@@ -18,11 +19,14 @@ export function lastNameOf(person: Contact) {
   return person.name.slice(boundary + 1);
 }
 
-export function setSurname(person: Contact, name: string) {
+export function setSurname(person: Contact, name: string, nameOrder: NameOrder | undefined = person.nameOrder) {
   const previous = lastNameOf(person);
-  const given = previous ? person.name.slice(0, -previous.length).trimEnd() || person.name : person.name;
-  person.name = fullName(given, name);
+  const given = previous ? (person.nameOrder === 'family-first'
+    ? person.name.slice(previous.length).trimStart()
+    : person.name.slice(0, -previous.length).trimEnd()) || person.name : person.name;
+  person.name = fullName(given, name, nameOrder);
   person.lastName = name;
+  if (nameOrder) person.nameOrder = nameOrder;
   return given;
 }
 
@@ -53,11 +57,11 @@ export function parentSurname(life: Life, parents: readonly string[]) {
 }
 
 export function giveFamilyBirthSurname(life: Life, person: Contact, name: string) {
-  const used = new Set([`${life.character.firstName} ${life.character.lastName}`, ...allContacts(life)
+  const used = new Set([characterName(life.character), ...allContacts(life)
     .filter(({ id }) => id !== person.id).map((other) => other.name)].map((fullName) => fullName.normalize('NFC').toLowerCase()));
   setSurname(person, name);
   if (used.has(person.name.normalize('NFC').toLowerCase())) {
-    const choices = culturalNames[countryOf(person.birthCity ?? person.city)][person.gender].map((given) => fullName(given, name))
+    const choices = culturalNames[countryOf(person.birthCity ?? person.city)][person.gender].map((given) => fullName(given, name, person.nameOrder))
       .filter((fullName) => !used.has(fullName.normalize('NFC').toLowerCase()));
     person.name = choices[npcRandom(life, `family-given-name:${person.id}`).integer(0, choices.length - 1)] ?? person.name;
   }

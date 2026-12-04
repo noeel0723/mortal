@@ -4,6 +4,7 @@ import type { createRepository, Slot } from '../src/database/repository.ts';
 import type { Life } from '../src/engine/types.ts';
 import { activeGender, validAppearance } from '../src/engine/appearance.ts';
 import { genders } from '../src/data/veyra.ts';
+import { realCountryIds } from '../src/data/geography.ts';
 import { createGameStore } from '../src/stores/gameState.ts';
 import { webAppearanceCatalog, webNewLifeGenders } from './appearanceCatalog.ts';
 import { browserTransaction, openBrowserDatabase, readSaveGeneration, request } from './browserDatabase.ts';
@@ -109,5 +110,5 @@ export async function readSavedPortraits() {
 }
 
 export const useGame = createGameStore(browserRepository, Date.now, {
-  ...webAppearanceCatalog, newLifeGenders: webNewLifeGenders, randomCountries: ['us', 'jp', 'id'],
+  ...webAppearanceCatalog, newLifeGenders: webNewLifeGenders, randomCountries: realCountryIds,
 });

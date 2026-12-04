@@ -48,6 +48,7 @@ export type ProfileInput = {
 };
 
 export type Character = ProfileInput & {
+  nameOrder?: import('./personNames.ts').NameOrder;
   birthCity: City;
   birthCityId?: CityId;
   birthCountry?: Country;
@@ -70,6 +71,7 @@ export type Person<Role = 'Mother' | 'Father'> = {
   id: string;
   name: string;
   lastName?: string;
+  nameOrder?: import('./personNames.ts').NameOrder;
   birthSurname?: string;
   surnameRepair?: 'assigned-lineage';
   birthCity?: City;

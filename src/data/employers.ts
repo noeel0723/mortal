@@ -41,6 +41,13 @@ const employerNames = {
   us: (name: string) => [`${name} Systems`, `${name} Credit & Advisory`, `${name} Learning Institute`, `${name} Market Group`],
   jp: (name: string) => [`${name} Systems`, `${name} Sōgō Office`, `${name} Gakuen`, `${name} Shōten Group`],
   id: (name: string) => [`PT ${name} Teknologi`, `Kantor Konsultan ${name}`, `Yayasan Pendidikan ${name}`, `PT Niaga ${name}`],
+  gb: (name: string) => [`${name} Digital Works`, `${name} Advisory Partnership`, `${name} Learning Trust`, `${name} High Street Stores`],
+  kr: (name: string) => [`${name} Digital Lab`, `${name} Consulting Group`, `${name} Education Foundation`, `${name} Sanghoe`],
+  fr: (name: string) => [`${name} Numérique`, `Conseil ${name}`, `Fondation scolaire ${name}`, `Marchés de ${name}`],
+  de: (name: string) => [`${name} Systemtechnik`, `${name} Beratungsgruppe`, `${name} Schulverbund`, `${name} Handelsgruppe`],
+  it: (name: string) => [`${name} Sistemi`, `Studio Consulenze ${name}`, `Fondazione Scolastica ${name}`, `Mercati ${name}`],
+  cn: (name: string) => [`${name} Digital Systems`, `${name} Business Advisory`, `${name} Education Group`, `${name} Trading Company`],
+  au: (name: string) => [`${name} Software Co.`, `${name} Professional Services`, `${name} Schools Network`, `${name} Market Collective`],
 };
 const sectors = [
   ['technology', 'technology', ['Technology', 'Engineering', 'Creative & Media'], ['security-team', 'electrical-systems']],
@@ -61,6 +68,13 @@ const addedNames = {
   us: (name: string) => [`${name} Pharmacy`, `${name} Animal Hospital`, `${name} Community Bank`, `${name} Law Partners`, `${name} Engineering`],
   jp: (name: string) => [`${name} Yakkyoku`, `${name} Dōbutsu Clinic`, `${name} Ginkō`, `${name} Hōritsu Office`, `${name} Engineering`],
   id: (name: string) => [`Apotek ${name}`, `Klinik Hewan ${name}`, `Bank ${name}`, `Kantor Hukum ${name}`, `PT Rekayasa ${name}`],
+  gb: (name: string) => [`${name} Chemists`, `${name} Veterinary Practice`, `${name} Bank`, `${name} Solicitors`, `${name} Engineering Partners`],
+  kr: (name: string) => [`${name} Yakguk`, `${name} Animal Clinic`, `${name} Savings Bank`, `${name} Legal Partners`, `${name} Engineering Group`],
+  fr: (name: string) => [`Pharmacie ${name}`, `Clinique vétérinaire ${name}`, `Banque ${name}`, `Cabinet d’avocats ${name}`, `${name} Ingénierie`],
+  de: (name: string) => [`${name}-Apotheke`, `Tierklinik ${name}`, `${name} Bank`, `Kanzlei ${name}`, `${name} Ingenieurbüro`],
+  it: (name: string) => [`Farmacia ${name}`, `Clinica Veterinaria ${name}`, `Banca ${name}`, `Studio Legale ${name}`, `${name} Ingegneria`],
+  cn: (name: string) => [`${name} Community Pharmacy`, `${name} Animal Hospital`, `${name} Commercial Bank`, `${name} Law Office`, `${name} Civil & Electrical Engineering`],
+  au: (name: string) => [`${name} Pharmacy`, `${name} Vet Clinic`, `${name} Mutual Bank`, `${name} Legal`, `${name} Infrastructure`],
 };
 
 const legacyOrganizations: Record<string, Organization> = {
@@ -150,7 +164,8 @@ export const employerHasCapability = (employerId: string, capability: EmployerCa
   employerById.get(employerId)?.capabilities.includes(capability) ?? false;
 
 export const hasLegacyEmployerMarket = (employer: Employer) => employer.countryId === 'veyra' ||
-  sectors.slice(0, 5).some(([key]) => employer.id === `${employer.cityId}-${key}-employer`);
+  (['us', 'jp', 'id'].some((country) => country === employer.countryId) &&
+    sectors.slice(0, 5).some(([key]) => employer.id === `${employer.cityId}-${key}-employer`));
 
 // The original regional groups advertised every role in their industries. Honor existing positions and market records.
 export function workplaceSupportsExistingRole(employerId: string, jobId: string) {

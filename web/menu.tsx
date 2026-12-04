@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { backgrounds, backgroundLabels, defaultBirthYear, firstBirthYear, genderLabels, lastBirthYear, talents, talentLabels } from '../src/data/veyra';
 import { cityCatalog, cityIdFor, countries, countryIds, countryOf, isCountryId, residenceLocation } from '../src/data/geography';
+import { culturalNames } from '../src/data/npcNames';
 import type { ProfileInput, Talent } from '../src/engine/types';
 import { creationAppearance } from '../src/engine/appearance';
 import { en } from '../src/i18n/en';
@@ -83,6 +84,7 @@ export function CustomLife({ start, cancel }: { start: (profile: ProfileInput) =
   });
   const [appearance, setAppearance] = useState(creationAppearance);
   const region = countryOf(profile.city);
+  const familyFirst = culturalNames[region].nameOrder === 'family-first';
   function setCountry(id: string) {
     if (!isCountryId(id)) return;
     clearMessage();
@@ -114,8 +116,8 @@ export function CustomLife({ start, cancel }: { start: (profile: ProfileInput) =
       <Heading title="Custom Life" action={<Button icon="close" kind="quiet" onClick={cancel}>Cancel</Button>} />
       <form onSubmit={submit} className="surface profile-form">
         <div className="field-grid">
-          <label>First name<input required maxLength={28} value={profile.firstName} autoComplete="off" onChange={(e) => set('firstName', e.target.value)} /></label>
-          <label>{region === 'id' ? 'Last name (optional)' : 'Last name'}<input required={region !== 'id'} maxLength={28} value={profile.lastName} autoComplete="off" onChange={(e) => set('lastName', e.target.value)} /></label>
+          <label>{familyFirst ? 'Given name' : 'First name'}<input required maxLength={28} value={profile.firstName} autoComplete="off" onChange={(e) => set('firstName', e.target.value)} /></label>
+          <label>{region === 'id' ? 'Last name (optional)' : familyFirst ? 'Family name' : 'Last name'}<input required={region !== 'id'} maxLength={28} value={profile.lastName} autoComplete="off" onChange={(e) => set('lastName', e.target.value)} /></label>
           <label>Gender identity<select value={profile.gender} onChange={(e) => setGender(e.target.value as ProfileInput['gender'])}>
             {webNewLifeGenders.map((item) => <option key={item} value={item}>{genderLabels[item]}</option>)}
           </select></label>

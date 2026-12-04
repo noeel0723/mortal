@@ -1,4 +1,4 @@
-import { fullName } from './npcNames.ts';
+import { fullName } from './personNames.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
 import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
 import { adoptionCandidates, adoptionIssue, adoptChild } from './adoption.ts';
@@ -75,11 +75,13 @@ export function roomForChild(life: Life) {
 
 function welcomeChild(life: Life, partner: Contact | undefined, biologicalParents: readonly string[], name?: string) {
   const id = `npc-child-${life.year}-${Object.keys(life.social.children).length + 1}`;
-  const surname = life.character.lastName;
-  const child = makeNpc(life, id, 0, 'Child', name ? fullName(name, surname) : undefined,
+  const { lastName: surname, nameOrder } = life.character;
+  const child = makeNpc(life, id, 0, 'Child', name ? fullName(name, surname, nameOrder) : undefined,
     { biologicalParents: recordedBiologicalParents(life, biologicalParents) });
-  if (name) child.lastName = surname;
-  else setSurname(child, surname);
+  if (name) {
+    child.lastName = surname;
+    if (nameOrder) child.nameOrder = nameOrder;
+  } else setSurname(child, surname, nameOrder);
   registerChild(life, child, partner, false);
   return child;
 }

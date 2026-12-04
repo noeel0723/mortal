@@ -1,4 +1,4 @@
-import { institutionById, npcAcademicPrograms, programById } from '../data/academics.ts';
+import { institutionById, npcProgramsIn, programById } from '../data/academics.ts';
 import { countryOf } from '../data/geography.ts';
 import type { Program } from '../data/academics.ts';
 import { meetsProgramPrerequisite } from './academicRequirements.ts';
@@ -126,9 +126,8 @@ function chooseProgram(life: Life, person: Contact, profile: NpcProfile, educati
   const readiness = grades * .55 + ambition * .25 + discipline * .20;
   const interest = clamp(ambition * .55 + discipline * .22 + learning * .23);
   if (random.integer(0, 99) >= (advanced ? (interest - 34) * .68 : (interest - 32) * .92)) return undefined;
-  const offers = npcAcademicPrograms.flatMap((program) => {
+  const offers = npcProgramsIn(countryOf(person.city)).flatMap((program) => {
     const institution = institutionById.get(program.institutionId)!;
-    if (institution.countryId !== countryOf(person.city)) return [];
     if (!advanced) {
       if (program.level !== 'undergraduate' && (program.level !== 'vocational' || !!previous)) return [];
     } else {

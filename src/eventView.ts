@@ -1,4 +1,5 @@
 import { eventById } from './data/events.ts';
+import { characterName } from './engine/personNames.ts';
 import { workplaceEventCatalog } from './data/workplaceEvents.ts';
 import { libraryFriendEvent } from './data/libraryEvents.ts';
 import { afterpartyInvitation, isIntimacyEvent } from './engine/intimacy.ts';
@@ -253,7 +254,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
     const player = death.person === 'self';
     const person = player ? life.character : findContact(life, death.person);
     if (person) {
-      const name = 'name' in person ? person.name : `${person.firstName} ${person.lastName}`;
+      const name = 'name' in person ? person.name : characterName(person);
       const response = (response: 'honor' | 'skip' | 'surprise'): Action => ({ type: 'respond-death', entry: notice.entry, response });
       return {
         key: `notice-${notice.entry}`, title: notice.title, special: 'death', category: categories[entry.category], cause: death.cause,

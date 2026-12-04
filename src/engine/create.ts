@@ -18,7 +18,8 @@ import { founderGenetics, inheritPhysicalTraits } from './geneticInheritance.ts'
 import { conditionInitialFamily } from './initialFamilyGenetics.ts';
 import { generateNpcAppearanceV2 } from './npcAppearance.ts';
 import { introductionsList, recordFirstMeeting } from './introductions.ts';
-import { culturalIdentity, fullName } from './npcNames.ts';
+import { culturalIdentity } from './npcNames.ts';
+import { fullName } from './personNames.ts';
 import { record } from './journal.ts';
 import type { Gender, Life, Person, ProfileInput, Stat } from './types.ts';
 
@@ -77,6 +78,8 @@ export function createLife(seed: number, profile?: ProfileInput, randomGenders: 
   const firstName = input.firstName.trim();
   const lastName = input.lastName.trim();
   const region = countryOf(input.city);
+  const localNameOrder = culturalNames[region].nameOrder;
+  const nameOrder = randomIdentity ? randomIdentity.nameOrder : localNameOrder;
   const identity = birthLocation(input.city);
   const parents = [
     { id: 'parent-1', gender: 'woman', role: 'Mother' },
@@ -87,11 +90,11 @@ export function createLife(seed: number, profile?: ProfileInput, randomGenders: 
     const given = names[random.integer(0, names.length - 1)]!;
     const surname = region === 'id' && lastName && parent.role === 'Mother' ?
       culturalIdentity(region, parent.gender, seededRandom((seed ^ 0x45a393bf) >>> 0)).lastName : lastName;
-    const name = fullName(given, surname);
+    const name = fullName(given, surname, localNameOrder);
     const age = random.integer(22, 40);
     const appearance = generateNpcAppearanceV2(seed, parent.id, { age, gender: parent.gender });
     return {
-      id: parent.id, name, lastName: surname, gender: parent.gender, age,
+      id: parent.id, name, lastName: surname, ...(localNameOrder && { nameOrder: localNameOrder }), gender: parent.gender, age,
       appearance, genetics: founderGenetics(appearance),
       role: parent.role,
       occupation: random.pick(occupations[input.background]),
@@ -126,7 +129,7 @@ export function createLife(seed: number, profile?: ProfileInput, randomGenders: 
     version: 11,
     seed: seed >>> 0,
     random: random.state,
-    character: { ...input, ...residenceLocation(input.city), ...identity, birthSurname: lastName, appearance, genetics, firstName, lastName, age: 0, attributes, bank: 0,
+    character: { ...input, ...residenceLocation(input.city), ...identity, ...(nameOrder && { nameOrder }), birthSurname: lastName, appearance, genetics, firstName, lastName, age: 0, attributes, bank: 0,
       personality, education: 'early', causeOfDeath: null },
     year: input.birthYear,
     family: birthParents,
@@ -150,8 +153,10 @@ export function createLife(seed: number, profile?: ProfileInput, randomGenders: 
     transactions: [],
   };
   for (const parent of birthParents) {
-    giveFamilyBirthSurname(life, parent, parent.lastName ?? lastName);
-    if (region !== 'id' && lastName && parent.role === 'Mother' && birthParents.length === 2) parent.birthSurname = familySurname(life, 'maternal', [lastName]);
+    const maternalSurname = region !== 'id' && lastName && parent.role === 'Mother' && birthParents.length === 2
+      ? familySurname(life, 'maternal', [lastName]) : undefined;
+    giveFamilyBirthSurname(life, parent, (localNameOrder ? maternalSurname : undefined) ?? parent.lastName ?? lastName);
+    if (maternalSurname) parent.birthSurname = maternalSurname;
     recordFirstMeeting(life, parent, 'At birth');
   }
   syncNpcs(life);

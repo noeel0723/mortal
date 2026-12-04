@@ -1,7 +1,7 @@
 import { genderLabels } from '../data/veyra.ts';
 import { countryOf } from '../data/geography.ts';
 import { validBirthSurname } from './familyNames.ts';
-import { fullName } from './npcNames.ts';
+import { characterName } from './personNames.ts';
 import { record } from './journal.ts';
 import type { Character, Gender, Life } from './types.ts';
 
@@ -64,7 +64,7 @@ export function changeIdentity(life: Life, action: IdentityAction) {
     character.birthSurname ??= character.lastName;
     character.firstName = firstName;
     character.lastName = lastName;
-    record(life, 'life', `I changed my name to ${fullName(firstName, lastName)}.`);
+    record(life, 'life', `I changed my name to ${characterName(character)}.`);
   }
   return null;
 }

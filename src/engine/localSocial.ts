@@ -53,9 +53,9 @@ function preview(life: Life, id: string, slot: number, origin: number, interest?
   const legacySurname = npcSurnames[random.integer(0, npcSurnames.length - 1)]!;
   const legacyGiven = random.pick(npcGivenNames[gender]);
   const region = countryOf(life.character.city);
-  const { name, lastName } = region === 'veyra' ? { name: `${legacyGiven} ${legacySurname}`, lastName: legacySurname } :
+  const { name, lastName, nameOrder } = region === 'veyra' ? { name: `${legacyGiven} ${legacySurname}`, lastName: legacySurname, nameOrder: undefined } :
     culturalIdentity(region, gender, npcRandom(life, `venue-name:${id}`));
-  const person = { ...makeNpc(life, id, Math.min(114, age), 'Acquaintance', name, { gender }), lastName };
+  const person = { ...makeNpc(life, id, Math.min(114, age), 'Acquaintance', name, { gender }), lastName, ...(nameOrder && { nameOrder }) };
   if (age >= 115) person.alive = false;
   const profile = initialNpcProfile(life, person);
   if (person.age >= 65) {

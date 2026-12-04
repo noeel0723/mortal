@@ -1,4 +1,5 @@
 import { decodeLife } from './codec.ts';
+import { characterName } from '../engine/personNames.ts';
 import type { Life } from '../engine/types.ts';
 
 type Bind = string | number;
@@ -52,7 +53,7 @@ export async function migrate(database: Database) {
 
 export function summarize({ life, id, revision, updatedAt }: Slot): SaveSummary {
   const { character, year } = life;
-  return { id, revision, updatedAt, name: `${character.firstName} ${character.lastName}`, city: character.city,
+  return { id, revision, updatedAt, name: characterName(character), city: character.city,
     age: character.age, year, completed: Number(!!character.causeOfDeath) };
 }
 

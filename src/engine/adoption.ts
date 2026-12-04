@@ -43,10 +43,10 @@ function candidatesAt(life: Life, year: number, city: City, mode: 'catalog' | 'a
     const originalAge = index < 3 ? index + 1 : random.integer(1, 3);
     const age = mode === 'catalog' ? olderAges[index - 3] ?? originalAge : originalAge;
     const birthplace = locations[random.integer(0, locations.length - 1)]!;
-    const { name, lastName } = region === 'veyra' ? { name: `${legacyGiven} ${legacySurname}`, lastName: legacySurname } :
+    const { name, lastName, nameOrder } = region === 'veyra' ? { name: `${legacyGiven} ${legacySurname}`, lastName: legacySurname, nameOrder: undefined } :
       culturalIdentity(region, gender, npcRandom(life, `adoption-name:${id}`, year));
     const person = { ...makeNpc(life, id, age, 'Child', name, { city, ...(region !== 'veyra' && { gender }), legacyAppearance: mode === 'review' }),
-      ...birthLocation(birthplace), lastName, ...(lastName && { birthSurname: lastName }) };
+      ...birthLocation(birthplace), lastName, ...(nameOrder && { nameOrder }), ...(lastName && { birthSurname: lastName }) };
     const background = backgrounds.splice(catalogRandom.integer(0, backgrounds.length - 1), 1)[0]!;
     const placed = Object.hasOwn(life.social.children, legacyId) ? findContact(life, legacyId) : undefined;
     return { excluded: Object.hasOwn(life.social.children, id) || (placed?.name === person.name && placed.birthCity === birthplace),

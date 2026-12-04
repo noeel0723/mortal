@@ -1,0 +1,43 @@
+import type { CityId, countries } from './geography.ts';
+
+type LegacyCity = typeof countries['veyra' | 'us' | 'jp' | 'id']['cities'][number];
+type VenueNames = readonly [bar: string, nightclub: string, cafe: string, restaurant: string, gym: string,
+  library: string, community: string, salon: string, hospital: string, clinic: string];
+
+export const expandedVenueNames: Record<Exclude<CityId, LegacyCity>, VenueNames> = {
+  london: ["The Gilded Finch", "Glassline", "Copper Kettle Coffee", "Juniper Table", "Foundry Fitness", "Willowbank Library", "Maple Yard Community Hall", "Moss & Mirror", "Hawkeswell Hospital", "Briar Lane Clinic"],
+  manchester: ["The Loom & Lamp", "North Circuit", "Spindle Coffee", "Redbrick Pantry", "Anvil Training Club", "Birchfield Library", "Canal Gate Community Centre", "Thread & Trim", "Millbrook General Hospital", "Wharf Lane Clinic"],
+  birmingham: ["The Brass Otter", "Switchyard", "Mallow Coffee", "The Cardamom Room", "Forge Strength Club", "Rowan Green Library", "Tern Hall", "Bracken Studio", "Alderholt Hospital", "Hazel Lane Health Centre"],
+  liverpool: ["The Lantern Quay", "Deepwater Room", "Harbour Oat Café", "Salt & Thyme", "Dock Rope Fitness", "Plover Street Library", "Seaward Community Hall", "Pearl Comb Studio", "Tidecross Hospital", "Mariner Lane Clinic"],
+  edinburgh: ["The Heather Stag", "Stone Vault", "Rowan & Oat", "The Thistle Table", "Braeside Training Club", "Cairnfield Library", "Lochburn Meeting House", "Fern & Fringe", "Dunmuir Hospital", "Heatherbank Clinic"],
+  seoul: ["Dalbit Pocha", "Neon Bada", "Bomnal Coffee", "Soban Kitchen", "Baram Fitness", "Saebyeok Library", "Jageun Maeul Community Hall", "Nabi Hair Studio", "Solmaru General Hospital", "Yeonhwa Clinic"],
+  busan: ["Mulbit Pocha", "Blue Breakwater", "Haepung Coffee", "Dodam Sikdang", "Pado Training Club", "Pureun Dol Library", "Gureum Neighbourhood Hall", "Bada Gyeol Salon", "Songa Medical Center", "Saetbyeol Clinic"],
+  incheon: ["Jinhae Taproom", "Night Ferry", "Morae Coffee", "Haemil Table", "Gireum Fitness", "Noeul Library", "Dalmaji Community Hall", "Yeoul Studio", "Onbit Hospital", "Saerim Family Clinic"],
+  daegu: ["Maeum Pocha", "Vinyl Gorae", "Dalgona Corner", "Ara Sikdang", "Solsup Fitness", "Bitnuri Library", "Maehwa Community Centre", "Nare Hair Room", "Cheongdam General Hospital", "Hayan Clinic"],
+  daejeon: ["Byeolbit Taproom", "Orbit Room", "Neutinamu Coffee", "Jarim Kitchen", "Dodream Fitness", "Seorim Library", "Duru Community Hall", "Miso Salon", "Hanbyeol Hospital", "Saegil Clinic"],
+  paris: ["Le Zinc d’Opale", "Minuit Indigo", "Café des Hirondelles", "La Table du Tilleul", "Atelier du Mouvement", "Bibliothèque des Glycines", "Maison de quartier des Aulnes", "Salon Mèche d’Or", "Hôpital des Saules", "Clinique du Marronnier"],
+  lyon: ["Le Comptoir des Lucioles", "La Verrière Nocturne", "Café du Sureau", "La Marmite des Canuts", "Salle du Belvédère", "Médiathèque des Tisserands", "Maison de quartier des Treilles", "Salon Clair de Lune", "Hôpital des Sources", "Clinique de la Roseraie"],
+  marseille: ["Le Verre Salé", "La Crique Électrique", "Café des Goélands", "La Table du Safran", "Salle du Mistral", "Bibliothèque des Tamaris", "Maison du Quartier des Pins", "Salon Écume", "Hôpital de la Pinède", "Clinique du Cap Blanc"],
+  bordeaux: ["Le Chêne Liège", "Les Heures Pourpres", "Café des Galets", "L’Assiette des Vendanges", "Salle du Verger", "Médiathèque de la Garenne", "Maison des Tonneliers", "Salon de l’Aubépine", "Hôpital des Ormes", "Clinique des Prunelles"],
+  toulouse: ["Le Bistrot du Pastel", "La Fabrique Nocturne", "Café des Violettes", "La Table de Brique", "Salle des Cèdres", "Bibliothèque des Écluses", "Maison du Canal Fleuri", "Salon du Laurier", "Hôpital de la Plaine Rose", "Clinique des Peupliers"],
+  berlin: ["Zum Kupferfuchs", "Lichtwerk", "Kaffee Kranich", "Tisch am Kanal", "Kraftwerkstatt Birke", "Stadtteilbibliothek Eichenweg", "Nachbarschaftshaus Fliederhof", "Salon Goldfaden", "Klinikum Silberhain", "Praxis an der Lindenallee"],
+  munich: ["Zum Silberhirsch", "Nachtglas", "Kaffee Morgenrot", "Küche am Auenweg", "Trainingshaus Fichtenring", "Stadtteilbibliothek Amselweg", "Bürgerhaus Bergwiese", "Salon Kornblume", "Klinikum Oberanger", "Praxis am Birkenplatz"],
+  hamburg: ["Zum Nebelkutter", "Nachtpier", "Kaffee Elbmohn", "Speisekammer am Speicher", "Hafenkraft Training", "Stadtteilbibliothek Möwenstieg", "Nachbarschaftshaus Deichgarten", "Salon Perlmutt", "Klinikum Am Fleetbogen", "Praxis Windrose"],
+  frankfurt: ["Zum Grünen Apfel", "Takt am Main", "Kaffee Quitte", "Tisch am alten Tor", "Kraftstudio Uferbogen", "Stadtteilbibliothek Pappelweg", "Bürgerhaus Apfelgarten", "Salon Fadenlicht", "Klinikum Mainwiese", "Praxis am Rosensteg"],
+  cologne: ["Zum Messingspatz", "Rheintakt", "Kaffee Veilchen", "Küche am Efeuhof", "Trainingshaus Uferlicht", "Stadtteilbibliothek Weidenpfad", "Bürgerhaus Kieselgarten", "Salon Kirschblüte", "Klinikum Am Rabenpark", "Praxis am Ulmenhof"],
+  rome: ["Il Calice d’Alloro", "Sottoscala Notturno", "Caffè del Glicine", "Trattoria del Melograno", "Palestra Quercia", "Biblioteca dei Cipressi", "Casa di Quartiere Fonteluce", "Salone Ramo d’Oro", "Ospedale dei Lecci", "Ambulatorio Viale dei Tigli"],
+  milan: ["Il Bicchiere Blu", "Officina Notte", "Caffè del Gelso", "Tavola dei Navigli", "Palestra Acciaio", "Biblioteca del Cortile Verde", "Centro Civico delle Robinie", "Salone Filo di Seta", "Ospedale della Brughiera", "Ambulatorio Porta Chiara"],
+  naples: ["Il Faro di Rame", "Bassa Marea Club", "Caffè del Limone", "Trattoria di Pietrachiara", "Palestra Scoglio Vivo", "Biblioteca degli Oleandri", "Casa di Quartiere Vento Marino", "Salone Conchiglia", "Ospedale del Golfo Azzurro", "Ambulatorio Vico delle Ginestre"],
+  florence: ["Il Gallo di Bronzo", "Lanterna Elettrica", "Caffè del Giaggiolo", "Osteria del Pontequieto", "Palestra Arcoforte", "Biblioteca della Loggia Verde", "Centro Civico delle Magnolie", "Salone Seta Viola", "Ospedale Colle Serena", "Ambulatorio Borgo dei Faggi"],
+  turin: ["Il Bicchiere d’Ambra", "Club Mezzanotte", "Caffè dei Portici", "Tavola del Nocciolo", "Palestra Ferro e Neve", "Biblioteca delle Betulle", "Casa di Quartiere Montebianco", "Salone Frangia di Luce", "Ospedale delle Alpi Piane", "Ambulatorio Dora Verde"],
+  beijing: ["Bei Feng Tavern", "Jin Deng Night Room", "Xinghua Coffee", "Hutong Plum Kitchen", "Songlin Fitness", "Shuyuan Library", "Chunming Community Centre", "Yuzhi Hair Studio", "Baishan General Hospital", "Ming'an Family Clinic"],
+  shanghai: ["Huangpu Lantern Bar", "Bailu After Dark", "Wutong Coffee", "Lanwan Dining Room", "Yunhe Fitness", "Qingshu Library", "Xinpu Community Centre", "Moli Hair Studio", "Huayuan General Hospital", "Lanqiao Clinic"],
+  guangzhou: ["Nanfeng Tavern", "Haizhu Night Room", "Kapok Coffee", "Lingnan Table", "Zhuhai Strength Club", "Hongmian Library", "Lianhua Community Centre", "Jade Thread Salon", "Qiaonan Hospital", "Yuehe Clinic"],
+  shenzhen: ["Hai Feng Taproom", "Lan Guang Club", "Qiyun Coffee", "Xinghe Kitchen", "Nanling Fitness", "Yueguang Library", "Bishui Community Centre", "Lvxiu Hair Studio", "Changlan Hospital", "Qingsong Clinic"],
+  chengdu: ["Jinli Lantern Bar", "Chuan Sound Room", "Ginkgo Coffee", "Shu Courtyard Kitchen", "Qingzhu Fitness", "Moxiang Library", "Jinyu Community Centre", "Bamboo Silk Studio", "Jinchuan General Hospital", "Rongxin Clinic"],
+  sydney: ["The Paperbark Hotel", "Low Tide Social", "Kookaburra Coffee", "Harbour Lime Kitchen", "Sandstone Fitness", "Banksia Library", "Ironbark Community Hall", "Shell & Shear", "Saltwater General Hospital", "Grevillea Family Clinic"],
+  melbourne: ["The Tram Bell", "Laneway Circuit", "Wattle Seed Coffee", "Bluestone Table", "Railyard Training Club", "Bottlebrush Library", "Bricklane Community Centre", "Comb & Co.", "Wattle Creek Hospital", "Spotted Gum Clinic"],
+  brisbane: ["The Fig Tree Hotel", "After Current", "Jacaranda Coffee", "River Fig Kitchen", "Riverbend Fitness", "Koel Street Library", "Paperbark Community Hall", "Frangipani Hair Studio", "Coralbank Hospital", "Kestrel Family Clinic"],
+  perth: ["The Quokka Arms", "West Current Club", "Saltbush Coffee", "Marri Table", "Dune Line Fitness", "Karri Grove Library", "Sheoak Community Centre", "Sea Glass Salon", "Wandoo Hospital", "Jarrah Grove Clinic"],
+  adelaide: ["The Mallee Wren", "Amber Lane Club", "Peppermint Gum Coffee", "Orchard & Vine", "Ridgeline Training Club", "Golden Wattle Library", "Swallowtail Community Hall", "Ochre & Comb", "Gumrise Hospital", "Bluebush Family Clinic"],
+};

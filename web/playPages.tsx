@@ -1,5 +1,6 @@
 import { careClinicalLink, defaultChoice, salonSpaMenu, styleGroups, styleScreen, styleScreens, type StyleRow, type StyleScreen } from '../src/styleView';
 import { stylePreview, styleQuote } from '../src/engine/personalStyle';
+import { characterName } from '../src/engine/personNames';
 import { styleItems } from '../src/data/personalStyle';
 import { webAppearanceCatalog } from './appearanceCatalog';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -477,9 +478,9 @@ function IdentityPage({ life }: { life: Life }) {
           event.preventDefault();
           if (!busy && !issue) void save({ type: 'change-name', ...name });
         }}>
-          <label>First name<input value={name.firstName} maxLength={28} required
+          <label>{life.character.nameOrder ? 'Given name' : 'First name'}<input value={name.firstName} maxLength={28} required
             onChange={(event) => editName({ ...name, firstName: event.target.value })} /></label>
-          <label>{mononym ? 'Last name (optional)' : 'Last name'}<input value={name.lastName} maxLength={28} required={!mononym}
+          <label>{mononym ? 'Last name (optional)' : life.character.nameOrder ? 'Family name' : 'Last name'}<input value={name.lastName} maxLength={28} required={!mononym}
             onChange={(event) => editName({ ...name, lastName: event.target.value })} /></label>
           {issue && <p>{issue}</p>}
           <Button type="submit" kind="primary" disabled={busy || !!issue}>Save Name</Button>
@@ -837,7 +838,7 @@ function Finances({ life, historyOnly = false, go }: { life: Life; historyOnly?:
 
 function AssetsPage({ life, go }: { life: Life; go: Navigate }) {
   const [finances, setFinances] = useState(false);
-  const { firstName, lastName, appearance, age, gender } = life.character;
+  const { appearance, age, gender } = life.character;
   return <>
     <PageGroup title="Banking">
       <MenuRow icon="bank" title="Finances" detail="View your finances" opensDialog onClick={() => setFinances(true)} />
@@ -858,7 +859,7 @@ function AssetsPage({ life, go }: { life: Life; go: Navigate }) {
     {finances && <DetailDialog title="Finances" variant="finances" titleIcon={<Icon name="bank" />} onDismiss={() => setFinances(false)}
       identity={<div className="finance-identity">
         <Portrait appearance={appearance} age={age} gender={gender} />
-        <div><strong>{firstName} {lastName}</strong><span>You</span></div>
+        <div><strong>{characterName(life.character)}</strong><span>You</span></div>
       </div>}>
       <Rows items={financeSummaryRows(life)} />
     </DetailDialog>}
@@ -1845,7 +1846,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'family-tree':
       return <>
         <PageGroup title="You"><MenuRow avatar={<Portrait appearance={character.appearance} age={character.age} gender={character.gender} />}
-          title={`${character.firstName} ${character.lastName}`} detail={`Born ${character.birthYear}`} onClick={() => go('player-profile')} /></PageGroup>
+          title={characterName(character)} detail={`Born ${character.birthYear}`} onClick={() => go('player-profile')} /></PageGroup>
         {familyTreeGroups(life).map(({ label, people }) => <PageGroup key={label} title={label}>
           {people.map((person) => <PersonRow key={person.id} life={life} person={person} detail={childParents(life, person)}
             onClick={() => go('tree-person', person.id)} />)}
@@ -1885,7 +1886,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         </PageGroup>;
       }) : <p className="play-empty">Your relationship history is empty.</p>;
     case 'player-profile':
-      return <PageGroup title={`${character.firstName} ${character.lastName}`}>
+      return <PageGroup title={characterName(character)}>
         <div className="profile-art"><Portrait appearance={character.appearance} age={character.age} gender={character.gender} label="Your portrait" large /></div>
         <Rows items={[
           { label: character.causeOfDeath ? 'Age at death' : 'Age', value: character.age },
@@ -2230,7 +2231,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       const skills = finalSkillRows(life);
       return <>
         <PageGroup title="Biography">
-          <MenuRow icon="person" title={`${character.firstName} ${character.lastName}`} detail={`${character.birthYear}–${life.year}`} />
+          <MenuRow icon="person" title={characterName(character)} detail={`${character.birthYear}–${life.year}`} />
           <Rows items={[
             { label: 'Age at death', value: character.age }, { label: 'Cause of death', value: character.causeOfDeath },
             { label: 'Education', value: educationStatus(life) }, { label: 'Final bank balance', value: money(character.bank) },

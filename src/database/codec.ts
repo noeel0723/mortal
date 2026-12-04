@@ -64,8 +64,9 @@ function savedPerson(person: unknown, withAppearance: boolean): person is Record
   if (!record(person)) return false;
   const bond = person.bond;
   return typeof person.id === 'string' && typeof person.name === 'string' && integer(person.age, 0, maxAge) &&
+    (person.nameOrder === undefined || (person.nameOrder === 'family-first' && typeof person.lastName === 'string')) &&
     (person.lastName === undefined || person.lastName === '' || (typeof person.lastName === 'string' &&
-      person.name.endsWith(` ${person.lastName}`))) &&
+      (person.nameOrder === 'family-first' ? person.name.startsWith(`${person.lastName} `) : person.name.endsWith(` ${person.lastName}`)))) &&
     (person.birthSurname === undefined || validBirthSurname(person.birthSurname)) &&
     (person.surnameRepair === undefined || (person.surnameRepair === 'assigned-lineage' && person.role === 'Grandparent' &&
       typeof person.lastName === 'string' && person.birthSurname === undefined)) &&
@@ -175,6 +176,7 @@ export function decodeLife(json: string): Life {
   if (!integer(version, 1, 11)) throw new Error('This saved life uses an unsupported version.');
   const { character, family, schoolContacts, journal, pending, scheduled, seen, usedActions, transactions, year } = value;
   if (!record(character) || typeof character.firstName !== 'string' || typeof character.lastName !== 'string' ||
+    (character.nameOrder !== undefined && character.nameOrder !== 'family-first') ||
     validateProfile(character as ProfileInput) || !validBirthLocation(character) || (character.birthSurname !== undefined &&
       !validBirthSurname(character.birthSurname) && !(character.birthSurname === '' && character.country === 'Indonesia')) ||
     (character.genderIdentity !== undefined && !identityGenders.some((gender) => gender === character.genderIdentity)) ||

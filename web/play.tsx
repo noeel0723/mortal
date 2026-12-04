@@ -5,6 +5,7 @@ import { hasVisionPrescription, visionCorrected } from '../src/engine/appearance
 import { hasMetPlayer } from '../src/engine/introductions';
 import { caseVisibleToPlayer } from '../src/engine/health';
 import { playerPatient } from '../src/engine/healthTypes';
+import { characterName } from '../src/engine/personNames';
 import { findContact, isSchoolStage } from '../src/engine/school';
 import type { Character, JournalEntry, Life, Stat } from '../src/engine/types';
 import { educationTab } from '../src/educationView';
@@ -22,7 +23,7 @@ const primaryStats = ['happiness', 'health', 'smarts', 'looks'] as const;
 
 function Profile({ life, open }: { life: Life; open: () => void }) {
   const { character } = life;
-  const name = `${character.firstName} ${character.lastName}`;
+  const name = characterName(character);
   const education = educationStatus(life);
   const status = isSchoolStage(life.academic.enrollment?.level) ? `${education} student` : education;
   return (

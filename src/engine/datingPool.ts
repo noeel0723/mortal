@@ -1,5 +1,5 @@
 import { jobs, legacyRecruitmentJobs } from '../data/jobs.ts';
-import { institutionById, legacyDatingPrograms, npcAcademicPrograms } from '../data/academics.ts';
+import { institutionById, legacyDatingPrograms, npcProgramsIn } from '../data/academics.ts';
 import { npcGivenNames, npcSurnames } from '../data/npcNames.ts';
 import { genders } from '../data/veyra.ts';
 import { countryCities, countryOf } from '../data/geography.ts';
@@ -39,9 +39,9 @@ export function datingCandidate(life: Life, index: number, background: 1 | 2 | 3
   const surnameIndex = (index + Math.floor(npcRandom(life, 'dating-pool-names', life.year).next() * npcSurnames.length)) % npcSurnames.length;
   const legacySurname = npcSurnames[surnameIndex]!;
   const legacyGiven = random.pick(npcGivenNames[gender]);
-  const { name, lastName } = region === 'veyra' ? { name: `${legacyGiven} ${legacySurname}`, lastName: legacySurname } :
+  const { name, lastName, nameOrder } = region === 'veyra' ? { name: `${legacyGiven} ${legacySurname}`, lastName: legacySurname, nameOrder: undefined } :
     culturalIdentity(region, gender, npcRandom(life, `${id}:dating-name`));
-  const person = { ...makeNpc(life, id, age, 'Acquaintance', name, { city, gender, legacyAppearance: true }), lastName };
+  const person = { ...makeNpc(life, id, age, 'Acquaintance', name, { city, gender, legacyAppearance: true }), lastName, ...(nameOrder && { nameOrder }) };
   const profile = { ...initialNpcProfile(life, person), datingGoal: random.pick(goals) };
   const credential = random.integer(2, age < 21 ? 3 : age < 25 ? 4 : 5);
   profile.education = educationLevels[credential]!;
@@ -83,8 +83,9 @@ function setCandidateBackground(life: Life, person: SocialPerson, profile: NpcPr
   const retired = age >= 70 || (age >= 65 && status < .75);
   const duration = background >= 4 ? programYears : legacyProgramYears;
   const region = countryOf(person.city);
-  const completed = (background === 2 ? legacyDatingPrograms : npcAcademicPrograms).filter((program) =>
-    institutionById.get(program.institutionId)?.countryId === region && program.level !== 'equivalency' && age >= 18 + duration(program) &&
+  const catalog = background === 2 ? legacyDatingPrograms.filter(({ institutionId }) => institutionById.get(institutionId)?.countryId === region) :
+    npcProgramsIn(region);
+  const completed = catalog.filter((program) => program.level !== 'equivalency' && age >= 18 + duration(program) &&
     qualifications.indexOf(program.level) <= credential);
   const highest = completed.at(-1)?.level;
   const level = completed.filter((program) => program.level === highest);

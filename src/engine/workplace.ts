@@ -2,7 +2,7 @@ import { employerById, employersForJob, workplaceOffersPromotion, workplaceOffer
 import { jobs, jobById } from '../data/jobs.ts';
 import type { Job } from '../data/jobs.ts';
 import { professionForJob, professions } from '../data/professions.ts';
-import { institutionById, npcAcademicPrograms } from '../data/academics.ts';
+import { npcProgramsIn } from '../data/academics.ts';
 import { birthLocation, countryOf, residenceLocation } from '../data/geography.ts';
 import type { City } from '../data/geography.ts';
 import { meetsJobQualification } from './academicRequirements.ts';
@@ -96,7 +96,7 @@ function roleAt(employerId: string, industry: Industry, index: number) {
 
 function credentialFor(job: Job, city: City) {
   if (!job.tags.length && (!job.qualification || job.qualification === 'high-school')) return undefined;
-  return npcAcademicPrograms.find((program) => institutionById.get(program.institutionId)?.countryId === countryOf(city) && program.level !== 'equivalency' &&
+  return npcProgramsIn(countryOf(city)).find((program) => program.level !== 'equivalency' &&
     meetsJobQualification(job, { level: program.level, careerEligibility: program.careerEligibility }) && Number.isFinite(programYears(program)));
 }
 

@@ -1,4 +1,5 @@
 import { genderLabels } from './data/veyra.ts';
+import { characterName } from './engine/personNames.ts';
 import { identityGenders, loveInterestGender, playerGender, sexualities } from './engine/identity.ts';
 import type { IdentityAction, Sexuality } from './engine/identity.ts';
 import type { Life } from './engine/types.ts';
@@ -18,7 +19,7 @@ export function identityValues(life: Life) {
   const { character } = life;
   return {
     gender: genderLabels[playerGender(character)],
-    name: `${character.firstName} ${character.lastName}`,
+    name: characterName(character),
     sexuality: character.sexuality ? sexualityLabels[character.sexuality] : 'Not specified',
   };
 }

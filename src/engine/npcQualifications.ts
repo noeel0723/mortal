@@ -1,4 +1,4 @@
-import { institutionById, npcAcademicPrograms, programById } from '../data/academics.ts';
+import { institutionById, npcProgramsIn, programById } from '../data/academics.ts';
 import type { Program } from '../data/academics.ts';
 import type { Job } from '../data/jobs.ts';
 import { hasProfessionalCertificate, professionForJob } from '../data/professions.ts';
@@ -30,8 +30,7 @@ export function programPrerequisite(program: Program, prerequisiteId?: string): 
   const remembered = inferredPrerequisites.get(program);
   if (remembered !== undefined) return remembered ?? undefined;
   const country = institutionById.get(program.institutionId)?.countryId;
-  const candidates = npcAcademicPrograms.filter((candidate) =>
-    candidate.level === program.requires && institutionById.get(candidate.institutionId)?.countryId === country);
+  const candidates = npcProgramsIn(country).filter((candidate) => candidate.level === program.requires);
   const choice = candidates.reduce<Program | undefined>((best, candidate) => {
     if (candidate.level === 'equivalency' || !meetsProgramPrerequisite(program, candidate.level, candidate.id)) return best;
     if (!best) return candidate;

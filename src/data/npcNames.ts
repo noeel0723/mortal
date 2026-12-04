@@ -1,6 +1,8 @@
 import { givenNames, surnames } from './veyra.ts';
 import type { Gender } from '../engine/types.ts';
 import type { CountryId } from './geography.ts';
+import type { NameOrder } from '../engine/personNames.ts';
+import { expandedNpcNames } from './expandedNpcNames.ts';
 
 // Curated selections from US Census name data, England and Wales name records,
 // and Japanese name surveys. Japanese names use romanized spellings.
@@ -79,10 +81,11 @@ const indonesian = {
   surnames: ['Pratama', 'Maharani', 'Saputra', 'Purnama', 'Permata', 'Wibowo', 'Wijaya', 'Santoso', 'Kusuma', 'Nugraha', 'Putra', 'Lestari', 'Wardana', 'Hidayat', 'Firmansyah', 'Anwar', 'Hakim', 'Rahman', 'Mahendra', 'Utama', 'Ningsih', 'Damayanti', 'Kurniawan', 'Hartono', 'Simanjuntak', 'Siregar', 'Manurung', 'Nasution', 'Pangaribuan', 'Situmorang', 'Sitorus', 'Tanuwijaya', 'Kalla', 'Lihawa', 'Tangkilisan', 'Paat'],
 };
 
-export type NamePool = Record<Gender, readonly string[]> & { surnames: readonly string[]; mononymChance?: number };
+export type NamePool = Record<Gender, readonly string[]> & { surnames: readonly string[]; mononymChance?: number; nameOrder?: NameOrder };
 export const culturalNames: Record<CountryId, NamePool> = {
   veyra: { ...npcGivenNames, surnames: npcSurnames }, us: { ...american, woman: [...american.woman, 'Olivia'], man: [...american.man, 'Ethan'],
     surnames: [...american.surnames, 'Mitchell', 'Bennett'] }, jp: japanese, id: { ...indonesian, mononymChance: .17 },
+  ...expandedNpcNames,
 };
 
 export const namePoolDistribution = {
@@ -90,4 +93,11 @@ export const namePoolDistribution = {
   us: [['us', 84], ['jp', 8], ['id', 8]],
   jp: [['jp', 84], ['us', 8], ['id', 8]],
   id: [['id', 84], ['us', 8], ['jp', 8]],
+  gb: [['gb', 84], ['au', 8], ['fr', 8]],
+  kr: [['kr', 84], ['jp', 8], ['cn', 8]],
+  fr: [['fr', 84], ['de', 8], ['it', 8]],
+  de: [['de', 84], ['fr', 8], ['gb', 8]],
+  it: [['it', 84], ['fr', 8], ['de', 8]],
+  cn: [['cn', 84], ['kr', 8], ['id', 8]],
+  au: [['au', 84], ['gb', 8], ['cn', 8]],
 } as const satisfies Record<CountryId, readonly [readonly [CountryId, number], ...(readonly [CountryId, number])[]]>;

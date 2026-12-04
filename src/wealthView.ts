@@ -8,6 +8,7 @@ import { incomeTax, livingBudget } from './engine/finance.ts';
 import { childSupportDue, dependentChildren, householdContribution } from './engine/household.ts';
 import { localExpense } from './engine/pricing.ts';
 import { estate } from './engine/wealth.ts';
+import { characterName } from './engine/personNames.ts';
 import { instruments } from './engine/wealthTypes.ts';
 import type { InstrumentId, LoanTerm, WealthAction } from './engine/wealthTypes.ts';
 import type { Life } from './engine/types.ts';
@@ -60,10 +61,9 @@ export function currentFinanceSummary(life: Life) {
 }
 
 export function financeSummaryRows(life: Life) {
-  const { character: { firstName, lastName } } = life;
   const { cash, savings, portfolio, annualIncome, monthlyOutflow, assets, liabilities, total } = currentFinanceSummary(life);
   return [
-    { label: 'Name', value: `${firstName} ${lastName}` },
+    { label: 'Name', value: characterName(life.character) },
     { label: 'Bank Balance', value: money(cash) },
     { label: 'Savings', value: money(savings) },
     { label: 'Investment Portfolio', value: money(portfolio) },
