@@ -13,6 +13,7 @@ import type { VisitOption } from '../src/healthView.ts';
 import { money, statLabels } from '../src/i18n/en.ts';
 import { clinicalCaseOptions, medicalOption } from '../src/medicalView.ts';
 import type { MedicalMenu, MedicalOption } from '../src/medicalView.ts';
+import type { MedicalExpense } from '../src/engine/advancedMedicalTypes.ts';
 
 export const doctorServices = {
   doctor: { title: 'Medical Doctor', detail: 'Visit a doctor.', icon: 'medical' },
@@ -48,14 +49,25 @@ export function primaryCareService(item: IllnessCase): DoctorService {
   return 'doctor';
 }
 
-export type Appointment = { action: Action; label: string; facility?: string; fee?: string; coverage?: string; reputation?: number; issue: string | null; asksParent?: true };
+export type Appointment = { action: Action; label: string; facility?: string; fee?: string; coverage?: string; payment?: MedicalExpense;
+  reputation?: number; issue: string | null; asksParent?: true };
 
-export function basicAppointment({ label, visit, facility, fee, reputation, issue, covered, asksParent }: VisitOption): Appointment {
-  return { action: { type: 'healthcare', visit }, label, facility, fee, reputation, issue, asksParent, coverage: covered && `Public care covers ${covered}.` };
+export function medicalCostRows(payment: MedicalExpense) {
+  return [
+    { label: 'Gross treatment cost', value: money(payment.gross) },
+    { label: 'Public coverage', value: money(payment.public) },
+    { label: 'Private insurance', value: money(payment.insurer) },
+    { label: 'Patient payment', value: money(payment.patient) },
+  ];
 }
 
-export function clinicalAppointment({ label, visit, price, coverage, issue, asksParent }: MedicalOption): Appointment {
-  return { action: { type: 'medical', visit }, label, fee: price, coverage, issue, asksParent };
+export function basicAppointment({ label, visit, facility, fee, reputation, issue, covered, payment, asksParent }: VisitOption): Appointment {
+  return { action: { type: 'healthcare', visit }, label, facility, fee, reputation, issue, payment, asksParent,
+    coverage: covered && `Public care covers ${covered}.` };
+}
+
+export function clinicalAppointment({ label, visit, price, coverage, payment, issue, asksParent }: MedicalOption): Appointment {
+  return { action: { type: 'medical', visit }, label, fee: price, payment, coverage, issue, asksParent };
 }
 
 function routine(life: Life, service: keyof typeof screeningNames) {

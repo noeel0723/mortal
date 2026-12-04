@@ -3,7 +3,8 @@ import { clubOffered, isSchoolClubId } from '../data/schoolClubs.ts';
 import { academicDecisionIds, academicLevels, educationPaths, scholarshipKinds, tuitionFunding } from '../engine/academicTypes.ts';
 import { currentClass, findContact, isPeer, isSchoolStage } from '../engine/school.ts';
 import { isParent } from '../engine/npcs.ts';
-import { validQuotedCost } from '../engine/pricing.ts';
+import { programTuitionBase, validQuotedCost } from '../engine/pricing.ts';
+import { policyForCity } from '../data/nationalPolicies.ts';
 import type { Life } from '../engine/types.ts';
 
 const qualifications = ['high-school', 'vocational', 'undergraduate', 'postgraduate'];
@@ -51,7 +52,7 @@ export function validAcademicState(value: unknown, birthYear: number, year: numb
     const program = record(app) && typeof app.programId === 'string' ? programById.get(app.programId) : undefined;
     return !!program && record(app) && dated(app.year) && app.id === `${program.id}-${app.year}` && stat(app.score) &&
       results.some((result) => result === app.result) &&
-      (app.tuition === undefined || (app.result !== 'rejected' && validQuotedCost(app.tuition, program.tuition)));
+      (app.tuition === undefined || (app.result !== 'rejected' && validQuotedCost(app.tuition, programTuitionBase(program))));
   })) return false;
   if (new Set(applications.map((app) => app.id)).size !== applications.length) return false;
 
@@ -89,6 +90,7 @@ export function validAcademicState(value: unknown, birthYear: number, year: numb
   if (enrollment === null) return true;
   if (!record(enrollment) || typeof enrollment.id !== 'string' || typeof enrollment.programId !== 'string' ||
     !knownInstitution(enrollment.institutionId) || !validLevel(enrollment.level) || !dated(enrollment.startedYear) ||
+    (enrollment.policyVersion !== undefined && (enrollment.policyVersion !== 1 || !isSchoolStage(enrollment.level))) ||
     !int(enrollment.duration, 1, 10) || !int(enrollment.yearsCompleted, 0, enrollment.duration - 1) ||
     !int(enrollment.yearsFunded, enrollment.yearsCompleted, enrollment.yearsCompleted + 1) ||
     !stat(enrollment.performance) || typeof enrollment.performanceRecorded !== 'boolean' ||
@@ -104,8 +106,11 @@ export function validAcademicState(value: unknown, birthYear: number, year: numb
     (enrollment.clubYears !== undefined && (!enrollment.extracurricular || !int(enrollment.clubYears, 1, 115))) ||
     (enrollment.clubLeader !== undefined && (enrollment.clubLeader !== true || !int(enrollment.clubYears, 2, 115)))) return false;
   if (isSchoolStage(enrollment.level)) {
+    const campus = schoolCampusById.get(String(enrollment.institutionId));
+    const privateTuition = enrollment.policyVersion && campus && !campus.public &&
+      validQuotedCost(enrollment.tuition, policyForCity(campus.city).education.privateSchoolFee);
     return enrollment.programId === `school-${enrollment.level}` && schoolEnrollmentId(enrollment.id, enrollment.level, enrollment.institutionId) &&
-      enrollment.tuition === 0 && enrollment.yearsFunded === enrollment.yearsCompleted + 1;
+      (privateTuition || (enrollment.tuition === 0 && enrollment.yearsFunded === enrollment.yearsCompleted + 1));
   }
   const program = programById.get(enrollment.programId);
   return !!program && program.level === enrollment.level && program.institutionId === enrollment.institutionId &&

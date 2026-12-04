@@ -2,7 +2,10 @@ import { employerById, employersForJob, workplaceOffersPromotion, workplaceOffer
 import { jobs, jobById } from '../data/jobs.ts';
 import type { Job } from '../data/jobs.ts';
 import { professionForJob, professions } from '../data/professions.ts';
-import { npcProgramsIn } from '../data/academics.ts';
+import { npcProgramsIn, programAdmissionAge } from '../data/academics.ts';
+import { policyForCity } from '../data/nationalPolicies.ts';
+import { jobMinimumAge } from './career.ts';
+import { npcPensionIncome, npcRetirementReady } from './pension.ts';
 import { birthLocation, countryOf, residenceLocation } from '../data/geography.ts';
 import type { City } from '../data/geography.ts';
 import { meetsJobQualification } from './academicRequirements.ts';
@@ -15,7 +18,6 @@ import { npcNamePicker } from './npcNames.ts';
 import { ensureNpc, npcRandom, remember } from './npcs.ts';
 import { programPrerequisite, programYears, qualifiedNpc } from './npcQualifications.ts';
 import { npcSpecialtyPay } from './professionalDevelopment.ts';
-import { indexedCents } from './pricing.ts';
 import { national } from './world.ts';
 import { seededRandom } from './random.ts';
 import { workRoles } from './careerTypes.ts';
@@ -101,7 +103,7 @@ function credentialFor(job: Job, city: City) {
 }
 
 function entryAge(job: Job, credential: ReturnType<typeof credentialFor>) {
-  return Math.max(job.age, 18 + (credential ? programYears(credential) : 0) + job.experience);
+  return Math.max(job.age, (credential ? programAdmissionAge(credential) + programYears(credential) : 18) + job.experience);
 }
 
 function staffTitle(industry: Industry, index: number, job?: Job) {
@@ -209,7 +211,7 @@ export function ensureWorkplace(life: Life, employerId: string) {
     const random = npcRandom(life, id);
     const identity = pickName(seededRandom(random.integer(0, 0xffffffff)));
     const credential = job && credentialFor(job, employer.city);
-    const minAge = Math.max(index < 2 ? 30 : 18, job ? entryAge(job, credential) : 18);
+    const minAge = Math.max(index < 2 ? 30 : 18, job ? Math.max(entryAge(job, credential), jobMinimumAge(job, employer.city)) : 18);
     const age = random.integer(minAge, Math.max(minAge, index < 2 ? 57 : 49));
     const appearance = generateNpcAppearanceV2(life.seed, id, { age, gender: identity.gender });
     const member: WorkContact = {
@@ -240,13 +242,15 @@ export function advanceWorkplaceDepartures(life: Life) {
     const { ambition, discipline, riskTolerance } = profile.traits;
     const stress = 100 - employer.health;
     const current = profile.job ? jobById.get(profile.job) : undefined;
-    const vacancies = () => jobs.filter((job) => job.industry === current?.industry && qualifiedNpc(person.age, profile, job))
+    const vacancies = () => jobs.filter((job) => job.industry === current?.industry && person.age >= jobMinimumAge(job, person.city) &&
+      qualifiedNpc(person.age, profile, job))
       .flatMap((job) => employersForJob(job.id).filter((company) => company.id !== employerId && company.city === person.city &&
         leadershipAvailable(life, company.id, job, person.id) &&
         (life.world.employers[company.id]?.demand ?? 0) >= employer.demand).map((company) => ({ job, company })));
     let reason: EndReason | undefined;
-    if (profile.status === 'retired' || (person.age >= 65 && (person.age >= 70 || random.next() < .42))) reason = 'retired';
-    else if (employer.health < 42 && random.next() < (48 - employer.health) / 260) reason = 'redundant';
+    if (profile.status === 'retired' || npcRetirementReady(person, profile, !!current?.attributes.includes('health'), () => random.next())) reason = 'retired';
+    else if (employer.health < (policyForCity(person.city).employment.protection === 'extended' ? 38 : 42) &&
+      random.next() < (48 - employer.health) / 260) reason = 'redundant';
     else if (discipline < 35 && stress > 55 && random.next() < .035) reason = 'dismissed';
     else if (riskTolerance > 54 && employer.health < 57 && random.next() < .045) reason = 'resigned';
     const options = !reason && random.next() < (ambition > 65 ? .045 : .014) ? vacancies() : [];
@@ -264,7 +268,7 @@ export function advanceWorkplaceDepartures(life: Life) {
         profile.job = null;
         delete profile.professionalSpecialty;
         profile.status = reason === 'retired' ? 'retired' : 'seeking';
-        profile.income = reason === 'retired' ? indexedCents(12000, Math.round(10000 + (economy.priceIndex - 10000) * .45)) : 0;
+        profile.income = reason === 'retired' ? npcPensionIncome(person, profile, economy.priceIndex) : 0;
         person.occupation = reason === 'retired' ? 'Retired' : 'Job seeker';
       }
       const text = movement ? `${person.name} left for a ${movement.job.title} position at ${movement.company.name}.` :

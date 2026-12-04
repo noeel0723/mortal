@@ -115,6 +115,8 @@ export function answerProfessionalDecision(life: Life, choice: string) {
     !current.achievements?.some((entry) => entry.title === 'Professional Excellence' && entry.scenario === decision.scenario);
   delete life.career.professionalDecision;
   if (award) {
+    const bonus = Math.round(current.salary * .015);
+    if (bonus) record(life, 'career', 'I received a bonus for recognized professional work.', { bank: bonus }, 'employment-bonus');
     current.achievements = [...(current.achievements ?? []), { year: life.year, jobId: current.jobId, title: 'Professional Excellence', scenario: decision.scenario }];
   }
   if (choice !== 'refer') incidentalPractice(life, skill, success ? (paired ? 2 : 3) : 1, 72);

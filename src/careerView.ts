@@ -5,7 +5,8 @@ import { professionForJob, specialties } from './data/professions.ts';
 import { professionalScenarios } from './data/professionalEvents.ts';
 import { jobCompetencies } from './data/skillLinks.ts';
 import { skills } from './data/skills.ts';
-import { careerActionIssue, employmentStatus, retirementAge, vacancyIssue, vacancies } from './engine/career.ts';
+import { careerActionIssue, contractedWorkHours, employmentStatus, jobMinimumAge, vacancyIssue, vacancies } from './engine/career.ts';
+import { policyForCity } from './data/nationalPolicies.ts';
 import { meetsJobQualification } from './engine/academicRequirements.ts';
 import type { CareerAction, EmploymentType, Industry, JobApplication } from './engine/careerTypes.ts';
 import { financeLabels, livingBudget, outstanding, transactionCategory } from './engine/finance.ts';
@@ -120,15 +121,16 @@ export type Listing = ReturnType<typeof jobListings>[number];
 
 export function vacancyRows(listing: Listing, life: Life) {
   const { job, employer, salary, status, issue, application } = listing;
+  const adultAge = policyForCity(employer.city).legal.adulthood;
   return [
     { label: 'Employer', value: employer.name }, { label: 'City', value: employer.city },
     { label: 'Industry', value: job.industry }, { label: 'Employment type', value: employmentLabels[job.type] },
     { label: 'Industry hiring demand', value: `${life.world.industries[job.industry].demand} / 100` },
-    { label: 'Annual gross salary', value: money(salary) }, { label: 'Working week', value: `${job.hours} hrs` },
+    { label: 'Annual gross salary', value: money(salary) }, { label: 'Working week', value: `${contractedWorkHours(life, job, employer.city)} hrs` },
     { label: 'Typical work stress', value: `${job.stress}/100` },
-    ...(employer.city !== life.character.city ? [{ label: 'Work location', value: life.character.age < 18 ? 'Local jobs only for workers under 18' :
+    ...(employer.city !== life.character.city ? [{ label: 'Work location', value: life.character.age < adultAge ? `Local jobs only for workers under ${adultAge}` :
       `On-site in ${employer.city}. Commute from ${life.character.city} or relocate.` }] : []),
-    { label: 'Minimum age', value: job.age }, { label: 'Qualification', value: job.qualification ?? 'None required' },
+    { label: 'Minimum age', value: jobMinimumAge(job, employer.city) }, { label: 'Qualification', value: job.qualification ?? 'None required' },
     ...(job.tags.length ? [{ label: 'Relevant fields', value: job.tags.join(', ') }] : []),
     { label: 'Preferred skills', value: jobCompetencies(job).map((id) => skills[id].name).join(', ') },
     ...(job.skill ? [{ label: 'Required proficiency', value: `${skills[job.skill.id].name} · ${job.skill.minimum}%` }] : []),
@@ -208,7 +210,7 @@ export function professionalCredentials(life: Life) {
 }
 
 export function canShowRetirement(life: Life) {
-  return life.character.age >= retirementAge && life.career.retiredYear === null && !life.character.causeOfDeath;
+  return life.character.age >= policyForCity(life.character.city).pension.voluntaryAge && life.career.retiredYear === null && !life.character.causeOfDeath;
 }
 
 export function financeYears(life: Life) {

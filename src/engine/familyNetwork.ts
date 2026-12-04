@@ -1,4 +1,5 @@
 import { recordNotice } from './eventNotices.ts';
+import { policyForCity } from '../data/nationalPolicies.ts';
 import { familySurname, giveFamilyBirthSurname, initialLineageSurnames, lastNameOf, parentSurname } from './familyNames.ts';
 import { initializedLineage } from './geneticInheritance.ts';
 import { conditionInitialFamily } from './initialFamilyGenetics.ts';
@@ -164,6 +165,7 @@ function unionUpdate(life: Life, union: NpcUnion, a: Contact, b: Contact) {
   const loyalty = (first.traits.loyalty + second.traits.loyalty) / 2;
   const aligned = first.preferences.includes(b.gender) && second.preferences.includes(a.gender);
   const together = a.city === b.city;
+  const civil = policyForCity(a.city).family;
   const pending = union.separation && union.separation.resumed === undefined ? union.separation : undefined;
   if (pending) {
     if (year <= pending.year) return;
@@ -186,7 +188,11 @@ function unionUpdate(life: Life, union: NpcUnion, a: Contact, b: Contact) {
   } else if (!aligned || matched < .055 + (together ? 0 : .08)) {
     finishNpcUnion(life, union, 'breakup');
     return { kind: 'breakup', title: 'A Family Breakup', story: `${a.name} and ${b.name} stopped seeing each other.` } as const;
-  } else if (year - union.since >= 2 && together && matched < .17 + loyalty / 460) {
+  } else if (year - union.since >= 2 && together && Math.min(a.age, b.age) >= civil.marriageAge &&
+    first.savings >= Math.ceil(civil.marriageFee / 2) && second.savings >= Math.floor(civil.marriageFee / 2) &&
+    matched < .17 + loyalty / 460) {
+    first.savings -= Math.ceil(civil.marriageFee / 2);
+    second.savings -= Math.floor(civil.marriageFee / 2);
     union.married = year;
     return { kind: 'marriage', title: 'A Family Wedding', story: `${a.name} and ${b.name} got married.` } as const;
   }

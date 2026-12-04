@@ -4,6 +4,9 @@ import { employerById, employersForJob, workplaceOffersPromotion } from '../data
 import { jobById, jobs } from '../data/jobs.ts';
 import { hasProfessionalCertificate, professionForJob } from '../data/professions.ts';
 import type { Job } from '../data/jobs.ts';
+import { policyForCity, policyForCountry } from '../data/nationalPolicies.ts';
+import { countryOf } from '../data/geography.ts';
+import type { City } from '../data/geography.ts';
 import { schoolClub } from '../data/schoolClubs.ts';
 import { skills } from '../data/skills.ts';
 import { jobCompetencies } from '../data/skillLinks.ts';
@@ -26,9 +29,9 @@ import { interviewEvent, jobOfferEvent } from './careerTypes.ts';
 import type { CareerAction, CareerEffect, CareerState, CurrentJob, EndReason, PerformanceRating, SalaryChange } from './careerTypes.ts';
 import type { Life } from './types.ts';
 
-export const workAge = 18;
-export const partTimeWorkAge = 16;
-export const retirementAge = 65;
+export const workAge = policyForCountry('veyra').employment.fullTimeAge;
+export const partTimeWorkAge = policyForCountry('veyra').employment.partTimeAge;
+export const retirementAge = policyForCountry('veyra').pension.voluntaryAge;
 const yearRound = new Set(['retail-assistant', 'cashier', 'barista', 'office-assistant', 'records-clerk', 'junior-developer', 'it-support', 'teacher']);
 const extraEffortCount = (life: Life) => life.usedActions.filter((key) => key === 'work-harder').length;
 
@@ -38,7 +41,7 @@ export function initialCareer(): CareerState {
 
 export function employmentStatus(life: Life) {
   const career = life.career;
-  if (life.character.age < partTimeWorkAge) return 'Not eligible';
+  if (life.character.age < policyForCity(life.character.city).employment.partTimeAge) return 'Not eligible';
   if (career.retiredYear !== null) return 'Retired';
   if (career.current) return jobById.get(career.current.jobId)?.type === 'part-time' ? 'Part-time employee' : 'Full-time employee';
   if (career.seeking) return 'Job seeker';
@@ -83,8 +86,14 @@ export function matchingQualifications(life: Life, job: Job) {
   return life.academic.qualifications.filter((credential) => meetsJobQualification(job, credential));
 }
 
+export function jobMinimumAge(job: Job, city: City) {
+  const rules = policyForCity(city).employment;
+  return Math.max(job.age, job.type === 'part-time' ? rules.partTimeAge : rules.fullTimeAge);
+}
+
 export function jobRequirementsIssue(life: Life, job: Job) {
-  if (life.character.age < job.age) return `Available from age ${job.age}.`;
+  const age = jobMinimumAge(job, life.character.city);
+  if (life.character.age < age) return `Available from age ${age}.`;
   if (life.career.retiredYear !== null) return 'You have retired.';
   if (job.type === 'full-time' && life.academic.enrollment) return 'Only part-time work fits your current enrollment.';
   if ((job.qualification || job.tags.length) && !matchingQualifications(life, job).length) {
@@ -107,13 +116,41 @@ export function vacancyIssue(life: Life, vacancy: Vacancy) {
   const requirement = jobRequirementsIssue(life, vacancy.job);
   if (requirement) return requirement;
   if (!leadershipAvailable(life, vacancy.employer.id, vacancy.job)) return 'That leadership position is filled.';
-  return life.character.age < workAge && vacancy.employer.city !== life.character.city ?
-    `Workers under ${workAge} must work in their home city.` : null;
+  const adultAge = policyForCity(vacancy.employer.city).legal.adulthood;
+  return life.character.age < adultAge && vacancy.employer.city !== life.character.city ?
+    `Workers under ${adultAge} must work in their home city.` : null;
 }
 
 export function workHours(job: Job) {
   return job.type === 'part-time' ? [Math.max(6, job.hours - 6), job.hours, job.hours + 4] :
     [Math.max(35, job.hours - 5), job.hours, Math.min(50, job.hours + 6)];
+}
+
+export function workHourLimit(job: Job, city: City, age: number, student: boolean) {
+  const { employment, legal } = policyForCity(city);
+  return Math.min(job.type === 'part-time' && student ? employment.schoolHours : Infinity,
+    age < legal.adulthood ? employment.minorHours : employment.standardHours + employment.overtime);
+}
+
+export function availableWorkHours(life: Life, job: Job, city = life.character.city) {
+  const limit = workHourLimit(job, city, life.character.age, !!life.academic.enrollment);
+  const [low, , high] = workHours(job);
+  return [...new Set([Math.min(low!, limit), contractedWorkHours(life, job, city), Math.min(high!, limit)])].sort((a, b) => a - b);
+}
+
+export function contractedWorkHours(life: Life, job: Job, city = life.character.city) {
+  const standard = job.type === 'full-time' && countryOf(city) !== 'veyra' ? policyForCity(city).employment.standardHours : job.hours;
+  return Math.min(standard, job.hours, workHourLimit(job, city, life.character.age, !!life.academic.enrollment));
+}
+
+export function overtimePay(life: Life, contract: CurrentJob) {
+  const employer = employerById.get(contract.employerId)!;
+  const policy = policyForCity(employer.city).employment;
+  const job = jobById.get(contract.jobId)!;
+  const ordinary = contractedWorkHours(life, job, employer.city);
+  const hours = Math.min(contract.hours, workHourLimit(job, employer.city, life.character.age, !!life.academic.enrollment));
+  const extra = Math.max(0, hours - ordinary);
+  return Math.round(contract.salary * extra / ordinary * (job.type === 'full-time' && hours > policy.standardHours ? 1.25 : 1));
 }
 
 export function careerActionIssue(life: Life, action: CareerAction) {
@@ -123,9 +160,10 @@ export function careerActionIssue(life: Life, action: CareerAction) {
   const current = career.current;
   if (character.causeOfDeath) return 'This life has already ended.';
   if (life.pending) return 'Resolve the pending decision first.';
-  if (character.age < partTimeWorkAge) return `Part-time work becomes available at age ${partTimeWorkAge}.`;
+  const policies = policyForCity(character.city);
+  if (character.age < policies.employment.partTimeAge) return `Part-time work becomes available at age ${policies.employment.partTimeAge}.`;
   if (career.retiredYear !== null) return 'You have retired.';
-  if (action.type === 'retire') return character.age < retirementAge ? `Retirement opens at age ${retirementAge}.` : null;
+  if (action.type === 'retire') return character.age < policies.pension.voluntaryAge ? `Retirement opens at age ${policies.pension.voluntaryAge}.` : null;
   if (action.type === 'seek-work') return career.seeking || current ? 'You can already browse listings.' : null;
   if (action.type === 'workplace-interact') {
     const person = career.contacts.find(({ id }) => id === action.person);
@@ -153,8 +191,9 @@ export function careerActionIssue(life: Life, action: CareerAction) {
     return null;
   }
   if (action.type === 'work-hours') {
-    if (!workHours(jobById.get(current.jobId)!).includes(action.hours)) return 'Choose a supported work week.';
-    if (character.age < workAge && action.hours > 20) return 'Workers under 18 can work up to 20 hours a week.';
+    if (!availableWorkHours(life, jobById.get(current.jobId)!, employerById.get(current.employerId)!.city).includes(action.hours)) {
+      return 'Choose work hours within the local limit for your age and enrollment.';
+    }
     return current.hours === action.hours ? 'These are already your hours.' : null;
   }
   if (life.usedActions.includes(action.type)) return 'Already done this year.';
@@ -247,7 +286,7 @@ function startEmployment(life: Life, vacancy: Vacancy) {
   if (life.career.current) endEmployment(life, 'changed jobs');
   life.career.current = {
     jobId: job.id, initialJobId: job.id, employerId: employer.id, startedYear: life.year, startingSalary: salary, startingFactor: factor, salary,
-    salaryHistory: [], promotions: [], hours: job.hours, performance: 50, satisfaction: employer.culture,
+    salaryHistory: [], promotions: [], hours: contractedWorkHours(life, job, employer.city), performance: 50, satisfaction: employer.culture,
     security: employer.stability, stress: job.stress, warnings: 0, review: 'new',
   };
   life.career.seeking = false;
@@ -362,7 +401,7 @@ function moveRole(life: Life, current: CurrentJob, job: Job, reason: 'promotion'
   if (reason === 'promotion') current.promotions.push(change);
   else current.demotions = [...(current.demotions ?? []), change];
   current.jobId = job.id;
-  current.hours = job.hours;
+  current.hours = contractedWorkHours(life, job, employerById.get(current.employerId)!.city);
   current.review = reason === 'promotion' ? 'promoted' : 'warning';
   salaryChange(current, life.year, salary, reason, factor);
 }
@@ -529,10 +568,17 @@ export function advanceCareer(life: Life, random: ReturnType<typeof seededRandom
     record(life, 'career', `${employer.name} recorded my medical leave and deferred the performance rating and any active improvement plan.`);
     return;
   }
+  const protection = policyForCity(employer.city).employment.protection;
   const laidOff = redundancyRisk > 0 &&
-    seededRandom(life.seed ^ life.world.random ^ Math.imul(life.year, 0x82f27c03)).next() < Math.min(.36, redundancyRisk);
+    seededRandom(life.seed ^ life.world.random ^ Math.imul(life.year, 0x82f27c03)).next() <
+    Math.min(.36, redundancyRisk * (protection === 'extended' ? .78 : 1));
   const attributes = life.character.attributes;
-  const overtime = current.hours - job.hours;
+  const limit = workHourLimit(job, employer.city, life.character.age, !!life.academic.enrollment);
+  if (current.hours > limit) {
+    current.hours = limit;
+    record(life, 'career', `My work week was adjusted to ${limit} hours under local employment rules.`);
+  }
+  const overtime = current.hours - contractedWorkHours(life, job, employer.city);
   const capacity = (attributes[job.attributes[0]] + attributes[job.attributes[1]]) / 2;
   const skillStrength = jobSkillStrength(life, job);
   const workloadStress = Math.round((job.stress + (activeSpecialty(current)?.pressure ?? 0) - current.stress) * .18 + overtime * 1.1);
@@ -592,7 +638,7 @@ export function studyWorkload(life: Life) {
   const current = life.career.current;
   const enrollment = life.academic.enrollment;
   if (!current || !enrollment || onMedicalLeave(life)) return;
-  const hoursOver = Math.max(0, current.hours - 16);
+  const hoursOver = Math.max(0, current.hours - policyForCity(life.character.city).employment.schoolHours + 4);
   const effort = enrollment.studyEffort ?? 0;
   enrollment.attendance = clamp(enrollment.attendance - Math.max(0, Math.ceil(hoursOver / 2) - effort));
   enrollment.stress = clamp(enrollment.stress + Math.ceil(hoursOver / 2) + (hoursOver > 0 && current.stress >= 60 ? 3 : 0));

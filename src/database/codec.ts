@@ -241,7 +241,7 @@ export function decodeLife(json: string): Life {
     life.career = initialCareer();
     life.finance = initialFinance();
   } else if (!validateCareer(value.career, year, Number(character.birthYear), !!life.academic.enrollment,
-    !!character.causeOfDeath, (person): person is Record<string, unknown> => savedPerson(person, true)) ||
+    !!character.causeOfDeath, (person): person is Record<string, unknown> => savedPerson(person, true), life.character.city) ||
     !validateFinance(value.finance, year, Number(character.birthYear)) || !validateRecruitment(life)) {
     throw new Error('This saved life has invalid career or finance data.');
   }

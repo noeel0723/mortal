@@ -10,7 +10,8 @@ import { familyMedicalOffer, payFamilyMedical } from './familyMedicalSupport.ts'
 import type { FamilyMedicalSupport } from './familyMedicalSupport.ts';
 import { archiveMedicalCase } from './medicalRecords.ts';
 import { beginMedicalYear, finishMedicalYear, progressClinicalCase, renewMedicalCoverage } from './medicalProgress.ts';
-import { medicalEntry } from './medicalFinance.ts';
+import { commitMedicalPayment, medicalEntry, medicalPayment } from './medicalFinance.ts';
+import type { MedicalPayment } from './medicalFinance.ts';
 import { activeCaseLimit, caseHistoryLimit, caseId, eyeCase, illnesses, medicalVisitLimit,
   mostSevereIllness, patientCaseLimit, playerPatient, visibleCase } from './healthTypes.ts';
 import type { HealthVisit, IllnessCase, IllnessId, IllnessLevel, PatientService, Treatment } from './healthTypes.ts';
@@ -32,7 +33,7 @@ export const donations = {
   'donate-plasma': { reward: 400, title: 'Plasma Donation', text: 'I donated plasma at the clinic.' },
 } as const;
 
-type VisitQuote = { fee: number; covered?: number; chance?: number; issue: string | null; support?: FamilyMedicalSupport };
+type VisitQuote = { fee: number; covered?: number; payment?: MedicalPayment; chance?: number; issue: string | null; support?: FamilyMedicalSupport };
 type CaseVisit = Extract<HealthVisit, { patient: string }>;
 
 export const activeIllness = (life: Life, patient = playerPatient) => mostSevereIllness(life.illnesses, patient);
@@ -111,7 +112,10 @@ export function healthcareQuote(life: Life, visit: HealthVisit): VisitQuote {
       service === 'monitor' ? 0 : eyeBase;
     const minorPublicCare = (npc?.age ?? character.age) < 18 && (!provider || provider.id === 'community');
     const local = localFee(life, npc, price);
-    const patientFee = minorPublicCare ? 0 : service === 'emergency' ? Math.min(local, character.bank) : local;
+    const payment = medicalPayment(life, local, {
+      service: service === 'optometrist' ? 'optometry' : service === 'emergency' ? 'emergency' : 'consultation',
+      city: npc?.city ?? character.city, noCharge: minorPublicCare, publicCare: service === 'emergency', insured: self,
+    });
     const waiting = condition.recheck !== undefined && condition.recheck > life.year;
     const refusal = npc && !condition.urgent && (npc.bond.resentment >= 65 || takingSpace(life, npc.id) ||
       (!isFamily(life, npc.id) && npc.bond.trust < 35));
@@ -123,16 +127,17 @@ export function healthcareQuote(life: Life, visit: HealthVisit): VisitQuote {
         'You already monitored these symptoms this year. See a doctor if they continue.' : null) ??
       (service === 'optometrist' && condition.status === 'managed' &&
         (condition.history?.at(-1)?.year ?? condition.started) >= life.year ? 'Their current prescription is up to date.' : null);
-    return { fee: patientFee, covered: local - patientFee, chance: provider ? performance(condition, provider) : undefined,
-      ...familyMedicalOffer(life, patientFee, self, issue, 'Your balance does not cover this visit.') };
+    return { fee: payment.patient, covered: payment.public, payment, chance: provider ? performance(condition, provider) : undefined,
+      ...familyMedicalOffer(life, payment.patient, self, issue, 'Your balance does not cover this visit.') };
   }
 
   if (visit.service === 'psychiatrist') {
-    const fee = character.age < 18 ? 0 : localFee(life, undefined, 400);
+    const payment = medicalPayment(life, localFee(life, undefined, 400), { service: 'mental', noCharge: character.age < 18 });
+    const fee = payment.patient;
     const support = life.medical?.counseling;
     const hasReason = character.attributes.stress >= 20 || character.attributes.happiness <= 45 ||
       (strongestGrief(life)?.grief?.intensity ?? 0) >= 12 || support?.followUp === life.year;
-    return { fee, issue: blocked ?? (character.age < 13 ? 'Available from age 13.' : null) ??
+    return { fee, payment, issue: blocked ?? (character.age < 13 ? 'Available from age 13.' : null) ??
       (support?.last === life.year || life.usedActions.includes('psychiatry') ? 'Allow time before your next session. Check back next year.' : null) ??
       (!hasReason ? 'Book when experiencing stress, low mood, grief, or when a follow-up is due.' : null) ?? affordable(fee) };
   }
@@ -224,10 +229,11 @@ function careResult(life: Life, condition: IllnessCase, service: PatientService,
     'There was no noticeable relief after treatment. A follow-up is available next year.');
 }
 
-function runCaseVisit(life: Life, condition: IllnessCase, visit: { service: PatientService; fee: number; covered?: number;
+function runCaseVisit(life: Life, condition: IllnessCase, visit: { service: PatientService; fee: number; payment?: MedicalPayment;
   chance?: number; provider?: typeof doctors[number]; npc?: Contact; payer: Treatment['payer'];
   family?: Exclude<FamilyMedicalSupport, { refusal: string }> }) {
-  const { service, fee, covered = 0, chance = 90, provider, npc, payer } = visit;
+  const { service, fee, payment, chance = 90, provider, npc, payer } = visit;
+  const covered = (payment?.public ?? 0) + (payment?.insurer ?? 0);
   const family = visit.family?.amount ?? 0;
   const paymentStory = visit.family ? payFamilyMedical(life, visit.family) : '';
   const [outcome, result] = careResult(life, condition, service, chance, provider?.id);
@@ -245,24 +251,24 @@ function runCaseVisit(life: Life, condition: IllnessCase, visit: { service: Pati
     service === 'monitor' ? 'Monitoring Symptoms' : 'Eye Care Visit';
   const text = payer === 'patient' ? `${npc?.name} told me about their visit to ${destination}.` : npc ? `I took ${npc.name} to ${destination}.` :
     service === 'monitor' ? 'I kept an eye on my symptoms.' : `I went to ${destination}.`;
-  recordNotice(life, 'health', title, `${text} ${result}${covered ? ' The public clinic covered the rest of the cost.' : ''}${paymentStory}`,
+  recordNotice(life, 'health', title, `${text} ${result}${covered ? ' Health coverage reduced the bill.' : ''}${paymentStory}`,
     { health: npc ? 0 : relief, bank: payer === 'player' ? -fee : 0 }, 'medical');
   medicalEntry(life, { patient: condition.patient, event: outcome === 'recovery' ? 'recovery' : 'treatment', detail: result,
-    ...(fee || covered || family ? { expense: { gross: fee + covered + family, public: covered, insurer: 0, patient: fee,
-      ...(family ? { family } : {}) } } : {}) }, condition, payer === 'player');
+    ...(payment && payment.gross ? { expense: commitMedicalPayment(life, { ...payment, patient: fee,
+      ...(family ? { family } : {}) }) } : {}) }, condition, payer === 'player');
 }
 
 export function visitHealthcare(life: Life, visit: HealthVisit) {
-  const { fee, covered, chance, issue, support } = healthcareQuote(life, visit);
+  const { fee, payment, chance, issue, support } = healthcareQuote(life, visit);
   if (issue) return issue;
   if (support && 'refusal' in support) return support.refusal;
   if (isReproductiveService(visit.service)) {
-    visitReproductiveCare(life, visit.service, fee);
+    visitReproductiveCare(life, visit.service, fee, payment);
   } else if ('patient' in visit) {
     const npc = visit.patient === playerPatient ? undefined : findContact(life, visit.patient);
     const condition = selectedCase(life, visit, npc)!;
     const provider = visit.service === 'doctor' ? doctors.find(({ id }) => id === visit.provider) : undefined;
-    runCaseVisit(life, condition, { service: visit.service, fee: support ? 0 : fee, covered, chance, provider, npc, payer: 'player', family: support });
+    runCaseVisit(life, condition, { service: visit.service, fee: support ? 0 : fee, payment, chance, provider, npc, payer: 'player', family: support });
   } else if (visit.service === 'psychiatrist') {
     const grief = strongestGrief(life);
     const { stress, happiness } = life.character.attributes;
@@ -279,7 +285,7 @@ export function visitHealthcare(life: Life, visit: HealthVisit) {
       'I talked through some of my stress during a psychiatry session.', 'The psychiatrist helped me talk through the pressures that had been building up.',
     ], {})) + (life.medical.counseling.followUp ? ' We agreed to check in again next year.' : '');
     medicalEntry(life, { patient: playerPatient, event: 'treatment', detail: text,
-      ...(fee ? { expense: { gross: fee, patient: fee, public: 0, insurer: 0 } } : {}) });
+      ...(payment ? { expense: commitMedicalPayment(life, payment) } : {}) });
     recordNotice(life, 'health', 'Psychiatry Session', text,
       { stress: -Math.min(stress, 10), happiness: happiness <= 60 ? 3 : 0, bank: -fee }, 'medical');
   } else {
@@ -341,10 +347,11 @@ function independentCare(life: Life, condition: IllnessCase, npc: Contact, tier:
   const provider = service === 'doctor' ? doctors[0] : undefined;
   const price = localFee(life, npc, service === 'emergency' ? emergencyCost : service === 'doctor' ? effects[condition.level].cost :
     condition.diagnosis === 'diagnosed' ? 850 : 500);
-  // Veyra's public clinic covers a minor's basic care and an urgent patient's shortfall.
-  const fee = npc.age < 18 ? 0 : urgent ? Math.min(price, profile.savings) : price;
+  const payment = medicalPayment(life, price, { city: npc.city, insured: false, noCharge: npc.age < 18, publicCare: urgent,
+    cash: profile.savings, service: urgent ? 'emergency' : service === 'optometrist' ? 'optometry' : 'consultation' });
+  const fee = payment.patient;
   if (profile.savings < fee) return false;
-  runCaseVisit(life, condition, { service, fee, covered: price - fee, chance: provider && performance(condition, provider),
+  runCaseVisit(life, condition, { service, fee, payment, chance: provider && performance(condition, provider),
     provider, npc, payer: 'patient' });
   return true;
 }

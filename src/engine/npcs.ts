@@ -6,6 +6,10 @@ import { jobCompetencies } from '../data/skillLinks.ts';
 import { genders } from '../data/veyra.ts';
 import { birthLocation, countryCities, countryOf, residenceLocation } from '../data/geography.ts';
 import type { City } from '../data/geography.ts';
+import { policyForCity, schoolGraduationAge, schoolStartAges } from '../data/nationalPolicies.ts';
+import { nationalIncomeDeductions } from './finance.ts';
+import { employeePensionContribution, npcPensionIncome, npcRetirementReady } from './pension.ts';
+import { jobMinimumAge, workHourLimit } from './career.ts';
 import { activeGender, activeGenderPreferences, contactGender, generateAppearance } from './appearance.ts';
 import { founderGenetics, inheritPhysicalTraits } from './geneticInheritance.ts';
 import type { GeneticParent } from './geneticInheritance.ts';
@@ -20,6 +24,7 @@ import { friendshipStage } from './friendships.ts';
 import { indexedCents, localExpense, residentEarningsFactor } from './pricing.ts';
 import { npcNamePicker } from './npcNames.ts';
 import { advanceNpcEducation } from './npcEducation.ts';
+import { isCurrentClassContact, isSchoolStage } from './school.ts';
 import { activeNpcUnion, npcUnionLimit, startNpcUnion } from './npcUnions.ts';
 import { qualifiedNpc } from './npcQualifications.ts';
 import { advanceNpcProfession, npcSpecialtyPay } from './professionalDevelopment.ts';
@@ -119,14 +124,16 @@ export function initialNpcProfile(life: Life, person: Contact): NpcProfile {
   const parent = isParent(life, person.id);
   const teacher = person.role === 'Teacher' || person.role === 'Professor';
   const work = 'employerId' in person;
-  const adult = person.age >= 18;
+  const schoolRules = policyForCity(person.city).education;
+  const adult = person.age >= schoolGraduationAge(schoolRules) || parent || teacher || work;
   const educated = ('stage' in person && person.graduationAge !== undefined && person.age >= person.graduationAge);
-  const education = person.age < 6 ? 'Early childhood' : !adult ? 'School' : teacher ? 'Postgraduate' :
+  const education = person.age < schoolRules.entry ? 'Early childhood' : !adult ? 'School' : teacher ? 'Postgraduate' :
     educated && person.stage === 'undergraduate' ? 'Undergraduate' : educated && person.stage === 'postgraduate' ? 'Postgraduate' :
       educated && person.stage === 'vocational' ? 'Vocational' : 'High school';
   const status = !adult ? 'student' : parent || teacher || work ? 'employed' : 'seeking';
-  const knownAge = parent ? 0 : Math.min(life.character.age, 'stage' in person && person.stage === 'primary' ? 6 :
-    'stage' in person && person.stage === 'secondary' ? 12 : 'stage' in person && person.stage === 'high' ? 15 : life.character.age);
+  const entry = schoolStartAges(schoolRules);
+  const knownAge = parent ? 0 : Math.min(life.character.age, 'stage' in person && person.stage === 'primary' ? entry.primary :
+    'stage' in person && person.stage === 'secondary' ? entry.secondary : 'stage' in person && person.stage === 'high' ? entry.high : life.character.age);
   const met = life.character.birthYear + knownAge;
   const hobby = random.pick(interests);
   const extraHobby = random.pick(interests.filter((item) => item !== hobby) as [string, ...string[]]);
@@ -273,12 +280,37 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
     const random = npcRandom(life, person.id, life.year);
     const family = isFamily(life, person.id);
     const reportToPlayer = hasMetPlayer(life, person.id) && (family || partners.has(person.id) || ('friend' in person && person.friend));
-    const graduation = 'stage' in person ? person.graduationAge ?? 18 : 18;
-    if (person.age < 18 || ('stage' in person && person.role === 'Student' && person.age < graduation)) {
-      profile.education = person.age < 6 ? 'Early childhood' : 'School';
+    const policy = policyForCity(person.city);
+    const school = policy.education;
+    const expectedGraduation = schoolGraduationAge(school);
+    const learning = life.social.children[person.id]?.learning;
+    if (person.age === expectedGraduation && profile.education === 'School' && learning !== undefined &&
+      learning < school.graduationGrade && !profile.schoolDelay) {
+      profile.schoolDelay = 1;
+      remember(life, person, 'Repeated the final school year after falling below graduation requirements.');
+    }
+    const schoolGraduation = expectedGraduation + (profile.schoolDelay ?? 0);
+    const graduation = 'stage' in person ? person.graduationAge ?? schoolGraduation : schoolGraduation;
+    const currentSchool = 'stage' in person && person.role === 'Classmate' && isSchoolStage(person.stage) && isCurrentClassContact(life, person);
+    if ((person.age < schoolGraduation && (profile.education === 'Early childhood' || profile.education === 'School')) ||
+      ('stage' in person && person.role === 'Student' && person.age < graduation) || currentSchool) {
+      if (!profile.educationProgram) profile.education = person.age < school.entry ? 'Early childhood' : 'School';
       if ('friend' in person && (person.role === 'Child' || person.role === 'Sibling')) {
-        person.occupation = person.age < 6 ? 'At home' : 'Student';
-        if (person.age === 6 || person.age === 12 || person.age === 15) remember(life, person, 'Started a new school stage.');
+        person.occupation = person.age < school.entry ? 'At home' : 'Student';
+        if (Object.values(schoolStartAges(school)).includes(person.age)) remember(life, person, 'Started a new school stage.');
+      }
+      if (detailed && countryOf(person.city) !== 'veyra' && profile.education === 'School' &&
+        person.age >= policy.employment.partTimeAge && person.health >= 50 && random.next() < profile.traits.ambition / 225) {
+        const available = jobs.filter((job) => job.type === 'part-time' && person.age >= jobMinimumAge(job, person.city) &&
+          qualifiedNpc(person.age, profile, job) && employersForJob(job.id).some(({ city }) => city === person.city));
+        const shift = available[random.integer(0, Math.max(0, available.length - 1))];
+        if (shift) {
+          const hours = Math.min(shift.hours, workHourLimit(shift, person.city, person.age, true));
+          const wages = indexedCents(shift.salary[0] * hours / shift.hours, residentEarningsFactor(elapsedWorld, person.city));
+          const { tax, employee } = nationalIncomeDeductions(policy, { earnings: wages, rent: 0, investment: 0, pension: 0 });
+          profile.savings = Math.min(20000000, profile.savings + wages - tax - employee);
+          remember(life, person, `Worked part-time as ${shift.title} alongside school.`);
+        }
       }
       continue;
     }
@@ -302,7 +334,7 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
     const directRelative = person.role === 'Sibling' || person.role === 'Child' || familyRelation(life, person.id) === 'step-sibling';
     const child = life.social.children[person.id];
     if (child && person.age === 18) child.atHome = person.city === life.character.city && life.social.custody?.[person.id]?.residence !== 'other';
-    if (directRelative && person.age === 18) {
+    if (directRelative && person.age === schoolGraduation) {
       if (updates < 2) {
         recordNotice(life, 'family', person.role === 'Sibling' ? 'Sibling Graduation' : 'A Family Graduation', `${person.name} finished high school.`);
         updates++;
@@ -323,17 +355,28 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
       person.occupation = education?.graduated ? 'Graduate' : 'Job seeker';
     }
     const expenses = hasSharedEssentials(life, person.id) ? 7000 : profile.status === 'retired' ? 22000 : 36000;
-    profile.savings = Math.min(20000000, Math.max(0, profile.savings + elapsed * (profile.income -
+    const wages = profile.status === 'employed' ? profile.income : 0;
+    const { tax, employee } = nationalIncomeDeductions(policy, {
+      earnings: wages, pension: profile.status === 'retired' ? profile.income : 0, rent: 0, investment: 0,
+    });
+    const contribution = wages ? employeePensionContribution(wages, policy.pension) : 0;
+    if (wages) {
+      const credit = profile.pension ?? { years: 0, earnings: 0, contributed: 0 };
+      profile.pension = { years: credit.years + elapsed, earnings: credit.earnings + wages * elapsed,
+        contributed: credit.contributed + contribution * elapsed };
+    }
+    profile.savings = Math.min(20000000, Math.max(0, profile.savings + elapsed * (profile.income - tax - employee - contribution -
       localExpense(elapsedWorld, person.city, expenses) - Math.max(0, profile.commitments - coveredChildCommitments(life, person.id)))));
     advanceNpcProfession(life, person, profile, elapsed, onStaff || detailed);
     const market = life.world.cities[person.city];
     const economy = national(life.world);
-    if (!onStaff && person.age >= 65 && profile.status !== 'retired' && (person.age >= 70 || random.next() < .42)) {
+    const physicallyDemanding = !!profile.job && !!jobById.get(profile.job)?.attributes.includes('health');
+    if (!onStaff && profile.status !== 'retired' && npcRetirementReady(person, profile, physicallyDemanding, () => random.next())) {
       profile.status = 'retired';
       profile.job = null;
       delete profile.currentEmployerId;
       delete profile.professionalSpecialty;
-      profile.income = indexedCents(12000, Math.round(10000 + (economy.priceIndex - 10000) * .45));
+      profile.income = 0;
       person.occupation = 'Retired';
     } else if (!onStaff && detailed && profile.status !== 'retired' && person.age >= graduation + 2) {
       const current = profile.job ? jobById.get(profile.job) : undefined;
@@ -353,7 +396,7 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
           updates++;
         }
       }
-      const fits = (job: typeof jobs[number]) => qualifiedNpc(person.age, profile, job);
+      const fits = (job: typeof jobs[number]) => person.age >= jobMinimumAge(job, person.city) && qualifiedNpc(person.age, profile, job);
       const existingEmployer = profile.currentEmployerId;
       const promoted = profile.status === 'employed' && current && random.next() < (profile.traits.ambition + profile.traits.discipline) / 900 * (demand / 55)
         ? current.promotions.map((id) => jobById.get(id)!).find((job) => fits(job) && (!existingEmployer || workplaceOffersPromotion(existingEmployer, current.id, job.id))) : undefined;
@@ -386,6 +429,7 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
         }
       } else if (profile.status === 'seeking' && person.age > graduation + 2) person.occupation = 'Job seeker';
     }
+    if (profile.status === 'retired' && profile.pension) profile.income = npcPensionIncome(person, profile, economy.priceIndex);
     profile.expenses = localExpense(life.world, person.city, profile.status === 'retired' ? 22000 : 36000);
     if (detailed && tier < 3) progressNpcStyle(life, person, profile);
     const linked = profile.localPartner ? byId.get(profile.localPartner) : undefined;

@@ -1,5 +1,7 @@
-import { institutionById, npcProgramsIn, programById } from '../data/academics.ts';
+import { institutionById, npcProgramsIn, programAdmissionAge, programById } from '../data/academics.ts';
 import { countryOf } from '../data/geography.ts';
+import { policyForCity } from '../data/nationalPolicies.ts';
+import { admissionMinimum } from './academics.ts';
 import type { Program } from '../data/academics.ts';
 import { meetsProgramPrerequisite } from './academicRequirements.ts';
 import { recordNotice } from './eventNotices.ts';
@@ -110,7 +112,8 @@ function fitsInterests(program: Program, profile: NpcProfile) {
 
 function chooseProgram(life: Life, person: Contact, profile: NpcProfile, educationReport?: Program) {
   const { age, id } = person;
-  if (age < 18 || age > 33 || profile.status === 'retired') return undefined;
+  const policy = policyForCity(person.city).education;
+  if (age < Math.min(18, policy.higherAge) || age > 33 || profile.status === 'retired') return undefined;
   const employerActive = 'employerId' in person && life.career.current?.employerId === person.employerId;
   if (employerActive) return undefined;
   const previous = profile.educationProgram ? programById.get(profile.educationProgram) : undefined;
@@ -128,18 +131,20 @@ function chooseProgram(life: Life, person: Contact, profile: NpcProfile, educati
   if (random.integer(0, 99) >= (advanced ? (interest - 34) * .68 : (interest - 32) * .92)) return undefined;
   const offers = npcProgramsIn(countryOf(person.city)).flatMap((program) => {
     const institution = institutionById.get(program.institutionId)!;
+    if (age < programAdmissionAge(program)) return [];
     if (!advanced) {
-      if (program.level !== 'undergraduate' && (program.level !== 'vocational' || !!previous)) return [];
+      if (program.level !== 'undergraduate' && (program.level !== 'vocational' || !!previous) && !program.directEntry) return [];
+      if (program.directEntry && program.entry && (grades < program.entry.grades || learning < program.entry.smarts)) return [];
     } else {
       if (program.level !== 'postgraduate' || !previous || previous.level === 'equivalency' || !program.entry ||
         !meetsProgramPrerequisite(program, previous.level, previous.id)) return [];
       if (grades < program.entry.grades || learning < program.entry.smarts) return [];
     }
     if (profile.educationHistory?.some((entry) => entry.program === program.id)) return [];
-    if (readiness + (fitsInterests(program, profile) ? 6 : 0) < Math.max(program.minimumScore, institution.admissionScore)) return [];
+    if (readiness + (fitsInterests(program, profile) ? 6 : 0) < admissionMinimum(program)) return [];
     const away = institution.city !== person.city;
     const financiallyLimited = Math.max(0, profile.savings - profile.commitments) < 9000;
-    const aid = financiallyLimited && readiness >= 80 ? 1 : readiness >= (program.scholarshipScore ?? 100) ? .6 :
+    const aid = !policy.scholarships ? 0 : financiallyLimited && readiness >= 80 ? 1 : readiness >= (program.scholarshipScore ?? 100) ? .6 :
       financiallyLimited && readiness >= 52 ? .35 : 0;
     const pricing = { tuition: programTuition(life.world, program), room: away ? localExpense(life.world, institution.city, 1500) : 0 };
     const cost = (pricing.tuition + pricing.room) * program.duration;

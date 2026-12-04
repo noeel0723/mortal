@@ -1,4 +1,6 @@
 import { assetById } from '../data/shops.ts';
+import { isCountryId } from '../data/geography.ts';
+import { policyForCountry } from '../data/nationalPolicies.ts';
 import { loanFirstDue, loanInstallment, minimumPrincipal, principalLimit, savingsCap } from '../engine/banking.ts';
 import { investmentPositionLimit, maximumTrade } from '../engine/investments.ts';
 import { assetOperations, isHouse } from '../engine/property.ts';
@@ -139,8 +141,13 @@ export function validateWealth(life: Life) {
   let creditYear = adultYear;
   const pensionByYear = new Map<number, typeof pensionCredits[number]>();
   for (const credit of pensionCredits) {
-    if (!obj(credit) || !integer(credit.year, creditYear + 1, life.year) || !integer(credit.salary, 1, 1000000) ||
-      credit.employee !== indexedCents(credit.salary, 200) || credit.employer !== indexedCents(credit.salary, 110)) return false;
+    if (!obj(credit) || !integer(credit.year, creditYear + 1, life.year) || !integer(credit.salary, 1, Number.MAX_SAFE_INTEGER) ||
+      (credit.country !== undefined && !isCountryId(credit.country))) return false;
+    const policy = policyForCountry(credit.country ?? 'veyra').pension;
+    if (credit.rates !== undefined && (!credit.country || !obj(credit.rates) ||
+      !integer(credit.rates.employee, 0, 10000) || !integer(credit.rates.employer, 0, 10000))) return false;
+    if (credit.employee !== indexedCents(credit.salary, credit.rates?.employee ?? Math.round(policy.employee * 100)) ||
+      credit.employer !== indexedCents(credit.salary, credit.rates?.employer ?? Math.round(policy.employer * 100))) return false;
     creditYear = credit.year;
     pensionByYear.set(creditYear, credit);
   }

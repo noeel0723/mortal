@@ -1,5 +1,6 @@
 import { countryOf } from './data/geography.ts';
-import { institutionById, programById, programs } from './data/academics.ts';
+import { institutionById, programAdmissionAge, programById, programs } from './data/academics.ts';
+import { policyForCity } from './data/nationalPolicies.ts';
 import type { Program } from './data/academics.ts';
 import { skills } from './data/skills.ts';
 import { clubLeadershipTitle, schoolClub } from './data/schoolClubs.ts';
@@ -36,7 +37,7 @@ export function educationTab(life: Life) {
 export function educationOverview(life: Life) {
   const { enrollment, path, gapUntil } = life.academic;
   return [
-    { label: 'Current status', value: enrollment || life.character.age < 6 ? educationStatus(life) : 'Not enrolled' },
+    { label: 'Current status', value: enrollment || life.character.age < policyForCity(life.character.city).education.entry ? educationStatus(life) : 'Not enrolled' },
     { label: 'Highest qualification', value: highestQualification(life)?.title ?? 'None yet' },
     ...(enrollment ? [{ label: 'Institution', value: institutionName(enrollment.institutionId) }] : []),
     { label: 'Chosen path', value: path === 'gap-year' && gapUntil === null ? 'Gap year completed' : paths[path] },
@@ -145,17 +146,19 @@ const programGroups: { level: ProgramLevel; title: string; track?: 'graduate' | 
 ];
 
 export function availableProgramGroups(life: Life, institution = '') {
-  if (life.character.age < 18) return [];
+  if (life.character.age < Math.min(18, policyForCity(life.character.city).education.higherAge)) return [];
   const highSchool = life.academic.qualifications.some(({ level }) => level === 'high-school');
   const university = life.academic.qualifications.some(({ level }) => level === 'undergraduate');
   const groups = (life.academic.path === 'university' ? [...programGroups.slice(2), ...programGroups.slice(0, 2)] : programGroups);
-  return groups.filter(({ level }) => level === 'postgraduate' ? university : highSchool ? level !== 'equivalency' : level === 'equivalency')
+  return groups.filter(({ level, track }) => level === 'postgraduate' ? university || (track === 'professional' && highSchool) : highSchool ? level !== 'equivalency' : level === 'equivalency')
     .map((group) => ({ ...group, programs: programs.filter((program) => program.level === group.level &&
       institutionById.get(program.institutionId)?.countryId === countryOf(life.character.city) &&
       (!institution || institution === program.institutionId) &&
+      life.character.age >= programAdmissionAge(program) &&
+      (group.track !== 'professional' || university || program.directEntry) &&
       (!group.track || (group.track === 'professional' ? program.track === 'professional' : program.track !== 'professional')) &&
       (group.track !== 'graduate' || entryQualifications(life, program).length > 0 || latestApplication(life, program.id)?.result === 'accepted') &&
-      (!program.legacy || latestApplication(life, program.id)?.result === 'accepted')) }))
+      ((!program.legacy && !program.superseded) || latestApplication(life, program.id)?.result === 'accepted')) }))
     .filter((group) => group.programs.length > 0);
 }
 
@@ -167,6 +170,8 @@ export function programRows(life: Life, program: Program) {
   const tuition = tuitionForProgram(life, program);
   return [
     { label: 'Institution', value: `${institution.name} · ${institution.city}` },
+    ...(institution.funding ? [{ label: 'Institution funding', value: institution.funding === 'public' ? 'Public' : 'Private' }] : []),
+    ...(program.directEntry ? [{ label: 'Entry pathway', value: 'Direct entry from high school' }] : []),
     { label: 'Institution reputation', value: `${institution.reputation}/100` },
     { label: 'Education level', value: educationLevel(program.level, program.id) },
     { label: 'Duration', value: `${program.duration} ${program.duration === 1 ? 'year' : 'years'}` },

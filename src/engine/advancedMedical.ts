@@ -123,7 +123,10 @@ function caseOffer(life: Life, visit: CaseVisit, condition: IllnessCase, definit
     else if (plan?.last === life.year) issue = 'The specialist has already reviewed this case this year.';
     price = provider.fee;
   }
-  const payment = medicalPayment(life, price, { publicCare: emergency, insured: self,
+  const procedure = condition.illness === 'cancer' || definition.kind === 'injury';
+  const service = label === 'hospital' ? (emergency ? 'emergency' : procedure ? 'surgery' : 'hospital') : label === 'therapy' ? 'mental' :
+    label === 'medication' ? 'medication' : definition.specialty === 'dental' ? 'dental' : definition.specialty === 'eye' ? 'optometry' : 'consultation';
+  const payment = medicalPayment(life, price, { service, city: providerCity, publicCare: emergency, insured: self,
     noCharge: (npc?.age ?? life.character.age) < 18 && (label === 'hospital' && emergency || label === 'therapy') });
   return { fee: payment.patient, payment, ...familyMedicalOffer(life, payment.patient, self, issue, 'Your balance does not cover this visit.') };
 }
@@ -138,7 +141,8 @@ export function advancedOffer(life: Life, visit: MedicalVisit): MedicalQuote {
     const due = state?.prevention?.[visit.service];
     const key = pregnancyKey(life);
     const payment = medicalPayment(life, healthExpense(life.world, life.character.city, base),
-      { noCharge: life.character.age < 18 && visit.service === 'checkup' });
+      { service: visit.service === 'dental-exam' ? 'dental' : visit.service === 'eye-exam' ? 'optometry' : 'preventive',
+        noCharge: life.character.age < 18 && visit.service === 'checkup' });
     const issue = life.character.age < age ? `Available from age ${age}.` :
       visit.service === 'prenatal' && !key ? 'Prenatal care is available during a current pregnancy.' :
       visit.service === 'prenatal' && state?.prenatalCase === key ? 'This pregnancy already has a prenatal visit.' :

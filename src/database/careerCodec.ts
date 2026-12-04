@@ -3,6 +3,8 @@ import { jobById } from '../data/jobs.ts';
 import { professionForJob, professionHasSpecialty, specialties, workplaceSupportsSpecialty } from '../data/professions.ts';
 import { professionalScenarios } from '../data/professionalEvents.ts';
 import { partTimeWorkAge, retirementAge, workHours } from '../engine/career.ts';
+import { policyForCity } from '../data/nationalPolicies.ts';
+import type { City } from '../data/geography.ts';
 import { industries, interviewChoices, interviewEvent, jobOfferEvent, performanceRatings, professionalEvent, workRoles, workplaceIssues } from '../engine/careerTypes.ts';
 import { livingCategories } from '../engine/financeTypes.ts';
 import { salaryBand, salaryFactorBounds } from '../engine/pricing.ts';
@@ -50,7 +52,7 @@ export function validProfessionalTraining(value: unknown, birthYear: number, yea
   return true;
 }
 
-export function validateCareer(value: unknown, year: number, birthYear: number, enrolled: boolean, dead: boolean, savedPerson: (person: unknown) => person is Record<string, unknown>) {
+export function validateCareer(value: unknown, year: number, birthYear: number, enrolled: boolean, dead: boolean, savedPerson: (person: unknown) => person is Record<string, unknown>, city?: City) {
   const minYear = birthYear + partTimeWorkAge;
   const dated = (date: unknown) => int(date, minYear, year);
   if (!object(value) || typeof value.seeking !== 'boolean' || !int(value.experience, 0, Math.max(0, year - minYear)) ||
@@ -58,7 +60,7 @@ export function validateCareer(value: unknown, year: number, birthYear: number, 
     !stat(value.reputation) || !object(value.industryExperience) ||
     !Object.entries(value.industryExperience).every(([key, years]) => industries.some((industry) => industry === key) && int(years, 0, 115)) ||
     Object.values(value.industryExperience).reduce<number>((total, years) => total + Number(years), 0) !== value.experience ||
-    (value.retiredYear !== null && (!int(value.retiredYear, birthYear + retirementAge, year) || value.seeking)) ||
+    (value.retiredYear !== null && (!int(value.retiredYear, birthYear + Math.min(retirementAge, city ? policyForCity(city).pension.voluntaryAge : retirementAge), year) || value.seeking)) ||
     !Array.isArray(value.history) || !Array.isArray(value.contacts) || !Array.isArray(value.applications) ||
     !validProfessionalTraining(value.professionalTraining, birthYear, year) ||
     (value.professionalEventYear !== undefined && !int(value.professionalEventYear, birthYear + 18, year))) return false;
@@ -177,7 +179,7 @@ export function validateCareer(value: unknown, year: number, birthYear: number, 
       ![current.performance, current.satisfaction, current.security, current.stress].every(stat) ||
       !int(current.warnings, 0, 3) || !reviews.some((review) => review === current.review)) return false;
     const job = jobById.get(String(current.jobId))!;
-    if (!workHours(job).some((hours) => hours === current.hours) || (enrolled && job.type === 'full-time')) return false;
+    if (!int(current.hours, 6, Math.max(...workHours(job))) || (enrolled && job.type === 'full-time')) return false;
   }
   const ids = new Set<unknown>();
   for (const application of value.applications) {

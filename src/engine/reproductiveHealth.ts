@@ -3,7 +3,8 @@ import { npcRandom } from './npcs.ts';
 import { healthExpense } from './pricing.ts';
 import { findContact } from './school.ts';
 import { medicalVisitLimit } from './healthTypes.ts';
-import { medicalEntry } from './medicalFinance.ts';
+import { commitMedicalPayment, medicalEntry, medicalPayment } from './medicalFinance.ts';
+import type { MedicalPayment } from './medicalFinance.ts';
 import type { Contact, Life } from './types.ts';
 
 export const reproductiveServices = ['sti-screening', 'sti-treatment', 'sti-prevention', 'birth-control'] as const;
@@ -60,7 +61,9 @@ const treats = (clinic: ReproductiveRecord | undefined) => !!clinic?.cases.chlam
 export function reproductiveQuote(life: Life, service: ReproductiveService) {
   const { character } = life;
   const clinic = reproductiveRecord(life);
-  const fee = healthExpense(life.world, character.city, fees[service]);
+  const payment = medicalPayment(life, healthExpense(life.world, character.city, fees[service]),
+    { service: service === 'sti-treatment' || service === 'birth-control' ? 'medication' : 'preventive' });
+  const fee = payment.patient;
   let rule: string | null = null;
   if (service === 'sti-treatment' && !treats(clinic)) rule = clinic?.cases.hepatitisB?.diagnosed && !clinic.cases.hepatitisB.chronic ?
     'The clinic is monitoring this recent infection.' : 'There is no diagnosed infection that needs this treatment.';
@@ -72,11 +75,11 @@ export function reproductiveQuote(life: Life, service: ReproductiveService) {
     else if (life.social.pregnancies?.some(({ mother }) => mother === 'self')) rule = 'You already have a pregnancy on record.';
     else if (birthControlActive(life)) rule = 'Your plan is active for this year.';
   }
-  return { fee, issue: character.causeOfDeath ? 'This life has already ended.' : life.pending ? 'Resolve the pending decision first.' :
+  return { fee, payment, issue: character.causeOfDeath ? 'This life has already ended.' : life.pending ? 'Resolve the pending decision first.' :
     character.age < 18 ? 'Available from age 18.' : rule ?? (character.bank < fee ? 'Your balance does not cover this visit.' : null) };
 }
 
-export function visitReproductiveCare(life: Life, service: ReproductiveService, fee: number) {
+export function visitReproductiveCare(life: Life, service: ReproductiveService, fee: number, payment?: MedicalPayment) {
   const clinic = ensureRecord(life, 'self');
   const cases: string[] = [];
   let title: string;
@@ -120,7 +123,7 @@ export function visitReproductiveCare(life: Life, service: ReproductiveService, 
   life.medical.reproductiveVisits = [...(life.medical.reproductiveVisits ?? []), { year: life.year, service, paid: fee, cases }]
     .slice(-medicalVisitLimit);
   medicalEntry(life, { patient: 'self', event: service === 'sti-treatment' ? 'treatment' : 'prevention', detail: story,
-    expense: { gross: fee, patient: fee, insurer: 0, public: 0 } });
+    expense: payment ? commitMedicalPayment(life, payment) : { gross: fee, patient: fee, insurer: 0, public: 0 } });
   recordNotice(life, 'health', title, story, { bank: -fee }, 'medical');
 }
 

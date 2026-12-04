@@ -2,7 +2,7 @@ import { genderLabels } from './data/veyra.ts';
 import type { adoptionCandidates } from './engine/adoption.ts';
 import { hasVisionPrescription, usesPrescribedLenses } from './engine/appearance.ts';
 import type { Accessories } from './engine/appearance.ts';
-import { adoptionCost } from './engine/familyLife.ts';
+import { adoptionFeeFor } from './engine/adoption.ts';
 import { npcRandom } from './engine/npcs.ts';
 import { bookingIssue, cosmeticPreview, cosmeticQuote, currentRecovery, findProcedure, followUpIssue, procedureTarget, surgeonName, surgeons } from './engine/plasticSurgery.ts';
 import { venueFor } from './data/localVenues.ts';
@@ -38,7 +38,7 @@ export function adoptionProfile(life: Life, candidate: Candidate) {
       { label: 'Age', value: person.age },
       { label: 'Gender identity', value: genderLabels[person.gender] },
       { label: 'Birthplace', value: birthplace },
-      { label: 'Adoption fee', value: money(adoptionCost) },
+      { label: 'Adoption fee', value: money(adoptionFeeFor(life.character.city)) },
     ],
     care: [
       { label: 'Interests', value: interest },

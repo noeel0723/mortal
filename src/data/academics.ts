@@ -2,9 +2,11 @@ import type { ProgramLevel, QualificationLevel } from '../engine/academicTypes.t
 import type { City, SchoolStage, Talent } from '../engine/types.ts';
 import { allCities, cityCatalog, cityIds, cityIdFor, cityInfo } from './geography.ts';
 import type { CityId, CountryId } from './geography.ts';
+import { policyForCountry } from './nationalPolicies.ts';
 
 export type Institution = {
   id: string; name: string; city: City; cityId: CityId; countryId: CountryId; type: 'university' | 'technical'; reputation: number; admissionScore: number;
+  funding?: 'public' | 'private';
 };
 
 export type Program = {
@@ -16,6 +18,9 @@ export type Program = {
   entry?: { majors?: readonly string[]; grades: number; smarts: number };
   baseProgramId?: string;
   legacy?: boolean;
+  superseded?: true;
+  policyVersion?: 1;
+  directEntry?: true;
 };
 
 const legacyInstitutions: readonly Omit<Institution, 'cityId' | 'countryId' | 'type'>[] = [
@@ -37,12 +42,14 @@ const institutionNames = {
   cn: (name: string) => [`${name} University`, `${name} Vocational College`],
   au: (name: string) => [`${name} University`, `${name} TAFE College`],
 };
+const privateUniversities: readonly CityId[] = ['los-angeles', 'osaka', 'surabaya', 'manchester', 'busan', 'lyon', 'munich', 'milan', 'shanghai', 'melbourne'];
 const localInstitutions = cityIds.flatMap((cityId): Institution[] => {
   const { name: city, countryId, identity } = cityCatalog[cityId];
   if (countryId === 'veyra') return [];
   const [university, technical] = institutionNames[countryId](identity);
   return [
-    { id: `${cityId}-university`, name: university!, countryId, city, cityId, type: 'university', reputation: 76, admissionScore: 49 },
+    { id: `${cityId}-university`, name: university!, countryId, city, cityId, type: 'university', reputation: 76, admissionScore: 49,
+      funding: privateUniversities.some((id) => id === cityId) ? 'private' : 'public' },
     { id: `${cityId}-technical`, name: technical!, countryId, city, cityId, type: 'technical', reputation: 65, admissionScore: 36 },
   ];
 });
@@ -142,9 +149,47 @@ const professionalPrograms = professional.map(({ majors: acceptedMajors, grades,
   scholarshipScore: program.minimumScore + 10, entry: { majors: acceptedMajors, grades, smarts },
 }));
 const technicalPrograms = existingPrograms.filter(({ level }) => level === 'equivalency' || level === 'vocational');
-const localPrograms = localInstitutions.flatMap(({ id, type }): Program[] => (
-  type === 'technical' ? technicalPrograms : [...undergraduate, ...masters, ...doctorates, ...professionalPrograms]
-).map((program) => ({ ...program, id: `${program.id}-at-${id}`, baseProgramId: program.id, institutionId: id })));
+const directDurations: Partial<Record<string, number>> = {
+  'medical-school': 6, 'law-school': 4, 'dental-school': 5, 'pharmacy-school': 5, 'veterinary-school': 6,
+};
+const engineering = undergraduate.find(({ id }) => id === 'engineering')!;
+const nursing = undergraduate.find(({ id }) => id === 'nursing')!;
+const localPrograms = localInstitutions.flatMap(({ id, type, countryId }): Program[] => {
+  const policy = policyForCountry(countryId).education;
+  const list = type === 'technical' ? technicalPrograms : [...undergraduate, ...masters, ...doctorates, ...professionalPrograms];
+  const currentCatalog = list.flatMap((program): Program[] => {
+    const previous = { ...program, id: `${program.id}-at-${id}`, baseProgramId: program.id, institutionId: id };
+    if (program.level === 'equivalency') return [previous];
+    const duration = program.level === 'undergraduate' ? policy.durations[0] : program.track === 'masters' ? policy.durations[1] :
+      program.track === 'doctorate' ? policy.durations[2] : program.level === 'vocational' ? policy.durations[3] : program.duration;
+    const current: Program = { ...previous, id: `${previous.id}-p1`, duration, policyVersion: 1 };
+    const directLength = directDurations[program.id];
+    const undergraduateLaw = program.id === 'law-school' && policy.direct.includes('undergraduate-law');
+    const direct: Program[] = directLength && (undergraduateLaw || policy.direct.includes(program.id)) ? [{
+      ...current, id: `${previous.id}-direct-p1`, title: `${program.title} (Direct Entry)`, duration: directLength,
+      directEntry: true, requires: 'high-school', entry: program.entry && { grades: program.entry.grades, smarts: program.entry.smarts },
+      ...(undergraduateLaw && { level: 'undergraduate' as const, title: 'Law (Undergraduate Entry)', major: 'law', qualification: 'Bachelor of Laws',
+        careerEligibility: [...program.careerEligibility, 'recognized-law-degree'] }),
+    }] : [];
+    return [{ ...previous, superseded: true }, current, ...direct];
+  });
+  if (type === 'university' && policy.direct.includes('integrated-engineering')) {
+    currentCatalog.push({
+      ...engineering, id: `integrated-engineering-at-${id}-p1`, title: 'Integrated Engineering', qualification: 'Integrated Master of Engineering',
+      institutionId: id, baseProgramId: engineering.id, level: 'postgraduate', track: 'professional', duration: policy.durations[0] + 1,
+      directEntry: true, policyVersion: 1, entry: { grades: 62, smarts: 56 },
+    });
+  }
+  if (type === 'technical' && policy.direct.includes('vocational-nursing')) {
+    currentCatalog.push({
+      ...nursing, id: `vocational-nursing-at-${id}-p1`, title: 'Vocational Nursing', qualification: 'Registered Nursing Diploma',
+      institutionId: id, baseProgramId: nursing.id, level: 'vocational', duration: policy.durations[3],
+      policyVersion: 1, directEntry: true, tuition: Math.round(nursing.tuition * .75),
+      careerEligibility: [...nursing.careerEligibility, 'recognized-nursing-diploma'],
+    });
+  }
+  return currentCatalog;
+});
 
 export const programs: readonly Program[] = [
   ...existingPrograms.filter(({ level, legacy }) => legacy || level === 'equivalency' || level === 'vocational'),
@@ -153,18 +198,26 @@ export const programs: readonly Program[] = [
 ];
 
 export const programById: ReadonlyMap<string, Program> = new Map(programs.map((program) => [program.id, program]));
-export const npcAcademicPrograms = programs.filter((program) => !program.legacy && program.level !== 'equivalency');
+export const npcAcademicPrograms = programs.filter((program) => !program.legacy && !program.superseded && program.level !== 'equivalency');
 export const legacyDatingPrograms = existingPrograms;
 export const institutionById = new Map(institutions.map((institution) => [institution.id, institution]));
+export const programAdmissionAge = (program: Program) => program.policyVersion
+  ? policyForCountry(institutionById.get(program.institutionId)!.countryId).education.higherAge : 18;
 
-const npcProgramsByCountry = new Map<CountryId, Program[]>();
-for (const program of npcAcademicPrograms) {
-  const { countryId } = institutionById.get(program.institutionId)!;
-  const local = npcProgramsByCountry.get(countryId);
-  if (local) local.push(program);
-  else npcProgramsByCountry.set(countryId, [program]);
+function indexNpcPrograms(catalog: readonly Program[]) {
+  const byCountry = new Map<CountryId, Program[]>();
+  for (const program of catalog) {
+    const { countryId } = institutionById.get(program.institutionId)!;
+    const local = byCountry.get(countryId);
+    if (local) local.push(program);
+    else byCountry.set(countryId, [program]);
+  }
+  return byCountry;
 }
-export const npcProgramsIn = (countryId?: CountryId): readonly Program[] => countryId ? npcProgramsByCountry.get(countryId) ?? [] : [];
+const npcProgramsByCountry = indexNpcPrograms(npcAcademicPrograms);
+const historicalNpcPrograms = indexNpcPrograms(programs.filter((program) => !program.legacy && !program.policyVersion && program.level !== 'equivalency'));
+export const npcProgramsIn = (countryId?: CountryId, historical = false): readonly Program[] =>
+  countryId ? (historical ? historicalNpcPrograms : npcProgramsByCountry).get(countryId) ?? [] : [];
 
 const schoolStages = ['primary', 'secondary', 'high'] as const;
 const schoolNames = {

@@ -1,10 +1,10 @@
 import { jobById } from '../data/jobs.ts';
 import { employerById } from '../data/employers.ts';
 import { professionForJob, professionHasSpecialty, professionIds, specialties, workplaceSupportsSpecialty } from '../data/professions.ts';
-import { validQuotedCost } from '../engine/pricing.ts';
+import { programTuitionBase, validQuotedCost } from '../engine/pricing.ts';
 import { isSkillId } from '../data/skills.ts';
 import { industries } from '../engine/careerTypes.ts';
-import { institutionById, programById, schoolCampusById } from '../data/academics.ts';
+import { institutionById, programAdmissionAge, programById, schoolCampusById } from '../data/academics.ts';
 import { genders } from '../data/veyra.ts';
 import { cityIdFor, isCity } from '../data/geography.ts';
 import { venueById } from '../data/localVenues.ts';
@@ -62,7 +62,7 @@ function validStudyCost(cost: unknown, scholarship: unknown, program: Program, p
     const tuition = program.tuition * program.duration;
     return (cost === tuition || cost === tuition + 1500 * program.duration) && integer(scholarship, 0, tuition);
   }
-  if (!record(pricing) || !validQuotedCost(pricing.tuition, program.tuition) ||
+  if (!record(pricing) || !validQuotedCost(pricing.tuition, programTuitionBase(program)) ||
     !(pricing.room === 0 || validQuotedCost(pricing.room, 1500))) return false;
   const tuition = Number(pricing.tuition) * program.duration;
   return cost === tuition + Number(pricing.room) * program.duration && integer(scholarship, 0, tuition);
@@ -84,8 +84,10 @@ function validStudyFunding(funding: unknown, program: Program, parents: readonly
 }
 
 function validStudyPrerequisite(prerequisite: unknown, program: Program, completionAge: number, required = false) {
-  if (prerequisite === undefined) return !required || program.level !== 'postgraduate';
-  return typeof prerequisite === 'string' && !!programPrerequisite(program, prerequisite) && completionAge >= 18 + programYears(program, prerequisite);
+  if (prerequisite === undefined) return program.directEntry ? completionAge >= programAdmissionAge(program) + program.duration :
+    !required || program.level !== 'postgraduate';
+  return typeof prerequisite === 'string' && !!programPrerequisite(program, prerequisite) &&
+    completionAge >= programAdmissionAge(program) + programYears(program, prerequisite);
 }
 
 export function validateSocial(life: Life, savedPerson: (value: unknown) => value is Record<string, unknown>) {
@@ -130,6 +132,9 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
         !integer(profile.progression.updates, 0, year - character.birthYear + 1) || ![1, 2, 3].includes(profile.progression.tier))) ||
       !validateFriendship(profile.friendship, life, 'friend' in person && person.friend, profile.formerFriend) ||
       !npcEducation.includes(profile.education) || !employment.includes(profile.status) ||
+      (profile.schoolDelay !== undefined && profile.schoolDelay !== 1) ||
+      (profile.pension !== undefined && (!record(profile.pension) || !integer(profile.pension.years, 1, 115) ||
+        !integer(profile.pension.earnings, 1, Number.MAX_SAFE_INTEGER) || !integer(profile.pension.contributed, 0, profile.pension.earnings))) ||
       (profile.educationProgram !== undefined && !validNpcProgram(profile.educationProgram, profile.education, year - profile.born,
         currentCredential?.prerequisite, currentCredential?.prerequisite === undefined)) ||
       (profile.educationHistory !== undefined && (!Array.isArray(profile.educationHistory) ||
@@ -141,7 +146,7 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
             (entry.funding === undefined || (entry.started !== undefined && validStudyFunding(entry.funding, program, parents))) &&
             (entry.grades === undefined || integer(entry.grades, 0, 100)) &&
             (entry.graduated === undefined || (date(entry.graduated) && entry.graduated >= profile.born + 18)) &&
-            (entry.started === undefined || (date(entry.started) && entry.started >= profile.born + 18 &&
+            (entry.started === undefined || (date(entry.started) && entry.started >= profile.born + programAdmissionAge(program) &&
               entry.graduated !== undefined && entry.graduated >= entry.started + program.duration));
         }))) ||
       (profile.familyStudies !== undefined && (!record(profile.familyStudies) || typeof profile.familyStudies.program !== 'string' ||
@@ -158,7 +163,7 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
         const program = record(offer) && typeof offer.program === 'string' && programById.get(offer.program);
         return !!program && !program.legacy && program.level !== 'equivalency' && !profile.familyStudies && person.alive &&
           parents.includes('self') && offer!.year === year &&
-          year - profile.born >= 18 && integer(offer!.grades, 0, 100) && validStudyCost(offer!.cost, offer!.scholarship, program, offer!.pricing) &&
+          year - profile.born >= programAdmissionAge(program) && integer(offer!.grades, 0, 100) && validStudyCost(offer!.cost, offer!.scholarship, program, offer!.pricing) &&
           validStudyPrerequisite(offer!.prerequisite, program, year - profile.born + program.duration, true);
       })()) ||
       (profile.job !== null && !jobById.has(profile.job)) ||
@@ -304,6 +309,7 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
   if (application !== undefined && (!record(application) || application.applied !== year || application.due !== year + 1 ||
     typeof application.candidate !== 'string' || !isCity(application.city) || !validAdoptionCandidateId(application.candidate, year, application.city) ||
     ids.has(application.candidate) || application.fee !== adoptionApplicationFee ||
+    (application.totalFee !== undefined && !integer(application.totalFee, adoptionApplicationFee, Number.MAX_SAFE_INTEGER)) ||
     (application.appearance !== undefined && !validAppearance(application.appearance)) ||
     !validFounderSnapshot(application.genetics, application.appearance) ||
     (application.partner !== undefined && !ids.has(application.partner)))) return false;

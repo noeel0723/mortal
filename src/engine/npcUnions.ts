@@ -1,4 +1,5 @@
 import { closeKin } from './kinship.ts';
+import { policyForCity } from '../data/nationalPolicies.ts';
 import { familyArchiveIds, newPeopleLimit } from './npcs.ts';
 import type { Contact, Life } from './types.ts';
 
@@ -20,6 +21,7 @@ export function startNpcUnion(life: Life, a: Contact, b: Contact, married = fals
   if (!first || !second || a.id === b.id || !a.alive || !b.alive || Math.min(a.age, b.age) < 18 || closeKin(life, a.id, b.id) ||
     activeNpcUnion(life, a.id) || activeNpcUnion(life, b.id) || (first.localPartner && first.localPartner !== b.id) ||
     (second.localPartner && second.localPartner !== a.id) || (life.social.unions?.length ?? 0) >= npcUnionLimit) return undefined;
+  if (married && Math.min(a.age, b.age) < policyForCity(a.city).family.marriageAge) return undefined;
   const occupied = life.social.people.length + (life.social.pregnancies?.length ?? 0);
   if (occupied > newPeopleLimit) {
     const archived = familyArchiveIds(life);

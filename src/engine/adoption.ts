@@ -2,6 +2,7 @@ import { npcGivenNames, npcSurnames } from '../data/npcNames.ts';
 import { adoptionBackgrounds } from '../data/adoption.ts';
 import { genders } from '../data/veyra.ts';
 import { birthLocation, cityIdFor, countryCities, countryOf, residenceLocation } from '../data/geography.ts';
+import { policyForCity } from '../data/nationalPolicies.ts';
 import { culturalIdentity } from './npcNames.ts';
 import { adoptionCost, registerChild, roomForChild } from './familyLife.ts';
 import { recordNotice } from './eventNotices.ts';
@@ -55,44 +56,59 @@ function candidatesAt(life: Life, year: number, city: City, mode: 'catalog' | 'a
 }
 
 export const adoptionResidenceRequirement = 'Have a job or live in a home you rent or own.';
+export const adoptionFeeFor = (city: City) => policyForCity(city).family.adoptionFee;
+export const adoptionHousingRequirement = (life: Life) => policyForCity(life.character.city).family.adoptionHousing === 'home'
+  ? 'Live in a home you rent or own.' : adoptionResidenceRequirement;
 
 export function adoptionResidenceEligible(life: Life) {
   const { residence } = life.property;
-  return !!life.career.current || residence === 'rent' ||
+  return (policyForCity(life.character.city).family.adoptionHousing === 'job-or-home' && !!life.career.current) || residence === 'rent' ||
     ownedAssets(life).some((asset) => asset.ownershipId === residence && asset.city === life.character.city && isHouse(asset));
 }
 
 const stableForPlacement = (life: Life) => life.character.attributes.health >= 40 && life.character.attributes.stress < 90;
+const hasAdoptionRoom = (life: Life) => roomForChild(life) &&
+  Object.keys(life.social.children).filter((id) => {
+    const child = findContact(life, id);
+    return child?.alive && child.age < 18;
+  }).length < policyForCity(life.character.city).family.adoptionCapacity;
 
-export function adoptionIssue(life: Life, immediate = false) {
+function adoptionPartner(life: Life, willingPartner?: string) {
+  const marriage = life.social.romances.find(({ status }) => status === 'married');
+  const spouse = findContact(life, marriage?.person);
+  return spouse?.alive && spouse.city === life.character.city && life.social.household?.living !== 'separate' &&
+    (willingPartner === spouse.id || familyPlanningWillingness(life, spouse) >= 52) ? spouse : undefined;
+}
+
+export function adoptionIssue(life: Life, immediate = false, willingPartner?: string) {
   if (life.character.causeOfDeath || life.pending) return 'Resolve the current life event first.';
-  if (life.character.age < 18) return 'Adoption opens at age 18.';
-  if (!adoptionResidenceEligible(life)) return adoptionResidenceRequirement;
-  if (!roomForChild(life)) return 'Your household is full.';
+  const rules = policyForCity(life.character.city).family;
+  if (life.character.age < rules.adoptionAge) return `Adoption opens at age ${rules.adoptionAge}.`;
+  if (!adoptionResidenceEligible(life)) return adoptionHousingRequirement(life);
+  if (!rules.singleAdoption && !adoptionPartner(life, willingPartner)) return 'A consenting spouse in your household must join the application.';
+  if (!hasAdoptionRoom(life)) return 'Your household is full.';
   if (life.social.adoption) return 'Your adoption application is already being reviewed.';
   if (life.usedActions.includes('family-planning')) return 'Family planning is available again next year.';
   if (immediate && !stableForPlacement(life)) return 'Your current health or stress level needs attention before placement.';
-  if (life.character.bank < (immediate ? adoptionCost : adoptionApplicationFee)) {
+  if (life.character.bank - (immediate ? rules.adoptionFee : adoptionApplicationFee) < rules.adoptionSavings) {
     return immediate ? 'Your balance does not cover the adoption fee.' : 'Your balance does not cover the application fee.';
   }
   return null;
 }
 
 export function adoptChild(life: Life, id: string, willingPartner?: string, immediate = false) {
-  const issue = adoptionIssue(life, immediate);
+  const issue = adoptionIssue(life, immediate, willingPartner);
   if (issue) return issue;
   const selected = candidatesAt(life, life.year, life.character.city, immediate ? 'catalog' : 'application').find(({ person }) => person.id === id);
   if (!selected) return 'This child profile is no longer available.';
-  const marriage = life.social.romances.find(({ status }) => status === 'married');
-  const spouse = findContact(life, marriage?.person);
-  const partner = spouse?.alive && spouse.city === life.character.city && life.social.household?.living !== 'separate' &&
-    (willingPartner === spouse.id || familyPlanningWillingness(life, spouse) >= 52) ? spouse : undefined;
+  const partner = adoptionPartner(life, willingPartner);
+  const totalFee = adoptionFeeFor(life.character.city);
   if (immediate) {
-    completePlacement(life, selected, partner, adoptionCost);
+    completePlacement(life, selected, partner, totalFee);
     return null;
   }
   life.social.adoption = { candidate: id, city: life.character.city, applied: life.year, due: life.year + 1,
-    fee: adoptionApplicationFee, appearance: selected.person.appearance, genetics: selected.person.genetics, ...(partner ? { partner: partner.id } : {}) };
+    fee: adoptionApplicationFee, totalFee, appearance: selected.person.appearance, genetics: selected.person.genetics, ...(partner ? { partner: partner.id } : {}) };
   recordNotice(life, 'family', 'Application Submitted', `I applied to adopt ${selected.person.name}. The agency will review the application next year.`,
     { bank: -adoptionApplicationFee }, 'personal');
   return null;
@@ -108,9 +124,12 @@ export function advanceAdoption(life: Life) {
   const partner = findContact(life, application.partner);
   const stillTogether = !application.partner || (partner?.alive && partner.city === life.character.city && life.social.household?.living !== 'separate' &&
     life.social.romances.some(({ person, status }) => person === partner.id && status === 'married'));
-  const fee = adoptionCost - application.fee;
-  const affordable = life.character.bank >= fee;
-  if (!selected || !roomForChild(life) || !stillTogether || !affordable || !stableForPlacement(life)) {
+  const fee = (application.totalFee ?? adoptionCost) - application.fee;
+  const minSavings = application.totalFee === undefined ? 0 : policyForCity(application.city).family.adoptionSavings;
+  const affordable = life.character.bank >= fee + minSavings;
+  const home = application.totalFee === undefined || adoptionResidenceEligible(life);
+  const room = application.totalFee === undefined ? roomForChild(life) : hasAdoptionRoom(life);
+  if (!selected || !room || !home || !stillTogether || !affordable || !stableForPlacement(life)) {
     recordNotice(life, 'family', 'Adoption Application Closed', 'The agency closed the application after reviewing our current finances, health, and household. I can submit a new application when my circumstances allow.');
     return;
   }

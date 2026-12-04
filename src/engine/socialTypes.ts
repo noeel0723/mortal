@@ -27,6 +27,8 @@ export type NpcProfile = {
   education: typeof npcEducation[number]; educationProgram?: string; status: typeof employment[number];
   job: string | null; experience: number; income: number; savings: number; expenses: number; commitments: number;
   currentEmployerId?: string;
+  pension?: { years: number; earnings: number; contributed: number };
+  schoolDelay?: 1;
   professionalYears?: Partial<Record<string, number>>;
   professionalTraining?: ProfessionalTraining[];
   professionalSpecialty?: string;

@@ -5,6 +5,8 @@ import { familyPlanningWillingness } from './household.ts';
 import { activeRomances } from './love.ts';
 import { npcRandom } from './npcs.ts';
 import { healthExpense } from './pricing.ts';
+import { policyForCity } from '../data/nationalPolicies.ts';
+import { commitMedicalPayment, medicalEntry, medicalPayment } from './medicalFinance.ts';
 import { birthControlActive, hasVasectomy, recordVasectomy } from './reproductiveHealth.ts';
 import { inPersonIssue } from './relationships.ts';
 import { findContact } from './school.ts';
@@ -30,7 +32,8 @@ function ivfPartner(life: Life) {
 function fertilityIssue(life: Life, service: FertilityService) {
   const { character } = life;
   if (character.causeOfDeath || life.pending) return 'Resolve the current life event first.';
-  if (character.age < 18) return 'Available from age 18.';
+  const age = policyForCity(character.city).legal.electiveCare;
+  if (character.age < age) return `Available from age ${age}.`;
   if (service === 'donate-sperm' || service === 'vasectomy') {
     if (character.gender !== 'man') return 'This service is unavailable for your character’s anatomy.';
     if (hasVasectomy(life)) return 'You already have a vasectomy on record.';
@@ -52,19 +55,23 @@ function fertilityIssue(life: Life, service: FertilityService) {
 }
 
 export function fertilityQuote(life: Life, service: FertilityService) {
-  const fee = healthExpense(life.world, life.character.city, Math.abs(fertilityServices[service].fee));
+  const gross = healthExpense(life.world, life.character.city, Math.abs(fertilityServices[service].fee));
+  const payment = service === 'donate-sperm' ? undefined : medicalPayment(life, gross,
+    { service: service === 'ivf' ? 'fertility' : 'cosmetic', insured: service === 'ivf' });
+  const fee = payment?.patient ?? gross;
   const issue = fertilityIssue(life, service) ??
     (service !== 'donate-sperm' && life.character.bank < fee ? 'Your balance does not cover this appointment.' : null);
-  return { fee, issue };
+  return { fee, issue, payment };
 }
 
 export function applyFertility(life: Life, { service }: FertilityAction) {
   if (!Object.hasOwn(fertilityServices, service)) return 'Choose an available fertility service.';
-  const { fee, issue } = fertilityQuote(life, service);
+  const { fee, issue, payment } = fertilityQuote(life, service);
   if (issue) return issue;
   const dueYear = life.year + 1;
   const clinic = venueFor(life.character.city, 'clinic').name;
   const { title } = fertilityServices[service];
+  if (payment) medicalEntry(life, { patient: 'self', event: 'procedure', detail: title, expense: commitMedicalPayment(life, payment) });
   if (service === 'donate-sperm') {
     life.usedActions.push('sperm-donation');
     recordNotice(life, 'health', title, `${clinic} accepted my donation and recorded it anonymously.`, { bank: fee }, 'medical');

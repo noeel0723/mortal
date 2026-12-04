@@ -39,13 +39,14 @@ export const doctorsSections: readonly { title: string; services: readonly (Heal
   { title: 'Donations', services: ['donate-blood', 'donate-plasma'] },
 ];
 
-export type MedicalOption = { label: string; price: string; coverage: string; issue: string | null; visit: MedicalVisit; asksParent?: true };
+export type MedicalOption = { label: string; price: string; coverage: string; payment?: ReturnType<typeof advancedOffer>['payment'];
+  issue: string | null; visit: MedicalVisit; asksParent?: true };
 
 export function medicalOption(life: Life, label: string, visit: MedicalVisit): MedicalOption {
   const { fee, payment, issue, support } = advancedOffer(life, visit);
   const reductions = [payment?.insurer ? `Private cover ${money(payment.insurer)}` : '',
     payment?.public ? `Public cover ${money(payment.public)}` : ''].filter(Boolean).join(' · ');
-  return { label, price: fee ? money(fee) : 'Free', coverage: reductions, issue, visit, ...(support ? { asksParent: true } : {}) };
+  return { label, price: fee ? money(fee) : 'Free', coverage: reductions, payment, issue, visit, ...(support ? { asksParent: true } : {}) };
 }
 
 function caseList(life: Life, menu: MedicalMenu) {

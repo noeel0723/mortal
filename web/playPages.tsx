@@ -7,7 +7,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { cinemaOptions, opensCinema, type ActivityControl } from '../src/activityView';
 import { activityCatalog } from './activityCatalog';
-import { afterpartyVisible, nightlife, nightlifeCompanions, nightlifeIds, nightlifeIssue, nightlifePrice, nightlifeVenue } from '../src/engine/nightlife';
+import { afterpartyVisible, nightlife, nightlifeAge, nightlifeCompanions, nightlifeIds, nightlifeIssue, nightlifePrice, nightlifeVenue } from '../src/engine/nightlife';
 import type { NightlifeAction, NightlifeId } from '../src/engine/nightlife';
 import { walkIssue, walkMinutes, walkPaces, wellbeingIssue } from '../src/engine/wellbeing';
 import type { WalkPlan } from '../src/engine/wellbeing';
@@ -34,9 +34,12 @@ import { professionForJob, professions, specialties } from '../src/data/professi
 import { professionalScenarios } from '../src/data/professionalEvents';
 import { activeSpecialty, professionalYears, trainingPrice } from '../src/engine/professionalDevelopment';
 import { isSkillId, skillCategories, skills } from '../src/data/skills';
-import { academicProgramName, educationStatus, institutionName } from '../src/engine/academics';
+import { academicProgramName, educationStatus, institutionName, schoolTuition } from '../src/engine/academics';
 import type { Enrollment } from '../src/engine/academicTypes';
-import { partTimeWorkAge, promotionPositions, workAge, workHours } from '../src/engine/career';
+import { availableWorkHours, promotionPositions } from '../src/engine/career';
+import { policyForCity } from '../src/data/nationalPolicies';
+import { nationalPolicyPages, nationalPolicyRows, policyIcons } from './nationalPolicyView';
+import type { NationalPolicyPage } from './nationalPolicyView';
 import { industries } from '../src/engine/careerTypes';
 import type { EmploymentType } from '../src/engine/careerTypes';
 import { currentClass, findContact, isPeer, isSchoolStage } from '../src/engine/school';
@@ -55,7 +58,7 @@ import { acquaintanceCatalog, acquaintanceGroupTitle, childParents, datingCandid
 import type { DirectoryCategory, DirectorySort, RelationshipDialogKind } from '../src/socialView';
 import { accessoryIssue, applyAccessories, accessoryOptions, chooseGlasses, chooseLenses, hasVisionPrescription, noAccessories } from '../src/engine/appearance';
 import type { Accessories } from '../src/engine/appearance';
-import { adoptionCandidates, adoptionIssue, adoptionResidenceEligible, adoptionResidenceRequirement } from '../src/engine/adoption';
+import { adoptionCandidates, adoptionHousingRequirement, adoptionIssue, adoptionResidenceEligible } from '../src/engine/adoption';
 import { fertilityQuote, fertilityServices } from '../src/engine/fertility';
 import type { FertilityService } from '../src/engine/fertility';
 import { findProcedure, procedures, surgeryIssue } from '../src/engine/plasticSurgery';
@@ -88,7 +91,7 @@ import { Achievements, Settings } from './menu';
 import { AppearancePage, Portrait, webFittedOutfitLabels } from './portraits';
 import { GiftPicker } from './giftPicker';
 import { DetailDialog } from './detailDialog';
-import { basicAppointment, clinicalAppointment, doctorAppointments, doctorCases, doctorRoute, doctorServiceIds, doctorServices } from './doctorCare';
+import { basicAppointment, clinicalAppointment, doctorAppointments, doctorCases, doctorRoute, doctorServiceIds, doctorServices, medicalCostRows } from './doctorCare';
 import type { Appointment, DoctorSelection } from './doctorCare';
 import { DatingDialog } from './datingDialog';
 import { Button, Feedback, Icon, Rows } from './ui';
@@ -183,6 +186,8 @@ export const pageTitles = {
   'world-city': 'City Details',
   'world-news': 'World News',
   'world-history': 'World History',
+  'national-policies': 'National Policies',
+  ...nationalPolicyPages,
   menu: 'Life Menu',
   settings: 'Settings',
   achievements: 'Achievements',
@@ -288,6 +293,14 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'world-city': 'world-cities',
   'world-news': 'world',
   'world-history': 'world',
+  'national-policies': 'world',
+  'policy-tax': 'national-policies',
+  'policy-education': 'national-policies',
+  'policy-healthcare': 'national-policies',
+  'policy-employment': 'national-policies',
+  'policy-pension': 'national-policies',
+  'policy-family': 'national-policies',
+  'policy-legal': 'national-policies',
   settings: 'menu',
   achievements: 'menu',
 };
@@ -510,7 +523,8 @@ function AppointmentDialog({ title, icon, appointments, close, children }: {
         </Button>
         {option.facility && <p className="healthcare-hint">{option.facility}</p>}
         {option.reputation !== undefined && <PageMeter label="Reputation" value={option.reputation} />}
-        {option.coverage && <p className="healthcare-hint">{option.coverage}</p>}
+        {option.payment?.gross ? <Rows items={medicalCostRows(option.payment)} /> :
+          option.coverage && <p className="healthcare-hint">{option.coverage}</p>}
         {option.asksParent && <p className="healthcare-hint">Booking this visit asks a parent to cover the fee.</p>}
         {option.issue && <p className="healthcare-hint">{option.issue}</p>}
       </div>)}
@@ -621,7 +635,7 @@ function FertilityPage({ life }: { life: Life }) {
         <div className="healthcare-dialog-body">
           <p>{fertilityPrompts[selection]}</p>
           <Rows items={[{ label: 'Clinic', value: venueFor(life.character.city, 'clinic').name },
-            { label: selection === 'donate-sperm' ? 'Clinic payment' : 'Appointment cost', value: money(quote.fee) }]} />
+            ...(quote.payment ? medicalCostRows(quote.payment) : [{ label: 'Clinic payment', value: money(quote.fee) }])]} />
           {quote.issue && <p className="healthcare-hint" role="status">{quote.issue}</p>}
           <Feedback error={problem} />
           <Button kind="primary" disabled={busy || !!quote.issue} onClick={() => {
@@ -676,6 +690,8 @@ function ActiveSchoolClub({ enrollment, go }: { enrollment: Enrollment; go: Navi
 
 function SchoolPage({ life, go, showingDetails }: { life: Life; go: Navigate; showingDetails: boolean }) {
   const enrollment = life.academic.enrollment!;
+  const policies = policyForCity(life.character.city);
+  const fees = enrollmentControls(life);
   const stage = academicProgramName(enrollment.programId);
   const originalCampus = isSchoolStage(enrollment.level) && enrollment.institutionId === schoolCampuses(life.character.city, enrollment.level)[0].id;
   const name = originalCampus ? institutionCard(life, enrollment).name : institutionName(enrollment.institutionId);
@@ -694,10 +710,11 @@ function SchoolPage({ life, go, showingDetails }: { life: Life; go: Navigate; sh
       <MenuRow icon="medical" title="School Nurse" detail="Review your health and find care." chevron onClick={() => go('school-nurse')} />
       <AcademicActivityRows life={life} />
       <MenuRow icon="extracurricular" title="Extracurricular Activities" detail="Try a club or a school sport." chevron onClick={() => go('extracurriculars')} />
-      {life.character.age >= partTimeWorkAge && <MenuRow icon="career" title="View Career" detail="Find work that fits your school schedule."
+      {life.character.age >= policies.employment.partTimeAge && <MenuRow icon="career" title="View Career" detail="Find work that fits your school schedule."
         chevron onClick={() => go('career', 'education')} />}
-      {life.character.age >= 16 && <MenuRow icon="decline" title="Drop Out" detail="Leave your current school enrollment." chevron onClick={() => go('withdraw')} />}
+      {life.character.age >= policies.education.leaving && <MenuRow icon="decline" title="Drop Out" detail="Leave your current school enrollment." chevron onClick={() => go('withdraw')} />}
     </FlatDirectory>
+    {enrollment.tuition > 0 && fees.length > 0 && <PageGroup title="Funding"><ControlRows controls={fees} go={go} /></PageGroup>}
     {showingDetails && <DetailDialog title="Institution Details" onDismiss={() => go('education', undefined, true)}>
       <div className="detail-identity"><span className="play-row-icon"><Icon name="school" /></span>
         <div><strong>{name}</strong><p>{stage}</p></div>
@@ -1182,8 +1199,11 @@ function NightlifePage({ life }: { life: Life }) {
   const venue = selection && nightlifeVenue(life, selection.outing);
   const companions = selection ? nightlifeCompanions(life, selection.outing) : [];
   const issue = selection && nightlifeIssue(life, selection);
+  const alcoholAge = policyForCity(life.character.city).legal.alcohol;
+  const alcoholFree = !!option?.drinks && life.character.age < alcoholAge;
   const note = selection && {
-    bar: 'A drink can help you unwind. Having too much can leave you tired or make the evening take a bad turn.',
+    bar: alcoholFree ? 'Spend some time at the bar with an alcohol-free drink.' :
+      'A drink can help you unwind. Having too much can leave you tired or make the evening take a bad turn.',
     club: 'You’re more likely to meet someone here, but a crowded night out can be tiring.',
     'house-party': 'Go with someone you know or see who’s there. The mix of guests can make the evening fun or tense.',
     hangout: 'A quiet place to catch up with a friend or partner.',
@@ -1201,8 +1221,9 @@ function NightlifePage({ life }: { life: Life }) {
     <FlatDirectory label="Nightlife menu">
       {nightlifeIds.filter((id) => id !== 'afterparty' || afterpartyVisible(life)).map((id) => {
         const item = nightlife[id];
+        const age = nightlifeAge(life, id);
         return <MenuRow key={id} title={item.title} icon={item.icon} opensDialog
-          detail={life.character.age < item.age ? `Available from age ${item.age}` : nightlifeVenue(life, id)?.name ?? item.description}
+          detail={life.character.age < age ? `Available from age ${age}` : nightlifeVenue(life, id)?.name ?? item.description}
           disabled={busy || !!life.character.causeOfDeath} onClick={() => open(id)} />;
       })}
     </FlatDirectory>
@@ -1220,12 +1241,13 @@ function NightlifePage({ life }: { life: Life }) {
             {companions.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
           </select>
         </label>}
-        {(selection.outing === 'club' || selection.outing === 'house-party') && life.character.age >= option.age &&
+        {(selection.outing === 'club' || selection.outing === 'house-party') && life.character.age >= nightlifeAge(life, selection.outing) &&
           <label className="nightlife-option"><input type="checkbox" checked={!!selection.flirt}
             onChange={(event) => select({ ...selection, flirt: event.target.checked })} /> Open to flirting</label>}
         <Rows items={[
           ...(venue ? [{ label: 'Venue', value: venue.name }] : []),
           { label: 'Cost', value: money(nightlifePrice(life, selection.outing)) },
+          ...(alcoholFree ? [{ label: 'Alcohol policy', value: `Alcohol-free outing · Alcohol opens at age ${alcoholAge}` }] : []),
         ]} />
         {issue && <p className="healthcare-hint" role="status">{issue}</p>}
         <Feedback error={problem} />
@@ -1297,8 +1319,8 @@ function AdoptionPage({ life }: { life: Life }) {
       onDismiss={() => { if (!busy) { clearMessage(); setSelected(undefined); } }} footer={<footer className="adoption-footer">
         <section className="adoption-requirements">
           <h3>Adoption Requirement</h3>
-          <p>{adoptionResidenceRequirement} <strong>{adoptionResidenceEligible(life) ? 'Met' : 'Not met'}</strong></p>
-          {issue && issue !== adoptionResidenceRequirement && <p role="status">{issue}</p>}
+          <p>{adoptionHousingRequirement(life)} <strong>{adoptionResidenceEligible(life) ? 'Met' : 'Not met'}</strong></p>
+          {issue && issue !== adoptionHousingRequirement(life) && <p role="status">{issue}</p>}
         </section>
         <Feedback error={problem} />
         <Button kind="primary" icon="adoption" disabled={busy || !!issue} onClick={() => {
@@ -1375,7 +1397,8 @@ function SurgeryPage({ life, go }: { life: Life; go: Navigate }) {
             pressed={selection.surgeon === surgeon.id} disabled={busy} onClick={() => setSelection({ ...selection, surgeon: surgeon.id })}>
             <PageMeter label="Reputation" value={surgeon.base} />
           </MenuRow>)}</div>
-        <Rows items={[{ label: 'Elective procedure quote', value: details.fee }]} />
+        <Rows items={[{ label: 'Gross treatment cost', value: details.fee }, { label: 'Public coverage', value: money(0) },
+          { label: 'Private insurance', value: money(0) }, { label: 'Patient payment', value: details.fee }]} />
         <p className="healthcare-hint">{details.forecast} Follow-up is included.</p>
         {(details.issue || details.bookingIssue || shapeIssue || problem) && <p className="healthcare-hint">{details.issue ?? details.bookingIssue ?? shapeIssue ?? problem}</p>}
         {details.consulted ? <Button icon="accept" kind="primary" disabled={busy || !!details.bookingIssue || !!shapeIssue}
@@ -1405,6 +1428,8 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
   const [expandedHousehold, setExpandedHousehold] = useState<{ person: string; title: string }>();
   const [jobFilters, setJobFilters] = useState<Record<EmploymentType, JobFilters>>({ 'full-time': defaultJobFilters, 'part-time': defaultJobFilters });
   const { character } = life;
+  const policies = policyForCity(character.city);
+  const { partTimeAge: partTimeWorkAge, fullTimeAge: workAge } = policies.employment;
   const job = life.career.current;
   const canFindJob = character.age >= partTimeWorkAge && !character.causeOfDeath && life.career.retiredYear === null;
   const canFindFullTime = canFindJob && character.age >= workAge;
@@ -1560,7 +1585,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       return <>
         <PageGroup title={listing.job.title}><Rows items={vacancyRows(listing, life)} /></PageGroup>
         {controls.length > 0 && <PageGroup title="Application"><ControlRows controls={controls} go={go} /></PageGroup>}
-        {listing.employer.city !== character.city && character.age >= workAge && <FlatDirectory label="Work location">
+        {listing.employer.city !== character.city && character.age >= policies.legal.adulthood && <FlatDirectory label="Work location">
           <MenuRow icon="train" title="View Relocation Options" detail={`See costs and requirements for moving to ${listing.employer.city}.`} chevron
             onClick={() => go('world-city', [citySlug(listing.employer.city), 'job', listing.id, origin].filter(Boolean).join('~'))} />
         </FlatDirectory>}
@@ -1568,7 +1593,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     }
     case 'work-hours':
       return job ? <PageGroup title="Hours per week">
-        <ControlRows go={go} controls={workHours(jobById.get(job.jobId)!).map((hours) =>
+        <ControlRows go={go} controls={availableWorkHours(life, jobById.get(job.jobId)!).map((hours) =>
           careerControl(life, { type: 'work-hours', hours }, `${hours} Hours`, 'hours', 'Workload affects performance and stress.'))} />
       </PageGroup> : <p className="play-empty">You are not currently employed.</p>;
     case 'coworkers': {
@@ -1643,15 +1668,15 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         </> : <PageGroup title="Education status"><Rows items={educationOverview(life)} /></PageGroup>}
         <PageGroup title="Academic options">
           {enrollment && character.age >= partTimeWorkAge && <MenuRow icon="career" title="View Career" onClick={() => go('career', 'education')} />}
-          {!enrollment && character.age >= 18 && <MenuRow icon="university" title="Browse Programs" onClick={() => go('programs')} />}
+          {!enrollment && character.age >= Math.min(18, policies.education.higherAge) && <MenuRow icon="university" title="Browse Programs" onClick={() => go('programs')} />}
           <MenuRow icon="history" title="Academic Records" onClick={() => go('records')} />
           {enrollment && <MenuRow icon="decline" title="Drop Out" onClick={() => go('withdraw')} />}
         </PageGroup>
       </>;
     }
     case 'withdraw':
-      if (isSchoolStage(life.academic.enrollment?.level) && character.age < 16) {
-        return <p className="play-empty">Dropping out is available from age 16.</p>;
+      if (isSchoolStage(life.academic.enrollment?.level) && character.age < policies.education.leaving) {
+        return <p className="play-empty">Dropping out is available from age {policies.education.leaving}.</p>;
       }
       return <PageGroup title="Confirm withdrawal">
         <p className="play-empty">Leaving ends this enrollment. Tuition already paid stays in your transaction history.</p>
@@ -1677,11 +1702,13 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       const enrollment = life.academic.enrollment;
       if (!enrollment || !isSchoolStage(enrollment.level)) return <p className="play-empty">You are not enrolled in school.</p>;
       return <FlatDirectory label="Available school campuses">
-        {schoolCampuses(character.city, enrollment.level).map(({ id, name }) => {
+        {schoolCampuses(character.city, enrollment.level).map(({ id, name, public: publicCampus }) => {
           const current = enrollment.institutionId === id;
           const item = academicControl(life, { type: 'change-school', institutionId: id }, name, 'school');
+          const fee = schoolTuition(life, id);
+          const funding = publicCampus ? 'Public school · Free tuition' : fee ? `Private school · ${money(fee)} per upcoming year` : 'Alternative campus';
           return <MenuRow key={id} icon="school" title={name} detail={current ? 'Current school' : item.issue ??
-            (enrollment.extracurricular ? 'Keep your grades. Your current activity ends when you transfer.' : 'Transfer within your city and keep your grades.')}
+            (enrollment.extracurricular ? `${funding}. Your current activity ends when you transfer.` : funding)}
             disabled={busy || !!item.issue} onClick={() => void dispatch(item.action)} />;
         })}
       </FlatDirectory>;
@@ -2168,11 +2195,28 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         <PageGroup title={character.country}><Rows items={overview.countryRows} /></PageGroup>
         <PageGroup title="Reports">
           {worldReports.map((item) => <MenuRow key={item.id} icon={item.icon} title={item.label} onClick={() => go(`world-${item.id}`)} />)}
+          <MenuRow icon="world" title="National Policies" detail="Rules and public services in your country" chevron onClick={() => go('national-policies')} />
         </PageGroup>
         <PageGroup title="Economic Indicators"><Rows items={overview.economyRows} /></PageGroup>
         <PageGroup title="Public Services"><Rows items={overview.communityRows} /></PageGroup>
       </>;
     }
+    case 'national-policies':
+      return <>
+        <p className="play-empty">{character.country} uses simplified rules for the Mortal simulation.</p>
+        <FlatDirectory label="National policies">
+          {(Object.keys(nationalPolicyPages) as NationalPolicyPage[]).map((section) =>
+            <MenuRow key={section} title={nationalPolicyPages[section]} icon={policyIcons[section]} chevron onClick={() => go(section)} />)}
+        </FlatDirectory>
+      </>;
+    case 'policy-tax':
+    case 'policy-education':
+    case 'policy-healthcare':
+    case 'policy-employment':
+    case 'policy-pension':
+    case 'policy-family':
+    case 'policy-legal':
+      return <PageGroup title={character.country}><Rows items={nationalPolicyRows(character.city, page)} /></PageGroup>;
     case 'world-cities':
       return <PageGroup title={character.country}>{compareCities(life).map((item) => <MenuRow key={item.id} icon="location" title={item.city}
         detail={item.detail} onClick={() => go('world-city', item.id)} />)}</PageGroup>;

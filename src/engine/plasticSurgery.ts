@@ -12,6 +12,8 @@ import { caseId, playerPatient } from './healthTypes.ts';
 import { clamp, record } from './journal.ts';
 import { npcRandom } from './npcs.ts';
 import { healthExpense } from './pricing.ts';
+import { policyForCity } from '../data/nationalPolicies.ts';
+import { medicalEntry } from './medicalFinance.ts';
 import type { City, Life } from './types.ts';
 import type { Emoji } from '../theme/tokens.ts';
 
@@ -105,7 +107,8 @@ export function surgeryIssue(life: Life, procedure?: Procedure) {
   const { age, attributes } = life.character;
   const currentIssue = blocked(life);
   if (currentIssue) return currentIssue;
-  if (age < 18) return 'Available from age 18.';
+  const eligibleAge = policyForCity(life.character.city).legal.electiveCare;
+  if (age < eligibleAge) return `Available from age ${eligibleAge}.`;
   if (procedure?.id === 'enlargement' && life.character.gender !== 'man') return 'This procedure is unavailable for your character’s anatomy.';
   if (procedure?.id === 'enlargement' && completedEnlargement(life)) return 'This procedure already has a completed result on file.';
   if (life.personalCare?.style?.bodyArt?.year === life.year) return 'Let your body art settle before scheduling elective care.';
@@ -212,6 +215,8 @@ export function performSurgery(life: Life, id: ProcedureId, surgeonId: SurgeonId
     outcome === 'satisfactory' ? 'The procedure went as planned. The surgeon will review the result once recovery is complete.' :
       outcome === 'neutral' ? 'The initial change was subtle. The surgeon scheduled a review.' :
         'The initial result fell short of what I hoped for. The surgeon scheduled a review.';
+  medicalEntry(life, { patient: playerPatient, event: 'procedure', detail: procedure.title,
+    expense: { gross: assessment.fee, public: 0, insurer: 0, patient: assessment.fee } });
   recordNotice(life, 'health', outcome === 'complication' ? 'Surgery Complication' : 'Cosmetic Recovery',
     `${surgeonName(assessment.city, surgeon.id)} completed my ${procedure.title.toLowerCase()} at ${venueFor(assessment.city, 'hospital').name}. ${story}`,
     { bank: -assessment.fee }, 'personal');

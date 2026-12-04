@@ -47,7 +47,8 @@ function automaticFollowUp(life: Life, condition: IllnessCase, npc?: Contact) {
   if (plan?.status !== 'active' || plan.followUp > life.year || plan.last >= life.year) return;
   const city = npc?.city ?? life.character.city;
   const profile = npc && ensureNpc(life, npc);
-  const charge = medicalPayment(life, healthExpense(life.world, city, plan.annualBase), { insured: !npc,
+  const charge = medicalPayment(life, healthExpense(life.world, city, plan.annualBase), { city, insured: !npc,
+    service: plan.kind === 'therapy' ? 'mental' : plan.kind === 'medication' ? 'medication' : 'consultation',
     noCharge: (npc?.age ?? life.character.age) < 18 && plan.kind === 'therapy' });
   if ((profile?.savings ?? life.character.bank) < charge.patient) {
     plan.status = 'paused';
@@ -86,7 +87,7 @@ export function progressClinicalCase(life: Life, condition: IllnessCase, definit
   if (npc && definition.hospital && condition.urgent && (state.hospital?.last ?? -1) < life.year) {
     const payer = ensureNpc(life, npc);
     const cost = medicalPayment(life, healthExpense(life.world, npc.city, definition.kind === 'injury' ? 6800 : 9200),
-      { insured: false, publicCare: true, cash: payer.savings, noCharge: npc.age < 18 });
+      { city: npc.city, service: 'emergency', insured: false, publicCare: true, cash: payer.savings, noCharge: npc.age < 18 });
     payer.savings -= cost.patient;
     const { event, detail } = advanceHospital(life, condition, 'admit', npc.city);
     const { deductible: ignored, ...expense } = cost;

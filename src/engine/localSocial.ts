@@ -1,6 +1,9 @@
 import { books, clubs } from '../data/localSocial.ts';
 import type { ClubId } from '../data/localSocial.ts';
 import { jobById } from '../data/jobs.ts';
+import { policyForCity, schoolGraduationAge } from '../data/nationalPolicies.ts';
+import { jobMinimumAge } from './career.ts';
+import { qualifiedNpc } from './npcQualifications.ts';
 import { npcGivenNames, npcSurnames } from '../data/npcNames.ts';
 import { skills } from '../data/skills.ts';
 import type { SkillId } from '../data/skills.ts';
@@ -58,17 +61,20 @@ function preview(life: Life, id: string, slot: number, origin: number, interest?
   const person = { ...makeNpc(life, id, Math.min(114, age), 'Acquaintance', name, { gender }), lastName, ...(nameOrder && { nameOrder }) };
   if (age >= 115) person.alive = false;
   const profile = initialNpcProfile(life, person);
-  if (person.age >= 65) {
+  const rules = policyForCity(person.city);
+  if (person.age >= rules.pension.normalAge) {
     profile.status = 'retired';
-    profile.income = 12000;
     person.occupation = 'Retired';
-  } else if (person.age >= 18 && random.next() < .78) {
-    const job = jobById.get(neighborhoodJob ?? random.pick(jobs))!;
-    profile.status = 'employed';
-    profile.job = job.id;
-    profile.income = indexedCents(job.salary[0], residentEarningsFactor(life.world, person.city));
-    profile.experience = Math.max(0, age - 18);
-    person.occupation = job.title;
+  } else if (person.age >= schoolGraduationAge(rules.education) && random.next() < .78) {
+    const options = jobs.map((id) => jobById.get(id)).filter((job) => job && age >= jobMinimumAge(job, person.city) && qualifiedNpc(age, profile, job));
+    if (options.length) {
+      const job = options.find((item) => item?.id === neighborhoodJob) ?? options[random.integer(0, options.length - 1)]!;
+      profile.status = 'employed';
+      profile.job = job.id;
+      profile.income = indexedCents(job.salary[0], residentEarningsFactor(life.world, person.city));
+      profile.experience = Math.max(0, age - schoolGraduationAge(rules.education));
+      person.occupation = job.title;
+    }
   }
   profile.localHousehold = person.age < 18 ? 'family' : random.pick(['alone', 'shared', 'family']);
   profile.commitments = profile.localHousehold === 'family' && person.age >= 18 ? 3500 : 0;

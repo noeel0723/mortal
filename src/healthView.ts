@@ -65,15 +65,16 @@ export function carePatients(life: Life, service: HealthService, patientId?: str
   }).sort((first, second) => Number(second.id === playerPatient) - Number(first.id === playerPatient));
 }
 
-export type VisitOption = { visit: HealthVisit; label: string; facility?: string; fee?: string; covered?: string; reputation?: number; issue: string | null; asksParent?: true };
+export type VisitOption = { visit: HealthVisit; label: string; facility?: string; fee?: string; covered?: string;
+  payment?: ReturnType<typeof healthcareQuote>['payment']; reputation?: number; issue: string | null; asksParent?: true };
 
 function careOptions(life: Life, service: HealthService, patient?: ReturnType<typeof carePatients>[number]): VisitOption[] {
   const option = (visit: HealthVisit, label: string, reputation?: number): VisitOption => {
-    const { fee, covered, issue, support } = healthcareQuote(life, visit);
+    const { fee, covered, payment, issue, support } = healthcareQuote(life, visit);
     const showFee = 'patient' in visit ? !!patient : visit.service === 'psychiatrist' || isReproductiveService(visit.service);
     const town = patient?.city ?? life.character.city;
     const facility = visit.service === 'monitor' ? undefined : venueFor(town, visit.service === 'emergency' ? 'hospital' : 'clinic').name;
-    return { visit, label, facility, reputation, issue, ...(support ? { asksParent: true } : {}), covered: covered ? money(covered) : undefined,
+    return { visit, label, facility, reputation, issue, payment, ...(support ? { asksParent: true } : {}), covered: covered ? money(covered) : undefined,
       fee: showFee ? (fee ? money(fee) : 'Free') : undefined };
   };
 

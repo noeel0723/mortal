@@ -1,5 +1,9 @@
 import { jobs, legacyRecruitmentJobs } from '../data/jobs.ts';
-import { institutionById, legacyDatingPrograms, npcProgramsIn } from '../data/academics.ts';
+import { institutionById, legacyDatingPrograms, npcProgramsIn, programAdmissionAge } from '../data/academics.ts';
+import { policyForCity } from '../data/nationalPolicies.ts';
+import { jobMinimumAge } from './career.ts';
+import { employeePensionContribution, npcPensionIncome } from './pension.ts';
+import { national } from './world.ts';
 import { npcGivenNames, npcSurnames } from '../data/npcNames.ts';
 import { genders } from '../data/veyra.ts';
 import { countryCities, countryOf } from '../data/geography.ts';
@@ -80,12 +84,14 @@ function setCandidateBackground(life: Life, person: SocialPerson, profile: NpcPr
   const random = npcRandom(life, `${person.id}:work-and-finances`);
   const age = person.age;
   const attending = age <= 25 && status < .25;
-  const retired = age >= 70 || (age >= 65 && status < .75);
+  const pension = policyForCity(person.city).pension;
+  const retirementAge = background >= 4 ? pension.normalAge : 65;
+  const retired = age >= retirementAge + 5 || (age >= retirementAge && status < .75);
   const duration = background >= 4 ? programYears : legacyProgramYears;
   const region = countryOf(person.city);
   const catalog = background === 2 ? legacyDatingPrograms.filter(({ institutionId }) => institutionById.get(institutionId)?.countryId === region) :
-    npcProgramsIn(region);
-  const completed = catalog.filter((program) => program.level !== 'equivalency' && age >= 18 + duration(program) &&
+    npcProgramsIn(region, background < 5);
+  const completed = catalog.filter((program) => program.level !== 'equivalency' && age >= programAdmissionAge(program) + duration(program) &&
     qualifications.indexOf(program.level) <= credential);
   const highest = completed.at(-1)?.level;
   const level = completed.filter((program) => program.level === highest);
@@ -105,7 +111,8 @@ function setCandidateBackground(life: Life, person: SocialPerson, profile: NpcPr
       profile.educationHistory = history;
     }
   }
-  const workingYears = Math.max(0, Math.min(age, retired ? 67 : age) - 18 - (program ? duration(program) : 0));
+  const workingYears = Math.max(0, Math.min(age, retired ? retirementAge + 2 : age) -
+    (program ? programAdmissionAge(program) + duration(program) : 18));
   profile.experience = attending ? 0 : Math.round(workingYears * (retired || status > .16 ? random.integer(65, 100) : random.integer(30, 80)) / 100);
   if (background === 5 && profile.experience) {
     const startingRoles = jobs.filter((job) => job.experience === 0 && qualifiedNpc(age, profile, job));
@@ -114,7 +121,8 @@ function setCandidateBackground(life: Life, person: SocialPerson, profile: NpcPr
     const industry = roles[random.integer(0, Math.max(0, roles.length - 1))]?.industry;
     if (industry) profile.industryExperience = { [industry]: profile.experience };
   }
-  const eligible = (background === 5 ? jobs : legacyRecruitmentJobs).filter((job) => qualifiedNpc(age, profile, job, background !== 5));
+  const eligible = (background === 5 ? jobs : legacyRecruitmentJobs).filter((job) =>
+    (background < 4 || age >= jobMinimumAge(job, person.city)) && qualifiedNpc(age, profile, job, background !== 5));
   const specialty = eligible.filter((job) => job.tags.length > 0);
   const options = specialty.length && random.next() < .72 ? specialty : eligible;
   const job = options.length ? options[random.integer(0, options.length - 1)] : undefined;
@@ -129,6 +137,11 @@ function setCandidateBackground(life: Life, person: SocialPerson, profile: NpcPr
   const familyResources = random.integer(0, 100);
   const familyObligations = age >= 24 ? random.integer(0, 18000) : random.integer(0, 2000);
   const earlierIncome = indexedCents(job ? (job.salary[0] + job.salary[1]) / 2 : 39000, payFactor);
+  if (background >= 4 && profile.experience) {
+    profile.pension = { years: profile.experience, earnings: earlierIncome * profile.experience,
+      contributed: employeePensionContribution(earlierIncome, pension) * profile.experience };
+    if (retired) profile.income = npcPensionIncome(person, profile, national(life.world).priceIndex);
+  }
   const yearlySavings = Math.max(0, earlierIncome - 35000 - familyObligations) * random.integer(12, 55) / 100;
   const startingSupport = familyResources < 65 ? familyResources * 220 : 15000 + (familyResources - 65) * 3500;
   const drawdown = retired ? Math.max(0, age - 67) * (22000 - Math.min(22000, profile.income)) : 0;

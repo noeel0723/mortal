@@ -2,9 +2,11 @@ import { coverageCatalog, majorMedicalLimit, recentMedicalLimit } from './advanc
 import type { AdvancedMedical, MedicalEntry, MedicalExpense, MedicalVisit } from './advancedMedicalTypes.ts';
 import { caseId, playerPatient } from './healthTypes.ts';
 import { clinicalDefinition } from '../data/medicalCatalog.ts';
+import { policyForCity } from '../data/nationalPolicies.ts';
+import type { MedicalService } from '../data/nationalPolicies.ts';
 import type { IllnessCase } from './healthTypes.ts';
 import { healthExpense } from './pricing.ts';
-import type { Life } from './types.ts';
+import type { City, Life } from './types.ts';
 import { record } from './journal.ts';
 import { recordNotice } from './eventNotices.ts';
 
@@ -41,20 +43,24 @@ export function medicalEntry(life: Life, data: Omit<MedicalEntry, 'id' | 'year'>
   }
 }
 
-type Payment = MedicalExpense & { deductible: number };
-export function medicalPayment(life: Life, gross: number, options: { publicCare?: boolean; noCharge?: boolean; insured?: boolean; cash?: number } = {}): Payment {
-  if (options.noCharge) return { gross, patient: 0, public: gross, insurer: 0, deductible: 0 };
+export type MedicalPayment = MedicalExpense & { deductible: number };
+export function medicalPayment(life: Life, gross: number, options: { service?: MedicalService; city?: City;
+  publicCare?: boolean; noCharge?: boolean; insured?: boolean; cash?: number } = {}): MedicalPayment {
+  const rules = policyForCity(options.city ?? life.character.city).health;
+  if (options.noCharge && rules.freeMinorPrimaryCare) return { gross, patient: 0, public: gross, insurer: 0, deductible: 0 };
+  const publicBase = Math.round(gross * rules.coverage[options.service ?? 'consultation'] / 100);
+  const balance = gross - publicBase;
   const policy = life.medical?.advanced?.coverage;
   const enrolled = options.insured !== false && policy?.status === 'active' && policy.year === life.year;
   const plan = enrolled ? coverageCatalog[policy.id] : undefined;
-  const deductible = plan && policy ? Math.min(gross, Math.max(0, plan.deductible - policy.deductible)) : 0;
-  const insurer = plan && policy ? Math.min(plan.limit - policy.insurer, Math.round((gross - deductible) * plan.percent)) : 0;
-  const due = gross - insurer;
-  const patient = options.publicCare ? Math.min(options.cash ?? life.character.bank, due) : due;
+  const deductible = plan && policy ? Math.min(balance, Math.max(0, plan.deductible - policy.deductible)) : 0;
+  const insurer = plan && policy ? Math.min(Math.max(0, plan.limit - policy.insurer), Math.round((balance - deductible) * plan.percent)) : 0;
+  const due = balance - insurer;
+  const patient = options.publicCare && rules.protectEmergency ? Math.min(options.cash ?? life.character.bank, due) : due;
   return { gross, insurer, patient, public: due - patient, deductible: Math.min(deductible, patient) };
 }
 
-export function commitMedicalPayment(life: Life, payment: Payment): MedicalExpense {
+export function commitMedicalPayment(life: Life, payment: MedicalPayment): MedicalExpense {
   const { deductible, ...expense } = payment;
   const policy = life.medical?.advanced?.coverage;
   if (policy && (deductible || expense.insurer)) {

@@ -1,5 +1,6 @@
 import { contextualStyle } from './personalStyle.ts';
 import { venueFor } from '../data/localVenues.ts';
+import { policyForCity } from '../data/nationalPolicies.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
 import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
 import { cinemaListing, screeningPrice } from './cinema.ts';
@@ -35,6 +36,9 @@ export const weddingPlans = {
   gathering: { label: 'Family Gathering', cost: 6500 },
   celebration: { label: 'Wedding Celebration', cost: 14000 },
 } as const;
+
+export const weddingCost = (life: Life, plan: keyof typeof weddingPlans) =>
+  weddingPlans[plan].cost + policyForCity(life.character.city).family.marriageFee;
 
 export const dateActivities = {
   date: { label: 'Go on a Date', cost: 300, affection: 5, trust: 1 },
@@ -189,7 +193,10 @@ export function loveIssue(life: Life, action: LoveAction, checkPartnerPrice = tr
   const romance = romanceFor(life, person.id);
   if (action.type === 'wedding') {
     if (romance?.status !== 'engaged') return 'You need to be engaged first.';
-    return inPersonIssue(life, person, 'local') ?? (life.character.bank < weddingPlans[action.plan].cost ? 'Your balance does not cover this wedding.' : null);
+    const age = policyForCity(life.character.city).family.marriageAge;
+    if (Math.min(life.character.age, person.age) < age) return `Civil marriage requires both people to be at least ${age}.`;
+    if (related(life, person.id)) return 'This relationship is ineligible for civil marriage.';
+    return inPersonIssue(life, person, 'local') ?? (life.character.bank < weddingCost(life, action.plan) ? 'Your balance does not cover the wedding and registration.' : null);
   }
   const kind = action.action;
   if (communicationEnded(life, person.id)) return 'Communication with this person has ended.';
@@ -213,6 +220,7 @@ export function loveIssue(life: Life, action: LoveAction, checkPartnerPrice = tr
   else if (kind === 'propose' && !canPropose(life, romance)) return datingIntent(life, person, 'engage').allowed ?
     'Discuss commitment first. Only one engagement or marriage can be active.' : 'Their current relationship goals don’t include engagement.';
   else if (kind === 'divorce' && romance.status !== 'married') return 'Available while married.';
+  else if (kind === 'divorce' && life.character.bank < policyForCity(life.character.city).family.divorceFee) return 'Your balance does not cover the divorce filing fee.';
   else if (kind === 'breakup' && romance.status === 'married') return 'Use Divorce to end a marriage.';
   if (isPaidRomanticActivity(kind) || kind === 'propose') {
     const distance = inPersonIssue(life, person, 'local');
@@ -259,7 +267,7 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
     meetInLaws(life, person);
     householdFor(life, person);
     person.bond.affection = clamp(previous + 6);
-    effect = { bank: -plan.cost, happiness: 8 };
+    effect = { bank: -weddingCost(life, action.plan), happiness: 8 };
   } else if (action.action === 'interest') {
     title = 'Romantic Interest';
     story = `I told ${person.name} I was interested in getting to know them romantically. I gave them room to decide how they felt.`;
@@ -326,7 +334,7 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
     title = divorce ? 'Divorce' : 'Breakup';
     story = divorce ? `${person.name} and I divorced and finalized our household arrangements.` : `I ended my relationship with ${person.name}.`;
     endRomance(life, person, story);
-    effect = { happiness: -5 };
+    effect = { happiness: -5, ...(divorce && { bank: -policyForCity(life.character.city).family.divorceFee }) };
   } else if (isPaidRomanticActivity(action.action)) {
     const { action: activity } = action;
     const tier = 'tier' in action ? action.tier : undefined;

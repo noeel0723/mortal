@@ -3,7 +3,7 @@ import { acquaintanceOrigins, acquaintanceSources } from './acquaintanceView.ts'
 import type { AcquaintanceGroup, AcquaintanceSource } from './acquaintanceView.ts';
 import { familyIssue, parenting, parentingAgeIssue } from './engine/familyLife.ts';
 import { dateActivities, datingCompatibility, isActiveRomance, isPaidRomanticActivity, loveIssue, partnerDateOptions, partnerDatePrice,
-  romanceFor, romanceLabels, weddingPlans } from './engine/love.ts';
+  romanceFor, romanceLabels, weddingCost, weddingPlans } from './engine/love.ts';
 import { datingGoals } from './engine/dating.ts';
 import { matchesDeclaredLoveInterest } from './engine/identity.ts';
 import { contactContexts } from './engine/connectionActions.ts';
@@ -333,7 +333,7 @@ export function relationshipControls(life: Life, person: Contact) {
     }
     if (status === 'dating' || status === 'committed') rows.push(love(life, { type: 'romance', person: id, action: 'propose' }, 'Propose Marriage', 'ring'));
     if (status === 'engaged') for (const plan of Object.keys(weddingPlans) as (keyof typeof weddingPlans)[]) {
-      rows.push(love(life, { type: 'wedding', person: id, plan }, weddingPlans[plan].label, 'ring', money(weddingPlans[plan].cost)));
+      rows.push(love(life, { type: 'wedding', person: id, plan }, weddingPlans[plan].label, 'ring', money(weddingCost(life, plan))));
     }
     rows.push(love(life, { type: 'romance', person: id, action: status === 'married' ? 'divorce' : 'breakup' },
       status === 'married' ? 'Divorce' : 'Break Up', 'brokenHeart',

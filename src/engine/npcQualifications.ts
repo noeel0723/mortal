@@ -1,4 +1,4 @@
-import { institutionById, npcProgramsIn, programById } from '../data/academics.ts';
+import { institutionById, npcProgramsIn, programAdmissionAge, programById } from '../data/academics.ts';
 import type { Program } from '../data/academics.ts';
 import type { Job } from '../data/jobs.ts';
 import { hasProfessionalCertificate, professionForJob } from '../data/professions.ts';
@@ -22,7 +22,7 @@ export function legacyProgramYears(program: Program): number {
 const inferredPrerequisites = new WeakMap<Program, Program | null>();
 
 export function programPrerequisite(program: Program, prerequisiteId?: string): Program | undefined {
-  if (program.level !== 'postgraduate') return undefined;
+  if (program.level !== 'postgraduate' || program.directEntry) return undefined;
   if (prerequisiteId) {
     const candidate = programById.get(prerequisiteId);
     return candidate && candidate.level !== 'equivalency' && meetsProgramPrerequisite(program, candidate.level, candidate.id) ? candidate : undefined;
@@ -30,7 +30,7 @@ export function programPrerequisite(program: Program, prerequisiteId?: string): 
   const remembered = inferredPrerequisites.get(program);
   if (remembered !== undefined) return remembered ?? undefined;
   const country = institutionById.get(program.institutionId)?.countryId;
-  const candidates = npcProgramsIn(country).filter((candidate) => candidate.level === program.requires);
+  const candidates = npcProgramsIn(country, program.superseded).filter((candidate) => candidate.level === program.requires);
   const choice = candidates.reduce<Program | undefined>((best, candidate) => {
     if (candidate.level === 'equivalency' || !meetsProgramPrerequisite(program, candidate.level, candidate.id)) return best;
     if (!best) return candidate;
@@ -42,7 +42,7 @@ export function programPrerequisite(program: Program, prerequisiteId?: string): 
 }
 
 export function programYears(program: Program, prerequisiteId?: string): number {
-  if (program.level !== 'postgraduate') return program.duration;
+  if (program.level !== 'postgraduate' || program.directEntry) return program.duration;
   const prerequisite = programPrerequisite(program, prerequisiteId);
   return prerequisite ? program.duration + programYears(prerequisite) : Infinity;
 }
@@ -50,7 +50,7 @@ export function programYears(program: Program, prerequisiteId?: string): number 
 export function validNpcProgram(id: unknown, education: NpcProfile['education'], age: number, prerequisiteId?: string, legacy = false) {
   const program = typeof id === 'string' ? programById.get(id) : undefined;
   return !!program && program.level !== 'equivalency' && programEducation[program.level] === education &&
-    age >= 18 + (legacy ? legacyProgramYears(program) : programYears(program, prerequisiteId));
+    age >= programAdmissionAge(program) + (legacy && !program.policyVersion ? legacyProgramYears(program) : programYears(program, prerequisiteId));
 }
 
 function npcCredentials(profile: NpcProfile) {

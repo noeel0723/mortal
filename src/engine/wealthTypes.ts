@@ -10,7 +10,8 @@ export type PersonalLoan = LoanQuote & {
   student?: { enrollmentId: string; repaymentYear: number | null; deferredEnrollmentId?: string };
 };
 
-export type PensionCredit = { year: number; salary: number; employee: number; employer: number };
+export type PensionCredit = { year: number; salary: number; employee: number; employer: number;
+  country?: import('../data/geography.ts').CountryId; rates?: { employee: number; employer: number } };
 export type Retirement = { credits: PensionCredit[]; benefitsPaid: number; lastBenefit: number };
 export type Holding = { units: number; basis: number; realized: number };
 export type WealthValue = { cash: number; savings: number; liquid: number; property: number; vehicles: number; portfolio: number;

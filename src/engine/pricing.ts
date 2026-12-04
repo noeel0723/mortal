@@ -2,6 +2,7 @@ import { cityEconomies } from '../data/cityEconomies.ts';
 import { employerById } from '../data/employers.ts';
 import { institutionById } from '../data/academics.ts';
 import type { Program } from '../data/academics.ts';
+import { policyForCountry } from '../data/nationalPolicies.ts';
 import type { Job } from '../data/jobs.ts';
 import type { City } from './types.ts';
 import { national } from './world.ts';
@@ -31,7 +32,17 @@ export function healthExpense(world: WorldState, city: City, base: number) {
 }
 
 export function programTuition(world: WorldState, program: Program) {
-  return localExpense(world, institutionById.get(program.institutionId)!.city, program.tuition);
+  return localExpense(world, institutionById.get(program.institutionId)!.city, programTuitionBase(program));
+}
+
+export function programTuitionBase(program: Program) {
+  if (!program.policyVersion) return program.tuition;
+  const school = institutionById.get(program.institutionId)!;
+  const policy = policyForCountry(school.countryId).education;
+  const subsidy = school.funding === 'private' ? 0 :
+    school.type === 'technical' ? policy.vocationalSubsidy : Math.round(policy.publicSubsidy * (program.track === 'professional' ? .65 : 1));
+  const rate = school.funding === 'private' ? policy.tuition * 1.2 : policy.tuition;
+  return Math.round(program.tuition * rate / 100 * (100 - subsidy) / 100);
 }
 
 export function validQuotedCost(value: unknown, base: number) {

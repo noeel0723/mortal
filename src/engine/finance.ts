@@ -1,8 +1,11 @@
 import { employerById } from '../data/employers.ts';
 import { jobById } from '../data/jobs.ts';
+import { policyForCity, policyForCountry } from '../data/nationalPolicies.ts';
+import type { IncomeKind, Policy } from '../data/nationalPolicies.ts';
 import { postTransaction, record } from './journal.ts';
 import { foodLifestyleFactor } from './lifestyleProgress.ts';
 import { specialtyAllowance } from './professionalDevelopment.ts';
+import { overtimePay } from './career.ts';
 import { annualChildcare } from './familyLife.ts';
 import { householdCosts, settleChildSupport } from './household.ts';
 import { settleAssets, ownedAssets } from './property.ts';
@@ -16,7 +19,7 @@ import type { FinanceState, LivingCategory, Transaction, TransactionCategory } f
 import type { Life } from './types.ts';
 
 export const financeLabels: Record<TransactionCategory, string> = {
-  salary: 'Salary', tax: 'Income Tax', housing: 'Housing', 'food-utilities': 'Food & Utilities',
+  salary: 'Salary', 'employment-bonus': 'Employment bonus', tax: 'Income Tax', 'family-support': 'Public family support', housing: 'Housing', 'food-utilities': 'Food & Utilities',
   transport: 'Transportation', personal: 'Personal Expenses', tuition: 'Tuition', scholarship: 'Scholarships', medical: 'Doctor Visits', shopping: 'Asset Purchases',
   relationships: 'Relationships', training: 'Skill Training', leisure: 'Leisure', other: 'Other',
   'savings-transfer': 'Savings transfers', 'savings-interest': 'Savings interest', 'loan-disbursement': 'Loan proceeds',
@@ -29,9 +32,33 @@ export function initialFinance(): FinanceState {
   return { lastSettledYear: null, arrears: { housing: 0, 'food-utilities': 0, transport: 0, personal: 0 } };
 }
 
-export function incomeTax(gross: number) {
-  return Math.round(Math.max(0, gross - 24000) * .08 + Math.max(0, gross - 70000) * .08 + Math.max(0, gross - 130000) * .05);
+export function incomeTax(gross: number, policy = policyForCountry('veyra').tax) {
+  return Math.round(policy.brackets.reduce((total, [from, rate], index) =>
+    total + Math.max(0, Math.min(gross, policy.brackets[index + 1]?.[0] ?? gross) - from) * rate / 100, 0));
 }
+
+export function nationalIncomeDeductions(policy: Policy, income: Record<IncomeKind, number>) {
+  const taxable = policy.tax.taxable.reduce((total, category) => total + income[category], 0);
+  return { tax: incomeTax(taxable, policy.tax), employee: Math.round(income.earnings * policy.tax.employee / 100) };
+}
+
+export function periodIncome(transactions: readonly Transaction[]): Record<IncomeKind, number> {
+  const income = { earnings: 0, rent: 0, investment: 0, pension: 0 };
+  for (const item of transactions) {
+    if (item.category === 'salary' || item.category === 'employment-bonus') income.earnings += Math.max(0, item.amount);
+    else if (item.category === 'rental-income') income.rent += Math.max(0, item.amount);
+    else if (item.category === 'investment-income') income.investment += Math.max(0, item.amount);
+    else if (item.category === 'investment-trade' && item.detail?.kind === 'fund' && item.detail.units < 0) {
+      income.investment += item.amount + item.detail.basis;
+    }
+    else if (item.category === 'savings-interest' && item.detail?.kind === 'savings') income.investment += Math.max(0, item.detail.delta);
+    else if (item.category === 'pension-income') income.pension += Math.max(0, item.amount);
+  }
+  income.investment = Math.max(0, income.investment);
+  return income;
+}
+
+export const carriedIncome = (category: TransactionCategory | undefined) => category === 'employment-bonus' || category === 'investment-trade';
 
 export function outstanding(life: Life) {
   return livingCategories.reduce((sum, key) => sum + life.finance.arrears[key], 0);
@@ -61,23 +88,36 @@ export function annualFinance(life: Life, elapsedAge: number) {
   const paidWork = job && job.startedYear < life.year ? job : undefined;
   if ((elapsedAge < 18 && !paidWork) || (life.finance.lastSettledYear ?? -Infinity) >= life.year) return;
   life.finance.lastSettledYear = life.year;
+  const firstReceipt = life.transactions.length;
+  const policy = policyForCity(life.character.city);
   let gross = 0;
   if (paidWork) {
     const allowance = specialtyAllowance(paidWork);
-    gross = paidWork.salary + allowance;
+    const overtime = overtimePay(life, paidWork);
+    const salary = paidWork.salary + allowance + overtime;
     const employer = employerById.get(paidWork.employerId)!;
     record(life, 'finance', `I received my annual ${jobById.get(paidWork.jobId)!.type} salary from ${employer.name}.` +
-      (allowance ? ' It included my specialty allowance.' : ''), { bank: gross }, 'salary');
-    const tax = incomeTax(gross);
-    if (tax) record(life, 'finance', 'I paid income tax on the year’s salary.', { bank: -tax }, 'tax');
+      (allowance ? ' It included my specialty allowance.' : '') + (overtime ? ' I was paid for overtime.' : ''), { bank: salary }, 'salary');
+    gross = periodIncome(life.transactions.slice(firstReceipt)).earnings;
   }
+  if (elapsedAge >= 18) {
+    settleAssets(life, life.year - 1);
+    settlePension(life, gross, elapsedAge);
+    settleSavings(life);
+    settleBondIncome(life);
+  }
+  const priorReceipts = life.transactions.slice(0, firstReceipt).filter(({ year, category }) =>
+    year === life.year - 1 && carriedIncome(category));
+  const income = periodIncome([...priorReceipts, ...life.transactions.slice(firstReceipt)]);
+  const { tax, employee } = nationalIncomeDeductions(policy, income);
+  if (tax) record(life, 'finance', 'I paid income tax for the year.', { bank: -tax }, 'tax');
+  if (employee) postTransaction(life, 'Employee social contribution', -employee, 'tax');
   if (elapsedAge < 18) return;
   const bills = livingBudget(life);
-  settleAssets(life, life.year - 1);
-  settlePension(life, gross, elapsedAge);
-  settleSavings(life);
-  settleBondIncome(life);
   const childcare = localExpense(life.world, life.character.city, annualChildcare(life));
+  if (childcare && policy.family.childcareSupport) {
+    postTransaction(life, 'Public childcare support', Math.round(childcare * policy.family.childcareSupport / 100), 'family-support');
+  }
   householdCosts(life, bills.housing, bills['food-utilities'], childcare);
   settleChildSupport(life);
   for (const category of livingCategories) {

@@ -1,4 +1,4 @@
-import { institutionById, programById, schoolCampusById } from '../data/academics.ts';
+import { institutionById, programAdmissionAge, programById, schoolCampusById } from '../data/academics.ts';
 import { birthLocation, residenceLocation } from '../data/geography.ts';
 import type { SchoolClubId } from '../data/schoolClubs.ts';
 import { educationLabels } from '../data/veyra.ts';
@@ -8,24 +8,27 @@ import { activeGender, generateAppearance } from './appearance.ts';
 import { founderGenetics } from './geneticInheritance.ts';
 import { npcNamePicker } from './npcNames.ts';
 import { programYears } from './npcQualifications.ts';
+import { policyForCity, policyForCountry, schoolGraduationAge, schoolStartAges } from '../data/nationalPolicies.ts';
+import type { Policy } from '../data/nationalPolicies.ts';
 import type { Education, Life, SchoolContact, SchoolStage } from './types.ts';
 import type { Enrollment } from './academicTypes.ts';
-
-const entryAges: Record<SchoolStage, number> = { primary: 6, secondary: 12, high: 15 };
 
 export function isSchoolStage(value: unknown): value is SchoolStage {
   return value === 'primary' || value === 'secondary' || value === 'high';
 }
 
-export function educationAt(age: number): Education {
+export function educationAt(age: number, policy = policyForCountry('veyra').education): Education {
+  const entryAges = schoolStartAges(policy);
   if (age < entryAges.primary) return 'early';
   if (age < entryAges.secondary) return 'primary';
   if (age < entryAges.high) return 'secondary';
-  return age < 18 ? 'high' : 'completed';
+  return age < entryAges.high + policy.years[2] ? 'high' : 'completed';
 }
 
 export function createSchoolClass(life: Life, stage: SchoolStage, legacyAppearance = false, cohortId?: string): SchoolContact[] {
   const { character } = life;
+  const policy: Policy['education'] = life.academic.enrollment?.policyVersion ? policyForCity(character.city).education : policyForCountry('veyra').education;
+  const entryAges = schoolStartAges(policy);
   const stageSeed = life.seed ^ Math.imul(entryAges[stage], 0x9e3779b9);
   const seed = cohortId ? [...cohortId].reduce((state, letter) => Math.imul(state ^ letter.charCodeAt(0), 16777619), stageSeed) : stageSeed;
   const random = seededRandom(seed);
@@ -62,10 +65,11 @@ export function createProgramClass(life: Life, enrollment: Enrollment): SchoolCo
   const city = institutionById.get(enrollment.institutionId)?.city ?? life.character.city;
   const pickName = npcNamePicker(life, false, city);
   const program = programById.get(enrollment.programId);
-  const entryAge = program?.level === 'postgraduate' ? 18 + programYears(program) - program.duration : 18;
+  const minimum = program ? programAdmissionAge(program) : 18;
+  const entryAge = program?.level === 'postgraduate' ? minimum + programYears(program) - program.duration : minimum;
   return Array.from({ length: 7 }, (_, index) => {
     const professor = index === 0;
-    const age = professor ? random.integer(31, 58) : random.integer(enrollment.level === 'postgraduate' ? Math.max(22, entryAge) : 18, 32);
+    const age = professor ? random.integer(31, 58) : random.integer(enrollment.level === 'postgraduate' && !program?.directEntry ? Math.max(22, entryAge) : minimum, 32);
     const id = `class-${enrollment.id}-${index}`;
     const identity = pickName(seededRandom(random.integer(0, 0xffffffff)));
     const role = professor ? 'Professor' : 'Student';
@@ -113,7 +117,7 @@ export function isPeer(person: SchoolContact) {
 
 export function advanceContactOccupation(person: SchoolContact) {
   if (!isPeer(person)) return;
-  const graduationAge = person.graduationAge ?? 18;
+  const graduationAge = person.graduationAge ?? schoolGraduationAge(policyForCity(person.city).education);
   if (person.age >= graduationAge + 2) person.occupation = 'Employed';
   else if (person.age >= graduationAge + 1) person.occupation = 'Job Seeker';
   else if (person.age >= graduationAge) person.occupation = 'Graduate';

@@ -1,4 +1,5 @@
 import { venueFor } from '../data/localVenues.ts';
+import { policyForCity } from '../data/nationalPolicies.ts';
 import { changeBond, relationshipResult, relationshipSnapshot, tenseInteraction } from './activityEffects.ts';
 import { recordNotice } from './eventNotices.ts';
 import { friendshipExperience } from './friendships.ts';
@@ -45,6 +46,10 @@ const readyKey = (life: Life) => `${afterpartyReady}:${life.journal.length}`;
 const outingKey = (id: NightlifeId) => `nightlife:outing:${id}`;
 const canBringCompany = (id: NightlifeId) => id === 'house-party' || id === 'hangout' || id === 'afterparty';
 export const nightlifePrice = (life: Life, id: NightlifeId) => localExpense(life.world, life.character.city, nightlife[id].fee);
+export function nightlifeAge(life: Life, id: NightlifeId) {
+  const rules = policyForCity(life.character.city).legal;
+  return Math.max(nightlife[id].age, id === 'bar' ? rules.bar : id === 'club' ? rules.club : 0);
+}
 export function nightlifeVenue(life: Life, outing: NightlifeId) {
   const type = outing === 'bar' ? 'bar' : outing === 'club' ? 'nightclub' : outing === 'hangout' ? 'cafe' : undefined;
   return type ? venueFor(life.character.city, type) : undefined;
@@ -59,7 +64,7 @@ export function nightlifeCompanions(life: Life, id: NightlifeId) {
   if (!canBringCompany(id)) return [];
   return allContacts(life).filter((person) => {
     const partner = activeFor(life, person.id);
-    if (!person.alive || person.age < nightlife[id].age || (!partner && isFamily(life, person.id)) || communicationEnded(life, person.id) ||
+    if (!person.alive || person.age < nightlifeAge(life, id) || (!partner && isFamily(life, person.id)) || communicationEnded(life, person.id) ||
       !hasMetPlayer(life, person.id) || inPersonIssue(life, person, 'local')) return false;
     if (id === 'afterparty') return !intimacyIssue(life, afterpartyAction(life, person.id)) &&
       !availability(life, person, { key: afterpartyReady, location: 'local' });
@@ -83,8 +88,8 @@ export function nightlifeIssue(life: Life, action: NightlifeAction): string | nu
   if (!Object.hasOwn(nightlife, outing)) return 'Choose a nightlife activity.';
   if (life.character.causeOfDeath) return 'This life has ended.';
   if (life.pending) return 'Resolve the pending decision first.';
-  const option = nightlife[outing];
-  if (life.character.age < option.age) return `Available from age ${option.age}.`;
+  const minAge = nightlifeAge(life, outing);
+  if (life.character.age < minAge) return `Available from age ${minAge}.`;
   if (outing === 'afterparty' && !afterpartyVisible(life)) return 'Finish a night out sober and well enough to continue.';
   if (outing !== 'afterparty' && life.usedActions.filter((key) => key === outingKey(outing)).length >= 2) return 'You’ve done this twice this year.';
   if (life.character.attributes.health < 25 || medicalMobilityIssue(life, outing === 'club' ? 9 : 4)) return 'You need time to recover before going out.';
@@ -101,7 +106,7 @@ function meetGuest(life: Life, outing: NightlifeId, visit: number) {
   const id = `npc-nightlife-${life.year}-${outing}-${visit}`;
   if (findContact(life, id) || !communicationCapacity(life)) return undefined;
   const age = npcRandom(life, id).integer(-5, 5) + life.character.age;
-  const person = makeNpc(life, id, Math.min(114, Math.max(18, age)), 'Acquaintance');
+  const person = makeNpc(life, id, Math.min(114, Math.max(nightlifeAge(life, outing), age)), 'Acquaintance');
   life.social.people.push(person);
   const city = life.character.city;
   const venue = nightlifeVenue(life, outing);
@@ -161,7 +166,8 @@ export function performNightlife(life: Life, action: NightlifeAction) {
   const { health, stress, discipline, charisma, energy } = attributes;
   const personalityRisk = life.character.personality === 'steady' ? -.04 : life.character.personality === 'outgoing' ? .03 : 0;
   const rowdiness = Math.max(0, stress - 45) / 300 + Math.max(0, 50 - discipline) / 250 + personalityRisk;
-  const drunk = option.drinks > 0 && random.next() < option.drinks + rowdiness + Math.max(0, 70 - energy) / 260;
+  const legalAlcohol = life.character.age >= policyForCity(life.character.city).legal.alcohol;
+  const drunk = option.drinks > 0 && legalAlcohol && random.next() < option.drinks + rowdiness + Math.max(0, 70 - energy) / 260;
   const rival = outing === 'house-party' && host ? nightlifeCompanions(life, outing).find(({ id }) => id !== host.id &&
     life.social.graph?.some(({ people, type }) => type === 'rival' && people.includes(host.id) && people.includes(id))) : undefined;
   const tension = host ? (host.bond.resentment + npcProfile(life, host).traits.temperament) / 500 + (rival ? .18 : 0) : 0;

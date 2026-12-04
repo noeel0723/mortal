@@ -1,10 +1,13 @@
 import { findContact } from './engine/school.ts';
 import { bankAvailability, creditScore, lendingIssue, loanApplicationIssue, loanBalance, loanFirstDue, loanName, quoteLoan, repaymentIssue, savingsInterest, savingsIssue, savingsRate } from './engine/banking.ts';
 import { bondIncome, investmentName, investmentIssue, investmentPrice, saleInvestmentQuote } from './engine/investments.ts';
-import { employeePensionContribution, pensionAge, pensionEntitlement, pensionMinimumYears } from './engine/pension.ts';
+import { employeePensionContribution, pensionClaimAge, pensionEntitlement, pensionMinimumYears } from './engine/pension.ts';
 import { ownedAssets, rentalQuote, rentalTurnover } from './engine/property.ts';
 import { annualChildcare } from './engine/familyLife.ts';
-import { incomeTax, livingBudget } from './engine/finance.ts';
+import { carriedIncome, livingBudget, nationalIncomeDeductions, periodIncome } from './engine/finance.ts';
+import { policyForCity } from './data/nationalPolicies.ts';
+import { specialtyAllowance } from './engine/professionalDevelopment.ts';
+import { overtimePay } from './engine/career.ts';
 import { childSupportDue, dependentChildren, householdContribution } from './engine/household.ts';
 import { localExpense } from './engine/pricing.ts';
 import { estate } from './engine/wealth.ts';
@@ -38,8 +41,11 @@ export function currentFinanceSummary(life: Life) {
   const assets = value.liquid + value.property + value.vehicles;
   if (life.character.age < 18 || life.character.causeOfDeath) return { ...value, assets, annualIncome: 0, monthlyOutflow: 0 };
 
-  const salary = life.career.current?.salary ?? 0;
-  const pension = !salary && life.career.retiredYear !== null && life.character.age >= pensionAge ? pensionEntitlement(life) : 0;
+  const job = life.career.current;
+  const policy = policyForCity(life.character.city);
+  const salary = job ? job.salary + specialtyAllowance(job) + overtimePay(life, job) : 0;
+  const pension = !salary && life.career.retiredYear !== null && life.character.age >= pensionClaimAge(life) ?
+    pensionEntitlement(life, life.character.age) : 0;
   let rent = 0;
   let turnover = 0;
   for (const asset of ownedAssets(life)) {
@@ -48,7 +54,8 @@ export function currentFinanceSummary(life: Life) {
     rent += quote.rent;
     turnover += rentalTurnover(asset, quote.rent);
   }
-  const annualIncome = salary + pension + rent + savingsInterest(life) + bondIncome(life);
+  const investment = savingsInterest(life) + bondIncome(life);
+  const annualIncome = salary + pension + rent + investment;
   const budget = livingBudget(life);
   const living = Object.values(budget).reduce((total, amount) => total + amount, 0);
   const childcare = localExpense(life.world, life.character.city, annualChildcare(life));
@@ -56,18 +63,30 @@ export function currentFinanceSummary(life: Life) {
   const support = dependentChildren(life).reduce((total, child) => total + childSupportDue(life, salary || pension, child.id), 0);
   const loanPayments = life.wealth.loans.reduce((total, loan) =>
     total + (loan.status === 'paid' || loanFirstDue(loan) === null ? 0 : Math.min(loan.installment, loanBalance(loan))), 0);
-  const annualOutflow = living + childcare - sharedBills + support + loanPayments + turnover + incomeTax(salary) + employeePensionContribution(salary);
+  const { tax, employee } = nationalIncomeDeductions(policy, { earnings: salary, rent, investment, pension });
+  const annualOutflow = living + Math.round(childcare * (100 - policy.family.childcareSupport) / 100) - sharedBills +
+    support + loanPayments + turnover + tax + employee + employeePensionContribution(salary, policy.pension);
   return { ...value, assets, annualIncome, monthlyOutflow: Math.round(annualOutflow / 12) };
 }
 
 export function financeSummaryRows(life: Life) {
   const { cash, savings, portfolio, annualIncome, monthlyOutflow, assets, liabilities, total } = currentFinanceSummary(life);
+  const year = life.finance.lastSettledYear;
+  const receipts = life.transactions.filter(({ year: posted, category }) => year !== null &&
+    (carriedIncome(category) ? posted === year - 1 : posted === year));
+  const gross = Object.values(periodIncome(receipts)).reduce((sum, value) => sum + value, 0);
+  const deductions = (predicate: (entry: typeof receipts[number]) => boolean) =>
+    -receipts.filter(predicate).reduce((sum, { amount }) => sum + Math.min(0, amount), 0);
+  const tax = deductions(({ category, label }) => category === 'tax' && label !== 'Employee social contribution');
+  const contribution = deductions(({ category, label }) => category === 'pension-contribution' || label === 'Employee social contribution');
   return [
     { label: 'Name', value: characterName(life.character) },
     { label: 'Bank Balance', value: money(cash) },
     { label: 'Savings', value: money(savings) },
     { label: 'Investment Portfolio', value: money(portfolio) },
     { label: 'Annual Income', value: money(annualIncome) },
+    ...(gross ? [{ label: 'Last settled gross income', value: money(gross) }, { label: 'Income tax paid', value: money(tax) },
+      { label: 'Employee contributions paid', value: money(contribution) }, { label: 'Last settled net income', value: money(gross - tax - contribution) }] : []),
     { label: 'Monthly Outflow', value: money(monthlyOutflow) },
     { label: 'Assets', value: money(assets) },
     { label: 'Liabilities', value: money(liabilities) },
@@ -143,8 +162,11 @@ export function loanView(life: Life) {
 
 export function retirementView(life: Life) {
   const { credits, benefitsPaid, lastBenefit } = life.wealth.pension;
-  const eligible = credits.length >= pensionMinimumYears;
-  const status = !eligible ? `Requires ${pensionMinimumYears} contribution years` : life.career.retiredYear === null ? 'Available after retiring at 65+' : 'Retired and eligible';
+  const policy = policyForCity(life.character.city).pension;
+  const age = pensionClaimAge(life);
+  const eligible = credits.length >= policy.minimumYears || credits.filter(({ country }) => country === undefined).length >= pensionMinimumYears;
+  const status = !eligible ? `Requires ${policy.minimumYears} contribution years` : life.career.retiredYear === null ?
+    `Available after retirement from pension age ${age}` : life.character.age < age ? `Payments start from age ${age}` : 'Retired and eligible';
   return { rows: [{ label: 'Eligibility', value: status }, { label: 'Contribution years', value: credits.length },
     { label: 'Annual benefit estimate', value: money(pensionEntitlement(life)) }, { label: 'Latest payment', value: money(lastBenefit) },
     { label: 'Lifetime pension income', value: money(benefitsPaid) }],

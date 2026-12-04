@@ -4,7 +4,7 @@ import type { Job } from '../data/jobs.ts';
 import { professionForJob, professionHasSpecialty, professions, specialties, workplaceSupportsSpecialty } from '../data/professions.ts';
 import type { ProfessionId, Specialty } from '../data/professions.ts';
 import { skills } from '../data/skills.ts';
-import { qualificationRank } from './academicRequirements.ts';
+import { recognizedCredential } from './academicRequirements.ts';
 import type { Qualification } from './academicTypes.ts';
 import type { CurrentJob } from './careerTypes.ts';
 import { recordNotice } from './eventNotices.ts';
@@ -19,7 +19,7 @@ import type { City, Contact, Life } from './types.ts';
 
 type Credential = Pick<Qualification, 'level' | 'careerEligibility'>;
 const qualificationFits = (entry: Specialty, credential: Credential) =>
-  qualificationRank[credential.level] >= qualificationRank[entry.level] &&
+  recognizedCredential(entry.level, entry.tags, credential) &&
   entry.tags.some((tag) => credential.careerEligibility.includes(tag));
 
 function specialtyFits(entry: Specialty, credentials: readonly Credential[], years: number, skill: number, inTraining: boolean) {

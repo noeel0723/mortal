@@ -1,4 +1,5 @@
 import { recordNotice } from './eventNotices.ts';
+import { policyForCity } from '../data/nationalPolicies.ts';
 import { annualChildcare } from './familyLife.ts';
 import { incomeTax, livingBudget, outstanding } from './finance.ts';
 import { clamp, postTransaction, record } from './journal.ts';
@@ -55,7 +56,7 @@ export function creditScore(life: Life) {
   const liabilities = life.wealth.loans.reduce((sum, loan) => sum + loan.balance + loan.interestDue, 0);
   const jobYears = job ? life.year - job.startedYear : 0;
   const recent = life.wealth.lastApplication !== null && life.year - life.wealth.lastApplication <= 1;
-  return clamp(Math.round(38 + (job ? 12 + job.security * .13 + Math.min(14, (job.salary - incomeTax(job.salary)) / 5200) : 0) +
+  return clamp(Math.round(38 + (job ? 12 + job.security * .13 + Math.min(14, (job.salary - incomeTax(job.salary, policyForCity(life.character.city).tax)) / 5200) : 0) +
     Math.min(10, jobYears * 2) + Math.min(9, (life.character.bank + life.wealth.savings) / 12000) + Math.min(10, cleared * 3) -
     Math.min(34, outstanding(life) / 1200) - Math.min(24, liabilities / 3500) - Math.min(26, late * 3) - Number(recent) * 5));
 }
@@ -92,7 +93,7 @@ export function lendingIssue(life: Life, quote: LoanQuote, reviewingOffer = fals
   if (!reviewingOffer && creditScore(life) < 50) return 'Your creditworthiness is below 50.';
   const childcare = localExpense(life.world, life.character.city, annualChildcare(life));
   const cost = Object.values(livingBudget(life)).reduce((total, value) => total + value, childcare);
-  const surplus = job.salary - incomeTax(job.salary) - cost;
+  const surplus = job.salary - incomeTax(job.salary, policyForCity(life.character.city).tax) - cost;
   return quote.principal > Math.round(job.salary * .63) || quote.installment > surplus * .65 ? 'Your income does not cover this installment after essential bills.' : null;
 }
 

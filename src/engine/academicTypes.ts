@@ -16,6 +16,7 @@ export type AcademicDecisionId = typeof academicDecisionIds[number];
 export type AcademicDecision = { id: AcademicDecisionId; enrollmentId: string; teacher: string; peer?: string; parent?: string };
 
 export type Enrollment = {
+  policyVersion?: 1;
   id: string;
   institutionId: string;
   programId: string;
