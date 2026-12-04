@@ -306,7 +306,9 @@ try {
   await button('Acquaintances').click();
   await button('Nightlife').click();
   await heading('Nightlife').waitFor();
+  await button(clubGuest.life.character.city).click();
   await button(clubGuest.guest.name).waitFor();
+  await button(clubGuest.guest.name).getByText(/Club Night/).waitFor();
   assert.equal(clubGuest.guest.friend, false);
   assert.deepEqual(errors, []);
   console.log('Activities, Identity, fertility appointments, surgery consultations and Nightlife passed.');

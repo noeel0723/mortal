@@ -12,6 +12,11 @@ import type { NpcUnion } from './npcUnions.ts';
 import type { Industry, ProfessionalTraining } from './careerTypes.ts';
 import type { SkillId } from '../data/skills.ts';
 
+export type MeetingPlace =
+  | { kind: 'academic'; institutionId: string; enrollmentId: string }
+  | { kind: 'neighborhood'; city: City; site: string }
+  | { kind: 'library' | 'nightlife'; city: City };
+
 export const traits = ['ambition', 'loyalty', 'empathy', 'sociability', 'discipline', 'confidence', 'temperament', 'materialism', 'riskTolerance'] as const;
 export type Traits = Record<typeof traits[number], number>;
 export const npcEducation = ['Early childhood', 'School', 'High school', 'Vocational', 'Undergraduate', 'Postgraduate'] as const;
@@ -37,7 +42,7 @@ export type NpcProfile = {
   introduced?: true;
   // Keep NPC simulation dates independent of when the player actually meets them.
   unmet?: true;
-  firstMeeting?: { year: number; source: string };
+  firstMeeting?: { year: number; source: string; place?: MeetingPlace };
   familyStudies?: { program: string; started: number; graduation: number; grades?: number; prerequisite?: string; funding?: NpcEducationFunding };
   educationHistory?: { program: string; started?: number; graduated?: number; grades?: number; prerequisite?: string; funding?: NpcEducationFunding }[];
   educationOffer?: { program: string; year: number; grades: number; scholarship: number; cost: number; prerequisite?: string };

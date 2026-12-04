@@ -19,6 +19,11 @@ const knownInstitution = (id: unknown): id is string => typeof id === 'string' &
 const knownProgram = (id: unknown) => typeof id === 'string' && (programById.has(id) || schoolProgram(id));
 const validLevel = (value: unknown) => academicLevels.some((level) => level === value);
 const nullableGrade = (value: unknown) => value === null || stat(value);
+function schoolEnrollmentId(id: unknown, level: typeof academicLevels[number], institutionId: string) {
+  const campus = schoolCampusById.get(institutionId);
+  return !!campus && isSchoolStage(level) && ((id === `school-${level}` && campus.id.startsWith('public-')) ||
+    id === schoolCohortId(level, campus.code));
+}
 
 export function validAcademicState(value: unknown, birthYear: number, year: number) {
   if (!record(value) || typeof value.leftSchool !== 'boolean' || !educationPaths.some((path) => path === value.path) ||
@@ -64,6 +69,9 @@ export function validAcademicState(value: unknown, birthYear: number, year: numb
   if (!value.history.every((entry: unknown) => record(entry) && knownInstitution(entry.institutionId) &&
     knownProgram(entry.programId) && validLevel(entry.level) && dated(entry.startedYear) &&
     int(entry.endedYear, Number(entry.startedYear), year) && nullableGrade(entry.performance) &&
+    (entry.enrollmentId === undefined || (isSchoolStage(entry.level) ?
+      schoolEnrollmentId(entry.enrollmentId, entry.level, entry.institutionId) :
+      applications.some((app) => app.id === entry.enrollmentId && app.programId === entry.programId && app.year <= Number(entry.startedYear)))) &&
     outcomes.some((outcome) => outcome === entry.outcome))) return false;
 
   if (!value.qualifications.every((entry: unknown) => record(entry) && knownInstitution(entry.institutionId) &&
@@ -91,10 +99,7 @@ export function validAcademicState(value: unknown, birthYear: number, year: numb
     (enrollment.clubYears !== undefined && (!enrollment.extracurricular || !int(enrollment.clubYears, 1, 115))) ||
     (enrollment.clubLeader !== undefined && (enrollment.clubLeader !== true || !int(enrollment.clubYears, 2, 115)))) return false;
   if (isSchoolStage(enrollment.level)) {
-    const campus = schoolCampusById.get(enrollment.institutionId);
-    return !!campus && enrollment.programId === `school-${enrollment.level}` &&
-      ((enrollment.id === enrollment.programId && campus.id.startsWith('public-')) ||
-        enrollment.id === schoolCohortId(enrollment.level, campus.code)) &&
+    return enrollment.programId === `school-${enrollment.level}` && schoolEnrollmentId(enrollment.id, enrollment.level, enrollment.institutionId) &&
       enrollment.tuition === 0 && enrollment.yearsFunded === enrollment.yearsCompleted + 1;
   }
   const program = programById.get(enrollment.programId);

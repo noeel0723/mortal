@@ -60,7 +60,7 @@ export function befriendLibraryGuest(life: Life) {
   const guest = libraryGuest(life);
   if (!life.communityFriends.includes(guest)) {
     life.communityFriends.push(guest);
-    recordFirstMeeting(life, guest, 'At the library');
+    recordFirstMeeting(life, guest, 'At the library', undefined, { kind: 'library', city: life.character.city });
   }
   return `I became friends with ${guest.name} at the library. We planned to meet again and spend more time ${guest.hobby}.`;
 }

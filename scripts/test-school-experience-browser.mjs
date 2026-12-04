@@ -27,6 +27,7 @@ try {
   life.notices = [];
   const peer = currentClass(life).find(isPeer);
   const teacher = currentClass(life).find((contact) => !isPeer(contact));
+  const publicGroup = `Elementary School — ${life.character.city} Public Schools`;
   assert.ok(peer && teacher);
   Object.assign(peer.bond, { affection: 94, trust: 95, respect: 95, compatibility: 94, familiarity: 91, resentment: 0 });
   ensureNpc(life, peer).traits.empathy = 94;
@@ -81,9 +82,11 @@ try {
     assert.deepEqual(await sources.locator('button strong').allTextContents(), ['School']);
     await take('acquaintances', width);
     await click('School');
+    await click(publicGroup);
     assert.ok(await button(peer.name).count());
     await rosterReady();
     await take('school-acquaintances', width);
+    await click('Back to School');
     await click('Back to Acquaintances');
     await click('Back to Relationships');
     await click('Close Relationships');
@@ -139,12 +142,19 @@ try {
 
   await openPlayPage(page, id, 'relationships');
   await click('Acquaintances');
-  await click('School');
+  await click('Community / Clubs');
+  await click(`Art Club — ${life.character.city} Public Schools`);
+  await button(origin.name).waitFor();
+  await click('Back to Community / Clubs');
+  await click('Back to Acquaintances');
   const search = page.getByRole('searchbox', { name: 'Search contacts' });
+  await search.fill(peer.name);
+  await page.getByRole('navigation', { name: 'Matching acquaintance groups' }).getByRole('button', { name: publicGroup, exact: true }).click();
+  await button(peer.name).waitFor();
   await search.fill('no such name');
   assert.equal(await button(peer.name).count(), 0);
   await search.fill('');
-  await button(origin.name).waitFor();
+  await button(teacher.name).waitFor();
   await click(peer.name);
   await click(peer.name);
   await page.getByRole('dialog', { name: 'Character Profile' }).waitFor();
@@ -155,8 +165,9 @@ try {
   await click('Become Friends');
   await page.getByRole('dialog', { name: 'A New Friend' }).waitFor();
   await acknowledgeEvents(page);
-  await click('Back to School');
+  await click(`Back to ${publicGroup}`);
   assert.equal(await button(peer.name).count(), 0);
+  await click('Back to School');
   await click('Back to Acquaintances');
   await click('Back to Relationships');
   await button(peer.name).waitFor();

@@ -28,7 +28,10 @@ function meetClass(life: Life, roster: SchoolContact[], setting: string, college
   const [teacher, ...classmates] = roster;
   if (!teacher) return;
   life.schoolContacts.push(...roster);
-  for (const person of roster) recordFirstMeeting(life, person, `At ${setting}`);
+  const enrollment = life.academic.enrollment;
+  for (const person of roster) recordFirstMeeting(life, person, `At ${setting}`, undefined, enrollment ? {
+    kind: 'academic', institutionId: enrollment.institutionId, enrollmentId: enrollment.id,
+  } : undefined);
   record(life, 'school', `At ${setting}, I met my ${college ? 'instructor' : 'teacher'}, ${teacher.name}, and my classmates: ${introductionsList(classmates)}.`);
 }
 
@@ -263,6 +266,7 @@ function fundTerm(life: Life, enrollment: Enrollment) {
 function recordCompletion(life: Life, enrollment: Enrollment, outcome: AcademicRecord['outcome']) {
   closeSchoolClubMembership(life, enrollment, outcome);
   life.academic.history.push({
+    enrollmentId: enrollment.id,
     institutionId: enrollment.institutionId, programId: enrollment.programId, level: enrollment.level,
     startedYear: enrollment.startedYear, endedYear: life.year,
     performance: enrollment.performanceRecorded ? enrollment.performance : null, outcome,

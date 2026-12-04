@@ -105,6 +105,7 @@ try {
   assert.equal(friend.friend, false);
   await click('Acquaintances');
   await click('Community / Clubs');
+  await click(`Library — ${readingLife.character.city}`);
   await click(friend.name);
   await click(friend.name);
   await dialog('Character Profile').getByText(libraryMeeting.interest, { exact: false }).waitFor();
@@ -154,7 +155,9 @@ try {
   await click('Family');
   await click('Acquaintances');
   await click('Neighborhood');
+  await click(`${met.character.city} — Neighborhood 1`);
   await button(neighbor.name).waitFor();
+  await click('Back to Neighborhood');
   await click('Back to Acquaintances');
   await click('Back to Relationships');
   const beforeTime = await read('shopping-test');

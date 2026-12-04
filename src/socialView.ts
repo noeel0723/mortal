@@ -1,4 +1,6 @@
 import { cinemaRotation } from './engine/cinema.ts';
+import { acquaintanceOrigins, acquaintanceSources } from './acquaintanceView.ts';
+import type { AcquaintanceGroup, AcquaintanceSource } from './acquaintanceView.ts';
 import { familyIssue, parenting, parentingAgeIssue } from './engine/familyLife.ts';
 import { dateActivities, datingCompatibility, isActiveRomance, isPaidRomanticActivity, loveIssue, partnerDateOptions, partnerDatePrice,
   romanceFor, romanceLabels, weddingPlans } from './engine/love.ts';
@@ -67,45 +69,37 @@ export function relationshipSections(life: Life, query = '', category: Directory
     .filter(({ people, loveLife }) => people.length || loveLife);
 }
 
-export const acquaintanceSources = {
-  school: { title: 'School', icon: 'school' },
-  university: { title: 'University', icon: 'university' },
-  work: { title: 'Work', icon: 'career' },
-  neighborhood: { title: 'Neighborhood', icon: 'home' },
-  community: { title: 'Community / Clubs', icon: 'art' },
-  nightlife: { title: 'Nightlife', icon: 'nightlife' },
-  other: { title: 'Other', icon: 'person' },
-} as const;
-export type AcquaintanceSource = keyof typeof acquaintanceSources;
-export const acquaintanceSource = (id?: string): AcquaintanceSource | undefined =>
-  id && Object.hasOwn(acquaintanceSources, id) ? id as AcquaintanceSource : undefined;
-
-function acquaintanceOrigin(life: Life, person: Contact): AcquaintanceSource {
-  const contexts = contactContexts(life, person);
-  if (contexts.includes('School')) return 'school';
-  if (contexts.includes('University')) return 'university';
-  if (contexts.includes('Workplace')) return 'work';
-  if (contexts.includes('Nightlife')) return 'nightlife';
-  const meeting = npcProfile(life, person).firstMeeting?.source.toLowerCase();
-  if (meeting?.includes('neighborhood')) return 'neighborhood';
-  if (meeting && /library|hobby|club|community/.test(meeting)) return 'community';
-  if (contexts.includes('Neighborhood')) return 'neighborhood';
-  return contexts.includes('Community') || contexts.includes('Library') ? 'community' : 'other';
-}
+type AcquaintanceCatalog = { people: Contact[]; groups: Map<string, AcquaintanceGroup> };
 
 export function acquaintanceCatalog(life: Life, query = '', sort: DirectorySort = 'closeness') {
   const people = directoryPeople(life, relationshipGroups(life, true).acquaintances, query, 'All', sort);
-  const grouped = new Map<AcquaintanceSource, Contact[]>();
+  const originFor = acquaintanceOrigins(life);
+  const catalogs = new Map<AcquaintanceSource, AcquaintanceCatalog>();
   for (const person of people) {
-    const source = acquaintanceOrigin(life, person);
-    const group = grouped.get(source);
-    if (group) group.push(person);
-    else grouped.set(source, [person]);
+    const origin = originFor(person);
+    const { source, id } = origin;
+    const catalog: AcquaintanceCatalog = catalogs.get(source) ?? { people: [], groups: new Map() };
+    catalogs.set(source, catalog);
+    catalog.people.push(person);
+    if (source === 'other') continue;
+    const group = catalog.groups.get(id);
+    if (group) group.people.push(person);
+    else catalog.groups.set(id, { ...origin, people: [person] });
   }
   return (Object.keys(acquaintanceSources) as AcquaintanceSource[]).flatMap((source) => {
-    const group = grouped.get(source);
-    return group ? [{ source, ...acquaintanceSources[source], people: group }] : [];
+    const catalog = catalogs.get(source);
+    return catalog ? [{ source, ...acquaintanceSources[source], people: catalog.people, groups: [...catalog.groups.values()] }] : [];
   });
+}
+
+export function acquaintanceGroupTitle(life: Life, source: AcquaintanceSource, groupId: string) {
+  const originFor = acquaintanceOrigins(life);
+  for (const person of allContacts(life)) {
+    if (!hasMetPlayer(life, person.id)) continue;
+    const origin = originFor(person);
+    if (origin.source === source && origin.id === groupId) return origin.title;
+  }
+  return undefined;
 }
 
 export function socialRole(life: Life, person: Contact) {

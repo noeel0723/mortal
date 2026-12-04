@@ -107,6 +107,7 @@ try {
   const workplaceFixture = JSON.parse(savedSlot.payload);
   const coworker = workplaceFixture.career.contacts.find(({ name }) => name === coworkerName);
   const workplaceCity = employerById.get(coworker.employerId).city;
+  const workplaceName = employerById.get(coworker.employerId).name;
   coworker.city = cities.find((city) => city !== workplaceFixture.character.city && city !== workplaceCity);
   Object.assign(coworker.bond, { affection: 67, trust: 92, respect: 89, familiarity: 90, compatibility: 94, resentment: 0 });
   workplaceFixture.character.attributes.stress = 0;
@@ -117,6 +118,7 @@ try {
   assert.equal(await button(coworkerName).count(), 0);
   await click('Acquaintances');
   await click('Work');
+  await click(workplaceName);
   await button(coworkerName).waitFor();
   assert.equal((await read()).career.contacts.find(({ id }) => id === coworker.id).friend, false);
   await page.goto(coworkersUrl);
@@ -139,6 +141,7 @@ try {
   await openRelationships();
   await click('Acquaintances');
   await click('Work');
+  await click(workplaceName);
   await button(coworkerName).getByText('Acquaintance', { exact: true }).waitFor();
   await click(coworkerName);
   const affectionBeforeFriendship = (await read()).career.contacts.find(({ id }) => id === coworker.id).bond.affection;
@@ -151,6 +154,7 @@ try {
   await friends.getByRole('button', { name: coworkerName, exact: true }).waitFor();
   await click('Acquaintances');
   await click('Work');
+  await click(workplaceName);
   assert.equal(await button(coworkerName).count(), 0);
   assert.equal((await read()).career.contacts.find(({ id }) => id === coworker.id).bond.affection, affectionBeforeFriendship);
   await page.goto(coworkersUrl);

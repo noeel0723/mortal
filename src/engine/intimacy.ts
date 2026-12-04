@@ -198,7 +198,8 @@ export function answerIntimacy(life: Life, event: IntimacyEvent, person: Contact
       sizePreference === 0 ? ` Later, ${person.name} said the change in size hadn’t made a difference for them.` : '';
   const regularStory = afterparty ? '' : pickStory(life, `intimacy:${event}:${person.id}`,
     privateStories(life, person, event, guest).map((story) => `${story} ${agreement}`)) + reaction;
-  if (event === 'social-hookup' && recordFirstMeeting(life, person, afterparty ? 'At an afterparty' : 'Through a casual social encounter')) {
+  if (event === 'social-hookup' && recordFirstMeeting(life, person, afterparty ? 'At an afterparty' : 'Through a casual social encounter',
+    undefined, afterparty ? { kind: 'nightlife', city: life.character.city } : undefined)) {
     relationshipMemory(life, person.id, 'meeting', 2);
   }
   const scores = enjoyment(life, event, participants);

@@ -3,7 +3,7 @@ import { employerById } from '../data/employers.ts';
 import { professionForJob, professionHasSpecialty, professionIds, specialties } from '../data/professions.ts';
 import { isSkillId } from '../data/skills.ts';
 import { industries } from '../engine/careerTypes.ts';
-import { programById } from '../data/academics.ts';
+import { institutionById, programById, schoolCampusById } from '../data/academics.ts';
 import { cities, genders } from '../data/veyra.ts';
 import { allContacts, hasPeopleRoom, storedPeopleLimit } from '../engine/npcs.ts';
 import { npcUnionLimit, unionEndReasons, unionId, unionOther } from '../engine/npcUnions.ts';
@@ -34,6 +34,20 @@ const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const integer = (value: unknown, min: number, max: number) =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
+
+function validMeetingPlace(value: unknown) {
+  if (value === undefined) return true;
+  if (!record(value)) return false;
+  if (value.kind === 'academic') return typeof value.institutionId === 'string' &&
+    (institutionById.has(value.institutionId) || schoolCampusById.has(value.institutionId)) &&
+    typeof value.enrollmentId === 'string' && /^[a-z0-9-]{1,160}$/.test(value.enrollmentId);
+  const city = cities.find((entry) => entry === value.city);
+  if (!city) return false;
+  if (value.kind === 'library' || value.kind === 'nightlife') return true;
+  if (value.kind !== 'neighborhood' || typeof value.site !== 'string') return false;
+  const prefix = `${city.toLowerCase().replaceAll(' ', '-')}-`;
+  return value.site.startsWith(prefix) && /^[a-z0-9]+$/.test(value.site.slice(prefix.length));
+}
 
 function validStudyCost(cost: unknown, scholarship: unknown, program: Program) {
   const tuition = program.tuition * program.duration;
@@ -95,7 +109,7 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
       (profile.unmet !== undefined && (profile.unmet !== true || profile.firstMeeting !== undefined)) ||
       (profile.firstMeeting !== undefined && (!record(profile.firstMeeting) || !date(profile.firstMeeting.year) ||
         typeof profile.firstMeeting.source !== 'string' || !profile.firstMeeting.source.trim() || profile.firstMeeting.source.length > 160 ||
-        profile.firstMeeting.year > profile.lastInteraction)) ||
+        profile.firstMeeting.year > profile.lastInteraction || !validMeetingPlace(profile.firstMeeting.place))) ||
       [profile.promotionYear, profile.lastHelpOffer].some((entry) => entry !== undefined && (!date(entry) || entry < profile.met)) ||
       (profile.progression !== undefined && (!record(profile.progression) || !date(profile.progression.year) || profile.progression.year < profile.met ||
         (profile.progression.detailed !== undefined && (!date(profile.progression.detailed) || profile.progression.detailed > profile.progression.year || profile.progression.detailed < profile.met)) ||

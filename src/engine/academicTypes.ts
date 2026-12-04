@@ -41,6 +41,7 @@ export type Enrollment = {
 };
 
 export type AcademicRecord = {
+  enrollmentId?: string;
   institutionId: string;
   programId: string;
   level: AcademicLevel;

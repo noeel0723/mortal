@@ -13,7 +13,7 @@ import { visitLibrary } from './library.ts';
 import { clubActivities, libraryActivities, neighborActivities } from './localSocialTypes.ts';
 import type { ClubMembership, LocalSocialAction } from './localSocialTypes.ts';
 import { allContacts, communicationCapacity, ensureNpc, initialNpcProfile, isFamily, makeNpc, npcRandom, remember } from './npcs.ts';
-import { recordFirstMeeting } from './introductions.ts';
+import { neighborhoodSite, recordFirstMeeting } from './introductions.ts';
 import { localExpense } from './pricing.ts';
 import { activeFor, communicationEnded, openConcern, recordSocialExperience, relationshipMemory, trackConnection } from './relationships.ts';
 import { findContact } from './school.ts';
@@ -36,13 +36,6 @@ export const membership = (life: Life, club: ClubId) => life.social.local?.membe
 export const membershipFee = (life: Life, club: ClubId) => localExpense(life.world, life.character.city, clubs[club].fee);
 export const membershipRank = (member: ClubMembership) => member.standing >= 70 ? 'Respected Member' :
   member.standing >= 35 ? 'Active Member' : 'Member';
-
-function address(life: Life) {
-  const city = life.character.city.toLowerCase().replaceAll(' ', '-');
-  let hash = 2166136261;
-  for (const character of life.property.residence) hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
-  return `${city}-${(hash >>> 0).toString(36)}`;
-}
 
 type Visitor = { person: Contact; profile: NpcProfile; known: boolean };
 const jobs = ['retail-assistant', 'cashier', 'barista', 'office-assistant', 'records-clerk'] as const;
@@ -94,7 +87,7 @@ function neighborhoodVisitor(life: Life, site: string, slot: number) {
 }
 
 export function neighbors(life: Life) {
-  const site = address(life);
+  const site = neighborhoodSite(life);
   return Array.from({ length: neighborhoodSize }, (_, slot) => neighborhoodVisitor(life, site, slot))
     .filter(({ person }) => person.alive && person.city === life.character.city);
 }
@@ -238,7 +231,7 @@ export function performLocalSocial(life: Life, action: LocalSocialAction) {
     return null;
   }
   if (action.type === 'neighborhood') {
-    const site = address(life);
+    const site = neighborhoodSite(life);
     const streets = localState(life).neighborhoods;
     if (!streets[site] && Object.keys(streets).length < neighborhoodLimit) {
       const rotations = Object.fromEntries(Array.from({ length: neighborhoodSize }, (_, slot) => [slot, neighborhoodOrigin(life, site, slot)]));
@@ -300,7 +293,7 @@ function clubHistory(life: Life, member: ClubMembership, text: string) {
 }
 
 export function advanceNeighborhood(life: Life) {
-  const site = address(life);
+  const site = neighborhoodSite(life);
   const street = life.social.local?.neighborhoods[site];
   if (!street || life.character.causeOfDeath) return;
   const emptySlots = Array.from({ length: neighborhoodSize }, (_, slot) => slot).filter((slot) => {

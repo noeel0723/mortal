@@ -76,7 +76,8 @@ test('one school club persists across reload, introduces an acquaintance, and se
   assert.match(life.journal.at(-1)!.text, /joined Art Club/);
   assert.match(advance(life, { type: 'school-club', action: 'join', club: 'music' }).error ?? '', /current activity/);
   const peer = life.social.people.find(({ id }) => id.startsWith('npc-school-club-'))!;
-  assert.ok(!peer.friend && acquaintanceCatalog(life).find(({ source }) => source === 'school')!.people.includes(peer));
+  const group = acquaintanceCatalog(life).find(({ source }) => source === 'community')?.groups.find(({ people }) => people.includes(peer));
+  assert.ok(!peer.friend && group?.title === `Art Club — ${life.character.city} Public Schools`);
   life = decodeLife(JSON.stringify(life));
   life.character.attributes.happiness = 50;
   life = act(life, { type: 'age' });
@@ -110,8 +111,16 @@ test('school transfer preserves grades and old contacts, closes club membership,
   assert.equal(currentClass(changed).length, 7);
   assert.ok(currentClass(changed).every((person) => !person.friend && !oldContacts.some(({ id }) => id === person.id)));
   assert.deepEqual(changed.schoolContacts.slice(0, oldContacts.length), oldContacts);
+  const schoolGroups = (life: Life) => acquaintanceCatalog(life).find(({ source }) => source === 'school')!.groups;
+  const originalGroup = schoolGroups(original)[0]!;
+  const previousGroup = schoolGroups(changed).find(({ id }) => id === originalGroup.id);
+  assert.equal(previousGroup?.title, originalGroup.title);
+  assert.match(previousGroup?.detail ?? '', /^Former/);
+  assert.deepEqual(previousGroup?.people.map(({ id }) => id).sort(), oldContacts.map(({ id }) => id).sort());
+  assert.ok(schoolGroups(changed).some(({ title, detail }) => title.includes(campus!.name) && detail?.startsWith('Current')));
   assert.match(advance(changed, { type: 'change-school', institutionId: publicSchool!.id }).error ?? '', /next school year/);
   const returned = act(act(changed, { type: 'age' }), { type: 'change-school', institutionId: publicSchool!.id });
   assert.deepEqual(currentClass(returned).map(({ id }) => id), oldContacts.map(({ id }) => id));
+  assert.match(schoolGroups(returned).find(({ id }) => id === originalGroup.id)?.detail ?? '', /^Current/);
   assert.equal(returned.schoolContacts.length, 14);
 });

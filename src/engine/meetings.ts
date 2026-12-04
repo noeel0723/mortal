@@ -4,7 +4,7 @@ import { recordNotice } from './eventNotices.ts';
 import { friendshipExperience } from './friendships.ts';
 import { hobbyGroupContact, personalizedLibraryHobbies, sharedHobbies } from './hobbies.ts';
 import { clamp, record } from './journal.ts';
-import { recordFirstMeeting } from './introductions.ts';
+import { neighborhoodSite, recordFirstMeeting } from './introductions.ts';
 import { communicationCapacity, ensureNpc, makeNpc, npcRandom, remember } from './npcs.ts';
 import { communicationEnded, inPersonIssue, recordSocialExperience, relationshipMemory, trackConnection } from './relationships.ts';
 import { findContact } from './school.ts';
@@ -143,7 +143,10 @@ export function answerMeeting(life: Life, accepted: boolean) {
   }
   if (newcomer) {
     life.social.people.push(newcomer);
-    recordFirstMeeting(life, newcomer, { neighborhood: 'In my neighborhood', hobbies: 'At a hobby group', library: 'At the library' }[source]);
+    const city = life.character.city;
+    recordFirstMeeting(life, newcomer, { neighborhood: 'In my neighborhood', hobbies: 'At a hobby group', library: 'At the library' }[source],
+      undefined, source === 'neighborhood' ? { kind: 'neighborhood', city, site: neighborhoodSite(life) } :
+        source === 'library' ? { kind: 'library', city } : undefined);
   }
   const profile = ensureNpc(life, person);
   if (newcomer && interest) profile.interests = [interest, ...profile.interests.filter((item) => item !== interest).slice(0, 1)];

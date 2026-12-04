@@ -46,7 +46,8 @@ import { isDatingApp } from '../src/engine/dating';
 import type { DatingAppSource } from '../src/engine/dating';
 import { identityMenu, identityMenuIds, identityOptions, identityValues, loveInterestLabel } from '../src/identityView';
 import type { IdentityMenu } from '../src/identityView';
-import { acquaintanceCatalog, acquaintanceSource, acquaintanceSources, childParents, datingCandidates, datingControls, datingSummary, directoryCategories, directorySorts, familyTreeGroups, hookupControl,
+import { acquaintanceSource, acquaintanceSources, nightlifeOutingLabel } from '../src/acquaintanceView';
+import { acquaintanceCatalog, acquaintanceGroupTitle, childParents, datingCandidates, datingControls, datingSummary, directoryCategories, directorySorts, familyTreeGroups, hookupControl,
   relationshipDialog, relationshipGroups, relationshipOverview, relationshipSections } from '../src/socialView';
 import type { DirectoryCategory, DirectorySort, RelationshipDialogKind } from '../src/socialView';
 import { accessoryIssue, applyAccessories, accessoryOptions, chooseGlasses, chooseLenses, hasVisionPrescription, noAccessories } from '../src/engine/appearance';
@@ -122,6 +123,7 @@ export const pageTitles = {
   relationships: 'Relationships',
   acquaintances: 'Acquaintances',
   'acquaintance-source': 'Acquaintances',
+  'acquaintance-group': 'Acquaintances',
   'love-life': 'Love Life',
   'dating-profiles': 'Dating Profiles',
   'relationship-history': 'Relationship History',
@@ -225,6 +227,7 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   person: 'relationships',
   acquaintances: 'relationships',
   'acquaintance-source': 'acquaintances',
+  'acquaintance-group': 'acquaintance-source',
   'tree-person': 'family-tree',
   'love-life': 'relationships',
   'dating-profiles': 'love-life',
@@ -314,7 +317,7 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if (page === 'school-club' && origin === 'education') parent = 'education';
   if (clubTab || clubMember) parent = 'school-club';
   const acquaintanceParent = page === 'person' ? acquaintanceSource(origin) : undefined;
-  if (acquaintanceParent) parent = 'acquaintance-source';
+  if (acquaintanceParent) parent = subpage ? 'acquaintance-group' : 'acquaintance-source';
   if (page === 'class-person' && origin === 'faculty') parent = 'faculty';
   if (page === 'wellbeing-history' && detail === 'statistics') parent = 'statistics';
   if (page === 'love-life' && detail === 'love') parent = 'love';
@@ -335,7 +338,8 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
     page === 'shop-item' ? assetById.get(detail ?? '')?.kind : page === 'club-member' ? detail?.split('~')[0] :
     ownedSection === 'asset-records' ? ownedOrigin :
       (page === 'library-books' || page === 'reading-history') && (detail === 'mind-body' || detail === 'education') ?
-        detail : acquaintanceParent ?? trainingCategory;
+        detail : page === 'acquaintance-group' ? acquaintanceSource(detailId) :
+          acquaintanceParent ? [acquaintanceParent, subpage].filter(Boolean).join('~') : trainingCategory;
   const titleFor = (target: GamePage, value?: string) => {
     if (target === 'accessories' && value === 'outfit') return 'Outfit';
     if (target === 'accessories' && prescriptionAccessoryRoute(value)) return 'Eyewear';
@@ -347,6 +351,11 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
     if (target === 'acquaintance-source') {
       const source = acquaintanceSource(value);
       return source ? acquaintanceSources[source].title : pageTitles[target];
+    }
+    if (target === 'acquaintance-group') {
+      const [key, group] = value?.split('~') ?? [];
+      const source = acquaintanceSource(key);
+      return (source && group && acquaintanceGroupTitle(life, source, group)) || pageTitles[target];
     }
     if (target === 'school-club') {
       const [club, , section] = value?.split('~') ?? [];
@@ -628,16 +637,17 @@ function PersonRow({ person, life, detail, onClick, opensDialog, disabled }: {
   </MenuRow>;
 }
 
-function RelationshipRow({ life, person, roster, rosterRole, onClick }: {
-  life: Life; person: Contact; roster?: boolean; rosterRole?: string; onClick: () => void;
+function RelationshipRow({ life, person, roster, rosterRole, originDetail, onClick }: {
+  life: Life; person: Contact; roster?: boolean; rosterRole?: string; originDetail?: string; onClick: () => void;
 }) {
   const rosterRoleId = useId();
   const id = roster ? rosterRoleId : `relationship-role-${person.id}`;
+  const label = [rosterRole ?? contactRole(person, roster ? undefined : life), originDetail].filter(Boolean).join(' · ');
   return <button type="button" className={`relationship-entry${roster ? ' relationship-entry--roster' : ''}`}
     aria-label={person.name} aria-describedby={id} onClick={onClick}>
     <span className="relationship-avatar" aria-hidden="true"><Portrait appearance={person.appearance} age={person.age} gender={person.gender} focusFace /></span>
     <span className="relationship-copy">
-      <span className="relationship-name"><strong>{person.name}</strong> <span id={id}>{rosterRole ?? contactRole(person, roster ? undefined : life)}</span></span>
+      <span className="relationship-name"><strong>{person.name}</strong> <span id={id}>{label}</span></span>
       {person.alive ? <span className="relationship-meter">
         <span>{roster ? 'Affection' : relationshipCondition(life, person)}</span>
         <progress aria-label={roster ? 'Affection' : 'Relationship'} max={100} value={roster ? person.bond.affection : relationshipSatisfaction(life, person)} />
@@ -1778,21 +1788,45 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       </div>;
     }
     case 'acquaintances':
-    case 'acquaintance-source': {
+    case 'acquaintance-source':
+    case 'acquaintance-group': {
       const catalogs = acquaintanceCatalog(life, directoryQuery, directorySort);
-      const source = acquaintanceSource(detail);
-      const people = catalogs.find((item) => item.source === source)?.people ?? [];
+      const [key, groupId] = detail?.split('~') ?? [];
+      const source = acquaintanceSource(key);
+      const catalog = catalogs.find((item) => item.source === source);
+      const groups = catalog?.groups ?? [];
+      const group = groups.find(({ id }) => id === groupId);
+      const root = page === 'acquaintances';
+      const listingGroups = page === 'acquaintance-source' && source !== 'other';
+      const people = page === 'acquaintance-group' ? group?.people ?? [] : source === 'other' ? catalog?.people ?? [] : [];
+      const searching = Boolean(directoryQuery.trim());
+      const matches = searching ? catalogs.flatMap((entry) => entry.groups.filter(({ id }) => root ||
+        (listingGroups ? entry.source !== source : entry.source !== source || id !== groupId))) : [];
+      const otherMatches = searching && !root && source !== 'other' ? catalogs.find((entry) => entry.source === 'other') : undefined;
       return <div className="acquaintance-directory">
         <DirectoryTools query={directoryQuery} sort={directorySort} onQuery={setDirectoryQuery} onSort={setDirectorySort} />
-        {page === 'acquaintances' ? <FlatDirectory label="Acquaintance sources">
+        {root ? <FlatDirectory label="Acquaintance sources">
           {catalogs.map(({ source, title, icon, people }) => <MenuRow key={source} icon={icon} title={title}
             value={String(people.length)} chevron onClick={() => go('acquaintance-source', source)} />)}
           {!catalogs.length && <p className="play-empty">No acquaintances match your search.</p>}
+        </FlatDirectory> : listingGroups ? <FlatDirectory label="Acquaintance groups">
+          {groups.map(({ source, id, title, detail, people }) => <MenuRow key={id} icon={acquaintanceSources[source].icon}
+            title={title} detail={detail} value={String(people.length)} chevron onClick={() => go('acquaintance-group', `${source}~${id}`)} />)}
+          {!groups.length && <p className="play-empty">{searching ? 'No matches in this category.' : 'No acquaintances to show in this category.'}</p>}
         </FlatDirectory> : <>
-          {!people.length && <p className="play-empty">No acquaintances to show in this category.</p>}
+          {!people.length && <p className="play-empty">{searching ? 'No matches here.' : 'No acquaintances to show here.'}</p>}
           {people.map((person) => <RelationshipRow key={person.id} life={life} person={person}
-            onClick={() => go('person', `${person.id}~${source}`)} />)}
+            originDetail={source === 'nightlife' ? nightlifeOutingLabel(life, person) : undefined}
+            onClick={() => go('person', [person.id, source, groupId].filter(Boolean).join('~'))} />)}
         </>}
+        {(matches.length > 0 || otherMatches) && <FlatDirectory label="Matching acquaintance groups">
+          <h2 className="acquaintance-search-heading">Matching groups</h2>
+          {matches.map(({ source, id, title, detail, people }) => <MenuRow key={`${source}~${id}`} icon={acquaintanceSources[source].icon}
+            title={title} detail={[acquaintanceSources[source].title, detail].filter(Boolean).join(' · ')} value={String(people.length)} chevron
+            onClick={() => go('acquaintance-group', `${source}~${id}`)} />)}
+          {otherMatches && <MenuRow icon={otherMatches.icon} title={otherMatches.title} value={String(otherMatches.people.length)} chevron
+            onClick={() => go('acquaintance-source', otherMatches.source)} />}
+        </FlatDirectory>}
       </div>;
     }
     case 'family-tree':
