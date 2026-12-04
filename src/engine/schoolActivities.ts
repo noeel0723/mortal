@@ -96,8 +96,7 @@ function populateClub(life: Life, enrollment: Enrollment, club: SchoolClubId, jo
       continue;
     }
     if (!communicationCapacity(life)) break;
-    const peer = makeNpc(life, id, life.character.age, 'Acquaintance');
-    peer.city = city;
+    const peer = makeNpc(life, id, life.character.age, 'Acquaintance', undefined, { city });
     life.social.people.push(peer);
     recordFirstMeeting(life, peer, `At ${isSchoolStage(enrollment.level) ? 'school' : 'university'} in ${activity.name}`);
     history.members.push(id);
@@ -114,7 +113,7 @@ function populateClub(life: Life, enrollment: Enrollment, club: SchoolClubId, jo
   } else {
     let adviserId = adviserBase;
     for (let suffix = 2; findContact(life, adviserId); suffix++) adviserId = `${adviserBase}-${suffix}`;
-    const adviser: SchoolContact = { ...makeNpc(life, adviserId, npcRandom(life, adviserId).integer(28, 53), 'Acquaintance'),
+    const adviser: SchoolContact = { ...makeNpc(life, adviserId, npcRandom(life, adviserId).integer(28, 53), 'Acquaintance', undefined, { city }),
       city, role: isSchoolStage(enrollment.level) ? 'Teacher' : 'Professor', stage: enrollment.level,
       ...(enrollment.id !== enrollment.programId || !isSchoolStage(enrollment.level) ? { cohortId: enrollment.id } : {}),
       occupation: activity.category === 'Sports' ? `${activity.name} Coach` : `${activity.name} Adviser`, clubAdviser: club };

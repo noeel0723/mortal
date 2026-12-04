@@ -1,5 +1,7 @@
 import { genderLabels } from '../data/veyra.ts';
+import { countryOf } from '../data/geography.ts';
 import { validBirthSurname } from './familyNames.ts';
+import { fullName } from './npcNames.ts';
 import { record } from './journal.ts';
 import type { Character, Gender, Life } from './types.ts';
 
@@ -35,9 +37,10 @@ export function matchesDeclaredLoveInterest(life: Life, gender: Gender) {
   return !life.character.sexuality || matchesLoveInterest(life, gender);
 }
 
-export function nameChangeIssue(firstName: unknown, lastName: unknown) {
+export function nameChangeIssue(firstName: unknown, lastName: unknown, mononym = false) {
   return typeof firstName === 'string' && typeof lastName === 'string' &&
-    validBirthSurname(firstName.trim()) && validBirthSurname(lastName.trim()) ? null : 'Enter a valid first and last name (up to 28 characters each).';
+    validBirthSurname(firstName.trim()) && (validBirthSurname(lastName.trim()) || (mononym && !lastName.trim())) ? null :
+      mononym ? 'Enter a valid name (up to 28 characters per field).' : 'Enter a valid first and last name (up to 28 characters each).';
 }
 
 export function changeIdentity(life: Life, action: IdentityAction) {
@@ -53,7 +56,7 @@ export function changeIdentity(life: Life, action: IdentityAction) {
     character.sexuality = action.sexuality;
     record(life, 'life', `I identified as ${action.sexuality}.`);
   } else {
-    const issue = nameChangeIssue(action.firstName, action.lastName);
+    const issue = nameChangeIssue(action.firstName, action.lastName, countryOf(character.birthCity) === 'id');
     if (issue) return issue;
     const firstName = action.firstName.trim();
     const lastName = action.lastName.trim();
@@ -61,7 +64,7 @@ export function changeIdentity(life: Life, action: IdentityAction) {
     character.birthSurname ??= character.lastName;
     character.firstName = firstName;
     character.lastName = lastName;
-    record(life, 'life', `I changed my name to ${firstName} ${lastName}.`);
+    record(life, 'life', `I changed my name to ${fullName(firstName, lastName)}.`);
   }
   return null;
 }

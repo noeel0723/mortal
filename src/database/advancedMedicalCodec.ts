@@ -1,4 +1,4 @@
-import { cities } from '../data/veyra.ts';
+import { isCity } from '../data/geography.ts';
 import { clinicalDefinition, specialties } from '../data/medicalCatalog.ts';
 import { clinicScreenings, coverageCatalog, hospitalStages, majorMedicalLimit, medicalEvents, planCategories, recentMedicalLimit } from '../engine/advancedMedicalTypes.ts';
 import { illnesses } from '../engine/healthTypes.ts';
@@ -9,7 +9,7 @@ const integer = (value: unknown, min: number, max: number): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
 const cents = (value: unknown): value is number => integer(value, 0, Number.MAX_SAFE_INTEGER);
 const text = (value: unknown, max = 256): value is string => typeof value === 'string' && value.length > 0 && value.length <= max;
-const city = (value: unknown) => cities.some((item) => item === value);
+const city = isCity;
 const amount = (record: unknown) => object(record) && cents(record.patient) && cents(record.public) &&
   cents(record.insurer) && cents(record.gross) && (record.family === undefined || cents(record.family)) &&
   record.gross === record.patient + record.public + record.insurer + (record.family ?? 0);

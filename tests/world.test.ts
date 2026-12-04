@@ -6,6 +6,10 @@ import { jobById } from '../src/data/jobs.ts';
 import { eventById } from '../src/data/events.ts';
 import { assetById, starterHome } from '../src/data/shops.ts';
 import { worldEvents } from '../src/data/worldEvents.ts';
+import { countries, countryCities, countryOf } from '../src/data/geography.ts';
+import { programById, schoolCampuses } from '../src/data/academics.ts';
+import { venueFor } from '../src/data/localVenues.ts';
+import { meetsProgramPrerequisite } from '../src/engine/academicRequirements.ts';
 import { advanceCareer, vacancies } from '../src/engine/career.ts';
 import { createLife } from '../src/engine/create.ts';
 import { incomeTax, livingBudget } from '../src/engine/finance.ts';
@@ -53,6 +57,39 @@ function legacyCashierOffer(life: Life) {
   life.career.applications.push({ id, jobId, employerId, salary, year: life.year, result: 'offered' });
   return { id, salary };
 }
+
+test('regional lives retain their birth identity, local markets and country after a domestic move', () => {
+  const life = createLife(42, { firstName: 'Ayu', lastName: '', gender: 'woman', country: 'Indonesia', city: 'Jakarta',
+    birthYear: 2026, talent: null, background: 'middle-income' });
+  assert.deepEqual(Object.keys(life.world.cities), countryCities('id'));
+  assert.equal(life.character.birthCityId, 'jakarta');
+  assert.equal(life.character.birthCountry, 'Indonesia');
+  assert.equal(life.character.nationality, 'id');
+  assert.match(life.journal[0]!.text, /Jakarta, Indonesia/);
+  assert.equal(schoolCampuses('Jakarta', 'primary')[0].name, 'SD Negeri Arunika');
+  assert.notEqual(venueFor('Jakarta', 'clinic').id, venueFor('Bandung', 'clinic').id);
+  life.character.age = 26;
+  life.year += 26;
+  life.world = newWorld(life.seed, life.year, true, 'id');
+  postTransaction(life, 'Savings', 100000, 'other');
+  assert.ok(vacancies(life).every(({ employer }) => employer.countryId === 'id'));
+  assert.match(relocationIssue(life, 'Tokyo') ?? '', /current country/);
+  const moved = decodeLife(JSON.stringify(act(life, { type: 'relocate', city: 'Bandung' })));
+  assert.equal(moved.character.cityId, 'bandung');
+  assert.equal(moved.character.birthCityId, 'jakarta');
+  assert.equal(moved.character.nationality, 'id');
+});
+
+test('seeded regional births and postgraduate prerequisites use catalog identifiers', () => {
+  const regions = ['us', 'jp', 'id'] as const;
+  const life = createLife(12, undefined, undefined, regions);
+  assert.deepEqual(life, createLife(12, undefined, undefined, regions));
+  assert.equal(life.character.country, countries[countryOf(life.character.city)].name);
+  const master = programById.get('master-computing-at-tokyo-university')!;
+  const doctorate = programById.get('doctorate-computer-science-at-osaka-university')!;
+  assert.equal(meetsProgramPrerequisite(doctorate, 'postgraduate', master.id), true);
+  assert.equal(meetsProgramPrerequisite(doctorate, 'postgraduate', 'master-education-at-osaka-university'), false);
+});
 
 test('the world seed and starting year are deterministic and nonannual actions leave the world stream untouched', () => {
   const initial = adult();

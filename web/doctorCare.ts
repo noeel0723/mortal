@@ -1,4 +1,5 @@
 import { clinicalDefinition } from '../src/data/medicalCatalog.ts';
+import { venueFor } from '../src/data/localVenues.ts';
 import { inpatient, screeningNames } from '../src/engine/advancedMedical.ts';
 import { hasVisionPrescription, visionCorrected } from '../src/engine/appearance.ts';
 import { caseVisibleToPlayer, matchesService } from '../src/engine/health.ts';
@@ -47,10 +48,10 @@ export function primaryCareService(item: IllnessCase): DoctorService {
   return 'doctor';
 }
 
-export type Appointment = { action: Action; label: string; fee?: string; coverage?: string; reputation?: number; issue: string | null; asksParent?: true };
+export type Appointment = { action: Action; label: string; facility?: string; fee?: string; coverage?: string; reputation?: number; issue: string | null; asksParent?: true };
 
-export function basicAppointment({ label, visit, fee, reputation, issue, covered, asksParent }: VisitOption): Appointment {
-  return { action: { type: 'healthcare', visit }, label, fee, reputation, issue, asksParent, coverage: covered && `Public care covers ${covered}.` };
+export function basicAppointment({ label, visit, facility, fee, reputation, issue, covered, asksParent }: VisitOption): Appointment {
+  return { action: { type: 'healthcare', visit }, label, facility, fee, reputation, issue, asksParent, coverage: covered && `Public care covers ${covered}.` };
 }
 
 export function clinicalAppointment({ label, visit, price, coverage, issue, asksParent }: MedicalOption): Appointment {
@@ -58,7 +59,7 @@ export function clinicalAppointment({ label, visit, price, coverage, issue, asks
 }
 
 function routine(life: Life, service: keyof typeof screeningNames) {
-  return clinicalAppointment(medicalOption(life, screeningNames[service], { service }));
+  return { ...clinicalAppointment(medicalOption(life, screeningNames[service], { service })), facility: venueFor(life.character.city, 'clinic').name };
 }
 
 function clinicalTreatmentMenus(item: IllnessCase, service: DoctorSelection): MedicalMenu[] {

@@ -1,4 +1,4 @@
-import { cities } from '../data/veyra.ts';
+import { isCity } from '../data/geography.ts';
 import { gyms, historyLimit, lifestyleContactLimit, routines } from '../engine/lifestyleState.ts';
 import { allContacts } from '../engine/npcs.ts';
 import type { Life } from '../engine/types.ts';
@@ -37,7 +37,7 @@ export function validLifestyle(life: Life) {
       between(item.year, born + 9, year))) return false;
   }
   const gym = state.gym;
-  return gym === undefined || record(gym) && Object.hasOwn(gyms, gym.id) && cities.includes(gym.city) && between(gym.since, born + 16, year) &&
+  return gym === undefined || record(gym) && Object.hasOwn(gyms, gym.id) && isCity(gym.city) && between(gym.since, born + 16, year) &&
     between(gym.paid, gym.since, year) && cents(gym.paidFee) && typeof gym.auto === 'boolean' && ['active', 'suspended', 'cancelled'].includes(gym.status) &&
     (gym.status !== 'active' || gym.city === life.character.city && (gym.paid === year || !!life.character.causeOfDeath));
 }

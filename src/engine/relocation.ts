@@ -1,4 +1,4 @@
-import { cities } from '../data/veyra.ts';
+import { countryOf, isCity, residenceLocation } from '../data/geography.ts';
 import { recordNotice } from './eventNotices.ts';
 import { moveHousehold } from './household.ts';
 import { localExpense } from './pricing.ts';
@@ -8,7 +8,7 @@ import type { City, Life } from './types.ts';
 export const relocationQuote = (life: Life, city: City) => localExpense(life.world, city, 6200, true);
 
 export function relocationIssue(life: Life, city: City) {
-  if (!cities.includes(city)) return 'Choose a city in Veyra.';
+  if (!isCity(city) || countryOf(city) !== countryOf(life.character.city)) return 'Choose a city in your current country.';
   if (life.character.causeOfDeath) return 'This life has ended.';
   if (life.pending) return 'Resolve the pending decision first.';
   if (life.character.age < 18) return 'Relocation opens at age 18.';
@@ -28,7 +28,7 @@ export function relocate(life: Life, city: City) {
   const movedTogether = moveHousehold(life, city);
   life.property.owned = life.property.owned.map((asset) =>
     !asset.sale && !isHouse(asset) && asset.city === from ? { ...asset, city } : asset);
-  life.character.city = city;
+  Object.assign(life.character, residenceLocation(city));
   if (life.lifestyle?.gym?.status === 'active') life.lifestyle.gym.status = 'suspended';
   life.property.residence = 'rent';
   life.usedActions.push('relocate');

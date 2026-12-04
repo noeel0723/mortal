@@ -1,4 +1,5 @@
 import { books, clubs } from './data/localSocial.ts';
+import { venueFor } from './data/localVenues.ts';
 import type { ClubId } from './data/localSocial.ts';
 import { genderLabels } from './data/veyra.ts';
 import { clubMembers, localSocialIssue, membership, membershipFee, membershipRank, neighbors } from './engine/localSocial.ts';
@@ -107,7 +108,7 @@ export function localSocialGroups(life: Life, page: SocialPage, detail?: string)
       ] : [control(life, { type: 'community', club, activity: 'join' }, 'Join Community', 'accept',
         membershipFee(life, club) ? money(membershipFee(life, club)) : 'Free')];
       return [
-        { title: `${venue.name} · ${city}`, rows: [
+        { title: `${venue.name} · ${venueFor(city, 'community').name}`, rows: [
           ...(member?.active ? [{ label: membershipRank(member), detail: `Standing ${member.standing}% · Joined ${member.joined}` }] : []),
           ...activities,
         ] },
@@ -140,7 +141,7 @@ export function localSocialGroups(life: Life, page: SocialPage, detail?: string)
         control(life, { type: 'library-visit', activity: 'circle' }, 'Join a Reading Circle', 'classroom', 'Discuss a book with local readers.'),
         control(life, { type: 'library-visit', activity: 'socialize' }, 'Socialize', 'talk', 'Find someone to talk to at the library.'),
         go('Reading History', 'history', 'reading-history', undefined, 'Revisit the books you’ve read.'),
-        { label: 'Visit Library', icon: 'library', detail: 'Browse the shelves and see what happens.', issue: activityIssue(life, 'go-to-library'),
+        { label: 'Visit Library', icon: 'library', detail: venueFor(city, 'library').name, issue: activityIssue(life, 'go-to-library'),
           action: { type: 'activity', activity: 'go-to-library' } },
       ] }];
     case 'library-books':

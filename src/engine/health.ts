@@ -1,4 +1,5 @@
-import { doctors } from '../data/doctors.ts';
+import { doctorName, doctors } from '../data/doctors.ts';
+import { venueFor } from '../data/localVenues.ts';
 import { clinicalDefinition } from '../data/medicalCatalog.ts';
 import { clinicalState, inpatient } from './advancedMedical.ts';
 import { recordContactDeath } from './death.ts';
@@ -236,7 +237,10 @@ function runCaseVisit(life: Life, condition: IllnessCase, visit: { service: Pati
   if (npc) npc.health = clamp(npc.health + relief);
   if (payer === 'patient' && npc) ensureNpc(life, npc).savings -= fee;
   if (payer === 'patient' && !caseVisibleToPlayer(life, condition, npc)) return;
-  const destination = provider?.names[npc?.city ?? life.character.city] ?? (service === 'emergency' ? 'the emergency room' : 'the optometrist');
+  const city = npc?.city ?? life.character.city;
+  const facility = venueFor(city, service === 'emergency' ? 'hospital' : 'clinic');
+  const destination = provider ? `${doctorName(provider, city)} at ${facility.name}` :
+    service === 'emergency' ? `the emergency room at ${facility.name}` : `the optometrist at ${facility.name}`;
   const title = service === 'doctor' ? 'Doctor Visit' : service === 'emergency' ? 'Emergency Room Visit' :
     service === 'monitor' ? 'Monitoring Symptoms' : 'Eye Care Visit';
   const text = payer === 'patient' ? `${npc?.name} told me about their visit to ${destination}.` : npc ? `I took ${npc.name} to ${destination}.` :

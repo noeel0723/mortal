@@ -1,4 +1,5 @@
 import { institutionById, npcAcademicPrograms, programById } from '../data/academics.ts';
+import { countryOf } from '../data/geography.ts';
 import type { Program } from '../data/academics.ts';
 import { meetsProgramPrerequisite } from './academicRequirements.ts';
 import { recordNotice } from './eventNotices.ts';
@@ -125,6 +126,8 @@ function chooseProgram(life: Life, person: Contact, profile: NpcProfile, educati
   const interest = clamp(ambition * .55 + discipline * .22 + learning * .23);
   if (random.integer(0, 99) >= (advanced ? (interest - 34) * .68 : (interest - 32) * .92)) return undefined;
   const offers = npcAcademicPrograms.flatMap((program) => {
+    const institution = institutionById.get(program.institutionId)!;
+    if (institution.countryId !== countryOf(person.city)) return [];
     if (!advanced) {
       if (program.level !== 'undergraduate' && (program.level !== 'vocational' || !!previous)) return [];
     } else {
@@ -133,7 +136,6 @@ function chooseProgram(life: Life, person: Contact, profile: NpcProfile, educati
       if (grades < program.entry.grades || learning < program.entry.smarts) return [];
     }
     if (profile.educationHistory?.some((entry) => entry.program === program.id)) return [];
-    const institution = institutionById.get(program.institutionId)!;
     if (readiness + (fitsInterests(program, profile) ? 6 : 0) < Math.max(program.minimumScore, institution.admissionScore)) return [];
     const away = institution.city !== person.city;
     const financiallyLimited = Math.max(0, profile.savings - profile.commitments) < 9000;

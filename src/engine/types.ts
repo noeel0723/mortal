@@ -21,13 +21,14 @@ import type { WorldState } from './worldTypes.ts';
 import type { WealthAction, WealthState } from './wealthTypes.ts';
 import type { WalkPlan } from './wellbeing.ts';
 import type { Emoji } from '../theme/tokens.ts';
+import type { City, CityId, Country, CountryId } from '../data/geography.ts';
 
 export const stats = ['health', 'happiness', 'smarts', 'looks', 'charisma', 'discipline', 'athleticism', 'creativity', 'stress', 'reputation'] as const;
 export type Stat = typeof stats[number] | 'energy'; // Existing saves retain their historical energy value and effects.
 export type Gender = 'woman' | 'man' | 'nonbinary';
 export type Background = 'working-class' | 'middle-income' | 'affluent';
 export type Talent = 'academic' | 'athletic' | 'creative' | 'social';
-export type City = 'Alder Bay' | 'Bellmere' | 'Northwick';
+export type { City } from '../data/geography.ts';
 export type Education = 'early' | 'primary' | 'secondary' | 'high' | 'completed';
 export type SchoolStage = 'primary' | 'secondary' | 'high';
 export type Category = 'life' | 'family' | 'school' | 'health' | 'community' | 'decision' | 'career' | 'finance';
@@ -36,8 +37,10 @@ export type ProfileInput = {
   firstName: string;
   lastName: string;
   gender: Gender;
-  country: 'Veyra';
+  country: Country;
   city: City;
+  countryId?: CountryId;
+  cityId?: CityId;
   background: Background;
   birthYear: number;
   talent: Talent | null;
@@ -46,6 +49,10 @@ export type ProfileInput = {
 
 export type Character = ProfileInput & {
   birthCity: City;
+  birthCityId?: CityId;
+  birthCountry?: Country;
+  birthCountryId?: CountryId;
+  nationality?: CountryId;
   birthSurname?: string;
   genderIdentity?: IdentityGender;
   sexuality?: Sexuality;
@@ -66,6 +73,12 @@ export type Person<Role = 'Mother' | 'Father'> = {
   birthSurname?: string;
   surnameRepair?: 'assigned-lineage';
   birthCity?: City;
+  birthCityId?: CityId;
+  birthCountry?: Country;
+  birthCountryId?: CountryId;
+  nationality?: CountryId;
+  cityId?: CityId;
+  countryId?: CountryId;
   gender: Gender;
   appearance: Appearance;
   genetics?: import('./geneticInheritance.ts').GeneticProfile;

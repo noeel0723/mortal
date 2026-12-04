@@ -1,3 +1,4 @@
+import { fullName } from './npcNames.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
 import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
 import { adoptionCandidates, adoptionIssue, adoptChild } from './adoption.ts';
@@ -52,10 +53,9 @@ export function ageFamilyOpportunities(life: Life) {
     return !parent?.alive || parent.age > 57 || parent.city !== living[0]!.city;
   }) || Math.min(...parents.map((id) => findContact(life, id)!.age)) > 44) return;
   const sibling = makeNpc(life, `npc-sibling-${life.year}`, 0, 'Sibling', undefined,
-    { biologicalParents: recordedBiologicalParents(life, parents) });
+    { biologicalParents: recordedBiologicalParents(life, parents), city: living[0]!.city });
   const name = parentSurname(life, parents);
-  if (name) giveFamilyBirthSurname(life, sibling, name);
-  sibling.city = living[0]!.city;
+  if (name !== undefined) giveFamilyBirthSurname(life, sibling, name);
   life.social.people.push(sibling);
   recordFirstMeeting(life, sibling, 'A new sibling in our family');
   life.social.parents[sibling.id] = [...parents];
@@ -76,7 +76,7 @@ export function roomForChild(life: Life) {
 function welcomeChild(life: Life, partner: Contact | undefined, biologicalParents: readonly string[], name?: string) {
   const id = `npc-child-${life.year}-${Object.keys(life.social.children).length + 1}`;
   const surname = life.character.lastName;
-  const child = makeNpc(life, id, 0, 'Child', name ? `${name} ${surname}` : undefined,
+  const child = makeNpc(life, id, 0, 'Child', name ? fullName(name, surname) : undefined,
     { biologicalParents: recordedBiologicalParents(life, biologicalParents) });
   if (name) child.lastName = surname;
   else setSurname(child, surname);

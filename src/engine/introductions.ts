@@ -1,4 +1,5 @@
 import { ensureNpc } from './npcs.ts';
+import { cityIdFor } from '../data/geography.ts';
 import type { MeetingPlace, NpcProfile } from './socialTypes.ts';
 import type { Contact, Life } from './types.ts';
 
@@ -12,7 +13,7 @@ export function metThroughNightlife(life: Life, id: string) {
 }
 
 export function neighborhoodSite(life: Life) {
-  const city = life.character.city.toLowerCase().replaceAll(' ', '-');
+  const city = cityIdFor(life.character.city);
   let hash = 2166136261;
   for (const character of life.property.residence) hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
   return `${city}-${(hash >>> 0).toString(36)}`;

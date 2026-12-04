@@ -1,7 +1,9 @@
 import { jobs, legacyRecruitmentJobs } from '../data/jobs.ts';
 import { institutionById, legacyDatingPrograms, npcAcademicPrograms } from '../data/academics.ts';
 import { npcGivenNames, npcSurnames } from '../data/npcNames.ts';
-import { cities, genders } from '../data/veyra.ts';
+import { genders } from '../data/veyra.ts';
+import { countryCities, countryOf } from '../data/geography.ts';
+import { culturalIdentity } from './npcNames.ts';
 import { datingAgeOptions, datingWorthOptions } from './dating.ts';
 import type { DatingGoal, DatingPreferences } from './dating.ts';
 import { matchesLoveInterest, playerGender } from './identity.ts';
@@ -12,7 +14,7 @@ import type { Life } from './types.ts';
 
 const ageBands = Object.values(datingAgeOptions).flatMap((option) => 'range' in option ? [option.range] : []);
 const peoplePerBand = 6;
-export const datingPoolSize = cities.length * ageBands.length * peoplePerBand;
+export const datingPoolSizeFor = (life: Life) => countryCities(countryOf(life.character.city)).length * ageBands.length * peoplePerBand;
 const goals = ['not-looking', 'casual', 'casual', 'long-term', 'long-term', 'marriage', 'companionship', 'undecided'] as const;
 const educationLevels = ['Early childhood', 'School', 'High school', 'Vocational', 'Undergraduate', 'Postgraduate'] as const;
 const qualifications = ['none', 'school', 'high-school', 'vocational', 'undergraduate', 'postgraduate'];
@@ -27,14 +29,18 @@ export type DatingCandidate = {
 export function datingCandidate(life: Life, index: number, background: 1 | 2 | 3 | 4 | 5 = 5): DatingCandidate {
   const id = `npc-pool-${life.year}-${index}`;
   const random = npcRandom(life, `${id}:dating-details`);
+  const region = countryOf(life.character.city);
+  const cities = countryCities(region);
   const city = cities[index % cities.length]!;
   const [min, max] = ageBands[Math.floor(index / (cities.length * peoplePerBand))]!;
   const age = random.integer(min, Math.min(max, 92));
   const gender = random.pick(genders);
   const surnameIndex = (index + Math.floor(npcRandom(life, 'dating-pool-names', life.year).next() * npcSurnames.length)) % npcSurnames.length;
-  const lastName = npcSurnames[surnameIndex]!;
-  const name = `${random.pick(npcGivenNames[gender])} ${lastName}`;
-  const person = { ...makeNpc(life, id, age, 'Acquaintance', name, { gender, legacyAppearance: true }), city, lastName };
+  const legacySurname = npcSurnames[surnameIndex]!;
+  const legacyGiven = random.pick(npcGivenNames[gender]);
+  const { name, lastName } = region === 'veyra' ? { name: `${legacyGiven} ${legacySurname}`, lastName: legacySurname } :
+    culturalIdentity(region, gender, npcRandom(life, `${id}:dating-name`));
+  const person = { ...makeNpc(life, id, age, 'Acquaintance', name, { city, gender, legacyAppearance: true }), lastName };
   const profile = { ...initialNpcProfile(life, person), datingGoal: random.pick(goals) };
   const credential = random.integer(2, age < 21 ? 3 : age < 25 ? 4 : 5);
   profile.education = educationLevels[credential]!;
@@ -75,7 +81,9 @@ function setCandidateBackground(life: Life, person: SocialPerson, profile: NpcPr
   const attending = age <= 25 && status < .25;
   const retired = age >= 70 || (age >= 65 && status < .75);
   const duration = background >= 4 ? programYears : legacyProgramYears;
-  const completed = (background === 2 ? legacyDatingPrograms : npcAcademicPrograms).filter((program) => program.level !== 'equivalency' && age >= 18 + duration(program) &&
+  const region = countryOf(person.city);
+  const completed = (background === 2 ? legacyDatingPrograms : npcAcademicPrograms).filter((program) =>
+    institutionById.get(program.institutionId)?.countryId === region && program.level !== 'equivalency' && age >= 18 + duration(program) &&
     qualifications.indexOf(program.level) <= credential);
   const highest = completed.at(-1)?.level;
   const level = completed.filter((program) => program.level === highest);
@@ -127,7 +135,7 @@ function setCandidateBackground(life: Life, person: SocialPerson, profile: NpcPr
 }
 
 export function datingPool(life: Life) {
-  return Array.from({ length: datingPoolSize }, (_, index) => datingCandidate(life, index));
+  return Array.from({ length: datingPoolSizeFor(life) }, (_, index) => datingCandidate(life, index));
 }
 
 export const candidateNetWorth = ({ profile }: DatingCandidate) => profile.savings - profile.commitments;

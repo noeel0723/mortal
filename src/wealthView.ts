@@ -1,6 +1,6 @@
 import { findContact } from './engine/school.ts';
 import { bankAvailability, creditScore, lendingIssue, loanApplicationIssue, loanBalance, loanFirstDue, loanName, quoteLoan, repaymentIssue, savingsInterest, savingsIssue, savingsRate } from './engine/banking.ts';
-import { bondIncome, instrumentNames, investmentIssue, investmentPrice, saleInvestmentQuote } from './engine/investments.ts';
+import { bondIncome, investmentName, investmentIssue, investmentPrice, saleInvestmentQuote } from './engine/investments.ts';
 import { employeePensionContribution, pensionAge, pensionEntitlement, pensionMinimumYears } from './engine/pension.ts';
 import { ownedAssets, rentalQuote, rentalTurnover } from './engine/property.ts';
 import { annualChildcare } from './engine/familyLife.ts';
@@ -153,7 +153,7 @@ export function retirementView(life: Life) {
 
 export const findFund = (value?: string) => instruments.find((id) => id === value);
 export function funds(life: Life) {
-  return instruments.map((id) => ({ id, name: instrumentNames[id], detail: `${money(investmentPrice(life, id))}/unit · ${life.wealth.portfolio[id]?.units ?? 0} owned`,
+  return instruments.map((id) => ({ id, name: investmentName(life, id), detail: `${money(investmentPrice(life, id))}/unit · ${life.wealth.portfolio[id]?.units ?? 0} owned`,
     icon: (id === 'government-bonds' ? 'bonds' : 'harder') as Emoji }));
 }
 

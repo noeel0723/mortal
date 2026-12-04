@@ -4,7 +4,9 @@ import { jobById } from '../data/jobs.ts';
 import { npcGivenNames, npcSurnames } from '../data/npcNames.ts';
 import { skills } from '../data/skills.ts';
 import type { SkillId } from '../data/skills.ts';
-import { cities, genders } from '../data/veyra.ts';
+import { genders } from '../data/veyra.ts';
+import { cityIdFor, countryCities, countryOf, residenceLocation } from '../data/geography.ts';
+import { venueFor } from '../data/localVenues.ts';
 import { recordNotice } from './eventNotices.ts';
 import { friendshipExperience } from './friendships.ts';
 import { skillsForInterest } from './hobbies.ts';
@@ -14,6 +16,7 @@ import { clubActivities, libraryActivities, neighborActivities } from './localSo
 import type { ClubMembership, LocalSocialAction } from './localSocialTypes.ts';
 import { allContacts, communicationCapacity, ensureNpc, initialNpcProfile, isFamily, makeNpc, npcRandom, remember } from './npcs.ts';
 import { neighborhoodSite, recordFirstMeeting } from './introductions.ts';
+import { culturalIdentity } from './npcNames.ts';
 import { localExpense } from './pricing.ts';
 import { activeFor, communicationEnded, openConcern, recordSocialExperience, relationshipMemory, trackConnection } from './relationships.ts';
 import { findContact } from './school.ts';
@@ -47,8 +50,11 @@ function preview(life: Life, id: string, slot: number, origin: number, interest?
   const random = npcRandom(life, `venue-person:${id}`);
   const age = Math.max(8, [9, 14, 21, 30, 43, 60][slot % 6]! + random.integer(-1, 5) + life.year - origin);
   const gender = random.pick(genders);
-  const lastName = npcSurnames[random.integer(0, npcSurnames.length - 1)]!;
-  const name = `${random.pick(npcGivenNames[gender])} ${lastName}`;
+  const legacySurname = npcSurnames[random.integer(0, npcSurnames.length - 1)]!;
+  const legacyGiven = random.pick(npcGivenNames[gender]);
+  const region = countryOf(life.character.city);
+  const { name, lastName } = region === 'veyra' ? { name: `${legacyGiven} ${legacySurname}`, lastName: legacySurname } :
+    culturalIdentity(region, gender, npcRandom(life, `venue-name:${id}`));
   const person = { ...makeNpc(life, id, Math.min(114, age), 'Acquaintance', name, { gender }), lastName };
   if (age >= 115) person.alive = false;
   const profile = initialNpcProfile(life, person);
@@ -93,7 +99,7 @@ export function neighbors(life: Life) {
 }
 
 function clubMemberId(life: Life, club: ClubId, slot: number, origin: number) {
-  const city = life.character.city.toLowerCase().replaceAll(' ', '-');
+  const city = cityIdFor(life.character.city);
   return `npc-venue-club-${city}-${club}-${slot}-${origin}`;
 }
 
@@ -118,7 +124,7 @@ export function clubMembers(life: Life, club: ClubId) {
 }
 
 function libraryReaders(life: Life) {
-  const city = life.character.city.toLowerCase().replaceAll(' ', '-');
+  const city = cityIdFor(life.character.city);
   const base = life.character.birthYear + 5;
   const origin = base + Math.max(0, Math.floor((life.year - base) / 65)) * 65;
   return Array.from({ length: 3 }, (_, slot) =>
@@ -131,7 +137,9 @@ function register(life: Life, visitor: Visitor, source: string) {
   if (!communicationCapacity(life)) return undefined;
   const person = visitor.person as SocialPerson;
   life.social.people.push(person);
-  recordFirstMeeting(life, person, source, visitor.profile);
+  const city = life.character.city;
+  const kind = person.id.startsWith('npc-venue-reading-') ? 'library' : person.id.startsWith('npc-venue-club-') ? 'community' : undefined;
+  recordFirstMeeting(life, person, source, visitor.profile, kind ? { kind, city, venueId: venueFor(city, kind).id } : undefined);
   relationshipMemory(life, person.id, 'meeting', 2);
   return person;
 }
@@ -277,7 +285,7 @@ export function performLocalSocial(life: Life, action: LocalSocialAction) {
   const label = activity === 'project' ? venue.project : activity === 'attend' ? venue.session : 'got to know each other between sessions';
   const visit = gathering(life, selected, { key, location: 'local', demanding: activity !== 'meet', cost: activity === 'project' ? 250 : 0 },
     `at the ${venue.name}`, (name) => `${name} and I ${label}.`);
-  const story = `${activity === 'attend' ? 'I attended a session' : activity === 'project' ? 'I joined a project' : 'I met a member'} at the ${venue.name}. ${visit.story}`;
+  const story = `${activity === 'attend' ? 'I attended a session' : activity === 'project' ? 'I joined a project' : 'I met a member'} with the ${venue.name} at ${venueFor(life.character.city, 'community').name}. ${visit.story}`;
   clubHistory(life, member, story);
   if (activity !== 'meet' && visit.count) {
     member.standing = clamp(member.standing + Math.round(visit.total * (activity === 'project' ? 7 : 5)));
@@ -314,7 +322,8 @@ export function advanceNeighborhood(life: Life) {
   if (roll < .14 && person.age >= 18 && !isFamily(life, person.id) && !activeFor(life, person.id)) {
     if (resident.known && person.alive && person.city === life.character.city) {
       const from = person.city;
-      person.city = random.pick(cities.filter((city) => city !== from) as [typeof from, ...typeof from[]]);
+      const options = countryCities(countryOf(from)).filter((city) => city !== from);
+      if (options.length) Object.assign(person, residenceLocation(options[random.integer(0, options.length - 1)]!));
       ensureNpc(life, person).movedFrom = from;
     }
     street.rotations[slot] = life.year;
@@ -386,5 +395,6 @@ function performLibraryVisit(life: Life, action: Extract<LocalSocialAction, { ty
   const guest = readers.length ? readers[npcRandom(life, `library-reader:${life.journal.length}`, life.year).integer(0, readers.length - 1)]! : undefined;
   const visit = gathering(life, action.activity === 'circle' ? readers : guest ? [guest] : [],
     { key, location: 'local' }, 'at the library', scene);
-  recordNotice(life, 'community', action.activity === 'circle' ? 'Reading Circle' : 'At the Library', visit.story);
+  recordNotice(life, 'community', action.activity === 'circle' ? 'Reading Circle' : 'At the Library',
+    `${visit.story} I spent time at ${venueFor(life.character.city, 'library').name}.`);
 }

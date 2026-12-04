@@ -1,3 +1,4 @@
+import { countryOf } from './data/geography.ts';
 import { institutionById, programById, programs } from './data/academics.ts';
 import type { Program } from './data/academics.ts';
 import { skills } from './data/skills.ts';
@@ -150,6 +151,7 @@ export function availableProgramGroups(life: Life, institution = '') {
   const groups = (life.academic.path === 'university' ? [...programGroups.slice(2), ...programGroups.slice(0, 2)] : programGroups);
   return groups.filter(({ level }) => level === 'postgraduate' ? university : highSchool ? level !== 'equivalency' : level === 'equivalency')
     .map((group) => ({ ...group, programs: programs.filter((program) => program.level === group.level &&
+      institutionById.get(program.institutionId)?.countryId === countryOf(life.character.city) &&
       (!institution || institution === program.institutionId) &&
       (!group.track || (group.track === 'professional' ? program.track === 'professional' : program.track !== 'professional')) &&
       (group.track !== 'graduate' || entryQualifications(life, program).length > 0 || latestApplication(life, program.id)?.result === 'accepted') &&

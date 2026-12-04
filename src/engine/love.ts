@@ -1,4 +1,5 @@
 import { contextualStyle } from './personalStyle.ts';
+import { venueFor } from '../data/localVenues.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
 import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
 import { cinemaListing, screeningPrice } from './cinema.ts';
@@ -90,7 +91,8 @@ export function partnerDateOutcome(life: Life, person: Contact, activity: PaidRo
     quality >= 62 ? ['We enjoyed ourselves and said we’d do it again sometime.', 'It put us both in a good mood.'] :
       quality >= 42 ? ['We had an okay time, though we’d probably pick something different next time.', 'There were a few good moments, but it didn’t really click.'] :
         ['It wasn’t their kind of outing. We called it a night early.', 'Things felt awkward, and we were ready to go home by the end.'];
-  return { quality, story: `${person.name} and I ${option.scene}. ${random.pick(reception)}` };
+  const place = activity === 'dinner' ? venueFor(person.city, 'restaurant').name : undefined;
+  return { quality, story: `${person.name} and I ${option.scene}. ${place ? `We ate at ${place}. ` : ''}${random.pick(reception)}` };
 }
 
 export type LoveAction = Extract<SocialAction, { type: 'meet' | 'dating-match' | 'romance' | 'wedding' }>;

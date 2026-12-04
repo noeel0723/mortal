@@ -1,4 +1,5 @@
-import { doctors } from './data/doctors.ts';
+import { doctorName, doctors } from './data/doctors.ts';
+import { venueFor } from './data/localVenues.ts';
 import { clinicalDefinition } from './data/medicalCatalog.ts';
 import { hasVisionPrescription, visionCorrected } from './engine/appearance.ts';
 import { findContact } from './engine/school.ts';
@@ -64,13 +65,15 @@ export function carePatients(life: Life, service: HealthService, patientId?: str
   }).sort((first, second) => Number(second.id === playerPatient) - Number(first.id === playerPatient));
 }
 
-export type VisitOption = { visit: HealthVisit; label: string; fee?: string; covered?: string; reputation?: number; issue: string | null; asksParent?: true };
+export type VisitOption = { visit: HealthVisit; label: string; facility?: string; fee?: string; covered?: string; reputation?: number; issue: string | null; asksParent?: true };
 
 function careOptions(life: Life, service: HealthService, patient?: ReturnType<typeof carePatients>[number]): VisitOption[] {
   const option = (visit: HealthVisit, label: string, reputation?: number): VisitOption => {
     const { fee, covered, issue, support } = healthcareQuote(life, visit);
     const showFee = 'patient' in visit ? !!patient : visit.service === 'psychiatrist' || isReproductiveService(visit.service);
-    return { visit, label, reputation, issue, ...(support ? { asksParent: true } : {}), covered: covered ? money(covered) : undefined,
+    const town = patient?.city ?? life.character.city;
+    const facility = visit.service === 'monitor' ? undefined : venueFor(town, visit.service === 'emergency' ? 'hospital' : 'clinic').name;
+    return { visit, label, facility, reputation, issue, ...(support ? { asksParent: true } : {}), covered: covered ? money(covered) : undefined,
       fee: showFee ? (fee ? money(fee) : 'Free') : undefined };
   };
 
@@ -83,7 +86,7 @@ function careOptions(life: Life, service: HealthService, patient?: ReturnType<ty
   if (!patient) return [];
   const target = { patient: patient.id, caseId: patient.caseId };
   if (service === 'doctor') return doctors.map((doctor) => option({ service, ...target, provider: doctor.id },
-    doctor.names[patient.city], doctor.reputation));
+    doctorName(doctor, patient.city), doctor.reputation));
   const label = service === 'emergency' ? 'Visit Emergency Room' : service === 'monitor' ? 'Monitor This Case' :
     patient.item.status === 'managed' ? 'Review Prescription' :
       patient.item.diagnosis === 'diagnosed' ? 'Get Prescription Frames' : 'Book Eye Exam';

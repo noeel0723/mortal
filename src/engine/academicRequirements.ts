@@ -11,7 +11,9 @@ export function meetsJobQualification(job: Job, credential: Pick<Qualification, 
 }
 
 export function meetsProgramPrerequisite(program: Program, level: QualificationLevel, programId: string) {
-  const major = programById.get(programId)?.major ?? programId;
-  return program.requires === level && (!program.prerequisite || (level === 'undergraduate' ? major : programId) === program.prerequisite) &&
+  const previous = programById.get(programId);
+  const major = previous?.major ?? programId;
+  const track = level === 'undergraduate' ? major : previous?.baseProgramId ?? programId;
+  return program.requires === level && (!program.prerequisite || track === program.prerequisite) &&
     (!program.entry?.majors || program.entry.majors.includes(major));
 }

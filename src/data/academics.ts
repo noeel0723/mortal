@@ -1,9 +1,10 @@
 import type { ProgramLevel, QualificationLevel } from '../engine/academicTypes.ts';
 import type { City, SchoolStage, Talent } from '../engine/types.ts';
-import { cities } from './veyra.ts';
+import { allCities, cityCatalog, cityIds, cityIdFor, cityInfo } from './geography.ts';
+import type { CityId, CountryId } from './geography.ts';
 
 export type Institution = {
-  id: string; name: string; city: City; reputation: number; admissionScore: number;
+  id: string; name: string; city: City; cityId: CityId; countryId: CountryId; type: 'university' | 'technical'; reputation: number; admissionScore: number;
 };
 
 export type Program = {
@@ -13,14 +14,35 @@ export type Program = {
   skills: readonly string[]; careerEligibility: readonly string[];
   major?: string; track?: 'masters' | 'doctorate' | 'professional';
   entry?: { majors?: readonly string[]; grades: number; smarts: number };
+  baseProgramId?: string;
   legacy?: boolean;
 };
 
-export const institutions: readonly Institution[] = [
+const legacyInstitutions: readonly Omit<Institution, 'cityId' | 'countryId' | 'type'>[] = [
   { id: 'alder-university', name: 'Alder Bay University', city: 'Alder Bay', reputation: 78, admissionScore: 49 },
   { id: 'bellmere-university', name: 'Bellmere University', city: 'Bellmere', reputation: 72, admissionScore: 46 },
   { id: 'northwick-university', name: 'Northwick University', city: 'Northwick', reputation: 83, admissionScore: 52 },
   { id: 'veyra-technical', name: 'Veyra Technical College', city: 'Bellmere', reputation: 65, admissionScore: 36 },
+];
+
+const institutionNames = {
+  us: (name: string) => [`${name} University`, `${name} Technical College`],
+  jp: (name: string) => [`${name} University`, `${name} Senmon College`],
+  id: (name: string) => [`Universitas ${name}`, `Politeknik ${name}`],
+};
+const localInstitutions = cityIds.flatMap((cityId): Institution[] => {
+  const { name: city, countryId, identity } = cityCatalog[cityId];
+  if (countryId === 'veyra') return [];
+  const [university, technical] = institutionNames[countryId](identity);
+  return [
+    { id: `${cityId}-university`, name: university!, countryId, city, cityId, type: 'university', reputation: 76, admissionScore: 49 },
+    { id: `${cityId}-technical`, name: technical!, countryId, city, cityId, type: 'technical', reputation: 65, admissionScore: 36 },
+  ];
+});
+export const institutions: readonly Institution[] = [
+  ...legacyInstitutions.map((item): Institution => ({ ...item, cityId: cityIdFor(item.city), countryId: 'veyra',
+    type: item.id.endsWith('-university') ? 'university' : 'technical' })),
+  ...localInstitutions,
 ];
 
 const existingPrograms: readonly Program[] = [
@@ -58,7 +80,7 @@ const majors: readonly Major[] = [
   { id: 'music', title: 'Music', duration: 3, minimumScore: 45, tuition: 3600, aptitude: 'creative', skills: ['Performance', 'Music theory'], careerEligibility: ['music', 'media'] },
 ];
 
-const universities = institutions.filter(({ id }) => id.endsWith('-university'));
+const universities = institutions.filter(({ type, countryId }) => type === 'university' && countryId === 'veyra');
 const undergraduate = [
   ...existingPrograms.filter(({ level, legacy }) => level === 'undergraduate' && !legacy),
   ...majors.map((major, index): Program => ({ ...major, level: 'undergraduate', category: major.title,
@@ -108,13 +130,19 @@ const professional: readonly Professional[] = [
     qualification: 'Doctor of Veterinary Medicine', skills: ['Clinical reasoning', 'Statistics', 'Patient care'], careerEligibility: ['veterinary'] },
 ];
 
+const professionalPrograms = professional.map(({ majors: acceptedMajors, grades, smarts, ...program }): Program => ({
+  ...program, level: 'postgraduate', category: program.title, track: 'professional', requires: 'undergraduate',
+  scholarshipScore: program.minimumScore + 10, entry: { majors: acceptedMajors, grades, smarts },
+}));
+const technicalPrograms = existingPrograms.filter(({ level }) => level === 'equivalency' || level === 'vocational');
+const localPrograms = localInstitutions.flatMap(({ id, type }): Program[] => (
+  type === 'technical' ? technicalPrograms : [...undergraduate, ...masters, ...doctorates, ...professionalPrograms]
+).map((program) => ({ ...program, id: `${program.id}-at-${id}`, baseProgramId: program.id, institutionId: id })));
+
 export const programs: readonly Program[] = [
   ...existingPrograms.filter(({ level, legacy }) => legacy || level === 'equivalency' || level === 'vocational'),
   ...campusOfferings, ...masters, ...doctorates,
-  ...professional.map(({ majors: acceptedMajors, grades, smarts, ...program }): Program => ({
-    ...program, level: 'postgraduate', category: program.title, track: 'professional', requires: 'undergraduate',
-    scholarshipScore: program.minimumScore + 10, entry: { majors: acceptedMajors, grades, smarts },
-  })),
+  ...professionalPrograms, ...localPrograms,
 ];
 
 export const programById: ReadonlyMap<string, Program> = new Map(programs.map((program) => [program.id, program]));
@@ -122,15 +150,31 @@ export const npcAcademicPrograms = programs.filter((program) => !program.legacy 
 export const legacyDatingPrograms = existingPrograms;
 export const institutionById = new Map(institutions.map((institution) => [institution.id, institution]));
 
-export function schoolCampuses(city: City) {
-  const slug = city.toLowerCase().replaceAll(' ', '-');
+const schoolStages = ['primary', 'secondary', 'high'] as const;
+const schoolNames = {
+  us: { primary: 'Elementary School', secondary: 'Middle School', high: 'High School' },
+  jp: { primary: 'Shōgakkō', secondary: 'Chūgakkō', high: 'Kōtō Gakkō' },
+  id: { primary: 'SD', secondary: 'SMP', high: 'SMA' },
+};
+type SchoolCampus = { id: string; name: string; code: string; city: City; cityId: CityId; countryId: CountryId; type: 'school'; stage?: SchoolStage; public: boolean };
+export function schoolCampuses(city: City, stage: SchoolStage = 'primary'): readonly [SchoolCampus, SchoolCampus] {
+  const slug = cityIdFor(city);
+  const { countryId, identity } = cityInfo(city);
+  const options = { city, cityId: slug, countryId, type: 'school' } as const;
+  if (countryId === 'veyra') return [
+    { ...options, id: `public-${city}`, name: `${city} Public Schools`, code: `${slug}-public`, public: true },
+    { ...options, id: `community-school-${city}`, name: `${city} Community School`, code: `${slug}-community`, public: false },
+  ];
+  const level = schoolNames[countryId][stage];
+  const name = countryId === 'id' ? `${level} Negeri ${identity}` : `${identity} ${level}`;
+  const alternate = countryId === 'id' ? `${level} Harapan ${identity}` : countryId === 'jp' ? `Midorino ${identity} ${level}` : `West ${identity} ${level}`;
   return [
-    { id: `public-${city}`, name: `${city} Public Schools`, code: `${slug}-public` },
-    { id: `community-school-${city}`, name: `${city} Community School`, code: `${slug}-community` },
+    { ...options, id: `public-${slug}-${stage}`, code: `${slug}-public-${stage}`, name, stage, public: true },
+    { ...options, id: `community-school-${slug}-${stage}`, code: `${slug}-community-${stage}`, name: alternate, stage, public: false },
   ];
 }
 
-export const schoolCampusById = new Map(cities.flatMap(schoolCampuses).map((campus) => [campus.id, campus]));
+export const schoolCampusById = new Map(allCities.flatMap((city) => schoolStages.flatMap((stage) => schoolCampuses(city, stage))).map((campus) => [campus.id, campus]));
 export const schoolCohortId = (stage: SchoolStage, code: string) => `school-${stage}-campus-${code}`;
 export const isSchoolCampusCohort = (stage: SchoolStage, id: unknown) =>
-  [...schoolCampusById.values()].some(({ code }) => id === schoolCohortId(stage, code));
+  [...schoolCampusById.values()].some((campus) => (!campus.stage || campus.stage === stage) && id === schoolCohortId(stage, campus.code));

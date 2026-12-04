@@ -3,7 +3,9 @@ import { jobs, jobById } from '../data/jobs.ts';
 import { employersForJob, workplaceOffersRole } from '../data/employers.ts';
 import { professionForJob } from '../data/professions.ts';
 import { jobCompetencies } from '../data/skillLinks.ts';
-import { cities, genders } from '../data/veyra.ts';
+import { genders } from '../data/veyra.ts';
+import { birthLocation, countryCities, countryOf, residenceLocation } from '../data/geography.ts';
+import type { City } from '../data/geography.ts';
 import { activeGender, activeGenderPreferences, contactGender, generateAppearance } from './appearance.ts';
 import { founderGenetics, inheritPhysicalTraits } from './geneticInheritance.ts';
 import type { GeneticParent } from './geneticInheritance.ts';
@@ -147,7 +149,10 @@ export function ensureNpc(life: Life, person: Contact) {
 }
 
 export function syncNpcs(life: Life) {
-  for (const person of allContacts(life)) ensureNpc(life, person);
+  for (const person of allContacts(life)) {
+    Object.assign(person, residenceLocation(person.city));
+    ensureNpc(life, person);
+  }
 }
 
 export function cloneSocial(social: SocialState): SocialState {
@@ -184,12 +189,18 @@ export function recordedBiologicalParents(life: Life, ids: readonly string[]): G
 }
 
 export function makeNpc(life: Life, id: string, age: number, role: SocialPerson['role'], name?: string,
-  options?: { gender?: Gender; legacyAppearance?: boolean; biologicalParents?: readonly GeneticParent[] }): SocialPerson {
+  options?: { gender?: Gender; legacyAppearance?: boolean; biologicalParents?: readonly GeneticParent[]; city?: City }): SocialPerson {
   const random = npcRandom(life, id);
   const gender = random.pick(genders);
+  const city = options?.city ?? life.character.city;
+  const regionalName = !name && countryOf(city) !== 'veyra';
+  if (regionalName) {
+    random.next();
+    random.next();
+  }
   // Keep the name stream stable for people reconstructed from older pending encounters.
   const identity = name ? { name, gender: options?.gender ?? contactGender(life.seed, id, name, role) } :
-    npcNamePicker(life)(random, options?.gender ?? gender);
+    npcNamePicker(life, false, city)(regionalName ? npcRandom(life, `${id}:cultural-name`) : random, options?.gender ?? gender);
   const anatomy = activeGender(life.seed, id, identity.gender);
   const inherited = !options?.legacyAppearance && options?.biologicalParents &&
     inheritPhysicalTraits(life.seed, id, options.biologicalParents, anatomy);
@@ -197,7 +208,7 @@ export function makeNpc(life: Life, id: string, age: number, role: SocialPerson[
     generateNpcAppearanceV2(life.seed, id, { age, gender: anatomy }, inherited ? inherited.physical : undefined);
   const genetics = options?.legacyAppearance ? undefined : inherited ? inherited.genetics : founderGenetics(appearance);
   return { id, role, ...identity, gender: anatomy, appearance, ...(genetics && { genetics }), friend: false, age,
-    city: life.character.city, alive: true, health: random.integer(75, 96), occupation: age < 6 ? 'At home' : age < 18 ? 'Student' : 'Job seeker',
+    ...residenceLocation(city), ...birthLocation(city), alive: true, health: random.integer(75, 96), occupation: age < 6 ? 'At home' : age < 18 ? 'Student' : 'Job seeker',
     bond: { affection: role === 'Acquaintance' ? 40 : 73, trust: role === 'Acquaintance' ? 35 : 73,
       familiarity: 20, compatibility: random.integer(48, 88), respect: 48, resentment: 0 } };
 }
@@ -386,7 +397,7 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
       const movingHome = child && child.atHome !== true && !union && profile.status === 'seeking' &&
         profile.savings < 3200 && person.bond.trust >= 60 && random.next() < .16;
       if (movingHome) {
-        person.city = life.character.city;
+        Object.assign(person, residenceLocation(life.character.city));
         child.atHome = true;
       } else if (child?.atHome && (union && !separated || (profile.status === 'employed' && profile.savings >= 9000 &&
         random.next() < .1 + child.confidence / 625))) {
@@ -396,7 +407,10 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
           recordNotice(life, 'family', 'A Place of Their Own', `${person.name} moved into a place of their own in ${person.city}.`);
           updates++;
         }
-      } else if (!('employerId' in person) && (!union || separated || !linked?.alive) && random.next() < (directRelative ? .025 : .012)) person.city = random.pick(cities);
+      } else if (!('employerId' in person) && (!union || separated || !linked?.alive) && random.next() < (directRelative ? .025 : .012)) {
+        const options = countryCities(countryOf(previous));
+        Object.assign(person, residenceLocation(options[random.integer(0, options.length - 1)]!));
+      }
       if (previous !== person.city) {
         profile.movedFrom = previous;
         if (child && !movingHome) child.atHome = false;

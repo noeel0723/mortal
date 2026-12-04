@@ -1,3 +1,6 @@
+import { localClinicianName } from '../data/doctors.ts';
+import { countryOf } from '../data/geography.ts';
+import { venueFor } from '../data/localVenues.ts';
 import type { StyleCare } from './personalStyle.ts';
 import { appearanceOptions } from './appearance.ts';
 import { clinicalDefinition } from '../data/medicalCatalog.ts';
@@ -45,6 +48,10 @@ export const surgeons = [
   { id: 'specialist', name: 'Dr. Aoi Takahashi', quality: 'Specialist', multiplier: 2.3, base: 76, focus: ['contour', 'chest', 'gender-affirming', 'enlargement'] },
 ] as const satisfies readonly { id: string; name: string; quality: string; multiplier: number; base: number; focus: readonly Area[] }[];
 export type SurgeonId = typeof surgeons[number]['id'];
+export function surgeonName(city: City, id: SurgeonId) {
+  const index = surgeons.findIndex((entry) => entry.id === id);
+  return countryOf(city) === 'veyra' ? surgeons[index]!.name : localClinicianName(city, index + 3);
+}
 export type CosmeticTarget = AppearanceChoices['eyes' | 'nose'];
 export type Consultation = { procedure: ProcedureId; surgeon: SurgeonId; city: City; year: number; fee: number; target?: CosmeticTarget };
 export const cosmeticOutcomes = ['satisfactory', 'neutral', 'disappointing', 'complication'] as const;
@@ -206,7 +213,8 @@ export function performSurgery(life: Life, id: ProcedureId, surgeonId: SurgeonId
       outcome === 'neutral' ? 'The initial change was subtle. The surgeon scheduled a review.' :
         'The initial result fell short of what I hoped for. The surgeon scheduled a review.';
   recordNotice(life, 'health', outcome === 'complication' ? 'Surgery Complication' : 'Cosmetic Recovery',
-    `${surgeon.name} completed my ${procedure.title.toLowerCase()}. ${story}`, { bank: -assessment.fee }, 'personal');
+    `${surgeonName(assessment.city, surgeon.id)} completed my ${procedure.title.toLowerCase()} at ${venueFor(assessment.city, 'hospital').name}. ${story}`,
+    { bank: -assessment.fee }, 'personal');
   return null;
 }
 

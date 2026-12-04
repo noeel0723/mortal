@@ -1,4 +1,5 @@
 import { libraryHobbies } from '../data/libraryEvents.ts';
+import { venueFor } from '../data/localVenues.ts';
 import { skills } from '../data/skills.ts';
 import { recordNotice } from './eventNotices.ts';
 import { friendshipExperience } from './friendships.ts';
@@ -76,8 +77,10 @@ function meetingDetails(life: Life, source: MeetingSource) {
     ],
   } satisfies Record<MeetingSource, [string, ...string[]]>;
   const suffix = hobby ? ` We both enjoy ${skills[hobby].name}.` : libraryInterest ? ` We both enjoy ${libraryInterest}.` : '';
-  const intro = (known && source !== 'hobbies' ? `I ran into ${name} ${source === 'library' ? 'at the library' : 'in my neighborhood'} again.` :
-    random.pick(introductions[source])) + suffix;
+  const story = known && source !== 'hobbies' ? `I ran into ${name} ${source === 'library' ? 'at the library' : 'in my neighborhood'} again.` :
+    random.pick(introductions[source]);
+  const location = source === 'library' ? venueFor(life.character.city, 'library') : source === 'hobbies' ? venueFor(life.character.city, 'community') : undefined;
+  const intro = story + suffix + (location ? ` We met at ${location.name}.` : '');
   return { person, newcomer, interest: hobby ?? libraryInterest, intro, title: sources[source].title };
 }
 
@@ -146,7 +149,8 @@ export function answerMeeting(life: Life, accepted: boolean) {
     const city = life.character.city;
     recordFirstMeeting(life, newcomer, { neighborhood: 'In my neighborhood', hobbies: 'At a hobby group', library: 'At the library' }[source],
       undefined, source === 'neighborhood' ? { kind: 'neighborhood', city, site: neighborhoodSite(life) } :
-        source === 'library' ? { kind: 'library', city } : undefined);
+        source === 'library' ? { kind: 'library', city, venueId: venueFor(city, 'library').id } :
+          { kind: 'community', city, venueId: venueFor(city, 'community').id });
   }
   const profile = ensureNpc(life, person);
   if (newcomer && interest) profile.interests = [interest, ...profile.interests.filter((item) => item !== interest).slice(0, 1)];

@@ -1,6 +1,6 @@
 import { routines, salonServices, styleItems, type SalonService } from '../data/personalStyle.ts';
 import { historyKinds, styleHistoryLimit } from '../engine/personalStyle.ts';
-import { cities } from '../data/veyra.ts';
+import { isCity } from '../data/geography.ts';
 import { caseId } from '../engine/healthTypes.ts';
 import { cosmeticOutcomes, findProcedure, surgeons, validCosmeticTarget } from '../engine/plasticSurgery.ts';
 import type { Life } from '../engine/types.ts';
@@ -61,7 +61,7 @@ export function validPersonalCare(life: Life) {
     (state.styled !== undefined && !integer(state.styled, birthYear + 1, life.year))) return false;
   function validQuote(item: unknown): item is Record<string, unknown> & { year: number; procedure: string } {
     if (!object(item) || typeof item.procedure !== 'string' || !integer(item.year, birthYear + 18, life.year) ||
-      !cities.some((city) => city === item.city) || !surgeons.some(({ id }) => id === item.surgeon) ||
+      !isCity(item.city) || !surgeons.some(({ id }) => id === item.surgeon) ||
       !integer(item.fee, 1, Number.MAX_SAFE_INTEGER)) return false;
     const procedure = findProcedure(item.procedure);
     return !!procedure && validCosmeticTarget(procedure, item.target);

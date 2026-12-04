@@ -1,5 +1,5 @@
 import { books, clubs } from '../data/localSocial.ts';
-import { cities } from '../data/veyra.ts';
+import { countryCities, countryOf, isCity } from '../data/geography.ts';
 import { membershipKey, neighborhoodLimit, neighborhoodSize, readingHistoryLimit } from '../engine/localSocial.ts';
 import { friendshipStages, socialEdgeStates, socialEdgeTypes } from '../engine/localSocialTypes.ts';
 import { countsTowardGraph, socialArchiveLimit, socialGraphLimit } from '../engine/socialGraph.ts';
@@ -15,14 +15,16 @@ export function validateLocalSocial(life: Life, ids: ReadonlySet<string>) {
     items.every((item) => record(item) && date(item.year) && typeof item.text === 'string');
   if (local !== undefined) {
     if (!record(local) || !record(local.neighborhoods) || !record(local.memberships) || !Array.isArray(local.reading) ||
-      Object.keys(local.neighborhoods).length > neighborhoodLimit || Object.keys(local.memberships).length > cities.length * Object.keys(clubs).length ||
+      Object.keys(local.neighborhoods).length > neighborhoodLimit ||
+      Object.keys(local.memberships).length > countryCities(countryOf(life.character.city)).length * Object.keys(clubs).length ||
       local.reading.length > readingHistoryLimit) return false;
     for (const [site, state] of Object.entries(local.neighborhoods)) {
       if (!/^(?:alder-bay|northwick|bellmere)-[a-z0-9]{1,7}$/.test(site) || !record(state) || !record(state.rotations) ||
         !Object.entries(state.rotations).every(([slot, year]) => /^[0-9]$/.test(slot) && Number(slot) < neighborhoodSize && date(year))) return false;
     }
     for (const [key, member] of Object.entries(local.memberships)) {
-      if (!record(member) || !cities.includes(member.city) || !Object.hasOwn(clubs, member.club) || key !== membershipKey(member.city, member.club) ||
+      if (!record(member) || !isCity(member.city) || countryOf(member.city) !== countryOf(life.character.city) ||
+        !Object.hasOwn(clubs, member.club) || key !== membershipKey(member.city, member.club) ||
         !date(member.joined) || typeof member.active !== 'boolean' || !integer(member.standing, 0, 100) || !history(member.history, 12) ||
         (member.attended !== undefined && member.attended !== true) ||
         !Array.isArray(member.members) || member.members.length !== 3 || new Set(member.members).size !== member.members.length) return false;

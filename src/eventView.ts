@@ -293,16 +293,23 @@ export function eventPopup(life: Life): EventPopup | undefined {
         const parents = birthParents(life, person.id);
         text = parents.length === 1 ? `${entry.text} Confirm the baby’s surname.` : 'Choose which parent’s surname the baby will take.';
         for (const [index, parent] of parents.entries()) {
+          const lastName = surname(life, parent.id);
+          if (!lastName) continue;
           const owner = parent.label === 'You' ? 'Your' : `${parent.label}’s`;
-          actions.push(select(`${owner} Surname · ${surname(life, parent.id)}`, 'custom', index === 0 ? 'first' : 'second', index === 0 ? 'primary' : undefined));
+          actions.push(select(`${owner} Surname · ${lastName}`, 'custom', index === 0 ? 'first' : 'second', actions.length ? undefined : 'primary'));
+        }
+        if (!actions.length) {
+          text = entry.text;
+          actions.push({ label: 'Continue', icon: 'next', action: dismiss, tone: 'primary' });
         }
       } else if (detail.kind === 'wedding-names') {
         icon = 'ring';
         role = 'Spouse';
         text += ' What surnames will we use after the wedding?';
-        if (surname(life, person.id) !== life.character.lastName) {
-          actions.push(select(`Take Their Surname · ${surname(life, person.id)}`, 'ring', 'first', 'primary'),
-            select(`They Take My Surname · ${life.character.lastName}`, 'custom', 'second'));
+        const spouseSurname = surname(life, person.id);
+        if (spouseSurname !== life.character.lastName) {
+          if (spouseSurname) actions.push(select(`Take Their Surname · ${spouseSurname}`, 'ring', 'first', 'primary'));
+          if (life.character.lastName) actions.push(select(`They Take My Surname · ${life.character.lastName}`, 'custom', 'second'));
         }
         actions.push(select('Keep Our Names', 'accept', 'keep', actions.length ? 'quiet' : 'primary'));
       } else {

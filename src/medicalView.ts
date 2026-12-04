@@ -153,7 +153,7 @@ export function clinicDetails(life: Life, menu: MedicalMenu, selected?: string) 
     const policy = state?.coverage;
     rows.push({ label: 'Public Care', value: 'Veyra covers eligible basic care and urgent shortfalls without debt.' });
     if (policy) {
-      rows.push({ label: coverageCatalog[policy.id].label, value: `${policy.status} · Auto renewal ${policy.auto ? 'on' : 'off'}` },
+      rows.push({ label: coverageCatalog[policy.id].label.replace('Veyra', life.world.country), value: `${policy.status} · Auto renewal ${policy.auto ? 'on' : 'off'}` },
         { label: 'Deductible met', value: money(policy.deductible) }, { label: 'Insurer paid this year', value: money(policy.insurer) });
       if (policy.status === 'active') options.push(medicalOption(life, 'Toggle Auto Renewal', { service: 'coverage', change: 'toggle' }),
         medicalOption(life, 'Cancel Coverage', { service: 'coverage', change: 'cancel' }));
@@ -162,8 +162,9 @@ export function clinicDetails(life: Life, menu: MedicalMenu, selected?: string) 
     if (!policy || policy.year < life.year || policy.status === 'lapsed') {
       for (const id of ['standard', 'extended'] as const) {
         const plan = coverageCatalog[id];
-        rows.push({ label: plan.label, value: `${Math.round(plan.percent * 100)}% after ${money(plan.deductible)} deductible · ${money(plan.limit)} annual coverage limit` });
-        options.push(medicalOption(life, `Join ${plan.label}`, { service: 'coverage', change: 'join', id }));
+        const label = plan.label.replace('Veyra', life.world.country);
+        rows.push({ label, value: `${Math.round(plan.percent * 100)}% after ${money(plan.deductible)} deductible · ${money(plan.limit)} annual coverage limit` });
+        options.push(medicalOption(life, `Join ${label}`, { service: 'coverage', change: 'join', id }));
       }
     }
   }

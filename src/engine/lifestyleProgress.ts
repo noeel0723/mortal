@@ -1,5 +1,6 @@
 import { recordNotice, resultMeter } from './eventNotices.ts';
 import { clinicalDefinition } from '../data/medicalCatalog.ts';
+import { venueFor } from '../data/localVenues.ts';
 import { exertionInjury, medicalMobilityIssue } from './medicalFunction.ts';
 import { mostSevereIllness } from './healthTypes.ts';
 import { clamp, postTransaction } from './journal.ts';
@@ -135,7 +136,7 @@ function changeGym(life: Life, id: GymId) {
   state.gym = { id, city: life.character.city, since: sameMembership ? prior.since : life.year,
     paid: life.year, paidFee: cost + credit, auto: sameMembership && prior.auto, status: 'active' };
   state.current.costs += cost;
-  recordNotice(life, 'life', 'Gym Membership', `My annual membership at ${gyms[id].label} is active.`, { bank: -cost }, 'leisure');
+  recordNotice(life, 'life', 'Gym Membership', `My ${gyms[id].label.toLowerCase()} membership at ${venueFor(life.character.city, 'gym').name} is active.`, { bank: -cost }, 'leisure');
 }
 
 function trainFitness(life: Life, session: TrainingActivity) {
@@ -328,7 +329,7 @@ export function closeLifestyleYear(life: Life, elapsedWorld: WorldState, physica
     if (gym.auto && gym.city === life.character.city && life.character.bank >= cost) {
       gym.paid = life.year;
       gym.paidFee = cost;
-      state.current.costs += -postTransaction(life, `${gyms[gym.id].label} membership renewal`, -cost, 'leisure');
+      state.current.costs += -postTransaction(life, `${venueFor(gym.city, 'gym').name} membership renewal`, -cost, 'leisure');
     } else {
       gym.status = 'suspended';
       recordNotice(life, 'finance', 'Gym Membership Ended', gym.auto ? 'My gym membership is suspended. No renewal payment was taken.' : 'My gym membership expired. I can renew it when I’m ready.');

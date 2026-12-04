@@ -1,12 +1,10 @@
 import type { Background, City, Education, Gender, Talent } from '../engine/types.ts';
+import { cityCatalog, cityIds } from './geography.ts';
 
 export const country = 'Veyra';
-export const cities = ['Alder Bay', 'Bellmere', 'Northwick'] as const satisfies readonly City[];
-export const cityDescriptions: Record<City, string> = {
-  'Alder Bay': 'A coastal city built around a sheltered harbor and long public promenades.',
-  Bellmere: 'A riverside city with neighborhood libraries, orchards, and a busy central market.',
-  Northwick: 'A northern city where wooded hills meet old railway neighborhoods.',
-};
+export const legacyCities = ['Alder Bay', 'Bellmere', 'Northwick'] as const;
+export const cities = legacyCities;
+export const cityDescriptions = Object.fromEntries(cityIds.map((id) => [cityCatalog[id].name, cityCatalog[id].description])) as Record<City, string>;
 export const backgrounds = ['working-class', 'middle-income', 'affluent'] as const satisfies readonly Background[];
 export const backgroundLabels: Record<Background, string> = {
   'working-class': 'Working class', 'middle-income': 'Middle income', affluent: 'Affluent',

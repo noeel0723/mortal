@@ -1,10 +1,11 @@
+import { venueFor } from '../data/localVenues.ts';
 import { contextualStyle } from './personalStyle.ts';
 import { skillsForInterest } from './hobbies.ts';
 import { clamp } from './journal.ts';
 import { npcProfile, npcRandom } from './npcs.ts';
 import { localExpense } from './pricing.ts';
 import { attraction } from './relationships.ts';
-import type { Contact, Life } from './types.ts';
+import type { City, Contact, Life } from './types.ts';
 
 export const firstDateVenues = {
   coffee: { label: 'Coffee Date', icon: 'coffee', price: 240, health: 15, interests: ['cooking', 'reading'], social: 45,
@@ -21,6 +22,9 @@ export const firstDateVenues = {
     scene: 'went to a live music concert' },
 } as const;
 export type FirstDateVenue = keyof typeof firstDateVenues;
+
+export const firstDateLocation = (city: City, venue: FirstDateVenue) => venue === 'coffee' ? venueFor(city, 'cafe') :
+  venue === 'restaurant' ? venueFor(city, 'restaurant') : undefined;
 
 export function firstDatePrice(life: Life, person: Contact, venue: FirstDateVenue) {
   return localExpense(life.world, person.city, firstDateVenues[venue].price);
@@ -54,5 +58,7 @@ export function firstDateOutcome(life: Life, person: Contact, venue: FirstDateVe
   const ending = outcome === 'positive' ? 'We clicked, and both wanted to see each other again.' :
     outcome === 'neutral' ? 'It was pleasant, though we were still figuring out how we felt.' :
       'Conversation struggled, and we ended the date without making another plan.';
-  return { outcome, quality, story: `${person.name} and I ${item.scene}. ${surroundings} ${ending}` };
+  const place = firstDateLocation(person.city, venue);
+  const scene = place ? venue === 'coffee' ? `met for coffee at ${place.name}` : `shared a table at ${place.name}` : item.scene;
+  return { outcome, quality, story: `${person.name} and I ${scene}. ${surroundings} ${ending}` };
 }

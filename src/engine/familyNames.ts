@@ -1,4 +1,6 @@
-import { npcGivenNames, npcSurnames } from '../data/npcNames.ts';
+import { culturalNames } from '../data/npcNames.ts';
+import { countryOf } from '../data/geography.ts';
+import { fullName } from './npcNames.ts';
 import { givenNames } from '../data/veyra.ts';
 import { record } from './journal.ts';
 import { allContacts, npcRandom } from './npcs.ts';
@@ -10,15 +12,16 @@ export const validBirthSurname = (value: unknown): value is string =>
   typeof value === 'string' && value === value.trim() && /^\p{L}[\p{L}\p{M} '’.-]{0,27}$/u.test(value);
 
 export function lastNameOf(person: Contact) {
-  if (person.lastName) return person.lastName;
+  if (person.lastName !== undefined) return person.lastName;
   // The original parent factory stored a single given name followed by the full surname.
   const boundary = person.id === 'parent-1' || person.id === 'parent-2' ? person.name.indexOf(' ') : person.name.lastIndexOf(' ');
   return person.name.slice(boundary + 1);
 }
 
 export function setSurname(person: Contact, name: string) {
-  const given = person.name.slice(0, -lastNameOf(person).length).trimEnd() || person.name;
-  person.name = `${given} ${name}`;
+  const previous = lastNameOf(person);
+  const given = previous ? person.name.slice(0, -previous.length).trimEnd() || person.name : person.name;
+  person.name = fullName(given, name);
   person.lastName = name;
   return given;
 }
@@ -29,13 +32,15 @@ export function surname(life: Life, id: string) {
   return person ? lastNameOf(person) : undefined;
 }
 
-export function familySurname(life: Pick<Life, 'seed'>, id: string, excluded: readonly string[]) {
+export function familySurname(life: Pick<Life, 'seed' | 'character'>, id: string, excluded: readonly string[]) {
+  const names = culturalNames[countryOf(life.character.birthCity ?? life.character.city)].surnames;
   const used = new Set(excluded.map((name) => name.normalize('NFC').toLowerCase()));
-  const choices = npcSurnames.filter((name) => !used.has(name.normalize('NFC').toLowerCase()));
-  return choices[npcRandom(life, `family-surname:${id}`).integer(0, choices.length - 1)] ?? npcSurnames[0]!;
+  const choices = names.filter((name) => !used.has(name.normalize('NFC').toLowerCase()));
+  return choices[npcRandom(life, `family-surname:${id}`).integer(0, choices.length - 1)] ?? names[0]!;
 }
 
-export function initialLineageSurnames(life: Pick<Life, 'seed'>, familyName: string, bothParents: boolean) {
+export function initialLineageSurnames(life: Pick<Life, 'seed' | 'character'>, familyName: string, bothParents: boolean) {
+  if (!familyName) return { maternal: '', paternalGrandmother: '', maternalGrandmother: '' };
   const maternal = bothParents ? familySurname(life, 'maternal', [familyName]) : familyName;
   const paternalGrandmother = familySurname(life, 'paternal-grandmother', [familyName, maternal]);
   const maternalGrandmother = familySurname(life, 'maternal-grandmother', [familyName, maternal, paternalGrandmother]);
@@ -52,11 +57,11 @@ export function giveFamilyBirthSurname(life: Life, person: Contact, name: string
     .filter(({ id }) => id !== person.id).map((other) => other.name)].map((fullName) => fullName.normalize('NFC').toLowerCase()));
   setSurname(person, name);
   if (used.has(person.name.normalize('NFC').toLowerCase())) {
-    const choices = npcGivenNames[person.gender].map((given) => `${given} ${name}`)
+    const choices = culturalNames[countryOf(person.birthCity ?? person.city)][person.gender].map((given) => fullName(given, name))
       .filter((fullName) => !used.has(fullName.normalize('NFC').toLowerCase()));
     person.name = choices[npcRandom(life, `family-given-name:${person.id}`).integer(0, choices.length - 1)] ?? person.name;
   }
-  person.birthSurname = name;
+  if (name) person.birthSurname = name;
 }
 
 export function repairLegacyGrandparentSurnames(life: Life) {
@@ -112,9 +117,12 @@ export function respondToSurname(life: Life, kind: 'wedding-names' | 'birth', id
     record(life, 'family', `We chose the surname ${name} for ${given}.`);
   } else {
     if (response === 'first') {
-      life.character.lastName = lastNameOf(person);
+      const name = lastNameOf(person);
+      if (!name) return 'This surname is unavailable.';
+      life.character.lastName = name;
       record(life, 'family', `I took ${life.character.lastName} as my surname after our wedding.`);
     } else {
+      if (!life.character.lastName) return 'This surname is unavailable.';
       const given = setSurname(person, life.character.lastName);
       record(life, 'family', `${given} took my surname, ${life.character.lastName}, after our wedding.`);
     }

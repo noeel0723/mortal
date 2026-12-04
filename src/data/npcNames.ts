@@ -1,5 +1,6 @@
 import { givenNames, surnames } from './veyra.ts';
 import type { Gender } from '../engine/types.ts';
+import type { CountryId } from './geography.ts';
 
 // Curated selections from US Census name data, England and Wales name records,
 // and Japanese name surveys. Japanese names use romanized spellings.
@@ -70,3 +71,16 @@ export const npcGivenNames = {
   nonbinary: namesFor('nonbinary'),
 };
 export const npcSurnames = [...surnames, ...american.surnames, ...english.surnames, ...japanese.surnames] as const;
+
+const indonesian = {
+  woman: ['Ayu', 'Putri', 'Dewi', 'Sari', 'Laras', 'Nadia', 'Intan', 'Rani', 'Wulan', 'Ratih', 'Citra', 'Tiara', 'Puspita', 'Sekar', 'Nisa', 'Kartika', 'Fitri', 'Anisa', 'Niken', 'Maya', 'Yuni', 'Dinda', 'Nabila', 'Melati'],
+  man: ['Raka', 'Adi', 'Arif', 'Bima', 'Bagas', 'Dimas', 'Fajar', 'Hendra', 'Ilham', 'Joko', 'Nanda', 'Rizky', 'Bayu', 'Reza', 'Surya', 'Taufik', 'Wahyu', 'Yoga', 'Galih', 'Naufal', 'Angga', 'Rendy', 'Yusuf', 'Ardi'],
+  nonbinary: ['Cahya', 'Dwi', 'Jaya', 'Sakti', 'Andika', 'Nanda', 'Lintang', 'Candra', 'Bintang', 'Samudra'],
+  surnames: ['Pratama', 'Maharani', 'Saputra', 'Purnama', 'Permata', 'Wibowo', 'Wijaya', 'Santoso', 'Kusuma', 'Nugraha', 'Putra', 'Lestari', 'Wardana', 'Hidayat', 'Firmansyah', 'Anwar', 'Hakim', 'Rahman', 'Mahendra', 'Utama', 'Ningsih', 'Damayanti', 'Kurniawan', 'Hartono', 'Simanjuntak', 'Siregar', 'Manurung', 'Nasution', 'Pangaribuan', 'Situmorang', 'Sitorus', 'Tanuwijaya', 'Kalla', 'Lihawa', 'Tangkilisan', 'Paat'],
+};
+
+export type NamePool = Record<Gender, readonly string[]> & { surnames: readonly string[] };
+export const culturalNames: Record<CountryId, NamePool> = {
+  veyra: { ...npcGivenNames, surnames: npcSurnames }, us: { ...american, woman: [...american.woman, 'Olivia'], man: [...american.man, 'Ethan'],
+    surnames: [...american.surnames, 'Mitchell', 'Bennett'] }, jp: japanese, id: indonesian,
+};

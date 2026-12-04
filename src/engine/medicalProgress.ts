@@ -201,7 +201,8 @@ function onset(life: Life, patient: string, age: number, npc?: Contact) {
   const background = npcRandom(life, `clinical-background:${patient}`).next();
   const routines = patient === playerPatient ? life.lifestyle : undefined;
   const pressure = patient === playerPatient ? life.medical?.advanced?.pressure?.exposure ?? 0 : 0;
-  const exposure = { 'Alder Bay': 1.02, Bellmere: .92, Northwick: 1.10 }[npc?.city ?? life.character.city];
+  const localExposure: Partial<Record<Life['character']['city'], number>> = { 'Alder Bay': 1.02, Bellmere: .92, Northwick: 1.10 };
+  const exposure = localExposure[npc?.city ?? life.character.city] ?? 1;
   let pick: ClinicalId | undefined;
   for (const id of clinicalIds) {
     const item = clinicalDefinition(id)!;

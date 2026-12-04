@@ -21,7 +21,7 @@ const validLevel = (value: unknown) => academicLevels.some((level) => level === 
 const nullableGrade = (value: unknown) => value === null || stat(value);
 function schoolEnrollmentId(id: unknown, level: typeof academicLevels[number], institutionId: string) {
   const campus = schoolCampusById.get(institutionId);
-  return !!campus && isSchoolStage(level) && ((id === `school-${level}` && campus.id.startsWith('public-')) ||
+  return !!campus && isSchoolStage(level) && (!campus.stage || campus.stage === level) && ((id === `school-${level}` && campus.public) ||
     id === schoolCohortId(level, campus.code));
 }
 

@@ -1,4 +1,5 @@
 import { recordNotice } from './eventNotices.ts';
+import { residenceLocation } from '../data/geography.ts';
 import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
 import { datingIntent } from './dating.ts';
 import { playerGender } from './identity.ts';
@@ -600,7 +601,7 @@ export function advanceRelationships(life: Life) {
       const city: City | undefined = state.move.city;
       if (city && city === life.character.city && person.city !== city && activeFor(life, id) && !inConflict(life, id)) {
         life.social.profiles[id]!.movedFrom = person.city;
-        person.city = city;
+        Object.assign(person, residenceLocation(city));
         if (life.social.household?.spouse === id) life.social.household.living = 'together';
         recordNotice(life, 'community', 'A Move Together', `${person.name} followed through on our conversation and moved to ${city}.`);
       }

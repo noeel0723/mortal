@@ -24,11 +24,10 @@ function room(life: Life, count = 1) {
 function addRelative(life: Life, id: string, age: number, role: SocialPerson['role'], parents: string[] = [], city = life.character.city,
   biological: readonly string[] = [], naming?: { gender?: Contact['gender']; surname?: string }, source = 'At birth') {
   const person = makeNpc(life, id, age, role, undefined, {
-    gender: naming?.gender, biologicalParents: biological.length ? recordedBiologicalParents(life, biological) : undefined,
+    gender: naming?.gender, biologicalParents: biological.length ? recordedBiologicalParents(life, biological) : undefined, city,
   });
   const name = naming?.surname ?? parentSurname(life, parents);
-  if (name) giveFamilyBirthSurname(life, person, name);
-  person.city = city;
+  if (name !== undefined) giveFamilyBirthSurname(life, person, name);
   life.social.people.push(person);
   recordFirstMeeting(life, person, source);
   if (parents.length) life.social.parents[id] = parents;
@@ -61,7 +60,8 @@ export function grandparentsAtBirth(life: Life) {
     for (const [slot, gender] of candidates.entries()) {
       if (random.next() >= (slot === 0 ? .82 : .62) || !room(life)) continue;
       const id = `npc-grandparent-${index + 1}${slot === 0 ? '' : '-second'}`;
-      const surname = gender === 'man' ? (parent.birthSurname ?? lastNameOf(parent)) :
+      const branchName = parent.birthSurname ?? lastNameOf(parent);
+      const surname = gender === 'man' || !branchName ? branchName :
         parent.role === 'Mother' ? lineages.maternalGrandmother : lineages.paternalGrandmother;
       const elder = addRelative(life, id, parent.age + random.integer(19, 34), 'Grandparent', [], parent.city, [], { gender, surname });
       elders.push(elder);
@@ -251,9 +251,8 @@ export function advanceFamilyNetwork(life: Life) {
     }
     if (!room(life)) continue;
     const id = `npc-family-partner-${relative.id}-${life.year}`;
-    const partner = makeNpc(life, id, Math.max(18, Math.min(98, relative.age + random.integer(-8, 8))), 'Acquaintance');
+    const partner = makeNpc(life, id, Math.max(18, Math.min(98, relative.age + random.integer(-8, 8))), 'Acquaintance', undefined, { city: relative.city });
     if (!profile.preferences.includes(partner.gender) || !initialNpcProfile(life, partner).preferences.includes(relative.gender)) continue;
-    partner.city = relative.city;
     life.social.people.push(partner);
     ensureNpc(life, partner).unmet = true;
     if (startNpcUnion(life, relative, partner)) remember(life, relative, `Started seeing ${partner.name}.`);

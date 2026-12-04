@@ -4,7 +4,9 @@ import { professionForJob, professionHasSpecialty, professionIds, specialties } 
 import { isSkillId } from '../data/skills.ts';
 import { industries } from '../engine/careerTypes.ts';
 import { institutionById, programById, schoolCampusById } from '../data/academics.ts';
-import { cities, genders } from '../data/veyra.ts';
+import { genders } from '../data/veyra.ts';
+import { cityIdFor, isCity } from '../data/geography.ts';
+import { venueById } from '../data/localVenues.ts';
 import { allContacts, hasPeopleRoom, storedPeopleLimit } from '../engine/npcs.ts';
 import { npcUnionLimit, unionEndReasons, unionId, unionOther } from '../engine/npcUnions.ts';
 import { familyRelation } from '../engine/kinship.ts';
@@ -41,11 +43,16 @@ function validMeetingPlace(value: unknown) {
   if (value.kind === 'academic') return typeof value.institutionId === 'string' &&
     (institutionById.has(value.institutionId) || schoolCampusById.has(value.institutionId)) &&
     typeof value.enrollmentId === 'string' && /^[a-z0-9-]{1,160}$/.test(value.enrollmentId);
-  const city = cities.find((entry) => entry === value.city);
-  if (!city) return false;
-  if (value.kind === 'library' || value.kind === 'nightlife') return true;
+  const city = value.city;
+  if (!isCity(city)) return false;
+  if (value.kind === 'library' || value.kind === 'nightlife' || value.kind === 'community' || value.kind === 'dating') {
+    if (value.venueId === undefined) return true;
+    const venue = typeof value.venueId === 'string' ? venueById.get(value.venueId) : undefined;
+    return venue?.city === city && (value.kind === 'nightlife' ? venue.type === 'bar' || venue.type === 'nightclub' || venue.type === 'cafe' :
+      value.kind === 'dating' ? venue.type === 'cafe' || venue.type === 'restaurant' || venue.type === 'community' : venue.type === value.kind);
+  }
   if (value.kind !== 'neighborhood' || typeof value.site !== 'string') return false;
-  const prefix = `${city.toLowerCase().replaceAll(' ', '-')}-`;
+  const prefix = `${cityIdFor(city)}-`;
   return value.site.startsWith(prefix) && /^[a-z0-9]+$/.test(value.site.slice(prefix.length));
 }
 
@@ -173,7 +180,7 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
       (profile.friendsSince !== null && (!date(profile.friendsSince) || profile.friendsSince < profile.met)) ||
       typeof profile.formerFriend !== 'boolean' || !history(profile.memories, 12) ||
       (profile.localPartner !== null && (!ids.has(profile.localPartner) || profile.localPartner === id)) ||
-      (profile.movedFrom !== undefined && !cities.includes(profile.movedFrom))) return false;
+      (profile.movedFrom !== undefined && !isCity(profile.movedFrom))) return false;
   }
   const exists = (id: string) => id === 'self' || ids.has(id);
   const born = (id: string) => id === 'self' ? character.birthYear : social.profiles[id]!.born;
@@ -288,7 +295,7 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
     arrangement.since >= social.children[child]!.year))) return false;
   const application = social.adoption;
   if (application !== undefined && (!record(application) || application.applied !== year || application.due !== year + 1 ||
-    typeof application.candidate !== 'string' || !cities.includes(application.city) || !validAdoptionCandidateId(application.candidate, year, application.city) ||
+    typeof application.candidate !== 'string' || !isCity(application.city) || !validAdoptionCandidateId(application.candidate, year, application.city) ||
     ids.has(application.candidate) || application.fee !== adoptionApplicationFee ||
     (application.appearance !== undefined && !validAppearance(application.appearance)) ||
     !validFounderSnapshot(application.genetics, application.appearance) ||

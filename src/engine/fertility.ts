@@ -1,4 +1,5 @@
 import { recordNotice } from './eventNotices.ts';
+import { venueFor } from '../data/localVenues.ts';
 import { roomForChild } from './familyLife.ts';
 import { familyPlanningWillingness } from './household.ts';
 import { activeRomances } from './love.ts';
@@ -62,25 +63,26 @@ export function applyFertility(life: Life, { service }: FertilityAction) {
   const { fee, issue } = fertilityQuote(life, service);
   if (issue) return issue;
   const dueYear = life.year + 1;
+  const clinic = venueFor(life.character.city, 'clinic').name;
   const { title } = fertilityServices[service];
   if (service === 'donate-sperm') {
     life.usedActions.push('sperm-donation');
-    recordNotice(life, 'health', title, 'The clinic accepted my donation and recorded it anonymously.', { bank: fee }, 'medical');
+    recordNotice(life, 'health', title, `${clinic} accepted my donation and recorded it anonymously.`, { bank: fee }, 'medical');
   } else if (service === 'vasectomy') {
     recordVasectomy(life);
-    recordNotice(life, 'health', title, 'The clinic completed the procedure. In Mortal, it prevents future natural conception through me.', { bank: -fee }, 'medical');
+    recordNotice(life, 'health', title, `${clinic} completed the procedure. In Mortal, it prevents future natural conception through me.`, { bank: -fee }, 'medical');
   } else {
     life.usedActions.push('assisted-fertility');
     if (service === 'surrogate') {
       (life.social.pregnancies ??= []).push({ method: 'surrogate', mother: 'clinic', dueYear });
-      recordNotice(life, 'family', 'Surrogacy Arranged', 'The clinic arranged a surrogacy placement. I’m expecting to welcome my child next year.', { bank: -fee }, 'medical');
+      recordNotice(life, 'family', 'Surrogacy Arranged', `${clinic} arranged a surrogacy placement. I’m expecting to welcome my child next year.`, { bank: -fee }, 'medical');
     } else {
       const partner = ivfPartner(life)!;
       const success = npcRandom(life, `ivf:${partner.id}`, life.year).next() < .65;
       if (success) (life.social.pregnancies ??= []).push({ method: 'ivf', mother: 'self', father: partner.id, dueYear });
       recordNotice(life, success ? 'family' : 'health', success ? 'Pregnancy' : 'IVF Update', success
-        ? `The clinic confirmed a pregnancy after IVF with ${partner.name}. The birth is expected next year.`
-        : 'This IVF cycle did not result in a pregnancy. The clinic can review another appointment next year.', { bank: -fee }, 'medical');
+        ? `${clinic} confirmed a pregnancy after IVF with ${partner.name}. The birth is expected next year.`
+        : `This IVF cycle did not result in a pregnancy. ${clinic} can review another appointment next year.`, { bank: -fee }, 'medical');
     }
   }
   return null;

@@ -49,7 +49,7 @@ export function vacancies(life: Life) {
   const world = life.world;
   const economy = national(world);
   const availableJobs = jobs.flatMap((job) => employersForJob(job.id).flatMap((employer) => {
-    if (!leadershipAvailable(life, employer.id, job)) return [];
+    if (!Object.hasOwn(world.employers, employer.id) || !leadershipAvailable(life, employer.id, job)) return [];
     const id = `${life.year}-${job.id}-${employer.id}`;
     const random = npcRandom(life, `vacancy:${id}`, life.year);
     const company = world.employers[employer.id]!;

@@ -1,4 +1,4 @@
-import { npcAcademicPrograms, programById } from '../data/academics.ts';
+import { institutionById, npcAcademicPrograms, programById } from '../data/academics.ts';
 import type { Program } from '../data/academics.ts';
 import type { Job } from '../data/jobs.ts';
 import { hasProfessionalCertificate, professionForJob } from '../data/professions.ts';
@@ -19,13 +19,27 @@ export function legacyProgramYears(program: Program): number {
   return program.duration + (program.level === 'postgraduate' ? prerequisite ? legacyProgramYears(prerequisite) : 3 : 0);
 }
 
+const inferredPrerequisites = new WeakMap<Program, Program | null>();
+
 export function programPrerequisite(program: Program, prerequisiteId?: string): Program | undefined {
   if (program.level !== 'postgraduate') return undefined;
-  const candidates = prerequisiteId ? [programById.get(prerequisiteId)] : npcAcademicPrograms;
-  return candidates.reduce<Program | undefined>((best, candidate) => {
-    if (!candidate || candidate.level === 'equivalency' || !meetsProgramPrerequisite(program, candidate.level, candidate.id)) return best;
-    return !best || programYears(candidate) < programYears(best) ? candidate : best;
+  if (prerequisiteId) {
+    const candidate = programById.get(prerequisiteId);
+    return candidate && candidate.level !== 'equivalency' && meetsProgramPrerequisite(program, candidate.level, candidate.id) ? candidate : undefined;
+  }
+  const remembered = inferredPrerequisites.get(program);
+  if (remembered !== undefined) return remembered ?? undefined;
+  const country = institutionById.get(program.institutionId)?.countryId;
+  const candidates = npcAcademicPrograms.filter((candidate) =>
+    candidate.level === program.requires && institutionById.get(candidate.institutionId)?.countryId === country);
+  const choice = candidates.reduce<Program | undefined>((best, candidate) => {
+    if (candidate.level === 'equivalency' || !meetsProgramPrerequisite(program, candidate.level, candidate.id)) return best;
+    if (!best) return candidate;
+    const years = programYears(candidate) - programYears(best);
+    return years < 0 || (years === 0 && candidate.institutionId === program.institutionId && !!program.baseProgramId) ? candidate : best;
   }, undefined);
+  inferredPrerequisites.set(program, choice ?? null);
+  return choice;
 }
 
 export function programYears(program: Program, prerequisiteId?: string): number {

@@ -1,4 +1,5 @@
 import { institutionById, programById, schoolCampusById, schoolCampuses, schoolCohortId } from '../data/academics.ts';
+import { countryOf } from '../data/geography.ts';
 import { schoolClub } from '../data/schoolClubs.ts';
 import { offerAcademicDecision } from './academicDecisions.ts';
 import { meetsProgramPrerequisite, qualificationRank } from './academicRequirements.ts';
@@ -47,7 +48,7 @@ function schoolEnrollment(character: Character, stage: SchoolStage, entryYear?: 
   const startedYear = entryYear ?? character.birthYear + schoolAges[stage];
   const yearsCompleted = entryYear === undefined ? Math.min(schoolDurations[stage] - 1, Math.max(0, character.age - schoolAges[stage])) : 0;
   return {
-    id: `school-${stage}`, institutionId: `public-${character.city}`, programId: `school-${stage}`,
+    id: `school-${stage}`, institutionId: schoolCampuses(character.city, stage)[0].id, programId: `school-${stage}`,
     level: stage, startedYear, duration: schoolDurations[stage], yearsCompleted, yearsFunded: yearsCompleted + 1,
     tuition: 0, performance: startingPerformance(character), performanceRecorded: true, attendance: 86, stress: 10,
   };
@@ -69,7 +70,7 @@ export function migrateAcademics(life: Life) {
   if (stage === 'completed' && character.age >= 18) {
     const year = character.birthYear + 18;
     life.academic.qualifications.push({
-      level: 'high-school', title: 'High School Diploma', institutionId: `public-${character.city}`,
+      level: 'high-school', title: 'High School Diploma', institutionId: schoolCampuses(character.city, 'high')[0].id,
       programId: 'school-high', year, performance: null, careerEligibility: ['entry-level'],
     });
   }
@@ -213,7 +214,7 @@ export function academicActionIssue(life: Life, action: AcademicAction): string 
   if (action.type === 'school-club') return schoolClubIssue(life, action);
   if (action.type === 'change-school') {
     if (!enrollment || !isSchoolStage(enrollment.level)) return 'You are not enrolled in school.';
-    if (!schoolCampuses(life.character.city).some(({ id }) => id === action.institutionId)) return 'Choose a campus in your city.';
+    if (!schoolCampuses(life.character.city, enrollment.level).some(({ id }) => id === action.institutionId)) return 'Choose a campus in your city.';
     if (enrollment.institutionId === action.institutionId) return 'You already attend this school.';
     return life.usedActions.includes('change-school') ? 'You can change schools again next school year.' : null;
   }
@@ -225,7 +226,7 @@ export function academicActionIssue(life: Life, action: AcademicAction): string 
   }
   if (!('programId' in action)) return 'This education action is unavailable.';
   const program = programById.get(action.programId);
-  if (!program) return 'This program is unavailable.';
+  if (!program || institutionById.get(program.institutionId)?.countryId !== countryOf(life.character.city)) return 'This program is unavailable.';
   const offer = availableOffer(life, program.id);
   if (action.type === 'apply-scholarship') {
     const eligibility = enrollment?.programId === program.id ? enrollment : offer;
@@ -284,7 +285,7 @@ export function performAcademicAction(life: Life, action: AcademicAction) {
     const previous = life.academic.enrollment!;
     const stage = previous.level as SchoolStage;
     const campus = schoolCampusById.get(action.institutionId)!;
-    const legacy = campus.id.startsWith('public-') && life.schoolContacts.some((person) =>
+    const legacy = campus.public && life.schoolContacts.some((person) =>
       person.stage === stage && !person.cohortId && person.city === life.character.city);
     const id = legacy ? previous.programId : schoolCohortId(stage, campus.code);
     const { extracurricular, clubYears: _clubYears, clubLeader: _clubLeader, clubPerformance: _clubPerformance, ...progress } = previous;
@@ -464,9 +465,11 @@ export function advanceAcademics(life: Life, random: ReturnType<typeof seededRan
     if (completedSchool && enrollment) {
       academic.enrollment.performance = Math.round(enrollment.performance * .6 + academic.enrollment.performance * .4);
     }
-    record(life, 'school', `I started ${educationLabels[entering].toLowerCase()}.`, { smarts: 2, discipline: 1 });
+    const campus = schoolCampusById.get(academic.enrollment.institutionId)!;
+    const schoolName = campus.countryId === 'veyra' ? educationLabels[entering].toLowerCase() : campus.name;
+    record(life, 'school', `I started ${schoolName}.`, { smarts: 2, discipline: 1 });
     if (!life.schoolContacts.some((contact) => contact.stage === entering && !contact.cohortId)) {
-      meetClass(life, createSchoolClass(life, entering), educationLabels[entering].toLowerCase());
+      meetClass(life, createSchoolClass(life, entering), schoolName);
     }
   }
   if (isSchoolStage(academic.enrollment?.level)) character.education = academic.enrollment.level;

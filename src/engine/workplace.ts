@@ -2,7 +2,9 @@ import { employerById, employersForJob, workplaceOffersRole } from '../data/empl
 import { jobs, jobById } from '../data/jobs.ts';
 import type { Job } from '../data/jobs.ts';
 import { professionForJob, professions } from '../data/professions.ts';
-import { npcAcademicPrograms } from '../data/academics.ts';
+import { institutionById, npcAcademicPrograms } from '../data/academics.ts';
+import { birthLocation, countryOf, residenceLocation } from '../data/geography.ts';
+import type { City } from '../data/geography.ts';
 import { meetsJobQualification } from './academicRequirements.ts';
 import { generateNpcAppearanceV2, progressNpcHairAtBoundary } from './npcAppearance.ts';
 import { founderGenetics } from './geneticInheritance.ts';
@@ -92,9 +94,9 @@ function roleAt(employerId: string, industry: Industry, index: number) {
   return (index < 2 ? [...available].sort((a, b) => b.experience - a.experience)[0] : available.find((job) => job.type === 'full-time')) ?? available[0];
 }
 
-function credentialFor(job: Job) {
+function credentialFor(job: Job, city: City) {
   if (!job.tags.length && (!job.qualification || job.qualification === 'high-school')) return undefined;
-  return npcAcademicPrograms.find((program) => program.level !== 'equivalency' &&
+  return npcAcademicPrograms.find((program) => institutionById.get(program.institutionId)?.countryId === countryOf(city) && program.level !== 'equivalency' &&
     meetsJobQualification(job, { level: program.level, careerEligibility: program.careerEligibility }) && Number.isFinite(programYears(program)));
 }
 
@@ -171,7 +173,7 @@ export function reconcileLegacyWorkplace(life: Life) {
     const index = Number(person.id.slice(`work-${employer.id}-`.length).split('-')[0]);
     const job = roleAt(employer.id, industry, index);
     if (currentJob || !job || !['Team Supervisor', 'Department Manager', 'Staff Associate'].includes(person.occupation)) continue;
-    const credential = credentialFor(job);
+    const credential = credentialFor(job, person.city);
     if (qualifiedNpc(person.age, profile, job)) appoint(life, person, job, employer.id);
     else if (!profile.educationProgram && !profile.educationHistory?.length && !profile.industryExperience &&
       (!job.tags.length || credential) && person.age >= entryAge(job, credential)) assignStaffBackground(life, person, job, credential);
@@ -192,7 +194,7 @@ export function ensureWorkplace(life: Life, employerId: string) {
     workplaceEmployer(life, person) === employerId && (!person.department || person.department === industry));
   const playerRole = current?.employerId === employerId ? jobById.get(current.jobId)?.leadership : undefined;
   const peers = roster.filter((person) => person.role === 'Co-worker').length;
-  const pickName = npcNamePicker(life);
+  const pickName = npcNamePicker(life, false, employer.city);
   const team: WorkContact[] = [];
   for (const [index, role] of slots.entries()) {
     if (role === 'Co-worker' ? index < peers + 2 : playerRole === role || roster.some((person) => person.role === role)) continue;
@@ -206,14 +208,14 @@ export function ensureWorkplace(life: Life, employerId: string) {
     for (let generation = 2; people.some((person) => person.id === id); generation++) id = `${stem}-${generation}`;
     const random = npcRandom(life, id);
     const identity = pickName(seededRandom(random.integer(0, 0xffffffff)));
-    const credential = job && credentialFor(job);
+    const credential = job && credentialFor(job, employer.city);
     const minAge = Math.max(index < 2 ? 30 : 18, job ? entryAge(job, credential) : 18);
     const age = random.integer(minAge, Math.max(minAge, index < 2 ? 57 : 49));
     const appearance = generateNpcAppearanceV2(life.seed, id, { age, gender: identity.gender });
     const member: WorkContact = {
       id, ...identity, appearance, genetics: founderGenetics(appearance), employerId, department: industry, role, friend: false,
       age, occupation: staffTitle(industry, index, job),
-      city: employer.city, health: random.integer(74, 98), alive: true,
+      ...residenceLocation(employer.city), ...birthLocation(employer.city), health: random.integer(74, 98), alive: true,
       bond: { affection: random.integer(25, 52), trust: random.integer(25, 51), respect: random.integer(36, 62),
         compatibility: random.integer(25, 62), resentment: random.integer(0, 7), familiarity: random.integer(10, 24) },
     };

@@ -171,7 +171,10 @@ test('declining a community candidate keeps them out of Relationships and reconn
   assert.equal(findContact(pass, visitor.id), undefined);
   assert.ok(!pass.social.profiles[visitor.id]);
   const met = act(restore(encounter), { type: 'choose', event: 'social-meeting', choice: 'accept' });
-  assert.deepEqual(met.social.profiles[visitor.id]?.firstMeeting, { year: met.year, source: 'At a hobby group' });
+  const meeting = met.social.profiles[visitor.id]?.firstMeeting;
+  assert.equal(meeting?.year, met.year);
+  assert.equal(meeting?.source, 'At a hobby group');
+  assert.equal(meeting?.place?.kind, 'community');
 
   const neighbor = neighbors(met).find(({ known }) => !known)!.person;
   const greet = { type: 'neighborhood', activity: 'introduce', person: neighbor.id } as const;

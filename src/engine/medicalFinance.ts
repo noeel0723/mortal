@@ -74,7 +74,7 @@ export function coverageOffer(life: Life, visit: CoverageVisit) {
   const purchase = visit.change === 'join' || visit.change === 'renew';
   const fee = purchase && plan ? localExpense(life.world, life.character.city, plan.premium) : 0;
   const issue = life.character.age < 18 ? 'Coverage is available from age 18.' :
-    !plan ? 'Select a Veyra coverage plan.' :
+    !plan ? 'Select a local coverage plan.' :
     visit.change === 'join' && current && policy?.status !== 'lapsed' ? 'You can change plans next coverage year.' :
     visit.change !== 'join' && !policy ? 'Choose a plan first.' :
     visit.change === 'renew' && policy?.status !== 'lapsed' ? 'Only a lapsed plan can be renewed.' :

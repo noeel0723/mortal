@@ -1,4 +1,5 @@
 import { mindAndBodyActivities, type ActivityControl } from './activityView.ts';
+import { venueFor } from './data/localVenues.ts';
 import { fitnessQuote, gymAnnualPrice, gymQuote, leisureQuote, lifestyleActionIssue, lifestyleCompanions, togetherLabels, wellbeingLabel } from './engine/lifestyleProgress.ts';
 import { conditioning, foodExpenseFactors, gyms, habitKeys, initialLifestyle, leisure, routines, trainingActivities } from './engine/lifestyleState.ts';
 import type { GymId, Habit, LeisureId, LifestyleAction, TrainingActivity } from './engine/lifestyleState.ts';
@@ -119,14 +120,14 @@ export function lifestyleDetails(life: Life, page: LifestylePage): LifestyleGrou
         label: 'Book a Fitness Coach', detail: `Fitness skill coaching · ${money(trainingMethods.coaching.fee)}`, icon: 'fitness', issue: trainingIssue(life, 'fitness', 'coaching'),
         action: { type: 'train-skill', skill: 'fitness', method: 'coaching' },
       }] : [];
-      return [{ title: 'Membership', values: membership ? [{ label: gyms[membership.id].label,
+      return [{ title: 'Membership', values: membership ? [{ label: `${gyms[membership.id].label} · ${venueFor(membership.city, 'gym').name}`,
         value: `${membership.status} · ${membership.city} · auto renewal ${membership.auto ? 'on' : 'off'}` }] : [{ label: 'Home Workout', value: 'No membership required' }],
       rows: [...(membership && membership.status !== 'cancelled' ? [
         control(life, { type: 'gym', change: 'toggle' }, membership.auto ? 'Disable Auto Renewal' : 'Enable Auto Renewal', 'calendar',
           membership.city === life.character.city ? `${money(gymAnnualPrice(life, membership.id))} per year at current prices` : undefined),
         ...membership.status === 'suspended' && membership.city === life.character.city ? [control(life, { type: 'gym', change: 'renew' }, 'Renew Membership', 'bank', money(gymQuote(life, membership.id)))] : [],
         control(life, { type: 'gym', change: 'cancel' }, 'Cancel Membership', 'exit'),
-      ] : []), ...trainer] }, { title: 'Local Gyms', rows: (Object.keys(gyms) as GymId[]).map((provider) => control(life,
+      ] : []), ...trainer] }, { title: venueFor(life.character.city, 'gym').name, rows: (Object.keys(gyms) as GymId[]).map((provider) => control(life,
         { type: 'gym', change: 'join', provider }, gyms[provider].label, 'fitness', `${gyms[provider].facilities} · ${money(gymQuote(life, provider))} today`)) },
       { title: 'Workouts', rows: exerciseControls(life) }];
     }

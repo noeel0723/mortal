@@ -1,6 +1,7 @@
 import { cityEconomies } from '../data/cityEconomies.ts';
-import { employers } from '../data/employers.ts';
-import { cities } from '../data/veyra.ts';
+import { employersIn } from '../data/employers.ts';
+import { countries, countryCities, countryIdFor } from '../data/geography.ts';
+import type { CountryId } from '../data/geography.ts';
 import { worldEvents } from '../data/worldEvents.ts';
 import { industries } from './careerTypes.ts';
 import type { Industry } from './careerTypes.ts';
@@ -39,8 +40,8 @@ const bounded = (value: number, [low, high]: readonly [number, number]) => Math.
 const score = (value: number) => bounded(value, [0, 100]);
 const move = (value: number, target: number, speed: number) => value + (target - value) * speed;
 
-function companyMarkets(world: Pick<WorldState, 'industries' | 'cities'>, previous?: WorldState, random?: ReturnType<typeof seededRandom>) {
-  return Object.fromEntries(employers.map((employer): [string, EmployerEconomy] => {
+function companyMarkets(world: Pick<WorldState, 'industries' | 'cities'>, countryId: CountryId, previous?: WorldState, random?: ReturnType<typeof seededRandom>) {
+  return Object.fromEntries(employersIn(countryId).map((employer): [string, EmployerEconomy] => {
     const sectors = employer.industries.map((industry) => world.industries[industry]);
     const average = (key: keyof IndustryEconomy) => sectors.reduce((sum, sector) => sum + sector[key], 0) / sectors.length;
     const city = world.cities[employer.city];
@@ -55,10 +56,10 @@ function companyMarkets(world: Pick<WorldState, 'industries' | 'cities'>, previo
   }));
 }
 
-export function newWorld(seed: number, year: number, neutral = false): WorldState {
+export function newWorld(seed: number, year: number, neutral = false, countryId: CountryId = 'veyra'): WorldState {
   const random = seededRandom((seed ^ Math.imul(year, 0x87dcb49b)) >>> 0);
   const jitter = (radius: number) => neutral ? 0 : random.integer(-radius, radius);
-  const cityStates = Object.fromEntries(cities.map((city) => {
+  const cityStates = Object.fromEntries(countryCities(countryId).map((city) => {
     const profile = cityEconomies[city];
     return [city, { population: profile.population + jitter(15000), jobs: profile.jobs + jitter(5),
       cost: profile.cost + jitter(220), housing: profile.housing + jitter(310), education: profile.education,
@@ -73,7 +74,7 @@ export function newWorld(seed: number, year: number, neutral = false): WorldStat
     unemployment: normal.unemployment + jitter(105), labor: normal.labor + jitter(6), interest: 320 + jitter(55),
     stability: 69 + jitter(5), qualityOfLife: 74 + jitter(3), education: 74 + jitter(4), healthcare: 73 + jitter(4) };
   const markets = { cities: cityStates, industries: sectors };
-  return { country: 'Veyra', random: random.state, history: [snapshot], ...markets, employers: companyMarkets(markets), news: [] };
+  return { country: countries[countryId].name, random: random.state, history: [snapshot], ...markets, employers: companyMarkets(markets, countryId), news: [] };
 }
 
 function nextRegime(world: WorldState, random: ReturnType<typeof seededRandom>): EconomicRegime {
@@ -92,6 +93,7 @@ export function advanceWorld(world: WorldState, year: number): WorldState {
   if (before.year === year) return world;
   if (year !== before.year + 1) throw new Error('World data must advance by exactly one year.');
   const random = seededRandom(world.random);
+  const countryId = countryIdFor(world.country)!;
   const regime = nextRegime(world, random);
   const target = targets[regime];
   const change: NationalSnapshot = { ...before, year, regime,
@@ -104,6 +106,7 @@ export function advanceWorld(world: WorldState, year: number): WorldState {
   };
   const headline = regime !== before.regime && (regime === 'recession' || regime === 'crisis' || regime === 'recovery') ? regime : undefined;
   const eligible = Object.entries(worldEvents).filter(([id, event]) => event.chance &&
+    (!event.city || Object.hasOwn(world.cities, event.city)) &&
     !world.news.slice(-12).some((item) => item.id === id && year - item.endYear <= 4) &&
     event.eligible({ national: change, industries: world.industries, cities: world.cities }));
   const offset = eligible.length ? random.integer(0, eligible.length - 1) : 0;
@@ -134,7 +137,7 @@ export function advanceWorld(world: WorldState, year: number): WorldState {
       confidence: score(move(old.confidence, demand + growth / 65, .64)) }];
   })) as WorldState['industries'];
 
-  const local = Object.fromEntries(cities.map((city): [typeof city, CityEconomy] => {
+  const local = Object.fromEntries(countryCities(countryId).map((city): [typeof city, CityEconomy] => {
     const old = world.cities[city];
     const base = cityEconomies[city];
     const demand = base.specializations.reduce((total, industry) => total + sectors[industry].demand, 0) / base.specializations.length;
@@ -151,6 +154,6 @@ export function advanceWorld(world: WorldState, year: number): WorldState {
   })) as WorldState['cities'];
   change.population = Object.values(local).reduce((sum, city) => sum + city.population, 0);
   const markets = { industries: sectors, cities: local };
-  const employerState = companyMarkets(markets, world, random);
+  const employerState = companyMarkets(markets, countryId, world, random);
   return { country: world.country, random: random.state, history: [...world.history, change], ...markets, employers: employerState, news: [...world.news, ...reports] };
 }

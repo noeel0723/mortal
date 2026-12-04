@@ -1,3 +1,5 @@
+import { countryOf } from './geography.ts';
+import { venueFor } from './localVenues.ts';
 import type { City } from '../engine/types.ts';
 
 export const adultMalePackStyles = ['French Crop', 'Two Block', 'Taper Fade', 'Curtains', 'Low Fade', 'Mullet'] as const;
@@ -131,5 +133,6 @@ export const salonProviders = {
   studio: { name: 'Moss & Mirror Studio', scale: 1.22, focus: 'Color, styling and extended hair maintenance', treatmentSupport: 12, services: studioServices },
 } as const;
 export type SalonProvider = keyof typeof salonProviders;
-const providerDistricts: Record<City, string> = { 'Alder Bay': 'Harbor', Bellmere: 'Market', Northwick: 'Station' };
-export const salonLocation = (city: City, id: SalonProvider) => `${salonProviders[id].name} · ${providerDistricts[city]}`;
+const providerDistricts: Partial<Record<City, string>> = { 'Alder Bay': 'Harbor', Bellmere: 'Market', Northwick: 'Station' };
+export const salonLocation = (city: City, id: SalonProvider) => countryOf(city) === 'veyra' ? `${salonProviders[id].name} · ${providerDistricts[city]}` :
+  `${venueFor(city, 'salon').name} · ${salonProviders[id].name}`;

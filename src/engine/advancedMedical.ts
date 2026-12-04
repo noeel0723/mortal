@@ -1,3 +1,4 @@
+import { venueFor } from '../data/localVenues.ts';
 import { clinicalDefinition, specialties } from '../data/medicalCatalog.ts';
 import type { ClinicalDefinition, Specialty } from '../data/medicalCatalog.ts';
 import type { ClinicScreening, MedicalEvent, MedicalVisit, TreatmentPlan } from './advancedMedicalTypes.ts';
@@ -42,7 +43,8 @@ const pregnancyKey = (life: Life) => {
 
 export function localSpecialist(life: Life, city: City, specialty: Specialty) {
   const [label, rating, base] = specialties[specialty];
-  return { id: `${city}:${specialty}`, label, city, specialty, rating, fee: localExpense(life.world, city, base) };
+  const venue = venueFor(city, 'hospital');
+  return { id: `${venue.id}:${specialty}`, label: `${label} · ${venue.name}`, city, specialty, rating, fee: localExpense(life.world, city, base) };
 }
 
 function findCase(life: Life, id: string) {
@@ -194,7 +196,7 @@ export function advanceHospital(life: Life, condition: IllnessCase, step: Extrac
       medical.admissions = (medical.admissions ?? 0) + 1;
       record(life, 'health', 'My hospital stay was recorded as medical leave. I was excused from some classes or received limited duties where applicable.');
     }
-    return { event: 'admission', detail: `The hospital assessed and stabilized the case of ${name.toLowerCase()}.` } as const;
+    return { event: 'admission', detail: `${venueFor(city, 'hospital').name} assessed and stabilized the case of ${name.toLowerCase()}.` } as const;
   }
   const episode = state.hospital!;
   episode.last = life.year;
@@ -237,7 +239,7 @@ function screen(life: Life, service: ClinicScreening, payment: ReturnType<typeof
     findings.length ? `The exam identified ${findings.length} relevant finding${findings.length > 1 ? 's' : ''}. ` +
       `The clinic recorded ${findings.map(({ illness }) => illnesses[illness].name.toLowerCase()).join(', ')}.` :
       'This exam found no new concerns in the areas it checked.';
-  const detail = summary + paymentStory;
+  const detail = `${venueFor(life.character.city, 'clinic').name}: ${summary}${paymentStory}`;
   medicalEntry(life, { patient: playerPatient, event: 'prevention', detail: `${screeningNames[service]}. ${detail}`, expense: commitMedicalPayment(life, payment) });
   recordNotice(life, 'health', screeningNames[service], detail, { bank: -payment.patient }, 'medical');
 }

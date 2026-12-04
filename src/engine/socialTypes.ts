@@ -15,7 +15,7 @@ import type { SkillId } from '../data/skills.ts';
 export type MeetingPlace =
   | { kind: 'academic'; institutionId: string; enrollmentId: string }
   | { kind: 'neighborhood'; city: City; site: string }
-  | { kind: 'library' | 'nightlife'; city: City };
+  | { kind: 'library' | 'nightlife' | 'community' | 'dating'; city: City; venueId?: string };
 
 export const traits = ['ambition', 'loyalty', 'empathy', 'sociability', 'discipline', 'confidence', 'temperament', 'materialism', 'riskTolerance'] as const;
 export type Traits = Record<typeof traits[number], number>;

@@ -24,7 +24,8 @@ import { stats } from '../engine/types.ts';
 import { newSkills } from '../engine/skills.ts';
 import { newWorld } from '../engine/world.ts';
 import type { Life, ProfileInput } from '../engine/types.ts';
-import { cities, genders } from '../data/veyra.ts';
+import { genders } from '../data/veyra.ts';
+import { birthLocation, countryOf, isCity, isCountryId, residenceLocation } from '../data/geography.ts';
 import { identityGenders, sexualities } from '../engine/identity.ts';
 import { validAcademicDecision, validAcademicState, validSchoolClubHistory } from './academicCodec.ts';
 import { validateCareer, validateFinance, validateProfessionalDecision, validateRecruitment, validateWorkplaceDecision, validateWorkplaceEmployment } from './careerCodec.ts';
@@ -49,17 +50,26 @@ const categories = ['life', 'family', 'school', 'health', 'community', 'decision
 const effects = (value: unknown) => record(value) && Object.entries(value).every(([key, amount]) =>
   (key === 'bank' || key === 'energy' || stats.some((stat) => stat === key)) && integer(amount, -Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER));
 
+function validBirthLocation(value: Record<string, unknown>) {
+  if (value.nationality !== undefined && !isCountryId(value.nationality)) return false;
+  if (!isCity(value.birthCity)) return value.birthCity === undefined && value.birthCityId === undefined &&
+    value.birthCountry === undefined && value.birthCountryId === undefined;
+  const location = birthLocation(value.birthCity);
+  return (value.birthCityId === undefined || value.birthCityId === location.birthCityId) &&
+    (value.birthCountryId === undefined || value.birthCountryId === location.birthCountryId) &&
+    (value.birthCountry === undefined || value.birthCountry === location.birthCountry);
+}
+
 function savedPerson(person: unknown, withAppearance: boolean): person is Record<string, unknown> {
   if (!record(person)) return false;
   const bond = person.bond;
   return typeof person.id === 'string' && typeof person.name === 'string' && integer(person.age, 0, maxAge) &&
-    (person.lastName === undefined || (typeof person.lastName === 'string' && person.lastName.length > 0 &&
+    (person.lastName === undefined || person.lastName === '' || (typeof person.lastName === 'string' &&
       person.name.endsWith(` ${person.lastName}`))) &&
     (person.birthSurname === undefined || validBirthSurname(person.birthSurname)) &&
     (person.surnameRepair === undefined || (person.surnameRepair === 'assigned-lineage' && person.role === 'Grandparent' &&
       typeof person.lastName === 'string' && person.birthSurname === undefined)) &&
-    (person.birthCity === undefined || cities.some((city) => city === person.birthCity)) &&
-    typeof person.occupation === 'string' && cities.some((city) => city === person.city) &&
+    validBirthLocation(person) && typeof person.occupation === 'string' && isCity(person.city) &&
     bounded(person.health) && typeof person.alive === 'boolean' &&
     record(bond) && bondKeys.every((key) => bounded(bond[key])) &&
     (!withAppearance || (genders.some((gender) => gender === person.gender) && validAppearance(person.appearance)));
@@ -134,7 +144,7 @@ function validAssetsAndFriends(life: Life, marketRecords: boolean, ownershipReco
       !integer(item.year, life.character.birthYear + movingAge, life.year) ||
       (item.source !== 'purchase' && (item.source !== 'gift' || item.id !== starterHome.id))) return false;
     const { acquisition } = item;
-    if (marketRecords && (!cities.includes(item.city) || (acquisition !== null && (!record(acquisition) ||
+    if (marketRecords && (!isCity(item.city) || (acquisition !== null && (!record(acquisition) ||
       !integer(acquisition.priceIndex, ...worldBounds.priceIndex) || !integer(acquisition.marketIndex, ...worldBounds.localIndex) ||
       acquisition.price !== indexedCents(assetById.get(item.id)!.price, acquisition.priceIndex, acquisition.marketIndex))))) return false;
     owned.add(item.id);
@@ -165,7 +175,8 @@ export function decodeLife(json: string): Life {
   if (!integer(version, 1, 11)) throw new Error('This saved life uses an unsupported version.');
   const { character, family, schoolContacts, journal, pending, scheduled, seen, usedActions, transactions, year } = value;
   if (!record(character) || typeof character.firstName !== 'string' || typeof character.lastName !== 'string' ||
-    validateProfile(character as ProfileInput) || (character.birthSurname !== undefined && !validBirthSurname(character.birthSurname)) ||
+    validateProfile(character as ProfileInput) || !validBirthLocation(character) || (character.birthSurname !== undefined &&
+      !validBirthSurname(character.birthSurname) && !(character.birthSurname === '' && character.country === 'Indonesia')) ||
     (character.genderIdentity !== undefined && !identityGenders.some((gender) => gender === character.genderIdentity)) ||
     (character.sexuality !== undefined && !sexualities.some((sexuality) => sexuality === character.sexuality)) ||
     (version >= 3 && !validAppearance(character.appearance)) || !integer(character.age, 0, maxAge) ||
@@ -175,7 +186,7 @@ export function decodeLife(json: string): Life {
     !['curious', 'steady', 'outgoing', 'thoughtful'].some((trait) => trait === character.personality) ||
     (character.causeOfDeath !== null && typeof character.causeOfDeath !== 'string') ||
     !integer(value.seed, 0, 0xffffffff) || !integer(value.random, 0, 0xffffffff) ||
-    (version >= 9 && !cities.some((city) => city === character.birthCity))) {
+    (version >= 9 && !isCity(character.birthCity))) {
     throw new Error('This saved life has invalid character data.');
   }
   const attributes = character.attributes;
@@ -267,7 +278,7 @@ export function decodeLife(json: string): Life {
   if (version < 9) {
     life.character.birthCity = life.character.city;
     life.world = newWorld(life.seed, life.year, true);
-  } else if (!validWorld(value.world, year, Number(character.birthYear))) {
+  } else if (!validWorld(value.world, year, Number(character.birthYear)) || life.world.country !== life.character.country) {
     throw new Error('This saved life has invalid world data.');
   }
   if (version < 10) {
@@ -283,6 +294,21 @@ export function decodeLife(json: string): Life {
   if (!validPersonalCare(life)) throw new Error('This saved life has invalid personal care records.');
   life.version = 11;
   if (!validLifestyle(life)) throw new Error('This saved life has invalid lifestyle data.');
+  const location = birthLocation(life.character.birthCity);
+  Object.assign(life.character, location, residenceLocation(life.character.city), { nationality: life.character.nationality ?? location.nationality });
+  const region = countryOf(life.character.city);
+  const contacts = allContacts(life);
+  if (contacts.some(({ city }) => countryOf(city) !== region) || life.property.owned.some(({ city }) => countryOf(city) !== region) ||
+    (life.career.current && !Object.hasOwn(life.world.employers, life.career.current.employerId))) {
+    throw new Error('This saved life has invalid residence or workplace data.');
+  }
+  for (const person of contacts) {
+    Object.assign(person, residenceLocation(person.city));
+    if (person.birthCity) {
+      const born = birthLocation(person.birthCity);
+      Object.assign(person, born, { nationality: person.nationality ?? born.nationality });
+    }
+  }
   repairLegacyGrandparentSurnames(life);
   reconcileLegacyWorkplace(life);
   return life;

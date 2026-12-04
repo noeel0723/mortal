@@ -1,5 +1,6 @@
 import type { Industry } from './careerTypes.ts';
 import type { City } from './types.ts';
+import type { Country } from '../data/geography.ts';
 
 export const economicRegimes = ['expansion', 'boom', 'stagnation', 'recession', 'crisis', 'recovery'] as const;
 export type EconomicRegime = typeof economicRegimes[number];
@@ -31,7 +32,7 @@ export type CityEconomy = { population: number; cost: number; housing: number; j
 export type EmployerEconomy = { health: number; demand: number; stability: number; flexibility: number };
 export type WorldNews = { id: string; year: number; endYear: number };
 export type WorldState = {
-  country: 'Veyra';
+  country: Country;
   random: number;
   history: NationalSnapshot[];
   industries: Record<Industry, IndustryEconomy>;

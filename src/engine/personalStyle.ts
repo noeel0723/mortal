@@ -1,3 +1,4 @@
+import { venueFor } from '../data/localVenues.ts';
 import { facialHairOptions, femaleBasicOutfits, maleBasicOutfits, piercings, routines, salonProviders, salonServices, spaOptions, styleItems, styleSlots, tattoos } from '../data/personalStyle.ts';
 import { portraitAge } from '../portraits/portrait.ts';
 import type { CareHabit, FacialHair, SalonProvider, SalonService, StyleItem, StyleSlot } from '../data/personalStyle.ts';
@@ -151,7 +152,7 @@ export function styleQuote(life: Life, action: StyleAction): Quote {
       const selected = action.design === undefined ? undefined : Object.entries(catalog).find(([id]) => id === action.design)?.[1];
       price = selected?.price ?? (action.change === 'tattoo' ? 1220 : 240);
       const previous = appearance[action.change];
-      if (age < 18) issue = 'Veyra studios offer body art from age 18.';
+      if (age < 18) issue = 'Local studios offer body art from age 18.';
       else if (life.social.pregnancies?.some(({ mother }) => mother === playerPatient)) issue = 'Elective body art is deferred during pregnancy.';
       else if (action.design !== undefined && !selected) issue = 'Choose a supported design.';
       else if (previous === action.design) issue = 'That design is already selected.';
@@ -217,7 +218,7 @@ export function applyStyle(life: Life, action: StyleAction) {
     const result = option?.result ?? (action.option ? 'I reviewed the result in the mirror.' : salonResults[action.service]);
     const stat = action.service === 'massage' ? 'stress' : 'looks';
     const before = life.character.attributes[stat];
-    const notice = recordNotice(life, 'life', 'Salon Visit', `${detail} at ${salonProviders[action.provider].name}. ${result}`, { ...option?.effects, bank: -fee }, 'personal');
+    const notice = recordNotice(life, 'life', 'Salon Visit', `${detail} at ${venueFor(life.character.city, 'salon').name}. ${result}`, { ...option?.effects, bank: -fee }, 'personal');
     if (option) notice.meter = resultMeter(stat === 'stress' ? 'Stress' : 'Looks', before, life.character.attributes[stat]);
   } else if (action.change === 'tattoo' || action.change === 'piercing') {
     const catalog = action.change === 'tattoo' ? tattoos : piercings;

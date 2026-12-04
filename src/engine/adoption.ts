@@ -1,6 +1,8 @@
 import { npcGivenNames, npcSurnames } from '../data/npcNames.ts';
 import { adoptionBackgrounds } from '../data/adoption.ts';
-import { cities, genders } from '../data/veyra.ts';
+import { genders } from '../data/veyra.ts';
+import { birthLocation, cityIdFor, countryCities, countryOf, residenceLocation } from '../data/geography.ts';
+import { culturalIdentity } from './npcNames.ts';
 import { adoptionCost, registerChild, roomForChild } from './familyLife.ts';
 import { recordNotice } from './eventNotices.ts';
 import { familyPlanningWillingness } from './household.ts';
@@ -12,7 +14,7 @@ import type { City, Life } from './types.ts';
 
 export const adoptionApplicationFee = 500;
 const legacyCandidateId = (year: number, slot: number) => `npc-adoption-${year}-${slot}`;
-const candidateId = (year: number, city: City, slot: number) => `npc-adoption-${year}-${city.toLowerCase().replaceAll(' ', '-')}-${slot}`;
+const candidateId = (year: number, city: City, slot: number) => `npc-adoption-${year}-${cityIdFor(city)}-${slot}`;
 
 export function validAdoptionCandidateId(id: string, year: number, city: City) {
   const slot = Number(id.at(-1));
@@ -29,18 +31,22 @@ function candidatesAt(life: Life, year: number, city: City, mode: 'catalog' | 'a
   const backgrounds = [...adoptionBackgrounds];
   const olderAges = [catalogRandom.integer(4, 11), catalogRandom.integer(12, 16)];
   const surnames = [...npcSurnames];
+  const region = countryOf(city);
+  const locations = countryCities(region);
   return Array.from({ length: 5 }, (_, index) => {
     const slot = index + 1;
     const legacyId = legacyCandidateId(year, slot);
     const id = pendingId === legacyId ? legacyId : candidateId(year, city, slot);
     const gender = random.pick(genders);
-    const firstName = random.pick(npcGivenNames[gender]);
-    const lastName = surnames.splice(random.integer(0, surnames.length - 1), 1)[0]!;
+    const legacyGiven = random.pick(npcGivenNames[gender]);
+    const legacySurname = surnames.splice(random.integer(0, surnames.length - 1), 1)[0]!;
     const originalAge = index < 3 ? index + 1 : random.integer(1, 3);
     const age = mode === 'catalog' ? olderAges[index - 3] ?? originalAge : originalAge;
-    const birthplace = random.pick(cities);
-    const person = { ...makeNpc(life, id, age, 'Child', `${firstName} ${lastName}`, { legacyAppearance: mode === 'review' }), city, lastName,
-      birthSurname: lastName, birthCity: birthplace };
+    const birthplace = locations[random.integer(0, locations.length - 1)]!;
+    const { name, lastName } = region === 'veyra' ? { name: `${legacyGiven} ${legacySurname}`, lastName: legacySurname } :
+      culturalIdentity(region, gender, npcRandom(life, `adoption-name:${id}`, year));
+    const person = { ...makeNpc(life, id, age, 'Child', name, { city, ...(region !== 'veyra' && { gender }), legacyAppearance: mode === 'review' }),
+      ...birthLocation(birthplace), lastName, ...(lastName && { birthSurname: lastName }) };
     const background = backgrounds.splice(catalogRandom.integer(0, backgrounds.length - 1), 1)[0]!;
     const placed = Object.hasOwn(life.social.children, legacyId) ? findContact(life, legacyId) : undefined;
     return { excluded: Object.hasOwn(life.social.children, id) || (placed?.name === person.name && placed.birthCity === birthplace),
@@ -119,7 +125,7 @@ export function advanceAdoption(life: Life) {
 }
 
 function completePlacement(life: Life, selected: ReturnType<typeof candidatesAt>[number], partner: ReturnType<typeof findContact>, fee: number) {
-  selected.person.city = life.character.city;
+  Object.assign(selected.person, residenceLocation(life.character.city));
   registerChild(life, selected.person, partner, true, selected.smarts, fee);
   ensureNpc(life, selected.person).traits.discipline = selected.behavior;
   remember(life, selected.person, selected.background);

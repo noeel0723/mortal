@@ -1,4 +1,7 @@
-import { backgrounds, cities, country, defaultBirthYear, firstBirthYear, genders, givenNames, lastBirthYear, surnames, talents } from '../data/veyra.ts';
+import { backgrounds, legacyCities, country, defaultBirthYear, firstBirthYear, genders, givenNames, lastBirthYear, surnames, talents } from '../data/veyra.ts';
+import { birthLocation, countries, countryCities, countryOf, isCity, residenceLocation } from '../data/geography.ts';
+import type { CountryId } from '../data/geography.ts';
+import { culturalNames } from '../data/npcNames.ts';
 import { seededRandom } from './random.ts';
 import { academicStateAtBirth } from './academics.ts';
 import { initialCareer } from './career.ts';
@@ -15,6 +18,7 @@ import { founderGenetics, inheritPhysicalTraits } from './geneticInheritance.ts'
 import { conditionInitialFamily } from './initialFamilyGenetics.ts';
 import { generateNpcAppearanceV2 } from './npcAppearance.ts';
 import { introductionsList, recordFirstMeeting } from './introductions.ts';
+import { culturalIdentity, fullName } from './npcNames.ts';
 import { record } from './journal.ts';
 import type { Gender, Life, Person, ProfileInput, Stat } from './types.ts';
 
@@ -28,15 +32,18 @@ const aptitude: Record<NonNullable<ProfileInput['talent']>, Stat> = {
 };
 
 export function validateProfile(profile: ProfileInput) {
-  for (const name of [profile.firstName.trim(), profile.lastName.trim()]) {
-    if (!validBirthSurname(name)) {
-      return 'Enter a first and last name with 1–28 letters each.';
-    }
+  if (!isCity(profile.city)) return 'Choose a city in your country.';
+  const location = residenceLocation(profile.city);
+  if (profile.country !== countries[location.countryId].name ||
+    (profile.countryId !== undefined && profile.countryId !== location.countryId) ||
+    (profile.cityId !== undefined && profile.cityId !== location.cityId)) return 'Choose a city in your country.';
+  if (!validBirthSurname(profile.firstName.trim()) ||
+    (!validBirthSurname(profile.lastName.trim()) && !(location.countryId === 'id' && !profile.lastName.trim()))) {
+    return location.countryId === 'id' ? 'Enter a name with up to 28 letters in each field.' : 'Enter a first and last name with 1–28 letters each.';
   }
   if (!Number.isInteger(profile.birthYear) || profile.birthYear < firstBirthYear || profile.birthYear > lastBirthYear) {
     return `Choose a birth year between ${firstBirthYear} and ${lastBirthYear}.`;
   }
-  if (profile.country !== country || !cities.includes(profile.city)) return 'Choose a city in Veyra.';
   if (!genders.includes(profile.gender) || !backgrounds.includes(profile.background) || (profile.talent !== null && !talents.includes(profile.talent))) {
     return 'Choose valid options for your new life.';
   }
@@ -44,37 +51,51 @@ export function validateProfile(profile: ProfileInput) {
   return null;
 }
 
-export function createLife(seed: number, profile?: ProfileInput, randomGenders: readonly [Gender, ...Gender[]] = genders): Life {
+export function createLife(seed: number, profile?: ProfileInput, randomGenders: readonly [Gender, ...Gender[]] = genders,
+  randomCountries?: readonly CountryId[]): Life {
   const random = seededRandom(seed);
   const gender = random.pick(randomGenders);
+  const locationRandom = seededRandom((seed ^ 0x3ba73e39) >>> 0);
+  const randomCountry = randomCountries?.length ? randomCountries[locationRandom.integer(0, randomCountries.length - 1)]! : 'veyra';
+  const locations = randomCountries?.length ? countryCities(randomCountry) : undefined;
+  const randomCity = locations ? locations[locationRandom.integer(0, locations.length - 1)] : undefined;
+  const randomIdentity = !profile && randomCountry !== 'veyra' ? culturalIdentity(randomCountry, gender, locationRandom, randomCountry === 'id') : undefined;
   const input: ProfileInput = profile ?? {
     firstName: random.pick(givenNames[gender]),
     lastName: random.pick(surnames),
     gender,
     country,
-    city: random.pick(cities),
+    city: random.pick(legacyCities),
     background: random.pick(backgrounds),
     birthYear: defaultBirthYear,
     talent: random.next() < .45 ? random.pick(talents) : null,
+    ...(randomCity && { city: randomCity, country: countries[randomCountry].name }),
+    ...(randomIdentity && { firstName: randomIdentity.firstName, lastName: randomIdentity.lastName }),
   };
   const error = validateProfile(input);
   if (error) throw new Error(error);
   const firstName = input.firstName.trim();
   const lastName = input.lastName.trim();
+  const region = countryOf(input.city);
+  const identity = birthLocation(input.city);
   const parents = [
     { id: 'parent-1', gender: 'woman', role: 'Mother' },
     { id: 'parent-2', gender: 'man', role: 'Father' },
   ] as const;
   const family: Person[] = parents.map((parent) => {
-    const name = `${random.pick(givenNames[parent.gender])} ${lastName}`;
+    const names = region === 'veyra' ? givenNames[parent.gender] : culturalNames[region][parent.gender];
+    const given = names[random.integer(0, names.length - 1)]!;
+    const surname = region === 'id' && lastName && parent.role === 'Mother' ?
+      culturalIdentity(region, parent.gender, seededRandom((seed ^ 0x45a393bf) >>> 0)).lastName : lastName;
+    const name = fullName(given, surname);
     const age = random.integer(22, 40);
     const appearance = generateNpcAppearanceV2(seed, parent.id, { age, gender: parent.gender });
     return {
-      id: parent.id, name, lastName, gender: parent.gender, age,
+      id: parent.id, name, lastName: surname, gender: parent.gender, age,
       appearance, genetics: founderGenetics(appearance),
       role: parent.role,
       occupation: random.pick(occupations[input.background]),
-      city: input.city,
+      ...residenceLocation(input.city), ...identity,
       health: random.integer(75, 98),
       alive: true,
       bond: {
@@ -105,7 +126,7 @@ export function createLife(seed: number, profile?: ProfileInput, randomGenders: 
     version: 11,
     seed: seed >>> 0,
     random: random.state,
-    character: { ...input, birthCity: input.city, birthSurname: lastName, appearance, genetics, firstName, lastName, age: 0, attributes, bank: 0,
+    character: { ...input, ...residenceLocation(input.city), ...identity, birthSurname: lastName, appearance, genetics, firstName, lastName, age: 0, attributes, bank: 0,
       personality, education: 'early', causeOfDeath: null },
     year: input.birthYear,
     family: birthParents,
@@ -117,9 +138,9 @@ export function createLife(seed: number, profile?: ProfileInput, randomGenders: 
     career: initialCareer(),
     finance: initialFinance(),
     skills: newSkills(),
-    world: newWorld(seed, input.birthYear),
+    world: newWorld(seed, input.birthYear, false, region),
     wealth: initialWealth(),
-    journal: [{ age: 0, category: 'life', text: `I was born in ${input.city}, Veyra.`, changes: {} }],
+    journal: [{ age: 0, category: 'life', text: `I was born in ${input.city}, ${input.country}.`, changes: {} }],
     seen: [],
     pending: null,
     notices: [],
@@ -129,8 +150,8 @@ export function createLife(seed: number, profile?: ProfileInput, randomGenders: 
     transactions: [],
   };
   for (const parent of birthParents) {
-    giveFamilyBirthSurname(life, parent, lastName);
-    if (parent.role === 'Mother' && birthParents.length === 2) parent.birthSurname = familySurname(life, 'maternal', [lastName]);
+    giveFamilyBirthSurname(life, parent, parent.lastName ?? lastName);
+    if (region !== 'id' && lastName && parent.role === 'Mother' && birthParents.length === 2) parent.birthSurname = familySurname(life, 'maternal', [lastName]);
     recordFirstMeeting(life, parent, 'At birth');
   }
   syncNpcs(life);

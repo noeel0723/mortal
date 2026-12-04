@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { backgrounds, backgroundLabels, cities, country, defaultBirthYear, firstBirthYear, genderLabels, lastBirthYear, talents, talentLabels } from '../src/data/veyra';
+import { backgrounds, backgroundLabels, defaultBirthYear, firstBirthYear, genderLabels, lastBirthYear, talents, talentLabels } from '../src/data/veyra';
+import { cityCatalog, cityIdFor, countries, countryIds, countryOf, isCountryId, residenceLocation } from '../src/data/geography';
 import type { ProfileInput, Talent } from '../src/engine/types';
 import { creationAppearance } from '../src/engine/appearance';
 import { en } from '../src/i18n/en';
@@ -27,7 +28,7 @@ export function Welcome({ onOpen, navigate }: { onOpen: (id: string) => void; na
       </section>
       <section className="welcome-actions" aria-labelledby="your-life">
         <div className="welcome-intro">
-          <h2 id="your-life">Your life in Veyra</h2>
+          <h2 id="your-life">Your life in Mortal</h2>
           <p>Start at birth, make your own choices, and see where life takes you.</p>
         </div>
         {recent && <div className="recent">
@@ -77,10 +78,23 @@ export function NewLife({ start, customize }: { start: () => void; customize: ()
 export function CustomLife({ start, cancel }: { start: (profile: ProfileInput) => void; cancel: () => void }) {
   const { ready, busy, problem, clearMessage } = useGame();
   const [profile, setProfile] = useState<ProfileInput>({
-    firstName: '', lastName: '', gender: 'woman', country, city: cities[0], background: 'middle-income',
+    firstName: '', lastName: '', gender: 'woman', country: countries.us.name, ...residenceLocation('New York'), background: 'middle-income',
     birthYear: defaultBirthYear, talent: null,
   });
   const [appearance, setAppearance] = useState(creationAppearance);
+  const region = countryOf(profile.city);
+  function setCountry(id: string) {
+    if (!isCountryId(id)) return;
+    clearMessage();
+    const city = cityCatalog[countries[id].cities[0]].name;
+    setProfile((current) => ({ ...current, country: countries[id].name, ...residenceLocation(city) }));
+  }
+  function setCity(id: string) {
+    const next = countries[region].cities.find((item) => item === id);
+    if (!next) return;
+    clearMessage();
+    setProfile((current) => ({ ...current, ...residenceLocation(cityCatalog[next].name) }));
+  }
   function set<K extends keyof ProfileInput>(key: K, value: ProfileInput[K]) {
     clearMessage();
     setProfile((current) => ({ ...current, [key]: value }));
@@ -101,16 +115,18 @@ export function CustomLife({ start, cancel }: { start: (profile: ProfileInput) =
       <form onSubmit={submit} className="surface profile-form">
         <div className="field-grid">
           <label>First name<input required maxLength={28} value={profile.firstName} autoComplete="off" onChange={(e) => set('firstName', e.target.value)} /></label>
-          <label>Last name<input required maxLength={28} value={profile.lastName} autoComplete="off" onChange={(e) => set('lastName', e.target.value)} /></label>
+          <label>{region === 'id' ? 'Last name (optional)' : 'Last name'}<input required={region !== 'id'} maxLength={28} value={profile.lastName} autoComplete="off" onChange={(e) => set('lastName', e.target.value)} /></label>
           <label>Gender identity<select value={profile.gender} onChange={(e) => setGender(e.target.value as ProfileInput['gender'])}>
             {webNewLifeGenders.map((item) => <option key={item} value={item}>{genderLabels[item]}</option>)}
           </select></label>
           <label>Birth year<input type="number" required min={firstBirthYear} max={lastBirthYear}
             value={Number.isNaN(profile.birthYear) ? '' : profile.birthYear} onChange={(e) => set('birthYear', e.target.valueAsNumber)} /></label>
-          <label>Birth city<select value={profile.city} onChange={(e) => set('city', e.target.value as ProfileInput['city'])}>
-            {cities.map((item) => <option key={item}>{item}</option>)}
+          <label>Birth country<select value={region} onChange={(e) => setCountry(e.target.value)}>
+            {countryIds.map((id) => <option key={id} value={id}>{countries[id].name}</option>)}
           </select></label>
-          <label>Country<input value={country} readOnly /></label>
+          <label>Birth city<select value={cityIdFor(profile.city)} onChange={(e) => setCity(e.target.value)}>
+            {countries[region].cities.map((id) => <option key={id} value={id}>{cityCatalog[id].name}</option>)}
+          </select></label>
           <label>Family background<select value={profile.background} onChange={(e) => set('background', e.target.value as ProfileInput['background'])}>
             {backgrounds.map((item) => <option key={item} value={item}>{backgroundLabels[item]}</option>)}
           </select></label>

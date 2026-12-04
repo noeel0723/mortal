@@ -1,5 +1,5 @@
-import { employers } from '../data/employers.ts';
-import { cities } from '../data/veyra.ts';
+import { employersIn } from '../data/employers.ts';
+import { countryCities, countryIdFor } from '../data/geography.ts';
 import { worldEvents } from '../data/worldEvents.ts';
 import { industries } from '../engine/careerTypes.ts';
 import { economicRegimes, worldBounds, indexBase } from '../engine/worldTypes.ts';
@@ -10,9 +10,13 @@ const int = (value: unknown, low: number, high: number): value is number =>
 const score = (value: unknown) => int(value, 0, 100);
 
 export function validWorld(value: unknown, year: number, birthYear: number) {
-  if (!object(value) || value.country !== 'Veyra' || !int(value.random, 0, 0xffffffff) ||
+  if (!object(value) || !int(value.random, 0, 0xffffffff) ||
     !Array.isArray(value.history) || value.history.length === 0 || value.history.length > year - birthYear + 1 ||
     !object(value.industries) || !object(value.cities) || !object(value.employers) || !Array.isArray(value.news)) return false;
+  const countryId = countryIdFor(value.country);
+  if (!countryId) return false;
+  const cities = countryCities(countryId);
+  const employers = employersIn(countryId);
   const start = year - value.history.length + 1;
   let previousPrice: number = indexBase;
   let previousOutput: number = indexBase;

@@ -1,4 +1,6 @@
 import { libraryEvents, libraryFriendEvent, libraryHobbies } from '../data/libraryEvents.ts';
+import { venueFor } from '../data/localVenues.ts';
+import { birthLocation, residenceLocation } from '../data/geography.ts';
 import { activeGender, contactIdentity, generateAppearance } from './appearance.ts';
 import { personalizedLibraryHobbies } from './hobbies.ts';
 import { record } from './journal.ts';
@@ -23,7 +25,7 @@ export function libraryGuest(life: Life): CommunityFriend {
   const age = Math.min(115, Math.max(5, life.character.age + random.integer(-2, 2)));
   const interests = personalizedLibraryHobbies(life);
   return { id, ...guest, gender: activeGender(life.seed, id, guest.gender), role: 'Friend', friend: true,
-    age, city: life.character.city, alive: true, health: random.integer(68, 95), occupation: age < 18 ? 'Student' : 'Library member',
+    age, ...residenceLocation(life.character.city), ...birthLocation(life.character.city), alive: true, health: random.integer(68, 95), occupation: age < 18 ? 'Student' : 'Library member',
     hobby: interests.length ? interests[random.integer(0, interests.length - 1)]! : random.pick(libraryHobbies),
     bond: { affection: 56, trust: 45, respect: 55, compatibility: 75, resentment: 0, familiarity: 20 } };
 }
@@ -60,7 +62,8 @@ export function befriendLibraryGuest(life: Life) {
   const guest = libraryGuest(life);
   if (!life.communityFriends.includes(guest)) {
     life.communityFriends.push(guest);
-    recordFirstMeeting(life, guest, 'At the library', undefined, { kind: 'library', city: life.character.city });
+    const city = life.character.city;
+    recordFirstMeeting(life, guest, 'At the library', undefined, { kind: 'library', city, venueId: venueFor(city, 'library').id });
   }
-  return `I became friends with ${guest.name} at the library. We planned to meet again and spend more time ${guest.hobby}.`;
+  return `I became friends with ${guest.name} at ${venueFor(life.character.city, 'library').name}. We planned to meet again and spend more time ${guest.hobby}.`;
 }

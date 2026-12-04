@@ -5,6 +5,7 @@ import type { createRepository, SaveSummary, Slot } from '../database/repository
 import { createLife } from '../engine/create.ts';
 import { advance } from '../engine/simulation.ts';
 import type { Action, Gender, ProfileInput } from '../engine/types.ts';
+import type { CountryId } from '../data/geography.ts';
 
 type Store = {
   slot: Slot | null;
@@ -30,6 +31,7 @@ type AppearancePolicy = {
   actionIssue: (life: Slot['life'], action: Action) => string | undefined;
   profileIssue: (profile: ProfileInput) => string | undefined;
   newLifeGenders?: readonly [Gender, ...Gender[]];
+  randomCountries?: readonly CountryId[];
 };
 
 export function createGameStore(openSaves: () => Promise<ReturnType<typeof createRepository>>, now = Date.now, policy?: AppearancePolicy) {
@@ -77,7 +79,7 @@ export function createGameStore(openSaves: () => Promise<ReturnType<typeof creat
         const issue = profile && policy?.profileIssue(profile);
         if (issue) throw new Error(issue);
         const seed = Math.floor(Math.random() * 0x100000000);
-        const life = createLife(seed, profile, newLifeGenders);
+        const life = createLife(seed, profile, newLifeGenders, policy?.randomCountries);
         const repository = await openSaves();
         const slot = await repository.insert(`${now().toString(36)}-${seed.toString(36)}`, life);
         lastAgeCommit = -Infinity;

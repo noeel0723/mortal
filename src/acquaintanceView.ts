@@ -2,7 +2,9 @@ import { institutionById, programById, schoolCampusById, schoolCohortId } from '
 import { employerById } from './data/employers.ts';
 import { clubs } from './data/localSocial.ts';
 import { schoolClub, schoolClubIds } from './data/schoolClubs.ts';
-import { cities, educationLabels } from './data/veyra.ts';
+import { educationLabels } from './data/veyra.ts';
+import { allCities, cityIdFor } from './data/geography.ts';
+import { venueById, venueFor } from './data/localVenues.ts';
 import { hasMetPlayer, neighborhoodSite } from './engine/introductions.ts';
 import { nightlife } from './engine/nightlife.ts';
 import { allContacts, npcProfile } from './engine/npcs.ts';
@@ -27,8 +29,8 @@ type Period = { startedYear: number; endedYear?: number };
 type Origin = { source: AcquaintanceSource; id: string; title: string; detail?: string };
 export type AcquaintanceGroup = Origin & { people: Contact[] };
 
-const citySlug = (city: City) => city.toLowerCase().replaceAll(' ', '-');
-const savedCity = (value?: string) => cities.find((city) => city === value || citySlug(city) === value);
+const citySlug = cityIdFor;
+const savedCity = (value?: string) => allCities.find((city) => city === value || citySlug(city) === value);
 const groupId = (...parts: string[]) => parts.map(encodeURIComponent).join(':');
 const displayPeriod = ({ startedYear, endedYear }: Period) =>
   endedYear === startedYear ? String(startedYear) : `${startedYear}–${endedYear ?? 'present'}`;
@@ -99,7 +101,7 @@ function neighborhoodOrigin(life: Life, person: Contact) {
   const meeting = npcProfile(life, person).firstMeeting;
   if (meeting?.place?.kind === 'neighborhood') return meeting.place;
   const site = /^npc-venue-neighborhood-(.+)-\d+-\d+$/.exec(person.id)?.[1];
-  const city = site ? cities.find((entry) => site.startsWith(`${citySlug(entry)}-`)) :
+  const city = site ? allCities.find((entry) => site.startsWith(`${citySlug(entry)}-`)) :
     savedCity(/^In my neighborhood in (.+)$/i.exec(meeting?.source ?? '')?.[1]);
   if (site || /^npc-meet-neighborhood-\d+$/.test(person.id) ||
     /^(?:in my neighborhood|at our neighborhood gathering)$/i.test(meeting?.source ?? '') || city) return { city, site };
@@ -146,30 +148,40 @@ function schoolClubOrigin(life: Life, person: Contact, source: string): Origin |
 function communityOrigin(life: Life, person: Contact, source: string): Origin | undefined {
   const meeting = npcProfile(life, person).firstMeeting;
   for (const [id, club] of Object.entries(clubs)) {
-    const city = cities.find((entry) => person.id.startsWith(`npc-venue-club-${citySlug(entry)}-${id}-`));
+    const city = allCities.find((entry) => person.id.startsWith(`npc-venue-club-${citySlug(entry)}-${id}-`));
     if (!city && source !== `at the ${club.name.toLowerCase()}`) continue;
     const memberships = Object.values(life.social.local?.memberships ?? {}).filter(({ city: location, club: key, members, joined }) =>
       key === id && (!city || city === location) && (!meeting || joined <= meeting.year) && members.includes(person.id));
     const origins = [...new Set(memberships.map(({ city }) => city))];
     const location = city ?? (origins.length === 1 ? origins[0] : undefined);
     return { source: 'community', id: groupId('public-club', id, location ?? 'unknown'),
-      title: location ? `${club.name} — ${location}` : club.name, detail: location ? 'Public community club' : 'Public community club · City not recorded' };
+      title: location ? `${club.name} — ${location}` : club.name,
+      detail: location ? venueFor(location, 'community').name : 'Public community club · City not recorded' };
   }
-  const readingCity = cities.find((city) => person.id.startsWith(`npc-venue-reading-${citySlug(city)}-`));
+  const readingCity = allCities.find((city) => person.id.startsWith(`npc-venue-reading-${citySlug(city)}-`));
   if (readingCity || /^(?:npc-meet-)?library-\d{4}$/.test(person.id) || source === 'at the library' || meeting?.place?.kind === 'library') {
     const city = readingCity ?? (meeting?.place?.kind === 'library' ? meeting.place.city : undefined);
     return { source: 'community', id: groupId('library', city ?? 'unknown'), title: city ? `Library — ${city}` : 'Library',
-      detail: city ? 'Public library' : 'City not recorded' };
+      detail: city ? venueFor(city, 'library').name : 'City not recorded' };
+  }
+  if (meeting?.place?.kind === 'community') {
+    const { city, venueId } = meeting.place;
+    return { source: 'community', id: groupId('community-meeting', venueId ?? city), title: `Community & Hobby Groups — ${city}`,
+      detail: venueId ? venueById.get(venueId)?.name : undefined };
   }
   return /^npc-meet-hobbies-\d{4}$/.test(person.id) || /^(?:at|through) (?:a |the )?(?:hobby group|community (?:club|group|event))$/.test(source) ?
     { source: 'community', id: 'community-meeting', title: 'Community & Hobby Groups', detail: 'Specific venue not recorded' } : undefined;
 }
 
 export function nightlifeOutingLabel(life: Life, person: Contact) {
-  const source = npcProfile(life, person).firstMeeting?.source;
+  const meeting = npcProfile(life, person).firstMeeting;
+  const source = meeting?.source;
   if (source === 'At an afterparty') return nightlife.afterparty.title;
   const id = /^npc-nightlife-\d+-(bar|club|house-party)-[12]$/.exec(person.id)?.[1];
-  return id === 'bar' ? 'Bar' : id === 'club' ? nightlife.club.title : id === 'house-party' ? nightlife['house-party'].title : undefined;
+  const label = id === 'bar' ? 'Bar' : id === 'club' ? nightlife.club.title : id === 'house-party' ? nightlife['house-party'].title : undefined;
+  const place = meeting?.place;
+  const venue = place?.kind === 'nightlife' && place.venueId ? venueById.get(place.venueId) : undefined;
+  return venue ? [label, venue.name].filter(Boolean).join(' · ') : label;
 }
 
 export function acquaintanceOrigins(life: Life) {

@@ -7,7 +7,8 @@ import { dateActivities, datingCompatibility, isActiveRomance, isPaidRomanticAct
 import { datingGoals } from './engine/dating.ts';
 import { matchesDeclaredLoveInterest } from './engine/identity.ts';
 import { contactContexts } from './engine/connectionActions.ts';
-import { firstDatePrice, firstDateVenues } from './engine/firstDates.ts';
+import { firstDateLocation, firstDatePrice, firstDateVenues } from './engine/firstDates.ts';
+import { venueFor } from './data/localVenues.ts';
 import type { FirstDateVenue } from './engine/firstDates.ts';
 import { friendshipLabel, lostContact, relationshipGroups } from './engine/relationshipDirectory.ts';
 import { familyRelation, familyRole } from './engine/kinship.ts';
@@ -289,7 +290,9 @@ export function firstDateControls(life: Life, person: Contact) {
   return (Object.keys(firstDateVenues) as FirstDateVenue[]).map((venue) => {
     const { label, icon } = firstDateVenues[venue];
     const price = firstDatePrice(life, person, venue);
-    return love(life, { type: 'romance', person: person.id, action: 'ask', venue }, label, icon, price ? money(price) : 'Free');
+    const place = firstDateLocation(person.city, venue);
+    return love(life, { type: 'romance', person: person.id, action: 'ask', venue }, label, icon,
+      [place?.name, price ? money(price) : 'Free'].filter(Boolean).join(' · '));
   });
 }
 
@@ -304,7 +307,7 @@ export function relationshipDialog(life: Life, person: Contact, kind: Relationsh
       `${year} · ${showing} · ${money(partnerDatePrice(life, person, 'movie', undefined, id))} for two`)) };
   return { title: dateActivities[kind].label, options: dateTiers.map((tier) =>
     love(life, { type: 'romance', person: person.id, action: kind, tier }, partnerDateOptions[kind][tier].label, romanceIcons[kind],
-      money(partnerDatePrice(life, person, kind, tier)))) };
+      [kind === 'dinner' ? venueFor(person.city, 'restaurant').name : undefined, money(partnerDatePrice(life, person, kind, tier))].filter(Boolean).join(' · '))) };
 }
 
 export function relationshipControls(life: Life, person: Contact) {

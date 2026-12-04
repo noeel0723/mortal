@@ -108,4 +108,6 @@ export async function readSavedPortraits() {
   return (await browserRepository()).portraits();
 }
 
-export const useGame = createGameStore(browserRepository, Date.now, { ...webAppearanceCatalog, newLifeGenders: webNewLifeGenders });
+export const useGame = createGameStore(browserRepository, Date.now, {
+  ...webAppearanceCatalog, newLifeGenders: webNewLifeGenders, randomCountries: ['us', 'jp', 'id'],
+});

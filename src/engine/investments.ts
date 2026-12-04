@@ -11,6 +11,7 @@ export const instrumentNames: Record<InstrumentId, string> = {
   'veyra-index': 'Veyra Market Index Fund', 'technology-fund': 'Technology Fund',
   'healthcare-fund': 'Healthcare Fund', 'government-bonds': 'Veyra Government Bond Fund',
 };
+export const investmentName = (life: Life, instrument: InstrumentId) => instrumentNames[instrument].replace('Veyra', life.world.country);
 const sectors: Partial<Record<InstrumentId, Industry>> = { 'technology-fund': 'Technology', 'healthcare-fund': 'Healthcare' };
 export const maximumTrade = 100;
 export const investmentPositionLimit = 10000;
@@ -41,7 +42,7 @@ export function tradeInvestment(life: Life, action: Extract<WealthAction, { type
   const { side, units, instrument } = action;
   const gross = investmentPrice(life, instrument) * units;
   const holding = life.wealth.portfolio[instrument] ?? { units: 0, basis: 0, realized: 0 };
-  const name = instrumentNames[instrument];
+  const name = investmentName(life, instrument);
   if (side === 'buy') {
     life.wealth.portfolio[instrument] = { ...holding, units: holding.units + units, basis: holding.basis + gross };
     postTransaction(life, `Bought ${units} units of ${name}`, -gross, 'investment-trade', { kind: 'fund', ref: instrument, units, basis: gross });
@@ -67,5 +68,5 @@ export function bondIncome(life: Life) {
 
 export function settleBondIncome(life: Life) {
   const income = bondIncome(life);
-  if (income) postTransaction(life, 'Veyra government bond distribution', income, 'investment-income');
+  if (income) postTransaction(life, `${life.world.country} government bond distribution`, income, 'investment-income');
 }

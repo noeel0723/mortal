@@ -1,8 +1,9 @@
 import { skills } from '../data/skills.ts';
+import { venueFor } from '../data/localVenues.ts';
 import { datingProfileIssue, defaultDatingPreferences, validDatingProfile } from './dating.ts';
 import { playerGender } from './identity.ts';
 import type { DatingProfile } from './dating.ts';
-import { datingCandidate, datingPool, datingPoolSize, matchesSearch } from './datingPool.ts';
+import { datingCandidate, datingPool, datingPoolSizeFor, matchesSearch } from './datingPool.ts';
 import type { DatingCandidate } from './datingPool.ts';
 import { recordNotice } from './eventNotices.ts';
 import { skillsForInterest } from './hobbies.ts';
@@ -52,15 +53,18 @@ export function pendingDatingProfile(life: Life) {
   const candidate = datingCandidate(life, pending.candidate, cycle.background ?? 1);
   if (pending.appearance) candidate.person.appearance = pending.appearance;
   if (pending.genetics) candidate.person.genetics = pending.genetics;
-  const intro = pending.source === 'date' && cycle.background !== undefined ?
+  const cafe = venueFor(life.character.city, 'cafe');
+  const community = venueFor(life.character.city, 'community');
+  const inPerson = pending.source === 'date' && cycle.background !== undefined ?
     npcRandom(life, `introduction:${candidate.person.id}`).pick([
-      'We started talking while waiting for coffee at a local café.',
+      `We started talking while waiting for coffee at ${cafe.name}.`,
       'We stopped to talk on the same walking path in the park.',
-      'We were introduced at a neighborhood community event.',
-      'We ended up at the same table at a hobby meetup.',
+      `We were introduced at a neighborhood event at ${community.name}.`,
+      `We ended up at the same table at a hobby meetup at ${community.name}.`,
       'Someone we both knew introduced us and we struck up a conversation.',
-    ]) : introductions[pending.source];
-  return { ...candidate, intro };
+    ]) : undefined;
+  const venue = inPerson?.includes(cafe.name) ? cafe : inPerson?.includes(community.name) ? community : undefined;
+  return { ...candidate, intro: inPerson ?? introductions[pending.source], venue };
 }
 
 export function validDatingState(life: Life) {
@@ -72,7 +76,7 @@ export function validDatingState(life: Life) {
     (datingCycle.background !== undefined && ![2, 3, 4, 5].includes(datingCycle.background)) ||
     !Array.isArray(datingCycle.viewed) || datingCycle.viewed.length > datingSources.length * annualLoveSearches ||
     new Set(datingCycle.viewed).size !== datingCycle.viewed.length ||
-    !datingCycle.viewed.every((index) => Number.isInteger(index) && index >= 0 && index < datingPoolSize)) return false;
+    !datingCycle.viewed.every((index) => Number.isInteger(index) && index >= 0 && index < datingPoolSizeFor(life))) return false;
   const pending = datingCycle.pending;
   if (!discovering) return pending === undefined;
   return !!pending && Number.isInteger(pending.candidate) && !life.character.causeOfDeath && pendingPerson === null && datingSources.includes(pending.source) &&
@@ -137,7 +141,8 @@ export function answerDatingDiscovery(life: Life, liked: boolean) {
     return;
   }
   life.social.people.push(person);
-  recordFirstMeeting(life, person, matchSources[source], profile);
+  recordFirstMeeting(life, person, matchSources[source], profile, pending.venue ?
+    { kind: 'dating', city: pending.venue.city, venueId: pending.venue.id } : undefined);
   const story = `${person.name} liked me back. We agreed to get to know each other. ${pending.intro}`;
   changeRomance(life, person.id, 'getting-to-know', story);
   relationshipMemory(life, person.id, 'meeting', 3);

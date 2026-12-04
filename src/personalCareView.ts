@@ -4,7 +4,8 @@ import { hasVisionPrescription, usesPrescribedLenses } from './engine/appearance
 import type { Accessories } from './engine/appearance.ts';
 import { adoptionCost } from './engine/familyLife.ts';
 import { npcRandom } from './engine/npcs.ts';
-import { bookingIssue, cosmeticPreview, cosmeticQuote, currentRecovery, findProcedure, followUpIssue, procedureTarget, surgeons } from './engine/plasticSurgery.ts';
+import { bookingIssue, cosmeticPreview, cosmeticQuote, currentRecovery, findProcedure, followUpIssue, procedureTarget, surgeonName, surgeons } from './engine/plasticSurgery.ts';
+import { venueFor } from './data/localVenues.ts';
 import type { CosmeticTarget, ProcedureId, SurgeonId } from './engine/plasticSurgery.ts';
 import type { Life } from './engine/types.ts';
 import { money } from './i18n/en.ts';
@@ -79,7 +80,8 @@ export function cosmeticDetails(life: Life, selection?: CosmeticSelection) {
       procedure.id === 'botox' ? 'Temporary treatment. The portrait does not show this change.' : 'The result is described after recovery. This portrait does not show that area in detail.',
     providers: surgeons.map((item) => {
       const estimate = cosmeticQuote(life, procedure, item);
-      return { surgeon: item, detail: `${item.quality} · ${money(estimate.fee)} · ${estimate.focused ? 'Procedure focus' : 'General experience'}` };
+      return { surgeon: { ...item, name: surgeonName(life.character.city, item.id) },
+        detail: `${item.quality} · ${money(estimate.fee)} · ${estimate.focused ? 'Procedure focus' : 'General experience'} · ${venueFor(life.character.city, 'hospital').name}` };
     }),
     fee: money(quote.fee),
     forecast: `Veyra game odds: ${quote.satisfactory}% satisfactory, ${quote.complication}% complication.`,
@@ -97,7 +99,7 @@ export function cosmeticProgress(life: Life) {
     history: (life.personalCare?.records ?? []).slice().reverse().map((record) => ({
       key: record.year, label: `${record.year} · ${findProcedure(record.procedure)!.title}`,
       value: `${record.stage === 'recovering' ? 'In recovery' : record.stage === 'interrupted' ? 'Recovery interrupted' : record.outcome}
-        · ${surgeons.find(({ id }) => id === record.surgeon)!.name} · ${money(record.fee)}`.replace(/\s+/g, ' '),
+        · ${surgeonName(record.city, record.surgeon)} · ${money(record.fee)}`.replace(/\s+/g, ' '),
     })),
   };
 }

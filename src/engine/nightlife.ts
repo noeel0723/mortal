@@ -1,3 +1,4 @@
+import { venueFor } from '../data/localVenues.ts';
 import { changeBond, relationshipResult, relationshipSnapshot, tenseInteraction } from './activityEffects.ts';
 import { recordNotice } from './eventNotices.ts';
 import { friendshipExperience } from './friendships.ts';
@@ -44,6 +45,10 @@ const readyKey = (life: Life) => `${afterpartyReady}:${life.journal.length}`;
 const outingKey = (id: NightlifeId) => `nightlife:outing:${id}`;
 const canBringCompany = (id: NightlifeId) => id === 'house-party' || id === 'hangout' || id === 'afterparty';
 export const nightlifePrice = (life: Life, id: NightlifeId) => localExpense(life.world, life.character.city, nightlife[id].fee);
+export function nightlifeVenue(life: Life, outing: NightlifeId) {
+  const type = outing === 'bar' ? 'bar' : outing === 'club' ? 'nightclub' : outing === 'hangout' ? 'cafe' : undefined;
+  return type ? venueFor(life.character.city, type) : undefined;
+}
 
 function afterpartyAction(life: Life, person?: string): IntimacyAction {
   if (!person) return { type: 'intimacy', encounter: 'hookup' };
@@ -98,7 +103,9 @@ function meetGuest(life: Life, outing: NightlifeId, visit: number) {
   const age = npcRandom(life, id).integer(-5, 5) + life.character.age;
   const person = makeNpc(life, id, Math.min(114, Math.max(18, age)), 'Acquaintance');
   life.social.people.push(person);
-  recordFirstMeeting(life, person, `At a nightlife outing in ${life.character.city}`);
+  const city = life.character.city;
+  const venue = nightlifeVenue(life, outing);
+  recordFirstMeeting(life, person, `At a nightlife outing in ${city}`, undefined, { kind: 'nightlife', city, ...(venue && { venueId: venue.id }) });
   relationshipMemory(life, id, 'meeting', 2);
   return person;
 }
@@ -165,7 +172,8 @@ export function performNightlife(life: Life, action: NightlifeAction) {
   const scene = outingScene(life, outing);
   const previousBond = host && relationshipSnapshot(life, host);
   const company = host && shareOuting(life, host, outing, setback && outing === 'house-party' && !rival);
-  const text = [scene, company?.text, outingResult(life, outing, {
+  const venue = nightlifeVenue(life, outing);
+  const text = [venue && `I went to ${venue.name}.`, scene, company?.text, outingResult(life, outing, {
     good, setback, drunk, guest, host, rival, difficultCompany: (company?.quality ?? 0) < 0,
   })].filter(Boolean).join(' ');
   if (drunk) {

@@ -1,4 +1,5 @@
 import { institutionById, programById, schoolCampusById } from '../data/academics.ts';
+import { birthLocation, residenceLocation } from '../data/geography.ts';
 import type { SchoolClubId } from '../data/schoolClubs.ts';
 import { educationLabels } from '../data/veyra.ts';
 import { seededRandom } from './random.ts';
@@ -41,7 +42,7 @@ export function createSchoolClass(life: Life, stage: SchoolStage, legacyAppearan
     return {
       id, role, ...identity, gender, age, appearance, ...(!legacyAppearance && { genetics: founderGenetics(appearance) }),
       occupation: teacher ? `${educationLabels[stage]} teacher` : 'Student',
-      city: character.city,
+      ...residenceLocation(character.city), ...birthLocation(character.city),
       health: random.integer(70, 98),
       alive: true,
       stage, ...(cohortId && { cohortId }),
@@ -58,8 +59,8 @@ export function createSchoolClass(life: Life, stage: SchoolStage, legacyAppearan
 export function createProgramClass(life: Life, enrollment: Enrollment): SchoolContact[] {
   const seed = Array.from(enrollment.id).reduce((state, letter) => Math.imul(state ^ letter.charCodeAt(0), 16777619), life.seed);
   const random = seededRandom(seed);
-  const pickName = npcNamePicker(life);
   const city = institutionById.get(enrollment.institutionId)?.city ?? life.character.city;
+  const pickName = npcNamePicker(life, false, city);
   const program = programById.get(enrollment.programId);
   const entryAge = program?.level === 'postgraduate' ? 18 + programYears(program) - program.duration : 18;
   return Array.from({ length: 7 }, (_, index) => {
@@ -73,7 +74,7 @@ export function createProgramClass(life: Life, enrollment: Enrollment): SchoolCo
       id, role, ...identity, appearance, genetics: founderGenetics(appearance), cohortId: enrollment.id, stage: enrollment.level,
       occupation: role,
       age, ...(professor ? {} : { graduationAge: age + enrollment.duration }), friend: false,
-      city, health: random.integer(70, 98), alive: true,
+      ...residenceLocation(city), ...birthLocation(city), health: random.integer(70, 98), alive: true,
       bond: {
         affection: random.integer(24, 60), trust: random.integer(20, 50), respect: random.integer(32, 65),
         compatibility: random.integer(24, 76), resentment: random.integer(0, 8), familiarity: random.integer(10, 24),

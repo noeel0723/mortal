@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { cinemaOptions, opensCinema, type ActivityControl } from '../src/activityView';
 import { activityCatalog } from './activityCatalog';
-import { afterpartyVisible, nightlife, nightlifeCompanions, nightlifeIds, nightlifeIssue, nightlifePrice } from '../src/engine/nightlife';
+import { afterpartyVisible, nightlife, nightlifeCompanions, nightlifeIds, nightlifeIssue, nightlifePrice, nightlifeVenue } from '../src/engine/nightlife';
 import type { NightlifeAction, NightlifeId } from '../src/engine/nightlife';
 import { walkIssue, walkMinutes, walkPaces, wellbeingIssue } from '../src/engine/wellbeing';
 import type { WalkPlan } from '../src/engine/wellbeing';
@@ -17,7 +17,9 @@ import { assetById, assetKinds } from '../src/data/shops';
 import { institutions, programById, schoolCampuses } from '../src/data/academics';
 import { clubLeadershipTitle, clubOffered, isSchoolClubId, schoolClub, schoolClubIds } from '../src/data/schoolClubs';
 import type { AssetListing } from '../src/data/shops';
-import { backgroundLabels, cities, genderLabels, talentLabels } from '../src/data/veyra';
+import { backgroundLabels, genderLabels, talentLabels } from '../src/data/veyra';
+import { countries, countryCities, countryOf } from '../src/data/geography';
+import { venueFor } from '../src/data/localVenues';
 import { contactBondRows, contactConnectionGroups, contactHistory, contactMenus, contactProfileRows, contactRole } from '../src/contactView';
 import { householdGroups } from '../src/householdView';
 import { communicationEnded, relationshipCondition, relationshipSatisfaction } from '../src/engine/relationships';
@@ -61,7 +63,7 @@ import type { AccessoryField, CosmeticSelection } from '../src/personalCareView'
 import { propertyIssue, propertyQuote } from '../src/engine/property';
 import { assetArt } from '../src/portraits/assetArt';
 import { assetDetails, householdRows, housingControls, listingsFor, ownedListings, ownershipDetail, propertyCategories, residenceLabel, shoppingCategory } from '../src/propertyView';
-import { instrumentNames } from '../src/engine/investments';
+import { investmentName } from '../src/engine/investments';
 import { estateHistory, estateRows, familyMilestoneRows, finalAssetRows, finalSkillRows, financeSummaryRows, findFund, funds, fundView, loanView, parseCashAmount, retirementView, savingsControls, savingsHistory, savingsRows } from '../src/wealthView';
 import type { FinanceControl } from '../src/wealthView';
 import { activeCoworkers, supervisorFor } from '../src/engine/workplace';
@@ -346,7 +348,7 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
     if (target === 'style-care') return styleScreens[styleScreen(value)];
     if (isSocialPage(target)) return localSocialTitle(life, target, value);
     const instrument = target === 'fund' ? findFund(value) : undefined;
-    if (instrument) return instrumentNames[instrument];
+    if (instrument) return investmentName(life, instrument);
     if (target === 'education' && schoolTitle) return schoolTitle;
     if (target === 'acquaintance-source') {
       const source = acquaintanceSource(value);
@@ -453,7 +455,8 @@ function IdentityPage({ life }: { life: Life }) {
   const [selection, select] = useState<IdentityMenu>();
   const [name, editName] = useState({ firstName: '', lastName: '' });
   const values = identityValues(life);
-  const issue = nameChangeIssue(name.firstName, name.lastName);
+  const mononym = countryOf(life.character.birthCity) === 'id';
+  const issue = nameChangeIssue(name.firstName, name.lastName, mononym);
   const save = async (action: Action) => {
     if (await dispatch(action)) select(undefined);
   };
@@ -476,7 +479,7 @@ function IdentityPage({ life }: { life: Life }) {
         }}>
           <label>First name<input value={name.firstName} maxLength={28} required
             onChange={(event) => editName({ ...name, firstName: event.target.value })} /></label>
-          <label>Last name<input value={name.lastName} maxLength={28} required
+          <label>{mononym ? 'Last name (optional)' : 'Last name'}<input value={name.lastName} maxLength={28} required={!mononym}
             onChange={(event) => editName({ ...name, lastName: event.target.value })} /></label>
           {issue && <p>{issue}</p>}
           <Button type="submit" kind="primary" disabled={busy || !!issue}>Save Name</Button>
@@ -504,6 +507,7 @@ function AppointmentDialog({ title, icon, appointments, close, children }: {
           disabled={busy || !!option.issue} onClick={() => void dispatch(option.action).then((ok) => { if (ok) close(); })}>
           <span>{option.label}</span>{option.fee && <strong>{option.fee}</strong>}
         </Button>
+        {option.facility && <p className="healthcare-hint">{option.facility}</p>}
         {option.reputation !== undefined && <PageMeter label="Reputation" value={option.reputation} />}
         {option.coverage && <p className="healthcare-hint">{option.coverage}</p>}
         {option.asksParent && <p className="healthcare-hint">Booking this visit asks a parent to cover the fee.</p>}
@@ -615,7 +619,8 @@ function FertilityPage({ life }: { life: Life }) {
         onDismiss={() => { if (!busy) select(undefined); }}>
         <div className="healthcare-dialog-body">
           <p>{fertilityPrompts[selection]}</p>
-          <Rows items={[{ label: selection === 'donate-sperm' ? 'Clinic payment' : 'Appointment cost', value: money(quote.fee) }]} />
+          <Rows items={[{ label: 'Clinic', value: venueFor(life.character.city, 'clinic').name },
+            { label: selection === 'donate-sperm' ? 'Clinic payment' : 'Appointment cost', value: money(quote.fee) }]} />
           {quote.issue && <p className="healthcare-hint" role="status">{quote.issue}</p>}
           <Feedback error={problem} />
           <Button kind="primary" disabled={busy || !!quote.issue} onClick={() => {
@@ -671,7 +676,7 @@ function ActiveSchoolClub({ enrollment, go }: { enrollment: Enrollment; go: Navi
 function SchoolPage({ life, go, showingDetails }: { life: Life; go: Navigate; showingDetails: boolean }) {
   const enrollment = life.academic.enrollment!;
   const stage = academicProgramName(enrollment.programId);
-  const originalCampus = enrollment.institutionId === `public-${life.character.city}`;
+  const originalCampus = isSchoolStage(enrollment.level) && enrollment.institutionId === schoolCampuses(life.character.city, enrollment.level)[0].id;
   const name = originalCampus ? institutionCard(life, enrollment).name : institutionName(enrollment.institutionId);
   return <>
     <div className="school-summary">
@@ -712,7 +717,7 @@ function AcademicActivityRows({ life }: { life: Life }) {
 function EducationPrograms({ life, go }: { life: Life; go: Navigate }) {
   const [institution, setInstitution] = useState(() => {
     if (life.academic.qualifications.some(({ level }) => level === 'undergraduate')) return '';
-    return institutions.find(({ id, city }) => city === life.character.city && id.endsWith('-university'))?.id ?? '';
+    return institutions.find(({ city, type }) => city === life.character.city && type === 'university')?.id ?? '';
   });
   const available = availableProgramGroups(life);
   if (!available.length) return <p className="play-empty">Programs open at age 18.</p>;
@@ -783,7 +788,7 @@ function JobListings({ life, go, type, filters, setFilters }: {
           <option value="">All industries</option>{industries.map((industry) => <option key={industry}>{industry}</option>)}
         </select></label>
         <label>Location<select value={filters.city} onChange={(event) => setFilters({ ...filters, city: event.target.value as JobFilters['city'] })}>
-          <option value="">All cities</option>{cities.map((city) => <option key={city}>{city}</option>)}
+          <option value="">All cities</option>{countryCities(countryOf(life.character.city)).map((city) => <option key={city}>{city}</option>)}
         </select></label>
         <label>Eligibility<select value={filters.eligible ? 'eligible' : 'all'} onChange={(event) => setFilters({ ...filters, eligible: event.target.value === 'eligible' })}>
           <option value="all">All jobs</option><option value="eligible">Eligible jobs only</option>
@@ -931,7 +936,7 @@ function WealthPage({ life, page, detail, go }: { life: Life; page: 'banking' | 
     const action = { type: 'retire' } as const;
     const control = careerControl(life, action, 'Retire', 'retire');
     return <>
-      <PageGroup title="Veyra Pension"><Rows items={model.rows} />
+      <PageGroup title={`${life.world.country} Pension`}><Rows items={model.rows} />
         {life.career.retiredYear === null && <MenuRow title="Retire" icon="retire" detail={control.issue ?? 'Ends employment and opens eligible pension payments.'}
           disabled={busy || !!control.issue} opensDialog onClick={() => select({ label: 'Retire', detail: 'This ends employment permanently.', action })} />}
       </PageGroup>
@@ -946,7 +951,7 @@ function WealthPage({ life, page, detail, go }: { life: Life; page: 'banking' | 
     return <><PageGroup title="Holding"><Rows items={model.rows} /></PageGroup><PageGroup title="Buy Units">{rows(model.buy)}</PageGroup>
       {!!model.sell.length && <PageGroup title="Sell Units">{rows(model.sell)}</PageGroup>}{modal}</>;
   }
-  return <PageGroup title="Veyra Funds">{funds(life).map((item) => <MenuRow key={item.id} title={item.name} icon={item.icon}
+  return <PageGroup title={`${life.world.country} Funds`}>{funds(life).map((item) => <MenuRow key={item.id} title={item.name} icon={item.icon}
     detail={item.detail} onClick={() => go('fund', item.id)} />)}</PageGroup>;
 }
 
@@ -983,6 +988,9 @@ function WorldCity({ life, city }: { life: Life; city: City }) {
       <MenuRow title={`Move to ${city}`} icon="train" detail={report.issue ?? `Moving cost ${report.fee}`} opensDialog
         disabled={busy || !!report.issue} onClick={() => setConfirm(true)} />
     </PageGroup>}
+    {report.places.filter(({ names }) => names.length).map(({ title, names }) => <PageGroup key={title} title={title}>
+      {names.map((name) => <MenuRow key={name} title={name} />)}
+    </PageGroup>)}
     {confirm && <DetailDialog title="Confirm Relocation" onDismiss={() => setConfirm(false)}>
       <p>{relocationDescription}</p>
       <Rows items={[{ label: 'Moving cost', value: report.fee }]} />
@@ -1169,6 +1177,7 @@ function NightlifePage({ life }: { life: Life }) {
   const { busy, dispatch, problem, clearMessage } = useGame();
   const [selection, select] = useState<NightlifeAction>();
   const option = selection && nightlife[selection.outing];
+  const venue = selection && nightlifeVenue(life, selection.outing);
   const companions = selection ? nightlifeCompanions(life, selection.outing) : [];
   const issue = selection && nightlifeIssue(life, selection);
   const note = selection && {
@@ -1191,7 +1200,7 @@ function NightlifePage({ life }: { life: Life }) {
       {nightlifeIds.filter((id) => id !== 'afterparty' || afterpartyVisible(life)).map((id) => {
         const item = nightlife[id];
         return <MenuRow key={id} title={item.title} icon={item.icon} opensDialog
-          detail={life.character.age < item.age ? `Available from age ${item.age}` : item.description}
+          detail={life.character.age < item.age ? `Available from age ${item.age}` : nightlifeVenue(life, id)?.name ?? item.description}
           disabled={busy || !!life.character.causeOfDeath} onClick={() => open(id)} />;
       })}
     </FlatDirectory>
@@ -1212,7 +1221,10 @@ function NightlifePage({ life }: { life: Life }) {
         {(selection.outing === 'club' || selection.outing === 'house-party') && life.character.age >= option.age &&
           <label className="nightlife-option"><input type="checkbox" checked={!!selection.flirt}
             onChange={(event) => select({ ...selection, flirt: event.target.checked })} /> Open to flirting</label>}
-        <Rows items={[{ label: 'Cost', value: money(nightlifePrice(life, selection.outing)) }]} />
+        <Rows items={[
+          ...(venue ? [{ label: 'Venue', value: venue.name }] : []),
+          { label: 'Cost', value: money(nightlifePrice(life, selection.outing)) },
+        ]} />
         {issue && <p className="healthcare-hint" role="status">{issue}</p>}
         <Feedback error={problem} />
         <Button type="submit" kind="primary" disabled={busy || !!issue}>{selection.outing === 'afterparty' ? 'Go to the Afterparty' : 'Go Out'}</Button>
@@ -1250,7 +1262,7 @@ function SalonSpaPage({ life }: { life: Life }) {
             onChange={(event) => select({ ...selection, index: Number(event.target.value) })}>
             {choices.map((item, index) => <option key={item.label} value={index}>{item.label}</option>)}
           </select></label>
-          <Rows items={[{ label: 'Cost', value: money(quote.fee) }]} />
+          <Rows items={[{ label: 'Venue', value: venueFor(life.character.city, 'salon').name }, { label: 'Cost', value: money(quote.fee) }]} />
           {quote.issue && <p className="healthcare-hint" role="status">{quote.issue}</p>}
           <Feedback error={problem} />
           <Button type="submit" kind="primary" disabled={busy || !!quote.issue}>{selection.service.confirm}</Button>
@@ -1663,7 +1675,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       const enrollment = life.academic.enrollment;
       if (!enrollment || !isSchoolStage(enrollment.level)) return <p className="play-empty">You are not enrolled in school.</p>;
       return <FlatDirectory label="Available school campuses">
-        {schoolCampuses(character.city).map(({ id, name }) => {
+        {schoolCampuses(character.city, enrollment.level).map(({ id, name }) => {
           const current = enrollment.institutionId === id;
           const item = academicControl(life, { type: 'change-school', institutionId: id }, name, 'school');
           return <MenuRow key={id} icon="school" title={name} detail={current ? 'Current school' : item.issue ??
@@ -1878,7 +1890,10 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
           { label: character.causeOfDeath ? 'Age at death' : 'Age', value: character.age },
           { label: 'Gender identity', value: genderLabels[playerGender(character)] },
           { label: 'Birth city', value: character.birthCity },
+          { label: 'Birth country', value: character.birthCountry ?? countries[countryOf(character.birthCity)].name },
+          { label: 'Nationality', value: countries[character.nationality ?? countryOf(character.birthCity)].name },
           { label: 'Current city', value: character.city },
+          { label: 'Current country', value: character.country },
           { label: 'Year', value: life.year },
           { label: 'Education', value: educationStatus(life) },
           ...profileHealthRows(life),
@@ -2148,7 +2163,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'world': {
       const overview = worldOverview(life);
       return <>
-        <PageGroup title="Veyra"><Rows items={overview.countryRows} /></PageGroup>
+        <PageGroup title={character.country}><Rows items={overview.countryRows} /></PageGroup>
         <PageGroup title="Reports">
           {worldReports.map((item) => <MenuRow key={item.id} icon={item.icon} title={item.label} onClick={() => go(`world-${item.id}`)} />)}
         </PageGroup>
@@ -2157,18 +2172,18 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       </>;
     }
     case 'world-cities':
-      return <PageGroup title="Veyra">{compareCities(life).map((item) => <MenuRow key={item.id} icon="location" title={item.city}
+      return <PageGroup title={character.country}>{compareCities(life).map((item) => <MenuRow key={item.id} icon="location" title={item.city}
         detail={item.detail} onClick={() => go('world-city', item.id)} />)}</PageGroup>;
     case 'world-city': {
       const city = cityFromSlug(detail?.split('~')[0]);
-      return city ? <WorldCity key={city} life={life} city={city} /> : <p className="play-empty">This city is unavailable.</p>;
+      return city && countryOf(city) === countryOf(character.city) ? <WorldCity key={city} life={life} city={city} /> : <p className="play-empty">This city is unavailable.</p>;
     }
     case 'world-industries':
       return industryReport(life).map(({ industry, rows }) => <PageGroup key={industry} title={industry}><Rows items={rows} /></PageGroup>);
     case 'world-news': {
       const articles = currentNews(life);
       return <>
-        <p className="play-empty">Fictional news from your Veyra simulation.</p>
+        <p className="play-empty">Fictional news from your simulation in {character.country}.</p>
         {([['This Year', true], ['Earlier Headlines', false]] as const).map(([label, current]) => {
           const items = articles.filter(({ year }) => (year === life.year) === current);
           return items.length || current ? <PageGroup key={label} title={label}>

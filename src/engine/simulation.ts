@@ -1,3 +1,4 @@
+import { venueFor } from '../data/localVenues.ts';
 import { advancePersonalStyle, applyStyle, finishStyleOnDeath, logStyle } from './personalStyle.ts';
 import { eventById, events } from '../data/events.ts';
 import { libraryEvents, libraryFriendEvent } from '../data/libraryEvents.ts';
@@ -593,7 +594,8 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
         if (count < 4) incidentalPractice(life, 'writing', 1, 25);
         effects = { smarts: Math.max(0, 2 - Math.floor(count / 2)), happiness: count < 4 ? 1 : 0 };
       }
-      record(life, academic ? 'school' : 'life', activityStory(life, activity), effects);
+      const story = activityStory(life, activity);
+      record(life, academic ? 'school' : 'life', activity === 'go-to-library' ? `${venueFor(life.character.city, 'library').name}: ${story}` : story, effects);
       if (activity === 'study' && life.academic.enrollment) {
         enqueueNotice(life, item.title, resultMeter('Grades', beforeGrades, life.academic.enrollment.performance));
       } else if (activity !== 'go-to-library' || !visitLibrary(life)) {

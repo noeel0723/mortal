@@ -1,5 +1,5 @@
 import { agreements, breachKinds, concerns, conflictStates, episodeKinds, episodeLimit, memoryKinds, milestoneKinds } from '../engine/relationshipTypes.ts';
-import { cities } from '../data/veyra.ts';
+import { isCity } from '../data/geography.ts';
 import type { Life } from '../engine/types.ts';
 
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -52,9 +52,9 @@ export function validateRelationships(life: Life, ids: ReadonlySet<string>) {
       (state.grief.lastMemorial !== undefined && (!date(state.grief.lastMemorial) || state.grief.lastMemorial < state.grief.since)))) return false;
     if (state.confidence !== undefined && (!object(state.confidence) || !date(state.confidence.shared) ||
       (state.confidence.recipient !== undefined && (typeof state.confidence.recipient !== 'string' || state.confidence.recipient === id || !ids.has(state.confidence.recipient))))) return false;
-    if (state.visit !== undefined && (!object(state.visit) || !date(state.visit.year) || !valueIn(cities, state.visit.city))) return false;
+    if (state.visit !== undefined && (!object(state.visit) || !date(state.visit.year) || !isCity(state.visit.city))) return false;
     if (state.move !== undefined && (!object(state.move) || !integer(state.move.year, character.birthYear, year + 1) ||
-      (state.move.city !== undefined && !valueIn(cities, state.move.city)))) return false;
+      (state.move.city !== undefined && !isCity(state.move.city)))) return false;
     if (state.promise !== undefined && (!object(state.promise) || !date(state.promise.year) || state.promise.due !== state.promise.year + 1 ||
       !valueIn(['time', 'support'], state.promise.kind) || !valueIn(['pending', 'kept', 'broken'], state.promise.status))) return false;
     const kinds = new Set<string>();

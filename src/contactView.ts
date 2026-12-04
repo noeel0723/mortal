@@ -1,4 +1,6 @@
 import { genderLabels } from './data/veyra.ts';
+import { countries, countryOf } from './data/geography.ts';
+import { venueById } from './data/localVenues.ts';
 import { employerById } from './data/employers.ts';
 import { jobById } from './data/jobs.ts';
 import { specialties } from './data/professions.ts';
@@ -84,7 +86,9 @@ export function contactProfileRows(life: Life, person: Contact) {
     ...(person.birthSurname && person.birthSurname !== lastNameOf(person) ? [{ label: 'Birth surname', value: person.birthSurname }] : []),
     { label: venue ? 'Home city' : 'City', value: person.city },
     ...(venue ? [{ label: `${venue.kind} city`, value: venue.city }] : []),
-    ...(person.birthCity ? [{ label: 'Birthplace', value: person.birthCity }] : []),
+    { label: 'Current country', value: countries[countryOf(person.city)].name },
+    ...(person.birthCity ? [{ label: 'Birthplace', value: `${person.birthCity}, ${countries[countryOf(person.birthCity)].name}` }] : []),
+    ...(person.nationality ? [{ label: 'Nationality', value: countries[person.nationality].name }] : []),
     { label: 'Occupation', value: person.occupation },
     ...(person.alive && employer ? [{ label: 'Employer', value: employer.name }] : []),
     ...(work && person.alive && employer ? [{ label: 'Workplace role', value: work.role }] : []),
@@ -109,6 +113,8 @@ export function contactProfileRows(life: Life, person: Contact) {
     ...(profile.firstMeeting ? [
       { label: 'Met at age', value: profile.firstMeeting.year - life.character.birthYear },
       { label: 'First met', value: profile.firstMeeting.source },
+      ...(profile.firstMeeting.place && 'venueId' in profile.firstMeeting.place && profile.firstMeeting.place.venueId ?
+        [{ label: 'First meeting venue', value: venueById.get(profile.firstMeeting.place.venueId)!.name }] : []),
       { label: 'First meeting', value: profile.firstMeeting.year },
     ] : []),
     ...(profile.friendsSince !== null ? [{ label: 'Friends since', value: profile.friendsSince }] : []),

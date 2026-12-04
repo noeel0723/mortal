@@ -1,9 +1,13 @@
 import type { Industry } from '../engine/careerTypes.ts';
 import type { City } from '../engine/types.ts';
+import { cityCatalog, cityIds, cityIdFor } from './geography.ts';
+import type { CityId, CountryId } from './geography.ts';
+import { jobs } from './jobs.ts';
+import { venueFor } from './localVenues.ts';
 
-type Employer = { id: string; name: string; city: City; industries: readonly Industry[]; stability: number; payFlex: number; culture: number };
+type Employer = { id: string; name: string; city: City; cityId: CityId; countryId: CountryId; type: 'employer'; industries: readonly Industry[]; stability: number; payFlex: number; culture: number };
 
-export const employers: readonly Employer[] = [
+const legacyEmployers: readonly Omit<Employer, 'cityId' | 'countryId' | 'type'>[] = [
   { id: 'tidebyte', name: 'Tidebyte Systems', city: 'Alder Bay', industries: ['Technology'], stability: 72, payFlex: 68, culture: 62 },
   { id: 'signalworks', name: 'Signalworks Veyra', city: 'Northwick', industries: ['Technology', 'Engineering'], stability: 80, payFlex: 56, culture: 65 },
   { id: 'lifeline', name: 'Lifeline Medical Centre', city: 'Northwick', industries: ['Healthcare'], stability: 91, payFlex: 42, culture: 58 },
@@ -20,7 +24,32 @@ export const employers: readonly Employer[] = [
   { id: 'inkwater', name: 'Inkwater Studio', city: 'Alder Bay', industries: ['Creative & Media'], stability: 65, payFlex: 67, culture: 74 },
   { id: 'northprint', name: 'Northprint Press', city: 'Northwick', industries: ['Creative & Media'], stability: 77, payFlex: 53, culture: 67 },
 ];
+
+const employerNames = {
+  us: (name: string) => [`${name} Systems`, `${name} Credit & Advisory`, `${name} Learning Institute`, `${name} Market Group`],
+  jp: (name: string) => [`${name} Systems`, `${name} Sōgō Office`, `${name} Gakuen`, `${name} Shōten Group`],
+  id: (name: string) => [`PT ${name} Teknologi`, `Kantor Konsultan ${name}`, `Yayasan Pendidikan ${name}`, `PT Niaga ${name}`],
+};
+const sectors = [
+  ['technology', ['Technology', 'Engineering', 'Creative & Media']],
+  ['services', ['Finance', 'Legal', 'Administration']],
+  ['education', ['Education']],
+  ['market', ['Retail', 'Hospitality']],
+  ['health', ['Healthcare']],
+] as const satisfies readonly (readonly [string, readonly Industry[]])[];
+
+const localEmployers = cityIds.flatMap((id): Employer[] => {
+  const { countryId, name: city, identity } = cityCatalog[id];
+  if (countryId === 'veyra') return [];
+  const names = [...employerNames[countryId](identity), venueFor(city, 'hospital').name];
+  return sectors.map(([key, industries], index) => ({ id: `${id}-${key}-employer`, name: names[index]!, city, cityId: id, countryId, type: 'employer',
+    industries, stability: 72 + index * 3, payFlex: 63 - index * 3, culture: 61 + index }));
+});
+export const employers: readonly Employer[] = [
+  ...legacyEmployers.map((employer): Employer => ({ ...employer, cityId: cityIdFor(employer.city), countryId: 'veyra', type: 'employer' })), ...localEmployers,
+];
 export const employerById = new Map(employers.map((employer) => [employer.id, employer]));
+export const employersIn = (countryId: CountryId) => employers.filter((employer) => employer.countryId === countryId);
 
 const openingGroups = [
   { employers: ['orchard', 'harbour-hall', 'switchback'], jobs: ['retail-assistant', 'cashier', 'weekend-cashier', 'retail-supervisor', 'store-manager'] },
@@ -50,6 +79,10 @@ for (const group of openingGroups) {
   for (const job of group.jobs) {
     openingEmployers.set(job, [...(openingEmployers.get(job) ?? []), ...group.employers.map((id) => employerById.get(id)!)]);
   }
+}
+for (const job of jobs) {
+  const local = localEmployers.filter(({ industries }) => industries.includes(job.industry));
+  openingEmployers.set(job.id, [...(openingEmployers.get(job.id) ?? []), ...local]);
 }
 
 export const employersForJob = (jobId: string): readonly Employer[] => openingEmployers.get(jobId) ?? [];
