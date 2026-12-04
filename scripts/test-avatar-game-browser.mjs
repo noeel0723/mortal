@@ -198,7 +198,9 @@ try {
     ['Mullet', 'Plum', 'Round', 'Smile', 'Light Stubble', 'Freckles']);
 
   const readLife = async () => JSON.parse((await page.evaluate(saveSlot, { id })).payload);
-  await openPlayPage(page, id, 'style-care/wardrobe');
+  await openPlayPage(page, id, 'activities');
+  await click('Accessories');
+  await click('Outfit');
   await click('Change Basic Outfit');
   const basic = page.getByRole('dialog', { name: 'Change Basic Outfit' });
   await basic.getByLabel('Selection').selectOption({ label: 'Denim Jacket' });
@@ -207,6 +209,7 @@ try {
   await checkLayer(basicPreview, 'outfit', 'aligned', 'outfit_male_basic_denim_jacket');
   await click('Confirm');
   await basic.waitFor({ state: 'hidden' });
+  await checkLayer(header, 'outfit', 'aligned', 'outfit_male_basic_denim_jacket');
   assert.equal((await readLife()).character.bank, character.bank);
   const item = 'ferrari-jacket';
   const fee = styleQuote(life, { type: 'personal-style', change: 'buy', item }).fee;
@@ -253,7 +256,11 @@ try {
   const accessoryPreview = page.getByRole('img', { name: 'Accessory preview', exact: true });
   const hats = page.getByLabel('Hat', { exact: true });
   const eyewear = page.getByLabel('Glasses', { exact: true });
+  await click('Headwear');
   await hats.selectOption('Black Cap');
+  await checkLayer(accessoryPreview, 'headwear', 'aligned', 'headwear_male_basic_black_cap');
+  await click('Save Accessories');
+  await click('Eyewear');
   await eyewear.selectOption('Square Frames');
   assert.ok(await eyewear.locator('option[value="Prescription Frames"]').isDisabled());
   await checkPortrait(accessoryPreview, 13);
@@ -264,6 +271,7 @@ try {
   const shopName = 'Ferrari Racing Cap';
   const shopId = 'ferrari-racing-cap';
   const shop = page.getByRole('dialog', { name: shopName });
+  await click('Headwear');
   await click('Accessory Shop');
   await click(shopName);
   const shopPreview = shop.getByRole('img', { name: 'Style preview' });
@@ -284,12 +292,12 @@ try {
   await checkPortrait(profile, 13);
   if (process.env.MORTAL_CAPTURE_AVATAR) await profile.screenshot({ path: '.expo/web-qa/male-accessories-game-profile.png' });
   await openPlayPage(page, id, 'accessories');
-  await click('Accessory Shop');
-  await click(shopName);
-  await click('Unequip');
-  await shop.waitFor({ state: 'hidden' });
+  await click('Headwear');
+  await click(`Unequip ${shopName}`);
+  await page.getByRole('dialog', { name: 'Headwear' }).waitFor({ state: 'hidden' });
   await checkLayer(header, 'headwear', 'aligned', 'headwear_male_basic_black_cap');
-  await openPlayPage(page, id, 'accessories');
+  assert.ok((await readLife()).personalCare.style.owned[shopId]);
+  await click('Headwear');
   await hats.selectOption('None');
   await checkPortrait(accessoryPreview, 12);
   assert.equal(await accessoryPreview.locator('[data-avatar-slot="frontHair"]').evaluate((img) => getComputedStyle(img).clipPath), 'none');
@@ -320,6 +328,7 @@ try {
   await page.locator('dialog[data-life-event][open]').waitFor();
   await acknowledgeEvents(page);
   await page.goto(new URL(`#play/${id}/accessories`, url).href);
+  await click('Eyewear');
   assert.equal(await eyewear.locator('option[value="Prescription Frames"]').isDisabled(), false);
   await eyewear.selectOption('Prescription Frames');
   await checkPortrait(accessoryPreview, 13);
@@ -327,6 +336,7 @@ try {
   await click('Save Accessories');
   await checkPortrait(header, 13);
   assert.equal((await readLife()).character.appearance.accessories.glasses, 'Prescription Frames');
+  await click('Eyewear');
   await click('Accessory Shop');
   await click('Amber Ear Clips');
   const amber = page.getByRole('dialog', { name: 'Amber Ear Clips' });

@@ -16,6 +16,7 @@ import type { SkillAction, SkillState } from './skillTypes.ts';
 import type { LifestyleAction, LifestyleState } from './lifestyleState.ts';
 import type { WorldState } from './worldTypes.ts';
 import type { WealthAction, WealthState } from './wealthTypes.ts';
+import type { WalkPlan } from './wellbeing.ts';
 
 export const stats = ['health', 'happiness', 'smarts', 'looks', 'charisma', 'discipline', 'athleticism', 'creativity', 'stress', 'reputation'] as const;
 export type Stat = typeof stats[number] | 'energy'; // Existing saves retain their historical energy value and effects.
@@ -169,6 +170,7 @@ export type Action =
   | { type: 'healthcare'; visit: HealthVisit }
   | { type: 'medical'; visit: MedicalVisit }
   | { type: 'activity'; activity: 'go-to-library' | 'rest' | 'walk' | 'study' | 'library' | 'socialize' | 'extracurricular' | 'academic-talk' | 'exams' }
+  | { type: 'walk-session'; plan: WalkPlan }
   | { type: 'talk'; person: string }
   | { type: 'befriend'; person: string }
   | { type: 'interact'; person: string; activity: RelationshipActivity }

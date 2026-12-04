@@ -31,7 +31,8 @@ try {
     const love = directory.getByRole('button', { name: 'Love', exact: true });
     await love.getByText('Find love and meet new people', { exact: true }).waitFor();
     await doctor.getByText('Seek medical care.', { exact: true }).waitFor();
-    assert.deepEqual(await region.locator('.play-row-main > strong').allTextContents(), ['Doctor', 'Identity', 'Love']);
+    assert.deepEqual(await region.locator('.play-row-main > strong').allTextContents(),
+      ['Accessories', 'Doctor', 'Identity', 'Love', 'Mind & Body', 'Salon & Spa']);
     assert.equal(await region.getByRole('heading').count(), 0);
     assert.equal(await love.locator('.emoji').count(), 1);
     assert.equal(await love.locator('.play-row-chevron').count(), 1);
@@ -52,6 +53,28 @@ try {
     });
     assert.ok(Object.values(layout).every(Boolean), JSON.stringify({ width, ...layout }));
     if (process.env.MORTAL_CAPTURE_ACTIVITIES) await page.locator('.mortal-frame').screenshot({ path: `.expo/web-qa/activities-${width}.png` });
+    await button('Accessories').click();
+    await heading('Accessories').waitFor();
+    const accessories = page.getByRole('navigation', { name: 'Accessories menu' });
+    assert.deepEqual(await accessories.locator('.play-row-main > strong').allTextContents(), ['Eyewear', 'Headwear', 'Outfit']);
+    if (process.env.MORTAL_CAPTURE_ACTIVITIES) await page.locator('.mortal-frame').screenshot({ path: `.expo/web-qa/accessories-menu-${width}.png` });
+    for (const [category, label, hidden] of [['Eyewear', 'Glasses', 'Hat'], ['Headwear', 'Hat', 'Glasses']]) {
+      await button(category).click();
+      await dialog(category).getByRole('combobox', { name: label, exact: true }).waitFor();
+      assert.equal(await dialog(category).getByRole('combobox', { name: hidden, exact: true }).count(), 0);
+      assert.ok(await dialog(category).evaluate((node) => node.scrollWidth <= node.clientWidth && node.getBoundingClientRect().width <= innerWidth));
+      if (process.env.MORTAL_CAPTURE_ACTIVITIES && width === 390) {
+        await page.locator('.mortal-frame').screenshot({ path: `.expo/web-qa/accessories-${category.toLowerCase()}-390.png` });
+      }
+      await page.keyboard.press('Escape');
+      assert.equal(await button(category).evaluate((item) => item === document.activeElement), true);
+    }
+    await button('Outfit').click();
+    await heading('Outfit').waitFor();
+    await button('Change Basic Outfit').waitFor();
+    await button('Back to Accessories').click();
+    await heading('Accessories').waitFor();
+    await button('Back to Activities').click();
     await doctor.click();
     await heading('Doctor').waitFor();
     assert.deepEqual(await page.locator('[data-play-page="doctor"] .play-row-main > strong').allTextContents(),

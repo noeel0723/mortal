@@ -102,10 +102,30 @@ export const salonServices = {
   makeup: { title: 'Makeup & Styling', price: 920, age: 13, detail: 'Add subtle color around the cheeks and eyelids until Age Up.' },
   manicure: { title: 'Manicure', price: 540, age: 8, detail: 'Nail grooming is recorded in your care history.' },
   pedicure: { title: 'Pedicure', price: 600, age: 8, detail: 'Foot and nail grooming is recorded in your care history.' },
+  massage: { title: 'Massage', price: 1200, age: 13, detail: 'Book a massage and take a break.' },
+  tanning: { title: 'Spray Tan', price: 1050, age: 16, detail: 'Choose a spray tan shade.' },
+  waxing: { title: 'Waxing', price: 820, age: 13, detail: 'Choose an area for grooming.' },
 } as const;
 export type SalonService = keyof typeof salonServices;
+export const spaOptions = {
+  massage: [
+    { label: 'Relaxation', price: 1200, effects: { stress: -3 }, result: 'I took some time to unwind.' },
+    { label: 'Deep Tissue', price: 1650, effects: { stress: -4 }, result: 'I spent the session taking a break from my usual routine.' },
+    { label: 'Hot Stone', price: 1950, effects: { stress: -5 }, result: 'The quiet session helped me slow down.' },
+  ],
+  tanning: [
+    { label: 'Light', price: 1050, effects: { looks: 1 }, result: 'I chose a subtle finish.' },
+    { label: 'Bronze', price: 1320, effects: { looks: 1 }, result: 'I booked a warm bronze finish.' },
+    { label: 'Deep', price: 1580, effects: { looks: 1 }, result: 'I chose a deeper finish.' },
+  ],
+  waxing: [
+    { label: 'Eyebrows', price: 820, effects: { looks: 1 }, result: 'I had my brows tidied.' },
+    { label: 'Arms', price: 1220, effects: { looks: 1 }, result: 'I had my arms waxed.' },
+    { label: 'Legs', price: 1650, effects: { looks: 1 }, result: 'I had my legs waxed.' },
+  ],
+} as const;
 const barberServices = ['haircut', 'beard', 'color', 'treatment'] as const satisfies readonly SalonService[];
-const studioServices = ['haircut', 'color', 'treatment', 'makeup', 'manicure', 'pedicure'] as const satisfies readonly SalonService[];
+const studioServices = ['haircut', 'color', 'treatment', 'makeup', 'manicure', 'pedicure', 'massage', 'tanning', 'waxing'] as const satisfies readonly SalonService[];
 export const salonProviders = {
   corner: { name: 'Corner Barbers', scale: 1, focus: 'Precise cuts and beard work', treatmentSupport: 6, services: barberServices },
   studio: { name: 'Moss & Mirror Studio', scale: 1.22, focus: 'Color, styling and extended hair maintenance', treatmentSupport: 12, services: studioServices },

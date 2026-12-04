@@ -24,6 +24,9 @@ export const wellbeingActivities = {
 } as const satisfies Record<string, { label: string; title: string; detail: string; icon: Emoji; age: number; limit: number }>;
 
 export type WellbeingId = keyof typeof wellbeingActivities;
+export const walkPaces = ['Easy', 'Steady', 'Brisk'] as const;
+export const walkMinutes = [15, 30, 45, 60] as const;
+export type WalkPlan = { pace: typeof walkPaces[number]; minutes: typeof walkMinutes[number] };
 
 export const cinemaFilms = {
   comedy: { title: 'The Last Bus Home', genre: 'Comedy', showing: 'Matinee', base: 550, interests: ['acting', 'singing'], personality: 'outgoing' },
@@ -131,7 +134,7 @@ export function exerciseDetail(life: Life) {
 
 type Experience = { text: string; effects: Effect; meter: Stat; marker?: string; mealProgress?: boolean };
 
-function experience(life: Life, id: WellbeingId, film: string, repeat: number): Experience {
+function experience(life: Life, id: WellbeingId, film: string, repeat: number, walk?: WalkPlan): Experience {
   const { age, city, personality, attributes: { athleticism, health, happiness, stress } } = life.character;
   const { illness, effort, fitness, training, light } = physicalContext(life);
   const pressure = personalPressure(life);
@@ -149,7 +152,10 @@ function experience(life: Life, id: WellbeingId, film: string, repeat: number): 
         age < 12 ? ['I counted the dogs I passed on a walk near home.', 'I looked for interesting leaves along the neighborhood path.'] :
           gentle ? ['I followed a quiet route and stopped at a bench halfway.', 'I took an easy loop and gave myself time to catch my breath.'] :
             [`I walked through ${city} and took a street I usually pass by.`, 'I took a steady walk and stopped by the water on my way home.'];
-      return { text: story(options), effects: { health: gain, stress: relieve(stress >= 45 ? 3 : 2),
+      const reliefBonus = walk && !gentle && walk.minutes >= 30 ?
+        1 + Number(walk.pace === 'Brisk' || (walk.pace === 'Steady' && walk.minutes >= 45)) : 0;
+      const text = walk ? `I took a ${walk.minutes}-minute walk at ${walk.pace === 'Easy' ? 'an' : 'a'} ${walk.pace.toLowerCase()} pace.` : story(options);
+      return { text, effects: { health: gain, stress: relieve((stress >= 45 ? 3 : 2) + reliefBonus),
         happiness: Number(!illness && happiness < 55 && repeat === 0) }, meter: gain ? 'health' : 'stress', ...(gain ? { marker: physicalGainMarker } : {}) };
     }
     case 'rest': {
@@ -216,11 +222,19 @@ function experience(life: Life, id: WellbeingId, film: string, repeat: number): 
   }
 }
 
-function wellbeingPlan(life: Life, id: WellbeingId, film?: string) {
+function wellbeingPlan(life: Life, id: WellbeingId, film?: string, walk?: WalkPlan) {
+  if (walk && (!walkPaces.includes(walk.pace) || !walkMinutes.includes(walk.minutes))) return { issue: 'Choose a valid pace and duration.' };
   const issue = eligibility(life, id, film);
   if (issue || (id === 'movie' && film === undefined)) return { issue };
+  if (walk) {
+    const restriction = medicalMobilityIssue(life, 4 + (walk.pace === 'Brisk' ? 5 : 0) + (walk.minutes >= 45 ? 2 : 0));
+    if (restriction) return { issue: restriction };
+    if (physicalContext(life).light && (walk.pace === 'Brisk' || walk.minutes >= 45)) {
+      return { issue: 'Choose an easy or steady walk of 30 minutes or less right now.' };
+    }
+  }
   const repeat = count(life, id);
-  const result = experience(life, id, film ?? defaultCinemaFilm, repeat);
+  const result = experience(life, id, film ?? defaultCinemaFilm, repeat, walk);
   const attributes = life.character.attributes;
   const changed = (Object.keys(result.effects) as (Stat | 'bank')[]).filter((key): key is Stat =>
     key !== 'bank' && attributes[key] !== clamp(attributes[key] + (result.effects[key] ?? 0)));
@@ -234,8 +248,12 @@ export function wellbeingIssue(life: Life, id: WellbeingId, film?: string) {
   return wellbeingPlan(life, id, film).issue;
 }
 
-export function doWellbeing(life: Life, id: WellbeingId, film: string = defaultCinemaFilm) {
-  const { issue, result, changed, repeat } = wellbeingPlan(life, id, film);
+export function walkIssue(life: Life, walk: WalkPlan) {
+  return wellbeingPlan(life, 'walk', undefined, walk).issue;
+}
+
+export function doWellbeing(life: Life, id: WellbeingId, film: string = defaultCinemaFilm, walk?: WalkPlan) {
+  const { issue, result, changed, repeat } = wellbeingPlan(life, id, film, walk);
   if (!result) return issue;
   const attributes = life.character.attributes;
   if (id === 'walk' || id === 'rest') life.usedActions.push(`repeat:${id}`);

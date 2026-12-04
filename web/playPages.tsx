@@ -1,4 +1,4 @@
-import { careClinicalLink, defaultChoice, styleGroups, styleScreen, styleScreens, type StyleRow, type StyleScreen } from '../src/styleView';
+import { careClinicalLink, defaultChoice, salonSpaMenu, styleGroups, styleScreen, styleScreens, type StyleRow, type StyleScreen } from '../src/styleView';
 import { stylePreview, styleQuote } from '../src/engine/personalStyle';
 import { styleItems } from '../src/data/personalStyle';
 import { webAppearanceCatalog } from './appearanceCatalog';
@@ -6,6 +6,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { cinemaOptions, opensCinema, type ActivityControl } from '../src/activityView';
 import { activityCatalog } from './activityCatalog';
+import { walkIssue, walkMinutes, walkPaces, wellbeingIssue } from '../src/engine/wellbeing';
+import type { WalkPlan } from '../src/engine/wellbeing';
 import { lifestyleDetails, lifestyleFacts, lifestylePages, mindAndBodyGroups } from '../src/lifestyleView';
 import type { LifestyleGroup } from '../src/lifestyleView';
 import { isSocialPage, localSocialGroups, localSocialTitle, socialPages } from '../src/localSocialView';
@@ -43,8 +45,8 @@ import { accessoryIssue, applyAccessories, accessoryOptions, chooseGlasses, choo
 import type { Accessories } from '../src/engine/appearance';
 import { adoptionCandidates, adoptionIssue } from '../src/engine/adoption';
 import { findProcedure, procedures, surgeryIssue } from '../src/engine/plasticSurgery';
-import { accessoryFields, adoptionProfile, cosmeticDetails, cosmeticProgress, newCosmeticSelection, prescriptionDetail } from '../src/personalCareView';
-import type { CosmeticSelection } from '../src/personalCareView';
+import { accessoryFields, adoptionProfile, cosmeticDetails, cosmeticProgress, eyewearField, newCosmeticSelection, prescriptionDetail } from '../src/personalCareView';
+import type { AccessoryField, CosmeticSelection } from '../src/personalCareView';
 import { propertyIssue, propertyQuote } from '../src/engine/property';
 import { assetArt } from '../src/portraits/assetArt';
 import { assetDetails, householdRows, housingControls, listingsFor, ownedListings, ownershipDetail, propertyCategories, residenceLabel, shoppingCategory } from '../src/propertyView';
@@ -139,6 +141,8 @@ export const pageTitles = {
   love: 'Love',
   threesome: 'Threesome',
   'mind-body': 'Mind & Body',
+  'wellbeing-routines': 'Wellbeing & Routines',
+  'salon-spa': 'Salon & Spa',
   ...lifestylePages,
   doctor: 'Doctor',
   'medical-records': 'Health Records',
@@ -243,8 +247,10 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   love: 'activities',
   threesome: 'love',
   'mind-body': 'activities',
-  fitness: 'mind-body', nutrition: 'mind-body', sleep: 'mind-body', mental: 'mind-body', entertainment: 'mind-body', leisure: 'mind-body',
-  'my-lifestyle': 'mind-body', 'wellbeing-history': 'mind-body', 'shared-wellbeing': 'mind-body', gym: 'fitness',
+  'wellbeing-routines': 'statistics',
+  'salon-spa': 'activities',
+  fitness: 'wellbeing-routines', nutrition: 'wellbeing-routines', sleep: 'wellbeing-routines', mental: 'wellbeing-routines', entertainment: 'wellbeing-routines', leisure: 'wellbeing-routines',
+  'my-lifestyle': 'wellbeing-routines', 'wellbeing-history': 'wellbeing-routines', 'shared-wellbeing': 'wellbeing-routines', gym: 'fitness',
   skills: 'statistics',
   'skill-training': 'activities',
   skill: 'skills',
@@ -258,15 +264,21 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   achievements: 'menu',
 };
 
+function prescriptionAccessoryRoute(detail?: string) {
+  return detail === 'doctor' || detail?.startsWith('doctor~') === true;
+}
+
 export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: {
   life: Life; page: DetailPage; person?: Contact; schoolTitle?: string; detail?: string; go: Navigate;
 }) {
   let parent = parentPages[page] ?? 'journal';
   if (page === 'style-care' && detail === 'accessory-shop') parent = 'accessories';
   const doctorBack = page === 'doctor' ? doctorRoute(detail) : undefined;
-  const accessoriesBack = page === 'accessories' && (detail === 'doctor' || detail?.startsWith('doctor~'));
+  const accessoriesBack = page === 'accessories' && prescriptionAccessoryRoute(detail);
   if (doctorBack) parent = doctorBack.returnPage;
   if (accessoriesBack) parent = 'doctor';
+  if (page === 'accessories' && detail === 'outfit') parent = 'accessories';
+  if ((page === 'local-library' || page === 'gym') && detail === 'mind-body') parent = 'mind-body';
   if (page === 'reproductive-care' && (detail === 'journal' || detail === 'player-profile')) parent = detail;
   const origin = detail?.split('~')[1];
   const acquaintanceParent = page === 'person' ? acquaintanceSource(origin) : undefined;
@@ -287,8 +299,11 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if (trainingCategory) parent = 'skill-training';
   const parentDetail = doctorBack ? doctorBack.returnDetail : accessoriesBack ? detail?.slice(7) :
     page === 'shop-item' ? assetById.get(detail ?? '')?.kind : page === 'club-member' ? detail?.split('~')[0] :
-    ownedSection === 'asset-records' ? ownedOrigin : acquaintanceParent ?? trainingCategory;
+    ownedSection === 'asset-records' ? ownedOrigin :
+      (page === 'library-books' || page === 'reading-history') && detail === 'mind-body' ? detail : acquaintanceParent ?? trainingCategory;
   const titleFor = (target: GamePage, value?: string) => {
+    if (target === 'accessories' && value === 'outfit') return 'Outfit';
+    if (target === 'accessories' && prescriptionAccessoryRoute(value)) return 'Eyewear';
     if (target === 'style-care') return styleScreens[styleScreen(value)];
     if (isSocialPage(target)) return localSocialTitle(life, target, value);
     const instrument = target === 'fund' ? findFund(value) : undefined;
@@ -888,42 +903,159 @@ function StyleCarePage({ life, screen, go }: { life: Life; screen: StyleScreen; 
   </>;
 }
 
-function AccessoriesPage({ life, go }: { life: Life; go: Navigate }) {
-  const { busy, dispatch } = useGame();
+function AccessoryEditor({ life, field, go, onSaved }: { life: Life; field: AccessoryField; go: Navigate; onSaved?: () => void }) {
+  const { busy, dispatch, problem } = useGame();
   const [choices, setChoices] = useState<Accessories>(life.character.appearance.accessories ?? noAccessories);
   const { appearance, age } = life.character;
+  const { key, label, remove } = field;
   const issue = accessoryIssue(life, choices) ?? webAppearanceCatalog.accessoryChangeIssue(life, choices);
-  return <div className="play-group-content">
+  const eyewear = key === 'glasses';
+  const worn = appearance.wear?.[key];
+  const unequip = { type: 'personal-style', change: 'wear', slot: key } as const;
+  const unequipIssue = worn && (styleQuote(life, unequip).issue ?? webAppearanceCatalog.styleIssue(life, unequip));
+  function withChoice(value: Accessories[typeof key]) {
+    return key === 'glasses' ? chooseGlasses(life, choices, value as Accessories['glasses']) : { ...choices, hat: value as Accessories['hat'] };
+  }
+  async function save(action: Action) {
+    if (await dispatch(action)) onSaved?.();
+  }
+  return <div className="accessory-editor">
     <div className="profile-art"><Portrait appearance={applyAccessories(appearance, choices)} age={age} gender={life.character.gender} label="Accessory preview" large /></div>
     <div className="personal-care-form">
-      <div className="field-grid">{accessoryFields.map(({ key, label, remove }) =>
-        <label key={key}>{label}<select aria-label={label} value={choices[key]} onChange={(event) => {
+      <div className="field-grid">
+        <label>{label}<select aria-label={label} value={choices[key]} onChange={(event) => {
           const value = accessoryOptions[key].find((item) => item === event.target.value);
-          if (value) setChoices(key === 'glasses' ? chooseGlasses(life, choices, value as Accessories['glasses']) :
-            { ...choices, hat: value as Accessories['hat'] });
+          if (value) setChoices(withChoice(value));
         }}>
           {accessoryOptions[key].flatMap((item) => {
             const locked = item === 'Prescription Frames' && !hasVisionPrescription(life);
-            const candidate = key === 'glasses' ? chooseGlasses(life, choices, item as Accessories['glasses']) :
-              { ...choices, hat: item as Accessories['hat'] };
-            const unavailable = !!webAppearanceCatalog.accessoryChangeIssue(life, candidate);
+            const unavailable = !!webAppearanceCatalog.accessoryChangeIssue(life, withChoice(item));
             if (unavailable && item !== choices[key] && item !== 'Prescription Frames') return [];
             return [<option key={item} value={item} disabled={locked || unavailable}>
               {locked ? 'Prescription Frames (requires prescription)' : item === 'None' ? remove : unavailable ? `${item} (saved choice)` : item}
             </option>];
           })}
         </select></label>
-      )}</div>
-      {hasVisionPrescription(life) && <>
+      </div>
+      {eyewear && hasVisionPrescription(life) && <>
         <p className="healthcare-hint">{prescriptionDetail(life, choices)}</p>
         {choices.glasses !== 'None' && choices.glasses !== 'Prescription Frames' && <Button icon="glasses" disabled={busy}
           onClick={() => setChoices(chooseLenses(life, choices))}>{choices.prescription ? 'Use Cosmetic Lenses' : 'Use Prescribed Lenses'}</Button>}
       </>}
+      {worn && <>
+        <p className="healthcare-hint">Equipped from your collection: {styleItems[worn].name}</p>
+        <Button icon={field.icon} disabled={busy || !!unequipIssue} onClick={() => void save(unequip)}>Unequip {styleItems[worn].name}</Button>
+      </>}
+      {issue && issue !== 'These accessories are already equipped.' && <p className="healthcare-hint">{issue}</p>}
+      {onSaved && <Feedback error={problem} />}
       <Button icon="cart" onClick={() => go('style-care', 'accessory-shop')}>Accessory Shop</Button>
       <Button kind="primary" icon="accept" disabled={busy || !!issue}
-        onClick={() => void dispatch({ type: 'change-accessories', choices })}>Save Accessories</Button>
+        onClick={() => void save({ type: 'change-accessories', choices })}>Save Accessories</Button>
     </div>
   </div>;
+}
+
+function AccessoriesDirectory({ life, go }: { life: Life; go: Navigate }) {
+  const { busy, clearMessage } = useGame();
+  const [field, select] = useState<AccessoryField>();
+  return <>
+    <FlatDirectory label="Accessories menu">
+      {accessoryFields.map((item) => <MenuRow key={item.key} title={item.title} icon={item.icon} detail={item.detail} opensDialog
+        disabled={busy || !!life.character.causeOfDeath} onClick={() => { clearMessage(); select(item); }} />)}
+      <MenuRow title="Outfit" detail="Change your outfit" icon="shirt" chevron onClick={() => go('accessories', 'outfit')} />
+    </FlatDirectory>
+    {field && !life.pending && !life.notices.length &&
+      <DetailDialog title={field.title} titleIcon={<Icon name={field.icon} />} variant="accessories"
+        onDismiss={() => { if (!busy) { clearMessage(); select(undefined); } }}>
+        <AccessoryEditor key={field.key} life={life} field={field} go={go} onSaved={() => select(undefined)} />
+      </DetailDialog>}
+  </>;
+}
+
+const defaultWalk: WalkPlan = { pace: 'Easy', minutes: 30 };
+
+function MindAndBodyPage({ life, go }: { life: Life; go: Navigate }) {
+  const { busy, dispatch, problem, clearMessage } = useGame();
+  const [selection, select] = useState<'walk' | 'meditate'>();
+  const [walk, setWalk] = useState(defaultWalk);
+  const walking = selection === 'walk';
+  const firstWalkIssue = walkIssue(life, defaultWalk);
+  const meditationIssue = wellbeingIssue(life, 'meditate');
+  const issue = walking ? walkIssue(life, walk) : meditationIssue;
+  const action: Action = walking ? { type: 'walk-session', plan: walk } : { type: 'lifestyle', activity: 'meditate' };
+  return <>
+    <FlatDirectory label="Mind & Body menu">
+      <MenuRow title="Walk" detail={firstWalkIssue ?? 'Choose a pace and duration'} icon="walk" opensDialog
+        disabled={busy || !!firstWalkIssue} onClick={() => { clearMessage(); setWalk(defaultWalk); select('walk'); }} />
+      <MenuRow title="Meditate" detail={meditationIssue ?? 'Take a quiet moment'} icon="meditation" opensDialog
+        disabled={busy || !!meditationIssue} onClick={() => { clearMessage(); select('meditate'); }} />
+      <MenuRow title="Library" detail="Visit the public library" icon="library" chevron onClick={() => go('local-library', 'mind-body')} />
+      <MenuRow title="Gym" detail="Explore local gyms and memberships" icon="fitness" chevron onClick={() => go('gym', 'mind-body')} />
+    </FlatDirectory>
+    {selection && !life.pending && !life.notices.length && <DetailDialog title={walking ? 'Walk' : 'Meditate'}
+      titleIcon={<Icon name={walking ? 'walk' : 'meditation'} />} variant="activity" onDismiss={() => { if (!busy) select(undefined); }}>
+      <form className="activity-form field-grid" onSubmit={(event) => {
+        event.preventDefault();
+        if (!busy && !issue) void dispatch(action).then((ok) => { if (ok) select(undefined); });
+      }}>
+        {walking ? <>
+          <label>Pace<select value={walk.pace} onChange={(event) => {
+            const pace = walkPaces.find((option) => option === event.target.value);
+            if (pace) setWalk({ ...walk, pace });
+          }}>
+            {walkPaces.map((pace) => <option key={pace}>{pace}</option>)}
+          </select></label>
+          <label>Duration<select value={walk.minutes} onChange={(event) => {
+            const minutes = walkMinutes.find((option) => option === Number(event.target.value));
+            if (minutes) setWalk({ ...walk, minutes });
+          }}>
+            {walkMinutes.map((minutes) => <option key={minutes} value={minutes}>{minutes} minutes</option>)}
+          </select></label>
+        </> : <p>Take a few quiet minutes to settle your thoughts.</p>}
+        {issue && <p className="healthcare-hint" role="status">{issue}</p>}
+        <Feedback error={problem} />
+        <Button type="submit" kind="primary" disabled={busy || !!issue}>{walking ? 'Start Walk' : 'Meditate'}</Button>
+      </form>
+    </DetailDialog>}
+  </>;
+}
+
+function SalonSpaPage({ life }: { life: Life }) {
+  const { busy, dispatch, problem, clearMessage } = useGame();
+  const [selection, select] = useState<{ service: typeof salonSpaMenu[number]; index: number }>();
+  const available = (service: typeof salonSpaMenu[number]) =>
+    service.choices.filter(({ action }) => !webAppearanceCatalog.styleIssue(life, action));
+  const choices = selection ? available(selection.service) : [];
+  const choice = selection && choices[selection.index];
+  const quote = choice && styleQuote(life, choice.action);
+  return <>
+    <FlatDirectory label="Salon & Spa menu">
+      {salonSpaMenu.map((service) => <MenuRow key={service.title} title={service.title} detail={service.detail} icon={service.icon} opensDialog
+        disabled={busy || !!life.character.causeOfDeath} onClick={() => {
+          clearMessage();
+          select({ service, index: defaultChoice(life, { ...service, choices: available(service) }) });
+        }} />)}
+    </FlatDirectory>
+    {selection && !life.pending && !life.notices.length &&
+      <DetailDialog title={selection.service.title} titleIcon={<Icon name={selection.service.icon} />} variant="activity"
+        onDismiss={() => { if (!busy) select(undefined); }}>
+        {choice && quote ? <form className="activity-form field-grid" onSubmit={(event) => {
+          event.preventDefault();
+          if (!busy && !quote.issue) void dispatch(choice.action).then((ok) => { if (ok) select(undefined); });
+        }}>
+          {selection.service.visual && <div className="profile-art"><Portrait appearance={stylePreview(life, choice.action)}
+            age={life.character.age} gender={life.character.gender} label="Style preview" large /></div>}
+          <label>{selection.service.field}<select value={selection.index}
+            onChange={(event) => select({ ...selection, index: Number(event.target.value) })}>
+            {choices.map((item, index) => <option key={item.label} value={index}>{item.label}</option>)}
+          </select></label>
+          <Rows items={[{ label: 'Cost', value: money(quote.fee) }]} />
+          {quote.issue && <p className="healthcare-hint" role="status">{quote.issue}</p>}
+          <Feedback error={problem} />
+          <Button type="submit" kind="primary" disabled={busy || !!quote.issue}>{selection.service.confirm}</Button>
+        </form> : <p>There are no compatible options for your current appearance.</p>}
+      </DetailDialog>}
+  </>;
 }
 
 function AdoptionPage({ life }: { life: Life }) {
@@ -1061,10 +1193,11 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
 
   if (isSocialPage(page)) return localSocialGroups(life, page, detail).map((group) =>
     <PageGroup key={group.title} title={group.title}>
-      {group.rows.map(({ key, label, icon, detail, issue, person, route, action }) => <MenuRow
-        key={key ?? label} title={label} icon={icon} detail={issue ?? detail} disabled={busy || !!issue}
+      {group.rows.map(({ key, label, icon, detail: description, issue, person, route, action }) => <MenuRow
+        key={key ?? label} title={label} icon={icon} detail={issue ?? description} disabled={busy || !!issue}
         avatar={person && <Portrait appearance={person.appearance} age={person.age} gender={person.gender} label={`Portrait of ${person.name}`} />}
-        onClick={action ? () => void dispatch(action) : route ? () => go(route.page, route.detail) : undefined} />)}
+        onClick={action ? () => void dispatch(action) : route ? () => go(route.page,
+          page === 'local-library' && detail === 'mind-body' && (route.page === 'library-books' || route.page === 'reading-history') ? detail : route.detail) : undefined} />)}
     </PageGroup>);
 
   switch (page) {
@@ -1565,6 +1698,10 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'threesome':
       return <GroupEncounter life={life} />;
     case 'mind-body':
+      return <MindAndBodyPage life={life} go={go} />;
+    case 'salon-spa':
+      return <SalonSpaPage life={life} />;
+    case 'wellbeing-routines':
       return <>{mindAndBodyGroups(life).map(wellbeingGroup)}{cinema}</>;
     case 'fitness': case 'nutrition': case 'sleep': case 'mental': case 'entertainment': case 'leisure': case 'my-lifestyle': case 'wellbeing-history': case 'shared-wellbeing': case 'gym': {
       const history = life.lifestyle?.history.slice(-8) ?? [];
@@ -1582,7 +1719,9 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'reproductive-care':
       return <ReproductiveCarePage life={life} />;
     case 'accessories':
-      return <AccessoriesPage life={life} go={go} />;
+      if (detail === 'outfit') return <StyleCarePage life={life} screen="wardrobe" go={go} />;
+      if (prescriptionAccessoryRoute(detail)) return <AccessoryEditor key={detail} life={life} field={eyewearField} go={go} />;
+      return <AccessoriesDirectory life={life} go={go} />;
     case 'style-care':
       return <StyleCarePage key={detail} life={life} screen={styleScreen(detail)} go={go} />;
     case 'adoption':
@@ -1594,7 +1733,11 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'statistics':
       return <>
         <PageGroup title="Personal Growth"><MenuRow icon="study" title="My Skills" onClick={() => go('skills')} /></PageGroup>
-        <PageGroup title="Lifestyle"><MenuRow icon="history" title="Wellbeing History" onClick={() => go('wellbeing-history', 'statistics')} /><Rows items={lifestyleFacts(life)} /></PageGroup>
+        <PageGroup title="Lifestyle">
+          <MenuRow icon="meditation" title="Wellbeing & Routines" onClick={() => go('wellbeing-routines')} />
+          <MenuRow icon="history" title="Wellbeing History" onClick={() => go('wellbeing-history', 'statistics')} />
+          <Rows items={lifestyleFacts(life)} />
+        </PageGroup>
         {!!healthcareFacts(life).length && <PageGroup title="Healthcare"><Rows items={healthcareFacts(life)} /></PageGroup>}
         <PageGroup title="Attributes"><Rows items={stats.map((stat) => ({ label: statLabels[stat], value: `${character.attributes[stat]}%` }))} /></PageGroup>
         <PageGroup title="Background"><Rows items={[

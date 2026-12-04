@@ -235,9 +235,11 @@ p { color: var(--muted); line-height: 1.56; }
 .game-content { flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .game-content:focus-visible { outline-offset: -2px; }
 .game-content > .feedback { margin: .55rem var(--gutter); }
-.game-content:has(:is(.detail-dialog--healthcare, .detail-dialog--identity)[open]) > .feedback { display: none; }
+.game-content:has(:is(.detail-dialog--healthcare, .detail-dialog--identity, .detail-dialog--accessories, .detail-dialog--activity)[open]) > .feedback { display: none; }
 .game-content--page { background: #f2f7fc; padding: .85rem 0 .55rem; }
 .game-content:is([data-play-page="activities"], [data-play-page="identity"], [data-play-page="doctor"], [data-play-page="medical-records"], [data-play-page="reproductive-care"],
+  [data-play-page="mind-body"], [data-play-page="salon-spa"],
+  [data-play-page="accessories"]:has(> .flat-directory),
   [data-play-page="properties"], [data-play-page="shopping"], [data-play-page="vehicle-shopping"],
   [data-play-page="acquaintances"], [data-play-page="acquaintance-source"], [data-play-page="change-schools"], [data-play-page="extracurriculars"]) {
   background: var(--white); padding: 0;
@@ -430,6 +432,20 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
 .identity-choices .button--plain { background: #f1f7fd; color: var(--blue-dark); }
 .identity-choices .button--plain:not(:disabled):hover { background: var(--blue-soft); }
 .identity-name-form { grid-template-columns: minmax(0, 1fr); }
+.detail-dialog--accessories { width: min(calc(100% - 1.5rem), 24rem); }
+.detail-dialog--accessories h2 { display: flex; align-items: center; gap: .45rem; }
+.detail-dialog--accessories .accessory-editor .profile-art { padding: .15rem 0 .6rem; }
+.detail-dialog--accessories .accessory-editor .portrait--large { width: 7.25rem; }
+.detail-dialog--accessories .accessory-editor .personal-care-form { padding: .65rem 0 0; }
+.detail-dialog--activity { width: min(calc(100% - 1.5rem), 24rem); border-top: 4px solid #247763; }
+.detail-dialog--activity .detail-dialog-header { min-height: 3.25rem; padding-inline: 3.25rem; justify-content: center; background: #eef6f3; }
+.detail-dialog--activity .detail-dialog-header button { position: absolute; right: .35rem; }
+.detail-dialog--activity h2 { display: flex; align-items: center; gap: .45rem; font-size: 1.14rem; }
+.activity-form.field-grid { grid-template-columns: minmax(0, 1fr); }
+.activity-form .profile-art { padding: .2rem 0 .65rem; }
+.activity-form .profile-art .portrait--large { width: 7.25rem; }
+.activity-form .rows { margin: 0; padding-inline: .7rem; border-radius: .6rem; background: var(--blue-soft); }
+.activity-form .data-row { border-bottom: 0; }
 .detail-dialog .data-row { padding-block: .52rem; font-size: .91rem; }
 .detail-dialog--finances { width: min(calc(100% - 1.5rem), 25rem); }
 .finance-identity { display: flex; align-items: center; gap: .65rem; padding: .58rem 3.65rem .58rem .85rem; background: var(--blue-soft); }

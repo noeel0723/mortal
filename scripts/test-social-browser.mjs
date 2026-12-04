@@ -356,13 +356,18 @@ try {
   await click('Activities');
   const activities = page.getByRole('navigation', { name: 'Activities menu' });
   await activities.getByRole('button', { name: 'Love', exact: true }).waitFor();
-  assert.deepEqual(await activities.locator('.play-row-main > strong').allTextContents(), ['Doctor', 'Identity', 'Love']);
+  assert.deepEqual(await activities.locator('.play-row-main > strong').allTextContents(),
+    ['Accessories', 'Doctor', 'Identity', 'Love', 'Mind & Body', 'Salon & Spa']);
   assert.equal(await page.locator('.play-group h2').count(), 0);
   await openPlayPage(page, slot, 'mind-body');
   await heading('Mind & Body').waitFor();
+  assert.deepEqual(await page.getByRole('navigation', { name: 'Mind & Body menu' }).locator('.play-row-main > strong').allTextContents(),
+    ['Walk', 'Meditate', 'Library', 'Gym']);
+  await openPlayPage(page, slot, 'wellbeing-routines');
+  await heading('Wellbeing & Routines').waitFor();
   for (const label of ['Take a Walk', 'Rest', 'Physical Fitness', 'Nutrition', 'Meditate']) await button(label).waitFor();
   assert.deepEqual(await page.locator('.play-group h2').allTextContents(), ['Physical Health', 'Mental Wellbeing', 'Recreation', 'Lifestyle Management']);
-  await click('Back to Activities');
+  await openPlayPage(page, slot, 'activities');
   await click('Love');
   await heading('Love').waitFor();
   assert.deepEqual(await page.locator('.play-group h2').allTextContents(), ['Discover', 'Casual Encounters', 'Your Love Life']);

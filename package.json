@@ -39,6 +39,7 @@
     "test:web:birth": "node scripts/test-birth-browser.mjs",
     "test:web:relationship-effects": "node scripts/test-relationship-effects-browser.mjs",
     "test:web:activities": "node scripts/test-activities-browser.mjs",
+    "test:web:wellbeing-spa": "node scripts/test-wellbeing-spa-browser.mjs",
     "test:web:journey-assets": "node scripts/test-journey-assets-browser.mjs",
     "test:web:skills": "node scripts/test-skills-browser.mjs",
     "test:web:world": "node scripts/test-world-browser.mjs",

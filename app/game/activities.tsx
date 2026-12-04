@@ -113,6 +113,8 @@ export default function Activities() {
   return (
     <Page inGame>
       <Heading title="Activities" back={() => router.dismissTo('/game')} />
+      <ActionButton icon="hat" label="Accessories" detail="Change what you wear"
+        onPress={() => router.push({ pathname: '/game/personal-care', params: { screen: 'accessories' } })} />
       <ActionButton icon="person" label="Identity" detail="Define your identity"
         onPress={() => router.push({ pathname: '/game/activities', params: { screen: 'identity' } })} />
       <Section title="Love">
@@ -127,8 +129,6 @@ export default function Activities() {
           onPress={() => router.push({ pathname: '/game/style-care', params: { screen } })} />)}
         <ActionButton icon="hair" label={canEditFace(life.character.age) ? 'Customize Appearance' : 'Change Hairstyle'}
           onPress={() => router.push('/game/appearance')} />
-        <ActionButton icon="hat" label="Accessories" compactDetail detail="Try hats and glasses"
-          onPress={() => router.push({ pathname: '/game/personal-care', params: { screen: 'accessories' } })} />
         {appearanceLinks.slice(1).map(({ screen, icon, detail }) => <ActionButton key={screen} icon={icon} label={styleScreens[screen]} compactDetail detail={detail}
           onPress={() => router.push({ pathname: '/game/style-care', params: { screen } })} />)}
       </Section>}

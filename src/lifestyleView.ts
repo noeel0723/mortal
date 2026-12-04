@@ -52,6 +52,14 @@ function leisureControls(life: Life, ids: LeisureId[]) {
   });
 }
 
+function exerciseControls(life: Life) {
+  return (Object.keys(trainingActivities) as TrainingActivity[]).map((session) => {
+    const cost = fitnessQuote(life, session);
+    return control(life, { type: 'fitness-session', session }, trainingActivities[session].label, session === 'swimming' ? 'swimming' : 'fitness',
+      cost ? money(cost) : 'No session fee');
+  });
+}
+
 export function lifestyleFacts(life: Life) {
   const state = life.lifestyle;
   if (!state) return [];
@@ -71,11 +79,7 @@ export function lifestyleDetails(life: Life, page: LifestylePage): LifestyleGrou
     case 'fitness': return [
       { title: 'Conditioning', values: [value('Health', life.character.attributes.health), value('Athleticism', life.character.attributes.athleticism),
         value('Conditioning', conditioning(state)), value('Strength', state.strength), value('Endurance', state.endurance), value('Mobility', state.mobility), value('Recovery', state.recovery)] },
-      { title: 'Exercise', rows: (Object.keys(trainingActivities) as TrainingActivity[]).map((session) => {
-        const cost = fitnessQuote(life, session);
-        return control(life, { type: 'fitness-session', session }, trainingActivities[session].label, session === 'swimming' ? 'swimming' : 'fitness',
-          cost ? money(cost) : 'No session fee');
-      }), links: [link('gym', 'fitness')] },
+      { title: 'Exercise', rows: exerciseControls(life), links: [link('gym', 'fitness')] },
       { title: 'Physical Activity Routine', rows: routineControls(life, 'physical') },
     ];
     case 'nutrition': return [{ title: 'Nutrition', values: [value('Diet quality', state.nutrition)], rows: rows.filter(({ label }) => label === 'Eat a Balanced Meal') },
@@ -123,7 +127,8 @@ export function lifestyleDetails(life: Life, page: LifestylePage): LifestyleGrou
         ...membership.status === 'suspended' && membership.city === life.character.city ? [control(life, { type: 'gym', change: 'renew' }, 'Renew Membership', 'bank', money(gymQuote(life, membership.id)))] : [],
         control(life, { type: 'gym', change: 'cancel' }, 'Cancel Membership', 'exit'),
       ] : []), ...trainer] }, { title: 'Local Gyms', rows: (Object.keys(gyms) as GymId[]).map((provider) => control(life,
-        { type: 'gym', change: 'join', provider }, gyms[provider].label, 'fitness', `${gyms[provider].facilities} · ${money(gymQuote(life, provider))} today`)) }];
+        { type: 'gym', change: 'join', provider }, gyms[provider].label, 'fitness', `${gyms[provider].facilities} · ${money(gymQuote(life, provider))} today`)) },
+      { title: 'Workouts', rows: exerciseControls(life) }];
     }
   }
 }

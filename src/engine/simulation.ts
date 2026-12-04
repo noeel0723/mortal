@@ -484,6 +484,13 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       }
       break;
     }
+    case 'walk-session': {
+      if (!action.plan) return { error: 'Choose a valid pace and duration.' };
+      const issue = doWellbeing(life, 'walk', undefined, action.plan);
+      if (issue) return { error: issue };
+      noteLifestyle(life, 'physical');
+      break;
+    }
     case 'activity': {
       const { activity } = action;
       if (activity === 'walk' || activity === 'rest') {

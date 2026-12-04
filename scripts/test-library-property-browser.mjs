@@ -80,11 +80,11 @@ try {
   await click('Reading History');
   await page.getByText('The Last Ferry to Brinewick', { exact: true }).waitFor();
   await click('Back to Library');
-  await openPlayPage(page, 'library-test', 'mind-body');
+  await openPlayPage(page, 'library-test', 'wellbeing-routines');
   await button('Relax in the Park').waitFor();
   await click('Entertainment');
   await button('Go to the Cinema').waitFor();
-  await click('Back to Mind & Body');
+  await click('Back to Wellbeing & Routines');
   await click('Take a Walk');
   const walk = dialog('A Walk Outside');
   await walk.getByRole('progressbar', { name: 'Stress' }).waitFor();
@@ -94,8 +94,8 @@ try {
   await walk.waitFor();
   assert.notEqual(await walk.locator('.event-story').textContent(), firstWalk);
   await acknowledgeEvents(page);
-  await click('Back to Activities');
-  await click('Close Activities');
+  await click('Back to Life Statistics');
+  await click('Close Life Statistics');
   await click('Family');
   for (const name of socialLabels) assert.equal(await button(name).count(), 0);
   const readingLife = await read('library-test');
@@ -330,7 +330,11 @@ try {
   await open('care-test', familySaved);
   await openPlayPage(page, 'care-test', 'accessories');
   const preview = page.getByRole('img', { name: 'Accessory preview' });
+  await click('Headwear');
   await page.getByRole('combobox', { name: 'Hat', exact: true }).selectOption('Black Cap');
+  await preview.locator('[data-avatar-slot="headwear"][src*="headwear_male_basic_black_cap"]').waitFor();
+  await click('Save Accessories');
+  await click('Eyewear');
   await page.getByRole('combobox', { name: 'Glasses', exact: true }).selectOption('Square Frames');
   const checkAccessories = async (portrait) => {
     await portrait.locator('[data-avatar-slot="headwear"][src*="headwear_male_basic_black_cap"]').waitFor();
@@ -339,8 +343,10 @@ try {
   await checkAccessories(preview);
   await click('Save Accessories');
   await checkAccessories(page.getByRole('button', { name: 'Open my profile' }));
+  await click('Eyewear');
   assert.ok(await button('Save Accessories').isDisabled());
   await page.reload();
+  await click('Eyewear');
   await checkAccessories(preview);
   if (process.env.MORTAL_CAPTURE_CARE) await page.screenshot({ path: '.expo/web-qa/accessories.png' });
   await openPlayPage(page, 'care-test', 'adoption');

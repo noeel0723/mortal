@@ -56,7 +56,7 @@ try {
   assert.ok(await button('Self Practice').isDisabled());
   await click('Add as Hobby');
   await button('Remove Hobby').waitFor();
-  await openPlayPage(page, id, 'mind-body');
+  await openPlayPage(page, id, 'wellbeing-routines');
   await click('Rest');
   await page.getByRole('dialog', { name: 'Time to Rest' }).waitFor();
   await acknowledgeEvents(page);
@@ -81,16 +81,14 @@ try {
   await screening.waitFor();
   assert.equal((await read()).character.bank, beforeFilm.character.bank - price);
   await acknowledgeEvents(page);
-  await click('Back to Mind & Body');
+  await click('Back to Wellbeing & Routines');
   await click('Sleep & Recovery');
   await click('Consistent routine');
   await page.getByRole('dialog', { name: 'Lifestyle Routine', exact: true }).waitFor();
   await acknowledgeEvents(page);
   assert.equal((await read()).lifestyle.habits.sleep.choice, 'consistent');
-  await click('Back to Mind & Body');
-  await click('Back to Activities');
-  await click('Close Activities');
-  await click('Details');
+  await click('Back to Wellbeing & Routines');
+  await click('Back to Life Statistics');
   await click('My Skills');
   await group('My Hobbies').getByRole('button', { name: 'Programming', exact: true }).click();
   assert.ok(await button('Self Practice').isDisabled());

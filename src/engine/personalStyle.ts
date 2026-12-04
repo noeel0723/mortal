@@ -1,9 +1,9 @@
-import { facialHairOptions, femaleBasicOutfits, maleBasicOutfits, piercings, routines, salonProviders, salonServices, styleItems, styleSlots, tattoos } from '../data/personalStyle.ts';
+import { facialHairOptions, femaleBasicOutfits, maleBasicOutfits, piercings, routines, salonProviders, salonServices, spaOptions, styleItems, styleSlots, tattoos } from '../data/personalStyle.ts';
 import { portraitAge } from '../portraits/portrait.ts';
 import type { CareHabit, FacialHair, SalonProvider, SalonService, StyleItem, StyleSlot } from '../data/personalStyle.ts';
 import { agingProfile, appearanceIssue, appearanceOptions, mergeAppearance } from './appearance.ts';
 import type { Appearance } from './appearance.ts';
-import { recordNotice } from './eventNotices.ts';
+import { recordNotice, resultMeter } from './eventNotices.ts';
 import { canStartIllness, startIllness } from './health.ts';
 import { caseId, playerPatient } from './healthTypes.ts';
 import type { IllnessId } from './healthTypes.ts';
@@ -64,7 +64,11 @@ export function serviceOptions(service: SalonService): readonly string[] {
   if (service === 'haircut') return appearanceOptions.hair.values;
   if (service === 'color') return appearanceOptions.hairColor.values;
   if (service === 'beard') return facialHairOptions;
-  return [];
+  return spaChoices(service).map(({ label }) => label);
+}
+
+function spaChoices(service: SalonService) {
+  return Object.hasOwn(spaOptions, service) ? spaOptions[service as keyof typeof spaOptions] : [];
 }
 
 function salonPreview(appearance: Appearance, service: SalonService, option: string | undefined, age: number) {
@@ -112,7 +116,8 @@ export function styleQuote(life: Life, action: StyleAction): Quote {
       const service = salonServices[action.service];
       const provider = salonProviders[action.provider];
       const choices = serviceOptions(action.service);
-      price = Math.round(service.price * provider.scale);
+      const optionPrice = spaChoices(action.service).find(({ label }) => label === action.option)?.price;
+      price = Math.round((optionPrice ?? service.price) * provider.scale);
       if (!provider.services.some((item) => item === action.service)) issue = 'This provider does not offer the service.';
       else if (age < service.age) issue = `Available from age ${service.age}.`;
       else if (existing?.services?.[action.service] === life.year) issue = 'This service is already recorded for the year.';
@@ -208,8 +213,12 @@ export function applyStyle(life: Life, action: StyleAction) {
     if (action.service === 'haircut' || action.service === 'color' || action.service === 'beard') {
       logStyle(life, action.service === 'beard' ? 'facial-hair' : 'hairstyle', detail);
     }
-    const result = action.option ? 'I reviewed the result in the mirror.' : salonResults[action.service];
-    recordNotice(life, 'life', 'Salon Visit', `${detail} at ${salonProviders[action.provider].name}. ${result}`, { bank: -fee }, 'personal');
+    const option = spaChoices(action.service).find(({ label }) => label === action.option);
+    const result = option?.result ?? (action.option ? 'I reviewed the result in the mirror.' : salonResults[action.service]);
+    const stat = action.service === 'massage' ? 'stress' : 'looks';
+    const before = life.character.attributes[stat];
+    const notice = recordNotice(life, 'life', 'Salon Visit', `${detail} at ${salonProviders[action.provider].name}. ${result}`, { ...option?.effects, bank: -fee }, 'personal');
+    if (option) notice.meter = resultMeter(stat === 'stress' ? 'Stress' : 'Looks', before, life.character.attributes[stat]);
   } else if (action.change === 'tattoo' || action.change === 'piercing') {
     const catalog = action.change === 'tattoo' ? tattoos : piercings;
     const name = Object.entries(catalog).find(([id]) => id === action.design)?.[1].name;

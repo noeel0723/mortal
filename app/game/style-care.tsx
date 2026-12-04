@@ -11,7 +11,7 @@ import { careClinicalLink, defaultChoice, styleGroups, styleScreen, styleScreens
 import type { StyleRow } from '../../src/styleView';
 
 export default function StyleCare() {
-  const { screen } = useLocalSearchParams<{ screen?: string }>();
+  const { screen, source } = useLocalSearchParams<{ screen?: string; source?: string }>();
   const { slot, dispatch, busy, problem, clearMessage } = useGame();
   const [selection, select] = useState<{ row: StyleRow; index: number }>();
   const [choosing, setChoosing] = useState(false);
@@ -21,8 +21,13 @@ export default function StyleCare() {
   const choice = selection?.row.choices[selection.index];
   const quote = choice && styleQuote(life, choice.action);
   const clinical = careClinicalLink(page);
+  const fromAccessories = page === 'wardrobe' && source === 'accessories';
   return <Page inGame>
-    <Heading title={styleScreens[page]} back={() => router.canGoBack() ? router.back() : router.replace('/game/activities')} />
+    <Heading title={fromAccessories ? 'Outfit' : styleScreens[page]} back={() => {
+      if (router.canGoBack()) router.back();
+      else if (fromAccessories) router.replace({ pathname: '/game/personal-care', params: { screen: 'accessories' } });
+      else router.replace('/game/activities');
+    }} />
     {page === 'my-appearance' && <View style={{ alignItems: 'center' }}>
       <Portrait appearance={life.character.appearance} age={life.character.age} gender={life.character.gender} size={132} label="Current portrait" />
     </View>}

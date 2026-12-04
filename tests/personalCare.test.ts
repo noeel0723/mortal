@@ -12,6 +12,7 @@ import { cosmeticPreview, cosmeticQuote, findProcedure, followUpIssue, procedure
 import { healthcareQuote, startIllness } from '../src/engine/health.ts';
 import { medicalFocusPenalty } from '../src/engine/medicalFunction.ts';
 import { makeNpc } from '../src/engine/npcs.ts';
+import { styleQuote } from '../src/engine/personalStyle.ts';
 import { advance } from '../src/engine/simulation.ts';
 import type { Action, Life } from '../src/engine/types.ts';
 import { newWorld } from '../src/engine/world.ts';
@@ -34,6 +35,30 @@ function act(life: Life, action: Action) {
   assert.ok(next.life, next.error);
   return next.life;
 }
+
+test('spa bookings use the selected price and effects and persist through the existing salon records', () => {
+  const life = adult();
+  Object.assign(life.character.attributes, { looks: 55, stress: 45 });
+  const massage = { type: 'personal-style', change: 'salon', provider: 'studio', service: 'massage', option: 'Deep Tissue' } as const;
+  const tan = { ...massage, service: 'tanning', option: 'Bronze' } as const;
+  const wax = { ...massage, service: 'waxing', option: 'Legs' } as const;
+  assert.match(styleQuote(adult(4, 15), tan).issue ?? '', /age 16/);
+  assert.match(advance(life, { ...massage, option: 'Unknown' }).error ?? '', /supported style/);
+  assert.ok(styleQuote(life, massage).fee > styleQuote(life, { ...massage, option: 'Relaxation' }).fee);
+  const booked = act(life, massage);
+  assert.equal(booked.character.attributes.stress, 41);
+  assert.equal(booked.character.bank, life.character.bank - styleQuote(life, massage).fee);
+  assert.equal(booked.transactions.at(-1)?.category, 'personal');
+  const rested = decodeLife(JSON.stringify(booked));
+  assert.match(advance(rested, massage).error ?? '', /recorded for the year/);
+  const final = act(act(rested, tan), wax);
+  assert.equal(final.character.attributes.looks, 57);
+  assert.deepEqual(final.character.appearance, life.character.appearance);
+  const services = decodeLife(JSON.stringify(final)).personalCare?.style?.services;
+  for (const service of ['massage', 'tanning', 'waxing'] as const) {
+    assert.equal(services?.[service], life.year);
+  }
+});
 
 test('all hats and glasses render distinctly, equip together, and survive a save', () => {
   const life = adult();

@@ -40,6 +40,20 @@ function apply(life: Life, action: Action) {
   return result.life;
 }
 
+test('configured walks validate pace and duration and share the existing annual walk count', () => {
+  const life = atAge(35);
+  const easy: Action = { type: 'walk-session', plan: { pace: 'Easy', minutes: 15 } };
+  const brisk: Action = { type: 'walk-session', plan: { pace: 'Brisk', minutes: 45 } };
+  const short = apply(life, easy);
+  const long = apply(life, brisk);
+  assert.ok(long.character.attributes.stress < short.character.attributes.stress);
+  assert.match(long.journal.at(-1)?.text ?? '', /45-minute walk at a brisk pace/);
+  const repeated = apply(decodeLife(JSON.stringify(long)), walk);
+  assert.equal(repeated.usedActions.filter((action) => action === 'repeat:walk').length, 2);
+  assert.match(advance(atAge(11), brisk).error ?? '', /30 minutes or less/);
+  assert.match(advance(life, { ...easy, plan: { ...easy.plan, minutes: 0 as 15 } }).error ?? '', /valid pace and duration/);
+});
+
 test('children unlock wellbeing activities at their established ages and exercise gently', () => {
   assert.match(advance(atAge(3), walk).error ?? '', /age 4/);
   assert.match(advance(atAge(4), park).error ?? '', /age 5/);

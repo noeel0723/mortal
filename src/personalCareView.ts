@@ -9,10 +9,12 @@ import type { CosmeticTarget, ProcedureId, SurgeonId } from './engine/plasticSur
 import type { Life } from './engine/types.ts';
 import { money } from './i18n/en.ts';
 
+export const eyewearField = { key: 'glasses', title: 'Eyewear', detail: 'Choose your eyewear', label: 'Glasses', icon: 'glasses', remove: 'No Glasses' } as const;
 export const accessoryFields = [
-  { key: 'hat', label: 'Hat', icon: 'hat', remove: 'No Hat' },
-  { key: 'glasses', label: 'Glasses', icon: 'glasses', remove: 'No Glasses' },
+  eyewearField,
+  { key: 'hat', title: 'Headwear', detail: 'Choose your headwear', label: 'Hat', icon: 'hat', remove: 'No Hat' },
 ] as const;
+export type AccessoryField = typeof accessoryFields[number];
 
 export function prescriptionDetail(life: Life, accessories?: Accessories) {
   if (!hasVisionPrescription(life)) return undefined;

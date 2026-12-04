@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 export function DetailDialog({ title, onDismiss, children, eventKey, special, identity, variant, titleIcon }: {
   title: string; onDismiss?: () => void; children: ReactNode; eventKey?: string; special?: 'enjoyment' | 'death' | 'match' | 'family' | 'friendship'; identity?: ReactNode;
-  variant?: 'finances' | 'healthcare' | 'identity'; titleIcon?: ReactNode;
+  variant?: 'finances' | 'healthcare' | 'identity' | 'accessories' | 'activity'; titleIcon?: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);

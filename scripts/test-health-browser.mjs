@@ -190,6 +190,8 @@ try {
   await button('Get Prescription Frames').click();
   await dialog('Eye Care Visit').getByText(/received a prescription/).waitFor();
   await dialog('Eye Care Visit').getByRole('button', { name: 'Manage Prescription Frames', exact: true }).click();
+  await page.getByRole('heading', { name: 'Eyewear', exact: true }).waitFor();
+  assert.equal(await page.getByRole('combobox', { name: 'Hat', exact: true }).count(), 0);
   await page.getByRole('combobox', { name: 'Glasses' }).selectOption('Prescription Frames');
   await button('Save Accessories').click();
   await acknowledgeEvents(page);
@@ -212,6 +214,8 @@ try {
   await page.getByText('Prescribed lenses equipped.').waitFor();
   const corrected = JSON.parse((await page.evaluate(saveSlot, { id: 'health-optometry' })).payload);
   assert.deepEqual(corrected.character.appearance.accessories, { hat: 'None', glasses: 'Round Frames', prescription: true });
+  await button('Back to Doctor').click();
+  await page.getByRole('heading', { name: 'Doctor', exact: true }).waitFor();
 
   const reproductiveAdult = atAge(27);
   reproductiveAdult.character.gender = 'woman';
@@ -248,11 +252,12 @@ try {
   unwell.illnesses = [{ patient: 'self', illness: 'pneumonia', level: 'severe', started: unwell.year }];
   await open('health-wellbeing', unwell);
   await openPlayPage(page, 'health-wellbeing', 'mind-body');
-  assert.ok(await button('Take a Walk').isDisabled());
+  assert.ok(await button('Walk').isDisabled());
+  await openPlayPage(page, 'health-wellbeing', 'wellbeing-routines');
   await button('Physical Fitness').click();
   assert.ok(await button('Strength Training').isDisabled());
   assert.ok(await button('Home Workout').isDisabled());
-  await button('Back to Mind & Body').click();
+  await button('Back to Wellbeing & Routines').click();
   await button('Rest').click();
   await dialog('Time to Rest').getByText(/symptoms were still bothering me/).waitFor();
   const resting = JSON.parse((await page.evaluate(saveSlot, { id: 'health-wellbeing' })).payload);

@@ -4,48 +4,70 @@ import { StyleSheet, Text, View } from 'react-native';
 import { DetailModal } from '../../src/components/detailModal';
 import { Portrait } from '../../src/components/portrait';
 import { ActionButton, DataRow, Heading, Page, Section, shared } from '../../src/components/ui';
+import { styleItems } from '../../src/data/personalStyle';
 import { adoptionCandidates, adoptionIssue } from '../../src/engine/adoption';
 import { accessoryIssue, applyAccessories, accessoryOptions, chooseGlasses, chooseLenses, hasVisionPrescription, noAccessories } from '../../src/engine/appearance';
 import type { Accessories } from '../../src/engine/appearance';
+import { styleQuote } from '../../src/engine/personalStyle';
 import { findProcedure, procedures, surgeryIssue } from '../../src/engine/plasticSurgery';
 import type { Life } from '../../src/engine/types';
 import { en } from '../../src/i18n/en';
 import { accessoryFields, adoptionProfile, cosmeticDetails, cosmeticProgress, newCosmeticSelection, prescriptionDetail } from '../../src/personalCareView';
-import type { CosmeticSelection } from '../../src/personalCareView';
+import type { AccessoryField, CosmeticSelection } from '../../src/personalCareView';
 import { useGame } from '../../src/stores/game';
 import { space } from '../../src/theme/tokens';
 
-function AccessoriesEditor({ life }: { life: Life }) {
+function AccessoriesEditor({ life, field, onSaved }: { life: Life; field: AccessoryField; onSaved: () => void }) {
   const { busy, dispatch } = useGame();
   const [choices, setChoices] = useState<Accessories>(life.character.appearance.accessories ?? noAccessories);
-  const [expanded, setExpanded] = useState<keyof Accessories>();
+  const [expanded, setExpanded] = useState(false);
   const { appearance, age } = life.character;
+  const { key, label, icon, remove } = field;
+  const worn = appearance.wear?.[key];
+  const unequip = { type: 'personal-style', change: 'wear', slot: key } as const;
   return <>
     <View style={styles.preview}>
       <Portrait appearance={applyAccessories(appearance, choices)} age={age} gender={life.character.gender} label="Accessory preview" size={144} />
     </View>
-    {accessoryFields.map(({ key, label, icon, remove }) => <Section key={key} title={label}>
+    <Section title={label}>
       <ActionButton icon={icon} label={label} detail={choices[key] === 'None' ? remove : choices[key]}
-        onPress={() => setExpanded(expanded === key ? undefined : key)} />
-      {expanded === key && accessoryOptions[key].map((option) =>
+        onPress={() => setExpanded(!expanded)} />
+      {expanded && accessoryOptions[key].map((option) =>
         <ActionButton key={option} icon={option === choices[key] ? 'accept' : icon}
           disabled={option === 'Prescription Frames' && !hasVisionPrescription(life)}
           detail={option === 'Prescription Frames' && !hasVisionPrescription(life) ? 'Requires a prescription' : undefined}
           label={option === 'None' ? remove : option} selected={option === choices[key]} onPress={() => {
             setChoices(key === 'glasses' ? chooseGlasses(life, choices, option as Accessories['glasses']) : { ...choices, hat: option as Accessories['hat'] });
-            setExpanded(undefined);
+            setExpanded(false);
           }} />)}
-    </Section>)}
-    {hasVisionPrescription(life) && <>
+    </Section>
+    {key === 'glasses' && hasVisionPrescription(life) && <>
       <Text style={shared.small}>{prescriptionDetail(life, choices)}</Text>
       {choices.glasses !== 'None' && choices.glasses !== 'Prescription Frames' &&
         <ActionButton icon="glasses" label={choices.prescription ? 'Use Cosmetic Lenses' : 'Use Prescribed Lenses'}
           disabled={busy} onPress={() => setChoices(chooseLenses(life, choices))} />}
     </>}
+    {worn && <ActionButton icon={icon} label={`Unequip ${styleItems[worn].name}`} disabled={busy || !!styleQuote(life, unequip).issue}
+      onPress={() => void dispatch(unequip).then((ok) => { if (ok) onSaved(); })} />}
     <ActionButton icon="cart" label="Accessory Shop" detail="Buy and equip optional accessories"
-      onPress={() => router.push({ pathname: '/game/style-care', params: { screen: 'accessory-shop' } })} />
+      onPress={() => { onSaved(); router.push({ pathname: '/game/style-care', params: { screen: 'accessory-shop' } }); }} />
     <ActionButton icon="accept" label="Save Accessories" variant="primary" disabled={busy || !!accessoryIssue(life, choices)}
-      onPress={() => void dispatch({ type: 'change-accessories', choices })} />
+      onPress={() => void dispatch({ type: 'change-accessories', choices }).then((ok) => { if (ok) onSaved(); })} />
+  </>;
+}
+
+function AccessoriesDirectory({ life }: { life: Life }) {
+  const { busy } = useGame();
+  const [field, select] = useState<AccessoryField>();
+  return <>
+    {accessoryFields.map((item) => <ActionButton key={item.key} icon={item.icon} label={item.title} detail={item.detail}
+      disabled={busy || !!life.character.causeOfDeath} onPress={() => select(item)} />)}
+    <ActionButton icon="shirt" label="Outfit" detail="Change your outfit"
+      onPress={() => router.push({ pathname: '/game/style-care', params: { screen: 'wardrobe', source: 'accessories' } })} />
+    {field && !life.pending && !life.notices.length &&
+      <DetailModal open title={field.title} onDismiss={() => { if (!busy) select(undefined); }}>
+        <AccessoriesEditor key={field.key} life={life} field={field} onSaved={() => select(undefined)} />
+      </DetailModal>}
   </>;
 }
 
@@ -137,7 +159,7 @@ export default function PersonalCare() {
   return <Page inGame>
     <Heading title={title} back={() => router.canGoBack() ? router.back() : router.replace('/game/activities')} />
     {screen === 'adoption' ? <AdoptionAgency life={life} /> :
-      screen === 'plastic-surgery' ? <SurgeryClinic life={life} /> : <AccessoriesEditor life={life} />}
+      screen === 'plastic-surgery' ? <SurgeryClinic life={life} /> : <AccessoriesDirectory life={life} />}
   </Page>;
 }
 

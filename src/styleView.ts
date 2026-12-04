@@ -43,6 +43,7 @@ type StyleGroupView = {
 };
 const salonIcons = {
   haircut: 'hair', color: 'art', beard: 'person', treatment: 'bottle', makeup: 'makeup', manicure: 'nails', pedicure: 'foot',
+  massage: 'massage', tanning: 'sun', waxing: 'wash',
 } satisfies Record<SalonService, Emoji>;
 const routineIcons = { hygiene: 'wash', grooming: 'mirror', skin: 'bottle', hair: 'hair', oral: 'tooth' } satisfies Record<CareHabit, Emoji>;
 const itemIcons = { outfit: 'shirt', hat: 'hat', glasses: 'glasses', ear: 'ring', neck: 'necklace' } as const;
@@ -65,8 +66,18 @@ function salonRow(provider: SalonProvider, service: SalonService): StyleRow {
   const choices = options.length ? options.map((option) => select(option, option)) : [select(serviceInfo.title)];
   return { title: serviceInfo.title, icon: salonIcons[service], detail: service === 'treatment' ?
     (provider === 'studio' ? 'Extended maintenance for your hair care routine' : 'Basic maintenance for your hair care routine') : serviceInfo.detail,
-    choices, visual: options.length > 0 || service === 'makeup' };
+    choices, visual: service === 'haircut' || service === 'color' || service === 'beard' || service === 'makeup' };
 }
+
+export const salonSpaMenu = [
+  { ...salonRow('corner', 'haircut'), title: 'Barber', detail: 'Choose a hairstyle', field: 'Hairstyle', confirm: 'Book a haircut' },
+  { ...salonRow('studio', 'color'), title: 'Dye Job', detail: 'Choose a hair color', field: 'Hair color', confirm: 'Dye my hair' },
+  { ...salonRow('studio', 'massage'), detail: 'Take time to unwind', field: 'Massage type', confirm: 'Book a massage' },
+  { ...salonRow('studio', 'manicure'), title: 'Nail Salon', detail: 'Get your nails done', field: 'Nail service', confirm: 'Book nail care',
+    choices: [...salonRow('studio', 'manicure').choices, ...salonRow('studio', 'pedicure').choices] },
+  { ...salonRow('studio', 'tanning'), title: 'Tanning Salon', detail: 'Choose a spray tan', field: 'Shade', confirm: 'Book a spray tan' },
+  { ...salonRow('studio', 'waxing'), title: 'Waxing Salon', detail: 'Book a waxing service', field: 'Area', confirm: 'Book waxing' },
+] as const;
 
 function catalogRows(life: Life, items: StyleItem[]): StyleRow[] {
   return items.map((id) => {
