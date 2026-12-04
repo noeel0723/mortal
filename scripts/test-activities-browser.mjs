@@ -268,7 +268,9 @@ try {
   if (process.env.MORTAL_CAPTURE_ACTIVITIES) await page.screenshot({ path: '.expo/web-qa/nightlife-afterparty-390.png' });
   await button('Go to the Afterparty').click();
   const invitation = page.locator('dialog[data-life-event="decision-social-make-love"][open]');
-  await invitation.getByText(/The afterparty is winding down/).waitFor();
+  await invitation.waitFor();
+  const invitationText = (await readNight()).journal.at(-1).text;
+  await invitation.getByText(invitationText, { exact: true }).waitFor();
   await invitation.getByRole('button', { name: 'Not Now' }).click();
   await acknowledgeEvents(page);
   assert.equal((await readNight()).social.pendingPerson, null);

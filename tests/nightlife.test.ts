@@ -132,8 +132,10 @@ test('unpleasant hangouts record negative effects while awkward meetings stay ne
     const output = act(life, { type: 'nightlife', outing: 'hangout', person: person.id });
     const result = output.notices.at(-1)!;
     const bond = output.social.people.find(({ id }) => id === person.id)!.bond;
-    assert.ok(output.journal[result.entry]!.text.includes(outcome.note));
-    assert.ok(!output.journal[result.entry]!.text.includes('I was glad I went out.'));
+    const text = output.journal[result.entry]!.text;
+    const memory = output.social.profiles[person.id]!.memories.at(-1);
+    assert.ok(memory && text.includes(memory.text));
+    assert.equal(eventPopup(output)?.text, text);
     assert.equal(output.character.bank, life.character.bank - nightlifePrice(life, 'hangout'));
     const changes = result.relationships?.[0]?.bond;
     if (outcome.weight <= -.35) {
@@ -219,7 +221,8 @@ test('a house party can strengthen a friendship or turn tense with the same host
     const host = friend(adult, 'npc-party-host');
     const output = act(adult, { type: 'nightlife', outing: 'house-party', person: host.id });
     const party = output.social.people.find(({ id }) => id === host.id)!;
-    assert.match(output.journal.at(-1)?.text ?? '', /house party/i);
+    assert.equal(output.notices.at(-1)?.title, 'House Party');
+    assert.ok(output.journal.at(-1)?.text.includes(host.name));
     assert.equal(output.character.bank, adult.character.bank - nightlifePrice(adult, 'house-party'));
     assert.equal(output.character.attributes.energy, adult.character.attributes.energy);
     bonded ||= party.bond.affection > host.bond.affection;
@@ -251,6 +254,7 @@ test('an afterparty raises the chance of a willing invitation and keeps the prot
   assert.equal(regular.notices.at(-1)?.title, 'Invitation Declined');
   const afterparty = act(adult, { type: 'nightlife', outing: 'afterparty', person: id });
   assert.equal(afterparty.pending, event);
+  assert.equal(eventPopup(afterparty)?.text, afterparty.journal.at(-1)?.text);
   assert.equal(afterparty.character.bank, adult.character.bank - nightlifePrice(adult, 'afterparty'));
   assert.equal(afterpartyVisible(afterparty), false);
   assert.match(advance(afterparty, { type: 'nightlife', outing: 'afterparty', person: id }).error ?? '', /pending/);
@@ -258,7 +262,10 @@ test('an afterparty raises the chance of a willing invitation and keeps the prot
   assert.equal(pending.pending, protectionEvent);
   assert.ok(pending.usedActions.includes(afterpartyInvitation));
   const completed = act(pending, protection);
-  assert.match(completed.journal.at(-1)?.text ?? '', /afterparty|music stopped/i);
+  const encounter = completed.notices.findLast(({ title }) => title === 'A Private Evening');
+  assert.ok(encounter);
+  assert.match(completed.journal[encounter.entry]!.text, /We agreed to use protection/);
+  assert.ok(completed.social.profiles[id]!.memories.some(({ text }) => text === completed.journal[encounter.entry]!.text));
   assert.equal(completed.character.bank, pending.character.bank - barrierFee(pending));
   assert.ok(!completed.usedActions.includes(afterpartyInvitation));
   const canceled = act(pending, { ...protection, choice: 'pass' });

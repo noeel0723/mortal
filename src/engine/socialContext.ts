@@ -2,6 +2,7 @@ import { sharedHobbies } from './hobbies.ts';
 import { clinicalDefinition } from '../data/medicalCatalog.ts';
 import { medicalMobilityIssue } from './medicalFunction.ts';
 import { mostSevereIllness } from './healthTypes.ts';
+import { contextualNightlifeNote } from './nightlifeStories.ts';
 import { npcProfile, npcRandom } from './npcs.ts';
 import { communicationEnded, inPersonIssue, recentConnections, relationshipState, socialReturn, takingSpace, visibleConcerns } from './relationships.ts';
 import { conversationReactionsFor, socialNarratives } from './socialNarratives.ts';
@@ -87,7 +88,11 @@ export function contextualOutcome(life: Life, person: Contact, occasion: SocialO
   const outcome = socialOutcomes[index];
   const returns = socialReturn(life, person.id, occasion.key);
   const contextual = occasion.key === 'conversation' ? conversationReactionsFor(life, person, index, profile.traits.empathy, Math.max(resentment, concerns)) : [];
-  const note = pickStory(life, `outcome:${person.id}:${occasion.key}:${outcome.title}:${occasion.topic ?? ''}`,
+  const journal = life.journal.slice(-160).map((entry) => {
+    const previous = contextualNightlifeNote(entry.text);
+    return previous ? { ...entry, text: previous } : entry;
+  });
+  const note = pickStory({ ...life, journal }, `outcome:${person.id}:${occasion.key}:${outcome.title}:${occasion.topic ?? ''}`,
     [...socialNarratives[index], ...contextual], { preferred: contextual });
   return { ...outcome, note, weight: outcome.weight > 0 && returns < 1 ? outcome.weight * returns : outcome.weight };
 }

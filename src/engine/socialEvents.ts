@@ -5,6 +5,7 @@ import { recordNotice } from './eventNotices.ts';
 import { acceptFriendship, friendshipExperience, friendshipStage, friendshipWillingness, rememberedSupport } from './friendships.ts';
 import { outstanding } from './finance.ts';
 import { afterpartyInvitation, answerIntimacy, isIntimacyEvent, prepareIntimacy } from './intimacy.ts';
+import { afterpartyInvite } from './afterpartyStories.ts';
 import { clamp, postTransaction, record } from './journal.ts';
 import { hasMetPlayer, recordFirstMeeting } from './introductions.ts';
 import { activeRomances, canPropose, changeRomance, endRomance, romanceFor, romanceHistory } from './love.ts';
@@ -24,7 +25,7 @@ export function isSocialEvent(id: string) {
   return socialEventCatalog.some((event) => event.id === id);
 }
 
-export function socialEventText(life: Life, event: LifeEvent) {
+export function socialEventText(life: Life, event: LifeEvent, fresh = false) {
   const person = findContact(life, life.social.pendingPerson ?? undefined);
   if (event.id === 'social-affair' && person) {
     const evidence = visibleConcerns(life, person.id).find((entry) => entry.breach?.discovered)?.breach?.evidence.at(-1);
@@ -40,8 +41,7 @@ export function socialEventText(life: Life, event: LifeEvent) {
   }
   if (!person) return event.text;
   if (isIntimacyEvent(event.id) && life.usedActions.includes(afterpartyInvitation)) {
-    if (event.id === 'social-hookup') return `I met ${person.name} (age ${person.age}) at the afterparty. They’d like to spend the night together. How do I feel about the invitation?`;
-    return `The afterparty is winding down. Would I like to ask ${person.name} to spend the night together? ${event.text}`;
+    return afterpartyInvite(life, person, event.id, fresh);
   }
   if (event.id === 'social-expectations') return `${person.name} asked if we could agree to ${agreementPhrase(suggestedAgreement(life, person))}.`;
   if (event.id === 'social-concern') {
@@ -59,22 +59,26 @@ export function socialEventText(life: Life, event: LifeEvent) {
   return `${identity} ${event.text}`;
 }
 
-export function applyIntimacy(life: Life, action: IntimacyAction, afterparty = false) {
+export function applyIntimacy(life: Life, action: IntimacyAction, afterparty = false, recordOuting?: (matched: boolean) => void) {
   const invitation = prepareIntimacy(life, action, afterparty);
   if (typeof invitation === 'string') return invitation;
-  if (!invitation) return null;
+  if (!invitation) {
+    recordOuting?.(false);
+    return null;
+  }
   if (afterparty) life.usedActions.push(afterpartyInvitation);
   if (invitation.guest) life.social.pendingGuest = invitation.guest;
-  queueSocialEvent(life, invitation.event, invitation.person);
+  queueSocialEvent(life, invitation.event, invitation.person, recordOuting);
   return null;
 }
 
-function queueSocialEvent(life: Life, id: SocialEventId, person: string) {
+function queueSocialEvent(life: Life, id: SocialEventId, person: string, recordOuting?: (matched: boolean) => void) {
   const event = socialEventCatalog.find((item) => item.id === id)!;
   life.social.pendingPerson = person;
   life.pending = id;
   if (!life.seen.includes(id)) life.seen.push(id);
-  record(life, event.category, socialEventText(life, event));
+  recordOuting?.(true);
+  record(life, event.category, socialEventText(life, event, true));
 }
 
 export function offerSocialEvent(life: Life) {
@@ -281,7 +285,7 @@ export function answerSocialEvent(life: Life, id: string, choice: string) {
       ensureNpc(life, person).unmet = true;
     }
     const method = choice === 'barrier' || choice === 'no-barrier' ? choice : 'pass';
-    const completed = answerIntimacy(life, encounter, person, guest, method, afterparty);
+    const completed = answerIntimacy(life, encounter, person, guest, method, afterparty, id === protectionEvent);
     if (encounter === 'social-hookup' && !completed) discardSearchMatch(life, person.id);
     return;
   }

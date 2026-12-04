@@ -1,4 +1,5 @@
 import { recordNotice } from './eventNotices.ts';
+import { afterpartyEncounterStory, afterpartyResponse } from './afterpartyStories.ts';
 import { offerCasualFollowup } from './casualConnections.ts';
 import { chanceOfPregnancy } from './familyLife.ts';
 import { matchesDeclaredLoveInterest, playerGender } from './identity.ts';
@@ -152,19 +153,21 @@ function enjoyment(life: Life, event: IntimacyEvent, participants: readonly Cont
 }
 
 export function answerIntimacy(life: Life, event: IntimacyEvent, person: Contact, guest: Contact | undefined,
-  protection: 'barrier' | 'no-barrier' | 'pass', afterparty = false) {
+  protection: 'barrier' | 'no-barrier' | 'pass', afterparty = false, fromProtection = false) {
   if (event === 'social-threesome' && !guest?.alive) return false;
   const participants = guest ? [person, guest] : [person];
   if (protection === 'pass') {
     const names = participants.map(({ name }) => name).join(' and ');
-    record(life, 'decision', event === 'social-hookup' ? `I thanked ${names} for the invitation and went home.` :
+    record(life, 'decision', afterparty ? afterpartyResponse(life, person, fromProtection ? 'pass-protection' :
+      event === 'social-hookup' ? 'pass-incoming' : 'pass-before-asking') :
+      event === 'social-hookup' ? `I thanked ${names} for the invitation and went home.` :
       `I kept my plans with ${names} as they were and decided to leave the invitation for another time.`);
     return false;
   }
   const declined = event === 'social-hookup' ? [] : participants.filter((contact) => !agrees(life, contact, contact === person ? guest : person, afterparty));
   if (declined.length) {
     const names = declined.map(({ name }) => name).join(' and ');
-    const story = pickStory(life, `intimacy-declined:${names}`, [
+    const story = afterparty ? afterpartyResponse(life, declined[0]!, 'declined') : pickStory(life, `intimacy-declined:${names}`, [
       `${names} said they would rather keep things as they were. I respected their answer and we changed the subject.`,
       `${names} said the timing did not feel right. I thanked them for being honest and left it there.`,
     ]);
@@ -182,26 +185,27 @@ export function answerIntimacy(life: Life, event: IntimacyEvent, person: Contact
   });
   if (refuses.length) {
     const names = refuses.map(({ name }) => name).join(' and ');
-    recordNotice(life, 'community', 'Protection Choice Declined',
+    recordNotice(life, 'community', 'Protection Choice Declined', afterparty ?
+      afterpartyResponse(life, refuses[0]!, 'protection-refused') :
       `${names} didn’t agree to the protection choice. We stopped there, and nobody was charged.`);
     return false;
   }
   const barrier = protection === 'barrier';
   const agreement = barrier ? 'We agreed to use barrier protection.' : 'We agreed to continue without barrier protection.';
-  const stories = (afterparty ? [
-    `The afterparty was winding down when ${person.name} and I stepped outside. Neither of us wanted to say goodnight. We talked about what felt right, spent the night together, and caught ourselves still smiling over breakfast.`,
-    `I stayed up talking with ${person.name} long after the music stopped. The connection felt stronger than I expected. We both wanted to spend the night together and checked in again the next morning.`,
-  ] : privateStories(life, person, event, guest)).map((story) => `${story} ${agreement}`);
   const sizePreference = !guest && completedEnlargement(life) ? npcRandom(life, `size-preference:${person.id}`).integer(-1, 1) : undefined;
   const reaction = sizePreference === 1 ? ` Later, ${person.name} told me they liked the larger size.` :
     sizePreference === -1 ? ` Later, ${person.name} said they would have been more comfortable with a smaller size.` :
       sizePreference === 0 ? ` Later, ${person.name} said the change in size hadn’t made a difference for them.` : '';
-  const story = pickStory(life, `intimacy:${event}:${person.id}`, stories) + reaction;
+  const regularStory = afterparty ? '' : pickStory(life, `intimacy:${event}:${person.id}`,
+    privateStories(life, person, event, guest).map((story) => `${story} ${agreement}`)) + reaction;
   if (event === 'social-hookup' && recordFirstMeeting(life, person, afterparty ? 'At an afterparty' : 'Through a casual social encounter')) {
     relationshipMemory(life, person.id, 'meeting', 2);
   }
   const scores = enjoyment(life, event, participants);
   if (sizePreference) scores[1]!.value = clamp(scores[1]!.value + sizePreference * 5);
+  const story = afterparty ? afterpartyEncounterStory(life, person, event, barrier, scores[0]!.value) + (sizePreference === -1 ?
+    ` Later, ${person.name} told me part of the night had been uncomfortable for them.` : sizePreference === 1 ?
+    ` Later, ${person.name} told me they liked how things had felt.` : '') : regularStory;
   for (const contact of participants) {
     const key = `intimacy-accepted:${contact.id}`;
     const score = scores.find(({ person: id }) => id === contact.id)!.value;
@@ -227,7 +231,7 @@ export function answerIntimacy(life: Life, event: IntimacyEvent, person: Contact
   assessEncounterHealth(life, participants, barrier, entry);
   for (const contact of [...participants].sort((a, b) => a.id.localeCompare(b.id))) {
     chanceOfPregnancy(life, contact, entry, barrier);
-    if (!isPartner(life, contact)) offerCasualFollowup(life, contact, scores.find(({ person: id }) => id === contact.id)!.value);
+    if (!isPartner(life, contact)) offerCasualFollowup(life, contact, scores.find(({ person: id }) => id === contact.id)!.value, afterparty);
   }
   return true;
 }

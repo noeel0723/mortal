@@ -8,6 +8,8 @@ import { noteLifestyle } from './lifestyleProgress.ts';
 import { applyLove, loveIssue } from './love.ts';
 import { medicalMobilityIssue } from './medicalFunction.ts';
 import { addNightlifeFatigue } from './nightlifeFatigue.ts';
+import { afterpartyOuting } from './afterpartyStories.ts';
+import { companionStory, nightlifeFlirtStory, outingResult, outingScene, sameCompanionMemory, unavailableStory } from './nightlifeStories.ts';
 import { allContacts, communicationCapacity, isFamily, makeNpc, npcProfile, npcRandom, remember } from './npcs.ts';
 import { localExpense } from './pricing.ts';
 import { activeFor, communicationEnded, inPersonIssue, recordSocialExperience, relationshipMemory, trackConnection } from './relationships.ts';
@@ -101,21 +103,22 @@ function meetGuest(life: Life, outing: NightlifeId, visit: number) {
   return person;
 }
 
-function shareOuting(life: Life, person: Contact, outing: NightlifeId, drama: boolean) {
+function shareOuting(life: Life, person: Contact, outing: Exclude<NightlifeId, 'afterparty'>, drama: boolean) {
   const key = `nightlife:${outing}`;
   const occasion = { key, location: 'local' } as const;
   const outcome = contextualOutcome(life, person, occasion);
   const quality = drama ? -.60 : outcome.weight;
-  const text = drama ? `A disagreement with ${person.name} followed us out of the party.` :
-    outing === 'hangout' ? `${person.name} and I caught up over coffee. ${outcome.note}` : `${person.name} welcomed me to the party. ${outcome.note}`;
+  const text = companionStory(life, person, outing, outcome, drama);
   trackConnection(life, person.id, key);
   if (quality > 0) changeBond(person, outing === 'hangout' ?
     { affection: 5, trust: 4, familiarity: 3 } : { affection: 3, trust: 2, familiarity: 3 }, quality);
   else tenseInteraction(person, quality);
-  remember(life, person, text, quality <= -.35);
+  const earlier = npcProfile(life, person).memories.find((entry) =>
+    entry.year === life.year && sameCompanionMemory(entry.text, person, outing, outcome.note, drama));
+  remember(life, person, earlier?.text ?? text, quality <= -.35);
   recordSocialExperience(life, person, key, quality, text);
   friendshipExperience(life, person, quality);
-  return text;
+  return { text, quality };
 }
 
 export function performNightlife(life: Life, action: NightlifeAction) {
@@ -130,17 +133,13 @@ export function performNightlife(life: Life, action: NightlifeAction) {
   const random = npcRandom(life, `${key}:${visit}`, life.year);
   const companion = findContact(life, action.person);
   if (outing === 'afterparty') {
-    const result = applyIntimacy(life, afterpartyAction(life, action.person), true);
-    if (result) return result;
-    expireAfterparty(life);
-    life.usedActions.push(key);
-    noteLifestyle(life, 'recreation', cost);
-    const matched = life.pending !== null;
-    const text = companion ? `I stayed out a little longer with ${companion.name}.` : matched ?
-      'I met someone who also wanted to keep the night going.' : 'I went to the afterparty, but didn’t meet anyone looking for the same kind of evening.';
-    recordNotice(life, 'community', option.title, text,
-      { bank: -cost, happiness: matched ? option.happiness : -1, stress: matched ? option.stress : 0 }, 'leisure');
-    return null;
+    return applyIntimacy(life, afterpartyAction(life, action.person), true, (matched) => {
+      expireAfterparty(life);
+      life.usedActions.push(key);
+      noteLifestyle(life, 'recreation', cost);
+      recordNotice(life, 'community', option.title, afterpartyOuting(life, companion, matched),
+        { bank: -cost, happiness: matched ? option.happiness : -1, stress: matched ? option.stress : 0 }, 'leisure');
+    });
   }
 
   expireAfterparty(life);
@@ -148,7 +147,7 @@ export function performNightlife(life: Life, action: NightlifeAction) {
     !availability(life, person, { key, demanding: true, location: 'local' })) : undefined);
   const unavailable = host && availability(life, host, { key, location: 'local', demanding: outing === 'house-party' });
   if (unavailable) {
-    recordNotice(life, 'community', 'Maybe Another Night', `${host.name} couldn’t make it. ${unavailable.reason}`);
+    recordNotice(life, 'community', 'Maybe Another Night', unavailableStory(life, host, outing, unavailable));
     return null;
   }
   life.usedActions.push(key);
@@ -163,19 +162,12 @@ export function performNightlife(life: Life, action: NightlifeAction) {
     (outing === 'house-party' ? tension : 0) + (drunk ? .14 : 0));
   const good = !setback && random.next() < .81 + charisma / 650 - Math.max(0, stress - 60) / 260;
   const guest = !drunk && !setback && random.next() < option.meeting ? meetGuest(life, outing, visit) : undefined;
-  const scene = outing === 'bar' ? 'I stopped by a local bar.' : outing === 'club' ? 'I spent the evening on the dance floor.' :
-    outing === 'house-party' ? (host ? `I took something to share to a house party hosted by ${host.name}.` : 'I joined a local house party.') :
-      'I stopped by a late-night café.';
+  const scene = outingScene(life, outing);
   const previousBond = host && relationshipSnapshot(life, host);
-  const company = host ? shareOuting(life, host, outing, setback && outing === 'house-party' && !rival) : '';
-  const incident = setback ? outing === 'house-party' ? (rival && host ?
-    `Old tensions between ${host.name} and ${rival.name} spilled into the party.` : 'An argument changed the mood of the party.') :
-    drunk ? 'I made an impulsive choice and picked an argument before heading home.' :
-      outing === 'club' ? 'The crowd and noise got overwhelming, so I left early.' :
-        outing === 'hangout' ? 'It was noisier than expected, so I left early.' : 'The atmosphere got tense, so I left early.' :
-    host ? '' : good ? 'I was glad I went out.' : 'It was an uneventful evening.';
-  const text = [scene, company, guest && `I met ${guest.name}.`, incident,
-    drunk && 'I had too much to drink and woke up worn out.'].filter(Boolean).join(' ');
+  const company = host && shareOuting(life, host, outing, setback && outing === 'house-party' && !rival);
+  const text = [scene, company?.text, outingResult(life, outing, {
+    good, setback, drunk, guest, host, rival, difficultCompany: (company?.quality ?? 0) < 0,
+  })].filter(Boolean).join(' ');
   if (drunk) {
     attributes.energy = clamp(energy - option.energy - (setback ? 4 : 0));
     addNightlifeFatigue(life, energy - attributes.energy);
@@ -192,7 +184,8 @@ export function performNightlife(life: Life, action: NightlifeAction) {
   if (host && previousBond) notice.relationships = [relationshipResult(life, host, previousBond)];
   if (action.flirt && !drunk && !setback) {
     const target = [guest, host].find((person) => person && !loveIssue(life, { type: 'romance', action: 'flirt', person: person.id }));
-    if (target) applyLove(life, { type: 'romance', action: 'flirt', person: target.id });
+    if (target) applyLove(life, { type: 'romance', action: 'flirt', person: target.id },
+      (person, welcomed) => nightlifeFlirtStory(life, outing, person, welcomed, person.id === guest?.id));
   }
   if (outing !== 'hangout' && !drunk && good) life.usedActions.push(readyKey(life));
   return null;

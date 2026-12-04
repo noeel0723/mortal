@@ -1,4 +1,5 @@
 import { clamp } from './journal.ts';
+import { isNightlifeDrinkEntry } from '../data/nightlifeScenes.ts';
 import type { Life } from './types.ts';
 
 const legacyMarker = 'nightlife:fatigue';
@@ -19,8 +20,7 @@ export function nightlifeEnergyDebt(life: Life): number {
     const change = entry.changes.energy ?? 0;
     if (entry.age !== age || !change) return debt;
     if (change > 0) return clamp(debt - change);
-    return entry.category === 'community' && (entry.text.startsWith('I stopped by a local bar.') ||
-      entry.text.startsWith('I spent the evening on the dance floor.')) ? clamp(debt - change) : debt;
+    return entry.category === 'community' && isNightlifeDrinkEntry(entry.text) ? clamp(debt - change) : debt;
   }, 0);
 }
 

@@ -1,6 +1,7 @@
 import { eventById } from './data/events.ts';
 import { workplaceEventCatalog } from './data/workplaceEvents.ts';
 import { libraryFriendEvent } from './data/libraryEvents.ts';
+import { afterpartyInvitation, isIntimacyEvent } from './engine/intimacy.ts';
 import { genderLabels } from './data/veyra.ts';
 import { currentRecruitment, vacancyIssue } from './engine/career.ts';
 import { interviewEvent, jobOfferEvent } from './engine/careerTypes.ts';
@@ -118,10 +119,14 @@ export function eventPopup(life: Life): EventPopup | undefined {
     if (event.id === protectionEvent) {
       const quote = barrierFee(life);
       const canPay = life.character.bank >= quote;
+      const guest = life.usedActions.includes(afterpartyInvitation) ? findContact(life, life.social.pendingPerson ?? undefined) : undefined;
+      const afterpartyContext = guest ? (life.social.pendingEncounter === 'social-hookup' ?
+        `I’m open to ${guest.name}’s invitation. We still have to agree on protection before anything happens. ` :
+        `I’m ready to ask ${guest.name} about going further. We both have to agree, including on protection. `) : '';
       return {
         key: `decision-${event.id}`, title: 'Choose Protection', category: categories.health,
         ...eventParticipants(life, life.social.pendingPerson, life.social.pendingGuest),
-        text: 'Everyone must agree before continuing. Barrier protection reduces STI and pregnancy risk.' +
+        text: afterpartyContext + (guest ? '' : 'Everyone must agree before continuing. ') + 'Barrier protection reduces STI and pregnancy risk.' +
           (birthControlActive(life) ? ' My birth control plan reduces pregnancy risk only.' : '') +
           (canPay ? '' : ' My balance does not cover barrier protection.'),
         actions: event.choices.map(({ id, label, emoji }) => ({
@@ -183,7 +188,8 @@ export function eventPopup(life: Life): EventPopup | undefined {
       key: `decision-${event.id}`, title: meeting?.title ?? (event.id === 'social-affair' ? 'Caught Dating' :
         event.id === 'social-expectations' ? 'Relationship Expectations' : event.id === 'social-friend-aid' ? 'A Friend Offers Help' :
           event.id === 'social-celebrate-promotion' ? 'An Invitation to Celebrate' : hookup ? 'Hook Up' : eventTitle(event.id.replace(/^social-/, ''))),
-      text: meeting?.intro ?? (person && !contactHookup ? `${person.name} ${event.text}` : social ? socialEventText(life, event) : eventStory(life, event)),
+      text: meeting?.intro ?? (person && !contactHookup && !(isIntimacyEvent(event.id) && life.usedActions.includes(afterpartyInvitation)) ?
+        `${person.name} ${event.text}` : social ? socialEventText(life, event) : eventStory(life, event)),
       category: categories[event.category],
       ...(social && !person && !guest && eventParticipants(life, life.social.pendingPerson,
         event.id === 'social-threesome' ? life.social.pendingGuest : undefined)),

@@ -237,7 +237,7 @@ function partnerConversationStory(life: Life, person: Contact, action: 'support'
 }
 
 export function applyLove(life: Life, action: Extract<LoveAction, { type: 'romance' | 'wedding' }> |
-  { type: 'meet'; source: 'hobbies' | 'neighborhood' }) {
+  { type: 'meet'; source: 'hobbies' | 'neighborhood' }, flirtStory?: (person: Contact, welcomed: boolean) => string) {
   const issue = loveIssue(life, action.type === 'romance' && action.action === 'ask' ? { ...action, venue: action.venue ?? 'park' } : action);
   if (issue) return issue;
   if (action.type === 'meet') return startMeeting(life, action.source);
@@ -270,8 +270,8 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
     life.usedActions.push(`flirt:${person.id}`);
     trackConnection(life, person.id, 'flirt');
     title = 'Flirt';
-    story = welcomed ? `I flirted with ${person.name}, and they flirted back.` :
-      `${person.name} didn’t reciprocate. I respected their response and changed the subject.`;
+    story = flirtStory?.(person, welcomed) ?? (welcomed ? `I flirted with ${person.name}, and they flirted back.` :
+      `${person.name} didn’t reciprocate. I respected their response and changed the subject.`);
     if (welcomed) {
       person.bond.affection = clamp(previous + 3);
       successfulContact(life, person);
