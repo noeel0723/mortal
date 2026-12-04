@@ -80,7 +80,7 @@ export function loanApplicationIssue(life: Life, principal: number, term: LoanTe
   }
   if (life.wealth.loanOffer) return 'Decide on the existing offer first.';
   if (life.wealth.lastApplication === life.year) return 'You already applied this year.';
-  if (life.wealth.loans.some((loan) => loan.status !== 'paid')) return 'Repay your current loan before applying again.';
+  if (life.wealth.loans.some((loan) => !loan.student && loan.status !== 'paid')) return 'Repay your current personal loan before applying again.';
   return null;
 }
 
@@ -125,12 +125,46 @@ export function respondToLoan(life: Life, accept: boolean) {
   return null;
 }
 
+export const loanName = (loan: PersonalLoan) => loan.student ? 'Student Loan' : 'Personal Loan';
+export const loanFirstDue = (loan: PersonalLoan) => loan.student ? loan.student.repaymentYear : loan.year + 1;
+
+export function studentLoanIssue(life: Life, amount: number) {
+  if (!Number.isSafeInteger(amount) || amount < 1 || amount > principalLimit) return 'This tuition amount is outside the student loan limit.';
+  return life.wealth.loans.some(({ id }) => id === `student-loan-${life.year}`) ? 'You already took a student loan this year.' : null;
+}
+
+export function quoteStudentLoan(life: Life, amount: number): LoanQuote {
+  const rate = Math.max(425, Math.min(1100, national(life.world).interest + 180));
+  const term = 7;
+  return { year: life.year, principal: amount, term, rate, installment: loanInstallment(amount, rate, term) };
+}
+
+export function issueStudentLoan(life: Life, amount: number, enrollmentId: string) {
+  const quote = quoteStudentLoan(life, amount);
+  const loan: PersonalLoan = {
+    ...quote, id: `student-loan-${life.year}`, balance: amount,
+    interestDue: 0, overduePrincipal: 0, missed: 0, status: 'active', missedLifetime: 0, interestPaid: 0, principalPaid: 0, history: [],
+    student: { enrollmentId, repaymentYear: null },
+  };
+  life.wealth.loans.push(loan);
+  postTransaction(life, 'Student loan funds received', amount, 'loan-disbursement', { kind: 'loan', ref: loan.id });
+}
+
+export function endStudentLoanDeferral(life: Life, enrollmentId: string) {
+  for (const loan of life.wealth.loans) {
+    if (loan.student?.enrollmentId === enrollmentId && loan.student.repaymentYear === null) {
+      loan.student = { enrollmentId, repaymentYear: life.year + 1 };
+    }
+  }
+}
+
 function payLoan(life: Life, loan: PersonalLoan, amount: number, kind: 'early' | 'annual', due: number) {
   const interest = Math.min(amount, loan.interestDue);
   const principal = Math.min(amount - interest, loan.balance);
   const detail = { kind: 'loan', ref: loan.id } as const;
-  if (interest) postTransaction(life, 'Personal loan interest paid', -interest, 'loan-interest', detail);
-  if (principal) postTransaction(life, 'Personal loan principal repaid', -principal, 'loan-principal', detail);
+  const label = loan.student ? 'Student loan' : 'Personal loan';
+  if (interest) postTransaction(life, `${label} interest paid`, -interest, 'loan-interest', detail);
+  if (principal) postTransaction(life, `${label} principal repaid`, -principal, 'loan-principal', detail);
   loan.interestPaid += interest;
   loan.principalPaid += principal;
   loan.interestDue -= interest;
@@ -156,17 +190,19 @@ export function repayLoan(life: Life, id: string, amount: number) {
   const loan = life.wealth.loans.find((entry) => entry.id === id)!;
   payLoan(life, loan, amount, 'early', 0);
   life.usedActions.push(`repay:${id}`);
-  recordNotice(life, 'finance', loan.status === 'paid' ? 'Personal Loan Repaid' : 'Early Loan Payment', 'I made an early payment on my personal loan.');
+  recordNotice(life, 'finance', loan.status === 'paid' ? `${loanName(loan)} Repaid` : 'Early Loan Payment',
+    loan.student ? 'I made an early payment on my student loan.' : 'I made an early payment on my personal loan.');
   return null;
 }
 
 export function settleLoans(life: Life) {
   if (life.wealth.loanOffer && life.wealth.loanOffer.year < life.year) life.wealth.loanOffer = null;
   for (const loan of life.wealth.loans) {
-    if (loan.status === 'paid' || loan.year >= life.year) continue;
+    const firstDue = loanFirstDue(loan);
+    if (loan.status === 'paid' || firstDue === null || firstDue > life.year) continue;
     const interest = indexedCents(loan.balance, loan.rate);
     loan.interestDue += interest;
-    const matured = life.year >= loan.year + loan.term;
+    const matured = life.year >= firstDue + loan.term - 1;
     loan.overduePrincipal = matured ? loan.balance : Math.min(loan.balance, loan.overduePrincipal + Math.max(0, loan.installment - interest));
     const due = loan.overduePrincipal + loan.interestDue;
     const shortfall = payLoan(life, loan, Math.min(due, life.character.bank), 'annual', due);

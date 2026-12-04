@@ -11,30 +11,41 @@ import { findContact } from './school.ts';
 import type { City, Life } from './types.ts';
 
 export const adoptionApplicationFee = 500;
+const legacyCandidateId = (year: number, slot: number) => `npc-adoption-${year}-${slot}`;
+const candidateId = (year: number, city: City, slot: number) => `npc-adoption-${year}-${city.toLowerCase().replaceAll(' ', '-')}-${slot}`;
+
+export function validAdoptionCandidateId(id: string, year: number, city: City) {
+  const slot = Number(id.at(-1));
+  return slot >= 1 && slot <= 5 && (id === candidateId(year, city, slot) || id === legacyCandidateId(year, slot));
+}
 
 export function adoptionCandidates(life: Life, year = life.year, city: City = life.character.city) {
   return candidatesAt(life, year, city);
 }
 
-function candidatesAt(life: Life, year: number, city: City, mode: 'catalog' | 'application' | 'review' = 'catalog') {
+function candidatesAt(life: Life, year: number, city: City, mode: 'catalog' | 'application' | 'review' = 'catalog', pendingId?: string) {
   const random = npcRandom(life, `adoption:${city}`, year);
   const catalogRandom = npcRandom(life, `adoption-catalog:${city}`, year);
   const backgrounds = [...adoptionBackgrounds];
   const olderAges = [catalogRandom.integer(4, 11), catalogRandom.integer(12, 16)];
   const surnames = [...npcSurnames];
   return Array.from({ length: 5 }, (_, index) => {
-    const id = `npc-adoption-${year}-${index + 1}`;
+    const slot = index + 1;
+    const legacyId = legacyCandidateId(year, slot);
+    const id = pendingId === legacyId ? legacyId : candidateId(year, city, slot);
     const gender = random.pick(genders);
     const firstName = random.pick(npcGivenNames[gender]);
     const lastName = surnames.splice(random.integer(0, surnames.length - 1), 1)[0]!;
     const originalAge = index < 3 ? index + 1 : random.integer(1, 3);
     const age = mode === 'catalog' ? olderAges[index - 3] ?? originalAge : originalAge;
     const birthplace = random.pick(cities);
-    const person = { ...makeNpc(life, id, age, 'Child', `${firstName} ${lastName}`, { legacyAppearance: mode === 'review' }), lastName,
+    const person = { ...makeNpc(life, id, age, 'Child', `${firstName} ${lastName}`, { legacyAppearance: mode === 'review' }), city, lastName,
       birthSurname: lastName, birthCity: birthplace };
     const background = backgrounds.splice(catalogRandom.integer(0, backgrounds.length - 1), 1)[0]!;
-    return { person, birthplace, background, smarts: random.integer(35, 88), looks: random.integer(35, 88), behavior: random.integer(40, 95) };
-  }).filter(({ person }) => !Object.hasOwn(life.social.children, person.id));
+    const placed = Object.hasOwn(life.social.children, legacyId) ? findContact(life, legacyId) : undefined;
+    return { excluded: Object.hasOwn(life.social.children, id) || (placed?.name === person.name && placed.birthCity === birthplace),
+      candidate: { person, birthplace, background, smarts: random.integer(35, 88), looks: random.integer(35, 88), behavior: random.integer(40, 95) } };
+  }).flatMap(({ excluded, candidate }) => excluded ? [] : [candidate]);
 }
 
 export const adoptionResidenceRequirement = 'Have a job or live in a home you rent or own.';
@@ -86,7 +97,8 @@ export function advanceAdoption(life: Life) {
   if (!application || application.due > life.year) return;
   delete life.social.adoption;
   if (life.character.causeOfDeath) return;
-  const selected = candidatesAt(life, application.applied, application.city, 'review').find(({ person }) => person.id === application.candidate);
+  const selected = candidatesAt(life, application.applied, application.city, 'review', application.candidate)
+    .find(({ person }) => person.id === application.candidate);
   const partner = findContact(life, application.partner);
   const stillTogether = !application.partner || (partner?.alive && partner.city === life.character.city && life.social.household?.living !== 'separate' &&
     life.social.romances.some(({ person, status }) => person === partner.id && status === 'married'));

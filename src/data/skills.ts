@@ -25,6 +25,7 @@ function skill(name: string, category: SkillCategory, age: number, attributes: r
 export const skills = {
   football: skill('Football', 'sports', 6, ['athleticism', 'discipline'], ['athletic'], 1, 'football'),
   basketball: skill('Basketball', 'sports', 7, ['athleticism', 'discipline'], ['athletic'], 1.05, 'basketball'),
+  volleyball: skill('Volleyball', 'sports', 9, ['athleticism', 'discipline'], ['athletic'], 1.03, 'volleyball'),
   tennis: skill('Tennis', 'sports', 7, ['athleticism', 'discipline'], ['athletic'], 1.12, 'tennis'),
   swimming: skill('Swimming', 'sports', 5, ['athleticism', 'health'], ['athletic'], 1.04, 'swimming'),
   running: skill('Running', 'sports', 6, ['athleticism', 'health'], ['athletic'], .94, 'running'),
@@ -34,6 +35,7 @@ export const skills = {
   violin: skill('Violin', 'music', 7, ['creativity', 'discipline'], ['creative'], 1.22, 'violin'),
   drums: skill('Drums', 'music', 7, ['creativity', 'athleticism'], ['creative'], 1.06, 'drums'),
   singing: skill('Singing', 'music', 5, ['creativity', 'charisma'], ['creative', 'social'], 1, 'singing'),
+  dance: skill('Dance', 'creative', 8, ['creativity', 'athleticism'], ['creative', 'athletic'], 1.05, 'dance'),
   writing: skill('Writing', 'creative', 6, ['creativity', 'smarts'], ['creative', 'academic'], 1, 'custom'),
   drawing: skill('Drawing', 'creative', 4, ['creativity', 'discipline'], ['creative'], .96, 'drawing'),
   painting: skill('Painting', 'creative', 6, ['creativity', 'discipline'], ['creative'], 1.05, 'art'),

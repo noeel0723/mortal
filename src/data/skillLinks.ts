@@ -13,6 +13,7 @@ export const academicSkillLabels: Readonly<Record<string, readonly SkillId[]>> =
   'Economic analysis': ['business-management', 'mathematics'], 'Systems research': ['programming'],
   'Scientific computing': ['programming', 'mathematics'], Leadership: ['leadership'], 'Education policy': ['leadership', 'writing'],
   Econometrics: ['mathematics'], 'Policy research': ['writing', 'communication'],
+  Performance: ['singing', 'acting'], 'Music theory': ['piano', 'guitar'],
 };
 
 const tagCompetencies: Readonly<Record<string, readonly SkillId[]>> = {
@@ -23,6 +24,11 @@ const tagCompetencies: Readonly<Record<string, readonly SkillId[]>> = {
   engineering: ['mathematics'], legal: ['writing', 'public-speaking'], teaching: ['communication', 'public-speaking'],
   'education-leadership': ['leadership'], design: ['drawing', 'photography'], administration: ['communication', 'business-management'],
   management: ['leadership', 'business-management'],
+  accounting: ['mathematics', 'business-management'], marketing: ['communication', 'photography'],
+  nursing: ['communication', 'mathematics'], 'medical-practice': ['mathematics', 'communication'],
+  dentistry: ['drawing', 'communication'], pharmacy: ['mathematics'], veterinary: ['mathematics', 'communication'],
+  'legal-practice': ['writing', 'public-speaking'], 'academic-teaching': ['public-speaking', 'writing'],
+  'academic-research': ['writing', 'mathematics'], executive: ['leadership', 'business-management'],
 };
 
 const industryCompetencies: Partial<Record<Industry, readonly SkillId[]>> = {

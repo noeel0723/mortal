@@ -6,7 +6,7 @@ import { npcUnionLimit, unionEndReasons, unionId, unionOther } from '../engine/n
 import { familyRelation } from '../engine/kinship.ts';
 import { validNpcProgram } from '../engine/npcQualifications.ts';
 import { isActiveRomance } from '../engine/love.ts';
-import { adoptionApplicationFee } from '../engine/adoption.ts';
+import { adoptionApplicationFee, validAdoptionCandidateId } from '../engine/adoption.ts';
 import { validAppearance } from '../engine/appearance.ts';
 import { validFounderSnapshot } from '../engine/geneticInheritance.ts';
 import { contributions, custodyArrangements } from '../engine/householdTypes.ts';
@@ -195,8 +195,8 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
     arrangement.since >= social.children[child]!.year))) return false;
   const application = social.adoption;
   if (application !== undefined && (!record(application) || application.applied !== year || application.due !== year + 1 ||
-    typeof application.candidate !== 'string' || !new RegExp(`^npc-adoption-${year}-[1-5]$`).test(application.candidate) ||
-    ids.has(application.candidate) || !cities.includes(application.city) || application.fee !== adoptionApplicationFee ||
+    typeof application.candidate !== 'string' || !cities.includes(application.city) || !validAdoptionCandidateId(application.candidate, year, application.city) ||
+    ids.has(application.candidate) || application.fee !== adoptionApplicationFee ||
     (application.appearance !== undefined && !validAppearance(application.appearance)) ||
     !validFounderSnapshot(application.genetics, application.appearance) ||
     (application.partner !== undefined && !ids.has(application.partner)))) return false;

@@ -40,7 +40,8 @@ import { advanceClubMemberships, advanceNeighborhood, performLocalSocial } from 
 import { applyLove } from './love.ts';
 import { changeIdentity } from './identity.ts';
 import { advanceNpcLives, ageNewPeople, cloneSocial, remember, syncNpcs } from './npcs.ts';
-import { nightlifeFatigue, performNightlife } from './nightlife.ts';
+import { expireAfterparty, performNightlife } from './nightlife.ts';
+import { accountForEnergyRecovery, recoverNightlifeEnergy } from './nightlifeFatigue.ts';
 import { progressNpcHairAtBoundary } from './npcAppearance.ts';
 import { applyPropertyAction, movingAge } from './property.ts';
 import { advanceAppearance, cancelConsultation, closeAppearanceOnDeath, consultSurgery, finishSurgery, performSurgery, personalCareState } from './plasticSurgery.ts';
@@ -51,7 +52,7 @@ import { conversationStory } from './relationshipStories.ts';
 import { spendTimeWithAll } from './relationshipTime.ts';
 import { answerSocialEvent, applyIntimacy, isSocialEvent, offerSocialEvent } from './socialEvents.ts';
 import { activeFor, advanceEarlyConnections, advanceRelationships, applyRelationshipCare, inPersonIssue, openConcern, recordSocialExperience, takingSpace, trackConnection } from './relationships.ts';
-import { advanceContactOccupation, currentClass, findContact, isPeer, isSchoolStage } from './school.ts';
+import { advanceContactOccupation, currentClass, findContact, isPeer } from './school.ts';
 import { ageSkills, cloneSkills, incidentalPractice, setHobby, trainSkill } from './skills.ts';
 import { developAcademicSkills } from './skillIntegration.ts';
 import { holdShowcase } from './skillShowcases.ts';
@@ -67,7 +68,7 @@ export const maxAge = 115;
 
 export const activities = {
   'go-to-library': { age: 5, effects: { smarts: 2, happiness: 1 }, title: 'Library Visit', meter: 'smarts' },
-  study: { age: 6, effects: { smarts: 4, discipline: 3, stress: 3 }, title: 'Study Session', meter: 'smarts' },
+  study: { age: 6, effects: { discipline: 1, stress: 2 }, title: 'Study Session', meter: 'discipline' },
   library: { age: 6, effects: { smarts: 1 }, title: 'School Library Visit', meter: 'smarts' },
   socialize: { age: 6, effects: { happiness: 3 }, title: 'Time with Classmates', meter: 'happiness' },
   extracurricular: { age: 6, effects: { discipline: 2, happiness: 2 }, title: 'Club Activity', meter: 'discipline' },
@@ -97,6 +98,7 @@ function ageUp(life: Life) {
   const lifestyleContext = elapsedLifestyleContext(life);
   const physicalSessions = (Object.keys(life.skills.annual.sessions) as SkillId[]).reduce((count, skill) =>
     count + (physicalSkill(skill) ? life.skills.annual.sessions[skill] ?? 0 : 0), 0);
+  recoverNightlifeEnergy(life);
   character.age += 1;
   life.year += 1;
   recoverAnnualStress(life);
@@ -105,7 +107,6 @@ function ageUp(life: Life) {
     age < 66 ? random.integer(-2, 0) : random.integer(-4, -1);
   const lifestyleOffset = longTermAgingOffset(life, naturalHealthChange);
   const nutritionOffset = Math.max(0, lifestyleOffset, activityAgingOffset(life, naturalHealthChange)) + Math.min(0, lifestyleOffset);
-  if (life.usedActions.includes(nightlifeFatigue)) character.attributes.energy = 100;
   life.usedActions = [];
   advanceConnections(life);
   delete life.social.datingCycle;
@@ -237,7 +238,8 @@ export function activityIssue(life: Life, activity: Activity) {
     const enrollment = life.academic.enrollment;
     if (!enrollment) return 'Only available while attending school or a program.';
     if (isTuitionDue(enrollment)) return 'Pay this year’s tuition to attend.';
-    if (!isSchoolStage(enrollment.level) && (activity === 'library' || activity === 'extracurricular')) return 'Only offered in school.';
+    if (activity === 'study') return (enrollment.studyEffort ?? 0) >= 3 ? 'You have finished your study sessions for this school year.' : null;
+    if (activity === 'extracurricular' && !enrollment.extracurricular) return 'Join an activity first.';
     if (activity === 'academic-talk' && !currentClass(life).some((person) => person.alive && !isPeer(person))) return 'Your adviser is unavailable.';
     if (activity === 'socialize' && !currentClass(life).some((person) => person.alive && isPeer(person))) return 'No classmates are available.';
     if (activity !== 'socialize' && activity !== 'academic-talk' && activity !== 'extracurricular' && life.usedActions.includes(activity)) return 'Already done this year.';
@@ -520,11 +522,14 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       if (issue) return { error: issue };
       const item = activities[activity];
       const academic = isAcademicActivity(activity);
+      const beforeGrades = life.academic.enrollment?.performance ?? 0;
       if (academic && life.academic.enrollment) {
         if (!life.usedActions.includes(activity)) life.usedActions.push(activity);
         const effect = academicEffects[activity];
         const enrollment = life.academic.enrollment;
-        enrollment.performance = clamp(enrollment.performance + effect.performance);
+        const effort = enrollment.studyEffort ?? 0;
+        if (activity === 'study') enrollment.studyEffort = effort + 1;
+        enrollment.performance = clamp(enrollment.performance + (activity === 'study' ? effect.performance - effort * 2 : effect.performance));
         if (effect.performance) enrollment.performanceRecorded = true;
         enrollment.attendance = clamp(enrollment.attendance + effect.attendance);
         enrollment.stress = clamp(enrollment.stress + effect.stress);
@@ -542,7 +547,9 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
         effects = { smarts: Math.max(0, 2 - Math.floor(count / 2)), happiness: count < 4 ? 1 : 0 };
       }
       record(life, academic ? 'school' : 'life', activityStory(life, activity, adviser?.name), effects);
-      if (activity !== 'go-to-library' || !visitLibrary(life)) {
+      if (activity === 'study' && life.academic.enrollment) {
+        enqueueNotice(life, item.title, resultMeter('Grades', beforeGrades, life.academic.enrollment.performance));
+      } else if ((activity !== 'go-to-library' && activity !== 'library') || !visitLibrary(life)) {
         enqueueNotice(life, item.title, resultMeter(eventTitle(item.meter), before, life.character.attributes[item.meter]));
       }
       break;
@@ -647,6 +654,8 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       if (issue) return { error: issue };
     }
   }
+  if (action.type !== 'nightlife') expireAfterparty(life);
+  accountForEnergyRecovery(previous, life);
   syncNpcs(life);
   return { life };
 }
@@ -679,6 +688,7 @@ function structuredCloneLife(life: Life): Life {
       enrollment: life.academic.enrollment ? { ...life.academic.enrollment } : null,
       history: [...life.academic.history],
       qualifications: [...life.academic.qualifications],
+      ...(life.academic.achievements ? { achievements: [...life.academic.achievements] } : {}),
       applications: life.academic.applications.map((item) => ({ ...item })),
       scholarships: life.academic.scholarships.map((item) => ({ ...item })),
     },

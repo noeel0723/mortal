@@ -1,11 +1,13 @@
 import type { QualificationLevel } from '../engine/academicTypes.ts';
 import type { EmploymentType, Industry } from '../engine/careerTypes.ts';
 import type { Stat } from '../engine/types.ts';
+import type { SkillId } from './skills.ts';
 
 export type Job = {
   id: string; title: string; industry: Industry; age: number; type: EmploymentType;
   qualification: QualificationLevel | null; tags: readonly string[]; experience: number;
   attributes: readonly [Stat, Stat]; salary: readonly [number, number]; hours: number; stress: number; promotions: readonly string[];
+  skill?: { id: SkillId; minimum: number };
 };
 
 export const jobs: readonly Job[] = [
@@ -43,6 +45,19 @@ export const jobs: readonly Job[] = [
   { id: 'graphic-designer', title: 'Graphic Designer', industry: 'Creative & Media', age: 18, type: 'full-time', qualification: 'undergraduate', tags: ['design'], experience: 0, attributes: ['creativity', 'discipline'], salary: [70000, 97000], hours: 38, stress: 34, promotions: ['design-lead'] },
   { id: 'media-assistant', title: 'Media Production Assistant', industry: 'Creative & Media', age: 18, type: 'part-time', qualification: 'high-school', tags: [], experience: 0, attributes: ['creativity', 'charisma'], salary: [36000, 52000], hours: 20, stress: 24, promotions: [] },
   { id: 'design-lead', title: 'Design Lead', industry: 'Creative & Media', age: 22, type: 'full-time', qualification: 'undergraduate', tags: ['design'], experience: 3, attributes: ['creativity', 'charisma'], salary: [102000, 145000], hours: 40, stress: 45, promotions: [] },
+  { id: 'research-technician', title: 'Research Technician', industry: 'Engineering', age: 21, type: 'full-time', qualification: 'undergraduate', tags: ['life-sciences', 'laboratory', 'physical-sciences'], experience: 0, attributes: ['smarts', 'discipline'], salary: [74000, 102000], hours: 38, stress: 40, promotions: [] },
+  { id: 'policy-assistant', title: 'Policy Assistant', industry: 'Administration', age: 21, type: 'full-time', qualification: 'undergraduate', tags: ['policy', 'archives', 'publishing'], experience: 0, attributes: ['smarts', 'charisma'], salary: [66000, 90000], hours: 38, stress: 34, promotions: [] },
+  { id: 'communications-specialist', title: 'Communications Specialist', industry: 'Creative & Media', age: 21, type: 'full-time', qualification: 'undergraduate', tags: ['marketing', 'media', 'music'], experience: 0, attributes: ['charisma', 'creativity'], salary: [69000, 97000], hours: 38, stress: 41, promotions: [] },
+  { id: 'accountant', title: 'Accountant', industry: 'Finance', age: 21, type: 'full-time', qualification: 'undergraduate', tags: ['accounting'], experience: 0, attributes: ['smarts', 'discipline'], salary: [88000, 124000], hours: 40, stress: 44, promotions: [] },
+  { id: 'registered-nurse', title: 'Registered Nurse', industry: 'Healthcare', age: 21, type: 'full-time', qualification: 'undergraduate', tags: ['nursing'], experience: 0, attributes: ['discipline', 'charisma'], salary: [90000, 124000], hours: 40, stress: 50, promotions: [] },
+  { id: 'doctor', title: 'Doctor', industry: 'Healthcare', age: 25, type: 'full-time', qualification: 'postgraduate', tags: ['medical-practice'], experience: 0, attributes: ['smarts', 'discipline'], salary: [138000, 192000], hours: 46, stress: 60, promotions: [] },
+  { id: 'lawyer', title: 'Lawyer', industry: 'Legal', age: 23, type: 'full-time', qualification: 'postgraduate', tags: ['legal-practice'], experience: 0, attributes: ['smarts', 'charisma'], salary: [116000, 158000], hours: 44, stress: 57, promotions: [] },
+  { id: 'dentist', title: 'Dentist', industry: 'Healthcare', age: 25, type: 'full-time', qualification: 'postgraduate', tags: ['dentistry'], experience: 0, attributes: ['discipline', 'smarts'], salary: [125000, 179000], hours: 39, stress: 50, promotions: [] },
+  { id: 'pharmacist', title: 'Pharmacist', industry: 'Healthcare', age: 24, type: 'full-time', qualification: 'postgraduate', tags: ['pharmacy'], experience: 0, attributes: ['smarts', 'discipline'], salary: [110000, 149000], hours: 40, stress: 46, promotions: [] },
+  { id: 'veterinarian', title: 'Veterinarian', industry: 'Healthcare', age: 25, type: 'full-time', qualification: 'postgraduate', tags: ['veterinary'], experience: 0, attributes: ['smarts', 'discipline'], salary: [115000, 156000], hours: 44, stress: 54, promotions: [] },
+  { id: 'lecturer', title: 'University Lecturer', industry: 'Education', age: 23, type: 'full-time', qualification: 'postgraduate', tags: ['academic-teaching'], experience: 0, attributes: ['smarts', 'charisma'], salary: [82000, 114000], hours: 38, stress: 42, promotions: ['professor'] },
+  { id: 'professor', title: 'Professor', industry: 'Education', age: 26, type: 'full-time', qualification: 'postgraduate', tags: ['academic-research'], experience: 2, skill: { id: 'writing', minimum: 12 }, attributes: ['smarts', 'charisma'], salary: [107000, 156000], hours: 42, stress: 51, promotions: [] },
+  { id: 'business-executive', title: 'Business Executive', industry: 'Administration', age: 26, type: 'full-time', qualification: 'undergraduate', tags: ['management', 'executive'], experience: 6, skill: { id: 'business-management', minimum: 20 }, attributes: ['discipline', 'charisma'], salary: [144000, 198000], hours: 46, stress: 61, promotions: [] },
 ];
 
 export const jobById = new Map(jobs.map((job) => [job.id, job]));

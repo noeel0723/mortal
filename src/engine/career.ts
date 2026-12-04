@@ -2,6 +2,9 @@ import { contextualStyle } from './personalStyle.ts';
 import { employerById, employers } from '../data/employers.ts';
 import { jobById, jobs } from '../data/jobs.ts';
 import type { Job } from '../data/jobs.ts';
+import { schoolClub } from '../data/schoolClubs.ts';
+import { skills } from '../data/skills.ts';
+import { jobCompetencies } from '../data/skillLinks.ts';
 import { recordNotice } from './eventNotices.ts';
 import { clamp, record } from './journal.ts';
 import { lifestyleReadiness } from './lifestyleState.ts';
@@ -84,6 +87,9 @@ export function jobRequirementsIssue(life: Life, job: Job) {
     return `Requires ${job.qualification ? `a ${job.qualification} qualification` : 'a relevant qualification'}${job.tags.length ? ` in ${job.tags.join(' or ')}` : ''}.`;
   }
   if ((life.career.industryExperience[job.industry] ?? 0) < job.experience) return `Requires ${job.experience} years of ${job.industry} experience.`;
+  if (job.skill && (life.skills.entries[job.skill.id]?.proficiency ?? 0) < job.skill.minimum) {
+    return `Requires ${job.skill.minimum}% ${skills[job.skill.id].name} proficiency.`;
+  }
   return null;
 }
 
@@ -131,9 +137,12 @@ function applicationScore(life: Life, vacancy: Vacancy) {
   const grade = matched.reduce((best, item) => Math.max(best, item.performance ?? 0), 0);
   const attributesForRole = (attributes[job.attributes[0]] + attributes[job.attributes[1]]) / 2;
   const relevant = life.career.industryExperience[job.industry] ?? 0;
+  const competencies = jobCompetencies(job);
+  const clubMerit = (life.academic.achievements ?? []).filter(({ club }) => club && competencies.includes(schoolClub(club).skill)).length;
   return attributes.smarts * .13 + attributes.discipline * .17 + attributes.charisma * .13 + attributes.health * .09 +
     attributesForRole * .32 + grade * .07 + life.career.reputation * .12 + Math.min(12, relevant * 3) +
-    (matched.length ? 5 : 0) + (!job.qualification ? 5 : 0) + jobSkillStrength(life, job) * .13 + contextualStyle(life, 'interview');
+    (matched.length ? 5 : 0) + (!job.qualification ? 5 : 0) + jobSkillStrength(life, job) * .13 +
+    Math.min(6, clubMerit * 2) + contextualStyle(life, 'interview');
 }
 
 export function endEmployment(life: Life, reason: EndReason) {

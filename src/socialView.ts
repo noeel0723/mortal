@@ -12,7 +12,7 @@ import { familyRelation, familyRole } from './engine/kinship.ts';
 import { allContacts, isFamily, npcProfile } from './engine/npcs.ts';
 import { intimacyIssue, isIntimacyContact } from './engine/intimacy.ts';
 import { annualLoveSearches, loveSearchCount } from './engine/loveSearch.ts';
-import { activeFor, agreementFor, agreementLabels, careIssue, casualConnection, communicationEnded, concernLabels, counselingFee, earlyConnection, knownRelationship, relationshipCondition,
+import { activeFor, agreementFor, agreementLabels, canMeetRecreationally, careIssue, casualConnection, communicationEnded, concernLabels, counselingFee, earlyConnection, knownRelationship, relationshipCondition,
   relationshipSatisfaction, relationshipState, togetherInPerson, visibleConcerns, visitFee } from './engine/relationships.ts';
 import type { MemoryKind, RelationshipCareAction } from './engine/relationshipTypes.ts';
 import { findContact } from './engine/school.ts';
@@ -28,7 +28,7 @@ import type { Emoji } from './theme/tokens.ts';
 export { friendshipLabel, relationshipGroups };
 
 export const directorySorts = ['closeness', 'name', 'recent'] as const;
-export const directoryCategories = ['All', 'Family', 'Neighborhood', 'School', 'University', 'Workplace', 'Community', 'Library', 'Mutual Connections', 'Dating', 'Other Encounters', 'Archived'] as const;
+export const directoryCategories = ['All', 'Family', 'Neighborhood', 'School', 'University', 'Workplace', 'Community', 'Library', 'Nightlife', 'Mutual Connections', 'Dating', 'Other Encounters', 'Archived'] as const;
 export type DirectorySort = typeof directorySorts[number];
 export type DirectoryCategory = typeof directoryCategories[number];
 
@@ -73,6 +73,7 @@ export const acquaintanceSources = {
   work: { title: 'Work', icon: 'career' },
   neighborhood: { title: 'Neighborhood', icon: 'home' },
   community: { title: 'Community / Clubs', icon: 'art' },
+  nightlife: { title: 'Nightlife', icon: 'nightlife' },
   other: { title: 'Other', icon: 'person' },
 } as const;
 export type AcquaintanceSource = keyof typeof acquaintanceSources;
@@ -84,6 +85,7 @@ function acquaintanceOrigin(life: Life, person: Contact): AcquaintanceSource {
   if (contexts.includes('School')) return 'school';
   if (contexts.includes('University')) return 'university';
   if (contexts.includes('Workplace')) return 'work';
+  if (contexts.includes('Nightlife')) return 'nightlife';
   const meeting = npcProfile(life, person).firstMeeting?.source.toLowerCase();
   if (meeting?.includes('neighborhood')) return 'neighborhood';
   if (meeting && /library|hobby|club|community/.test(meeting)) return 'community';
@@ -157,7 +159,7 @@ export function datingCandidates(life: Life) {
   if (life.character.age < 18) return [];
   return allContacts(life).filter((person) => hasMetPlayer(life, person.id) && person.alive && person.age >= 18 &&
     matchesDeclaredLoveInterest(life, person.gender) &&
-    (togetherInPerson(life, person) || earlyConnection(life, person.id)) && !communicationEnded(life, person.id) &&
+    (canMeetRecreationally(life, person) || earlyConnection(life, person.id)) && !communicationEnded(life, person.id) &&
     !isFamily(life, person.id) && !isActiveRomance(romanceFor(life, person.id)) && !npcProfile(life, person).localPartner &&
     (person.role === 'Acquaintance' || ('friend' in person && person.friend)));
 }
@@ -257,7 +259,8 @@ export function relationshipCareMenu(life: Life, person: Contact) {
   const rows = relationshipCareControls(life, person);
   if (!togetherInPerson(life, person)) return { remote: rows, local: [] };
   const local = rows.filter(({ action }) => action.type === 'relationship-care' &&
-    !['phone', 'message', 'video', 'visit', 'relocation'].includes(action.action));
+    (action.action === 'visit' ? !canMeetRecreationally(life, person) :
+      !['phone', 'message', 'video', 'relocation'].includes(action.action)));
   return { remote: [], local };
 }
 

@@ -111,7 +111,7 @@ export function lifestyleActionIssue(life: Life, action: LifestyleAction): strin
     const person = findContact(life, action.person);
     if (!Object.hasOwn(togetherLabels, action.activity) || age < 6 || !person || !eligibleCompanion(life, person)) return 'Choose an eligible family member, friend, or partner.';
     if (action.activity !== 'support') {
-      const location = inPersonIssue(life, person);
+      const location = inPersonIssue(life, person, 'local');
       if (location) return location;
     }
     if (action.activity === 'exercise' && (age < 8 || person.age < 8 || Math.min(attributes.health, person.health) < 43 || illness(life) === 'severe')) {

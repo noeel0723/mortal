@@ -7,6 +7,7 @@ export type Repayment = { year: number; kind: 'annual' | 'early'; principal: num
 export type PersonalLoan = LoanQuote & {
   id: string; balance: number; interestDue: number; overduePrincipal: number; missed: number;
   status: 'active' | 'defaulted' | 'paid'; missedLifetime: number; interestPaid: number; principalPaid: number; history: Repayment[];
+  student?: { enrollmentId: string; repaymentYear: number | null };
 };
 
 export type PensionCredit = { year: number; salary: number; employee: number; employer: number };

@@ -11,6 +11,9 @@ export type Program = {
   duration: number; minimumScore: number; tuition: number; scholarshipScore?: number;
   aptitude?: Talent; qualification: string; requires: QualificationLevel | null; prerequisite?: string;
   skills: readonly string[]; careerEligibility: readonly string[];
+  major?: string; track?: 'masters' | 'doctorate' | 'professional';
+  entry?: { majors?: readonly string[]; grades: number; smarts: number };
+  legacy?: boolean;
 };
 
 export const institutions: readonly Institution[] = [
@@ -20,23 +23,101 @@ export const institutions: readonly Institution[] = [
   { id: 'veyra-technical', name: 'Veyra Technical College', city: 'Bellmere', reputation: 65, admissionScore: 36 },
 ];
 
-export const programs = [
+const existingPrograms: readonly Program[] = [
   { id: 'equivalency', title: 'Adult High School Equivalency', institutionId: 'veyra-technical', level: 'equivalency', category: 'General Education', duration: 1, minimumScore: 25, tuition: 0, requires: null, qualification: 'High School Equivalency', skills: ['Literacy', 'Numeracy'], careerEligibility: ['entry-level'] },
   { id: 'it-support', title: 'IT Support', institutionId: 'veyra-technical', level: 'vocational', category: 'Technology', duration: 2, minimumScore: 38, tuition: 2000, scholarshipScore: 48, aptitude: 'academic', requires: 'high-school', qualification: 'Diploma in IT Support', skills: ['Troubleshooting', 'Networks'], careerEligibility: ['it-support'] },
   { id: 'culinary', title: 'Culinary Operations', institutionId: 'veyra-technical', level: 'vocational', category: 'Hospitality', duration: 2, minimumScore: 36, tuition: 1800, scholarshipScore: 45, aptitude: 'creative', requires: 'high-school', qualification: 'Diploma in Culinary Operations', skills: ['Food preparation', 'Kitchen operations'], careerEligibility: ['food-service', 'hospitality'] },
   { id: 'computer-science', title: 'Computer Science', institutionId: 'alder-university', level: 'undergraduate', category: 'Computer Science', duration: 3, minimumScore: 52, tuition: 4500, scholarshipScore: 63, aptitude: 'academic', requires: 'high-school', qualification: 'Bachelor of Computer Science', skills: ['Programming', 'Algorithms'], careerEligibility: ['software', 'data'] },
   { id: 'business-administration', title: 'Business Administration', institutionId: 'bellmere-university', level: 'undergraduate', category: 'Business Administration', duration: 3, minimumScore: 47, tuition: 3600, scholarshipScore: 57, aptitude: 'social', requires: 'high-school', qualification: 'Bachelor of Business Administration', skills: ['Finance', 'Operations'], careerEligibility: ['administration', 'management'] },
   { id: 'engineering', title: 'Engineering', institutionId: 'northwick-university', level: 'undergraduate', category: 'Engineering', duration: 4, minimumScore: 56, tuition: 5500, scholarshipScore: 64, aptitude: 'academic', requires: 'high-school', qualification: 'Bachelor of Engineering', skills: ['Design', 'Applied mathematics'], careerEligibility: ['engineering'] },
-  { id: 'medicine', title: 'Medicine', institutionId: 'northwick-university', level: 'undergraduate', category: 'Medicine', duration: 5, minimumScore: 63, tuition: 7000, scholarshipScore: 71, aptitude: 'academic', requires: 'high-school', qualification: 'Degree in Medicine', skills: ['Clinical reasoning', 'Patient care'], careerEligibility: ['healthcare'] },
-  { id: 'law', title: 'Law', institutionId: 'alder-university', level: 'undergraduate', category: 'Law', duration: 4, minimumScore: 54, tuition: 5000, scholarshipScore: 64, aptitude: 'social', requires: 'high-school', qualification: 'Bachelor of Law', skills: ['Argumentation', 'Legal research'], careerEligibility: ['legal'] },
+  { id: 'medicine', title: 'Medicine', institutionId: 'northwick-university', level: 'undergraduate', category: 'Medicine', duration: 5, minimumScore: 63, tuition: 7000, scholarshipScore: 71, aptitude: 'academic', requires: 'high-school', qualification: 'Degree in Medicine', skills: ['Clinical reasoning', 'Patient care'], careerEligibility: ['healthcare'], legacy: true },
+  { id: 'law', title: 'Law', institutionId: 'alder-university', level: 'undergraduate', category: 'Law', duration: 4, minimumScore: 54, tuition: 5000, scholarshipScore: 64, aptitude: 'social', requires: 'high-school', qualification: 'Bachelor of Law', skills: ['Argumentation', 'Legal research'], careerEligibility: ['legal'], legacy: true },
   { id: 'education', title: 'Education', institutionId: 'bellmere-university', level: 'undergraduate', category: 'Education', duration: 3, minimumScore: 46, tuition: 3000, scholarshipScore: 55, aptitude: 'social', requires: 'high-school', qualification: 'Bachelor of Education', skills: ['Teaching', 'Curriculum design'], careerEligibility: ['teaching'] },
   { id: 'psychology', title: 'Psychology', institutionId: 'alder-university', level: 'undergraduate', category: 'Psychology', duration: 3, minimumScore: 49, tuition: 3900, scholarshipScore: 59, aptitude: 'social', requires: 'high-school', qualification: 'Bachelor of Psychology', skills: ['Behavioral research', 'Interviewing'], careerEligibility: ['behavioral-research'] },
   { id: 'arts', title: 'Arts', institutionId: 'bellmere-university', level: 'undergraduate', category: 'Arts', duration: 3, minimumScore: 46, tuition: 2900, scholarshipScore: 55, aptitude: 'creative', requires: 'high-school', qualification: 'Bachelor of Arts', skills: ['Composition', 'Visual communication'], careerEligibility: ['design', 'media'] },
   { id: 'economics', title: 'Economics', institutionId: 'northwick-university', level: 'undergraduate', category: 'Economics', duration: 3, minimumScore: 52, tuition: 4200, scholarshipScore: 61, aptitude: 'academic', requires: 'high-school', qualification: 'Bachelor of Economics', skills: ['Statistics', 'Economic analysis'], careerEligibility: ['finance', 'policy'] },
   { id: 'master-computing', title: 'Advanced Computing', institutionId: 'alder-university', level: 'postgraduate', category: 'Computer Science', duration: 2, minimumScore: 57, tuition: 5500, scholarshipScore: 66, aptitude: 'academic', requires: 'undergraduate', prerequisite: 'computer-science', qualification: 'Master of Advanced Computing', skills: ['Systems research', 'Scientific computing'], careerEligibility: ['advanced-software', 'computing-research'] },
-  { id: 'master-education', title: 'Educational Leadership', institutionId: 'bellmere-university', level: 'postgraduate', category: 'Education', duration: 2, minimumScore: 54, tuition: 4300, scholarshipScore: 62, aptitude: 'social', requires: 'undergraduate', qualification: 'Master of Educational Leadership', skills: ['Leadership', 'Education policy'], careerEligibility: ['education-leadership'] },
+  { id: 'master-education', title: 'Educational Leadership', institutionId: 'bellmere-university', level: 'postgraduate', category: 'Education', duration: 2, minimumScore: 54, tuition: 4300, scholarshipScore: 62, aptitude: 'social', requires: 'undergraduate', prerequisite: 'education', qualification: 'Master of Educational Leadership', skills: ['Leadership', 'Education policy'], careerEligibility: ['education-leadership'] },
   { id: 'master-economics', title: 'Applied Economics', institutionId: 'northwick-university', level: 'postgraduate', category: 'Economics', duration: 2, minimumScore: 57, tuition: 5100, scholarshipScore: 66, aptitude: 'academic', requires: 'undergraduate', prerequisite: 'economics', qualification: 'Master of Applied Economics', skills: ['Econometrics', 'Policy research'], careerEligibility: ['economic-research', 'policy'] },
-] as const satisfies readonly Program[];
+];
+export const npcAcademicPrograms = existingPrograms;
+
+type Major = Pick<Program, 'id' | 'title' | 'duration' | 'minimumScore' | 'tuition' | 'aptitude' | 'skills' | 'careerEligibility'>;
+const majors: readonly Major[] = [
+  { id: 'biology', title: 'Biology', duration: 4, minimumScore: 55, tuition: 4800, aptitude: 'academic', skills: ['Clinical reasoning', 'Statistics'], careerEligibility: ['life-sciences'] },
+  { id: 'chemistry', title: 'Chemistry', duration: 4, minimumScore: 57, tuition: 5100, aptitude: 'academic', skills: ['Applied mathematics', 'Clinical reasoning'], careerEligibility: ['laboratory'] },
+  { id: 'physics', title: 'Physics', duration: 4, minimumScore: 59, tuition: 5200, aptitude: 'academic', skills: ['Applied mathematics', 'Scientific computing'], careerEligibility: ['physical-sciences', 'data'] },
+  { id: 'mathematics', title: 'Mathematics', duration: 3, minimumScore: 55, tuition: 4100, aptitude: 'academic', skills: ['Applied mathematics', 'Statistics'], careerEligibility: ['data', 'finance'] },
+  { id: 'information-technology', title: 'Information Technology', duration: 3, minimumScore: 48, tuition: 3900, aptitude: 'academic', skills: ['Networks', 'Troubleshooting'], careerEligibility: ['it-support', 'software'] },
+  { id: 'finance', title: 'Finance', duration: 3, minimumScore: 52, tuition: 4200, aptitude: 'academic', skills: ['Finance', 'Statistics'], careerEligibility: ['finance', 'management'] },
+  { id: 'accounting', title: 'Accounting', duration: 4, minimumScore: 50, tuition: 4000, aptitude: 'academic', skills: ['Finance', 'Operations'], careerEligibility: ['accounting', 'finance'] },
+  { id: 'marketing', title: 'Marketing', duration: 3, minimumScore: 48, tuition: 3700, aptitude: 'social', skills: ['Visual communication', 'Operations'], careerEligibility: ['marketing', 'administration'] },
+  { id: 'political-science', title: 'Political Science', duration: 3, minimumScore: 50, tuition: 3800, aptitude: 'social', skills: ['Policy research', 'Argumentation'], careerEligibility: ['policy', 'legal'] },
+  { id: 'history', title: 'History', duration: 3, minimumScore: 46, tuition: 3300, aptitude: 'academic', skills: ['Policy research', 'Literacy'], careerEligibility: ['archives', 'policy'] },
+  { id: 'english', title: 'English', duration: 3, minimumScore: 47, tuition: 3400, aptitude: 'creative', skills: ['Literacy', 'Argumentation'], careerEligibility: ['publishing', 'media', 'legal'] },
+  { id: 'communications', title: 'Communications', duration: 3, minimumScore: 46, tuition: 3500, aptitude: 'social', skills: ['Interviewing', 'Visual communication'], careerEligibility: ['media', 'marketing'] },
+  { id: 'nursing', title: 'Nursing', duration: 4, minimumScore: 55, tuition: 4700, aptitude: 'social', skills: ['Patient care', 'Clinical reasoning'], careerEligibility: ['nursing', 'healthcare'] },
+  { id: 'music', title: 'Music', duration: 3, minimumScore: 45, tuition: 3600, aptitude: 'creative', skills: ['Performance', 'Music theory'], careerEligibility: ['music', 'media'] },
+];
+
+const universities = institutions.filter(({ id }) => id.endsWith('-university'));
+const undergraduate = [
+  ...existingPrograms.filter(({ level, legacy }) => level === 'undergraduate' && !legacy),
+  ...majors.map((major, index): Program => ({ ...major, level: 'undergraduate', category: major.title,
+    institutionId: universities[index % universities.length]!.id, requires: 'high-school',
+    scholarshipScore: major.minimumScore + 10, qualification: `Bachelor of ${major.title}` })),
+].map((program): Program => ({ ...program, major: program.id, ...(program.id === 'arts' && { title: 'Fine Arts' }) }));
+
+const campusOfferings = undergraduate.flatMap((program) => universities.map(({ id }) => id === program.institutionId ? program :
+  { ...program, id: `${program.id}-at-${id}`, institutionId: id }));
+const legacyMasters = existingPrograms.filter(({ level }) => level === 'postgraduate');
+const masters = undergraduate.map((major): Program => {
+  const existing = legacyMasters.find(({ prerequisite }) => prerequisite === major.id);
+  return {
+    ...(existing ?? { ...major, id: `master-${major.id}`, title: `Master's in ${major.title}`, duration: 2,
+      minimumScore: major.minimumScore + 5, tuition: major.tuition + 600, scholarshipScore: major.minimumScore + 14,
+      qualification: `Master's in ${major.title}` }),
+    level: 'postgraduate', requires: 'undergraduate', major: major.id, track: 'masters', prerequisite: major.id,
+    entry: { grades: 53, smarts: 48 }, careerEligibility: [...(existing?.careerEligibility ?? major.careerEligibility), 'academic-teaching'],
+  };
+});
+const doctorates = masters.map((master): Program => ({
+  ...master, id: `doctorate-${master.major}`, title: `Doctorate in ${master.category}`, qualification: `Doctorate in ${master.category}`,
+  track: 'doctorate', duration: 3, requires: 'postgraduate', prerequisite: master.id, minimumScore: master.minimumScore + 7,
+  tuition: master.tuition + 1200, scholarshipScore: master.minimumScore + 12, entry: { grades: 66, smarts: 60 },
+  careerEligibility: [...master.careerEligibility, 'academic-research'],
+}));
+
+type Professional = Major & { institutionId: string; majors: readonly string[]; grades: number; smarts: number; qualification: string };
+const professional: readonly Professional[] = [
+  { id: 'business-school', title: 'Business School', institutionId: 'bellmere-university', duration: 2, minimumScore: 57, tuition: 6500, aptitude: 'social',
+    majors: ['finance', 'economics', 'accounting', 'english', 'computer-science', 'engineering', 'business-administration', 'marketing', 'information-technology'],
+    grades: 55, smarts: 48, qualification: 'Master of Business Administration', skills: ['Leadership', 'Finance', 'Operations'], careerEligibility: ['management', 'administration', 'executive'] },
+  { id: 'law-school', title: 'Law School', institutionId: 'alder-university', duration: 3, minimumScore: 62, tuition: 7200, aptitude: 'social',
+    majors: ['finance', 'economics', 'accounting', 'english', 'political-science', 'history', 'law'],
+    grades: 62, smarts: 55, qualification: 'Professional Degree in Law', skills: ['Argumentation', 'Legal research'], careerEligibility: ['legal', 'legal-practice'] },
+  { id: 'medical-school', title: 'Medical School', institutionId: 'northwick-university', duration: 4, minimumScore: 69, tuition: 9300, aptitude: 'academic',
+    majors: ['biology', 'chemistry', 'physics', 'psychology', 'medicine'], grades: 68, smarts: 63,
+    qualification: 'Doctor of Medicine', skills: ['Clinical reasoning', 'Patient care', 'Statistics'], careerEligibility: ['medical-practice', 'healthcare'] },
+  { id: 'dental-school', title: 'Dental School', institutionId: 'northwick-university', duration: 4, minimumScore: 65, tuition: 8800, aptitude: 'academic',
+    majors: ['biology', 'chemistry'], grades: 64, smarts: 58,
+    qualification: 'Doctor of Dental Medicine', skills: ['Clinical reasoning', 'Patient care', 'Design'], careerEligibility: ['dentistry'] },
+  { id: 'pharmacy-school', title: 'Pharmacy School', institutionId: 'bellmere-university', duration: 3, minimumScore: 63, tuition: 7400, aptitude: 'academic',
+    majors: ['chemistry'], grades: 62, smarts: 57,
+    qualification: 'Professional Degree in Pharmacy', skills: ['Clinical reasoning', 'Applied mathematics'], careerEligibility: ['pharmacy'] },
+  { id: 'veterinary-school', title: 'Veterinary School', institutionId: 'northwick-university', duration: 4, minimumScore: 66, tuition: 8100, aptitude: 'academic',
+    majors: ['biology', 'chemistry'], grades: 66, smarts: 59,
+    qualification: 'Doctor of Veterinary Medicine', skills: ['Clinical reasoning', 'Statistics', 'Patient care'], careerEligibility: ['veterinary'] },
+];
+
+export const programs: readonly Program[] = [
+  ...existingPrograms.filter(({ level, legacy }) => legacy || level === 'equivalency' || level === 'vocational'),
+  ...campusOfferings, ...masters, ...doctorates,
+  ...professional.map(({ majors: acceptedMajors, grades, smarts, ...program }): Program => ({
+    ...program, level: 'postgraduate', category: program.title, track: 'professional', requires: 'undergraduate',
+    scholarshipScore: program.minimumScore + 10, entry: { majors: acceptedMajors, grades, smarts },
+  })),
+];
 
 export const programById: ReadonlyMap<string, Program> = new Map(programs.map((program) => [program.id, program]));
 export const institutionById = new Map(institutions.map((institution) => [institution.id, institution]));

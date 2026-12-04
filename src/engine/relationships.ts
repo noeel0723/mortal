@@ -225,15 +225,19 @@ export function sharedMeetingPlace(life: Life, person: Contact): { kind: 'Campus
   }
 }
 
-export function togetherInPerson(life: Life, person: Contact) {
-  if (person.city === life.character.city || sharedMeetingPlace(life, person)) return true;
+export function canMeetRecreationally(life: Life, person: Contact) {
+  if (person.city === life.character.city) return true;
   const visit = relationshipState(life, person.id)?.visit;
   return visit?.year === life.year && visit.city === person.city;
 }
 
-export function inPersonIssue(life: Life, person: Contact) {
+export function togetherInPerson(life: Life, person: Contact) {
+  return canMeetRecreationally(life, person) || !!sharedMeetingPlace(life, person);
+}
+
+export function inPersonIssue(life: Life, person: Contact, location: 'shared' | 'local' = 'shared') {
   if (takingSpace(life, person.id)) return 'They’ve asked for time apart.';
-  if (togetherInPerson(life, person)) return null;
+  if (location === 'local' ? canMeetRecreationally(life, person) : togetherInPerson(life, person)) return null;
   return 'You live in different cities. Arrange a visit first.';
 }
 

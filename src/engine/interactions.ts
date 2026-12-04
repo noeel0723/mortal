@@ -75,7 +75,7 @@ export function relationshipIssue(life: Life, person: Contact, activity: Relatio
   if (!rule.groups.includes(contactGroup(person))) return 'This interaction is unavailable for this relationship.';
   if (life.character.age < rule.age) return `Available from age ${rule.age}.`;
   if (['family-time', 'hang-out', 'study-together', 'work-break', 'mess-with'].includes(activity)) {
-    const location = inPersonIssue(life, person);
+    const location = inPersonIssue(life, person, activity === 'family-time' || activity === 'hang-out' ? 'local' : 'shared');
     if (location) return location;
   }
   if (activity === 'ask-allowance') {

@@ -7,12 +7,15 @@ import { introductionsList, recordFirstMeeting } from './introductions.ts';
 import { clamp, record } from './journal.ts';
 import { lifestyleReadiness } from './lifestyleState.ts';
 import { medicalFocusPenalty, onMedicalLeave } from './medicalFunction.ts';
+import { endStudentLoanDeferral, issueStudentLoan, studentLoanIssue } from './banking.ts';
+import { ensureNpc, isParent, npcProfile, npcRandom } from './npcs.ts';
 import { seededRandom } from './random.ts';
 import { recordNotice } from './eventNotices.ts';
 import { createProgramClass, createSchoolClass, educationAt, isSchoolStage } from './school.ts';
 import { performSchoolClubAction, schoolClubIssue, settleSchoolClub } from './schoolActivities.ts';
 import { developAcademicSkills } from './skillIntegration.ts';
-import type { AcademicAction, AcademicRecord, AcademicState, Enrollment, GraduationPath, QualificationLevel } from './academicTypes.ts';
+import { tuitionFunding } from './academicTypes.ts';
+import type { AcademicAction, AcademicRecord, AcademicState, Enrollment, GraduationPath, Qualification, QualificationLevel, TuitionFunding } from './academicTypes.ts';
 import type { Character, Life, SchoolContact, SchoolStage } from './types.ts';
 
 const schoolDurations: Record<SchoolStage, number> = { primary: 6, secondary: 3, high: 3 };
@@ -35,9 +38,9 @@ function startingPerformance(character: Character) {
   return Math.round((character.attributes.smarts + character.attributes.discipline) / 2);
 }
 
-function schoolEnrollment(character: Character, stage: SchoolStage): Enrollment {
-  const startedYear = character.birthYear + schoolAges[stage];
-  const yearsCompleted = Math.min(schoolDurations[stage] - 1, Math.max(0, character.age - schoolAges[stage]));
+function schoolEnrollment(character: Character, stage: SchoolStage, entryYear?: number): Enrollment {
+  const startedYear = entryYear ?? character.birthYear + schoolAges[stage];
+  const yearsCompleted = entryYear === undefined ? Math.min(schoolDurations[stage] - 1, Math.max(0, character.age - schoolAges[stage])) : 0;
   return {
     id: `school-${stage}`, institutionId: `public-${character.city}`, programId: `school-${stage}`,
     level: stage, startedYear, duration: schoolDurations[stage], yearsCompleted, yearsFunded: yearsCompleted + 1,
@@ -88,12 +91,29 @@ export function isTuitionDue(enrollment: Enrollment) {
   return enrollment.yearsFunded === enrollment.yearsCompleted;
 }
 
+const majorOf = (id: string) => programById.get(id)?.major ?? id;
+
+export function entryQualifications(life: Life, program: Program): Qualification[] {
+  return life.academic.qualifications.filter(({ level, programId }) =>
+    level === program.requires && (!program.prerequisite ||
+      (level === 'undergraduate' ? majorOf(programId) === program.prerequisite : programId === program.prerequisite)) &&
+    (!program.entry?.majors || program.entry.majors.includes(majorOf(programId))));
+}
+
+export function academicMerit(life: Life) {
+  const achievements = life.academic.achievements ?? [];
+  const academic = achievements.filter(({ kind }) => kind === 'academic').length;
+  const clubs = achievements.length - academic;
+  return Math.min(8, academic * 2) + Math.min(8, clubs * 2);
+}
+
 export function admissionsScore(life: Life, program: Program) {
   const { attributes, talent } = life.character;
-  const previous = life.academic.qualifications.findLast(({ level }) => level === program.requires)?.performance;
+  const previous = entryQualifications(life, program).reduce<number | null>((best, { performance }) =>
+    performance !== null && (best === null || performance > best) ? performance : best, null);
   const historyGrade = previous ?? life.academic.history.at(-1)?.performance ?? startingPerformance(life.character);
   return clamp(Math.round(historyGrade * .56 + attributes.smarts * .26 + attributes.discipline * .18 +
-    (program.aptitude && program.aptitude === talent ? 7 : 0)));
+    (program.aptitude && program.aptitude === talent ? 7 : 0) + academicMerit(life)));
 }
 
 export function admissionMinimum(program: Program) {
@@ -105,20 +125,30 @@ export function latestApplication(life: Life, programId: string) {
   return life.academic.applications.findLast((item) => item.programId === programId);
 }
 
-function issueForApplication(life: Life, program: Program) {
+function issueForApplication(life: Life, program: Program, existingOffer: boolean) {
   if (life.character.age < 18) return 'Applications open at age 18.';
   if (life.academic.enrollment) return 'Finish or leave your current program first.';
   if (life.academic.gapUntil !== null && life.year < life.academic.gapUntil) return 'Your gap year is still in progress.';
   if (life.academic.qualifications.some((item) => item.programId === program.id ||
+    (program.level === 'undergraduate' && item.level === 'undergraduate' && majorOf(item.programId) === majorOf(program.id)) ||
     (program.level === 'equivalency' && item.level === 'high-school'))) return 'You already hold this qualification.';
   if (life.academic.history.some((item) => item.programId === program.id && item.endedYear === life.year && item.outcome === 'withdrawn')) {
     return 'You can reapply to this program next year.';
   }
+  if (existingOffer) return null;
+  if (program.legacy) return 'New applicants must use the relevant Professional School route.';
   if (program.requires && !life.academic.qualifications.some(({ level }) => level === program.requires)) {
-    return program.requires === 'high-school' ? 'A high school qualification is required.' : 'An undergraduate degree is required.';
+    return program.requires === 'high-school' ? 'A high school qualification is required.' :
+      program.requires === 'postgraduate' ? 'Complete the relevant master’s degree first.' : 'An undergraduate degree is required.';
   }
-  if (program.prerequisite && !life.academic.qualifications.some(({ programId }) => programId === program.prerequisite)) {
-    return `Requires ${academicProgramName(program.prerequisite)}.`;
+  const eligible = entryQualifications(life, program);
+  if (program.requires && !eligible.length) {
+    return program.prerequisite ? `Requires ${academicProgramName(program.prerequisite)}.` :
+      `Requires a degree in ${program.entry!.majors!.map(academicProgramName).join(', ')}.`;
+  }
+  if (program.entry && (life.character.attributes.smarts < program.entry.smarts ||
+    !eligible.some(({ performance }) => (performance ?? 0) >= program.entry!.grades))) {
+    return `Requires ${program.entry.smarts} Smarts and ${program.entry.grades}% Grades in an eligible degree.`;
   }
   return null;
 }
@@ -136,6 +166,42 @@ export function termCost(life: Life, enrollment: Enrollment) {
   return enrollment.tuition - (scholarshipFor(life, enrollment.id)?.annualAmount ?? 0);
 }
 
+const parentsForTuition = (life: Life) => life.family.filter((person) => person.alive && isParent(life, person.id));
+const parentRequest = (offerId: string) => `tuition-parent:${offerId}`;
+
+function tuitionIssue(life: Life, id: string, amount: number, funding: TuitionFunding) {
+  if (!tuitionFunding.includes(funding)) return 'Choose a valid tuition payment method.';
+  if (!amount) return funding === 'cash' ? null : 'Your tuition is already covered.';
+  if (funding === 'cash') return life.character.bank < amount ? 'Your cash does not cover this year’s tuition.' : null;
+  if (life.character.bank + amount > Number.MAX_SAFE_INTEGER) return 'This payment exceeds the account limit.';
+  if (funding === 'student-loan') return studentLoanIssue(life, amount);
+  if (!parentsForTuition(life).length) return 'There is no parent available to ask.';
+  return life.usedActions.includes(parentRequest(id)) ? 'You already asked about this tuition this year.' : null;
+}
+
+function arrangeTuition(life: Life, id: string, amount: number, funding: TuitionFunding) {
+  if (funding === 'cash') return true;
+  if (funding === 'student-loan') {
+    issueStudentLoan(life, amount, id);
+    record(life, 'school', 'I took out a student loan for tuition. Repayment starts the year after my studies end.');
+    return true;
+  }
+  life.usedActions.push(parentRequest(id));
+  for (const parent of parentsForTuition(life)) {
+    const profile = npcProfile(life, parent);
+    if (profile.savings - profile.commitments < amount) continue;
+    const willingness = clamp(18 + parent.bond.trust * .25 + parent.bond.affection * .14 +
+      profile.traits.empathy * .25 + profile.traits.ambition * .15 - profile.traits.materialism * .14 -
+      Math.min(23, amount / Math.max(1, profile.savings) * 40));
+    if (npcRandom(life, `tuition-support:${id}:${parent.id}`, life.year).next() * 100 >= willingness) continue;
+    ensureNpc(life, parent).savings -= amount;
+    record(life, 'school', `${parent.name} agreed to pay this year’s tuition from their savings.`, { bank: amount }, 'relationships');
+    return true;
+  }
+  recordNotice(life, 'school', 'Tuition Support Declined', 'My parents couldn’t commit to paying this year’s tuition.');
+  return false;
+}
+
 export function academicActionIssue(life: Life, action: AcademicAction): string | null {
   if (life.character.causeOfDeath) return 'This life has already ended.';
   if (life.pending) return 'Resolve the pending decision first.';
@@ -147,10 +213,11 @@ export function academicActionIssue(life: Life, action: AcademicAction): string 
     if (enrollment.institutionId === action.institutionId) return 'You already attend this school.';
     return life.usedActions.includes('change-school') ? 'You can change schools again next school year.' : null;
   }
-  if (action.type === 'drop-out') return enrollment ? null : 'You are not enrolled.';
+  if (action.type === 'drop-out') return !enrollment ? 'You are not enrolled.' :
+    isSchoolStage(enrollment.level) && life.character.age < 16 ? 'Dropping out is available from age 16.' : null;
   if (action.type === 'pay-tuition') {
     if (!enrollment || !isTuitionDue(enrollment)) return 'There is no tuition due.';
-    return termCost(life, enrollment) > life.character.bank ? 'You cannot afford this year’s tuition.' : null;
+    return tuitionIssue(life, enrollment.id, termCost(life, enrollment), action.funding ?? 'cash');
   }
   if (!('programId' in action)) return 'This education action is unavailable.';
   const program = programById.get(action.programId);
@@ -160,13 +227,14 @@ export function academicActionIssue(life: Life, action: AcademicAction): string 
     const eligibility = enrollment?.programId === program.id ? enrollment : offer;
     if (!eligibility || !program.scholarshipScore) return 'This scholarship requires an eligible offer or enrollment.';
     if (scholarshipFor(life, eligibility.id)) return 'A scholarship has already been awarded for this program.';
-    if (admissionsScore(life, program) < program.scholarshipScore &&
-      !(life.character.bank < program.tuition && admissionsScore(life, program) >= admissionMinimum(program))) {
+    const score = admissionsScore(life, program);
+    const need = life.character.bank + life.wealth.savings < program.tuition || life.character.background === 'working-class';
+    if (score < program.scholarshipScore && !(need && score >= admissionMinimum(program))) {
       return `Requires a score of ${program.scholarshipScore}, or financial need and a score of ${admissionMinimum(program)}.`;
     }
     return null;
   }
-  const issue = issueForApplication(life, program);
+  const issue = issueForApplication(life, program, action.type === 'enroll-program' && !!offer);
   if (issue) return issue;
   if (action.type === 'apply-program') {
     if (offer) return 'You already have a valid offer.';
@@ -176,7 +244,7 @@ export function academicActionIssue(life: Life, action: AcademicAction): string 
   if (!offer) return 'Apply and receive an offer before enrolling.';
   if (life.career.current && jobById.get(life.career.current.jobId)?.type === 'full-time') return 'Switch to part-time work or resign before enrolling.';
   const aid = scholarshipFor(life, offer.id)?.annualAmount ?? 0;
-  return program.tuition - aid > life.character.bank ? 'You cannot afford the first year. Check scholarship eligibility.' : null;
+  return tuitionIssue(life, offer.id, program.tuition - aid, action.funding ?? 'cash');
 }
 
 function fundTerm(life: Life, enrollment: Enrollment) {
@@ -199,6 +267,7 @@ function recordCompletion(life: Life, enrollment: Enrollment, outcome: AcademicR
     startedYear: enrollment.startedYear, endedYear: life.year,
     performance: enrollment.performanceRecorded ? enrollment.performance : null, outcome,
   });
+  endStudentLoanDeferral(life, enrollment.id);
   life.academic.enrollment = null;
 }
 
@@ -214,8 +283,9 @@ export function performAcademicAction(life: Life, action: AcademicAction) {
     const legacy = campus.id.startsWith('public-') && life.schoolContacts.some((person) =>
       person.stage === stage && !person.cohortId && person.city === life.character.city);
     const id = legacy ? previous.programId : schoolCohortId(stage, campus.code);
-    const { extracurricular, ...progress } = previous;
-    life.academic.enrollment = { ...progress, id, institutionId: campus.id };
+    const { extracurricular, clubYears: _clubYears, clubLeader: _clubLeader, ...progress } = previous;
+    if (previous.institutionId !== campus.id) recordCompletion(life, previous, 'transferred');
+    life.academic.enrollment = { ...progress, id, institutionId: campus.id, startedYear: life.year };
     life.usedActions.push('change-school');
     if (!legacy && !life.schoolContacts.some(({ cohortId }) => cohortId === id)) {
       meetClass(life, createSchoolClass(life, stage, false, id), campus.name);
@@ -223,7 +293,9 @@ export function performAcademicAction(life: Life, action: AcademicAction) {
     const club = extracurricular ? ` I left ${schoolClub(extracurricular).name} at my previous school.` : '';
     recordNotice(life, 'school', 'School Changed', `I transferred to ${campus.name} and kept my school progress.${club}`);
   } else if (action.type === 'pay-tuition') {
-    fundTerm(life, life.academic.enrollment!);
+    const enrollment = life.academic.enrollment!;
+    const method = action.funding ?? 'cash';
+    if (arrangeTuition(life, enrollment.id, termCost(life, enrollment), method) && fundTerm(life, enrollment)) enrollment.funding = method;
   } else if (action.type === 'drop-out') {
     const enrollment = life.academic.enrollment!;
     if (isSchoolStage(enrollment.level)) life.academic.leftSchool = true;
@@ -247,13 +319,16 @@ export function performAcademicAction(life: Life, action: AcademicAction) {
       const id = life.academic.enrollment?.programId === program.id ? life.academic.enrollment.id : availableOffer(life, program.id)!.id;
       life.academic.scholarships.push({ applicationId: id, programId: program.id, awardedYear: life.year, annualAmount: program.tuition, receivedTotal: 0 });
       record(life, 'school', `I was awarded a tuition scholarship for ${program.title}.`);
-    } else {
+    } else if (action.type === 'enroll-program') {
       const offer = availableOffer(life, program.id)!;
+      const method = action.funding ?? 'cash';
+      const amount = program.tuition - (scholarshipFor(life, offer.id)?.annualAmount ?? 0);
+      if (!arrangeTuition(life, offer.id, amount, method)) return null;
       offer.result = 'enrolled';
       const enrollment: Enrollment = {
         id: offer.id, programId: program.id, level: program.level, institutionId: program.institutionId,
         startedYear: life.year, duration: program.duration, yearsCompleted: 0, yearsFunded: 0, tuition: program.tuition,
-        performance: startingPerformance(life.character), performanceRecorded: true, attendance: 86, stress: 12,
+        performance: startingPerformance(life.character), performanceRecorded: true, attendance: 86, stress: 12, funding: method,
       };
       life.academic.enrollment = enrollment;
       record(life, 'school', `I enrolled in ${program.title} at ${institutionName(program.institutionId)}.`);
@@ -267,13 +342,59 @@ export function performAcademicAction(life: Life, action: AcademicAction) {
 function annualPerformance(life: Life, enrollment: Enrollment, random: ReturnType<typeof seededRandom>) {
   const { attributes, talent } = life.character;
   const aptitude = programById.get(enrollment.programId)?.aptitude ?? 'academic';
-  const attendance = clamp(Math.round(enrollment.attendance * .6 + ((attributes.discipline + attributes.health) / 2) * .4 + random.integer(-3, 3)));
+  const effort = enrollment.studyEffort ?? 0;
+  const attendance = clamp(Math.round(enrollment.attendance * .68 + (attributes.discipline * .45 + attributes.health * .55) * .32 +
+    effort + random.integer(-3, 3)));
   enrollment.attendance = onMedicalLeave(life) ? Math.max(enrollment.attendance, attendance) : attendance;
   enrollment.stress = clamp(enrollment.stress - 6);
-  const target = attributes.smarts * .28 + attributes.discipline * .23 + enrollment.attendance * .23 +
-    attributes.health * .15 + (100 - enrollment.stress) * .11 + (talent === aptitude ? 5 : 0) + lifestyleReadiness(life) - medicalFocusPenalty(life);
+  const grief = Math.max(0, ...Object.values(life.social.relationships).map(({ grief }) => grief?.intensity ?? 0));
+  const target = attributes.smarts * .27 + attributes.discipline * .19 + enrollment.attendance * .25 +
+    attributes.health * .13 + (100 - enrollment.stress) * .10 + (100 - attributes.stress) * .06 +
+    (talent === aptitude ? 5 : 0) + effort * 7 + lifestyleReadiness(life) - medicalFocusPenalty(life) - grief * .08;
   enrollment.performance = clamp(Math.round(enrollment.performance * .6 + target * .4 + random.integer(-4, 3)));
   enrollment.performanceRecorded = true;
+  delete enrollment.studyEffort;
+}
+
+function recordAcademicYear(life: Life, enrollment: Enrollment) {
+  const random = npcRandom(life, `school-results:${enrollment.id}`, life.year);
+  const school = isSchoolStage(enrollment.level);
+  const { performance, attendance } = enrollment;
+  const staff = school ? 'teacher' : 'instructor';
+  if (performance >= 85 && attendance >= 75) {
+    const title = performance >= 94 ? 'Academic Excellence Award' : 'Honor Roll';
+    (life.academic.achievements ??= []).push({ kind: 'academic', title, year: life.year,
+      institutionId: enrollment.institutionId, programId: enrollment.programId });
+    recordNotice(life, 'school', title, `I finished the year with ${performance}% Grades and received academic recognition.`,
+      { happiness: 4, reputation: 1 });
+    return;
+  }
+  if (attendance < 52 && !onMedicalLeave(life)) {
+    const text = school ? 'The principal called me in about my absences.' : 'The academic office called me in about my absences.';
+    enrollment.stress = clamp(enrollment.stress + 5);
+    recordNotice(life, 'school', 'Attendance Warning', `${text} My enrollment could be at risk if I keep missing class.`, { stress: 3 });
+    return;
+  }
+  if (school && performance < 70 && life.character.attributes.charisma < 44 && random.next() < .22) {
+    enrollment.stress = clamp(enrollment.stress + 8);
+    recordNotice(life, 'school', 'Bullying at School', 'A group of students kept picking on me. My teacher asked me to report further incidents and helped me get back to class.', { happiness: -4, stress: 5 });
+    return;
+  }
+  if (performance < 48) {
+    enrollment.stress = clamp(enrollment.stress + 3);
+    const reaction = random.pick([
+      `I struggled to understand the lessons and my exam marks fell to ${performance}%.`,
+      `My ${staff} warned me that my assignments were slipping. I ended the year with ${performance}% Grades.`,
+    ]);
+    record(life, 'school', reaction, { happiness: -2, stress: 2 });
+    return;
+  }
+  if (performance >= 70) {
+    record(life, 'school', random.pick([
+      `My ${staff} praised my progress. I finished the year with ${performance}% Grades.`,
+      `I did well on the final exams and finished with ${performance}% Grades.`,
+    ]), { happiness: 2 });
+  }
 }
 
 function graduate(life: Life, enrollment: Enrollment, program?: Program) {
@@ -297,16 +418,38 @@ export function advanceAcademics(life: Life, random: ReturnType<typeof seededRan
   character.education = nextStage;
   const enrollment = academic.enrollment;
   let graduatedHigh = false;
+  let completedSchool: 'primary' | 'secondary' | undefined;
   if (enrollment && !isTuitionDue(enrollment)) {
     annualPerformance(life, enrollment, random);
+    recordAcademicYear(life, enrollment);
     settleSchoolClub(life, enrollment);
     if (enrollment.performance >= 45 && enrollment.attendance >= 45) {
       developAcademicSkills(life, enrollment.programId, enrollment.performance >= 75 ? 3 : 2);
+    }
+    const absenceRisk = enrollment.attendance < 42 && !onMedicalLeave(life);
+    const serious = enrollment.performance < 32 || absenceRisk;
+    if (absenceRisk && enrollment.probation && enrollment.attendance < 30 && character.age >= 16) {
+      if (isSchoolStage(enrollment.level)) academic.leftSchool = true;
+      recordCompletion(life, enrollment, 'failed');
+      recordNotice(life, 'school', 'Enrollment Terminated',
+        'I lost my place after repeatedly missing classes while on academic probation.', { happiness: -6, stress: 5 });
+      return false;
+    }
+    if (serious) {
+      if (!enrollment.probation) record(life, 'school', 'I was placed on academic probation after falling behind.');
+      enrollment.probation = true;
+    } else delete enrollment.probation;
+    if (serious && isSchoolStage(enrollment.level) && !enrollment.repeatedYear) {
+      enrollment.repeatedYear = true;
+      character.education = enrollment.level;
+      recordNotice(life, 'school', 'School Year Repeated', 'I had to repeat the school year. My teachers gave me another chance to catch up.', { happiness: -4, stress: 4 });
+      return false;
     }
     enrollment.yearsCompleted += 1;
     const program = programById.get(enrollment.programId);
     if (enrollment.yearsCompleted >= enrollment.duration) {
       if (enrollment.level === 'primary' || enrollment.level === 'secondary') {
+        completedSchool = enrollment.level;
         recordCompletion(life, enrollment, 'completed');
       } else if (enrollment.performance < (program ? 45 : 35) || enrollment.attendance < 45) {
         recordCompletion(life, enrollment, 'failed');
@@ -314,16 +457,22 @@ export function advanceAcademics(life: Life, random: ReturnType<typeof seededRan
       } else {
         graduatedHigh = graduate(life, enrollment, program);
       }
-    } else if (!fundTerm(life, enrollment)) {
+    } else if (((enrollment.funding === 'parents' || enrollment.funding === 'student-loan') && termCost(life, enrollment) > 0) ||
+      !fundTerm(life, enrollment)) {
       record(life, 'school', `My next year of ${academicProgramName(enrollment.programId)} is on hold until I can pay tuition.`);
     }
   }
-  if (!academic.enrollment && !academic.leftSchool && isSchoolStage(nextStage)) {
-    academic.enrollment = schoolEnrollment(character, nextStage);
-    record(life, 'school', `I started ${educationLabels[nextStage].toLowerCase()}.`, { smarts: 2, discipline: 1 });
-    if (!life.schoolContacts.some((contact) => contact.stage === nextStage && !contact.cohortId)) {
-      meetClass(life, createSchoolClass(life, nextStage), educationLabels[nextStage].toLowerCase());
+  const entering = completedSchool === 'primary' ? 'secondary' : completedSchool === 'secondary' ? 'high' : nextStage;
+  if (!academic.enrollment && !academic.leftSchool && isSchoolStage(entering)) {
+    academic.enrollment = schoolEnrollment(character, entering, completedSchool ? life.year : undefined);
+    if (completedSchool && enrollment) {
+      academic.enrollment.performance = Math.round(enrollment.performance * .6 + academic.enrollment.performance * .4);
+    }
+    record(life, 'school', `I started ${educationLabels[entering].toLowerCase()}.`, { smarts: 2, discipline: 1 });
+    if (!life.schoolContacts.some((contact) => contact.stage === entering && !contact.cohortId)) {
+      meetClass(life, createSchoolClass(life, entering), educationLabels[entering].toLowerCase());
     }
   }
+  if (isSchoolStage(academic.enrollment?.level)) character.education = academic.enrollment.level;
   return graduatedHigh;
 }

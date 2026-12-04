@@ -53,9 +53,9 @@ export const events: readonly LifeEvent[] = [
     text: 'With a high school qualification in hand, I had to decide what to do next.',
     choices: [
       { id: 'university', label: 'Apply to University', emoji: 'university', academicPath: 'university', outcome: 'I decided to explore university programs.', effects: {} },
-      { id: 'vocational', label: 'Pursue Vocational Education', emoji: 'vocational', academicPath: 'vocational', outcome: 'I decided to explore vocational training.', effects: {} },
-      { id: 'workforce', label: 'Enter the Workforce', emoji: 'career', academicPath: 'workforce', outcome: 'I set my sights on joining the workforce.', effects: {} },
       { id: 'gap-year', label: 'Take a Gap Year', emoji: 'study', academicPath: 'gap-year', outcome: 'I planned to take a year away from formal education.', effects: { stress: -4 } },
+      { id: 'workforce', label: 'Find a Job', emoji: 'career', academicPath: 'workforce', outcome: 'I set my sights on joining the workforce.', effects: {} },
+      { id: 'no-higher-education', label: 'Continue Without Higher Education', emoji: 'next', academicPath: 'no-higher-education', outcome: 'I decided to continue without enrolling in another school for now.', effects: {} },
     ],
   },
   {

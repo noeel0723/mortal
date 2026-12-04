@@ -6,6 +6,11 @@ export function hasMetPlayer(life: Life, id: string) {
   return !life.social.profiles[id]?.unmet;
 }
 
+export function metThroughNightlife(life: Life, id: string) {
+  const source = life.social.profiles[id]?.firstMeeting?.source;
+  return source === 'At an afterparty' || !!source?.startsWith('At a nightlife outing in ');
+}
+
 export function recordFirstMeeting(life: Life, person: Contact, source: string, initialProfile?: NpcProfile) {
   const existing = life.social.profiles[person.id];
   if (existing && !existing.unmet) return false;

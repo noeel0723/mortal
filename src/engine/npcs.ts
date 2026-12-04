@@ -1,6 +1,6 @@
 import { progressNpcStyle } from './personalStyle.ts';
 import { jobs, jobById } from '../data/jobs.ts';
-import { institutionById, programById, programs } from '../data/academics.ts';
+import { institutionById, npcAcademicPrograms, programById } from '../data/academics.ts';
 import { employers } from '../data/employers.ts';
 import { cities, genders } from '../data/veyra.ts';
 import { activeGender, activeGenderPreferences, contactGender, generateAppearance } from './appearance.ts';
@@ -278,7 +278,7 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
         updates++;
       }
       const learning = life.social.children[person.id]?.learning ?? 50;
-      const choices = programs.filter((program) => (program.level === 'undergraduate' || program.level === 'vocational') &&
+      const choices = npcAcademicPrograms.filter((program) => (program.level === 'undergraduate' || program.level === 'vocational') &&
         institutionById.get(program.institutionId)?.city === person.city);
       const readiness = profile.traits.ambition + profile.traits.discipline + learning + ((child?.confidence ?? 50) - 50) * .25;
       if (choices.length && readiness >= 155 && random.next() < .62) {

@@ -59,7 +59,7 @@ export function sharedHobbyIssue(life: Life, person: Contact, id: SkillId) {
   const blocked = openingIssue(life) ?? contactIssue(life, person);
   if (blocked) return blocked;
   if (!isSkillId(id) || !canShareHobby(life, person) || !sharedHobbies(life, person).includes(id)) return 'Choose a hobby you share with a friend or partner.';
-  const meeting = inPersonIssue(life, person);
+  const meeting = inPersonIssue(life, person, 'local');
   if (meeting) return meeting;
   if (Math.min(person.age, life.character.age) < skills[id].age) return `Available from age ${skills[id].age}.`;
   return null;

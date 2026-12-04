@@ -7,6 +7,7 @@ import { eyeCase, playerPatient } from './healthTypes.ts';
 import { clinicalDefinition } from '../data/medicalCatalog.ts';
 import { medicalMobilityIssue, needsInjuryRest } from './medicalFunction.ts';
 import { clamp } from './journal.ts';
+import { nightlifeEnergyDebt, recoverNightlifeEnergy } from './nightlifeFatigue.ts';
 import { localExpense } from './pricing.ts';
 import { openingIssue, skillRandom } from './skills.ts';
 import { skillLimits } from './skillTypes.ts';
@@ -112,7 +113,8 @@ function eligibility(life: Life, id: WellbeingId, film?: string) {
   if (id === 'walk' && illness === 3) return 'A walk should wait until your illness improves.';
   if (count(life, id) >= item.limit) return 'No more benefits from this activity this year.';
   if (id === 'rest' && !needsInjuryRest(life) && attributes.stress === 0 && (physicalContext(life).effort < 3 || life.usedActions.includes(recoveryMarker)) &&
-    ((life.lifestyle?.strain ?? 0) < 8 || life.usedActions.includes('lifestyle:rest-recovery'))) {
+    ((life.lifestyle?.strain ?? 0) < 8 || life.usedActions.includes('lifestyle:rest-recovery')) &&
+    (attributes.energy >= 100 || nightlifeEnergyDebt(life) === 0)) {
     return 'You are already rested right now.';
   }
   if (id === 'meditate' && attributes.stress === 0) return 'There is no stress to ease right now.';
@@ -238,6 +240,7 @@ function wellbeingPlan(life: Life, id: WellbeingId, film?: string, walk?: WalkPl
   const attributes = life.character.attributes;
   const changed = (Object.keys(result.effects) as (Stat | 'bank')[]).filter((key): key is Stat =>
     key !== 'bank' && attributes[key] !== clamp(attributes[key] + (result.effects[key] ?? 0)));
+  if (id === 'rest' && attributes.energy < 100 && nightlifeEnergyDebt(life) > 0) changed.push('energy');
   if (!changed.length && !result.marker && !result.effects.bank && id !== 'exercise' && (id !== 'rest' || !needsInjuryRest(life))) {
     return { issue: 'There is no further benefit right now.' };
   }
@@ -263,6 +266,10 @@ export function doWellbeing(life: Life, id: WellbeingId, film: string = defaultC
   const stat = changed.includes(result.meter) || !changed.length ? result.meter : changed[0]!;
   const before = attributes[stat];
   const notice = recordNotice(life, 'life', wellbeingActivities[id].title, result.text, result.effects, 'leisure');
+  if (id === 'rest') {
+    const recovered = recoverNightlifeEnergy(life);
+    if (recovered) life.journal[notice.entry]!.changes.energy = recovered;
+  }
   notice.meter = result.mealProgress ? resultMeter('Meal Routine', beforeMeal * 50, (beforeMeal + 1) * 50) :
     resultMeter(stat[0]!.toUpperCase() + stat.slice(1), before, attributes[stat]);
   return null;

@@ -31,7 +31,7 @@ const presentation: Record<RelationshipActivity, { label: string; icon: Emoji; d
   'academic-help': { label: 'Ask for Academic Help', icon: 'study', detail: 'Get feedback to improve your coursework.' },
   'mentor-guidance': { label: 'Ask for Guidance', icon: 'guidance', detail: 'Talk through your study goals and next steps.' },
   'thank-educator': { label: 'Say Thank You', icon: 'thanks', detail: 'Thank them for the support they give you.' },
-  'work-break': { label: 'Spend Time Together', icon: 'coffee', detail: 'Get to know one another outside work.' },
+  'work-break': { label: 'Spend Time Together', icon: 'coffee', detail: 'Catch up over a break.' },
   'discuss-work': { label: 'Discuss Work', icon: 'work', detail: 'Talk through a task and improve your performance.' },
   insult: { label: 'Insult', icon: 'insult', detail: 'Make a rude remark that harms trust and respect.' },
   'mess-with': { label: 'Mess With', icon: 'prank', detail: 'Play a prank that may strain the relationship.' },

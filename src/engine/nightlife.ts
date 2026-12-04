@@ -1,4 +1,4 @@
-import { changeBond, relationshipResult, relationshipSnapshot } from './activityEffects.ts';
+import { changeBond, relationshipResult, relationshipSnapshot, tenseInteraction } from './activityEffects.ts';
 import { recordNotice } from './eventNotices.ts';
 import { friendshipExperience } from './friendships.ts';
 import { intimacyIssue } from './intimacy.ts';
@@ -7,6 +7,7 @@ import { clamp } from './journal.ts';
 import { noteLifestyle } from './lifestyleProgress.ts';
 import { applyLove, loveIssue } from './love.ts';
 import { medicalMobilityIssue } from './medicalFunction.ts';
+import { addNightlifeFatigue } from './nightlifeFatigue.ts';
 import { allContacts, communicationCapacity, isFamily, makeNpc, npcProfile, npcRandom, remember } from './npcs.ts';
 import { localExpense } from './pricing.ts';
 import { activeFor, communicationEnded, inPersonIssue, recordSocialExperience, relationshipMemory, trackConnection } from './relationships.ts';
@@ -36,8 +37,8 @@ export type NightlifeId = keyof typeof nightlife;
 export type NightlifeAction = { type: 'nightlife'; outing: NightlifeId; person?: string; flirt?: boolean };
 
 export const nightlifeIds = Object.keys(nightlife) as NightlifeId[];
-export const nightlifeFatigue = 'nightlife:fatigue';
 const afterpartyReady = 'nightlife:afterparty-ready';
+const readyKey = (life: Life) => `${afterpartyReady}:${life.journal.length}`;
 const outingKey = (id: NightlifeId) => `nightlife:outing:${id}`;
 const canBringCompany = (id: NightlifeId) => id === 'house-party' || id === 'hangout' || id === 'afterparty';
 export const nightlifePrice = (life: Life, id: NightlifeId) => localExpense(life.world, life.character.city, nightlife[id].fee);
@@ -52,7 +53,7 @@ export function nightlifeCompanions(life: Life, id: NightlifeId) {
   return allContacts(life).filter((person) => {
     const partner = activeFor(life, person.id);
     if (!person.alive || person.age < nightlife[id].age || (!partner && isFamily(life, person.id)) || communicationEnded(life, person.id) ||
-      !hasMetPlayer(life, person.id) || inPersonIssue(life, person)) return false;
+      !hasMetPlayer(life, person.id) || inPersonIssue(life, person, 'local')) return false;
     if (id === 'afterparty') return !intimacyIssue(life, afterpartyAction(life, person.id)) &&
       !availability(life, person, { key: afterpartyReady, location: 'local' });
     if (id === 'hangout') return partner || ('friend' in person && person.friend && !npcProfile(life, person).formerFriend);
@@ -61,10 +62,14 @@ export function nightlifeCompanions(life: Life, id: NightlifeId) {
 }
 
 export const afterpartyVisible = (life: Life) => life.character.age >= 18 && !life.character.causeOfDeath &&
-  life.usedActions.includes(afterpartyReady) && !life.usedActions.includes(outingKey('afterparty')) &&
+  life.usedActions.includes(readyKey(life)) && !life.usedActions.includes(outingKey('afterparty')) &&
   life.character.attributes.health >= 45 && life.character.attributes.energy >= 55 &&
   !medicalMobilityIssue(life, 7) &&
   (!intimacyIssue(life, afterpartyAction(life)) || nightlifeCompanions(life, 'afterparty').length > 0);
+
+export function expireAfterparty(life: Life) {
+  life.usedActions = life.usedActions.filter((key) => key !== afterpartyReady && !key.startsWith(`${afterpartyReady}:`));
+}
 
 export function nightlifeIssue(life: Life, action: NightlifeAction): string | null {
   const { outing, person, flirt } = action;
@@ -86,8 +91,8 @@ export function nightlifeIssue(life: Life, action: NightlifeAction): string | nu
 }
 
 function meetGuest(life: Life, outing: NightlifeId, visit: number) {
-  if (!communicationCapacity(life)) return undefined;
   const id = `npc-nightlife-${life.year}-${outing}-${visit}`;
+  if (findContact(life, id) || !communicationCapacity(life)) return undefined;
   const age = npcRandom(life, id).integer(-5, 5) + life.character.age;
   const person = makeNpc(life, id, Math.min(114, Math.max(18, age)), 'Acquaintance');
   life.social.people.push(person);
@@ -100,13 +105,14 @@ function shareOuting(life: Life, person: Contact, outing: NightlifeId, drama: bo
   const key = `nightlife:${outing}`;
   const occasion = { key, location: 'local' } as const;
   const outcome = contextualOutcome(life, person, occasion);
-  const quality = drama ? -.60 : outing === 'hangout' ? Math.max(.35, outcome.weight) : outcome.weight;
+  const quality = drama ? -.60 : outcome.weight;
   const text = drama ? `A disagreement with ${person.name} followed us out of the party.` :
     outing === 'hangout' ? `${person.name} and I caught up over coffee. ${outcome.note}` : `${person.name} welcomed me to the party. ${outcome.note}`;
   trackConnection(life, person.id, key);
-  changeBond(person, quality < 0 ? { trust: -2, resentment: 4 } : outing === 'hangout' ?
-    { affection: 5, trust: 4, familiarity: 3 } : { affection: 3, trust: 2, familiarity: 3 }, quality < 0 ? 1 : quality + .35);
-  remember(life, person, text);
+  if (quality > 0) changeBond(person, outing === 'hangout' ?
+    { affection: 5, trust: 4, familiarity: 3 } : { affection: 3, trust: 2, familiarity: 3 }, quality);
+  else tenseInteraction(person, quality);
+  remember(life, person, text, quality <= -.35);
   recordSocialExperience(life, person, key, quality, text);
   friendshipExperience(life, person, quality);
   return text;
@@ -126,6 +132,7 @@ export function performNightlife(life: Life, action: NightlifeAction) {
   if (outing === 'afterparty') {
     const result = applyIntimacy(life, afterpartyAction(life, action.person), true);
     if (result) return result;
+    expireAfterparty(life);
     life.usedActions.push(key);
     noteLifestyle(life, 'recreation', cost);
     const matched = life.pending !== null;
@@ -136,6 +143,7 @@ export function performNightlife(life: Life, action: NightlifeAction) {
     return null;
   }
 
+  expireAfterparty(life);
   const host = companion ?? (outing === 'house-party' ? nightlifeCompanions(life, outing).find((person) =>
     !availability(life, person, { key, demanding: true, location: 'local' })) : undefined);
   const unavailable = host && availability(life, host, { key, location: 'local', demanding: outing === 'house-party' });
@@ -143,7 +151,6 @@ export function performNightlife(life: Life, action: NightlifeAction) {
     recordNotice(life, 'community', 'Maybe Another Night', `${host.name} couldn’t make it. ${unavailable.reason}`);
     return null;
   }
-  life.usedActions = life.usedActions.filter((item) => item !== afterpartyReady);
   life.usedActions.push(key);
   const { health, stress, discipline, charisma, energy } = attributes;
   const personalityRisk = life.character.personality === 'steady' ? -.04 : life.character.personality === 'outgoing' ? .03 : 0;
@@ -166,14 +173,13 @@ export function performNightlife(life: Life, action: NightlifeAction) {
     drunk ? 'I made an impulsive choice and picked an argument before heading home.' :
       outing === 'club' ? 'The crowd and noise got overwhelming, so I left early.' :
         outing === 'hangout' ? 'It was noisier than expected, so I left early.' : 'The atmosphere got tense, so I left early.' :
-    good ? 'I was glad I went out.' : 'It was an uneventful evening.';
+    host ? '' : good ? 'I was glad I went out.' : 'It was an uneventful evening.';
   const text = [scene, company, guest && `I met ${guest.name}.`, incident,
     drunk && 'I had too much to drink and woke up worn out.'].filter(Boolean).join(' ');
   if (drunk) {
     attributes.energy = clamp(energy - option.energy - (setback ? 4 : 0));
-    if (!life.usedActions.includes(nightlifeFatigue)) life.usedActions.push(nightlifeFatigue);
+    addNightlifeFatigue(life, energy - attributes.energy);
   }
-  if (outing !== 'hangout' && !drunk && !setback) life.usedActions.push(afterpartyReady);
   noteLifestyle(life, 'recreation', cost);
   if (drunk && life.lifestyle) life.lifestyle.recovery = clamp(life.lifestyle.recovery - 5);
   const notice = recordNotice(life, 'community', option.title, text, {
@@ -188,5 +194,6 @@ export function performNightlife(life: Life, action: NightlifeAction) {
     const target = [guest, host].find((person) => person && !loveIssue(life, { type: 'romance', action: 'flirt', person: person.id }));
     if (target) applyLove(life, { type: 'romance', action: 'flirt', person: target.id });
   }
+  if (outing !== 'hangout' && !drunk && good) life.usedActions.push(readyKey(life));
   return null;
 }

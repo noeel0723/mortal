@@ -23,6 +23,7 @@ import { eventPopup } from '../src/eventView.ts';
 import { portraitSrc } from '../src/portraits/portrait.ts';
 import { adoptionMetrics, adoptionProfile } from '../src/personalCareView.ts';
 import { starterHome } from '../src/data/shops.ts';
+import { cities } from '../src/data/veyra.ts';
 
 function adult(seed = 4, age = 18) {
   const life = createLife(seed);
@@ -123,6 +124,44 @@ test('adoption rotates 30 family backgrounds without changing them on reload or 
   }
   assert.deepEqual(seen, new Set(adoptionBackgrounds));
   assert.deepEqual(adoptionCandidates(decodeLife(JSON.stringify(life))), adoptionCandidates(life));
+});
+
+test('adoption shortlists use stable city IDs and review accepts original application IDs', () => {
+  const life = adult();
+  life.property.residence = 'rent';
+  life.character.attributes.health = 82;
+  life.character.attributes.stress = 12;
+  const running = cities.flatMap((city) => {
+    const shortlist = adoptionCandidates(life, life.year, city);
+    assert.deepEqual(adoptionCandidates(decodeLife(JSON.stringify(life)), life.year, city), shortlist);
+    assert.ok(shortlist.every(({ person }) => person.city === city));
+    return shortlist.map(({ person }) => person.id);
+  });
+  assert.equal(new Set(running).size, 15);
+  const candidate = adoptionCandidates(life)[0]!.person;
+  const otherCity = cities.find((city) => city !== life.character.city)!;
+  assert.match(advance(life, { type: 'adopt-child', person: adoptionCandidates(life, life.year, otherCity)[0]!.person.id }).error ?? '', /no longer available/);
+
+  const pending = act(life, { type: 'adopt-child', person: candidate.id });
+  const original = pending.social.adoption!;
+  const moved = structuredClone(pending);
+  moved.character.city = otherCity;
+  const placed = act(decodeLife(JSON.stringify(moved)), { type: 'age' });
+  assert.equal(placed.social.people.find(({ id }) => id === candidate.id)?.name, candidate.name);
+  const mismatched = structuredClone(pending);
+  mismatched.social.adoption!.city = otherCity;
+  assert.throws(() => decodeLife(JSON.stringify(mismatched)), /invalid social data/);
+  const legacy = structuredClone(pending);
+  const legacyId = `npc-adoption-${life.year}-1`;
+  legacy.social.adoption!.candidate = legacyId;
+  const loaded = decodeLife(JSON.stringify(legacy));
+  assert.deepEqual(loaded.social.adoption, { ...original, candidate: legacyId });
+  const legacyPlacement = act(loaded, { type: 'age' });
+  const child = legacyPlacement.social.people.find(({ id }) => id === legacyId);
+  assert.equal(child?.name, candidate.name);
+  assert.deepEqual(child?.appearance, original.appearance);
+  assert.deepEqual(decodeLife(JSON.stringify(legacyPlacement)).social.people.find(({ id }) => id === legacyId), child);
+  assert.ok(!adoptionCandidates(legacyPlacement, life.year, life.character.city).some(({ person }) => person.id === candidate.id));
 });
 
 test('direct adoption needs employment or independent housing and places the selected child that year', () => {

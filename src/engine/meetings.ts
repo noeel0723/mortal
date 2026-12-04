@@ -26,7 +26,7 @@ const meetingKey = (source: MeetingSource) => `meeting:${source}`;
 
 function knownGuest(life: Life, source: MeetingSource) {
   const person = source === 'hobbies' ? hobbyGroupContact(life) : undefined;
-  return person && !inPersonIssue(life, person) ? person : findContact(life, `npc-meet-${source}-${life.year}`);
+  return person && !inPersonIssue(life, person, 'local') ? person : findContact(life, `npc-meet-${source}-${life.year}`);
 }
 
 export function meetingIssue(life: Life, source: MeetingSource) {

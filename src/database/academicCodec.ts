@@ -1,10 +1,10 @@
 import { institutionById, programById, schoolCampusById, schoolCohortId } from '../data/academics.ts';
 import { clubOffered, isSchoolClubId } from '../data/schoolClubs.ts';
-import { academicLevels, educationPaths } from '../engine/academicTypes.ts';
+import { academicLevels, educationPaths, tuitionFunding } from '../engine/academicTypes.ts';
 import { isSchoolStage } from '../engine/school.ts';
 
 const qualifications = ['high-school', 'vocational', 'undergraduate', 'postgraduate'];
-const outcomes = ['completed', 'graduated', 'withdrawn', 'failed'];
+const outcomes = ['completed', 'graduated', 'withdrawn', 'failed', 'transferred'];
 const results = ['accepted', 'rejected', 'enrolled'];
 const schoolStages = ['primary', 'secondary', 'high'];
 const schoolProgram = (id: unknown) => schoolStages.some((stage) => id === `school-${stage}`);
@@ -25,6 +25,10 @@ export function validAcademicState(value: unknown, birthYear: number, year: numb
     !Array.isArray(value.applications) || !Array.isArray(value.scholarships)) return false;
 
   const dated = (item: unknown) => int(item, birthYear, year);
+  if (value.achievements !== undefined && (!Array.isArray(value.achievements) || !value.achievements.every((entry: unknown) =>
+    record(entry) && dated(entry.year) && knownInstitution(entry.institutionId) && knownProgram(entry.programId) &&
+    typeof entry.title === 'string' && entry.title.length > 0 &&
+    (entry.kind === 'academic' ? entry.club === undefined : entry.kind === 'extracurricular' && isSchoolClubId(entry.club))))) return false;
   const applications = value.applications;
   if (!applications.every((app: unknown) => record(app) && typeof app.programId === 'string' &&
     programById.has(app.programId) && dated(app.year) && app.id === `${app.programId}-${app.year}` &&
@@ -60,18 +64,24 @@ export function validAcademicState(value: unknown, birthYear: number, year: numb
     !int(enrollment.duration, 1, 10) || !int(enrollment.yearsCompleted, 0, enrollment.duration - 1) ||
     !int(enrollment.yearsFunded, enrollment.yearsCompleted, enrollment.yearsCompleted + 1) ||
     !stat(enrollment.performance) || typeof enrollment.performanceRecorded !== 'boolean' ||
-    !stat(enrollment.attendance) || !stat(enrollment.stress)) return false;
+    !stat(enrollment.attendance) || !stat(enrollment.stress) ||
+    (enrollment.studyEffort !== undefined && !int(enrollment.studyEffort, 1, 3)) ||
+    (enrollment.funding !== undefined && !tuitionFunding.some((method) => method === enrollment.funding)) ||
+    (enrollment.repeatedYear !== undefined && (enrollment.repeatedYear !== true || !isSchoolStage(enrollment.level))) ||
+    (enrollment.probation !== undefined && enrollment.probation !== true) ||
+    (enrollment.extracurricular !== undefined &&
+      (!isSchoolClubId(enrollment.extracurricular) || !clubOffered(enrollment.level as typeof academicLevels[number], enrollment.extracurricular))) ||
+    (enrollment.clubYears !== undefined && (!enrollment.extracurricular || !int(enrollment.clubYears, 1, 115))) ||
+    (enrollment.clubLeader !== undefined && (enrollment.clubLeader !== true || !int(enrollment.clubYears, 2, 115)))) return false;
   if (isSchoolStage(enrollment.level)) {
     const campus = schoolCampusById.get(enrollment.institutionId);
     return !!campus && enrollment.programId === `school-${enrollment.level}` &&
       ((enrollment.id === enrollment.programId && campus.id.startsWith('public-')) ||
         enrollment.id === schoolCohortId(enrollment.level, campus.code)) &&
-      enrollment.tuition === 0 && enrollment.yearsFunded === enrollment.yearsCompleted + 1 &&
-      (enrollment.extracurricular === undefined ||
-        (isSchoolClubId(enrollment.extracurricular) && clubOffered(enrollment.level, enrollment.extracurricular)));
+      enrollment.tuition === 0 && enrollment.yearsFunded === enrollment.yearsCompleted + 1;
   }
   const program = programById.get(enrollment.programId);
-  return enrollment.extracurricular === undefined && !!program && program.level === enrollment.level && program.institutionId === enrollment.institutionId &&
+  return !!program && program.level === enrollment.level && program.institutionId === enrollment.institutionId &&
     program.tuition === enrollment.tuition && program.duration === enrollment.duration &&
     applications.some((item) => item.id === enrollment.id && item.programId === program.id &&
       item.result === 'enrolled' && item.year <= Number(enrollment.startedYear));

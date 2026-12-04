@@ -14,6 +14,7 @@ import { createLife } from '../src/engine/create.ts';
 import { annualFinance, incomeTax, outstanding } from '../src/engine/finance.ts';
 import { seededRandom } from '../src/engine/random.ts';
 import { inPersonIssue, stateFor } from '../src/engine/relationships.ts';
+import { nightlifeCompanions } from '../src/engine/nightlife.ts';
 import { findContact } from '../src/engine/school.ts';
 import { advance, talkIssue } from '../src/engine/simulation.ts';
 import { skillAt } from '../src/engine/skills.ts';
@@ -92,6 +93,7 @@ test('a current coworker can meet at work even when their saved home is in a dif
   const colleague = activeCoworkers(life).find(({ role }) => role === 'Co-worker')!;
   colleague.city = cities.find((city) => city !== life.character.city && city !== workplace.city)!;
   colleague.friend = true;
+  colleague.bond.trust = 65;
   const loaded = decodeLife(JSON.stringify(life));
   const contact = findContact(loaded, colleague.id)!;
   assert.deepEqual(contact, colleague);
@@ -99,6 +101,11 @@ test('a current coworker can meet at work even when their saved home is in a dif
   assert.ok(contactProfileRows(loaded, contact).some(({ label, value }) => label === 'Workplace city' && value === workplace.city));
   assert.deepEqual(contactMenus(loaded, contact).remote, []);
   assert.ok(advance(loaded, { type: 'interact', person: contact.id, activity: 'work-break' }).life);
+  assert.ok(!nightlifeCompanions(loaded, 'house-party').some(({ id }) => id === contact.id));
+  assert.match(advance(loaded, { type: 'lifestyle-together', person: contact.id, activity: 'meal' }).error ?? '', /different cities/);
+  stateFor(loaded, contact.id).visit = { year: loaded.year, city: contact.city };
+  assert.ok(nightlifeCompanions(loaded, 'house-party').some(({ id }) => id === contact.id));
+  delete stateFor(loaded, contact.id).visit;
   stateFor(loaded, contact.id).apartUntil = loaded.year + 1;
   assert.match(inPersonIssue(loaded, contact) ?? '', /time apart/);
   delete stateFor(loaded, contact.id).apartUntil;

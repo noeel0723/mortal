@@ -1,5 +1,5 @@
 import { jobs } from '../data/jobs.ts';
-import { programs } from '../data/academics.ts';
+import { npcAcademicPrograms } from '../data/academics.ts';
 import { npcGivenNames, npcSurnames } from '../data/npcNames.ts';
 import { cities, genders } from '../data/veyra.ts';
 import { datingAgeOptions, datingWorthOptions } from './dating.ts';
@@ -74,7 +74,7 @@ function setCandidateBackground(life: Life, person: SocialPerson, profile: NpcPr
   const age = person.age;
   const attending = age <= 25 && status < .25;
   const retired = age >= 70 || (age >= 65 && status < .75);
-  const completed = programs.filter((program) => program.level !== 'equivalency' && age >= 18 + programYears(program) &&
+  const completed = npcAcademicPrograms.filter((program) => program.level !== 'equivalency' && age >= 18 + programYears(program) &&
     qualifications.indexOf(program.level) <= credential);
   const highest = completed.at(-1)?.level;
   const level = completed.filter((program) => program.level === highest);

@@ -1,5 +1,5 @@
 import { findContact } from './engine/school.ts';
-import { bankAvailability, creditScore, lendingIssue, loanApplicationIssue, loanBalance, quoteLoan, repaymentIssue, savingsInterest, savingsIssue, savingsRate } from './engine/banking.ts';
+import { bankAvailability, creditScore, lendingIssue, loanApplicationIssue, loanBalance, loanFirstDue, loanName, quoteLoan, repaymentIssue, savingsInterest, savingsIssue, savingsRate } from './engine/banking.ts';
 import { bondIncome, instrumentNames, investmentIssue, investmentPrice, saleInvestmentQuote } from './engine/investments.ts';
 import { employeePensionContribution, pensionAge, pensionEntitlement, pensionMinimumYears } from './engine/pension.ts';
 import { ownedAssets, rentalQuote, rentalTurnover } from './engine/property.ts';
@@ -54,7 +54,7 @@ export function currentFinanceSummary(life: Life) {
   const sharedBills = householdContribution(life, budget.housing, budget['food-utilities'], childcare, salary || pension)?.amount ?? 0;
   const support = dependentChildren(life).reduce((total, child) => total + childSupportDue(life, salary || pension, child.id), 0);
   const loanPayments = life.wealth.loans.reduce((total, loan) =>
-    total + (loan.status === 'paid' ? 0 : Math.min(loan.installment, loanBalance(loan))), 0);
+    total + (loan.status === 'paid' || loanFirstDue(loan) === null ? 0 : Math.min(loan.installment, loanBalance(loan))), 0);
   const annualOutflow = living + childcare - sharedBills + support + loanPayments + turnover + incomeTax(salary) + employeePensionContribution(salary);
   return { ...value, assets, annualIncome, monthlyOutflow: Math.round(annualOutflow / 12) };
 }
@@ -123,12 +123,13 @@ export function loanView(life: Life) {
       action: { type: 'respond-loan', accept: true } }, lendingIssue(life, offer, true)), encodedControl(life, { label: 'Decline Loan Offer', icon: 'decline',
       action: { type: 'respond-loan', accept: false } })] } : null,
     applications,
-    loans: [...life.wealth.loans].reverse().map((loan) => ({ title: `Personal Loan · ${loan.year}`,
+    loans: [...life.wealth.loans].reverse().map((loan) => ({ title: `${loanName(loan)} · ${loan.year}`,
       rows: [{ label: 'Status', value: loan.status === 'defaulted' ? 'In default' : loan.status === 'paid' ? 'Paid in full' : 'Active' },
         { label: 'Original principal', value: money(loan.principal) }, { label: 'Outstanding principal', value: money(loan.balance) },
         { label: 'Unpaid interest', value: money(loan.interestDue) }, { label: 'Overdue principal', value: money(loan.overduePrincipal) },
         { label: 'Fixed annual interest', value: rate(loan.rate) }, { label: 'Scheduled installment', value: money(loan.installment) },
-        { label: 'Missed installments', value: loan.missedLifetime }, { label: 'Due by year', value: loan.year + loan.term }],
+        { label: 'Missed installments', value: loan.missedLifetime },
+        { label: 'Due by year', value: loanFirstDue(loan) === null ? 'Deferred until studies end' : loanFirstDue(loan)! + loan.term - 1 }],
       history: [...loan.history.slice(-6)].reverse().map(({ year, kind, principal, interest, shortfall }, index) => ({
         key: String(index), label: `${year} · ${kind === 'early' ? 'Early payment' : 'Annual installment'}`,
         value: `${money(principal)} principal · ${money(interest)} interest${shortfall ? ` · ${money(shortfall)} missed` : ''}`,

@@ -3,19 +3,20 @@ import type { Program } from './data/academics.ts';
 import { skills } from './data/skills.ts';
 import { programCompetencies } from './engine/skillIntegration.ts';
 import {
-  academicActionIssue, academicProgramName, admissionMinimum, admissionsScore, educationStatus,
+  academicActionIssue, academicProgramName, admissionMinimum, admissionsScore, educationStatus, entryQualifications,
   highestQualification, institutionName, isTuitionDue, latestApplication, termCost,
 } from './engine/academics.ts';
 import { isSchoolStage } from './engine/school.ts';
+import { quoteStudentLoan } from './engine/banking.ts';
 import { activityIssue } from './engine/simulation.ts';
-import type { AcademicAction, EducationPath, Enrollment, ProgramLevel } from './engine/academicTypes.ts';
+import type { AcademicAction, EducationPath, Enrollment, ProgramLevel, TuitionFunding } from './engine/academicTypes.ts';
 import type { Action, Life } from './engine/types.ts';
 import { money } from './i18n/en.ts';
 import type { Emoji } from './theme/tokens.ts';
 
 const paths: Record<EducationPath, string> = {
   undecided: 'Undecided', university: 'University', vocational: 'Vocational training',
-  workforce: 'Workforce', 'gap-year': 'Gap year',
+  workforce: 'Workforce', 'gap-year': 'Gap year', 'no-higher-education': 'Continue without higher education',
 };
 
 export type EducationControl = { label: string; icon: Emoji; action: Action; issue: string | null; detail?: string };
@@ -24,7 +25,8 @@ export function educationTab(life: Life) {
   const level = life.academic.enrollment?.level;
   if (!level) return 'Career';
   if (isSchoolStage(level)) return 'School';
-  return level === 'undergraduate' || level === 'postgraduate' ? 'University' : 'Education';
+  if (level === 'postgraduate') return programById.get(life.academic.enrollment!.programId)?.track === 'professional' ? 'Professional School' : 'Graduate School';
+  return level === 'undergraduate' ? 'University' : 'Education';
 }
 
 export function educationOverview(life: Life) {
@@ -41,7 +43,15 @@ export function gradeLabel(enrollment: Enrollment) {
   return enrollment.performanceRecorded ? `${enrollment.performance}%` : 'Grade unavailable';
 }
 
-const schoolNames = { primary: 'Primary School', secondary: 'Secondary School', high: 'High School' } as const;
+const schoolNames = { primary: 'Elementary School', secondary: 'Middle School', high: 'High School' } as const;
+function educationLevel(level: Enrollment['level'], programId: string) {
+  if (isSchoolStage(level)) return schoolNames[level];
+  if (level === 'equivalency') return 'High School Equivalency';
+  if (level === 'vocational') return 'Vocational';
+  if (level === 'undergraduate') return 'Undergraduate';
+  const track = programById.get(programId)?.track;
+  return track === 'professional' ? 'Professional School' : track === 'doctorate' ? 'Doctorate' : 'Graduate School';
+}
 
 export function institutionCard(life: Life, enrollment: Enrollment) {
   return isSchoolStage(enrollment.level)
@@ -57,7 +67,10 @@ export function enrollmentControls(life: Life) {
   const enrollment = life.academic.enrollment;
   if (!enrollment) return [];
   const controls: EducationControl[] = [];
-  if (isTuitionDue(enrollment)) controls.push(academicControl(life, { type: 'pay-tuition' }, `Pay Tuition · ${money(termCost(life, enrollment))}`, 'bank'));
+  if (isTuitionDue(enrollment)) {
+    const cost = termCost(life, enrollment);
+    controls.push(...fundingControls(life, cost, (funding) => ({ type: 'pay-tuition', funding }), 'Activate Funded Year'));
+  }
   const program = programById.get(enrollment.programId);
   if (program?.scholarshipScore && !life.academic.scholarships.some((item) => item.applicationId === enrollment.id)) {
     controls.push(academicControl(life, { type: 'apply-scholarship', programId: program.id }, 'Apply for Scholarship', 'university'));
@@ -71,28 +84,27 @@ export function enrollmentRows(life: Life) {
   const award = life.academic.scholarships.find((item) => item.applicationId === enrollment.id);
   return [
     { label: 'Institution', value: institutionName(enrollment.institutionId) },
+    { label: 'Education level', value: educationLevel(enrollment.level, enrollment.programId) },
     { label: 'Academic year', value: `${enrollment.yearsCompleted + 1} of ${enrollment.duration}` },
     { label: 'Attendance', value: `${enrollment.attendance}%` },
+    { label: 'Study sessions', value: `${enrollment.studyEffort ?? 0}/3 this year` },
     { label: 'Academic stress', value: `${enrollment.stress}%` },
     ...(enrollment.tuition ? [{ label: 'Tuition each year', value: money(enrollment.tuition) }] : []),
     ...(award ? [{ label: 'Scholarship per year', value: money(award.annualAmount) }] : []),
     ...(isTuitionDue(enrollment) ? [{ label: 'Enrollment', value: 'On hold · tuition due' }] : []),
+    ...(enrollment.probation ? [{ label: 'Academic standing', value: 'On probation' }] : []),
+    ...(enrollment.repeatedYear ? [{ label: 'Progress note', value: 'Repeated a school year' }] : []),
   ];
 }
 
 export function academicActivities(life: Life): EducationControl[] {
   const enrollment = life.academic.enrollment;
   if (!enrollment) return [];
-  const school = isSchoolStage(enrollment.level);
   const entries = [
-    { activity: 'study', label: 'Study Harder', icon: 'study', detail: 'Improve your performance and discipline.' },
-    { activity: 'library', label: 'Visit Library', icon: 'library', detail: 'Review course material at your own pace.' },
-    { activity: 'socialize', label: school ? 'Socialize with Classmates' : 'Socialize with Students', icon: 'relationships', detail: 'Build confidence and reduce academic stress.' },
-    { activity: 'extracurricular', label: 'Join Extracurricular Activities', icon: 'extracurricular', detail: 'Build school engagement and discipline.' },
-    { activity: 'academic-talk', label: school ? 'Talk to Teacher' : 'Talk to Professor', icon: 'talk', detail: 'Get feedback on your academic progress.' },
-    { activity: 'exams', label: 'Prepare for Exams', icon: 'exam', detail: 'Improve performance at the cost of extra stress.' },
+    { activity: 'study', label: 'Study Harder', icon: 'study', detail: 'Build study habits and improve your Grades.' },
+    { activity: 'library', label: 'Visit Library', icon: 'library', detail: 'Review a lesson and browse the public library.' },
   ] as const;
-  return entries.filter(({ activity }) => school || (activity !== 'library' && activity !== 'extracurricular')).map(({ activity, label, icon, detail }) => ({
+  return entries.map(({ activity, label, icon, detail }) => ({
     label, icon, action: { type: 'activity', activity },
     issue: life.pending ? 'Resolve the pending decision first.' :
       life.character.causeOfDeath ? 'This life has already ended.' : activityIssue(life, activity),
@@ -100,17 +112,24 @@ export function academicActivities(life: Life): EducationControl[] {
   }));
 }
 
-const programGroups: { level: ProgramLevel; title: string }[] = [
-  { level: 'equivalency', title: 'Adult high school' }, { level: 'vocational', title: 'Vocational programs' },
-  { level: 'undergraduate', title: 'Undergraduate programs' }, { level: 'postgraduate', title: 'Postgraduate programs' },
+const programGroups: { level: ProgramLevel; title: string; track?: 'graduate' | 'professional' }[] = [
+  { level: 'equivalency', title: 'Adult High School' }, { level: 'vocational', title: 'Vocational Programs' },
+  { level: 'undergraduate', title: 'University' }, { level: 'postgraduate', title: 'Graduate School', track: 'graduate' },
+  { level: 'postgraduate', title: 'Professional School', track: 'professional' },
 ];
 
-export function availableProgramGroups(life: Life) {
+export function availableProgramGroups(life: Life, institution = '') {
   if (life.character.age < 18) return [];
   const highSchool = life.academic.qualifications.some(({ level }) => level === 'high-school');
+  const university = life.academic.qualifications.some(({ level }) => level === 'undergraduate');
   const groups = (life.academic.path === 'university' ? [...programGroups.slice(2), ...programGroups.slice(0, 2)] : programGroups);
-  return groups.filter(({ level }) => highSchool ? level !== 'equivalency' : level === 'equivalency')
-    .map((group) => ({ ...group, programs: programs.filter(({ level }) => level === group.level) }));
+  return groups.filter(({ level }) => level === 'postgraduate' ? university : highSchool ? level !== 'equivalency' : level === 'equivalency')
+    .map((group) => ({ ...group, programs: programs.filter((program) => program.level === group.level &&
+      (!institution || institution === program.institutionId) &&
+      (!group.track || (group.track === 'professional' ? program.track === 'professional' : program.track !== 'professional')) &&
+      (group.track !== 'graduate' || entryQualifications(life, program).length > 0 || latestApplication(life, program.id)?.result === 'accepted') &&
+      (!program.legacy || latestApplication(life, program.id)?.result === 'accepted')) }))
+    .filter((group) => group.programs.length > 0);
 }
 
 export function programRows(life: Life, program: Program) {
@@ -121,43 +140,65 @@ export function programRows(life: Life, program: Program) {
   return [
     { label: 'Institution', value: `${institution.name} · ${institution.city}` },
     { label: 'Institution reputation', value: `${institution.reputation}/100` },
+    { label: 'Education level', value: educationLevel(program.level, program.id) },
     { label: 'Duration', value: `${program.duration} ${program.duration === 1 ? 'year' : 'years'}` },
     { label: 'Annual tuition', value: money(program.tuition) },
     { label: 'Admission score', value: `${admissionsScore(life, program)} / ${admissionMinimum(program)} target` },
     { label: 'Qualification', value: program.qualification },
+    ...(program.prerequisite ? [{ label: 'Required qualification', value: academicProgramName(program.prerequisite) }] : []),
+    ...(program.entry?.majors ? [{ label: 'Eligible majors', value: program.entry.majors.map(academicProgramName).join(', ') }] : []),
+    ...(program.entry ? [{ label: 'Minimum Grades and Smarts', value: `${program.entry.grades}% Grades · ${program.entry.smarts} Smarts` }] : []),
     { label: 'Skills', value: program.skills.join(', ') },
     { label: 'Develops', value: programCompetencies(program.id).map((id) => skills[id].name).join(', ') },
+    { label: 'Career routes', value: program.careerEligibility.map((id) => id.replaceAll('-', ' ')).join(', ') },
     ...(program.scholarshipScore ? [{ label: 'Scholarship', value: aid ? `Awarded · ${money(aid.annualAmount)}/year` : 'Merit or financial need' }] : []),
     ...(application ? [{ label: 'Latest application', value: currentOffer ? `Accepted · valid until ${application.year + 2}` :
       application.result === 'accepted' ? 'Offer expired' : application.result === 'enrolled' ? 'Enrollment accepted' : `Declined · ${application.year}` }] : []),
   ];
 }
 
+function fundingControls(life: Life, cost: number, action: (funding: TuitionFunding) => AcademicAction, coveredLabel: string) {
+  if (!cost) return [academicControl(life, action('cash'), coveredLabel, 'accept')];
+  const loan = quoteStudentLoan(life, cost);
+  return ([
+    { id: 'cash', label: 'Pay with Cash', icon: 'bank', detail: money(cost) },
+    { id: 'parents', label: 'Ask Parents to Pay', icon: 'family', detail: 'Request help with this year’s tuition.' },
+    { id: 'student-loan', label: 'Student Loan', icon: 'bank', detail: `${money(cost)} · ${loan.rate / 100}% fixed · ${money(loan.installment)}/year for ${loan.term} years after leaving.` },
+  ] as const).map(({ id, label, icon, detail }) =>
+    ({ ...academicControl(life, action(id), label, icon), detail }));
+}
+
 export function programControls(life: Life, program: Program) {
   const application = latestApplication(life, program.id);
   const valid = application?.result === 'accepted' && life.year <= application.year + 2;
   if (!valid) return [academicControl(life, { type: 'apply-program', programId: program.id }, 'Apply to Program', 'university')];
-  const controls = [academicControl(life, { type: 'enroll-program', programId: program.id }, 'Enroll in Program', 'accept')];
-  if (program.scholarshipScore && !life.academic.scholarships.some((item) => item.applicationId === application.id)) {
-    controls.unshift(academicControl(life, { type: 'apply-scholarship', programId: program.id }, 'Apply for Scholarship', 'university'));
+  const award = life.academic.scholarships.find((item) => item.applicationId === application.id);
+  const controls = fundingControls(life, program.tuition - (award?.annualAmount ?? 0),
+    (funding) => ({ type: 'enroll-program', programId: program.id, funding }), 'Enroll in Program');
+  if (program.scholarshipScore && !award) {
+    controls.unshift({ ...academicControl(life, { type: 'apply-scholarship', programId: program.id }, 'Apply for Scholarship', 'university'),
+      detail: 'Request a waiver based on merit or financial need.' });
   }
   return controls;
 }
 
 export function academicRecordGroups(life: Life) {
-  const { enrollment, history, qualifications, scholarships } = life.academic;
+  const { enrollment, history, qualifications, scholarships, achievements = [] } = life.academic;
   return [
     { title: 'Current enrollment', rows: enrollment ?
       [{ label: academicProgramName(enrollment.programId), value: institutionName(enrollment.institutionId) },
-        { label: 'Performance', value: gradeLabel(enrollment) }, ...enrollmentRows(life).slice(1)] :
+        { label: 'Grades', value: gradeLabel(enrollment) }, ...enrollmentRows(life).slice(1)] :
       [{ label: 'Enrollment', value: 'Not enrolled' }] },
     { title: 'Attendance history', rows: history.map((item, index) => ({
       key: String(index), label: `${item.startedYear}–${item.endedYear} · ${academicProgramName(item.programId)}`,
-      value: `${institutionName(item.institutionId)} · ${item.outcome}${item.performance === null ? '' : ` · ${item.performance}%`}`,
+      value: `${institutionName(item.institutionId)} · ${educationLevel(item.level, item.programId)} · ${item.outcome}${item.performance === null ? '' : ` · ${item.performance}% Grades`}`,
     })) },
     { title: 'Qualifications', rows: qualifications.map((item) => ({
       key: item.programId, label: `${item.year} · ${item.title}`,
-      value: `${institutionName(item.institutionId)} · ${item.performance === null ? 'Grade unavailable' : `${item.performance}%`}`,
+      value: `${institutionName(item.institutionId)} · ${programById.get(item.programId)?.title ?? academicProgramName(item.programId)} · ${item.performance === null ? 'Grade unavailable' : `${item.performance}% Grades`}`,
+    })) },
+    { title: 'Academic and Extracurricular Achievements', rows: [...achievements].reverse().map((item, index) => ({
+      key: String(index), label: `${item.year} · ${item.title}`, value: `${institutionName(item.institutionId)} · ${academicProgramName(item.programId)}`,
     })) },
     { title: 'Scholarships', rows: scholarships.map((item) => ({
       key: item.applicationId, label: `${item.awardedYear} · ${academicProgramName(item.programId)}`,

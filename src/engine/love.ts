@@ -187,7 +187,7 @@ export function loveIssue(life: Life, action: LoveAction, checkPartnerPrice = tr
   const romance = romanceFor(life, person.id);
   if (action.type === 'wedding') {
     if (romance?.status !== 'engaged') return 'You need to be engaged first.';
-    return inPersonIssue(life, person) ?? (life.character.bank < weddingPlans[action.plan].cost ? 'Your balance does not cover this wedding.' : null);
+    return inPersonIssue(life, person, 'local') ?? (life.character.bank < weddingPlans[action.plan].cost ? 'Your balance does not cover this wedding.' : null);
   }
   const kind = action.action;
   if (communicationEnded(life, person.id)) return 'Communication with this person has ended.';
@@ -197,7 +197,7 @@ export function loveIssue(life: Life, action: LoveAction, checkPartnerPrice = tr
     if (isActiveRomance(romance)) return 'You are already together.';
     if (!matchesDeclaredLoveInterest(life, person.gender)) return 'They are outside your current dating interest.';
     if (kind !== 'interest') {
-      const distance = inPersonIssue(life, person);
+      const distance = inPersonIssue(life, person, kind === 'ask' ? 'local' : 'shared');
       if (distance) return distance;
     }
     if (action.action === 'ask' && action.venue !== undefined) {
@@ -212,8 +212,9 @@ export function loveIssue(life: Life, action: LoveAction, checkPartnerPrice = tr
     'Discuss commitment first. Only one engagement or marriage can be active.' : 'Their current relationship goals don’t include engagement.';
   else if (kind === 'divorce' && romance.status !== 'married') return 'Available while married.';
   else if (kind === 'breakup' && romance.status === 'married') return 'Use Divorce to end a marriage.';
-  if ((isPaidRomanticActivity(kind) || kind === 'propose') && inPersonIssue(life, person)) {
-    return inPersonIssue(life, person);
+  if (isPaidRomanticActivity(kind) || kind === 'propose') {
+    const distance = inPersonIssue(life, person, 'local');
+    if (distance) return distance;
   }
   if ('tier' in action && action.tier !== undefined && !dateTiers.includes(action.tier)) return 'Choose a valid option.';
   const film = 'film' in action ? action.film : undefined;

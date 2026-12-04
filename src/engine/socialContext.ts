@@ -8,14 +8,14 @@ import { conversationReactionsFor, socialNarratives } from './socialNarratives.t
 import { pickStory } from './stories.ts';
 import type { Contact, Life } from './types.ts';
 
-export type SocialOccasion = { key: string; location?: 'local' | 'remote'; cost?: number; group?: readonly string[]; demanding?: boolean; topic?: string };
+export type SocialOccasion = { key: string; location?: 'local' | 'shared' | 'remote'; cost?: number; group?: readonly string[]; demanding?: boolean; topic?: string };
 export type SocialAvailability = { reason: string; alternative?: string };
 
 export function availability(life: Life, person: Contact, occasion: SocialOccasion): SocialAvailability | null {
   const profile = npcProfile(life, person);
   if (!person.alive) return { reason: 'They are no longer available.' };
   if (communicationEnded(life, person.id) || takingSpace(life, person.id)) return { reason: 'They asked for some space.' };
-  if (occasion.location === 'local' && inPersonIssue(life, person)) return {
+  if (occasion.location && occasion.location !== 'remote' && inPersonIssue(life, person, occasion.location)) return {
     reason: 'They couldn’t meet in person right now.', alternative: 'We could catch up from a distance.',
   };
   const illness = mostSevereIllness(life.illnesses.filter((item) => !clinicalDefinition(item.illness)), person.id);

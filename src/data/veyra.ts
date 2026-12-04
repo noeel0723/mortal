@@ -25,7 +25,7 @@ export const givenNames: Record<Gender, readonly [string, ...string[]]> = {
 };
 export const surnames = ['Vale', 'Hollis', 'Lennox', 'Wren', 'Thorne', 'Aster', 'Marlow', 'Forrest'] as const;
 export const educationLabels: Record<Education, string> = {
-  early: 'Early childhood', primary: 'Primary school', secondary: 'Secondary school',
+  early: 'Early childhood', primary: 'Elementary School', secondary: 'Middle School',
   high: 'High school', completed: 'High school graduate',
 };
 export const firstBirthYear = 1950;

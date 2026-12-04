@@ -257,6 +257,11 @@ try {
   await barResult.getByRole('button', { name: 'Continue', exact: true }).click();
   const readNight = async () => JSON.parse((await page.evaluate(saveSlot, { id: nightId })).payload);
   assert.equal((await readNight()).character.bank, night.character.bank - nightlifePrice(night, 'bar'));
+  const eligibleNight = await readNight();
+  await button('Back to Activities').click();
+  await button('Nightlife').click();
+  await button('Afterparty').waitFor();
+  await page.reload();
   await button('Afterparty').click();
   const afterparty = dialog('Afterparty');
   await afterparty.getByRole('combobox', { name: 'Company' }).selectOption(partner.id);
@@ -271,6 +276,36 @@ try {
   assert.equal(await button('Afterparty').count(), 0);
   await button('Back to Activities').click();
   await heading('Activities').waitFor();
+
+  const expireId = 'activities-nightlife-expire';
+  await seedLife(page, expireId, eligibleNight);
+  await openPlayPage(page, expireId, 'activities');
+  await button('Mind & Body').click();
+  await button('Meditate').click();
+  await dialog('Meditate').getByRole('button', { name: 'Meditate', exact: true }).click();
+  await page.locator('dialog[data-life-event][open]').waitFor();
+  await acknowledgeEvents(page);
+  await button('Back to Activities').click();
+  await button('Nightlife').click();
+  await heading('Nightlife').waitFor();
+  assert.equal(await button('Afterparty').count(), 0);
+
+  const guestId = 'activities-nightlife-guest';
+  const clubGuest = Array.from({ length: 16 }, (_, index) => lifeAt(200 + index, 26, 'man')).map((life) => {
+    postTransaction(life, 'Savings', 25000, 'other');
+    const result = advance(life, { type: 'nightlife', outing: 'club' }).life;
+    return { life: result, guest: result?.social.people.find(({ id }) => id.startsWith('npc-nightlife-')) };
+  }).find(({ guest }) => guest);
+  assert.ok(clubGuest);
+  await seedLife(page, guestId, clubGuest.life);
+  await openPlayPage(page, guestId, 'relationships');
+  await page.locator('dialog[data-life-event][open]').waitFor();
+  await acknowledgeEvents(page);
+  await button('Acquaintances').click();
+  await button('Nightlife').click();
+  await heading('Nightlife').waitFor();
+  await button(clubGuest.guest.name).waitFor();
+  assert.equal(clubGuest.guest.friend, false);
   assert.deepEqual(errors, []);
   console.log('Activities, Identity, fertility appointments, surgery consultations and Nightlife passed.');
 } finally {

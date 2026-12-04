@@ -33,7 +33,7 @@ type EventPopup = {
   title: string;
   text: string;
   category: { label: string; icon: Emoji };
-  actions: { label: string; icon: Emoji; action: Action; disabled?: boolean; tone?: 'primary' | 'quiet'; destination?: 'summary' | 'journal' }[];
+  actions: { label: string; icon: Emoji; action: Action; disabled?: boolean; tone?: 'primary' | 'quiet'; destination?: 'summary' | 'journal' | 'programs' | 'jobs' }[];
   dismiss?: Action;
   meter?: ResultMeter;
   relationships?: { id: string; name: string; before: number; after: number; bond: { label: string; value: string }[] }[];
@@ -132,6 +132,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
       actions: event.choices.filter((choice) => event.id !== 'social-affair' || choice.id !== 'space' ||
         visibleConcerns(life, life.social.pendingPerson ?? '').some((entry) => entry.breach?.discovered)).map((choice) => ({
         label: choice.label, icon: choice.emoji, tone: (person || guest) && choice.id === 'accept' ? 'primary' : undefined,
+        destination: event.id === 'graduation-plan' ? choice.id === 'university' ? 'programs' : choice.id === 'workforce' ? 'jobs' : undefined : undefined,
         action: { type: 'choose', event: event.id, choice: choice.id },
       })),
     };
@@ -232,6 +233,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
       category: { label: 'Family', icon: 'pregnancy' }, dismiss, actions: [{ label: 'Continue', icon: 'next', tone: 'primary', action: dismiss }] };
   }
   const nightlifeResult = entry.category === 'community' && Object.values(nightlife).some(({ title }) => title === notice.title);
+  const fatigueRecovery = notice.title === 'Time to Rest' && !!entry.changes.energy;
   return { key: `notice-${notice.entry}`, title: notice.title, text: entry.text, category: categories[entry.category],
     relationships: notice.relationships?.map(({ person, before, after, bond }) => ({
       id: person, name: findContact(life, person)?.name ?? 'Contact', before, after,
@@ -239,7 +241,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
         label: eventTitle(key), value: `${before} → ${after} (${resultChange(after - before)})`,
       })),
     })),
-    playerChanges: (notice.relationships || nightlifeResult) ? Object.entries(entry.changes).map(([key, amount]) => key === 'bank' ?
+    playerChanges: (notice.relationships || nightlifeResult || fatigueRecovery) ? Object.entries(entry.changes).map(([key, amount]) => key === 'bank' ?
       { label: 'Bank balance', value: `${amount > 0 ? '+' : ''}${money(amount)}` } :
       { label: statLabels[key as Stat], value: resultChange(amount) }) : undefined,
     meter: notice.meter?.label === 'Energy' ? undefined : notice.meter, dismiss, actions: [{ label: 'Continue', icon: 'next', action: dismiss }] };

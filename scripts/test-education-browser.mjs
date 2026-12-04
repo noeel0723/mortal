@@ -117,6 +117,7 @@ try {
   await page.getByRole('dialog', { name: 'A New Friend' }).waitFor();
   await acknowledgeEvents(page);
   await page.getByText(/^Casual Friend · Age /).waitFor();
+  assert.ok(await button('Hang Out').isDisabled());
   assert.equal(await heading('Relationship & Communication').count(), 0);
   assert.equal(await page.getByText(/Long-distance/).count(), 0);
   await click(newFriend);

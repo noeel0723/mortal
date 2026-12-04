@@ -1,5 +1,5 @@
 import { assetById } from '../data/shops.ts';
-import { loanInstallment, minimumPrincipal, principalLimit, savingsCap } from '../engine/banking.ts';
+import { loanFirstDue, loanInstallment, minimumPrincipal, principalLimit, savingsCap } from '../engine/banking.ts';
 import { investmentPositionLimit, maximumTrade } from '../engine/investments.ts';
 import { assetOperations, isHouse } from '../engine/property.ts';
 import { indexedCents } from '../engine/pricing.ts';
@@ -49,14 +49,24 @@ export function validateOwnership(life: Life) {
   return !!home && assetById.get(home.id)?.kind === 'houses' && !home.sale && !home.rental?.offered && home.city === life.character.city;
 }
 
-function validQuote(value: unknown, minYear: number, year: number): value is LoanQuote {
-  if (!obj(value) || !integer(value.year, minYear, year) || !integer(value.principal, minimumPrincipal, principalLimit) ||
+function validQuote(value: unknown, minYear: number, year: number, minPrincipal = minimumPrincipal): value is LoanQuote {
+  if (!obj(value) || !integer(value.year, minYear, year) || !integer(value.principal, minPrincipal, principalLimit) ||
     !integer(value.rate, 425, 1750) || !loanTerms.some((term) => term === value.term)) return false;
   return value.installment === loanInstallment(value.principal, value.rate, value.term as LoanQuote['term']);
 }
 
-function validLoan(loan: PersonalLoan, minYear: number, year: number) {
-  if (!validQuote(loan, minYear, year) || loan.id !== `loan-${loan.year}` || !Array.isArray(loan.history) || loan.history.length > 2 * (year - loan.year + 1)) return false;
+function validLoan(loan: PersonalLoan, minYear: number, life: Life) {
+  const year = life.year;
+  if (!validQuote(loan, minYear, year, loan?.student ? 1 : minimumPrincipal) ||
+    loan.id !== `${loan.student ? 'student-loan' : 'loan'}-${loan.year}` ||
+    !Array.isArray(loan.history) || loan.history.length > 2 * (year - loan.year + 1)) return false;
+  if (loan.student !== undefined) {
+    const student = loan.student;
+    if (!obj(student) || loan.term !== 7 || !life.academic.applications.some(({ id, result }) => result === 'enrolled' && id === student.enrollmentId) ||
+      (student.repaymentYear === null ? life.academic.enrollment?.id !== student.enrollmentId :
+        !integer(student.repaymentYear, loan.year + 1, year + 1))) return false;
+  }
+  const firstDue = loanFirstDue(loan);
   let balance = loan.principal;
   let interestDue = 0;
   let overduePrincipal = 0;
@@ -66,7 +76,7 @@ function validLoan(loan: PersonalLoan, minYear: number, year: number) {
   let interestPaid = 0;
   let defaulted = false;
   let previousYear = loan.year;
-  let annualYear = loan.year;
+  let annualYear = firstDue === null ? year : firstDue - 1;
   let earlyYear = -1;
   for (const payment of loan.history) {
     if (!obj(payment) || !integer(payment.year, previousYear, year) || !['annual', 'early'].includes(payment.kind) ||
@@ -74,15 +84,15 @@ function validLoan(loan: PersonalLoan, minYear: number, year: number) {
     previousYear = payment.year;
     let due = 0;
     if (payment.kind === 'annual') {
-      if (payment.year !== annualYear + 1 || payment.year === earlyYear) return false;
+      if (firstDue === null || payment.year !== annualYear + 1 || payment.year === earlyYear) return false;
       annualYear = payment.year;
       const interest = indexedCents(balance, loan.rate);
       interestDue += interest;
-      overduePrincipal = payment.year >= loan.year + loan.term ? balance :
+      overduePrincipal = payment.year >= firstDue + loan.term - 1 ? balance :
         Math.min(balance, overduePrincipal + Math.max(0, loan.installment - interest));
       due = overduePrincipal + interestDue;
     } else {
-      if (earlyYear === payment.year || annualYear !== payment.year) return false;
+      if (earlyYear === payment.year || (firstDue !== null && payment.year >= firstDue && annualYear !== payment.year)) return false;
       earlyYear = payment.year;
     }
     const paid = payment.principal + payment.interest;
@@ -108,7 +118,7 @@ function validLoan(loan: PersonalLoan, minYear: number, year: number) {
 export function validateWealth(life: Life) {
   const state = life.wealth;
   const adultYear = life.character.birthYear + 18;
-  if (!obj(state) || !integer(state.savings, 0, savingsCap) || !Array.isArray(state.loans) || state.loans.length > life.character.age ||
+  if (!obj(state) || !integer(state.savings, 0, savingsCap) || !Array.isArray(state.loans) || state.loans.length > 2 * life.character.age ||
     !obj(state.pension) || !obj(state.portfolio) || !Array.isArray(state.snapshots) || state.snapshots.length > life.character.age ||
     !(state.lastApplication === null || integer(state.lastApplication, adultYear, life.year))) return false;
   if (state.loanOffer !== null && (!validQuote(state.loanOffer, life.year, life.year) || state.lastApplication !== life.year)) return false;
@@ -116,8 +126,8 @@ export function validateWealth(life: Life) {
   let active = 0;
   const loanLedger = new Map<string, { borrowed: number; principal: number; interest: number }>();
   for (const loan of state.loans) {
-    if (!validLoan(loan, adultYear, life.year) || loan.year <= ownedYear) return false;
-    active += Number(loan.status !== 'paid');
+    if (!validLoan(loan, adultYear, life) || loan.year < ownedYear || loanLedger.has(loan.id)) return false;
+    active += Number(!loan.student && loan.status !== 'paid');
     ownedYear = loan.year;
     loanLedger.set(loan.id, { borrowed: 0, principal: 0, interest: 0 });
   }
@@ -164,7 +174,8 @@ export function validateWealth(life: Life) {
       case 'loan': {
         const row = loanLedger.get(detail.ref);
         if (!row) return false;
-        if (category === 'loan-disbursement' && amount > 0 && row.borrowed === 0 && `loan-${year}` === detail.ref) row.borrowed = amount;
+        if (category === 'loan-disbursement' && amount > 0 && row.borrowed === 0 &&
+          (detail.ref === `loan-${year}` || detail.ref === `student-loan-${year}`)) row.borrowed = amount;
         else if (category === 'loan-principal' && amount < 0) row.principal -= amount;
         else if (category === 'loan-interest' && amount < 0) row.interest -= amount;
         else return false;

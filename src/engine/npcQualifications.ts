@@ -9,7 +9,7 @@ const programEducation = { vocational: 'Vocational', undergraduate: 'Undergradua
 
 export function programYears(program: Program) {
   const prerequisite = program.prerequisite ? programById.get(program.prerequisite) : undefined;
-  return program.duration + (program.level === 'postgraduate' ? prerequisite?.duration ?? 3 : 0);
+  return program.duration + (program.level === 'postgraduate' ? prerequisite ? programYears(prerequisite) : 3 : 0);
 }
 
 export function validNpcProgram(id: unknown, education: NpcProfile['education'], age: number) {

@@ -10,7 +10,7 @@ import { activeNpcUnion } from './npcUnions.ts';
 import { activeFor, communicationEnded, inPersonIssue, openConcern, recordConnectionPerspective, recordSocialExperience, relationshipCondition,
   relationshipEpisode, relationshipMemory, relationshipState, stateFor, takingSpace, togetherInPerson, trackConnection } from './relationships.ts';
 import { findContact } from './school.ts';
-import { hasMetPlayer } from './introductions.ts';
+import { hasMetPlayer, metThroughNightlife } from './introductions.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
 import { connectionStory } from './relationshipStories.ts';
 import { incidentalPractice } from './skills.ts';
@@ -94,11 +94,12 @@ export function contactContexts(life: Life, person: Contact) {
   const result: string[] = [];
   if (id.includes('neighborhood')) result.push('Neighborhood');
   if ('stage' in person) result.push(person.stage === 'undergraduate' || person.stage === 'postgraduate' || person.stage === 'vocational' ? 'University' : 'School');
-  if (id.startsWith('npc-school-club-')) result.push('School');
+  if (id.startsWith('npc-school-club-')) result.push(profile.firstMeeting?.source.startsWith('At university') ? 'University' : 'School');
   if ('employerId' in person) result.push('Workplace');
   if (id.includes('club-') || id.includes('hobbies') || Object.values(life.social.local?.memberships ?? {}).some(({ members }) => members.includes(id))) result.push('Community');
   if (id.includes('library') || id.includes('reading-')) result.push('Library');
   if (id.startsWith('npc-dating-') || id.startsWith('npc-hookup-')) result.push('Dating');
+  if (metThroughNightlife(life, id)) result.push('Nightlife');
   if (profile.introduced) result.push('Mutual Connections');
   if (isFamily(life, id)) result.push('Family');
   if (!result.length) result.push('Other Encounters');

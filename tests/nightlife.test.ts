@@ -6,15 +6,18 @@ import { afterpartyInvitation } from '../src/engine/intimacy.ts';
 import { postTransaction } from '../src/engine/journal.ts';
 import { changeRomance } from '../src/engine/love.ts';
 import { afterpartyVisible, nightlifeCompanions, nightlifePrice } from '../src/engine/nightlife.ts';
+import { accountForEnergyRecovery, nightlifeEnergyDebt } from '../src/engine/nightlifeFatigue.ts';
 import { ensureNpc, makeNpc, npcRandom } from '../src/engine/npcs.ts';
 import { barrierFee, protectionEvent } from '../src/engine/reproductiveHealth.ts';
-import { relationshipState } from '../src/engine/relationships.ts';
+import { relationshipState, stateFor } from '../src/engine/relationships.ts';
 import { educationAt } from '../src/engine/school.ts';
 import { advance } from '../src/engine/simulation.ts';
 import type { Action, Life } from '../src/engine/types.ts';
 import { newWorld } from '../src/engine/world.ts';
 import { cities } from '../src/data/veyra.ts';
 import { eventPopup } from '../src/eventView.ts';
+import { contextualOutcome } from '../src/engine/socialContext.ts';
+import { acquaintanceCatalog, datingCandidates } from '../src/socialView.ts';
 
 function lifeAt(seed: number, age = 26) {
   const life = createLife(seed);
@@ -90,6 +93,10 @@ test('club outcomes can grow the social circle or cause intoxication and penalti
       assert.ok(contact.age >= 18);
       assert.equal(contact.city, adult.character.city);
       assert.match(result.social.profiles[contact.id]!.firstMeeting?.source ?? '', /nightlife/);
+      const reloaded = decodeLife(JSON.stringify(result));
+      assert.equal(contact.friend, false);
+      assert.equal(acquaintanceCatalog(reloaded).find(({ source }) => source === 'nightlife')?.people.filter(({ id }) => id === contact.id).length, 1);
+      assert.ok(datingCandidates(reloaded).some(({ id }) => id === contact.id));
       assert.ok(result.character.attributes.charisma > adult.character.attributes.charisma);
     }
   }
@@ -110,6 +117,98 @@ test('a hangout builds an existing bond and refuses a remote contact', () => {
   assert.equal(output.notices.at(-1)?.relationships?.[0]?.person, person.id);
   assert.equal(output.character.attributes.health, adult.character.attributes.health);
   assert.deepEqual(decodeLife(JSON.stringify(output)), output);
+});
+
+test('unpleasant hangouts record negative effects while awkward meetings stay neutral', () => {
+  let negative = false;
+  let awkward = false;
+  for (let seed = 1; seed <= 28; seed++) {
+    const life = lifeAt(seed);
+    const person = friend(life, 'npc-tense-hangout');
+    Object.assign(person.bond, { affection: 32, familiarity: 34, trust: 35, respect: 32, resentment: 39, compatibility: 34 });
+    life.character.attributes.stress = 65;
+    const outcome = contextualOutcome(life, person, { key: 'nightlife:hangout', location: 'local' });
+    if (outcome.weight >= 0) continue;
+    const output = act(life, { type: 'nightlife', outing: 'hangout', person: person.id });
+    const result = output.notices.at(-1)!;
+    const bond = output.social.people.find(({ id }) => id === person.id)!.bond;
+    assert.ok(output.journal[result.entry]!.text.includes(outcome.note));
+    assert.ok(!output.journal[result.entry]!.text.includes('I was glad I went out.'));
+    assert.equal(output.character.bank, life.character.bank - nightlifePrice(life, 'hangout'));
+    const changes = result.relationships?.[0]?.bond;
+    if (outcome.weight <= -.35) {
+      negative = true;
+      assert.ok(bond.trust < person.bond.trust && bond.resentment > person.bond.resentment);
+      assert.deepEqual(changes?.trust, { before: person.bond.trust, after: bond.trust });
+      assert.ok(eventPopup(output)?.relationships?.[0]?.bond.some(({ label }) => label === 'Trust'));
+    } else {
+      awkward = true;
+      assert.deepEqual(bond, person.bond);
+      assert.deepEqual(changes, {});
+    }
+  }
+  assert.ok(negative && awkward);
+});
+
+test('hangouts respect the shared diminishing returns for repeated contact', () => {
+  const life = lifeAt(13);
+  const person = friend(life, 'npc-hangout-friend');
+  const outing = { type: 'nightlife', outing: 'hangout', person: person.id } as const;
+  const first = act(life, outing).social.people.find(({ id }) => id === person.id)!.bond;
+  assert.ok(first.affection > person.bond.affection);
+  stateFor(life, person.id).contact = { year: life.year, count: 6, activities: { 'nightlife:hangout': 3 } };
+  const repeated = act(life, outing).social.people.find(({ id }) => id === person.id)!.bond;
+  assert.ok(repeated.affection >= person.bond.affection && repeated.affection < first.affection);
+});
+
+test('Nightlife fatigue restores only actual losses, including after partial recovery and reload', () => {
+  const club = { type: 'nightlife', outing: 'club' } as const;
+  const twoTrips = Array.from({ length: 30 }, (_, i) => lifeAt(i + 1)).map((life) => {
+    life.character.attributes.energy = 64;
+    const first = act(life, club);
+    return { first, second: act(first, club) };
+  }).find(({ first, second }) => nightlifeEnergyDebt(first) > 0 && nightlifeEnergyDebt(second) > nightlifeEnergyDebt(first));
+  assert.ok(twoTrips);
+  const { second } = twoTrips;
+  assert.equal(nightlifeEnergyDebt(second), 64 - second.character.attributes.energy);
+  assert.equal(act(decodeLife(JSON.stringify(second)), { type: 'age' }).character.attributes.energy, 64);
+
+  const partial = structuredClone(second);
+  partial.character.attributes.energy += 5;
+  accountForEnergyRecovery(second, partial);
+  assert.equal(nightlifeEnergyDebt(partial), 64 - partial.character.attributes.energy);
+  partial.character.attributes.energy -= 7; // An unrelated penalty remains after Nightlife recovery.
+  partial.character.attributes.stress = 0;
+  const rested = act(decodeLife(JSON.stringify(partial)), { type: 'activity', activity: 'rest' });
+  assert.equal(rested.character.attributes.energy, 57);
+  assert.equal(nightlifeEnergyDebt(rested), 0);
+  assert.ok(rested.journal.at(-1)?.changes.energy);
+  assert.equal(act(rested, { type: 'age' }).character.attributes.energy, 57);
+});
+
+test('legacy fatigue uses the Journal loss and cannot recover more than available headroom', () => {
+  const life = lifeAt(2);
+  life.character.attributes.energy = 46;
+  life.usedActions.push('nightlife:fatigue');
+  life.journal.push(
+    { age: life.character.age - 1, category: 'community', text: 'I stopped by a local bar.', changes: { energy: -20 } },
+    { age: life.character.age, category: 'life', text: 'I was tired from a long shift.', changes: { energy: -25 } },
+    { age: life.character.age, category: 'community', text: 'I stopped by a local bar. I had too much to drink.', changes: { energy: -10 } },
+    { age: life.character.age, category: 'life', text: 'I had a break.', changes: { energy: 4 } },
+  );
+  const loaded = decodeLife(JSON.stringify(life));
+  assert.equal(nightlifeEnergyDebt(loaded), 6);
+  assert.equal(act(loaded, { type: 'age' }).character.attributes.energy, 52);
+  const recovered = structuredClone(loaded);
+  recovered.character.attributes.energy += 2;
+  recovered.journal.push({ age: life.character.age, category: 'life', text: 'I put work aside and took a break.', changes: { energy: 2 } });
+  accountForEnergyRecovery(loaded, recovered);
+  assert.equal(nightlifeEnergyDebt(recovered), 4);
+  loaded.character.attributes.energy = 97;
+  assert.equal(act(loaded, { type: 'age' }).character.attributes.energy, 100);
+  loaded.journal.pop();
+  loaded.journal.pop();
+  assert.equal(act(loaded, { type: 'age' }).character.attributes.energy, 97);
 });
 
 test('a house party can strengthen a friendship or turn tense with the same host', () => {
@@ -154,6 +253,7 @@ test('an afterparty raises the chance of a willing invitation and keeps the prot
   assert.equal(afterparty.pending, event);
   assert.equal(afterparty.character.bank, adult.character.bank - nightlifePrice(adult, 'afterparty'));
   assert.equal(afterpartyVisible(afterparty), false);
+  assert.match(advance(afterparty, { type: 'nightlife', outing: 'afterparty', person: id }).error ?? '', /pending/);
   const pending = decodeLife(JSON.stringify(act(afterparty, confirm)));
   assert.equal(pending.pending, protectionEvent);
   assert.ok(pending.usedActions.includes(afterpartyInvitation));
@@ -165,4 +265,22 @@ test('an afterparty raises the chance of a willing invitation and keeps the prot
   assert.ok(!canceled.usedActions.includes(afterpartyInvitation));
   assert.equal(canceled.character.bank, pending.character.bank);
   assert.deepEqual(canceled.social.pregnancies, pending.social.pregnancies);
+});
+
+test('Afterparty stays available through acknowledgement and reload, then expires on another activity or Age Up', () => {
+  const life = Array.from({ length: 16 }, (_, i) => lifeAt(i + 1))
+    .map((candidate) => act(candidate, { type: 'nightlife', outing: 'bar' })).find(afterpartyVisible);
+  assert.ok(life);
+  const dismissed = act(life, { type: 'acknowledge-event', entry: life.notices[0]!.entry });
+  assert.ok(afterpartyVisible(decodeLife(JSON.stringify(dismissed))));
+  assert.ok(advance(dismissed, { type: 'nightlife', outing: 'afterparty', person: 'unavailable' }).error);
+  assert.ok(afterpartyVisible(dismissed));
+  for (const action of [{ type: 'activity', activity: 'rest' }, { type: 'age' }] as const) {
+    const expired = act(dismissed, action);
+    assert.equal(afterpartyVisible(expired), false);
+    assert.ok(advance(expired, { type: 'nightlife', outing: 'afterparty' }).error);
+  }
+  const old = structuredClone(life);
+  old.usedActions = ['nightlife:outing:bar', 'nightlife:afterparty-ready'];
+  assert.equal(afterpartyVisible(decodeLife(JSON.stringify(old))), false);
 });
