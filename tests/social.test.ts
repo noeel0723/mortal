@@ -1477,7 +1477,10 @@ test('contextual NPC choices persist with their participant and player death clo
   offerSocialEvent(life);
   assert.equal(life.social.pendingPerson, friend.id);
   const loaded = decodeLife(JSON.stringify(life));
-  assert.ok(eventPopup(loaded)?.text.includes(friend.name));
+  const invitation = eventPopup(loaded);
+  assert.ok(invitation?.text.includes(friend.name));
+  assert.equal(invitation.portrait?.name, friend.name);
+  assert.deepEqual(invitation.portrait?.appearance, friend.appearance);
   const answered = act(loaded, { type: 'choose', event: 'social-dinner', choice: 'accept' });
   assert.equal(answered.pending, null);
   assert.equal(answered.social.pendingPerson, null);

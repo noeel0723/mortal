@@ -1,6 +1,9 @@
 import { eventById } from './data/events.ts';
 import { libraryFriendEvent } from './data/libraryEvents.ts';
 import { genderLabels } from './data/veyra.ts';
+import { currentRecruitment, vacancyIssue } from './engine/career.ts';
+import { interviewEvent, jobOfferEvent } from './engine/careerTypes.ts';
+import { interviewQuestion } from './engine/interview.ts';
 import { eventTitle } from './engine/eventNotices.ts';
 import { drivingIssue } from './engine/familyDriving.ts';
 import { birthParents, surname } from './engine/familyNames.ts';
@@ -15,8 +18,7 @@ import { barrierFee, birthControlActive, protectionEvent } from './engine/reprod
 import { isSocialEvent, socialEventText } from './engine/socialEvents.ts';
 import { visibleConcerns } from './engine/relationships.ts';
 import { findContact, isSchoolStage } from './engine/school.ts';
-import type { Appearance } from './engine/appearance.ts';
-import type { Action, CasualResponse, Category, FamilyResponse, Gender, Life, ResultMeter, Stat } from './engine/types.ts';
+import type { Action, CasualResponse, Category, Contact, FamilyResponse, Life, ResultMeter, Stat } from './engine/types.ts';
 import type { Emoji } from './theme/tokens.ts';
 import { en, money, statLabels } from './i18n/en.ts';
 import { nightlife } from './engine/nightlife.ts';
@@ -29,26 +31,64 @@ const categories: Record<Category, { label: string; icon: Emoji }> = {
   career: { label: 'Career', icon: 'career' }, finance: { label: 'Finances', icon: 'bank' },
 };
 
+type EventPortrait = Pick<Contact, 'appearance' | 'name' | 'age' | 'gender'> & { role: string };
+
 type EventPopup = {
   key: string;
   title: string;
   text: string;
   category: { label: string; icon: Emoji };
-  actions: { label: string; icon: Emoji; action: Action; disabled?: boolean; tone?: 'primary' | 'quiet'; destination?: 'summary' | 'journal' | 'programs' | 'jobs' }[];
+  actions: { label: string; icon: Emoji; action: Action; disabled?: boolean; tone?: 'primary' | 'quiet'; destination?: 'summary' | 'journal' | 'programs' | 'jobs' | 'career' }[];
   dismiss?: Action;
   meter?: ResultMeter;
   relationships?: { id: string; name: string; before: number; after: number; bond: { label: string; value: string }[] }[];
   playerChanges?: { label: string; value: string }[];
   special?: 'enjoyment' | 'death' | 'match' | 'family' | 'friendship';
   enjoyment?: { key: string; label: string; value: number }[];
-  portrait?: { appearance: Appearance; name: string; age: number; gender: Gender; role: string };
+  portrait?: EventPortrait;
+  otherPortraits?: EventPortrait[];
   cause?: string;
   match?: { looks?: number; netWorth?: string };
   profileMeters?: { label: string; value: number }[];
   profileRows?: { label: string; value: string }[];
 };
 
+function eventParticipants(life: Life, ...ids: (string | null | undefined)[]) {
+  const [portrait, ...otherPortraits] = [...new Set(ids)].flatMap((id) => {
+    const person = findContact(life, id ?? undefined);
+    if (!person) return [];
+    const { appearance, name, age, gender, role } = person;
+    return [{ appearance, name, age, gender, role }];
+  });
+  return portrait ? { portrait, ...(otherPortraits.length > 0 && { otherPortraits }) } : {};
+}
+
 export function eventPopup(life: Life): EventPopup | undefined {
+  if (life.pending === interviewEvent || life.pending === jobOfferEvent) {
+    const recruitment = currentRecruitment(life);
+    if (!recruitment) return undefined;
+    const { vacancy } = recruitment;
+    const { job, employer, salary } = vacancy;
+    const profileRows = [
+      { label: 'Position', value: job.title }, { label: 'Company', value: employer.name }, { label: 'Location', value: employer.city },
+      { label: 'Annual salary', value: money(salary) }, { label: 'Working hours', value: `${job.hours} hours/week` },
+    ];
+    if (life.pending === interviewEvent) {
+      const question = interviewQuestion(life, vacancy.id, job, employer);
+      return { key: `interview-${vacancy.id}`, title: 'Job Interview', category: categories.career, text: question.prompt,
+        profileRows: profileRows.slice(0, 3), actions: question.options.map(({ id, label }) => ({ label, icon: 'talk',
+          action: { type: 'choose', event: interviewEvent, choice: id } })) };
+    }
+    const issue = vacancyIssue(life, vacancy);
+    const commute = employer.city !== life.character.city ? ` The contract is based in ${employer.city} and includes an intercity commute from ${life.character.city}.` : '';
+    return { key: `offer-${vacancy.id}`, title: 'Job Offer', category: categories.career,
+      text: `${employer.name} offered me the position.${commute}${issue ? ` ${issue}` : ''}${life.career.current ? ' Accepting ends my current contract.' : ''}`,
+      profileRows, actions: [
+        { label: 'Accept Offer', icon: 'accept', tone: 'primary', destination: 'career', disabled: !!issue,
+          action: { type: 'choose', event: jobOfferEvent, choice: 'accept' } },
+        { label: 'Decline Offer', icon: 'decline', action: { type: 'choose', event: jobOfferEvent, choice: 'decline' } },
+      ] };
+  }
   const event = life.pending ? eventById.get(life.pending) : undefined;
   if (event?.choices?.length) {
     if (isAcademicDecision(event.id)) {
@@ -57,6 +97,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
         key: `decision-${event.id}`,
         title: event.id === 'academic-attendance' && isSchoolStage(life.academic.enrollment?.level) ? 'Principal’s Office' : academicDecisionTitles[event.id],
         category: categories.school, text: academicDecisionText(life, event.id),
+        ...eventParticipants(life, decision?.teacher, decision?.peer),
         actions: event.choices.filter(({ id }) => id !== 'parents' || !!decision?.parent).map(({ id, label, emoji }) =>
           ({ label, icon: emoji, action: { type: 'choose', event: event.id, choice: id } })),
       };
@@ -66,6 +107,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
       const canPay = life.character.bank >= quote;
       return {
         key: `decision-${event.id}`, title: 'Choose Protection', category: categories.health,
+        ...eventParticipants(life, life.social.pendingPerson, life.social.pendingGuest),
         text: 'Everyone must agree before continuing. Barrier protection reduces STI and pregnancy risk.' +
           (birthControlActive(life) ? ' My birth control plan reduces pregnancy risk only.' : '') +
           (canPay ? '' : ' My balance does not cover barrier protection.'),
@@ -120,6 +162,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
     }
     const contactHookup = event.id === 'social-contact-hookup';
     const hookup = event.id === 'social-hookup' || contactHookup;
+    const social = isSocialEvent(event.id);
     const meeting = event.id === 'social-meeting' ? pendingMeeting(life) : undefined;
     const guest = meeting?.person ?? (event.id === libraryFriendEvent ? libraryGuest(life) : undefined);
     const person = (hookup || event.id === 'social-dating-match') ? findContact(life, life.social.pendingPerson ?? undefined) : undefined;
@@ -127,8 +170,10 @@ export function eventPopup(life: Life): EventPopup | undefined {
       key: `decision-${event.id}`, title: meeting?.title ?? (event.id === 'social-affair' ? 'Caught Dating' :
         event.id === 'social-expectations' ? 'Relationship Expectations' : event.id === 'social-friend-aid' ? 'A Friend Offers Help' :
           event.id === 'social-celebrate-promotion' ? 'An Invitation to Celebrate' : hookup ? 'Hook Up' : eventTitle(event.id.replace(/^social-/, ''))),
-      text: meeting?.intro ?? (person && !contactHookup ? `${person.name} ${event.text}` : isSocialEvent(event.id) ? socialEventText(life, event) : eventStory(life, event)),
+      text: meeting?.intro ?? (person && !contactHookup ? `${person.name} ${event.text}` : social ? socialEventText(life, event) : eventStory(life, event)),
       category: categories[event.category],
+      ...(social && !person && !guest && eventParticipants(life, life.social.pendingPerson,
+        event.id === 'social-threesome' ? life.social.pendingGuest : undefined)),
       ...(person && {
         special: 'match',
         portrait: { gender: person.gender, appearance: person.appearance, name: person.name, age: person.age, role: `${en.age(person.age)} · ${person.occupation}` },
@@ -246,6 +291,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
   const nightlifeResult = entry.category === 'community' && Object.values(nightlife).some(({ title }) => title === notice.title);
   const fatigueRecovery = notice.title === 'Time to Rest' && !!entry.changes.energy;
   return { key: `notice-${notice.entry}`, title: notice.title, text: entry.text, category: categories[entry.category],
+    ...(notice.relationships?.length === 1 && eventParticipants(life, notice.relationships[0]?.person)),
     relationships: notice.relationships?.map(({ person, before, after, bond }) => ({
       id: person, name: findContact(life, person)?.name ?? 'Contact', before, after,
       bond: Object.entries(bond).map(([key, { before, after }]) => ({

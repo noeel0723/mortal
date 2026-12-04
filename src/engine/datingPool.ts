@@ -1,4 +1,4 @@
-import { jobs } from '../data/jobs.ts';
+import { jobs, legacyRecruitmentJobs } from '../data/jobs.ts';
 import { institutionById, legacyDatingPrograms, npcAcademicPrograms } from '../data/academics.ts';
 import { npcGivenNames, npcSurnames } from '../data/npcNames.ts';
 import { cities, genders } from '../data/veyra.ts';
@@ -24,7 +24,7 @@ export type DatingCandidate = {
   available: boolean;
 };
 
-export function datingCandidate(life: Life, index: number, background: 1 | 2 | 3 | 4 = 4): DatingCandidate {
+export function datingCandidate(life: Life, index: number, background: 1 | 2 | 3 | 4 | 5 = 5): DatingCandidate {
   const id = `npc-pool-${life.year}-${index}`;
   const random = npcRandom(life, `${id}:dating-details`);
   const city = cities[index % cities.length]!;
@@ -47,7 +47,7 @@ export function datingCandidate(life: Life, index: number, background: 1 | 2 | 3
     profile.status = 'student';
     person.occupation = 'Student';
   } else if (status > .16) {
-    const eligible = jobs.filter((job) => job.age <= age && job.experience <= profile.experience &&
+    const eligible = (background === 5 ? jobs : legacyRecruitmentJobs).filter((job) => job.age <= age && job.experience <= profile.experience &&
       qualifications.indexOf(job.qualification ?? 'none') <= credential);
     const job = eligible.length ? eligible[random.integer(0, eligible.length - 1)] : undefined;
     if (job) {
@@ -69,12 +69,12 @@ export function datingCandidate(life: Life, index: number, background: 1 | 2 | 3
   return { index, person, profile, available };
 }
 
-function setCandidateBackground(life: Life, person: SocialPerson, profile: NpcProfile, status: number, credential: number, background: 2 | 3 | 4) {
+function setCandidateBackground(life: Life, person: SocialPerson, profile: NpcProfile, status: number, credential: number, background: 2 | 3 | 4 | 5) {
   const random = npcRandom(life, `${person.id}:work-and-finances`);
   const age = person.age;
   const attending = age <= 25 && status < .25;
   const retired = age >= 70 || (age >= 65 && status < .75);
-  const duration = background === 4 ? programYears : legacyProgramYears;
+  const duration = background >= 4 ? programYears : legacyProgramYears;
   const completed = (background === 2 ? legacyDatingPrograms : npcAcademicPrograms).filter((program) => program.level !== 'equivalency' && age >= 18 + duration(program) &&
     qualifications.indexOf(program.level) <= credential);
   const highest = completed.at(-1)?.level;
@@ -85,7 +85,7 @@ function setCandidateBackground(life: Life, person: SocialPerson, profile: NpcPr
   profile.education = educationLevels[program ? qualifications.indexOf(program.level) : 2]!;
   if (program) {
     profile.educationProgram = program.id;
-    if (background === 4) {
+    if (background >= 4) {
       const history: NonNullable<NpcProfile['educationHistory']> = [];
       for (let current: typeof program | undefined = program; current;) {
         const prerequisite = programPrerequisite(current);
@@ -97,7 +97,14 @@ function setCandidateBackground(life: Life, person: SocialPerson, profile: NpcPr
   }
   const workingYears = Math.max(0, Math.min(age, retired ? 67 : age) - 18 - (program ? duration(program) : 0));
   profile.experience = attending ? 0 : Math.round(workingYears * (retired || status > .16 ? random.integer(65, 100) : random.integer(30, 80)) / 100);
-  const eligible = jobs.filter((job) => qualifiedNpc(age, profile, job));
+  if (background === 5 && profile.experience) {
+    const startingRoles = jobs.filter((job) => job.experience === 0 && qualifiedNpc(age, profile, job));
+    const skilled = startingRoles.filter((job) => job.tags.length > 0);
+    const roles = skilled.length ? skilled : startingRoles;
+    const industry = roles[random.integer(0, Math.max(0, roles.length - 1))]?.industry;
+    if (industry) profile.industryExperience = { [industry]: profile.experience };
+  }
+  const eligible = (background === 5 ? jobs : legacyRecruitmentJobs).filter((job) => qualifiedNpc(age, profile, job, background !== 5));
   const specialty = eligible.filter((job) => job.tags.length > 0);
   const options = specialty.length && random.next() < .72 ? specialty : eligible;
   const job = options.length ? options[random.integer(0, options.length - 1)] : undefined;

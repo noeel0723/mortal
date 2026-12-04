@@ -3,6 +3,9 @@ import type { Person } from './types.ts';
 export const industries = ['Technology', 'Healthcare', 'Finance', 'Education', 'Engineering', 'Administration', 'Hospitality', 'Retail', 'Legal', 'Creative & Media'] as const;
 export type Industry = typeof industries[number];
 export type EmploymentType = 'part-time' | 'full-time';
+export const interviewEvent = 'job-interview';
+export const jobOfferEvent = 'job-offer-decision';
+export const interviewChoices = ['a', 'b', 'c'] as const;
 export type EndReason = 'resigned' | 'changed jobs' | 'dismissed' | 'redundant' | 'retired' | 'died';
 export const workRoles = ['Supervisor', 'Manager', 'Co-worker'] as const;
 export type WorkContact = Person<typeof workRoles[number]> & { employerId: string; friend: boolean };
@@ -30,7 +33,7 @@ export type CurrentJob = JobRecord & {
   review: 'new' | 'steady' | 'strong' | 'warning' | 'promoted';
 };
 export type PastJob = JobRecord & { endedYear: number; reason: EndReason };
-export type ApplicationResult = 'offered' | 'rejected' | 'ineligible' | 'accepted' | 'declined' | 'expired';
+export type ApplicationResult = 'interview' | 'offered' | 'rejected' | 'ineligible' | 'accepted' | 'declined' | 'expired';
 export type JobApplication = {
   id: string;
   jobId: string;
@@ -38,6 +41,8 @@ export type JobApplication = {
   salary: number;
   year: number;
   factor?: number;
+  competition?: number;
+  interviewResponse?: typeof interviewChoices[number];
   result: ApplicationResult;
   reason?: string;
 };
@@ -50,6 +55,7 @@ export type CareerState = {
   reputation: number;
   history: PastJob[];
   applications: JobApplication[];
+  recruitment?: string;
   contacts: WorkContact[];
 };
 export type CareerAction =

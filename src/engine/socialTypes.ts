@@ -9,6 +9,8 @@ import type { Friendship, LocalSocialAction, LocalSocialState, SocialEdge } from
 import type { AdoptionApplication, Custody, Household, HouseholdAction, JointTitle } from './householdTypes.ts';
 import type { ConnectionAction } from './connectionActions.ts';
 import type { NpcUnion } from './npcUnions.ts';
+import type { Industry } from './careerTypes.ts';
+import type { SkillId } from '../data/skills.ts';
 
 export const traits = ['ambition', 'loyalty', 'empathy', 'sociability', 'discipline', 'confidence', 'temperament', 'materialism', 'riskTolerance'] as const;
 export type Traits = Record<typeof traits[number], number>;
@@ -19,6 +21,8 @@ export type NpcProfile = {
   traits: Traits; interests: string[]; preferences: Gender[];
   education: typeof npcEducation[number]; educationProgram?: string; status: typeof employment[number];
   job: string | null; experience: number; income: number; savings: number; expenses: number; commitments: number;
+  industryExperience?: Partial<Record<Industry, number>>;
+  jobSkills?: Partial<Record<SkillId, number>>;
   born: number; met: number; friendsSince: number | null; lastInteraction: number; formerFriend: boolean;
   memories: { year: number; text: string }[]; conflicts: number;
   localPartner: string | null; movedFrom?: City;
@@ -49,7 +53,7 @@ export const socialEvents = ['social-dinner', 'social-time', 'social-proposal', 
 export type SocialEventId = typeof socialEvents[number];
 export const datingSources = ['spotlight', 'date', 'app', 'lgbtq', 'casual', 'matchmaking'] as const;
 export type DatingSource = typeof datingSources[number];
-export type DatingCycle = { year: number; viewed: number[]; background?: 2 | 3 | 4;
+export type DatingCycle = { year: number; viewed: number[]; background?: 2 | 3 | 4 | 5;
   pending?: { candidate: number; source: DatingSource; appearance?: Appearance; genetics?: GeneticProfile } };
 export const meetingSources = ['neighborhood', 'hobbies', 'library'] as const;
 export type MeetingSource = typeof meetingSources[number];

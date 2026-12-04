@@ -1,5 +1,6 @@
 import { jobById } from './jobs.ts';
 import type { Industry } from '../engine/careerTypes.ts';
+import { interviewChoices, interviewEvent, jobOfferEvent } from '../engine/careerTypes.ts';
 import { outstanding } from '../engine/finance.ts';
 import type { Life, LifeEvent } from '../engine/types.ts';
 
@@ -22,8 +23,16 @@ const industryEvents: readonly [Industry, string, string, Details][] = [
 ];
 
 export const careerEvents: LifeEvent[] = [
+  { id: interviewEvent, category: 'career', ages: [16, 115], text: '', probability: 0, eligible: () => false,
+    choices: interviewChoices.map((id) => ({ id, label: id, emoji: 'talk', outcome: '', effects: {} })) },
+  { id: jobOfferEvent, category: 'career', ages: [16, 115], text: '', probability: 0, eligible: () => false,
+    choices: [
+      { id: 'accept', label: 'Accept Offer', emoji: 'accept', outcome: '', effects: {} },
+      { id: 'decline', label: 'Decline Offer', emoji: 'decline', outcome: '', effects: {} },
+    ] },
   event('first-interview', 'Applying for jobs made me practice explaining my experience out loud.',
-    (life) => life.career.applications.some(({ result }) => result !== 'ineligible'), { effects: { charisma: 2 } }),
+    (life) => life.career.applications.some(({ result, competition, interviewResponse }) =>
+      interviewResponse !== undefined || (competition === undefined && result !== 'ineligible')), { effects: { charisma: 2 } }),
   event('first-shift', 'By the end of my first few shifts, I finally knew where everything was.',
     (life) => life.career.experience === 1 && working(life), { careerEffects: { satisfaction: 3 } }),
   event('hard-supervisor', 'My supervisor gave me blunt feedback. I had to decide how to respond.',

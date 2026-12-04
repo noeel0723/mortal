@@ -17,7 +17,7 @@ import { assetById, assetKinds } from '../src/data/shops';
 import { institutions, programById, schoolCampuses } from '../src/data/academics';
 import { clubLeadershipTitle, clubOffered, isSchoolClubId, schoolClub, schoolClubIds } from '../src/data/schoolClubs';
 import type { AssetListing } from '../src/data/shops';
-import { backgroundLabels, genderLabels, talentLabels } from '../src/data/veyra';
+import { backgroundLabels, cities, genderLabels, talentLabels } from '../src/data/veyra';
 import { contactBondRows, contactConnectionGroups, contactHistory, contactMenus, contactProfileRows, contactRole } from '../src/contactView';
 import { householdGroups } from '../src/householdView';
 import { communicationEnded, relationshipCondition, relationshipSatisfaction } from '../src/engine/relationships';
@@ -30,8 +30,9 @@ import { jobById } from '../src/data/jobs';
 import { isSkillId, skillCategories, skills } from '../src/data/skills';
 import { academicProgramName, educationStatus, institutionName } from '../src/engine/academics';
 import type { Enrollment } from '../src/engine/academicTypes';
-import { workAge, workHours } from '../src/engine/career';
+import { partTimeWorkAge, workAge, workHours } from '../src/engine/career';
 import { industries } from '../src/engine/careerTypes';
+import type { EmploymentType } from '../src/engine/careerTypes';
 import { currentClass, findContact, isPeer, isSchoolStage } from '../src/engine/school';
 import { schoolClubPerformance, schoolClubRoster } from '../src/engine/schoolActivities';
 import { spendTimeAllIssue } from '../src/engine/relationshipTime';
@@ -75,7 +76,7 @@ import { en, money, statLabels } from '../src/i18n/en';
 import type { Emoji } from '../src/theme/tokens';
 import { useGame } from './browserStore';
 import { annualTrainingSummary, skillCategory, skillDetails, skillGroups } from '../src/skillView';
-import { cityFromSlug, cityReport, compareCities, currentNews, industryReport, relocationDescription, worldHistory, worldOverview, worldReports } from '../src/worldView';
+import { cityFromSlug, cityReport, citySlug, compareCities, currentNews, industryReport, relocationDescription, worldHistory, worldOverview, worldReports } from '../src/worldView';
 import { Achievements, Settings } from './menu';
 import { AppearancePage, Portrait, webFittedOutfitLabels } from './portraits';
 import { GiftPicker } from './giftPicker';
@@ -89,7 +90,9 @@ export const pageTitles = {
   journal: en.lifeJournal,
   career: 'Career',
   'career-info': 'Career Details',
-  jobs: 'Job Listings',
+  jobs: 'Jobs',
+  'part-time-jobs': 'Part-Time Jobs',
+  'current-job': 'Job',
   job: 'Job Details',
   'work-hours': 'Working Hours',
   coworkers: 'Co-workers',
@@ -192,12 +195,14 @@ export function backgroundPage(page: GamePage): GamePage {
 
 const parentPages: Partial<Record<DetailPage, GamePage>> = {
   jobs: 'career',
+  'part-time-jobs': 'career',
+  'current-job': 'career',
   job: 'jobs',
-  'work-hours': 'career',
-  coworkers: 'career',
+  'work-hours': 'current-job',
+  coworkers: 'current-job',
   'work-person': 'coworkers',
   'career-history': 'career',
-  'career-exit': 'career',
+  'career-exit': 'current-job',
   education: 'career',
   programs: 'education',
   program: 'programs',
@@ -293,6 +298,10 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if (page === 'records' && detail === 'player-profile') parent = 'player-profile';
   if (page === 'reproductive-care' && (detail === 'journal' || detail === 'player-profile')) parent = detail;
   const [detailId, origin, subpage, clubOrigin] = detail?.split('~') ?? [];
+  if (page === 'career' && detail === 'education') parent = 'education';
+  if (page === 'job' && origin === 'part-time-jobs') parent = 'part-time-jobs';
+  if (page === 'world-city' && origin === 'job') parent = 'job';
+  if (page === 'work-person' && origin === 'supervisor') parent = 'current-job';
   const clubTab = page === 'school-club' && (subpage === 'members' || subpage === 'achievements');
   const clubMember = (page === 'person' || page === 'class-person') && origin === 'school-club-members';
   if (page === 'school-club' && origin === 'education') parent = 'education';
@@ -310,10 +319,11 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
     if (ownedSection === 'properties') parent = 'housing';
     if (ownedSection === 'housing' || ownedSection === 'vehicles' || ownedSection === 'asset-records') parent = ownedSection;
   }
-  if (page === 'education' && schoolTitle) parent = 'journal';
+  if (page === 'education' && schoolTitle && detail !== 'career') parent = 'journal';
   const trainingCategory = page === 'skill' ? skillCategory(detail?.split('~')[1]) : undefined;
   if (trainingCategory) parent = 'skill-training';
   const parentDetail = doctorBack ? doctorBack.returnDetail : accessoriesBack ? detail?.slice(7) :
+    page === 'world-city' && origin === 'job' ? [subpage, clubOrigin].filter(Boolean).join('~') :
     clubMember ? `${subpage}~${clubOrigin}~members` : clubTab ? `${detailId}~${origin}` :
     page === 'shop-item' ? assetById.get(detail ?? '')?.kind : page === 'club-member' ? detail?.split('~')[0] :
     ownedSection === 'asset-records' ? ownedOrigin :
@@ -335,7 +345,7 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
       const [club, , section] = value?.split('~') ?? [];
       if (isSchoolClubId(club)) return section === 'members' ? 'Members' : section === 'achievements' ? 'Achievements' : schoolClub(club).name;
     }
-    if (target === 'world-city') return cityFromSlug(value) ?? pageTitles[target];
+    if (target === 'world-city') return cityFromSlug(value?.split('~')[0]) ?? pageTitles[target];
     if (target === 'shop-category') {
       const kind = shoppingCategory(value);
       return kind ? propertyCategories[kind].label : pageTitles[target];
@@ -659,6 +669,8 @@ function SchoolPage({ life, go, showingDetails }: { life: Life; go: Navigate; sh
       <MenuRow icon="medical" title="School Nurse" detail="Review your health and find care." chevron onClick={() => go('school-nurse')} />
       <AcademicActivityRows life={life} />
       <MenuRow icon="extracurricular" title="Extracurricular Activities" detail="Try a club or a school sport." chevron onClick={() => go('extracurriculars')} />
+      {life.character.age >= partTimeWorkAge && <MenuRow icon="career" title="View Career" detail="Find work that fits your school schedule."
+        chevron onClick={() => go('career', 'education')} />}
       {life.character.age >= 16 && <MenuRow icon="decline" title="Drop Out" detail="Leave your current school enrollment." chevron onClick={() => go('withdraw')} />}
     </FlatDirectory>
     {showingDetails && <DetailDialog title="Institution Details" onDismiss={() => go('education', undefined, true)}>
@@ -739,27 +751,36 @@ function AssetImage({ listing, large = false }: { listing: AssetListing; large?:
     alt={large ? `Pixel artwork of ${listing.name}` : ''} width="72" height="72" />;
 }
 
-function JobListings({ life, go }: { life: Life; go: Navigate }) {
-  const [filters, setFilters] = useState(defaultJobFilters);
-  const listings = jobListings(life, filters);
+function JobListings({ life, go, type, filters, setFilters }: {
+  life: Life; go: Navigate; type: EmploymentType; filters: JobFilters; setFilters: (filters: JobFilters) => void;
+}) {
+  const listings = jobListings(life, { ...filters, type });
   return <>
     <PageGroup title={`Open positions · ${life.year}`}>
       <Rows items={hiringOverview(life)} />
       <div className="play-group-inset field-grid job-filters">
-        <label>Search by title<input type="search" value={filters.query} onChange={(event) => setFilters({ ...filters, query: event.target.value })} /></label>
+        <label>Search by job or employer<input type="search" value={filters.query} onChange={(event) => setFilters({ ...filters, query: event.target.value })} /></label>
         <label>Industry<select value={filters.industry} onChange={(event) => setFilters({ ...filters, industry: event.target.value as JobFilters['industry'] })}>
           <option value="">All industries</option>{industries.map((industry) => <option key={industry}>{industry}</option>)}
         </select></label>
-        <label>Employment type<select value={filters.type} onChange={(event) => setFilters({ ...filters, type: event.target.value as JobFilters['type'] })}>
-          <option value="">All schedules</option><option value="full-time">Full-time</option><option value="part-time">Part-time</option>
+        <label>Location<select value={filters.city} onChange={(event) => setFilters({ ...filters, city: event.target.value as JobFilters['city'] })}>
+          <option value="">All cities</option>{cities.map((city) => <option key={city}>{city}</option>)}
+        </select></label>
+        <label>Eligibility<select value={filters.eligible ? 'eligible' : 'all'} onChange={(event) => setFilters({ ...filters, eligible: event.target.value === 'eligible' })}>
+          <option value="all">All jobs</option><option value="eligible">Eligible jobs only</option>
+        </select></label>
+        <label>Minimum annual salary<select value={filters.minimumSalary} onChange={(event) => setFilters({ ...filters, minimumSalary: Number(event.target.value) })}>
+          <option value={0}>Any salary</option>{[25000, 40000, 60000, 90000, 120000, 160000].map((amount) =>
+            <option key={amount} value={amount}>{money(amount)}+</option>)}
         </select></label>
       </div>
     </PageGroup>
-    <PageGroup title={`${listings.length} vacancies`}>
+    <FlatDirectory label={`${listings.length} vacancies`}>
       {listings.length ? listings.map((listing) => <MenuRow key={listing.id} icon={jobIcon(listing.job)} title={listing.job.title}
-        detail={`${listing.employer.name} · ${employmentLabels[listing.job.type]} · ${listing.status}`}
-        value={money(listing.salary)} onClick={() => go('job', listing.id)} />) : <p className="play-empty">No jobs match these filters.</p>}
-    </PageGroup>
+        detail={`${listing.employer.name} · ${listing.employer.city} · ${employmentLabels[listing.job.type]} · ${listing.status}`}
+        value={money(listing.salary)} chevron onClick={() => go('job', type === 'part-time' ? `${listing.id}~part-time-jobs` : listing.id)} />) :
+        <p className="play-empty">No jobs match these filters.</p>}
+    </FlatDirectory>
   </>;
 }
 
@@ -1349,9 +1370,11 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
   const [directoryCategory, setDirectoryCategory] = useState<DirectoryCategory>('All');
   const [directorySort, setDirectorySort] = useState<DirectorySort>('closeness');
   const [expandedHousehold, setExpandedHousehold] = useState<{ person: string; title: string }>();
+  const [jobFilters, setJobFilters] = useState<Record<EmploymentType, JobFilters>>({ 'full-time': defaultJobFilters, 'part-time': defaultJobFilters });
   const { character } = life;
   const job = life.career.current;
-  const canFindJob = character.age >= workAge && !character.causeOfDeath && life.career.retiredYear === null;
+  const canFindJob = character.age >= partTimeWorkAge && !character.causeOfDeath && life.career.retiredYear === null;
+  const canFindFullTime = canFindJob && character.age >= workAge;
   const activityRow = (item: ActivityControl) => <MenuRow key={item.label} icon={item.icon} title={item.label}
     detail={item.issue ?? item.detail} disabled={busy || !!item.issue}
     opensDialog={opensCinema(item) || item.action.type === 'dating-match' || item.action.type === 'intimacy' || item.action.type === 'meet'}
@@ -1391,13 +1414,25 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'career-info': {
       const career = careerCard(life);
       const details = careerRows(life);
-      const canRetire = canShowRetirement(life);
+      const browse = (page: 'jobs' | 'part-time-jobs') => {
+        if (!job && !life.career.seeking && !life.pending) void dispatch({ type: 'seek-work' }).then((success) => { if (success) go(page); });
+        else go(page);
+      };
       return <>
-        <PageGroup title={job ? 'Current job' : 'Employment'}>
+        <div className="school-summary">
           <MenuRow icon={career.icon} title={career.title} detail={career.detail} opensDialog onClick={() => go('career-info')}>
             {job && <PageMeter label="Performance" value={job.performance} />}
           </MenuRow>
-        </PageGroup>
+        </div>
+        <FlatDirectory label="Career menu">
+          {job && <MenuRow icon="career" title="Job" detail="Manage your current job." chevron onClick={() => go('current-job')} />}
+          <MenuRow icon="search" title="Jobs" detail={character.age < workAge ? `Full-time work opens at age ${workAge}.` : 'Browse full-time positions.'}
+            chevron disabled={busy || !canFindFullTime} onClick={() => browse('jobs')} />
+          <MenuRow icon="work" title="Part-Time Jobs" detail={character.age < partTimeWorkAge ? `Part-time work opens at age ${partTimeWorkAge}.` : 'Find work with shorter hours.'}
+            chevron disabled={busy || !canFindJob} onClick={() => browse('part-time-jobs')} />
+          <MenuRow icon="school" title="Education" detail="View your studies and qualifications." chevron onClick={() => go('education', 'career')} />
+          <MenuRow icon="history" title="Career History" detail="Review past jobs and earnings." chevron onClick={() => go('career-history')} />
+        </FlatDirectory>
         {page === 'career-info' && <DetailDialog title="Career Details" onDismiss={() => go('career', undefined, true)}>
           <div className="detail-identity"><span className="play-row-icon"><Icon name={career.icon} /></span>
             <div><strong>{career.title}</strong>{career.detail && <p>{career.detail}</p>}</div>
@@ -1408,37 +1443,49 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
           </section>}
           <section className="detail-bond"><h3>Education</h3><Rows items={educationOverview(life)} /></section>
         </DetailDialog>}
-        {((canFindJob && !!job) || canRetire) && <PageGroup title="Career Actions">
-          {canFindJob && job && <>
-            <ControlRows go={go} controls={[
-              careerControl(life, { type: 'work-harder' }, 'Work Harder', 'harder', 'Improve performance at the cost of stress.'),
-              careerControl(life, { type: 'request-raise' }, 'Request a Raise', 'bank'),
-            ]} />
-            <MenuRow icon="hours" title="Working Hours" detail={`${job.hours} hours per week`} onClick={() => go('work-hours')} />
-            <MenuRow icon="relationships" title="Co-workers" onClick={() => go('coworkers')} />
-            <MenuRow icon="exit" title="Resign" onClick={() => go('career-exit', 'resign')} />
-          </>}
-          {canRetire && <MenuRow icon="retire" title="Retire" onClick={() => go('career-exit', 'retire')} />}
-        </PageGroup>}
-        <PageGroup title="Career Navigation">
-          {canFindJob && <MenuRow icon="search" title="Find a Job" onClick={() => {
-            if (!job && !life.career.seeking && !life.pending) void dispatch({ type: 'seek-work' }).then((success) => { if (success) go('jobs'); });
-            else go('jobs');
-          }} disabled={busy} />}
-          <MenuRow icon="history" title="Career History" onClick={() => go('career-history')} />
-          <MenuRow icon="school" title="View Education" onClick={() => go('education')} />
-        </PageGroup>
+      </>;
+    }
+    case 'current-job': {
+      if (!job) return <p className="play-empty">You are not currently employed.</p>;
+      const career = careerCard(life);
+      const supervisor = activeCoworkers(life).find((person) => person.alive && person.role === 'Supervisor');
+      return <>
+        <div className="school-summary"><MenuRow icon={career.icon} title={career.title} detail={career.detail}>
+          <PageMeter label="Performance" value={job.performance} />
+        </MenuRow></div>
+        <FlatDirectory label="Job actions">
+          <ControlRows go={go} controls={[
+            careerControl(life, { type: 'work-harder' }, 'Work Harder', 'harder', 'Put in extra effort to improve performance.'),
+            careerControl(life, { type: 'request-raise' }, 'Request a Raise', 'bank', 'Ask for a salary review.'),
+          ]} />
+          <MenuRow icon="hours" title="Working Hours" detail={`${job.hours} hours per week`} chevron onClick={() => go('work-hours')} />
+          <MenuRow icon="guidance" title="Supervisor" detail={supervisor?.name ?? 'No supervisor is available.'} chevron disabled={!supervisor}
+            onClick={() => { if (supervisor) go('work-person', `${supervisor.id}~supervisor`); }} />
+          <MenuRow icon="relationships" title="Co-workers" detail="See your workplace contacts." chevron onClick={() => go('coworkers')} />
+          <MenuRow icon="exit" title="Resign" detail="End your current contract." chevron onClick={() => go('career-exit', 'resign')} />
+          {canShowRetirement(life) && <MenuRow icon="retire" title="Retirement" detail="Leave the workforce." chevron onClick={() => go('career-exit', 'retire')} />}
+        </FlatDirectory>
       </>;
     }
     case 'jobs':
-      return canFindJob ? <JobListings life={life} go={go} /> : <p className="play-empty">Job listings are unavailable.</p>;
+    case 'part-time-jobs': {
+      const type = page === 'jobs' ? 'full-time' : 'part-time';
+      const available = type === 'full-time' ? canFindFullTime : canFindJob;
+      return available ? <JobListings life={life} go={go} type={type} filters={jobFilters[type]}
+        setFilters={(filters) => setJobFilters((previous) => ({ ...previous, [type]: filters }))} /> : <p className="play-empty">Job listings are unavailable.</p>;
+    }
     case 'job': {
-      const listing = canFindJob && jobListings(life).find(({ id }) => id === detail);
+      const [id, origin] = detail?.split('~') ?? [];
+      const listing = canFindJob && jobListings(life).find((item) => item.id === id);
       if (!listing) return <p className="play-empty">This vacancy is no longer available.</p>;
       const controls = vacancyActions(life, listing);
       return <>
         <PageGroup title={listing.job.title}><Rows items={vacancyRows(listing, life)} /></PageGroup>
         {controls.length > 0 && <PageGroup title="Application"><ControlRows controls={controls} go={go} /></PageGroup>}
+        {listing.employer.city !== character.city && character.age >= workAge && <FlatDirectory label="Work location">
+          <MenuRow icon="train" title="View Relocation Options" detail={`See costs and requirements for moving to ${listing.employer.city}.`} chevron
+            onClick={() => go('world-city', [citySlug(listing.employer.city), 'job', listing.id, origin].filter(Boolean).join('~'))} />
+        </FlatDirectory>}
       </>;
     }
     case 'work-hours':
@@ -1503,7 +1550,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
           {fees.length > 0 && <PageGroup title="Funding"><ControlRows controls={fees} go={go} /></PageGroup>}
         </> : <PageGroup title="Education status"><Rows items={educationOverview(life)} /></PageGroup>}
         <PageGroup title="Academic options">
-          {enrollment && character.age >= workAge && <MenuRow icon="career" title="View Career" onClick={() => go('career')} />}
+          {enrollment && character.age >= partTimeWorkAge && <MenuRow icon="career" title="View Career" onClick={() => go('career', 'education')} />}
           {!enrollment && character.age >= 18 && <MenuRow icon="university" title="Browse Programs" onClick={() => go('programs')} />}
           <MenuRow icon="history" title="Academic Records" onClick={() => go('records')} />
           {enrollment && <MenuRow icon="decline" title="Drop Out" onClick={() => go('withdraw')} />}
@@ -2011,7 +2058,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       return <PageGroup title="Veyra">{compareCities(life).map((item) => <MenuRow key={item.id} icon="location" title={item.city}
         detail={item.detail} onClick={() => go('world-city', item.id)} />)}</PageGroup>;
     case 'world-city': {
-      const city = cityFromSlug(detail);
+      const city = cityFromSlug(detail?.split('~')[0]);
       return city ? <WorldCity key={city} life={life} city={city} /> : <p className="play-empty">This city is unavailable.</p>;
     }
     case 'world-industries':

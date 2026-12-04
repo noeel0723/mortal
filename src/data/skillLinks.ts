@@ -28,7 +28,7 @@ const tagCompetencies: Readonly<Record<string, readonly SkillId[]>> = {
   nursing: ['communication', 'mathematics'], 'medical-practice': ['mathematics', 'communication'],
   dentistry: ['drawing', 'communication'], pharmacy: ['mathematics'], veterinary: ['mathematics', 'communication'],
   'legal-practice': ['writing', 'public-speaking'], 'academic-teaching': ['public-speaking', 'writing'],
-  'academic-research': ['writing', 'mathematics'], executive: ['leadership', 'business-management'],
+  'academic-research': ['writing', 'mathematics'], 'behavioral-research': ['mathematics', 'communication'], executive: ['leadership', 'business-management'],
 };
 
 const industryCompetencies: Partial<Record<Industry, readonly SkillId[]>> = {
@@ -37,6 +37,7 @@ const industryCompetencies: Partial<Record<Industry, readonly SkillId[]>> = {
 };
 
 export function jobCompetencies(job: Job): SkillId[] {
-  const tagged = [...new Set(job.tags.flatMap((tag) => tagCompetencies[tag] ?? []))];
-  return tagged.length ? tagged : [...(industryCompetencies[job.industry] ?? ['communication'])];
+  const tagged = job.tags.flatMap((tag) => tagCompetencies[tag] ?? []);
+  const preferred: readonly SkillId[] = tagged.length ? tagged : industryCompetencies[job.industry] ?? ['communication'];
+  return [...new Set<SkillId>([...preferred, ...(job.skill ? [job.skill.id] : [])])];
 }

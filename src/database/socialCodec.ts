@@ -1,4 +1,6 @@
 import { jobById } from '../data/jobs.ts';
+import { isSkillId } from '../data/skills.ts';
+import { industries } from '../engine/careerTypes.ts';
 import { programById } from '../data/academics.ts';
 import { cities, genders } from '../data/veyra.ts';
 import { allContacts, hasPeopleRoom, storedPeopleLimit } from '../engine/npcs.ts';
@@ -129,6 +131,11 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
           validStudyPrerequisite(offer!.prerequisite, program, year - profile.born + program.duration, true);
       })()) ||
       (profile.job !== null && !jobById.has(profile.job)) ||
+      (profile.industryExperience !== undefined && (!record(profile.industryExperience) ||
+        !Object.entries(profile.industryExperience).every(([industry, years]) => industries.some((item) => item === industry) && integer(years, 0, profile.experience)) ||
+        Object.values(profile.industryExperience).reduce((total, years) => total + Number(years), 0) > profile.experience)) ||
+      (profile.jobSkills !== undefined && (!record(profile.jobSkills) ||
+        !Object.entries(profile.jobSkills).every(([skill, value]) => isSkillId(skill) && integer(value, 0, 100)))) ||
       ![profile.income, profile.expenses, profile.savings, profile.commitments, profile.experience, profile.conflicts].every(amount) ||
       !integer(profile.born, 1800, year) || !date(profile.met) || !date(profile.lastInteraction) || profile.lastInteraction < profile.met ||
       (profile.friendsSince !== null && (!date(profile.friendsSince) || profile.friendsSince < profile.met)) ||

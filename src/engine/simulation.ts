@@ -7,7 +7,8 @@ import { activityStory } from './activityStories.ts';
 import { adoptChild, advanceAdoption } from './adoption.ts';
 import { accessoryIssue, applyAccessories, appearanceChanged, appearanceIssue, mergeAppearance, validFace, validHair } from './appearance.ts';
 import { customizeBirthGenetics } from './geneticInheritance.ts';
-import { advanceCareer, applyCareerEffect, closeCareerYear, endEmployment, performCareerAction, studyWorkload } from './career.ts';
+import { advanceCareer, answerRecruitment, applyCareerEffect, closeCareerYear, endEmployment, performCareerAction, studyWorkload } from './career.ts';
+import { interviewEvent, jobOfferEvent } from './careerTypes.ts';
 import { developChildInterests } from './childSkills.ts';
 import { advanceConnections, applyConnection } from './connectionActions.ts';
 import { discoveryEvent, searchDatingPool, updateDatingProfile } from './datingDiscovery.ts';
@@ -480,6 +481,11 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       const choice = eventById.get(action.event)?.choices?.find(({ id }) => id === action.choice);
       if (life.pending !== action.event || !choice) return { error: 'This decision is no longer available.' };
       life.pending = null;
+      if (action.event === interviewEvent || action.event === jobOfferEvent) {
+        const issue = answerRecruitment(life, action.event, action.choice);
+        if (issue) return { error: issue };
+        break;
+      }
       if (isAcademicDecision(action.event)) {
         const issue = answerAcademicDecision(life, action.event, action.choice);
         if (issue) return { error: issue };

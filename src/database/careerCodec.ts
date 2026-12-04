@@ -1,14 +1,15 @@
 import { employerById } from '../data/employers.ts';
 import { jobById } from '../data/jobs.ts';
-import { retirementAge, workHours } from '../engine/career.ts';
-import { industries, workRoles } from '../engine/careerTypes.ts';
+import { partTimeWorkAge, retirementAge, workHours } from '../engine/career.ts';
+import { industries, interviewChoices, interviewEvent, jobOfferEvent, workRoles } from '../engine/careerTypes.ts';
 import { livingCategories } from '../engine/financeTypes.ts';
 import { salaryBand, salaryFactorBounds } from '../engine/pricing.ts';
 import type { Job } from '../data/jobs.ts';
+import type { Life } from '../engine/types.ts';
 
 const reasons = ['resigned', 'changed jobs', 'dismissed', 'redundant', 'retired', 'died'];
 const reviews = ['new', 'steady', 'strong', 'warning', 'promoted'];
-const outcomes = ['offered', 'rejected', 'ineligible', 'accepted', 'declined', 'expired'];
+const outcomes = ['interview', 'offered', 'rejected', 'ineligible', 'accepted', 'declined', 'expired'];
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const int = (value: unknown, min: number, max: number): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
@@ -17,9 +18,10 @@ const salaryWithin = (salary: unknown, job: Job, factor: unknown) =>
   (factor === undefined || int(factor, ...salaryFactorBounds)) && int(salary, ...salaryBand(job, factor));
 
 export function validateCareer(value: unknown, year: number, birthYear: number, enrolled: boolean, dead: boolean, savedPerson: (person: unknown) => person is Record<string, unknown>) {
-  const minYear = birthYear + 18;
+  const minYear = birthYear + partTimeWorkAge;
   const dated = (date: unknown) => int(date, minYear, year);
   if (!object(value) || typeof value.seeking !== 'boolean' || !int(value.experience, 0, Math.max(0, year - minYear)) ||
+    (value.recruitment !== undefined && typeof value.recruitment !== 'string') ||
     !stat(value.reputation) || !object(value.industryExperience) ||
     !Object.entries(value.industryExperience).every(([key, years]) => industries.some((industry) => industry === key) && int(years, 0, 115)) ||
     Object.values(value.industryExperience).reduce<number>((total, years) => total + Number(years), 0) !== value.experience ||
@@ -84,7 +86,10 @@ export function validateCareer(value: unknown, year: number, birthYear: number, 
   for (const application of value.applications) {
     if (!object(application) || !dated(application.year) || typeof application.jobId !== 'string' || typeof application.employerId !== 'string' ||
       application.id !== `${application.year}-${application.jobId}-${application.employerId}` || ids.has(application.id) ||
-      !outcomes.some((outcome) => outcome === application.result) || (application.result === 'offered' && (application.year !== year || value.retiredYear !== null)) ||
+      !outcomes.some((outcome) => outcome === application.result) || ((application.result === 'offered' || application.result === 'interview') &&
+        (application.year !== year || value.retiredYear !== null)) ||
+      (application.competition !== undefined && !stat(application.competition)) ||
+      (application.interviewResponse !== undefined && !interviewChoices.some((choice) => choice === application.interviewResponse)) ||
       (application.reason !== undefined && typeof application.reason !== 'string')) return false;
     const job = jobById.get(application.jobId);
     if (!job || !employerById.get(application.employerId)?.industries.includes(job.industry) || !salaryWithin(application.salary, job, application.factor)) return false;
@@ -101,9 +106,21 @@ export function validateCareer(value: unknown, year: number, birthYear: number, 
   return value.current === null || [0, 1, 2, 3, 4].every((index) => contacts.has(`work-${(value.current as Record<string, unknown>).employerId}-${index}`));
 }
 
+export function validateRecruitment(life: Life) {
+  const { recruitment, applications } = life.career;
+  const { pending } = life;
+  const interviews = applications.filter(({ result }) => result === 'interview');
+  if (pending !== interviewEvent && pending !== jobOfferEvent) return recruitment === undefined && interviews.length === 0;
+  if (!recruitment || life.character.age < partTimeWorkAge || life.character.causeOfDeath || life.career.retiredYear !== null) return false;
+  const application = applications.find(({ id }) => id === recruitment);
+  return !!application && application.year === life.year && application.competition !== undefined && (pending === interviewEvent ?
+    interviews.length === 1 && application.result === 'interview' && application.interviewResponse === undefined :
+    interviews.length === 0 && application.result === 'offered' && application.interviewResponse !== undefined);
+}
+
 export function validateFinance(value: unknown, year: number, birthYear: number) {
   if (!object(value) || !object(value.arrears)) return false;
   const arrears = value.arrears;
-  return (value.lastSettledYear === null || int(value.lastSettledYear, birthYear + 19, year)) &&
+  return (value.lastSettledYear === null || int(value.lastSettledYear, birthYear + partTimeWorkAge + 1, year)) &&
     livingCategories.every((key) => int(arrears[key], 0, Number.MAX_SAFE_INTEGER));
 }

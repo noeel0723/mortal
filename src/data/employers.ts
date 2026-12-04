@@ -21,3 +21,34 @@ export const employers: readonly Employer[] = [
   { id: 'northprint', name: 'Northprint Press', city: 'Northwick', industries: ['Creative & Media'], stability: 77, payFlex: 53, culture: 67 },
 ];
 export const employerById = new Map(employers.map((employer) => [employer.id, employer]));
+
+const openingGroups = [
+  { employers: ['orchard', 'harbour-hall', 'switchback'], jobs: ['retail-assistant', 'cashier', 'weekend-cashier', 'retail-supervisor'] },
+  { employers: ['orchard', 'harbour-hall'], jobs: ['barista', 'restaurant-crew', 'weekend-restaurant-crew', 'cook', 'restaurant-supervisor'] },
+  { employers: ['switchback'], jobs: ['weekend-restaurant-crew', 'barista'] },
+  { employers: ['aster', 'bellmere-academy', 'civic-veyra'], jobs: ['office-assistant', 'part-time-office-assistant', 'records-clerk', 'office-coordinator', 'administrator'] },
+  { employers: ['aster', 'civic-veyra'], jobs: ['operations-manager', 'business-executive'] },
+  { employers: ['civic-veyra', 'bellmere-academy'], jobs: ['policy-assistant'] },
+  { employers: ['tidebyte', 'signalworks'], jobs: ['junior-developer', 'software-engineer', 'senior-software', 'it-support', 'support-lead'] },
+  { employers: ['tidebyte'], jobs: ['data-assistant', 'engineering-manager'] },
+  { employers: ['lifeline', 'mere-health'], jobs: ['medical-assistant', 'clinic-lead', 'doctor', 'registered-nurse', 'pharmacist'] },
+  { employers: ['lifeline'], jobs: ['dentist'] },
+  { employers: ['mere-health'], jobs: ['veterinarian'] },
+  { employers: ['aster', 'cedar'], jobs: ['accounts-assistant', 'accountant', 'financial-analyst', 'senior-analyst'] },
+  { employers: ['harbour-learning', 'bellmere-academy'], jobs: ['teaching-assistant', 'teacher', 'department-head', 'library-assistant', 'peer-tutor'] },
+  { employers: ['harbour-learning'], jobs: ['lecturer', 'professor', 'behavioral-research-assistant'] },
+  { employers: ['signalworks', 'ridge-line'], jobs: ['junior-engineer', 'senior-engineer'] },
+  { employers: ['ridge-line'], jobs: ['research-technician'] },
+  { employers: ['cedar', 'civic-veyra'], jobs: ['legal-assistant', 'legal-coordinator', 'lawyer'] },
+  { employers: ['inkwater', 'northprint'], jobs: ['media-assistant', 'communications-specialist', 'freelance-assistant'] },
+  { employers: ['inkwater'], jobs: ['graphic-designer', 'design-lead'] },
+];
+
+const openingEmployers = new Map<string, Employer[]>();
+for (const group of openingGroups) {
+  for (const job of group.jobs) {
+    openingEmployers.set(job, [...(openingEmployers.get(job) ?? []), ...group.employers.map((id) => employerById.get(id)!)]);
+  }
+}
+
+export const employersForJob = (jobId: string): readonly Employer[] => openingEmployers.get(jobId) ?? [];

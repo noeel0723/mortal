@@ -16,6 +16,7 @@ import { programCompetencies } from '../src/engine/skillIntegration.ts';
 import { skillAt } from '../src/engine/skills.ts';
 import { advance, talkIssue } from '../src/engine/simulation.ts';
 import type { Action, Life } from '../src/engine/types.ts';
+import { eventPopup } from '../src/eventView.ts';
 
 function act(life: Life, action: Action) {
   const result = advance(life, action);
@@ -58,6 +59,36 @@ function enrollWithAid(life: Life, programId: string) {
 function expectIssue(life: Life, action: Action, message: RegExp) {
   assert.match(advance(life, action).error ?? '', message);
 }
+
+test('academic event portraits use the saved teacher and classmate', () => {
+  const life = ageTo(createLife(4), 6);
+  assert.equal(eventPopup(life)?.portrait, undefined);
+
+  const roster = currentClass(life);
+  const teacher = roster.find(({ role }) => role === 'Teacher')!;
+  const classmate = roster.find(({ role }) => role === 'Classmate')!;
+  const enrollmentId = life.academic.enrollment!.id;
+  life.pending = 'academic-competition';
+  life.seen.push(life.pending);
+  life.academic.decision = { id: life.pending, enrollmentId, teacher: teacher.id };
+
+  const competition = eventPopup(decodeLife(JSON.stringify(life)));
+  assert.equal(competition?.title, 'Academic Competition');
+  assert.deepEqual(competition?.portrait, {
+    name: teacher.name, age: teacher.age, gender: teacher.gender, appearance: teacher.appearance, role: 'Teacher',
+  });
+  assert.equal(competition?.otherPortraits, undefined);
+  assert.deepEqual(competition?.actions.map(({ label }) => label), ['Participate', 'Decline']);
+
+  life.pending = 'academic-bullying';
+  life.seen.push(life.pending);
+  life.academic.decision = { id: life.pending, enrollmentId, teacher: teacher.id, peer: classmate.id };
+  const bullying = eventPopup(decodeLife(JSON.stringify(life)));
+  assert.equal(bullying?.portrait?.name, teacher.name);
+  assert.deepEqual(bullying?.otherPortraits, [{
+    name: classmate.name, age: classmate.age, gender: classmate.gender, appearance: classmate.appearance, role: 'Classmate',
+  }]);
+});
 
 test('all academic metadata maps to catalog skills and funded coursework develops those skills', () => {
   for (const program of programById.values()) assert.ok(programCompetencies(program.id).length);

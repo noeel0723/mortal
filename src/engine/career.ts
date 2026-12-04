@@ -1,25 +1,29 @@
 import { contextualStyle } from './personalStyle.ts';
 import { meetsJobQualification } from './academicRequirements.ts';
-import { employerById, employers } from '../data/employers.ts';
+import { employerById, employersForJob } from '../data/employers.ts';
 import { jobById, jobs } from '../data/jobs.ts';
 import type { Job } from '../data/jobs.ts';
 import { schoolClub } from '../data/schoolClubs.ts';
 import { skills } from '../data/skills.ts';
 import { jobCompetencies } from '../data/skillLinks.ts';
 import { recordNotice } from './eventNotices.ts';
+import { interviewQuestion } from './interview.ts';
 import { clamp, record } from './journal.ts';
 import { lifestyleReadiness } from './lifestyleState.ts';
 import { onMedicalLeave } from './medicalFunction.ts';
+import { npcRandom } from './npcs.ts';
 import { marketSalaryFactor, salaryBand } from './pricing.ts';
 import { seededRandom } from './random.ts';
 import { developJobSkills, jobSkillStrength } from './skillIntegration.ts';
 import { ensureWorkplace } from './workplace.ts';
 import { national } from './world.ts';
 import { indexBase } from './worldTypes.ts';
+import { interviewEvent, jobOfferEvent } from './careerTypes.ts';
 import type { CareerAction, CareerEffect, CareerState, CurrentJob, EndReason } from './careerTypes.ts';
 import type { Life } from './types.ts';
 
 export const workAge = 18;
+export const partTimeWorkAge = 16;
 export const retirementAge = 65;
 const yearRound = new Set(['retail-assistant', 'cashier', 'barista', 'office-assistant', 'records-clerk', 'junior-developer', 'it-support', 'teacher']);
 
@@ -29,7 +33,7 @@ export function initialCareer(): CareerState {
 
 export function employmentStatus(life: Life) {
   const career = life.career;
-  if (life.character.age < workAge) return 'Not eligible';
+  if (life.character.age < partTimeWorkAge) return 'Not eligible';
   if (career.retiredYear !== null) return 'Retired';
   if (career.current) return jobById.get(career.current.jobId)?.type === 'part-time' ? 'Part-time employee' : 'Full-time employee';
   if (career.seeking) return 'Job seeker';
@@ -37,28 +41,23 @@ export function employmentStatus(life: Life) {
 }
 
 export function vacancies(life: Life) {
-  const random = seededRandom(life.seed ^ Math.imul(life.year, 0x9e3779b9));
   const world = life.world;
   const economy = national(world);
-  const localMarket = world.cities[life.character.city];
-  const availableJobs = jobs.flatMap((job) => {
-    const open = random.next();
-    const pool = employers.filter((company) => company.industries.includes(job.industry));
-    const local = pool.filter(({ city }) => city === life.character.city);
-    const available = local.length && random.next() < Math.min(.92, .69 + (localMarket.jobs - 53) / 140) ? local : pool;
-    const employer = available[random.integer(0, available.length - 1)]!;
+  const availableJobs = jobs.flatMap((job) => employersForJob(job.id).flatMap((employer) => {
+    const id = `${life.year}-${job.id}-${employer.id}`;
+    const random = npcRandom(life, `vacancy:${id}`, life.year);
     const company = world.employers[employer.id]!;
     const sector = world.industries[job.industry];
     const factor = marketSalaryFactor(world, job, employer.id);
     const [minimum, maximum] = salaryBand(job, factor);
-    const salary = random.integer(minimum, minimum + Math.floor((maximum - minimum) * .62));
+    const seniority = Math.min(.34, (life.career.industryExperience[job.industry] ?? 0) * .035);
+    const salary = random.integer(minimum + Math.floor((maximum - minimum) * seniority), minimum + Math.floor((maximum - minimum) * (.62 + seniority)));
     const pressure = (economy.unemployment - 560) / 135 + (53 - sector.demand) / 14;
     const competition = random.integer(34, 66) + Math.min(9, job.experience * 2) + Math.round(Math.max(-8, Math.min(13, pressure)));
-    const hiring = .68 + (economy.labor - 55) / 110 + (sector.demand - 54) / 140 + (company.demand - 55) / 160 +
-      (world.cities[employer.city].jobs - 53) / 180;
-    return open < Math.min(.97, Math.max(.12, hiring)) || yearRound.has(job.id) ?
-      [{ id: `${life.year}-${job.id}-${employer.id}`, job, employer, salary, factor, competition }] : [];
-  });
+    const hiring = .47 + (economy.labor - 55) / 125 + (sector.demand - 54) / 135 + (company.demand - 55) / 110 +
+      (company.health - 60) / 165 + (world.cities[employer.city].jobs - 53) / 180 + (yearRound.has(job.id) ? .19 : 0) - job.experience * .024;
+    return random.next() < Math.min(.94, Math.max(.05, hiring)) ? [{ id, job, employer, salary, factor, competition }] : [];
+  }));
   const offers = new Map(availableJobs.map((vacancy) => [vacancy.id, vacancy]));
   for (const application of life.career.applications) {
     if (application.year !== life.year) continue;
@@ -66,7 +65,7 @@ export function vacancies(life: Life) {
     const employer = employerById.get(application.employerId)!;
     const listing = offers.get(application.id);
     offers.set(application.id, { id: application.id, job, employer, salary: application.salary,
-      factor: application.factor ?? indexBase, competition: listing?.competition ?? 50 });
+      factor: application.factor ?? indexBase, competition: application.competition ?? listing?.competition ?? 50 });
   }
   return [...offers.values()];
 }
@@ -90,13 +89,17 @@ export function jobRequirementsIssue(life: Life, job: Job) {
   return null;
 }
 
-function vacancyIssue(life: Life, vacancy: Vacancy) {
+export function vacancyIssue(life: Life, vacancy: Vacancy) {
   if (life.career.current?.jobId === vacancy.job.id && life.career.current.employerId === vacancy.employer.id) return 'You already hold this job.';
-  return jobRequirementsIssue(life, vacancy.job);
+  const requirement = jobRequirementsIssue(life, vacancy.job);
+  if (requirement) return requirement;
+  return life.character.age < workAge && vacancy.employer.city !== life.character.city ?
+    `Workers under ${workAge} must work in their home city.` : null;
 }
 
 export function workHours(job: Job) {
-  return job.type === 'part-time' ? [14, job.hours, 24] : [Math.max(35, job.hours - 5), job.hours, Math.min(50, job.hours + 6)];
+  return job.type === 'part-time' ? [Math.max(6, job.hours - 6), job.hours, job.hours + 4] :
+    [Math.max(35, job.hours - 5), job.hours, Math.min(50, job.hours + 6)];
 }
 
 export function careerActionIssue(life: Life, action: CareerAction) {
@@ -104,7 +107,7 @@ export function careerActionIssue(life: Life, action: CareerAction) {
   const current = career.current;
   if (character.causeOfDeath) return 'This life has already ended.';
   if (life.pending) return 'Resolve the pending decision first.';
-  if (character.age < workAge) return `Work becomes available at age ${workAge}.`;
+  if (character.age < partTimeWorkAge) return `Part-time work becomes available at age ${partTimeWorkAge}.`;
   if (career.retiredYear !== null) return 'You have retired.';
   if (action.type === 'retire') return character.age < retirementAge ? `Retirement opens at age ${retirementAge}.` : null;
   if (action.type === 'seek-work') return career.seeking || current ? 'You can already browse listings.' : null;
@@ -121,6 +124,7 @@ export function careerActionIssue(life: Life, action: CareerAction) {
   if (action.type === 'resign') return null;
   if (action.type === 'work-hours') {
     if (!workHours(jobById.get(current.jobId)!).includes(action.hours)) return 'Choose a supported work week.';
+    if (character.age < workAge && action.hours > 20) return 'Workers under 18 can work up to 20 hours a week.';
     return current.hours === action.hours ? 'These are already your hours.' : null;
   }
   if (life.usedActions.includes(action.type)) return 'Already done this year.';
@@ -135,11 +139,57 @@ function applicationScore(life: Life, vacancy: Vacancy) {
   const attributesForRole = (attributes[job.attributes[0]] + attributes[job.attributes[1]]) / 2;
   const relevant = life.career.industryExperience[job.industry] ?? 0;
   const competencies = jobCompetencies(job);
+  const academicMerit = (life.academic.achievements ?? []).filter(({ kind }) => kind === 'academic').length;
   const clubMerit = (life.academic.achievements ?? []).filter(({ club }) => club && competencies.includes(schoolClub(club).skill)).length;
   return attributes.smarts * .13 + attributes.discipline * .17 + attributes.charisma * .13 + attributes.health * .09 +
     attributesForRole * .32 + grade * .07 + life.career.reputation * .12 + Math.min(12, relevant * 3) +
     (matched.length ? 5 : 0) + (!job.qualification ? 5 : 0) + jobSkillStrength(life, job) * .13 +
-    Math.min(6, clubMerit * 2) + contextualStyle(life, 'interview');
+    Math.min(6, clubMerit * 2) + Math.min(5, academicMerit) + contextualStyle(life, 'interview');
+}
+
+function queueRecruitment(life: Life, vacancyId: string, event: typeof interviewEvent | typeof jobOfferEvent) {
+  life.career.recruitment = vacancyId;
+  life.pending = event;
+  if (!life.seen.includes(event)) life.seen.push(event);
+}
+
+export function currentRecruitment(life: Life) {
+  const id = life.career.recruitment;
+  if (!id) return undefined;
+  const application = life.career.applications.find((item) => item.id === id && item.year === life.year);
+  const vacancy = application && vacancies(life).find((item) => item.id === id);
+  return application && vacancy ? { application, vacancy } : undefined;
+}
+
+export function answerRecruitment(life: Life, event: string, choice: string) {
+  const pending = currentRecruitment(life);
+  if (!pending) return 'This recruitment decision is no longer available.';
+  const { application, vacancy } = pending;
+  if (event === jobOfferEvent && application.result === 'offered' && (choice === 'accept' || choice === 'decline')) {
+    const issue = performCareerAction(life, { type: choice === 'accept' ? 'accept-job' : 'decline-job', vacancy: vacancy.id });
+    if (!issue) delete life.career.recruitment;
+    return issue;
+  }
+  if (event !== interviewEvent || application.result !== 'interview') return 'This interview is no longer available.';
+  const response = interviewQuestion(life, vacancy.id, vacancy.job, vacancy.employer).options.find(({ id }) => id === choice);
+  if (!response) return 'Choose an interview response.';
+  application.interviewResponse = response.id;
+  const { job, employer } = vacancy;
+  const issue = vacancyIssue(life, vacancy);
+  const roll = npcRandom(life, `hiring-result:${vacancy.id}`, life.year).integer(-12, 11);
+  record(life, 'career', `At my interview with ${employer.name}, I answered: “${response.label}”`);
+  if (!issue && applicationScore(life, vacancy) + response.score + roll >= vacancy.competition) {
+    application.result = 'offered';
+    record(life, 'career', `I received an offer for ${job.title} at ${employer.name}.`);
+    queueRecruitment(life, vacancy.id, jobOfferEvent);
+  } else {
+    application.result = issue ? 'ineligible' : 'rejected';
+    if (issue) application.reason = issue;
+    delete life.career.recruitment;
+    recordNotice(life, 'career', 'Job Rejection', issue ? `I no longer met the requirements. ${issue}` :
+      `${employer.name} did not offer me the ${job.title} position after the interview.`);
+  }
+  return null;
 }
 
 export function endEmployment(life: Life, reason: EndReason) {
@@ -208,15 +258,17 @@ export function performCareerAction(life: Life, action: CareerAction) {
     const vacancy = vacancies(life).find(({ id }) => id === action.vacancy)!;
     if (action.type === 'apply-job') {
       const reason = vacancyIssue(life, vacancy);
-      const random = seededRandom(life.random);
-      const accepted = !reason && applicationScore(life, vacancy) + random.integer(-12, 14) >= vacancy.competition;
-      life.random = random.state;
+      const roll = npcRandom(life, `job-shortlist:${vacancy.id}`, life.year).integer(-9, 10);
+      const invited = !reason && applicationScore(life, vacancy) + roll >= vacancy.competition - 17;
       if (!career.current) career.seeking = true;
       career.applications.push({ id: vacancy.id, jobId: vacancy.job.id, employerId: vacancy.employer.id,
-        salary: vacancy.salary, factor: vacancy.factor, year: life.year, result: reason ? 'ineligible' : accepted ? 'offered' : 'rejected', ...(reason ? { reason } : {}) });
-      recordNotice(life, 'career', accepted ? 'Job Offer' : 'Job Application', reason ? `I was ineligible for ${vacancy.job.title}. ${reason}` :
-        accepted ? `I received an offer for ${vacancy.job.title} at ${vacancy.employer.name}.` :
-          `My application for ${vacancy.job.title} at ${vacancy.employer.name} was declined.`);
+        salary: vacancy.salary, factor: vacancy.factor, competition: vacancy.competition, year: life.year,
+        result: reason ? 'ineligible' : invited ? 'interview' : 'rejected', ...(reason ? { reason } : {}) });
+      if (invited) {
+        record(life, 'career', `${vacancy.employer.name} invited me to interview for ${vacancy.job.title}.`);
+        queueRecruitment(life, vacancy.id, interviewEvent);
+      } else recordNotice(life, 'career', 'Job Rejection', reason ? `I was ineligible for ${vacancy.job.title}. ${reason}` :
+        `${vacancy.employer.name} did not shortlist me for ${vacancy.job.title}.`);
     } else {
       const offer = career.applications.find(({ id }) => id === vacancy.id)!;
       if (action.type === 'decline-job') {
@@ -326,6 +378,7 @@ export function studyWorkload(life: Life) {
   const enrollment = life.academic.enrollment;
   if (!current || !enrollment || onMedicalLeave(life)) return;
   const hoursOver = Math.max(0, current.hours - 16);
-  enrollment.attendance = clamp(enrollment.attendance - Math.ceil(hoursOver / 3));
-  enrollment.stress = clamp(enrollment.stress + Math.ceil(hoursOver / 2));
+  const effort = enrollment.studyEffort ?? 0;
+  enrollment.attendance = clamp(enrollment.attendance - Math.max(0, Math.ceil(hoursOver / 2) - effort));
+  enrollment.stress = clamp(enrollment.stress + Math.ceil(hoursOver / 2) + (hoursOver > 0 && current.stress >= 60 ? 3 : 0));
 }

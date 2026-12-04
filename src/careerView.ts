@@ -3,27 +3,27 @@ import { jobById } from './data/jobs.ts';
 import type { Job } from './data/jobs.ts';
 import { jobCompetencies } from './data/skillLinks.ts';
 import { skills } from './data/skills.ts';
-import { careerActionIssue, employmentStatus, jobRequirementsIssue, retirementAge, vacancies } from './engine/career.ts';
+import { careerActionIssue, employmentStatus, retirementAge, vacancyIssue, vacancies } from './engine/career.ts';
 import type { CareerAction, EmploymentType, Industry, JobApplication } from './engine/careerTypes.ts';
 import { financeLabels, livingBudget, outstanding, transactionCategory } from './engine/finance.ts';
 import { livingCategories } from './engine/financeTypes.ts';
 import { indexedCents } from './engine/pricing.ts';
 import { national } from './engine/world.ts';
 import { indexBase } from './engine/worldTypes.ts';
-import type { Life } from './engine/types.ts';
+import type { City, Life } from './engine/types.ts';
 import { money } from './i18n/en.ts';
 import type { Emoji } from './theme/tokens.ts';
 import { ratioLabel, regimeLabels } from './worldView.ts';
 
 export const employmentLabels: Record<EmploymentType, string> = { 'part-time': 'Part-time', 'full-time': 'Full-time' };
 export const outcomeLabels: Record<JobApplication['result'], string> = {
-  offered: 'Offer available', rejected: 'Application declined', ineligible: 'Ineligible', accepted: 'Accepted',
+  interview: 'Interview scheduled', offered: 'Offer available', rejected: 'Application declined', ineligible: 'Ineligible', accepted: 'Accepted',
   declined: 'Offer declined', expired: 'Offer expired',
 };
 
 export type CareerControl = { label: string; icon: Emoji; action: CareerAction; issue: string | null; detail?: string };
-export type JobFilters = { query: string; industry: Industry | ''; type: EmploymentType | '' };
-export const defaultJobFilters: JobFilters = { query: '', industry: '', type: '' };
+export type JobFilters = { query: string; industry: Industry | ''; type: EmploymentType | ''; city: City | ''; eligible: boolean; minimumSalary: number };
+export const defaultJobFilters: JobFilters = { query: '', industry: '', type: '', city: '', eligible: false, minimumSalary: 0 };
 
 const industryIcons: Record<Industry, Emoji> = {
   Technology: 'laptop', Healthcare: 'medical', Finance: 'harder', Education: 'school', Engineering: 'settings',
@@ -83,18 +83,17 @@ export function jobRatings(life: Life) {
 }
 
 export function jobListings(life: Life, filters: JobFilters = defaultJobFilters) {
-  const { industry, type, query } = filters;
+  const { industry, type, query, city, eligible, minimumSalary } = filters;
   const applications = new Map(life.career.applications.filter(({ year }) => year === life.year).map((item) => [item.id, item]));
   const search = query.trim().toLowerCase();
-  return vacancies(life).filter(({ job }) => (!industry || job.industry === industry) && (!type || job.type === type) &&
-      (!search || job.title.toLowerCase().includes(search)))
+  return vacancies(life).filter(({ job, employer, salary }) => (!industry || job.industry === industry) && (!type || job.type === type) &&
+      (!city || employer.city === city) && salary >= minimumSalary && (!search || `${job.title} ${employer.name}`.toLowerCase().includes(search)))
     .map((vacancy) => {
-      const { job, employer } = vacancy;
       const application = applications.get(vacancy.id);
-      const issue = life.career.current?.jobId === job.id && life.career.current.employerId === employer.id ? 'You already hold this job.' :
-        jobRequirementsIssue(life, job);
+      const issue = vacancyIssue(life, vacancy);
       return { ...vacancy, application, issue, status: application ? outcomeLabels[application.result] : issue ? 'Ineligible' : 'Eligible' };
     })
+    .filter((listing) => !eligible || !listing.issue)
     .sort((a, b) => Number(b.application?.result === 'offered') - Number(a.application?.result === 'offered') ||
       Number(!!a.issue) - Number(!!b.issue) || a.job.title.localeCompare(b.job.title));
 }
@@ -115,6 +114,9 @@ export function vacancyRows(listing: Listing, life: Life) {
     { label: 'Industry', value: job.industry }, { label: 'Employment type', value: employmentLabels[job.type] },
     { label: 'Industry hiring demand', value: `${life.world.industries[job.industry].demand} / 100` },
     { label: 'Annual gross salary', value: money(salary) }, { label: 'Working week', value: `${job.hours} hrs` },
+    { label: 'Typical work stress', value: `${job.stress}/100` },
+    ...(employer.city !== life.character.city ? [{ label: 'Work location', value: life.character.age < 18 ? 'Local jobs only for workers under 18' :
+      `On-site in ${employer.city}. Commute from ${life.character.city} or relocate.` }] : []),
     { label: 'Minimum age', value: job.age }, { label: 'Qualification', value: job.qualification ?? 'None required' },
     ...(job.tags.length ? [{ label: 'Relevant fields', value: job.tags.join(', ') }] : []),
     { label: 'Preferred skills', value: jobCompetencies(job).map((id) => skills[id].name).join(', ') },

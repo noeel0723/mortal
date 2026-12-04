@@ -10,7 +10,7 @@ export type Job = {
   skill?: { id: SkillId; minimum: number };
 };
 
-export const jobs: readonly Job[] = [
+export const legacyRecruitmentJobs: readonly Job[] = [
   { id: 'retail-assistant', title: 'Retail Assistant', industry: 'Retail', age: 18, type: 'part-time', qualification: null, tags: [], experience: 0, attributes: ['charisma', 'discipline'], salary: [33000, 47000], hours: 20, stress: 24, promotions: [] },
   { id: 'cashier', title: 'Cashier', industry: 'Retail', age: 18, type: 'full-time', qualification: null, tags: [], experience: 0, attributes: ['discipline', 'charisma'], salary: [48000, 66000], hours: 40, stress: 34, promotions: ['retail-supervisor'] },
   { id: 'retail-supervisor', title: 'Retail Supervisor', industry: 'Retail', age: 20, type: 'full-time', qualification: null, tags: [], experience: 2, attributes: ['discipline', 'charisma'], salary: [68000, 92000], hours: 40, stress: 45, promotions: [] },
@@ -58,6 +58,17 @@ export const jobs: readonly Job[] = [
   { id: 'lecturer', title: 'University Lecturer', industry: 'Education', age: 23, type: 'full-time', qualification: 'postgraduate', tags: ['academic-teaching'], experience: 0, attributes: ['smarts', 'charisma'], salary: [82000, 114000], hours: 38, stress: 42, promotions: ['professor'] },
   { id: 'professor', title: 'Professor', industry: 'Education', age: 26, type: 'full-time', qualification: 'postgraduate', tags: ['academic-research'], experience: 2, skill: { id: 'writing', minimum: 12 }, attributes: ['smarts', 'charisma'], salary: [107000, 156000], hours: 42, stress: 51, promotions: [] },
   { id: 'business-executive', title: 'Business Executive', industry: 'Administration', age: 26, type: 'full-time', qualification: 'undergraduate', tags: ['management', 'executive'], experience: 6, skill: { id: 'business-management', minimum: 20 }, attributes: ['discipline', 'charisma'], salary: [144000, 198000], hours: 46, stress: 61, promotions: [] },
+];
+
+export const jobs: readonly Job[] = [
+  ...legacyRecruitmentJobs.map((job) => job.id === 'retail-assistant' || job.id === 'barista' ? { ...job, age: 16 } : job),
+  { id: 'weekend-cashier', title: 'Weekend Cashier', industry: 'Retail', age: 16, type: 'part-time', qualification: null, tags: [], experience: 0, attributes: ['discipline', 'charisma'], salary: [27000, 39000], hours: 12, stress: 25, promotions: [] },
+  { id: 'weekend-restaurant-crew', title: 'Weekend Restaurant Crew', industry: 'Hospitality', age: 16, type: 'part-time', qualification: null, tags: [], experience: 0, attributes: ['discipline', 'health'], salary: [29000, 41000], hours: 16, stress: 29, promotions: [] },
+  { id: 'library-assistant', title: 'Library Assistant', industry: 'Education', age: 16, type: 'part-time', qualification: null, tags: [], experience: 0, attributes: ['smarts', 'discipline'], salary: [24000, 36500], hours: 12, stress: 17, promotions: [] },
+  { id: 'part-time-office-assistant', title: 'Office Assistant (Part-Time)', industry: 'Administration', age: 16, type: 'part-time', qualification: null, tags: [], experience: 0, attributes: ['discipline', 'smarts'], salary: [27000, 41000], hours: 16, stress: 22, promotions: [] },
+  { id: 'peer-tutor', title: 'Peer Tutor', industry: 'Education', age: 16, type: 'part-time', qualification: null, tags: [], experience: 0, skill: { id: 'mathematics', minimum: 10 }, attributes: ['smarts', 'charisma'], salary: [26000, 43000], hours: 10, stress: 24, promotions: [] },
+  { id: 'freelance-assistant', title: 'Freelance Assistant', industry: 'Creative & Media', age: 16, type: 'part-time', qualification: null, tags: [], experience: 0, attributes: ['creativity', 'discipline'], salary: [26000, 39500], hours: 14, stress: 25, promotions: [] },
+  { id: 'behavioral-research-assistant', title: 'Behavioral Research Assistant', industry: 'Education', age: 21, type: 'full-time', qualification: 'undergraduate', tags: ['behavioral-research'], experience: 0, attributes: ['smarts', 'discipline'], salary: [68000, 94000], hours: 38, stress: 32, promotions: [] },
 ];
 
 export const jobById = new Map(jobs.map((job) => [job.id, job]));

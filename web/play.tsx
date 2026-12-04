@@ -133,6 +133,13 @@ export function Play({ life, page, personId, go, home, newLife }: {
   const contactId = page === 'doctor' ? doctorRoute(personId).patient : personId?.split('~')[0];
   const person = contactId && hasMetPlayer(life, contactId) ? findContact(life, contactId) : undefined;
   const popup = eventPopup(life);
+  const eventIdentities = popup?.portrait ? [popup.portrait, ...(popup.otherPortraits ?? [])].map((person, index) => (
+    <div className="event-identity" key={`${person.name}-${index}`}>
+      <Portrait appearance={person.appearance} age={person.age} gender={person.gender}
+        focusFace={!popup.special || popup.special === 'friendship'} label={`Portrait of ${person.name}`} />
+      <div><strong>{person.name}</strong><span>{person.role}</span></div>
+    </div>
+  )) : undefined;
   const dismiss = popup?.dismiss;
   const medicalResult = dismiss?.type === 'acknowledge-event' ? medicalResultRows(life, dismiss.entry) : [];
   const managePrescription = dismiss && popup?.title === 'Eye Care Visit' &&
@@ -168,14 +175,11 @@ export function Play({ life, page, personId, go, home, newLife }: {
       {isJournal && <LifeStats character={life.character} go={go} />}
       {popup && <DetailDialog key={popup.key} eventKey={popup.key} title={popup.title} special={popup.special}
         titleIcon={popup.special === 'friendship' ? <Icon name="relationships" /> : undefined}
-        identity={popup.portrait && <div className="event-identity">
-          <Portrait appearance={popup.portrait.appearance} age={popup.portrait.age} gender={popup.portrait.gender}
-            focusFace={popup.special === 'friendship'} label={`Portrait of ${popup.portrait.name}`} />
-          <div><strong>{popup.portrait.name}</strong><span>{popup.portrait.role}</span></div>
-        </div>}
+        identity={popup.special ? eventIdentities : undefined}
         onDismiss={dismiss ? () => { if (!busy) void dispatch(dismiss); } : undefined}>
         {(!popup.special || (popup.special === 'family' && !popup.portrait)) &&
           <div className="event-category"><Icon name={popup.category.icon} />{popup.meter || popup.relationships ? 'Activity result' : popup.category.label}</div>}
+        {!popup.special && eventIdentities}
         <p className="event-story">{popup.text}</p>
         {popup.cause && <p className="event-death-cause"><span>Cause of death</span><strong>{popup.cause}</strong></p>}
         {popup.match?.netWorth && <div className="event-match-stat">

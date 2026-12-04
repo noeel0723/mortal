@@ -57,17 +57,19 @@ export function livingBudget(life: Life): Record<LivingCategory, number> {
 }
 
 export function annualFinance(life: Life, elapsedAge: number) {
-  if (elapsedAge < 18 || (life.finance.lastSettledYear ?? -Infinity) >= life.year) return;
-  life.finance.lastSettledYear = life.year;
   const job = life.career.current;
+  const paidWork = job && job.startedYear < life.year ? job : undefined;
+  if ((elapsedAge < 18 && !paidWork) || (life.finance.lastSettledYear ?? -Infinity) >= life.year) return;
+  life.finance.lastSettledYear = life.year;
   let gross = 0;
-  if (job && job.startedYear < life.year) {
-    gross = job.salary;
-    const employer = employerById.get(job.employerId)!;
-    record(life, 'finance', `I received my annual ${jobById.get(job.jobId)!.type} salary from ${employer.name}.`, { bank: job.salary }, 'salary');
-    const tax = incomeTax(job.salary);
+  if (paidWork) {
+    gross = paidWork.salary;
+    const employer = employerById.get(paidWork.employerId)!;
+    record(life, 'finance', `I received my annual ${jobById.get(paidWork.jobId)!.type} salary from ${employer.name}.`, { bank: gross }, 'salary');
+    const tax = incomeTax(gross);
     if (tax) record(life, 'finance', 'I paid income tax on the year’s salary.', { bank: -tax }, 'tax');
   }
+  if (elapsedAge < 18) return;
   const bills = livingBudget(life);
   settleAssets(life, life.year - 1);
   settlePension(life, gross, elapsedAge);
