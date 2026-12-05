@@ -3,6 +3,8 @@ import { employerById } from '../data/employers.ts';
 import { countries, countryOf, isCity, residenceLocation } from '../data/geography.ts';
 import type { City } from '../data/geography.ts';
 import { policyForCountry, schoolGraduationAge } from '../data/nationalPolicies.ts';
+import { familyPets } from './petOwnership.ts';
+import { emigrationPetQuote, movePetsInternationally, recordPetsStaying } from './petRelocation.ts';
 import { vacationRoute } from '../data/travelRoutes.ts';
 import { recordNotice } from './eventNotices.ts';
 import { hasMoveDecision, immigrationEvidenceIssue, immigrationJobOffer, immigrationPrograms, immigrationVacancies, requiresEvidence } from './immigrationEvidence.ts';
@@ -166,7 +168,7 @@ export function migratingFamily(life: Life, id: string, destination: City) {
     });
 }
 
-export function emigrationQuote(life: Life, application: ImmigrationApplication, memberIds: string[], vehicleIds: string[]) {
+export function emigrationQuote(life: Life, application: ImmigrationApplication, memberIds: string[], vehicleIds: string[], petIds?: string[]) {
   const terms = pathwayTerms(life, application.city, application.pathway);
   const world = destinationWorld(life, terms.country);
   const current = life.character.city;
@@ -193,7 +195,10 @@ export function emigrationQuote(life: Life, application: ImmigrationApplication,
   const administration = application.pathway === 'returning' ? 0 : Math.round(terms.policy.fee * .25);
   const importMethod = transport.options.includes('road') ? 'Road transfer' : 'International shipping';
   const imports = indexedCents(validVehicles.length * (importMethod === 'Road transfer' ? 4800 : 12800), national(world).priceIndex);
-  const total = moving + rent + administration + imports;
+  const pets = emigrationPetQuote(life, application.city, world, housing?.ownershipId ?? 'rent', memberIds, petIds,
+    transport.options.includes('road'));
+  const baseTotal = moving + rent + administration + imports;
+  const total = baseTotal + pets.total;
   const issue = unavailable(life) ?? (life.travel?.active ? 'Finish your vacation before moving.' :
     !hasMoveDecision(application) || life.year > (application.decisionYear ?? application.year) + 2 ||
     application.origin !== countryOf(current) || terms.country === countryOf(current) ? 'This approval is no longer valid.' :
@@ -205,18 +210,21 @@ export function emigrationQuote(life: Life, application: ImmigrationApplication,
     validVehicles.length !== vehicleIds.length || vehicleIds.length && !transport.options.length ? 'A selected vehicle cannot be moved on this route.' :
     dependentWithoutGuardian ?
       'A dependent needs either permission to move with you or a guardian who can stay with them.' :
-    terms.issue ?? medicalMobilityIssue(life, 8) ?? (life.character.bank < total || availableFunds(life) - total < terms.funds ?
+    terms.issue ?? medicalMobilityIssue(life, 8) ?? pets.issue ?? (life.character.bank < total || availableFunds(life) - total < terms.funds ?
       'Your budget does not cover the move and required reserves.' : immigrationEvidenceIssue(life, application, life.character.bank - total)));
-  return { ...terms, world, family, members, vehicles, validVehicles, housing, rent, moving, administration, imports, importMethod, total, issue };
+  return { ...terms, world, family, members, vehicles, validVehicles, housing, rent, moving, administration, imports, importMethod, pets, baseTotal, total, issue };
 }
 
-export function emigrate(life: Life, id: string, members: string[], vehicles: string[]) {
+export function emigrate(life: Life, id: string, members: string[], vehicles: string[], pets?: string[]) {
   const state = life.international;
   const entry = state?.applications.find((item) => item.id === id);
-  if (!state || !entry || !Array.isArray(members) || !Array.isArray(vehicles)) return 'Choose an approved application.';
-  const quote = emigrationQuote(life, entry, members, vehicles);
+  if (!state || !entry || !Array.isArray(members) || !Array.isArray(vehicles) || (pets !== undefined && !Array.isArray(pets))) {
+    return 'Choose an approved application.';
+  }
+  const quote = emigrationQuote(life, entry, members, vehicles, pets);
   if (quote.issue) return quote.issue;
   const origin = life.character.city;
+  const householdPetsBefore = familyPets(life);
   const country = quote.country;
   const citizen = isCitizen(life, country);
   const type = citizen ? 'permanent' : 'temporary';
@@ -281,10 +289,14 @@ export function emigrate(life: Life, id: string, members: string[], vehicles: st
     pathway: entry.pathway, residence: citizen ? 'citizen' : type, members: quote.members.map(({ person, campus }) =>
       ({ id: person.id, name: person.name, residence: npcCitizenships(life, person).has(country) ? 'citizen' : 'temporary',
         ...(campus ? { school: campus.id } : {}) })),
-    vehicles: [...vehicles], cost: quote.total, ...(offer ? { jobOffer: offer.id } : {}) };
+    vehicles: [...vehicles], cost: quote.total, ...(offer ? { jobOffer: offer.id } : {}),
+    ...(quote.pets.selected.length ? { petCosts: { base: quote.baseTotal, items: quote.pets.selected.map(({ pet, owner, transport, documents }) =>
+      ({ id: pet.id, owner, transport, documents })) } } : {}) };
   recordNpcArrivals(life, move);
   state.moves.push(move);
   postTransaction(life, migrationReceipt(entry.id), -quote.total, 'travel');
+  movePetsInternationally(life, quote.pets, entry.city, entry.id);
+  recordPetsStaying(life, householdPetsBefore, members, origin);
   recordNotice(life, 'life', 'A New Country', `I moved from ${origin} to ${entry.city}, ${countries[country].name}.` +
     (people.length ? ` ${introductionsList(people)} moved with me.` : '') +
     (partnerAbroad ? ` ${partnerAbroad.person.name} stayed in ${origin}.${partnerAbroad.reason ? ` ${partnerAbroad.reason}` : ''}` : '') +

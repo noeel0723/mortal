@@ -7,6 +7,7 @@ import { employerById } from '../src/data/employers';
 import { jobById } from '../src/data/jobs';
 import { assetById } from '../src/data/shops';
 import { emigrationQuote, immigrationQuote } from '../src/engine/migration';
+import { petForId } from '../src/engine/petOwnership';
 import { migrationPathLabels, migrationPaths } from '../src/engine/migrationTypes';
 import type { ImmigrationApplication, MigrationPath } from '../src/engine/migrationTypes';
 import type { ImmigrationTuitionFunding } from '../src/engine/migrationTypes';
@@ -80,12 +81,15 @@ function ConfirmMove({ life, application, close }: { life: Life; application: Im
   const { dispatch, busy, problem } = useGame();
   const [members, setMembers] = useState<string[]>([]);
   const [vehicles, setVehicles] = useState<string[]>([]);
-  const quote = emigrationQuote(life, application, members, vehicles);
+  const [excludedPets, setExcludedPets] = useState<string[]>([]);
+  const fullQuote = emigrationQuote(life, application, members, vehicles);
+  const pets = fullQuote.pets.items.filter(({ pet }) => !excludedPets.includes(pet.id)).map(({ pet }) => pet.id);
+  const quote = excludedPets.length ? emigrationQuote(life, application, members, vehicles, pets) : fullQuote;
   const pick = (ids: string[], id: string, checked: boolean) => checked ? [...ids, id] : ids.filter((entry) => entry !== id);
   return <DetailDialog title={`Confirm Move to ${application.city}`} titleIcon={<Icon name="world" />} variant="activity" onDismiss={close}>
     <form className="activity-form field-grid" onSubmit={(event) => {
       event.preventDefault();
-      if (!quote.issue && !busy) void dispatch({ type: 'emigrate', id: application.id, members, vehicles }).then((ok) => { if (ok) close(); });
+      if (!quote.issue && !busy) void dispatch({ type: 'emigrate', id: application.id, members, vehicles, pets }).then((ok) => { if (ok) close(); });
     }}>
       {quote.family.length > 0 && <fieldset className="vacation-companions"><legend>Family traveling with you</legend>
         {quote.family.map(({ person, reason, plan }) => <label key={person.id}>
@@ -103,12 +107,21 @@ function ConfirmMove({ life, application, close }: { life: Life; application: Im
           <span>{assetById.get(asset.id)?.name}</span></label>)}
         <small>Unselected vehicles stay in their current city and can be sold through Assets.</small>
       </fieldset>}
+      {quote.pets.items.length > 0 && <fieldset className="vacation-companions"><legend>Pets moving with their owners</legend>
+        {quote.pets.items.map(({ pet, issue, transport, documents }) => <label key={pet.id}>
+          <input type="checkbox" checked={pets.includes(pet.id)}
+            onChange={(event) => setExcludedPets(pick(excludedPets, pet.id, !event.target.checked))} />
+          <span>{pet.name}<small>{issue ?? `Transport ${money(transport)} · Documents ${money(documents)}`}</small></span>
+        </label>)}
+        <small>These are Mortal’s travel rules. To leave a pet behind, arrange care with a new owner before moving.</small>
+      </fieldset>}
       <Rows items={[
         { label: 'Moving and travel', value: money(quote.moving) },
         { label: 'Administrative costs', value: money(quote.administration) },
         { label: 'Initial housing', value: quote.housing ? 'Owned home' : money(quote.rent) },
         { label: 'Vehicle import costs', value: money(quote.imports) },
         ...(quote.validVehicles.length ? [{ label: 'Import method', value: quote.importMethod }] : []),
+        ...(quote.pets.items.length ? [{ label: 'Pet transport and documents', value: money(quote.pets.total) }] : []),
         { label: 'Total due', value: money(quote.total) },
       ]} />
       {quote.issue && <p role="status">{quote.issue}</p>}
@@ -321,6 +334,8 @@ function MigrationHistory({ life }: { life: Life }) {
           const vehicle = life.property.owned.find(({ ownershipId }) => ownershipId === id);
           return (vehicle && assetById.get(vehicle.id)?.name) ?? id;
         }).join(', ') }] : []),
+        ...(move.petCosts ? [{ label: 'Pets relocated', value: move.petCosts.items.map(({ id }) => petForId(life, id)?.name ?? id).join(', ') },
+          { label: 'Pet transport and documents', value: money(move.petCosts.items.reduce((sum, item) => sum + item.transport + item.documents, 0)) }] : []),
         { label: 'Relocation expenses', value: money(move.cost) },
       ]} /></div></section>)}
     {!!(changes.length || naturalizations.length) && <section className="play-group"><h2>Status Changes</h2><div className="play-group-content"><Rows items={[

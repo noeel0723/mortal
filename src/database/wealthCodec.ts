@@ -198,7 +198,8 @@ export function validateWealth(life: Life) {
         break;
       case 'pet':
         if (category !== 'pets' || typeof detail.ref !== 'string' || amount > 0 ||
-          (amount === 0 && detail.purpose !== 'annual-care')) return false;
+          (amount === 0 && detail.purpose !== 'annual-care') ||
+          (detail.purpose === 'veterinary' && typeof detail.visit !== 'string')) return false;
         break;
       case 'pension': {
         const credit = pensionByYear.get(year);

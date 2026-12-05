@@ -1,5 +1,6 @@
 import type { City, CountryId } from '../data/geography.ts';
 import type { FreelanceGig } from '../data/freelanceGigs.ts';
+import type { VeterinaryService } from './petTypes.ts';
 
 export const livingCategories = ['housing', 'food-utilities', 'transport', 'personal'] as const;
 export type LivingCategory = typeof livingCategories[number];
@@ -10,6 +11,7 @@ export type TransactionCategory = typeof transactionCategories[number];
 export type TransactionDetail = { kind: 'savings'; delta: number } | { kind: 'loan' | 'asset'; ref: string } |
   { kind: 'pet'; ref: string; purpose?: 'acquisition' } |
   { kind: 'pet'; ref: string; purpose: 'annual-care'; careYear: number; due: number; city: City } |
+  { kind: 'pet'; ref: string; purpose: 'veterinary'; service: VeterinaryService; visit: string } |
   { kind: 'pension'; employer: number } | { kind: 'fund'; ref: string; units: number; basis: number } |
   { kind: 'freelance'; gig: FreelanceGig['id']; hours: number; hourlyRate: number };
 export type IncomeSource = { country: CountryId; amount: number };

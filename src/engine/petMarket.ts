@@ -19,7 +19,7 @@ function weightedBreed(pool: PetBreed[], source: PetSource, roll: number) {
   return pool[pool.length - 1]!;
 }
 
-function buildListing(life: Life, breed: PetBreed, source: PetSource, id: string, price: number): PetListing {
+export function buildPetListing(life: Life, breed: PetBreed, source: PetSource, id: string, price: number): PetListing {
   const random = npcRandom(life, id, life.year);
   const shelter = source === 'shelter';
   const age = shelter ? random.integer(0, Math.max(2, breed.lifespan[0] - 2)) : random.next() < 0.75 ? 0 : 1;
@@ -56,15 +56,14 @@ export function petMarket(life: Life, source: PetSource, species?: PetSpecies) {
       if (source === 'store') pool.splice(pool.indexOf(breed), 1);
       if (claimed.has(id)) continue;
       const price = Math.max(1, localExpense(world, city, source === 'shelter' ? breed.adoptionFee : breed.purchasePrice));
-      listings.push(buildListing(life, breed, source, id, price));
+      listings.push(buildPetListing(life, breed, source, id, price));
     }
     return listings;
   });
 }
 
-export function petAnnualCare(life: Life, breed: PetBreed) {
-  const city = life.character.city;
-  return Math.max(1, localExpense(worldForCity(life, city), city, breed.annualCare));
+export function petAnnualCare(life: Life, breed: PetBreed, city = life.character.city, world = worldForCity(life, city)) {
+  return Math.max(1, localExpense(world, city, breed.annualCare));
 }
 
 const generalNames = ['Max', 'Luna', 'Milo', 'Coco', 'Bella', 'Leo', 'Mochi', 'Simba', 'Oliver', 'Nala'] as const;
@@ -73,7 +72,7 @@ const regionalNames: Partial<Record<CountryId, readonly [string, ...string[]]>> 
   id: ['Bubu', 'Oyen', 'Boni', 'Kiko', 'Belang', 'Milo'],
 };
 
-export function suggestedPetName(life: Life, listing: PetListing) {
-  const names = regionalNames[countryOf(life.character.city)] ?? generalNames;
+export function suggestedPetName(life: Life, listing: PetListing, city = life.character.city) {
+  const names = regionalNames[countryOf(city)] ?? generalNames;
   return npcRandom(life, `pet-name:${listing.id}`, life.year).pick(names);
 }

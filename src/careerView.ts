@@ -226,6 +226,7 @@ export function financeOverview(life: Life, year: number) {
   const projection = Object.values(livingBudget(life)).reduce((sum, cost) => sum + cost, 0);
   let net = 0;
   let petAcquisitionCosts = 0;
+  let veterinaryCosts = 0;
   let petCareCosts = 0;
   let petCareDue = 0;
   const capital = new Set(['savings-transfer', 'investment-trade', 'loan-disbursement', 'loan-principal', 'asset-sale', 'shopping']);
@@ -237,6 +238,8 @@ export function financeOverview(life: Life, year: number) {
       if (entry.detail.purpose === 'annual-care') {
         petCareCosts -= entry.amount;
         petCareDue += entry.detail.due;
+      } else if (entry.detail.purpose === 'veterinary') {
+        veterinaryCosts -= entry.amount;
       } else {
         petAcquisitionCosts -= entry.amount;
       }
@@ -256,6 +259,7 @@ export function financeOverview(life: Life, year: number) {
     ...(totals.has('medical') ? [{ label: 'Doctor visits', value: money(Math.abs(totals.get('medical')!)) }] : []),
     ...(totals.has('shopping') ? [{ label: 'Asset purchases', value: money(Math.abs(totals.get('shopping')!)) }] : []),
     ...(petAcquisitionCosts ? [{ label: 'Pet acquisitions', value: money(petAcquisitionCosts) }] : []),
+    ...(veterinaryCosts ? [{ label: 'Veterinary fees', value: money(veterinaryCosts) }] : []),
     ...(petCareDue ? [{ label: 'Annual pet care paid', value: `${money(petCareCosts)} of ${money(petCareDue)}` }] : []),
     { label: 'Scholarships', value: money(totals.get('scholarship') ?? 0) },
     { label: 'Net savings', value: money(net) },

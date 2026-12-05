@@ -1,26 +1,24 @@
 import { petBreedFor } from '../data/petBreeds.ts';
 import { record } from './journal.ts';
-import { npcRandom } from './npcs.ts';
+import { allContacts, isFamily, npcProfile, npcRandom } from './npcs.ts';
 import { initialPetCare, petAge, petKind } from './petCare.ts';
+import { askParentForPet } from './petHousehold.ts';
 import { runPetInteraction } from './petInteractions.ts';
-import { petMarket } from './petMarket.ts';
-import { normalizePetName, petAcquisitionAge, petOwnershipLimit, petSources } from './petTypes.ts';
-import type { HistoricalPet, Pet, PetAction, PetListing } from './petTypes.ts';
+import { petAnnualCare, petMarket } from './petMarket.ts';
+import { initialPetOwnership, petCanMeet, petForId, petLocal, petOwner, petOwnerName, petPlacementIssue, petRecords, replacePet, transferPet } from './petOwnership.ts';
+import { normalizePetName, petAcquisitionAge, petSources } from './petTypes.ts';
+import type { Pet, PetAction, PetListing } from './petTypes.ts';
+import { performPetVeterinary } from './petVeterinary.ts';
+import { findContact } from './school.ts';
 import type { Life } from './types.ts';
 
-const petRecords = (life: Life) => life.pets?.records ?? [];
-export const ownedPets = (life: Life) => petRecords(life).filter(({ status }) => status === 'owned');
-export const petHistory = (life: Life) => petRecords(life).filter((pet): pet is HistoricalPet => pet.status !== 'owned');
-export const petForId = (life: Life, id: string | undefined) => petRecords(life).find((pet) => pet.id === id);
-
-function replacePet(life: Life, pet: Pet) {
-  life.pets = { records: petRecords(life).map((item) => item.id === pet.id ? pet : item) };
-}
+export { ownedPets, petHistory, petForId } from './petOwnership.ts';
 
 export function petAcquisitionIssue(life: Life, listing: PetListing) {
-  if (life.character.causeOfDeath || life.pending) return 'Pet acquisition is unavailable right now.';
+  if (life.character.causeOfDeath || life.pending || life.travel?.active) return 'Pet acquisition is unavailable right now.';
   if (life.character.age < petAcquisitionAge) return `You can adopt or buy a pet from age ${petAcquisitionAge}.`;
-  if (ownedPets(life).length >= petOwnershipLimit) return `You can own up to ${petOwnershipLimit} pets.`;
+  const placement = petPlacementIssue(life, listing, 'self');
+  if (placement) return placement;
   if (life.character.bank < listing.price) return 'You don’t have enough money for this pet.';
   return null;
 }
@@ -41,11 +39,59 @@ function acquisitionNarrative(life: Life, pet: Pet) {
   return npcRandom(life, `pet-journey:${pet.id}`, life.year).pick(variants);
 }
 
+export function petTransferIssue(life: Life, pet: Pet, recipient = 'self') {
+  if (pet.status !== 'owned' || !pet.ownership.known || !petLocal(life, pet) || life.character.age < 18 || life.character.causeOfDeath ||
+    life.pending || petOwner(pet) === recipient || petOwner(pet) !== 'self' && recipient !== 'self') return 'This transfer is unavailable.';
+  if (pet.ownership.transfers.some(({ year, reason }) => year === life.year && reason === 'family-transfer')) {
+    return 'This pet already changed households by agreement this year.';
+  }
+  const reserve = petAnnualCare(life, petBreedFor(pet.breedId)!);
+  if (recipient !== 'self') {
+    const person = findContact(life, recipient);
+    if (!person?.alive || !isFamily(life, recipient) || person.age < 18 || person.health < 32 ||
+      person.city !== life.character.city) return 'Choose a suitable adult family member in your city.';
+    const profile = npcProfile(life, person);
+    if (person.bond.trust < 56 && profile.traits.empathy < 65) return `${person.name} is not ready to assume care.`;
+    if (profile.savings < reserve) return `${person.name} cannot afford a year of care.`;
+    return petPlacementIssue(life, pet, recipient, pet.id);
+  }
+  const owner = findContact(life, petOwner(pet));
+  if (!owner?.alive || !isFamily(life, owner.id)) return 'Only a family caregiver can authorize this transfer.';
+  const skill = npcProfile(life, owner);
+  if (owner.bond.trust < 56 && skill.traits.empathy < 65) return `${owner.name} would prefer to keep responsibility for ${pet.name}.`;
+  if (life.character.bank < reserve) return 'Set aside enough for the first year of care.';
+  return petPlacementIssue(life, pet, 'self', pet.id);
+}
+
+export const petTransferRecipients = (life: Life, pet: Pet) =>
+  petOwner(pet) !== 'self' ? [] : allContacts(life).filter((person) => isFamily(life, person.id) && !petTransferIssue(life, pet, person.id));
+
 export function performPetAction(life: Life, action: PetAction) {
   if (life.character.causeOfDeath || life.pending) return 'Pet care is unavailable right now.';
+  if (action.type === 'ask-parent-pet') return askParentForPet(life, action);
+  if (action.type === 'pet-vet') return performPetVeterinary(life, action);
   if (action.type !== 'acquire-pet') {
     const pet = petForId(life, action.pet);
     if (!pet || pet.status !== 'owned') return 'This pet is no longer in your care.';
+    if (action.type === 'meet-pet') {
+      if (!petCanMeet(life, pet)) return 'This pet is not available to meet right now.';
+      replacePet(life, { ...pet, relationship: Math.max(20, pet.relationship), ownership: { ...pet.ownership, known: true } });
+      record(life, 'family', `${petOwnerName(life, pet)} introduced me to ${pet.name}, their ${petKind(pet)}.`);
+      return null;
+    }
+    if (action.type === 'transfer-pet') {
+      if (action.confirmed !== true) return 'Confirm the change of ownership.';
+      const recipient = action.recipient ?? 'self';
+      const issue = petTransferIssue(life, pet, recipient);
+      if (issue) return issue;
+      replacePet(life, transferPet(life, pet, recipient, 'family-transfer'));
+      record(life, 'family', recipient === 'self' ? `${petOwnerName(life, pet)} agreed to transfer responsibility for ${pet.name} to me.` :
+        `${findContact(life, recipient)?.name} agreed to take over ownership and care of ${pet.name}.`);
+      return null;
+    }
+    if (action.type !== 'interact-pet' && (petOwner(pet) !== 'self' || life.character.age < 18 || !petLocal(life, pet))) {
+      return 'Only the adult owner can manage this pet.';
+    }
     if (action.type === 'rename-pet') {
       const name = normalizePetName(action.name);
       if (!name) return 'Enter a valid pet name.';
@@ -77,7 +123,8 @@ export function performPetAction(life: Life, action: PetAction) {
   if (issue) return issue;
   const { price, ...animal } = listing;
   const pet: Pet = { ...animal, name, status: 'owned', relationship: 35,
-    acquisition: { source: action.source, year: life.year, city: life.character.city, price }, care: initialPetCare(life, animal) };
+    acquisition: { source: action.source, year: life.year, city: life.character.city, price }, care: initialPetCare(life, animal),
+    ownership: initialPetOwnership('player-market', 'self', true) };
   life.pets = { records: [...petRecords(life), pet] };
   record(life, 'family', acquisitionNarrative(life, pet), { bank: -price }, 'pets', undefined, { kind: 'pet', ref: pet.id, purpose: 'acquisition' });
   return null;

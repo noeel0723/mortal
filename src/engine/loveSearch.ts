@@ -43,7 +43,8 @@ export function discardSearchMatch(life: Life, id: string) {
   if (id === `npc-hookup-${life.year}`) life.usedActions.push(key('hookup'));
   if (life.character.genetics?.biologicalParents?.includes(id) ||
     allContacts(life).some(({ genetics }) => genetics?.biologicalParents?.includes(id)) ||
-    life.social.pregnancies?.some(({ mother, father }) => mother === id || father === id)) return;
+    life.social.pregnancies?.some(({ mother, father }) => mother === id || father === id) ||
+    life.pets?.records.some(({ ownership }) => ownership.firstOwner === id || ownership.transfers.some(({ to }) => to === id))) return;
   life.social.people = life.social.people.filter((person) => person.id !== id);
   delete life.social.profiles[id];
   delete life.social.relationships[id];

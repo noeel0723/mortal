@@ -2,10 +2,15 @@ import { useState } from 'react';
 import { isPetSpecies, petBreedFor, petBreeds, petSpecies, petSpeciesIds } from '../src/data/petBreeds';
 import type { PetBreed } from '../src/data/petBreeds';
 import { petConditions } from '../src/data/petConditions';
-import { activePetConditions, petAge, petBond, petLifeStage } from '../src/engine/petCare';
-import { petInteractionIssue } from '../src/engine/petInteractions';
+import { activePetConditions, petAge, petBond, petLifeStage, preventiveUntil } from '../src/engine/petCare';
+import { askParentPetIssue } from '../src/engine/petHousehold';
+import { petInteractionAge, petInteractionIssue } from '../src/engine/petInteractions';
 import { petAnnualCare, petMarket, suggestedPetName } from '../src/engine/petMarket';
-import { ownedPets, petAcquisitionIssue, petForId, petHistory } from '../src/engine/pets';
+import { petAcquisitionIssue, petTransferIssue, petTransferRecipients } from '../src/engine/pets';
+import { familyPets, householdOwnerIds, knownNpcPets, ownedPets, petCanMeet, petCaregivers, petCity, petForId, petHistory, petLocal,
+  petOwner, petOwnerName, petPlacementIssue, petRecords } from '../src/engine/petOwnership';
+import { veterinaryPayer } from '../src/engine/petVeterinary';
+import { findContact } from '../src/engine/school';
 import { normalizePetName, petBehaviors, petInteractionLimits, petNameLimit, petNeeds, petSourceNames } from '../src/engine/petTypes';
 import type { Pet, PetBehavior, PetInteraction, PetListing, PetSource } from '../src/engine/petTypes';
 import type { Life } from '../src/engine/types';
@@ -17,6 +22,7 @@ import { PetPortrait } from './petPortrait';
 import { FlatDirectory, MenuRow, PageMeter } from './playDirectory';
 import type { Navigate } from './playPages';
 import { Button, Feedback, Rows } from './ui';
+import { VeterinaryPage, VeterinaryRecords } from './veterinaryPages';
 
 export const petPages = {
   pets: 'Pets',
@@ -28,13 +34,21 @@ export const petPages = {
   'my-pets': 'My Pets',
   'pet-history': 'Pet History',
   'pet-profile': 'Pet Profile',
+  'family-pets': 'Family Pets',
+  'npc-pets': 'Pets',
+  'ask-pet': 'Ask for a Pet',
+  veterinarian: 'Veterinarian',
+  'pet-medical': 'Veterinary Records',
 } as const;
 
 export function petPageTitle(life: Life, page: string, detail?: string) {
   if (page === 'shelter-pets' && isPetSpecies(detail)) return `Available ${petSpecies[detail].plural}`;
   if (page === 'store-pets' && isPetSpecies(detail)) return petSpecies[detail].plural;
   if (page === 'pet-breed') return petBreedFor(detail)?.name;
-  if (page === 'pet-profile') return petForId(life, detail?.split('~')[0])?.name;
+  if (page === 'pet-profile') {
+    const pet = petForId(life, detail?.split('~')[0]);
+    return pet?.ownership.known ? pet.name : undefined;
+  }
   return undefined;
 }
 
@@ -43,9 +57,11 @@ const animalDetails = (life: Life, animal: Pet | PetListing) => `${animal.sex} �
 const ownershipPeriod = (pet: Pet) => pet.ending && pet.ending.year !== pet.acquisition.year ?
   `${pet.acquisition.year}–${pet.ending.year}` : String(pet.acquisition.year);
 
-export function OwnedPetRows({ life, open }: { life: Life; open: (id: string) => void }) {
-  return ownedPets(life).map((pet) =>
-    <MenuRow key={pet.id} title={pet.name} detail={`${petBreedFor(pet.breedId)?.name} · ${animalDetails(life, pet)}`}
+export function OwnedPetRows({ life, open, pets = ownedPets(life), showOwner = false }: {
+  life: Life; open: (id: string) => void; pets?: readonly Pet[]; showOwner?: boolean;
+}) {
+  return pets.map((pet) =>
+    <MenuRow key={pet.id} title={pet.name} detail={`${petBreedFor(pet.breedId)?.name} · ${animalDetails(life, pet)}${showOwner ? ` · ${petOwnerName(life, pet)}` : ''}`}
       avatar={<PetPortrait species={pet.species} breedId={pet.breedId} size="compact" />} chevron onClick={() => open(pet.id)}>
       <PageMeter label="Relationship" value={pet.relationship} />
     </MenuRow>);
@@ -84,6 +100,57 @@ function PetNameField({ value, change }: { value: string; change: (name: string)
     <input value={value} onChange={(event) => change(event.target.value)} required autoComplete="off" />
     <small>Up to {petNameLimit} characters.</small>
   </label>;
+}
+
+function AskPetPage({ life, go }: { life: Life; go: Navigate }) {
+  const parents = petCaregivers(life);
+  const { dispatch, busy, problem } = useGame();
+  const [parent, setParent] = useState(parents[0]?.id ?? '');
+  const [source, setSource] = useState<PetSource>('shelter');
+  const [id, setId] = useState('');
+  const [name, setName] = useState<string>();
+  const [answer, setAnswer] = useState<string>();
+  const [allowAlternate, setAllowAlternate] = useState(false);
+  const listings = petMarket(life, source);
+  const selected = listings.find((listing) => listing.id === id) ?? listings[0];
+  const petName = normalizePetName(name ?? (selected ? suggestedPetName(life, selected) : ''));
+  const issue = askParentPetIssue(life) ?? (selected ? petPlacementIssue(life, selected, parent) : 'No pets are available from this source.');
+  return <div className="pet-profile">
+    <form className="activity-form field-grid" onSubmit={(event) => {
+      event.preventDefault();
+      if (busy || issue || !selected || !petName) return;
+      void dispatch({ type: 'ask-parent-pet', parent, source, listing: selected.id, name: petName, price: selected.price, allowAlternate }).then((ok) => {
+        if (!ok) return;
+        const current = useGame.getState().slot?.life;
+        const newest = current?.pets?.records.at(-1);
+        if (newest && newest.ownership.origin === 'parent-market' && newest.acquisition.year === life.year &&
+          !petForId(life, newest.id)) go('pet-profile', `${newest.id}~family-pets`);
+        else setAnswer(current?.journal.at(-1)?.text);
+      });
+    }}>
+      <label>Caregiver<select value={parent} onChange={(event) => setParent(event.target.value)}>
+        {parents.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+      </select></label>
+      <label>Source<select value={source} onChange={(event) => { setSource(event.target.value === 'store' ? 'store' : 'shelter'); setId(''); setName(undefined); }}>
+        <option value="shelter">Animal Shelter</option><option value="store">Pet Store</option>
+      </select></label>
+      <label>Pet<select value={selected?.id ?? ''} onChange={(event) => { setId(event.target.value); setName(undefined); }}>
+        {listings.map((listing) => <option key={listing.id} value={listing.id}>{petBreedFor(listing.breedId)?.name} · {animalDetails(life, listing)} · {money(listing.price)}</option>)}
+      </select></label>
+      {selected && <>
+        <div className="pet-dialog-profile">
+          <PetPortrait species={selected.species} breedId={selected.breedId} size="large" />
+          <div><strong>{petBreedFor(selected.breedId)?.name}</strong><p>{animalDetails(life, selected)}</p></div>
+        </div>
+        <PetNameField value={name ?? suggestedPetName(life, selected)} change={setName} />
+      </>}
+      <label className="pet-checkbox"><input type="checkbox" checked={allowAlternate}
+        onChange={(event) => setAllowAlternate(event.target.checked)} /> Accept a cheaper shelter pet of the same species.</label>
+      {issue && <p role="status">{issue}</p>}
+      <Feedback error={problem} notice={answer} />
+      <Button type="submit" kind="primary" disabled={busy || !!issue || !petName}>Ask Caregiver</Button>
+    </form>
+  </div>;
 }
 
 function AcquirePetDialog({ life, listing, source, current, close, go }: {
@@ -193,22 +260,34 @@ function RehomePetDialog({ pet, close }: { pet: Pet; close: () => void }) {
 }
 
 function latestCare(life: Life, pet: Pet) {
+  const npc = pet.ownership.npcCare.at(-1);
   for (let index = life.transactions.length - 1; index >= 0; index -= 1) {
     const { amount, detail } = life.transactions[index]!;
     if (detail?.kind === 'pet' && detail.purpose === 'annual-care' && detail.ref === pet.id) {
-      return { year: detail.careYear, paid: -amount, due: detail.due };
+      if (!npc || detail.careYear > npc.year) return { year: detail.careYear, paid: -amount, due: detail.due, owner: 'self' };
+      break;
     }
   }
-  return undefined;
+  return npc;
 }
 
-function OwnedPetProfile({ life, pet }: { life: Life; pet: Pet }) {
-  const { dispatch, busy } = useGame();
-  const [dialog, setDialog] = useState<'rename' | 'rehome' | 'train'>();
+function OwnedPetProfile({ life, pet, detail, go }: { life: Life; pet: Pet; detail: string; go: Navigate }) {
+  const { dispatch, busy, problem } = useGame();
+  const [dialog, setDialog] = useState<'rename' | 'rehome' | 'train' | 'transfer'>();
+  const [recipient, setRecipient] = useState('self');
   const [result, setResult] = useState<string>();
   const breed = petBreedFor(pet.breedId)!;
   const owned = pet.status === 'owned';
-  const actionable = owned && !life.character.causeOfDeath && !life.pending && life.notices.length === 0;
+  const history = detail.split('~')[1] === 'pet-history';
+  const actionable = owned && !history && !life.character.causeOfDeath && !life.pending && life.notices.length === 0;
+  const local = petLocal(life, pet);
+  const owner = petOwner(pet);
+  const inHousehold = householdOwnerIds(life).has(owner);
+  const manage = actionable && owner === 'self' && local;
+  const recipients = manage ? petTransferRecipients(life, pet) : [];
+  const transfer = actionable && (owner === 'self' ? recipients.length > 0 : !petTransferIssue(life, pet));
+  const veterinary = !history && veterinaryPayer(life, pet);
+  const vaccinated = preventiveUntil(pet);
   const conditions = activePetConditions(pet);
   const care = latestCare(life, pet);
   const behaviors: readonly PetBehavior[] = petBehaviors[pet.species];
@@ -232,12 +311,15 @@ function OwnedPetProfile({ life, pet }: { life: Life; pet: Pet }) {
       { label: petSpecies[pet.species].name, value: breed.name },
       { label: 'Sex and age', value: `${animalDetails(life, pet)} · ${petLifeStage(life, pet)}` },
       { label: 'Personality', value: pet.personality.join(' · ') },
+      { label: owned ? 'Owner' : 'Last Owner', value: petOwnerName(life, pet) },
+      { label: owned ? 'Residence' : 'Last Residence', value: petCity(pet) },
       { label: owned ? 'Health status' : 'Final status', value: status },
       ...(pet.status === 'deceased' ? [
         { label: 'Died', value: `${pet.ending.year} · ${ageLabel(pet.ending.age)}` },
         { label: 'Cause', value: pet.ending.cause },
       ] : pet.status === 'rehomed' ? [
         { label: 'Rehomed', value: `${pet.ending.year} · ${ageLabel(pet.ending.age)}` },
+        ...(pet.ending.reason === 'No eligible caregiver' ? [{ label: 'Reason', value: pet.ending.reason }] : []),
       ] : []),
     ]} />
     <div className="pet-meters">
@@ -253,11 +335,12 @@ function OwnedPetProfile({ life, pet }: { life: Life; pet: Pet }) {
             <PageMeter key={need} label={petNeeds[need]} value={pet.care.needs[need]} />)}
         </div>
       </section>
-      <section className="pet-profile-section">
+      {actionable && local && life.character.age >= 3 && <section className="pet-profile-section">
         <h2>Interactions</h2>
         <div className="pet-interactions">
           {(Object.keys(interactions) as PetInteraction[])
             .filter((interaction) => interaction === 'walk' ? pet.species === 'dog' : interaction !== 'enrichment' || pet.species === 'cat')
+            .filter((interaction) => life.character.age >= petInteractionAge[interaction] && (inHousehold || interaction === 'play' || interaction === 'spend-time'))
             .map((interaction) => {
               const { label, icon } = interactions[interaction];
               const limit = petInteractionLimits[interaction];
@@ -270,7 +353,7 @@ function OwnedPetProfile({ life, pet }: { life: Life; pet: Pet }) {
             })}
         </div>
         <Feedback notice={result} />
-      </section>
+      </section>}
     </>}
     {(learned.length > 0 || training.length > 0 || owned) && <section className="pet-profile-section">
       <h2>Training</h2>
@@ -287,37 +370,82 @@ function OwnedPetProfile({ life, pet }: { life: Life; pet: Pet }) {
       {actionable && (pet.health < 35 || conditions.some(({ severity }) => severity === 3)) &&
         <p className="pet-hint">Keep care gentle while your pet recovers. Walks and training are paused.</p>}
     </section>}
+    {(owned || pet.ownership.medical.length > 0) && <section className="pet-profile-section">
+      <h2>Veterinary care</h2>
+      {vaccinated !== undefined && <p className="pet-hint">
+        {owned && vaccinated > life.year ? `Preventive care valid until ${vaccinated}.` : `Last preventive coverage ended in ${vaccinated}.`}
+      </p>}
+      <div className="pet-interactions">
+        {veterinary && <MenuRow icon="medical" title="Veterinarian" chevron onClick={() => go('veterinarian', `${pet.id}~profile~${detail}`)} />}
+        <MenuRow icon="files" title="Medical Records" chevron onClick={() => go('pet-medical', detail)} />
+      </div>
+    </section>}
     <section className="pet-profile-section">
       <h2>Ownership</h2>
       <Rows items={[
-        { label: owned ? 'With you since' : 'Ownership period', value: ownershipPeriod(pet) },
-        { label: 'Source', value: `${petSourceNames[pet.acquisition.source]} · ${pet.acquisition.city}` },
+        { label: owned ? 'Recorded since' : 'Ownership period', value: ownershipPeriod(pet) },
+        { label: 'Source', value: `${pet.acquisition.source === 'existing' ? 'Family home' : petSourceNames[pet.acquisition.source]} · ${pet.acquisition.city}` },
         { label: 'Acquisition price', value: money(pet.acquisition.price) },
-        ...(owned ? [{ label: 'Estimated yearly care', value: money(petAnnualCare(life, breed)) }] : []),
-        ...(care ? [{ label: `Care paid for ${care.year}`, value: `${money(care.paid)} of ${money(care.due)}` }] : []),
+        ...(owned && !life.character.causeOfDeath ? [{ label: 'Estimated yearly care', value: money(petAnnualCare(life, breed, petCity(pet))) }] : []),
+        ...(care ? [{ label: `Care paid for ${care.year}`, value: `${money(care.paid)} of ${money(care.due)} · ${care.owner === 'self' ? 'You' : findContact(life, care.owner)?.name ?? 'Caregiver'}` }] : []),
+        ...pet.ownership.transfers.map(({ year, to, reason }, index) => ({ key: String(index), label: `Transfer · ${year}`,
+          value: `${to === 'self' ? 'You' : findContact(life, to)?.name ?? 'Caregiver'} · ${reason === 'family-transfer' ? 'Family agreement' : 'Succession'}` })),
       ]} />
     </section>
-    {owned && <div className="pet-management">
-      <Button icon="custom" disabled={!actionable || busy} onClick={() => setDialog('rename')}>Rename</Button>
-      <Button icon="home" disabled={!actionable || busy} onClick={() => setDialog('rehome')}>Rehome</Button>
+    {manage && <div className="pet-management">
+      <Button icon="custom" disabled={busy} onClick={() => setDialog('rename')}>Rename</Button>
+      <Button icon="home" disabled={busy} onClick={() => setDialog('rehome')}>Rehome</Button>
     </div>}
-    {actionable && dialog === 'rename' && <RenamePetDialog pet={pet} close={close} />}
-    {actionable && dialog === 'rehome' && <RehomePetDialog pet={pet} close={close} />}
+    {transfer && <Button icon="home" disabled={busy} onClick={() => {
+      setRecipient(owner === 'self' ? recipients[0]!.id : 'self');
+      setDialog('transfer');
+    }}>Request Ownership Transfer</Button>}
+    {transfer && dialog === 'transfer' && <DetailDialog title={`Transfer ownership of ${pet.name}?`} onDismiss={close}>
+      <p>{owner === 'self' ? 'Your chosen family member will become the owner and pay for future care.' :
+        `${petOwnerName(life, pet)} will transfer ownership to you. You’ll be responsible for future care costs.`}</p>
+      {owner === 'self' && <label className="pet-recipient">New owner<select value={recipient} onChange={(event) => setRecipient(event.target.value)}>
+        {recipients.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+      </select></label>}
+      <Feedback error={problem} />
+      <Button kind="primary" disabled={busy} onClick={() => {
+        void dispatch({ type: 'transfer-pet', pet: pet.id, recipient, confirmed: true }).then((ok) => { if (ok) close(); });
+      }}>Confirm Transfer</Button>
+    </DetailDialog>}
+    {manage && dialog === 'rename' && <RenamePetDialog pet={pet} close={close} />}
+    {manage && dialog === 'rehome' && <RehomePetDialog pet={pet} close={close} />}
     {actionable && dialog === 'train' && <TrainPetDialog life={life} pet={pet} close={close} act={act} />}
   </article>;
 }
 
 export function PetsPage({ life, page, detail, go }: { life: Life; page: keyof typeof petPages; detail?: string; go: Navigate }) {
   const [selected, setSelected] = useState<PetListing>();
+  const { dispatch, busy } = useGame();
+  if (page === 'ask-pet') return <AskPetPage life={life} go={go} />;
+  if (page === 'veterinarian') return <VeterinaryPage life={life} detail={detail} go={go} />;
+  if (page === 'pet-medical') {
+    const pet = petForId(life, detail?.split('~')[0]);
+    return pet?.ownership.known ? <VeterinaryRecords life={life} pet={pet} /> : <p className="play-empty">Pet records unavailable.</p>;
+  }
+  if (page === 'family-pets' || page === 'npc-pets') {
+    const owner = detail?.split('~')[0];
+    const discoverable = owner && page === 'npc-pets' ? petRecords(life).filter((pet) => petOwner(pet) === owner && petCanMeet(life, pet)) : [];
+    const pets = page === 'family-pets' ? familyPets(life) : owner ? knownNpcPets(life, owner) : [];
+    return <FlatDirectory label={page === 'family-pets' ? 'Family pets' : 'Known pets'}>
+      <OwnedPetRows life={life} pets={pets} showOwner open={(id) => go('pet-profile', page === 'family-pets' ? `${id}~family-pets` : `${id}~npc-pets~${detail}`)} />
+      {discoverable.map((pet) => <MenuRow key={pet.id} icon="pet" title="Meet their pet" disabled={busy}
+        onClick={() => { void dispatch({ type: 'meet-pet', pet: pet.id }); }} />)}
+      {!pets.length && !discoverable.length && <p className="play-empty">No pets to show right now.</p>}
+    </FlatDirectory>;
+  }
   if (page === 'pet-history') {
-    const history = petHistory(life).sort((a, b) => b.ending.year - a.ending.year);
+    const history = petHistory(life).sort((a, b) => (b.ending?.year ?? life.year) - (a.ending?.year ?? life.year));
     return <FlatDirectory label="Previous companions">
       {!history.length && <p className="play-empty">No previous companions to show yet.</p>}
       {history.map((pet) => <MenuRow key={pet.id} title={pet.name} chevron
-        detail={`${petBreedFor(pet.breedId)?.name} · ${ageLabel(pet.ending.age)}`}
+        detail={`${petBreedFor(pet.breedId)?.name} · ${ageLabel(petAge(life, pet))}`}
         avatar={<PetPortrait species={pet.species} breedId={pet.breedId} size="compact" />}
         onClick={() => go('pet-profile', `${pet.id}~pet-history`)}>
-        <span className="play-row-detail">{pet.status === 'deceased' ? 'Deceased' : 'Rehomed'} · {ownershipPeriod(pet)}</span>
+        <span className="play-row-detail">{pet.status === 'deceased' ? 'Deceased' : pet.status === 'rehomed' ? 'Rehomed' : 'Transferred'} · {ownershipPeriod(pet)}</span>
       </MenuRow>)}
     </FlatDirectory>;
   }
@@ -335,11 +463,17 @@ export function PetsPage({ life, page, detail, go }: { life: Life; page: keyof t
         <MenuRow icon="cart" title="Pet Store" detail="Browse dog and cat breeds." chevron onClick={() => go('pet-store')} />
       </>}
       {!myPets && <MenuRow icon="dogWalk" title="My Pets" detail="Care for your pets and revisit previous companions." chevron onClick={() => go('my-pets')} />}
+      {!myPets && familyPets(life).length > 0 && <MenuRow icon="family" title="Family Pets" detail="Meet your household’s pets." chevron onClick={() => go('family-pets')} />}
+      {!myPets && life.character.age >= 6 && life.character.age < 18 && petCaregivers(life).length > 0 &&
+        <MenuRow icon="support" title="Ask for a Pet" detail="Ask a caregiver about adopting or buying a pet." chevron onClick={() => go('ask-pet')} />}
+      {!myPets && petRecords(life).some((pet) => veterinaryPayer(life, pet)) &&
+        <MenuRow icon="medical" title="Veterinarian" detail="Find veterinary care for your pets." chevron onClick={() => go('veterinarian')} />}
     </FlatDirectory>;
   }
   if (page === 'pet-profile') {
     const pet = petForId(life, detail?.split('~')[0]);
-    return pet ? <OwnedPetProfile key={pet.id} life={life} pet={pet} /> : <p className="play-empty">Pet profile unavailable.</p>;
+    return pet?.ownership.known ? <OwnedPetProfile key={pet.id} life={life} pet={pet} detail={detail ?? pet.id} go={go} /> :
+      <p className="play-empty">Pet profile unavailable.</p>;
   }
   if (page === 'animal-shelter' || page === 'pet-store') {
     const shelter = page === 'animal-shelter';

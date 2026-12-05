@@ -3,7 +3,8 @@ import { petConditionHistoryLimit, petConditionIds, petConditions } from '../dat
 import type { PetCondition } from '../data/petConditions.ts';
 import { clamp, record } from './journal.ts';
 import { npcRandom } from './npcs.ts';
-import { activePetConditions, petAge, petLifeStage } from './petCare.ts';
+import { activePetConditions, petAge, petLifeStage, preventiveUntil } from './petCare.ts';
+import { petLocal } from './petOwnership.ts';
 import type { Pet } from './petTypes.ts';
 import type { Life } from './types.ts';
 
@@ -20,6 +21,7 @@ export function progressPetHealth(life: Life, pet: Pet, funded: number) {
   const risk = .033 + vulnerable + shortfall + (senior ? .035 : 0) +
     Math.max(0, 55 - nutrition) / 440 + Math.max(0, 50 - cleanliness) / 550 + Math.max(0, 55 - pet.health) / 650;
   let conditionDamage = 0;
+  const tell = pet.ownership.known && (petLocal(life, pet) || pet.relationship >= 45);
 
   if (existing) {
     const condition = petConditions[existing.id];
@@ -31,7 +33,7 @@ export function progressPetHealth(life: Life, pet: Pet, funded: number) {
       { ...existing, status: 'recovered', severity, recovery, resolvedYear: life.year } : { ...existing, severity, recovery };
     pet.care.conditions = pet.care.conditions.map((item) => item === existing ? updated : item);
     if (updated.status === 'recovered') {
-      record(life, 'family', `${pet.name} recovered from ${condition.label.toLowerCase()} over the year.`);
+      if (tell) record(life, 'family', `${pet.name} recovered from ${condition.label.toLowerCase()} over the year.`);
     } else {
       conditionDamage = Math.max(1, condition.damage * updated.severity - Math.floor(recovery / 18));
     }
@@ -49,14 +51,17 @@ export function progressPetHealth(life: Life, pet: Pet, funded: number) {
     });
     let choice = random.next() * weights.reduce((total, weight) => total + weight, 0);
     const selected = candidates.find((_, index) => (choice -= weights[index]!) < 0) ?? candidates[0]!;
-    const roll = random.next();
-    const severity = roll < (pet.health < 42 || oldAge > 3 ? .15 : .025) ? 3 : roll < .29 ? 2 : 1;
-    pet.care.conditions = [...pet.care.conditions, {
-      id: selected, onsetYear: life.year, severity, recovery: 0, status: 'active' as const,
-    }].slice(-petConditionHistoryLimit);
-    conditionDamage = petConditions[selected].damage * severity;
-    record(life, 'family', `${pet.name} developed ${petConditions[selected].label.toLowerCase()}. ` +
-      (severity === 3 ? 'I kept care gentle while my pet rested.' : 'I kept an eye on my pet and allowed time to recover.'));
+    const prevented = selected === 'digestive-upset' && (preventiveUntil(pet) ?? 0) > life.year - 1 && random.next() < .55;
+    if (!prevented) {
+      const roll = random.next();
+      const severity = roll < (pet.health < 42 || oldAge > 3 ? .15 : .025) ? 3 : roll < .29 ? 2 : 1;
+      pet.care.conditions = [...pet.care.conditions, {
+        id: selected, onsetYear: life.year, severity, recovery: 0, status: 'active' as const,
+      }].slice(-petConditionHistoryLimit);
+      conditionDamage = petConditions[selected].damage * severity;
+      if (tell) record(life, 'family', `${pet.name} developed ${petConditions[selected].label.toLowerCase()}. ` +
+        (severity === 3 ? 'Gentle care and rest were needed.' : 'The condition needed some time and attention.'));
+    }
   }
 
   const careBenefit = Math.round((nutrition + cleanliness - 112) / 12);

@@ -25,6 +25,7 @@ export type MigrationRecord = {
   application: string; origin: City; destination: City; year: number; age: number; pathway: MigrationPath;
   members: { id: string; name: string; residence: 'citizen' | 'temporary'; school?: string }[];
   vehicles: string[]; cost: number; residence: 'citizen' | Residence['type'];
+  petCosts?: { base: number; items: { id: string; owner: string; transport: number; documents: number }[] };
   jobOffer?: string;
 };
 export type ResidencyChange = { country: CountryId; year: number; kind: 'renewal' | 'permanent'; fee: number };
@@ -49,7 +50,7 @@ export type MigrationAction =
   | { type: 'immigration-decide' | 'immigration-withdraw'; id: string }
   | { type: 'immigration-interview'; id: string; vacancy: string; response: string }
   | { type: 'immigration-study'; id: string; program: string; funding: ImmigrationTuitionFunding; scholarship?: 'academic' | 'athletic' | 'need-based' }
-  | { type: 'emigrate'; id: string; members: string[]; vehicles: string[] }
+  | { type: 'emigrate'; id: string; members: string[]; vehicles: string[]; pets?: string[] }
   | { type: 'residency-service'; service: 'renew' | 'permanent'; member?: string }
   | { type: 'naturalize'; release: boolean }
   | { type: 'recognize-qualification'; profession: string; credential?: string; application?: string };

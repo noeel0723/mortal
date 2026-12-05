@@ -2,15 +2,25 @@ import { petBreedFor } from '../data/petBreeds.ts';
 import { clamp, record } from './journal.ts';
 import { npcRandom } from './npcs.ts';
 import { activePetConditions, petLifeStage, petPronoun } from './petCare.ts';
+import { householdOwnerIds, petLocal, petOwner } from './petOwnership.ts';
 import { canLearn, petInteractionLimits } from './petTypes.ts';
 import type { Pet, PetBehavior, PetCare, PetInteraction } from './petTypes.ts';
 import type { Effect, Life } from './types.ts';
 
+export const petInteractionAge = {
+  'spend-time': 3, play: 3, feed: 6, groom: 6, walk: 10, enrichment: 8, train: 10,
+} satisfies Record<PetInteraction, number>;
+
 export function petInteractionIssue(life: Life, pet: Pet, interaction: PetInteraction) {
   if (life.character.causeOfDeath || life.pending) return 'Pet care is unavailable right now.';
   if (pet.status !== 'owned') return 'This pet is no longer in your care.';
+  if (!pet.ownership.known || !petLocal(life, pet)) return 'You need to be with this pet in person.';
   if (!Object.hasOwn(petInteractionLimits, interaction) || (interaction === 'walk' && pet.species !== 'dog') ||
     (interaction === 'enrichment' && pet.species !== 'cat')) return 'This activity is not available for this pet.';
+  if (life.character.age < petInteractionAge[interaction]) return `Available from age ${petInteractionAge[interaction]}.`;
+  if (!householdOwnerIds(life).has(petOwner(pet)) && interaction !== 'play' && interaction !== 'spend-time') {
+    return 'The owner handles this part of care.';
+  }
   if ((pet.care.sessions[interaction] ?? 0) >= petInteractionLimits[interaction]) return 'No more sessions this year.';
   if (interaction === 'walk' || interaction === 'train') {
     if (pet.health < 35 || activePetConditions(pet).some(({ severity }) => severity === 3)) {
@@ -31,7 +41,7 @@ type InteractionResult = {
 function interactionResult(life: Life, pet: Pet, interaction: Exclude<PetInteraction, 'train'>): InteractionResult {
   const { name, health, energy, personality } = pet;
   const pronoun = petPronoun(pet);
-  const gentle = health < 55 || petLifeStage(life, pet) === 'Senior' || activePetConditions(pet).some(({ severity }) => severity >= 2);
+  const gentle = life.character.age < 14 || health < 55 || petLifeStage(life, pet) === 'Senior' || activePetConditions(pet).some(({ severity }) => severity >= 2);
   const playful = personality.includes('Playful') || energy > 70;
   const affectionate = personality.includes('Affectionate');
   const independent = personality.includes('Independent') || pet.independence > 70;

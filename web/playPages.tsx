@@ -101,7 +101,7 @@ import { VacationPage } from './travelPages';
 import { MigrationPage } from './migrationPages';
 import { activeCitizenships, currentResidency } from '../src/engine/residency';
 import { petBreedFor } from '../src/data/petBreeds';
-import { ownedPets } from '../src/engine/pets';
+import { familyPets, knownNpcPets, ownedPets, petCanMeet, petOwner, petRecords } from '../src/engine/petOwnership';
 import { OwnedPetRows, petPages, petPageTitle, PetsPage } from './petPages';
 
 export const pageTitles = {
@@ -242,6 +242,11 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'my-pets': 'pets',
   'pet-history': 'my-pets',
   'pet-profile': 'my-pets',
+  'family-pets': 'pets',
+  'ask-pet': 'pets',
+  'npc-pets': 'relationships',
+  veterinarian: 'pets',
+  'pet-medical': 'pet-profile',
   'freelance-gigs': 'career',
   jobs: 'career',
   'part-time-jobs': 'career',
@@ -372,8 +377,24 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if (page === 'records' && detail === 'player-profile') parent = 'player-profile';
   if (page === 'reproductive-care' && (detail === 'journal' || detail === 'player-profile')) parent = detail;
   const [detailId, origin, subpage, clubOrigin] = detail?.split('~') ?? [];
-  if (page === 'pet-profile' && origin === 'relationships') parent = 'relationships';
-  if (page === 'pet-profile' && origin === 'pet-history') parent = 'pet-history';
+  const petRouteTail = detail?.split('~').slice(2).join('~');
+  let petBackDetail: string | undefined;
+  if (page === 'pet-profile' && (origin === 'relationships' || origin === 'pet-history' || origin === 'family-pets' || origin === 'npc-pets')) {
+    parent = origin;
+    if (origin === 'npc-pets') petBackDetail = petRouteTail;
+  }
+  if (page === 'npc-pets' && (origin === 'person' || origin === 'class-person' || origin === 'work-person' || origin === 'tree-person')) {
+    parent = origin;
+    petBackDetail = petRouteTail || detailId;
+  }
+  if (page === 'veterinarian' && detailId) {
+    parent = origin === 'profile' ? 'pet-profile' : 'veterinarian';
+    if (origin === 'profile') petBackDetail = petRouteTail || detailId;
+  }
+  if (page === 'pet-medical') {
+    parent = origin === 'veterinarian' ? 'veterinarian' : 'pet-profile';
+    petBackDetail = origin === 'veterinarian' ? petRouteTail || detailId : detail;
+  }
   if (page === 'career' && detail === 'education') parent = 'education';
   if (page === 'job' && origin === 'part-time-jobs') parent = 'part-time-jobs';
   if (page === 'world-city' && origin === 'job') parent = 'job';
@@ -403,7 +424,7 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   }
   const trainingCategory = page === 'skill' ? skillCategory(detail?.split('~')[1]) : undefined;
   if (trainingCategory) parent = 'skill-training';
-  const parentDetail = page === 'pet-breed' ? petBreedFor(detail)?.species :
+  const parentDetail = petBackDetail ?? (page === 'pet-breed' ? petBreedFor(detail)?.species :
     vacationFromWorld ? 'world' : doctorBack ? doctorBack.returnDetail : accessoriesBack ? detail?.slice(7) :
     page === 'world-city' && origin === 'job' ? [subpage, clubOrigin].filter(Boolean).join('~') :
     clubMember ? `${subpage}~${clubOrigin}~members` : clubTab ? `${detailId}~${origin}` :
@@ -412,7 +433,7 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
       (page === 'library-books' || page === 'reading-history') && (detail === 'mind-body' || detail === 'education') ?
         detail : page === 'acquaintance-country' ? 'travel' :
           page === 'acquaintance-group' ? detailId === 'travel' ? origin?.split(':')[0] : acquaintanceSource(detailId) :
-          acquaintanceParent ? [acquaintanceParent, subpage].filter(Boolean).join('~') : trainingCategory;
+          acquaintanceParent ? [acquaintanceParent, subpage].filter(Boolean).join('~') : trainingCategory);
   const titleFor = (target: GamePage, value?: string) => {
     const petTitle = petPageTitle(life, target, value);
     if (petTitle) return petTitle;
@@ -1817,6 +1838,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       const issue = spendTimeAllIssue(life);
       const sections = relationshipSections(life, '', 'All', 'closeness', true);
       const [archived] = relationshipSections(life, '', 'Archived');
+      const familyAnimals = familyPets(life);
       return <div className="relationship-list">
         <div className="relationship-directory">
           {sections.map(({ title, people, loveLife }) => <PageGroup key={title} title={title}>
@@ -1825,8 +1847,11 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
               people.map((person) => <RelationshipRow key={person.id} life={life} person={person} onClick={() => go('person', person.id)} />)}
             {loveLife && <MenuRow icon="rose" title="Open Love Life" detail="Dating, connections, and relationship history." onClick={() => go('love-life')} />}
           </PageGroup>)}
-          {ownedPets(life).length > 0 && <PageGroup title="Pets">
+          {ownedPets(life).length > 0 && <PageGroup title="My Pets">
             <OwnedPetRows life={life} open={(id) => go('pet-profile', `${id}~relationships`)} />
+          </PageGroup>}
+          {familyAnimals.length > 0 && <PageGroup title="Family Pets">
+            <OwnedPetRows life={life} pets={familyAnimals} showOwner open={(id) => go('pet-profile', `${id}~relationships`)} />
           </PageGroup>}
           {archived && <details className="relationship-archive">
             <summary>{archived.title}</summary>
@@ -1841,6 +1866,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     }
     case 'pets': case 'animal-shelter': case 'shelter-pets': case 'pet-store':
     case 'store-pets': case 'pet-breed': case 'my-pets': case 'pet-history': case 'pet-profile':
+    case 'family-pets': case 'ask-pet': case 'npc-pets': case 'veterinarian': case 'pet-medical':
       return <PetsPage key={`${life.seed}:${page}:${detail ?? ''}`} life={life} page={page} detail={detail} go={go} />;
     case 'acquaintances':
     case 'acquaintance-source':
@@ -1992,6 +2018,9 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         page === 'class-person' || page === 'class-person-info' ? 'class-person' :
           page === 'tree-person' || page === 'tree-person-info' ? 'tree-person' : 'person';
       const profileDetail = detail ?? contact.id;
+      const showPets = knownNpcPets(life, contact.id).length > 0 ||
+        petRecords(life).some((pet) => petOwner(pet) === contact.id && petCanMeet(life, pet));
+      const openPets = () => go('npc-pets', `${contact.id}~${base}~${profileDetail}`);
       return <>
         <PageGroup title="Character">
           <PersonRow person={contact} life={life} detail={contact.alive ? `${overview?.summary ?? en.age(contact.age)} · ${relationshipCondition(life, contact)} · ${relationshipSatisfaction(life, contact)}%` : 'Deceased'}
@@ -1999,6 +2028,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
           {!character.causeOfDeath && doctorCases(life, contact.id).length > 0 &&
             <MenuRow icon="medical" title="Arrange Medical Care" detail="Review the conditions they have shared with you."
               chevron onClick={() => go('doctor', `${base}~${profileDetail}`)} />}
+          {showPets && <MenuRow icon="pet" title="Pets" chevron onClick={openPets} />}
         </PageGroup>
         {relationship.length > 0 && <PageGroup title={contact.role === 'Child' ? 'Parenting' : 'Love Life'}>
           {relationship.map(socialRow)}
@@ -2042,6 +2072,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
             <div><strong>{contact.name}</strong><p>{contactRole(contact, life)}</p></div>
           </div>
           <Rows items={contactProfileRows(life, contact)} />
+          {showPets && <MenuRow icon="pet" title="Pets" chevron onClick={openPets} />}
           <section className="detail-bond"><h3>Your bond</h3>
             {contactBondRows(contact).map((row) => <PageMeter key={row.label} {...row} />)}
           </section>

@@ -21,6 +21,7 @@ import { introductionsList, recordFirstMeeting } from './introductions.ts';
 import { culturalIdentity } from './npcNames.ts';
 import { fullName } from './personNames.ts';
 import { record } from './journal.ts';
+import { childhoodPetsAtBirth } from './petHousehold.ts';
 import type { Gender, Life, Person, ProfileInput, Stat } from './types.ts';
 
 const occupations = {
@@ -175,5 +176,6 @@ export function createLife(seed: number, profile?: ProfileInput, randomGenders: 
     grandparents.length ? `My family also includes ${grandparents.length === 1 ? 'my grandparent' : 'my grandparents'}, ${introductionsList(grandparents)}.` : '',
   ].filter(Boolean).join(' ');
   if (relatives) record(life, 'family', relatives);
+  childhoodPetsAtBirth(life);
   return life;
 }

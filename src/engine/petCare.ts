@@ -38,3 +38,8 @@ export function petBond(value: number) {
 export const petPronoun = (pet: Pet) => pet.sex === 'Female' ? 'she' : 'he';
 export const petKind = (pet: Pet) => petSpecies[pet.species].name.toLowerCase();
 export const activePetConditions = (pet: Pet) => pet.care.conditions.filter(({ status }) => status === 'active');
+export const preventiveDuration = 3;
+export function preventiveUntil(pet: Pet, year = Infinity) {
+  const last = pet.ownership.medical.findLast((visit) => visit.service === 'preventive' && visit.year <= year);
+  return last && last.year + preventiveDuration;
+}

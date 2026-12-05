@@ -133,6 +133,12 @@ const countryPolicies: Record<CountryId, Policy> = {
 
 export const nationalPolicies = Object.fromEntries(countryIds.map((id) => [id, { ...countryPolicies[id], immigration: immigrationPolicies[id] }])) as
   Record<CountryId, Policy & { immigration: typeof immigrationPolicies[CountryId] }>;
+
+// Fictional travel rules for the simulation.
+export function petImportPolicy(country: CountryId) {
+  const preventive = country === 'au' || country === 'jp' || country === 'gb';
+  return { documentation: preventive ? 2700 : 1500, preventive };
+}
 export const policyForCountry = (id: CountryId) => nationalPolicies[id];
 export const policyForCity = (city: City) => policyForCountry(countryOf(city));
 

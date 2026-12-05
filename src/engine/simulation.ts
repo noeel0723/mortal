@@ -11,6 +11,9 @@ import { customizeBirthGenetics } from './geneticInheritance.ts';
 import { advanceCareer, answerRecruitment, applyCareerEffect, closeCareerYear, endEmployment, performCareerAction, studyWorkload } from './career.ts';
 import { performPetAction } from './pets.ts';
 import { advancePets } from './petProgress.ts';
+import { advanceNpcPets } from './petHousehold.ts';
+import { noteHouseholdPetChanges, syncPetOwners } from './petOwnership.ts';
+import { offerPetEvent } from './petEvents.ts';
 import { interviewEvent, jobOfferEvent } from './careerTypes.ts';
 import { developChildInterests } from './childSkills.ts';
 import { advanceConnections, applyConnection } from './connectionActions.ts';
@@ -168,8 +171,6 @@ function ageUp(life: Life) {
   ageNewPeople(life, maxAge, aged);
   reconcileCustody(life);
   annualFinance(life, elapsedAge);
-  // Close the elapsed pet care year even if this age-up ends the player's life.
-  advancePets(life);
   closeCareerYear(life);
   const elapsedWorld = life.world;
   const elapsedCountries = { ...life.international?.archivedWorlds };
@@ -177,6 +178,7 @@ function ageUp(life: Life) {
   const medicalCause = advanceIllnesses(life, age < maxAge);
   advanceReproductiveHealth(life);
   advanceNpcLives(life, elapsedWorld, elapsedCountries);
+  advancePets(life, elapsedWorld, elapsedCountries);
   reconcileCustody(life);
   advanceNeighborhood(life);
   advanceClubMemberships(life);
@@ -195,6 +197,7 @@ function ageUp(life: Life) {
     endEmployment(life, 'died');
     deliverPregnancies(life);
     advanceAdoption(life);
+    syncPetOwners(life);
     recordPlayerDeath(life, character.causeOfDeath);
     recordValuation(life);
     life.random = random.state;
@@ -253,6 +256,9 @@ function ageUp(life: Life) {
   advanceFriendships(life);
   advanceEarlyConnections(life);
   offerSocialEvent(life);
+  syncPetOwners(life);
+  advanceNpcPets(life);
+  offerPetEvent(life);
   recordValuation(life);
   life.random = random.state;
 }
@@ -325,7 +331,8 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
   if (compatibilityIssue) return { error: compatibilityIssue };
   const life = structuredCloneLife(previous);
   switch (action.type) {
-    case 'acquire-pet': case 'rename-pet': case 'interact-pet': case 'rehome-pet': {
+    case 'acquire-pet': case 'rename-pet': case 'interact-pet': case 'rehome-pet': case 'ask-parent-pet':
+    case 'meet-pet': case 'transfer-pet': case 'pet-vet': {
       const issue = performPetAction(life, action);
       if (issue) return { error: issue };
       break;
@@ -346,7 +353,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     case 'residency-service': case 'naturalize': case 'recognize-qualification': {
       const issue = action.type === 'immigration-apply' ? applyForImmigration(life, action.city, action.pathway) :
         action.type === 'immigration-interview' || action.type === 'immigration-study' ? updateImmigrationEvidence(life, action) :
-        action.type === 'emigrate' ? emigrate(life, action.id, action.members, action.vehicles) :
+        action.type === 'emigrate' ? emigrate(life, action.id, action.members, action.vehicles, action.pets) :
         action.type === 'residency-service' ? updateResidence(life, action.service, action.member) :
         action.type === 'naturalize' ? naturalize(life, action.release) :
         action.type === 'recognize-qualification' ? recognizeQualification(life, action.profession, action.credential, action.application) :
@@ -755,6 +762,8 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
   if (action.type !== 'nightlife') expireAfterparty(life);
   accountForEnergyRecovery(previous, life);
   syncNpcs(life);
+  syncPetOwners(life);
+  noteHouseholdPetChanges(previous, life);
   return { life };
 }
 

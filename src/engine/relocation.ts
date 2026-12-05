@@ -2,7 +2,11 @@ import { countryOf, isCity, residenceLocation } from '../data/geography.ts';
 import { recordNotice } from './eventNotices.ts';
 import { moveHousehold } from './household.ts';
 import { localExpense } from './pricing.ts';
+import { familyPets, ownedPets, petOwner, petSpaceIssue } from './petOwnership.ts';
+import { recordPetsStaying } from './petRelocation.ts';
 import { isHouse } from './property.ts';
+import { findContact } from './school.ts';
+import { record } from './journal.ts';
 import type { City, Life } from './types.ts';
 
 export const relocationQuote = (life: Life, city: City) => localExpense(life.world, city, 6200, true);
@@ -19,16 +23,21 @@ export function relocationIssue(life: Life, city: City) {
   if (life.character.bank < relocationQuote(life, city)) return 'Your balance does not cover relocation.';
   return null;
 }
-
 export function relocate(life: Life, city: City) {
   const issue = relocationIssue(life, city);
   if (issue) return issue;
   const from = life.character.city;
+  const petsAtHome = familyPets(life);
   const price = relocationQuote(life, city);
   const movedTogether = moveHousehold(life, city);
   life.property.owned = life.property.owned.map((asset) =>
     !asset.sale && !isHouse(asset) && asset.city === from ? { ...asset, city } : asset);
   Object.assign(life.character, residenceLocation(city));
+  const movingPets = petsAtHome.filter((pet) => findContact(life, petOwner(pet))?.city === city);
+  recordPetsStaying(life, petsAtHome, movingPets.map((pet) => petOwner(pet)), from);
+  if (petSpaceIssue(life, [...ownedPets(life), ...movingPets], 'rent')) {
+    record(life, 'family', 'Our pets came with us, but the rented home has no space for any more animals.');
+  }
   if (life.lifestyle?.gym?.status === 'active') life.lifestyle.gym.status = 'suspended';
   life.property.residence = 'rent';
   life.usedActions.push('relocate');

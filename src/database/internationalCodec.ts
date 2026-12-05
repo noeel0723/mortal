@@ -116,6 +116,7 @@ export function validateInternational(life: Life, contacts: readonly Contact[]) 
   const year = life.year;
   const receipts = new Map<string, { count: number; year: number; amount: number; index: number }>();
   for (const [index, item] of life.transactions.entries()) {
+    if (item.category === 'pets' && item.detail?.kind === 'pet') continue; // Pet receipts are reconciled by the pet codec.
     if (!/^(Immigration application · immigration-|International relocation · immigration-|Residency · |Dependent residency · |Naturalization · |Credential recognition · )/.test(item.label)) continue;
     if (item.category !== (item.label.startsWith('Credential recognition') ? 'training' : 'travel')) return false;
     const last = receipts.get(item.label);
@@ -187,6 +188,21 @@ export function validateInternational(life: Life, contacts: readonly Contact[]) 
       if (!asset || isHouse(asset) || asset.year > item.year || (asset.sale?.year ?? Infinity) < item.year ||
         previous !== undefined && previous !== item.origin) return false;
       imported.set(id, item.destination);
+    }
+    if (item.petCosts !== undefined) {
+      const costs = item.petCosts;
+      if (!record(costs) || !integer(costs.base, 1, item.cost) || !Array.isArray(costs.items) ||
+        costs.items.length === 0 || costs.items.length > 6) return false;
+      const ids = new Set<string>();
+      let quoted = costs.base;
+      for (const entry of costs.items) {
+        if (!record(entry) || typeof entry.id !== 'string' || ids.has(entry.id) ||
+          typeof entry.owner !== 'string' || entry.owner !== 'self' && !members.has(entry.owner) ||
+          !integer(entry.transport, 1, item.cost) || !integer(entry.documents, 1, item.cost)) return false;
+        ids.add(entry.id);
+        quoted += entry.transport + entry.documents;
+      }
+      if (quoted !== item.cost) return false;
     }
     country = countryOf(item.destination);
     locations.add(country);
