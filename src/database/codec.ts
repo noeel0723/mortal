@@ -35,6 +35,7 @@ import { reconcileLegacyWorkplace } from '../engine/workplace.ts';
 import { restoreLegacyNpcUnions } from '../engine/npcUnions.ts';
 import { validateSocial } from './socialCodec.ts';
 import { validateTravel } from './travelCodec.ts';
+import { validateInternational } from './internationalCodec.ts';
 import { validGeneticRecords } from './geneticCodec.ts';
 import { validateSkills } from './skillCodec.ts';
 import { validLifestyle } from './lifestyleCodec.ts';
@@ -179,8 +180,9 @@ export function decodeLife(json: string): Life {
   const { character, family, schoolContacts, journal, pending, scheduled, seen, usedActions, transactions, year } = value;
   if (!record(character) || typeof character.firstName !== 'string' || typeof character.lastName !== 'string' ||
     (character.nameOrder !== undefined && character.nameOrder !== 'family-first') ||
-    validateProfile(character as ProfileInput) || !validBirthLocation(character) || (character.birthSurname !== undefined &&
-      !validBirthSurname(character.birthSurname) && !(character.birthSurname === '' && character.country === 'Indonesia')) ||
+    validateProfile(character as ProfileInput, isCity(character.birthCity) ? character.birthCity : undefined) ||
+    !validBirthLocation(character) || (character.birthSurname !== undefined && !validBirthSurname(character.birthSurname) &&
+    !(character.birthSurname === '' && (isCity(character.birthCity) ? countryOf(character.birthCity) === 'id' : character.country === 'Indonesia'))) ||
     (character.genderIdentity !== undefined && !identityGenders.some((gender) => gender === character.genderIdentity)) ||
     (character.sexuality !== undefined && !sexualities.some((sexuality) => sexuality === character.sexuality)) ||
     (version >= 3 && !validAppearance(character.appearance)) || !integer(character.age, 0, maxAge) ||
@@ -304,8 +306,19 @@ export function decodeLife(json: string): Life {
   Object.assign(life.character, location, residenceLocation(life.character.city), { nationality: life.character.nationality ?? location.nationality });
   const region = countryOf(life.character.city);
   const contacts = allContacts(life);
+  if (!validateInternational(life, contacts)) throw new Error('This saved life has invalid immigration or residency data.');
   if (!validateTravel(life, contacts)) throw new Error('This saved life has invalid travel data.');
-  if (life.property.owned.some(({ city }) => countryOf(city) !== region) ||
+  if (life.travel?.passport) {
+    const passport = life.travel.passport;
+    life.travel.passports = { [passport.nationality]: passport };
+    delete life.travel.passport;
+  }
+  if (life.property.owned.some(({ city, ownershipId, acquisitionCountry }) => {
+    const location = countryOf(city);
+    const firstImport = life.international?.moves.find(({ vehicles }) => vehicles.includes(ownershipId));
+    return location !== region && !life.international?.archivedWorlds[location] ||
+      acquisitionCountry !== undefined && acquisitionCountry !== (firstImport ? countryOf(firstImport.origin) : location);
+  }) ||
     (life.career.current && !Object.hasOwn(life.world.employers, life.career.current.employerId))) {
     throw new Error('This saved life has invalid residence or workplace data.');
   }

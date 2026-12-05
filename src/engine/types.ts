@@ -10,6 +10,7 @@ import type { HealthVisit, IllnessCase, IllnessId, MedicalState } from './health
 import type { IdentityAction, IdentityGender, Sexuality } from './identity.ts';
 import type { NightlifeAction } from './nightlife.ts';
 import type { TravelAction, TravelState } from './travelTypes.ts';
+import type { InternationalState, MigrationAction } from './migrationTypes.ts';
 import type { MedicalVisit } from './advancedMedicalTypes.ts';
 import type { ReproductiveHealth } from './reproductiveHealth.ts';
 import type { libraryHobbies } from '../data/libraryEvents.ts';
@@ -171,6 +172,7 @@ export type Life = {
   personalCare?: PersonalCareState;
   reproductive?: ReproductiveHealth;
   travel?: TravelState;
+  international?: InternationalState;
   seen: string[];
   pending: string | null;
   scheduled: { year: number; text: string; effects: Effect }[];
@@ -182,9 +184,10 @@ export type Action =
   | IdentityAction
   | NightlifeAction
   | TravelAction
+  | MigrationAction
   | { type: 'age' }
   | { type: 'relocate'; city: City }
-  | { type: 'choose'; event: string; choice: string }
+  | { type: 'choose'; event: string; choice: string; stop?: string }
   | { type: 'acknowledge-event'; entry: number }
   | { type: 'respond-death'; entry: number; response: DeathResponse }
   | { type: 'respond-family'; entry: number; response: FamilyResponse }

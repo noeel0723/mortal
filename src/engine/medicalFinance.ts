@@ -6,9 +6,11 @@ import { policyForCity } from '../data/nationalPolicies.ts';
 import type { MedicalService } from '../data/nationalPolicies.ts';
 import type { IllnessCase } from './healthTypes.ts';
 import { healthExpense } from './pricing.ts';
-import type { City, Life } from './types.ts';
+import type { City, Contact, Life } from './types.ts';
 import { record } from './journal.ts';
 import { recordNotice } from './eventNotices.ts';
+import { countryOf } from '../data/geography.ts';
+import { residentMedicalShare } from './residency.ts';
 
 export function medicalState(life: Life) {
   life.medical ??= {};
@@ -45,10 +47,12 @@ export function medicalEntry(life: Life, data: Omit<MedicalEntry, 'id' | 'year'>
 
 export type MedicalPayment = MedicalExpense & { deductible: number };
 export function medicalPayment(life: Life, gross: number, options: { service?: MedicalService; city?: City; visitor?: boolean;
-  publicCare?: boolean; noCharge?: boolean; insured?: boolean; cash?: number } = {}): MedicalPayment {
-  const rules = policyForCity(options.city ?? life.character.city).health;
-  if (!options.visitor && options.noCharge && rules.freeMinorPrimaryCare) return { gross, patient: 0, public: gross, insurer: 0, deductible: 0 };
-  const publicBase = options.visitor ? 0 : Math.round(gross * rules.coverage[options.service ?? 'consultation'] / 100);
+  publicCare?: boolean; noCharge?: boolean; insured?: boolean; patient?: Contact; cash?: number } = {}): MedicalPayment {
+  const city = options.city ?? life.character.city;
+  const rules = policyForCity(city).health;
+  const share = options.visitor ? 0 : residentMedicalShare(life, countryOf(city), options.patient);
+  if (share === 1 && options.noCharge && rules.freeMinorPrimaryCare) return { gross, patient: 0, public: gross, insurer: 0, deductible: 0 };
+  const publicBase = Math.round(gross * share * rules.coverage[options.service ?? 'consultation'] / 100);
   const balance = gross - publicBase;
   const policy = life.medical?.advanced?.coverage;
   const enrolled = !options.visitor && options.insured !== false && policy?.status === 'active' && policy.year === life.year;

@@ -1,3 +1,4 @@
+import { worldForCity } from './internationalWorld.ts';
 import { careRiskFactor } from './personalStyle.ts';
 import { clinicalDefinition, clinicalIds, specialties } from '../data/medicalCatalog.ts';
 import type { ClinicalDefinition, ClinicalId } from '../data/medicalCatalog.ts';
@@ -47,7 +48,7 @@ function automaticFollowUp(life: Life, condition: IllnessCase, npc?: Contact) {
   if (plan?.status !== 'active' || plan.followUp > life.year || plan.last >= life.year) return;
   const city = npc?.city ?? life.character.city;
   const profile = npc && ensureNpc(life, npc);
-  const charge = medicalPayment(life, healthExpense(life.world, city, plan.annualBase), { city, insured: !npc,
+  const charge = medicalPayment(life, healthExpense(worldForCity(life, city), city, plan.annualBase), { city, insured: !npc, patient: npc,
     service: plan.kind === 'therapy' ? 'mental' : plan.kind === 'medication' ? 'medication' : 'consultation',
     noCharge: (npc?.age ?? life.character.age) < 18 && plan.kind === 'therapy' });
   if ((profile?.savings ?? life.character.bank) < charge.patient) {
@@ -86,8 +87,8 @@ export function progressClinicalCase(life: Life, condition: IllnessCase, definit
 
   if (npc && definition.hospital && condition.urgent && (state.hospital?.last ?? -1) < life.year) {
     const payer = ensureNpc(life, npc);
-    const cost = medicalPayment(life, healthExpense(life.world, npc.city, definition.kind === 'injury' ? 6800 : 9200),
-      { city: npc.city, service: 'emergency', insured: false, publicCare: true, cash: payer.savings, noCharge: npc.age < 18 });
+    const cost = medicalPayment(life, healthExpense(worldForCity(life, npc.city), npc.city, definition.kind === 'injury' ? 6800 : 9200),
+      { city: npc.city, service: 'emergency', insured: false, patient: npc, publicCare: true, cash: payer.savings, noCharge: npc.age < 18 });
     payer.savings -= cost.patient;
     const { event, detail } = advanceHospital(life, condition, 'admit', npc.city);
     const { deductible: ignored, ...expense } = cost;

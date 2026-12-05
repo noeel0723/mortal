@@ -1,5 +1,5 @@
 import { cityEconomies } from './data/cityEconomies.ts';
-import { cityCatalog, cityIds, cityIdFor, cityInfo, countryCities, countryOf } from './data/geography.ts';
+import { cityCatalog, cityIds, cityIdFor, cityInfo, countryOf } from './data/geography.ts';
 import { venues } from './data/localVenues.ts';
 import { institutions, schoolCampuses } from './data/academics.ts';
 import { employersIn, organizationLabels } from './data/employers.ts';
@@ -60,7 +60,8 @@ export const cityFromSlug = (slug?: string) => cityIds.map((id) => ({ id, name: 
 
 export function compareCities(life: Life) {
   const prices = national(life.world).priceIndex;
-  return countryCities(countryOf(life.character.city)).map((city) => {
+  return Object.keys(life.world.cities).map((name) => {
+    const city = name as City;
     const market = life.world.cities[city];
     const costs = `Living costs ${indexLabel(indexedCents(market.cost, prices))} · Housing ${indexLabel(indexedCents(market.housing, prices))}`;
     const access = `Education ${market.education}/100 · Healthcare ${market.healthcare}/100 · Quality of life ${market.qualityOfLife}/100`;

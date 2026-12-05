@@ -1,6 +1,7 @@
 import { genderLabels } from './data/veyra.ts';
 import { countries, countryOf } from './data/geography.ts';
 import { venueById } from './data/localVenues.ts';
+import { migrantResidence } from './engine/residency.ts';
 import { employerById } from './data/employers.ts';
 import { jobById } from './data/jobs.ts';
 import { specialties } from './data/professions.ts';
@@ -51,6 +52,7 @@ export function contactRole(person: Contact, life?: Life) {
 
 export function contactProfileRows(life: Life, person: Contact) {
   const profile = npcProfile(life, person);
+  const residence = migrantResidence(life, person);
   const parents = childParents(life, person);
   const child = life.social.children[person.id];
   const overview = relationshipOverview(life, person);
@@ -87,6 +89,7 @@ export function contactProfileRows(life: Life, person: Contact) {
     { label: venue ? 'Home city' : 'Current city', value: person.city },
     ...(venue ? [{ label: `${venue.kind} city`, value: venue.city }] : []),
     { label: 'Current country', value: countries[countryOf(person.city)].name },
+    ...(residence ? [{ label: 'Residency status', value: residence.status }, { label: 'Years in current country', value: residence.years }] : []),
     ...(person.birthCity ? [{ label: 'Birth city', value: person.birthCity },
       { label: 'Birth country', value: person.birthCountry ?? countries[countryOf(person.birthCity)].name }] : []),
     ...(person.nationality ? [{ label: 'Nationality', value: countries[person.nationality].name }] : []),

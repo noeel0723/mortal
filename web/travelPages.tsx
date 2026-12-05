@@ -4,10 +4,11 @@ import type { City, CountryId } from '../src/data/geography';
 import { venueFor } from '../src/data/localVenues';
 import { vacationRoute } from '../src/data/travelRoutes';
 import { characterName } from '../src/engine/personNames';
-import { destinationEconomy } from '../src/engine/travelEconomy';
-import { accommodationTiers, companionGroups, companionLimit, flightClasses, vacationDurations } from '../src/engine/travelTypes';
+import { travelMarket } from '../src/engine/travelEconomy';
+import { activeCitizenships, citizenships, isCitizen } from '../src/engine/residency';
+import { accommodationTiers, companionGroups, companionLimit, flightClasses, vacationDurations, vacationEventLimit } from '../src/engine/travelTypes';
 import type { VacationPlan } from '../src/engine/travelTypes';
-import { passportQuote, passportStatus, vacationBookingId, vacationCompanions, vacationQuote, vacationRequiresGuardian } from '../src/engine/vacations';
+import { passportFor, passportQuote, passportStatus, vacationBookingId, vacationCompanions, vacationQuote, vacationRequiresGuardian } from '../src/engine/vacations';
 import type { Life } from '../src/engine/types';
 import { money } from '../src/i18n/en';
 import { useGame } from './browserStore';
@@ -22,24 +23,40 @@ const capitalize = (value: string) => `${value.charAt(0).toUpperCase()}${value.s
 
 function PassportPage({ life }: { life: Life }) {
   const { busy, dispatch } = useGame();
-  const passport = life.travel?.passport;
-  const status = passportStatus(life);
+  const [country, setCountry] = useState<CountryId>();
+  const selected = life.travel?.selectedPassport ?? life.character.nationality ?? countryOf(life.character.birthCity);
+  const displayed = country ?? selected;
+  const passport = passportFor(life, displayed);
+  const status = passportStatus(life, displayed);
+  const options = [...new Set(citizenships(life).map((entry) => entry.country))];
   const change = !passport ? 'apply' : status === 'Name update required' ? 'update' : 'renew';
-  const quote = passportQuote(life, change);
+  const quote = passportQuote(life, change, displayed);
   const title = { apply: 'Apply for Passport', renew: 'Renew Passport', update: 'Update Passport Name' }[change];
   return <section className="play-group" aria-label="Passport details">
-    <div className="play-group-content"><Rows items={[
+    <div className="play-group-content">
+    {options.length > 1 && <div className="migration-form field-grid"><label>Issuing country
+      <select value={displayed} onChange={(event) => { if (isCountryId(event.target.value)) setCountry(event.target.value); }}>
+        {options.map((id) => <option key={id} value={id}>{countries[id].name}{isCitizen(life, id) ? '' : ' (former citizenship)'}</option>)}
+      </select></label></div>}
+    <Rows items={[
       { label: 'Full name', value: passport?.fullName ?? characterName(life.character) },
       ...(status === 'Name update required' ? [{ label: 'Current legal name', value: characterName(life.character) }] : []),
-      { label: 'Nationality', value: countries[quote.nationality].name },
+      { label: 'Issuing country', value: countries[quote.nationality].name },
       { label: 'Place of birth', value: `${life.character.birthCity}, ${countries[countryOf(life.character.birthCity)].name}` },
       { label: 'Issued', value: passport?.issued ?? '—' }, { label: 'Expires', value: passport?.expires ?? '—' },
       { label: 'Status', value: status }, { label: 'Validity', value: `${quote.years} years` },
-      { label: 'Administrative fee', value: money(quote.fee) },
+      ...(isCitizen(life, displayed) ? [{ label: 'Administrative fee', value: money(quote.fee) }] : []),
+      { label: 'Selected for travel', value: countries[selected].name },
       ...(quote.guardian ? [{ label: 'Guardian approval', value: quote.guardian.name }] : []),
     ]} />
-    <MenuRow title={title} icon="passport" detail={quote.issue ?? undefined} disabled={busy || !!quote.issue}
-      onClick={() => void dispatch({ type: 'passport', change })} />
+    {isCitizen(life, displayed) && <MenuRow title={title} icon="passport" detail={quote.issue ?? undefined} disabled={busy || !!quote.issue}
+      onClick={() => void dispatch({ type: 'passport', change, country: displayed })} />}
+    {activeCitizenships(life).some(({ country: id }) => id === displayed) && displayed !== selected && status === 'Valid' &&
+      <MenuRow title="Use This Passport" icon="vacation" disabled={busy} onClick={() => void dispatch({ type: 'select-passport', country: displayed })} />}
+    {!!life.travel?.passportHistory?.length && <details className="migration-form"><summary>Previous documents</summary>
+      <Rows items={life.travel.passportHistory.map((entry, index) => ({ key: String(index), label: countries[entry.nationality].name,
+        value: `${entry.fullName} · ${entry.issued}–${entry.expires}` }))} />
+    </details>}
     </div>
   </section>;
 }
@@ -79,6 +96,7 @@ function BookingDialog({ life, city, close }: { life: Life; city: City; close: (
       <label>Duration<select value={plan.days} onChange={(event) =>
         setPlan({ ...plan, days: Number(event.target.value) as VacationPlan['days'] })}>
         {vacationDurations.map((days) => <option key={days} value={days}>{days} days</option>)}</select></label>
+      <p>Up to {vacationEventLimit[plan.days]} {plan.days === 3 ? 'experience' : 'experiences'} during this trip.</p>
       <label>Travel companions<select value={plan.group} onChange={(event) =>
         setPlan({ ...plan, group: event.target.value as VacationPlan['group'], companions: [] })}>
         {companionGroups.map((group) => <option key={group} value={group}>{capitalize(group)}</option>)}</select></label>
@@ -118,7 +136,7 @@ function Destinations({ life, country }: { life: Life; country: CountryId }) {
   return <>
     <FlatDirectory label={`Destinations in ${countries[country].name}`}>
       {destinations.map((destination) => {
-        const market = destinationEconomy(life.seed, destination, life.year);
+        const market = travelMarket(life, destination);
         const description = cityInfo(destination).description;
         const cafe = venueFor(destination, 'cafe').name;
         return <MenuRow key={destination} icon="location" title={destination} opensDialog disabled={busy || !!life.character.causeOfDeath}
@@ -149,7 +167,8 @@ function TravelHistory({ life }: { life: Life }) {
         { label: 'Companions', value: trip.companions.map(({ name }) => name).join(', ') || 'Solo' },
         { label: 'Total expenses', value: money(trip.cost.total + trip.extras) },
         { label: 'You paid', value: money(trip.playerPaid + trip.extras) },
-        { label: 'Memorable experience', value: trip.experience },
+        ...((trip.experiences?.map(({ story }) => story) ?? [trip.experience]).map((story, index) =>
+          ({ label: `Experience ${index + 1}`, value: story }))),
       ]} /></div>
     </section>)}
   </>;

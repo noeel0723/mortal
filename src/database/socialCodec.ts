@@ -6,7 +6,7 @@ import { isSkillId } from '../data/skills.ts';
 import { industries } from '../engine/careerTypes.ts';
 import { institutionById, programAdmissionAge, programById, schoolCampusById } from '../data/academics.ts';
 import { genders } from '../data/veyra.ts';
-import { cityIdFor, countryOf, isCity } from '../data/geography.ts';
+import { cityIdFor, countryOf, isCity, isCountryId } from '../data/geography.ts';
 import { venueById } from '../data/localVenues.ts';
 import { allContacts, hasPeopleRoom, storedPeopleLimit } from '../engine/npcs.ts';
 import { npcUnionLimit, unionEndReasons, unionId, unionOther } from '../engine/npcUnions.ts';
@@ -37,6 +37,19 @@ const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const integer = (value: unknown, min: number, max: number) =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
+
+function validPensionRegions(pension: unknown, regions: unknown) {
+  if (regions === undefined) return true;
+  if (!record(regions)) return false;
+  const totals = { years: 0, earnings: 0, contributed: 0 };
+  for (const [country, credit] of Object.entries(regions)) {
+    if (!isCountryId(country) || !record(credit) || !integer(credit.years, 1, 115) ||
+      !integer(credit.earnings, 1, Number.MAX_SAFE_INTEGER) || !integer(credit.contributed, 0, Number(credit.earnings))) return false;
+    for (const key of ['years', 'earnings', 'contributed'] as const) totals[key] += Number(credit[key]);
+  }
+  if (!totals.years) return pension === undefined;
+  return record(pension) && pension.years === totals.years && pension.earnings === totals.earnings && pension.contributed === totals.contributed;
+}
 
 function validMeetingPlace(value: unknown) {
   if (value === undefined) return true;
@@ -138,6 +151,7 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
       (profile.schoolDelay !== undefined && profile.schoolDelay !== 1) ||
       (profile.pension !== undefined && (!record(profile.pension) || !integer(profile.pension.years, 1, 115) ||
         !integer(profile.pension.earnings, 1, Number.MAX_SAFE_INTEGER) || !integer(profile.pension.contributed, 0, profile.pension.earnings))) ||
+      !validPensionRegions(profile.pension, profile.pensionRegions) ||
       (profile.educationProgram !== undefined && !validNpcProgram(profile.educationProgram, profile.education, year - profile.born,
         currentCredential?.prerequisite, currentCredential?.prerequisite === undefined)) ||
       (profile.educationHistory !== undefined && (!Array.isArray(profile.educationHistory) ||

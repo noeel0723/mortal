@@ -4,9 +4,12 @@ import { national } from './world.ts';
 import { policyForCity, policyForCountry } from '../data/nationalPolicies.ts';
 import type { Policy } from '../data/nationalPolicies.ts';
 import { countryOf } from '../data/geography.ts';
+import type { CountryId } from '../data/geography.ts';
+import { knownWorld } from './internationalWorld.ts';
 import type { Life } from './types.ts';
 import type { Contact } from './types.ts';
-import type { NpcProfile } from './socialTypes.ts';
+import type { NpcPensionCredit, NpcProfile } from './socialTypes.ts';
+import type { PensionCredit } from './wealthTypes.ts';
 
 export const pensionAge = policyForCountry('veyra').pension.eligibilityAge;
 export const pensionMinimumYears = policyForCountry('veyra').pension.minimumYears;
@@ -27,30 +30,53 @@ export function npcRetirementReady(person: Contact, profile: NpcProfile, physica
     (person.age >= policy.normalAge + 5 || roll() < .36 + Math.max(0, 65 - person.health) / 180));
 }
 
-export function npcPensionIncome(person: Contact, profile: NpcProfile, priceIndex: number) {
+export function creditNpcPension(profile: NpcProfile, country: CountryId, wages: number, contribution: number, elapsed: number) {
+  if (!wages) return;
+  const accumulate = (credit?: NpcPensionCredit) => ({ years: (credit?.years ?? 0) + elapsed,
+    earnings: (credit?.earnings ?? 0) + wages * elapsed, contributed: (credit?.contributed ?? 0) + contribution * elapsed });
+  profile.pension = accumulate(profile.pension);
+  if (profile.pensionRegions) profile.pensionRegions = { ...profile.pensionRegions, [country]: accumulate(profile.pensionRegions[country]) };
+}
+
+export function npcPensionIncome(person: Contact, profile: NpcProfile, priceIndex: number, life?: Life) {
+  if (profile.pensionRegions) return (Object.entries(profile.pensionRegions) as [CountryId, NpcPensionCredit][]).reduce((total, [country, credit]) => {
+    const policy = policyForCountry(country).pension;
+    const world = life && knownWorld(life, country);
+    return total + (person.age >= policy.eligibilityAge ?
+      pensionBenefit(policy, credit.years, credit.earnings / credit.years, world ? national(world).priceIndex : priceIndex) : 0);
+  }, 0);
   const policy = policyForCity(person.city).pension;
   const credit = profile.pension;
   return credit && person.age >= policy.eligibilityAge ? pensionBenefit(policy, credit.years, credit.earnings / credit.years, priceIndex) : 0;
 }
 
+function pensionCredits(life: Life) {
+  const credits = new Map<CountryId, PensionCredit[]>();
+  for (const credit of life.wealth.pension.credits) {
+    const country = credit.country ?? 'veyra';
+    const entries = credits.get(country);
+    if (entries) entries.push(credit);
+    else credits.set(country, [credit]);
+  }
+  return credits;
+}
+
 export function pensionEntitlement(life: Life, claimAge = Infinity) {
-  const credits = life.wealth.pension.credits;
-  if (!credits.length) return 0;
-  const last = credits.slice(-15);
-  const average = last.reduce((sum, credit) => sum + credit.salary, 0) / last.length;
-  const policy = policyForCity(life.character.city).pension;
-  const price = national(life.world).priceIndex;
-  const legacy = credits.filter(({ country }) => country === undefined).slice(-15);
-  const legacyCount = credits.filter(({ country }) => country === undefined).length;
-  const legacyAverage = legacy.length ? legacy.reduce((sum, credit) => sum + credit.salary, 0) / legacy.length : 0;
-  return Math.max(claimAge >= policy.eligibilityAge ? pensionBenefit(policy, credits.length, average, price) : 0,
-    claimAge >= pensionAge ? pensionBenefit(policyForCountry('veyra').pension, legacyCount, legacyAverage, price) : 0);
+  return [...pensionCredits(life)].reduce((total, [country, entries]) => {
+    const rules = policyForCountry(country).pension;
+    if (claimAge < rules.eligibilityAge) return total;
+    const recent = entries.slice(-15);
+    const average = recent.reduce((sum, credit) => sum + credit.salary, 0) / recent.length;
+    return total + pensionBenefit(rules, entries.length, average, national(knownWorld(life, country) ?? life.world).priceIndex);
+  }, 0);
 }
 
 export function pensionClaimAge(life: Life) {
-  const age = policyForCity(life.character.city).pension.eligibilityAge;
-  const legacy = life.wealth.pension.credits.filter(({ country }) => country === undefined).length >= pensionMinimumYears;
-  return legacy ? Math.min(age, pensionAge) : age;
+  const eligible = [...pensionCredits(life)].flatMap(([country, entries]) => {
+    const rules = policyForCountry(country).pension;
+    return entries.length >= rules.minimumYears ? [rules.eligibilityAge] : [];
+  });
+  return eligible.length ? Math.min(...eligible) : policyForCity(life.character.city).pension.eligibilityAge;
 }
 
 export function settlePension(life: Life, gross: number, elapsedAge: number) {

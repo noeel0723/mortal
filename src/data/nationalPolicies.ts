@@ -1,5 +1,6 @@
-import { countryOf } from './geography.ts';
+import { countryIds, countryOf } from './geography.ts';
 import type { City, CountryId } from './geography.ts';
+import { immigrationPolicies } from './immigrationPolicies.ts';
 
 export type MedicalService = 'consultation' | 'emergency' | 'hospital' | 'surgery' | 'mental' | 'medication' |
   'preventive' | 'dental' | 'optometry' | 'fertility' | 'cosmetic';
@@ -61,7 +62,7 @@ const family = (marriageFee: number, divorceFee: number, childcareSupport: numbe
     adoptionSavings, adoptionCapacity, singleAdoption });
 
 // Fictional Mortal rules. Amounts are cents in the shared currency, percentages are whole numbers except pension rates.
-export const nationalPolicies: Record<CountryId, Policy> = {
+const countryPolicies: Record<CountryId, Policy> = {
   veyra: {
     tax: tax(24000, 8, 16, 21, 0, ['earnings']), health: health('Public safety net', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
     pension: pension(65, 65, 65, 5, 2, 1.1, 1.55, 46000), education: education(6, [6, 3, 3], 16, 18, 40, 45, 0, [3, 2, 4, 2], 100, 0, 0, 0),
@@ -130,8 +131,10 @@ export const nationalPolicies: Record<CountryId, Policy> = {
   },
 };
 
-export const policyForCountry = (id: CountryId): Policy => nationalPolicies[id];
-export const policyForCity = (city: City): Policy => policyForCountry(countryOf(city));
+export const nationalPolicies = Object.fromEntries(countryIds.map((id) => [id, { ...countryPolicies[id], immigration: immigrationPolicies[id] }])) as
+  Record<CountryId, Policy & { immigration: typeof immigrationPolicies[CountryId] }>;
+export const policyForCountry = (id: CountryId) => nationalPolicies[id];
+export const policyForCity = (city: City) => policyForCountry(countryOf(city));
 
 export const schoolStartAges = ({ entry, years }: Policy['education']) =>
   ({ primary: entry, secondary: entry + years[0], high: entry + years[0] + years[1] });

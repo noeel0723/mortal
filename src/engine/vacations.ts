@@ -1,4 +1,5 @@
-import { countryOf, isCity, residenceLocation } from '../data/geography.ts';
+import { countryOf, isCity, isCountryId, residenceLocation } from '../data/geography.ts';
+import type { CountryId } from '../data/geography.ts';
 import { policyForCity, policyForCountry } from '../data/nationalPolicies.ts';
 import { vacationRoute } from '../data/travelRoutes.ts';
 import { communicationEnded, activeFor, takingSpace } from './relationships.ts';
@@ -7,7 +8,8 @@ import { medicalMobilityIssue } from './medicalFunction.ts';
 import { findContact } from './school.ts';
 import { availability } from './socialContext.ts';
 import { allContacts, ensureNpc, isFamily, npcProfile, npcRandom } from './npcs.ts';
-import { destinationEconomy } from './travelEconomy.ts';
+import { travelMarket } from './travelEconomy.ts';
+import { isCitizen } from './residency.ts';
 import { characterName } from './personNames.ts';
 import { indexedCents } from './pricing.ts';
 import { postTransaction, record } from './journal.ts';
@@ -17,7 +19,7 @@ import {
   vacationDurations,
 } from './travelTypes.ts';
 import type { ActiveVacation, TravelAction, VacationPlan } from './travelTypes.ts';
-import { chooseVacationScenario } from './vacationExperience.ts';
+import { vacationItinerary } from './vacationExperience.ts';
 import type { Contact, Life } from './types.ts';
 
 const flightFactors = { economy: 10000, business: 18500, first: 29000 };
@@ -26,7 +28,7 @@ const mealRates = { budget: 210, standard: 340, luxury: 485 };
 
 function authority(life: Life) {
   const { birthCity, nationality } = life.character;
-  return nationality ?? countryOf(birthCity);
+  return life.travel?.selectedPassport ?? nationality ?? countryOf(birthCity);
 }
 
 function travelAdulthood(origin: Contact['city'], destination = origin) {
@@ -42,18 +44,23 @@ function isGuardian(life: Life, person: Contact, child = 'self') {
     (life.social.parents[child]?.includes(person.id) ?? false);
 }
 
-export function passportStatus(life: Life) {
-  const passport = life.travel?.passport;
+export function passportFor(life: Life, country = authority(life)) {
+  return life.travel?.passports?.[country] ?? (life.travel?.passport?.nationality === country ? life.travel.passport : undefined);
+}
+
+export function passportStatus(life: Life, country = authority(life)) {
+  const passport = passportFor(life, country);
   if (!passport) return 'Not issued';
+  if (!isCitizen(life, passport.nationality)) return 'Citizenship released';
   if (passport.expires <= life.year) return 'Expired';
   if (passport.fullName !== characterName(life.character)) return 'Name update required';
   return 'Valid';
 }
 
-export function passportQuote(life: Life, change: Extract<TravelAction, { type: 'passport' }>['change']) {
-  const nationality = authority(life);
+export function passportQuote(life: Life, change: Extract<TravelAction, { type: 'passport' }>['change'], nationality = authority(life)) {
   const rules = policyForCountry(nationality).legal;
-  const status = passportStatus(life);
+  const status = passportStatus(life, nationality);
+  const passport = passportFor(life, nationality);
   const fee = change === 'update' ? Math.round(rules.passport.fee * .4) : rules.passport.fee;
   const guardianApproval = vacationRequiresGuardian(life) || life.character.age < rules.adulthood;
   const guardian = guardianApproval ? allContacts(life).find((person) => {
@@ -63,23 +70,41 @@ export function passportQuote(life: Life, change: Extract<TravelAction, { type: 
       npcRandom(life, `passport-consent:${person.id}`, life.year).integer(32, 58);
   }) : undefined;
   const issue = life.character.causeOfDeath || life.pending ? 'Resolve the current life event first.' :
-    change === 'apply' && life.travel?.passport ? 'You already have a passport.' :
-    change !== 'apply' && !life.travel?.passport ? 'Apply for a passport first.' :
+    !isCitizen(life, nationality) ? 'You must hold citizenship of the issuing country.' :
+    change === 'apply' && passport ? 'You already have a passport from this country.' :
+    change !== 'apply' && !passport ? 'Apply for a passport first.' :
     change === 'update' && status !== 'Name update required' ? 'A valid passport with an outdated name is required.' :
     guardianApproval && !guardian ? 'A parent or guardian must approve this application.' :
     life.character.bank < fee ? 'Your balance does not cover the passport fee.' : null;
   return { fee, issue, guardian, nationality, years: rules.passport.years };
 }
 
-export function updatePassport(life: Life, change: Extract<TravelAction, { type: 'passport' }>['change']) {
+export function selectPassport(life: Life, country: CountryId) {
+  if (life.pending || !isCountryId(country) || !isCitizen(life, country)) return 'Choose a country where you hold citizenship.';
+  life.travel ??= { history: [] };
+  life.travel.selectedPassport = country;
+  return null;
+}
+
+export function updatePassport(life: Life, change: Extract<TravelAction, { type: 'passport' }>['change'], country = authority(life)) {
   if (change !== 'apply' && change !== 'renew' && change !== 'update') return 'Choose a passport service.';
-  const quote = passportQuote(life, change);
+  if (!isCountryId(country)) return 'Choose a valid issuing country.';
+  const quote = passportQuote(life, change, country);
   if (quote.issue) return quote.issue;
   life.travel ??= { history: [] };
+  const previous = passportFor(life, country);
+  if (previous) (life.travel.passportHistory ??= []).push(previous);
+  const passports = life.travel.passports ??= {};
+  const legacy = life.travel.passport;
+  if (legacy) {
+    passports[legacy.nationality] ??= legacy;
+    delete life.travel.passport;
+  }
   const fullName = characterName(life.character);
-  if (change === 'update') life.travel.passport!.fullName = fullName;
-  else life.travel.passport = { fullName, nationality: quote.nationality, birthCity: life.character.birthCity,
+  if (change === 'update' && previous) passports[country] = { ...previous, fullName };
+  else passports[country] = { fullName, nationality: quote.nationality, birthCity: life.character.birthCity,
     issued: life.year, expires: life.year + quote.years };
+  life.travel.selectedPassport = country;
   recordNotice(life, 'life', 'Passport', (quote.guardian ? `${quote.guardian.name} approved my application. ` : '') +
     (change === 'update' ? 'I updated the name on my passport.' : change === 'renew' ? 'I renewed my passport.' : 'I received my passport.'),
   { bank: -quote.fee }, 'travel');
@@ -129,7 +154,7 @@ export function vacationQuote(life: Life, plan: VacationPlan) {
   const country = countryOf(plan.destination);
   const international = country !== countryOf(origin);
   const adultAge = travelAdulthood(origin, plan.destination);
-  const market = destinationEconomy(life.seed, plan.destination, life.year);
+  const market = travelMarket(life, plan.destination);
   const party = plan.companions.length + 1;
   if (party > companionLimit + 1 || new Set(plan.companions).size !== party - 1 ||
     (plan.group === 'solo') !== (party === 1) || plan.group === 'partner' && party !== 2) return { issue: 'Choose a valid group of travelers.' };
@@ -169,12 +194,13 @@ export function startVacation(life: Life, booking: string, plan: VacationPlan) {
   const quote = vacationQuote(life, plan);
   if (quote.issue || !quote.cost || !quote.market || !quote.companions) return quote.issue ?? 'This itinerary is unavailable.';
   const { destination, companions: _ids, ...options } = plan;
+  const itinerary = vacationItinerary(life, booking, plan, quote.market);
   const trip: ActiveVacation = {
     id: booking, origin: residenceLocation(life.character.city), destination: residenceLocation(destination),
     year: life.year, age: life.character.age, plan: options, market: quote.market, cost: quote.cost, playerPaid: quote.playerPaid,
     companions: quote.companions.map(({ person }) => ({ id: person.id, name: person.name,
       contribution: plan.payment === 'split' ? quote.share : 0 })),
-    status: 'active', scenario: chooseVacationScenario(life, booking, plan, quote.market),
+    status: 'active', scenario: itinerary[0]!, itinerary, experiences: [],
   };
   postTransaction(life, vacationBookingLabel(trip.id), -trip.playerPaid, 'travel');
   for (const traveler of trip.companions) {

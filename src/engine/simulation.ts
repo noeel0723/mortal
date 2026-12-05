@@ -48,7 +48,10 @@ import { applyLove } from './love.ts';
 import { changeIdentity } from './identity.ts';
 import { advanceNpcLives, ageNewPeople, cloneSocial, remember, syncNpcs } from './npcs.ts';
 import { expireAfterparty, performNightlife } from './nightlife.ts';
-import { startVacation, updatePassport } from './vacations.ts';
+import { selectPassport, startVacation, updatePassport } from './vacations.ts';
+import { advanceImmigration, applyForImmigration, emigrate, reviewImmigration } from './migration.ts';
+import { naturalize, updateResidence } from './residency.ts';
+import { recognizeQualification } from './qualificationRecognition.ts';
 import { finishVacation } from './vacationExperience.ts';
 import { travelEvent } from './travelTypes.ts';
 import { accountForEnergyRecovery, recoverNightlifeEnergy } from './nightlifeFatigue.ts';
@@ -70,7 +73,7 @@ import { advanceWorkplace, advanceWorkplaceDepartures, ageWorkplace, canMakeFrie
 import { answerWorkplaceDecision, isWorkplaceEvent, offerWorkplaceDecision } from './workplaceEvents.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
 import { advanceSocialGraph, introduceThroughFriend } from './socialGraph.ts';
-import { advanceWorld } from './world.ts';
+import { progressWorlds } from './internationalWorld.ts';
 import { cloneWealth, performWealth, recordValuation } from './wealth.ts';
 import { stats } from './types.ts';
 import type { Action, Effect, Life } from './types.ts';
@@ -163,10 +166,11 @@ function ageUp(life: Life) {
   annualFinance(life, elapsedAge);
   closeCareerYear(life);
   const elapsedWorld = life.world;
-  life.world = advanceWorld(life.world, life.year);
+  const elapsedCountries = { ...life.international?.archivedWorlds };
+  progressWorlds(life);
   const medicalCause = advanceIllnesses(life, age < maxAge);
   advanceReproductiveHealth(life);
-  advanceNpcLives(life, elapsedWorld);
+  advanceNpcLives(life, elapsedWorld, elapsedCountries);
   reconcileCustody(life);
   advanceNeighborhood(life);
   advanceClubMemberships(life);
@@ -202,6 +206,7 @@ function ageUp(life: Life) {
   finishProfessionalTraining(life);
   advanceWorkplaceDepartures(life);
   advanceCareer(life, random, employmentLeave);
+  advanceImmigration(life);
   advanceWorkplace(life);
   if (age === movingAge) recordNotice(life, 'life', 'Moving Out',
     'I can stay with family, rent a place, or ask a parent to help buy my first home. I can manage where I live under Housing.');
@@ -314,8 +319,20 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
   if (compatibilityIssue) return { error: compatibilityIssue };
   const life = structuredCloneLife(previous);
   switch (action.type) {
-    case 'passport': case 'book-vacation': {
-      const issue = action.type === 'passport' ? updatePassport(life, action.change) : startVacation(life, action.booking, action.plan);
+    case 'passport': case 'select-passport': case 'book-vacation': {
+      const issue = action.type === 'passport' ? updatePassport(life, action.change, action.country) :
+        action.type === 'select-passport' ? selectPassport(life, action.country) : startVacation(life, action.booking, action.plan);
+      if (issue) return { error: issue };
+      break;
+    }
+    case 'immigration-apply': case 'immigration-decide': case 'immigration-withdraw': case 'emigrate':
+    case 'residency-service': case 'naturalize': case 'recognize-qualification': {
+      const issue = action.type === 'immigration-apply' ? applyForImmigration(life, action.city, action.pathway) :
+        action.type === 'emigrate' ? emigrate(life, action.id, action.members, action.vehicles) :
+        action.type === 'residency-service' ? updateResidence(life, action.service) :
+        action.type === 'naturalize' ? naturalize(life, action.release) :
+        action.type === 'recognize-qualification' ? recognizeQualification(life, action.profession) :
+        reviewImmigration(life, action.id, action.type === 'immigration-withdraw');
       if (issue) return { error: issue };
       break;
     }
@@ -506,7 +523,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       if (life.pending !== action.event || !choice) return { error: 'This decision is no longer available.' };
       life.pending = null;
       if (action.event === travelEvent) {
-        const issue = finishVacation(life, action.choice);
+        const issue = finishVacation(life, action.choice, action.stop);
         if (issue) return { error: issue };
         break;
       }
@@ -726,7 +743,13 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
 function structuredCloneLife(life: Life): Life {
   return {
     ...life,
-    ...(life.travel ? { travel: { ...life.travel, passport: life.travel.passport && { ...life.travel.passport }, history: [...life.travel.history] } } : {}),
+    ...(life.travel ? { travel: { ...life.travel, ...(life.travel.passports ? { passports: { ...life.travel.passports } } : {}), history: [...life.travel.history],
+      ...(life.travel.passportHistory ? { passportHistory: [...life.travel.passportHistory] } : {}) } } : {}),
+    ...(life.international ? { international: { ...life.international, archivedWorlds: { ...life.international.archivedWorlds },
+      applications: life.international.applications.map((entry) => ({ ...entry })), moves: [...life.international.moves],
+      citizenships: life.international.citizenships.map((entry) => ({ ...entry })),
+      residences: life.international.residences.map((entry) => ({ ...entry })),
+      residencyHistory: [...life.international.residencyHistory], recognitions: [...life.international.recognitions] } } : {}),
     character: { ...life.character, attributes: { ...life.character.attributes } },
     family: life.family.map((person) => ({ ...person, bond: { ...person.bond } })),
     schoolContacts: life.schoolContacts.map((person) => ({ ...person, bond: { ...person.bond } })),

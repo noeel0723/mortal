@@ -1,3 +1,4 @@
+import { worldForCity } from './internationalWorld.ts';
 import { institutionById, npcProgramsIn, programAdmissionAge, programById } from '../data/academics.ts';
 import { countryOf } from '../data/geography.ts';
 import { policyForCity } from '../data/nationalPolicies.ts';
@@ -146,7 +147,8 @@ function chooseProgram(life: Life, person: Contact, profile: NpcProfile, educati
     const financiallyLimited = Math.max(0, profile.savings - profile.commitments) < 9000;
     const aid = !policy.scholarships ? 0 : financiallyLimited && readiness >= 80 ? 1 : readiness >= (program.scholarshipScore ?? 100) ? .6 :
       financiallyLimited && readiness >= 52 ? .35 : 0;
-    const pricing = { tuition: programTuition(life.world, program), room: away ? localExpense(life.world, institution.city, 1500) : 0 };
+    const world = worldForCity(life, institution.city);
+    const pricing = { tuition: programTuition(world, program), room: away ? localExpense(world, institution.city, 1500) : 0 };
     const cost = (pricing.tuition + pricing.room) * program.duration;
     const offer: Offer = { program: program.id, year: life.year, cost, pricing, scholarship: Math.round(pricing.tuition * aid * program.duration),
       grades: clamp(Math.round(readiness + random.integer(-7, 14))), ...(advanced && previous && { prerequisite: previous.id }) };

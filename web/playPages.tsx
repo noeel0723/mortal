@@ -97,6 +97,8 @@ import { DatingDialog } from './datingDialog';
 import { Button, Feedback, Icon, Rows } from './ui';
 import { FlatDirectory, MenuRow } from './playDirectory';
 import { VacationPage } from './travelPages';
+import { MigrationPage } from './migrationPages';
+import { activeCitizenships, currentResidency } from '../src/engine/residency';
 
 export const pageTitles = {
   journal: en.lifeJournal,
@@ -161,6 +163,13 @@ export const pageTitles = {
   fund: 'Holding',
   transactions: 'Transaction History',
   activities: 'Activities',
+  emigrate: 'Emigrate',
+  'move-abroad': 'Move Abroad',
+  'immigration-applications': 'Immigration Applications',
+  residency: 'Residency',
+  citizenship: 'Citizenship',
+  'migration-history': 'Migration History',
+  'world-country': 'Previous Country',
   vacation: 'Vacation',
   passport: 'Passport',
   'domestic-vacation': 'Domestic Vacation',
@@ -312,6 +321,13 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'policy-family': 'national-policies',
   'policy-legal': 'national-policies',
   vacation: 'activities',
+  emigrate: 'activities',
+  'move-abroad': 'emigrate',
+  'immigration-applications': 'emigrate',
+  residency: 'emigrate',
+  citizenship: 'emigrate',
+  'migration-history': 'emigrate',
+  'world-country': 'world',
   passport: 'vacation',
   'domestic-vacation': 'vacation',
   'international-vacation': 'vacation',
@@ -345,6 +361,8 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if (page === 'world-city' && origin === 'job') parent = 'job';
   if (page === 'work-person' && origin === 'supervisor') parent = 'current-job';
   if (page === 'vacation' && detail === 'world') parent = 'world';
+  if (page === 'passport' && detail === 'citizenship') parent = 'citizenship';
+  if (page === 'move-abroad' && detail === 'residency') parent = 'residency';
   const vacationFromWorld = (page === 'passport' || page === 'domestic-vacation' || page === 'international-vacation' ||
     page === 'travel-history') && detail === 'world' || page === 'vacation-destination' && origin === 'world';
   if (page === 'acquaintance-group' && detailId === 'travel') parent = 'acquaintance-country';
@@ -399,6 +417,7 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
       if (isSchoolClubId(club)) return section === 'members' ? 'Members' : section === 'achievements' ? 'Achievements' : schoolClub(club).name;
     }
     if (target === 'world-city') return cityFromSlug(value?.split('~')[0]) ?? pageTitles[target];
+    if (target === 'world-country' && isCountryId(value)) return countries[value].name;
     const country = target === 'vacation-destination' ? value?.split('~')[0] : target === 'acquaintance-country' ? value : undefined;
     if (isCountryId(country)) return countries[country].name;
     if (target === 'shop-category') {
@@ -1921,8 +1940,11 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
           { label: 'Birth city', value: character.birthCity },
           { label: 'Birth country', value: character.birthCountry ?? countries[countryOf(character.birthCity)].name },
           { label: 'Nationality', value: countries[character.nationality ?? countryOf(character.birthCity)].name },
+          { label: 'Active citizenships', value: activeCitizenships(life).map(({ country }) => countries[country].name).join(', ') },
           { label: 'Current city', value: character.city },
           { label: 'Current country', value: character.country },
+          { label: 'Residency status', value: currentResidency(life).type },
+          { label: 'Years in current country', value: currentResidency(life).years },
           { label: 'Year', value: life.year },
           { label: 'Education', value: educationStatus(life) },
           ...profileHealthRows(life),
@@ -2090,6 +2112,8 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       </FlatDirectory>;
     case 'vacation': case 'passport': case 'domestic-vacation': case 'international-vacation': case 'vacation-destination': case 'travel-history':
       return <VacationPage key={`${page}:${detail ?? ''}`} life={life} page={page} detail={detail} go={go} />;
+    case 'emigrate': case 'move-abroad': case 'immigration-applications': case 'residency': case 'citizenship': case 'migration-history':
+      return <MigrationPage key={`${page}:${detail ?? ''}`} life={life} page={page} detail={detail} go={go} />;
     case 'identity':
       return <IdentityPage life={life} />;
     case 'love': {
@@ -2193,6 +2217,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     }
     case 'world': {
       const overview = worldOverview(life);
+      const countriesLivedIn = Object.keys(life.international?.archivedWorlds ?? {}).filter(isCountryId);
       return <>
         <PageGroup title={character.country}><Rows items={overview.countryRows} /></PageGroup>
         <PageGroup title="Reports">
@@ -2200,8 +2225,24 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
           <MenuRow icon="world" title="National Policies" detail="Rules and public services in your country" chevron onClick={() => go('national-policies')} />
           <MenuRow icon="vacation" title="Vacation" detail="Browse domestic and international destinations" chevron onClick={() => go('vacation', 'world')} />
         </PageGroup>
+        {countriesLivedIn.length > 0 && <PageGroup title="Previous Countries">
+          {countriesLivedIn.map((id) => <MenuRow key={id} icon="world" title={countries[id].name} chevron onClick={() => go('world-country', id)} />)}
+        </PageGroup>}
         <PageGroup title="Economic Indicators"><Rows items={overview.economyRows} /></PageGroup>
         <PageGroup title="Public Services"><Rows items={overview.communityRows} /></PageGroup>
+      </>;
+    }
+    case 'world-country': {
+      const archived = isCountryId(detail) ? life.international?.archivedWorlds[detail] : undefined;
+      if (!archived) return <p className="play-empty">This market has not been archived.</p>;
+      const view = { ...life, world: archived };
+      const overview = worldOverview(view);
+      return <>
+        <PageGroup title="Economic Indicators"><Rows items={overview.economyRows} /></PageGroup>
+        <PageGroup title="City Markets">{compareCities(view).map(({ city, detail: description }) => <MenuRow key={city} title={city} detail={description} icon="location" />)}</PageGroup>
+        <PageGroup title="Recent Headlines">{currentNews(view).slice(0, 5).map(({ key, title, story }) =>
+          <MenuRow key={key} title={title} detail={story} icon="news" />)}</PageGroup>
+        <PageGroup title="Economic History"><Rows items={worldHistory(view).rows} /></PageGroup>
       </>;
     }
     case 'national-policies':

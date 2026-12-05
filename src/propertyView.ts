@@ -1,4 +1,5 @@
 import { assetById, assetCatalog, assetKinds, starterHome } from './data/shops.ts';
+import { countries, countryOf } from './data/geography.ts';
 import type { AssetKind } from './data/shops.ts';
 import { drivingIssue } from './engine/familyDriving.ts';
 import { householdMembers, jointTitle, partnerAssetShare } from './engine/household.ts';
@@ -81,7 +82,9 @@ export function assetDetails(life: Life, asset: OwnedAsset) {
   const marketValue = currentAssetValue(life, asset);
   const ownership = life.property.residence === asset.ownershipId ? 'Current home' : asset.sale ? `Sold in ${asset.sale.year}` : 'Owned';
   const displayRows = [
-    { label: 'Ownership', value: ownership }, { label: 'Location', value: asset.city }, { label: 'Acquisition year', value: asset.year },
+    { label: 'Ownership', value: ownership }, { label: 'Location', value: `${asset.city}, ${countries[countryOf(asset.city)].name}` },
+    { label: 'Acquisition year', value: asset.year },
+    { label: 'Acquisition country', value: countries[asset.acquisitionCountry ?? countryOf(asset.city)].name },
     { label: 'Acquisition price', value: asset.acquisition ? money(asset.acquisition.price) : 'Unknown' },
     ...(asset.sale ? [{ label: 'Sale proceeds', value: money(asset.sale.proceeds) }, { label: 'Transaction fee', value: money(asset.sale.fee) }] :
       [{ label: 'Current market value', value: money(marketValue) }]),

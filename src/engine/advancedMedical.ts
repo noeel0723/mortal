@@ -1,3 +1,4 @@
+import { worldForCity } from './internationalWorld.ts';
 import { venueFor } from '../data/localVenues.ts';
 import { clinicalDefinition, specialties } from '../data/medicalCatalog.ts';
 import type { ClinicalDefinition, Specialty } from '../data/medicalCatalog.ts';
@@ -44,7 +45,7 @@ const pregnancyKey = (life: Life) => {
 export function localSpecialist(life: Life, city: City, specialty: Specialty) {
   const [label, rating, base] = specialties[specialty];
   const venue = venueFor(city, 'hospital');
-  return { id: `${venue.id}:${specialty}`, label: `${label} · ${venue.name}`, city, specialty, rating, fee: healthExpense(life.world, city, base) };
+  return { id: `${venue.id}:${specialty}`, label: `${label} · ${venue.name}`, city, specialty, rating, fee: healthExpense(worldForCity(life, city), city, base) };
 }
 
 function findCase(life: Life, id: string) {
@@ -91,14 +92,14 @@ function caseOffer(life: Life, visit: CaseVisit, condition: IllnessCase, definit
     issue = hospitalIssue(life, condition, definition, visit.step);
     if (visit.step === 'admit') {
       emergency = condition.urgent === true || condition.level === 'severe' || condition.status === 'stabilized';
-      price = healthExpense(life.world, providerCity, kind === 'injury' ? 6800 : 9200);
+      price = healthExpense(worldForCity(life, providerCity), providerCity, kind === 'injury' ? 6800 : 9200);
     }
   } else if (label === 'plan') {
     if (!plan || plan.status === 'completed' || plan.status === 'discontinued') issue = 'This case has no ongoing care plan.';
     else if (visit.change === 'review' && plan.last >= life.year) issue = 'A treatment review is already recorded this year.';
     else if (visit.change === 'pause' && plan.status !== 'active') issue = 'This plan is already paused.';
     else if (visit.change === 'resume' && (plan.status !== 'paused' || plan.last >= life.year)) issue = 'The paused plan can resume next year.';
-    if (plan && visit.change === 'review') price = healthExpense(life.world, providerCity, plan.annualBase);
+    if (plan && visit.change === 'review') price = healthExpense(worldForCity(life, providerCity), providerCity, plan.annualBase);
   } else if (label === 'caregiving') {
     if (!npc || !canAccompany(life, npc)) issue = 'Choose a case shared by a family member or friend.';
     else if (state?.support === life.year) issue = 'You already offered support for this case this year.';
@@ -126,7 +127,7 @@ function caseOffer(life: Life, visit: CaseVisit, condition: IllnessCase, definit
   const procedure = condition.illness === 'cancer' || definition.kind === 'injury';
   const service = label === 'hospital' ? (emergency ? 'emergency' : procedure ? 'surgery' : 'hospital') : label === 'therapy' ? 'mental' :
     label === 'medication' ? 'medication' : definition.specialty === 'dental' ? 'dental' : definition.specialty === 'eye' ? 'optometry' : 'consultation';
-  const payment = medicalPayment(life, price, { service, city: providerCity, publicCare: emergency, insured: self,
+  const payment = medicalPayment(life, price, { service, city: providerCity, publicCare: emergency, insured: self, patient: npc,
     noCharge: (npc?.age ?? life.character.age) < 18 && (label === 'hospital' && emergency || label === 'therapy') });
   return { fee: payment.patient, payment, ...familyMedicalOffer(life, payment.patient, self, issue, 'Your balance does not cover this visit.') };
 }

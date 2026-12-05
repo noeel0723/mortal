@@ -13,3 +13,12 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     });
   });
 }
+
+if (import.meta.env.DEV && 'serviceWorker' in navigator) {
+  const worker = new URL(`${import.meta.env.BASE_URL}sw.js`, window.location.href).href;
+  void navigator.serviceWorker.getRegistration().then((registration) => {
+    if (registration?.active?.scriptURL === worker) return registration.update();
+  }).catch(() => {
+    // The development server can still load when service workers are blocked.
+  });
+}

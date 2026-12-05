@@ -214,7 +214,7 @@ export function relationshipCondition(life: Life, person: Contact) {
 }
 
 export function sharedMeetingPlace(life: Life, person: Contact): { kind: 'Campus' | 'Workplace'; city: City } | undefined {
-  if (!person.alive || life.travel?.active) return;
+  if (!person.alive || life.travel?.active || countryOf(person.city) !== countryOf(life.character.city)) return;
   if (isWorkContact(person) && isCurrentCoworker(life, person)) {
     const employer = employerById.get(life.career.current!.employerId);
     if (employer) return { kind: 'Workplace', city: employer.city };
@@ -358,7 +358,8 @@ export function careIssue(life: Life, person: Contact, action: RelationshipCareA
   if (communicationEnded(life, person.id)) return 'Communication with this person has ended.';
   const repairContact = (action === 'discuss' || action === 'reconcile') && npcProfile(life, person).formerFriend;
   const travelContact = (action === 'phone' || action === 'message') &&
-    npcProfile(life, person).firstMeeting?.place?.kind === 'travel' && !togetherInPerson(life, person);
+    hasMetPlayer(life, person.id) && !togetherInPerson(life, person) &&
+    (npcProfile(life, person).firstMeeting?.place?.kind === 'travel' || countryOf(person.city) !== countryOf(life.character.city));
   if (life.character.age < 18 || person.age < 18 || (!knownRelationship(life, person) && !repairContact && !travelContact)) return 'Available with adult friends, matches, and partners.';
   const early = earlyConnection(life, person.id) || (casualConnection(life, person.id) && !activeFor(life, person.id));
   if (early && !isEarlyAction(action)) return 'Available after you get to know each other better.';

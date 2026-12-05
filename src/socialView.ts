@@ -219,7 +219,7 @@ export function relationshipCareControls(life: Life, person: Contact): Control[]
     if (profile.formerFriend && visibleConcerns(life, person.id).length) return [
       care(life, person, 'discuss', 'Discuss Concerns', 'thoughts'), care(life, person, 'reconcile', 'Try to Reconcile', 'thanks'),
     ];
-    return profile.firstMeeting?.place?.kind === 'travel' && !togetherInPerson(life, person) ? [
+    return (profile.firstMeeting?.place?.kind === 'travel' || countryOf(person.city) !== countryOf(life.character.city)) && !togetherInPerson(life, person) ? [
       care(life, person, 'phone', 'Call', 'phone'), care(life, person, 'message', 'Send a Message', 'loveLetter'),
     ] : [];
   }

@@ -7,14 +7,14 @@ import { startIllness } from './health.ts';
 import { introductionsList, recordFirstMeeting } from './introductions.ts';
 import { applyLove, changeRomance, loveIssue, romanceFor } from './love.ts';
 import { commitMedicalPayment, medicalEntry, medicalPayment } from './medicalFinance.ts';
-import { communicationCapacity, makeNpc, npcRandom, remember } from './npcs.ts';
+import { allContacts, communicationCapacity, makeNpc, npcRandom, remember } from './npcs.ts';
 import { indexedCents } from './pricing.ts';
 import { postTransaction, record } from './journal.ts';
 import { communicationEnded, relationshipMemory, trackConnection } from './relationships.ts';
 import { findContact } from './school.ts';
 import { availability } from './socialContext.ts';
 import { pickStory } from './stories.ts';
-import { vacationExtrasLabel } from './travelTypes.ts';
+import { travelEvent, vacationEventLimit, vacationExtrasLabel, vacationStopId } from './travelTypes.ts';
 import type { ActiveVacation, DestinationMarket, VacationPlan, VacationScenario } from './travelTypes.ts';
 import type { City, Contact, Life } from './types.ts';
 import type { Emoji } from '../theme/tokens.ts';
@@ -22,22 +22,25 @@ import { money } from '../i18n/en.ts';
 
 const residentId = (city: City) => `npc-travel-${cityIdFor(city)}`;
 
-function returningResident(life: Life, city: City) {
-  const person = findContact(life, residentId(city));
-  return person?.alive && person.city === city && !communicationEnded(life, person.id) &&
-    !availability(life, person, { key: 'vacation-catch-up' }) ? person : undefined;
+function residentPool(life: Life, city: City) {
+  const origin = residentId(city);
+  return allContacts(life).filter((person) => person.alive && person.city === city &&
+    (person.id === origin || person.id.startsWith(`${origin}-`)) && !communicationEnded(life, person.id) &&
+    !availability(life, person, { key: 'vacation-catch-up' })).sort((a, b) => a.id.localeCompare(b.id));
 }
 
-export function chooseVacationScenario(life: Life, booking: string, plan: VacationPlan, market: DestinationMarket): VacationScenario {
+export function chooseVacationScenario(life: Life, booking: string, plan: VacationPlan, market: DestinationMarket,
+  previous: readonly VacationScenario[] = []): VacationScenario {
   const { health, stress } = life.character.attributes;
   const recovery = life.lifestyle?.recovery ?? 60;
-  const random = npcRandom(life, `${booking}:${plan.destination}:experience`, life.year);
-  const bad: VacationScenario[] = ['expense', ...(plan.transport === 'flight' ? ['delay', 'luggage'] as const : []),
+  const random = npcRandom(life, `${booking}:${plan.destination}:experience:${previous.length}`, life.year);
+  const risks: VacationScenario[] = ['expense', ...(plan.transport === 'flight' ? ['delay', 'luggage'] as const : []),
     ...(plan.companions.length ? ['disagreement'] as const : []), ...(health < 78 ? ['illness', 'accident'] as const : ['illness'] as const)];
   const risk = .15 + Math.max(0, stress - 45) / 220 + Math.max(0, 70 - health) / 200 + Math.max(0, 60 - recovery) / 250 +
     Math.max(0, 80 - market.qualityOfLife) / 400 + (life.character.age > 70 ? .03 : 0) +
     (plan.days >= 14 ? .04 : 0) + (plan.flightClass === 'first' ? -.025 : 0) + (plan.accommodation === 'budget' ? .03 : 0);
-  if (random.next() < risk) return bad[random.integer(0, bad.length - 1)]!;
+  const bad = risks.filter((scenario) => !previous.includes(scenario));
+  if (random.next() < risk && bad.length) return bad[random.integer(0, bad.length - 1)]!;
   const legal = policyForCity(plan.destination).legal;
   const normal: VacationScenario[] = ['sightseeing', 'food', 'shopping', 'explore', 'cafe', 'meet',
     ...(plan.companions.length ? ['bonding', 'bonding'] as const : []),
@@ -46,9 +49,26 @@ export function chooseVacationScenario(life: Life, booking: string, plan: Vacati
     ...(life.character.age >= Math.max(18, legal.adulthood) && !plan.companions.length ? ['romance'] as const : [])];
   if (life.character.personality === 'outgoing') normal.push('meet');
   if (life.character.personality === 'curious') normal.push('explore');
-  if (returningResident(life, plan.destination)) normal.push('meet', 'meet', 'meet');
+  if (residentPool(life, plan.destination).length) normal.push('meet', 'meet', 'meet');
   if (plan.accommodation === 'luxury') normal.push('food');
-  return normal[random.integer(0, normal.length - 1)]!;
+  const available = normal.filter((scenario) => !previous.includes(scenario));
+  return available[random.integer(0, available.length - 1)]!;
+}
+
+export function vacationItinerary(life: Life, booking: string, plan: VacationPlan, market: DestinationMarket) {
+  const max = vacationEventLimit[plan.days];
+  const count = Math.max(1, max - Number(npcRandom(life, `vacation-length:${booking}:${plan.destination}`).next() < .3));
+  const itinerary: VacationScenario[] = [];
+  for (let stop = 0; stop < count; stop++) itinerary.push(chooseVacationScenario(life, booking, plan, market, itinerary));
+  return itinerary;
+}
+
+function returningResident(life: Life, trip: ActiveVacation) {
+  const residents = residentPool(life, trip.destination.city);
+  if (!residents.length) return undefined;
+  const random = npcRandom(life, `resident:${vacationStopId(trip)}`);
+  if (communicationCapacity(life) && random.next() < .52) return undefined;
+  return residents[random.integer(0, residents.length - 1)];
 }
 
 type Experience = {
@@ -113,7 +133,7 @@ export function vacationDecision(life: Life) {
       backup: `${company} and I spent an afternoon apart in ${city} after disagreeing about our plans.`, trouble: true },
   };
   const item = options[trip.scenario];
-  const resident = trip.scenario === 'meet' || trip.scenario === 'romance' ? returningResident(life, city) : undefined;
+  const resident = trip.scenario === 'meet' || trip.scenario === 'romance' ? returningResident(life, trip) : undefined;
   if (resident) {
     item.text = `${resident.name} was free to catch up at ${cafe.name} while I was in ${city}.`;
     item.engage = trip.scenario === 'romance' && resident.age >= Math.max(18, policyForCity(city).legal.adulthood) ?
@@ -130,13 +150,14 @@ export function vacationDecision(life: Life) {
   return { trip, item, extra, payment, cafe, resident, detail, canEngage: life.character.bank >= extra };
 }
 
-function localEncounter(life: Life, trip: ActiveVacation) {
+function localEncounter(life: Life, trip: ActiveVacation, resident?: Contact) {
   const city = trip.destination.city;
-  const id = residentId(city);
-  const resident = returningResident(life, city);
   if (resident) return { person: resident, first: false };
-  if (findContact(life, id)) return undefined;
   if (!communicationCapacity(life)) return undefined;
+  const prefix = residentId(city);
+  let sequence = 1;
+  while (findContact(life, `${prefix}-${sequence}`)) sequence++;
+  const id = `${prefix}-${sequence}`;
   const random = npcRandom(life, id);
   const age = Math.max(trip.age >= 18 ? 18 : 5, Math.min(94, trip.age + random.integer(-4, 6)));
   const person = makeNpc(life, id, age, 'Acquaintance', undefined, { city });
@@ -149,15 +170,19 @@ function localEncounter(life: Life, trip: ActiveVacation) {
   return { person, first: true };
 }
 
-export function finishVacation(life: Life, choice: string) {
+export function finishVacation(life: Life, choice: string, stop?: string) {
   const decision = vacationDecision(life);
   if (!decision || choice !== 'engage' && choice !== 'alternate') return 'This vacation decision is unavailable.';
+  if (decision.trip.itinerary && stop !== vacationStopId(decision.trip)) return 'That vacation decision has already passed.';
   const engage = choice === 'engage';
   if (engage && !decision.canEngage) return 'Your balance does not cover this option.';
-  const { trip, item, extra, payment, cafe } = decision;
+  const { trip, item, extra, payment, cafe, resident } = decision;
   const city = trip.destination.city;
   const charge = engage ? extra : 0;
-  if (charge) postTransaction(life, vacationExtrasLabel(trip.id), -charge, payment ? 'medical' : 'travel');
+  const completed = trip.experiences ?? [];
+  const firstStop = completed.length === 0;
+  if (charge) postTransaction(life, vacationExtrasLabel(trip.id, trip.itinerary ? completed.length + 1 : undefined),
+    -charge, payment ? 'medical' : 'travel');
   if (engage && payment) medicalEntry(life, { patient: 'self', event: 'treatment', detail: item.primary,
     expense: commitMedicalPayment(life, payment) });
   if (!engage && trip.scenario === 'illness') startIllness(life, 'cold', undefined, undefined, false);
@@ -168,13 +193,13 @@ export function finishVacation(life: Life, choice: string) {
   const repaired = engage && (trip.scenario === 'disagreement' || trip.scenario === 'accident' || trip.scenario === 'illness' || trip.scenario === 'delay');
   const satisfaction = !trouble || repaired;
   let story = engage ? item.primary : item.backup;
-  const encounter = engage && (trip.scenario === 'meet' || trip.scenario === 'romance') ? localEncounter(life, trip) : undefined;
+  const encounter = engage && (trip.scenario === 'meet' || trip.scenario === 'romance') ? localEncounter(life, trip, resident) : undefined;
   let romanticNotice = false;
   if (encounter) {
     const { person, first } = encounter;
     story = first ? `I met ${person.name} at ${cafe.name} in ${city}. We got talking over coffee.` :
       `I caught up with ${person.name} at ${cafe.name} again while I was in ${city}.`;
-    if (!first && !earlierTrips) changeBond(person, { affection: 2, trust: 1, familiarity: 1 }, 1);
+    if (!first && !earlierTrips && firstStop) changeBond(person, { affection: 2, trust: 1, familiarity: 1 }, 1);
     trackConnection(life, person.id, 'vacation');
     remember(life, person, story);
     const age = Math.max(18, policyForCity(city).legal.adulthood);
@@ -192,7 +217,7 @@ export function finishVacation(life: Life, choice: string) {
   const companions = trip.companions.map(({ id }) => findContact(life, id)).filter((person): person is Contact => !!person?.alive);
   const memories = companions.map((person) => {
     const before = relationshipSnapshot(life, person);
-    if (!earlierTrips) changeBond(person, satisfaction ? { affection: 2, trust: 2, familiarity: 1 } :
+    if (!earlierTrips && firstStop) changeBond(person, satisfaction ? { affection: 2, trust: 2, familiarity: 1 } :
       trip.scenario === 'disagreement' ? { affection: -2, trust: -1, resentment: 2 } : {}, 1);
     trackConnection(life, person.id, 'vacation');
     remember(life, person, trip.scenario === 'disagreement' && !satisfaction ? story :
@@ -200,6 +225,16 @@ export function finishVacation(life: Life, choice: string) {
     return relationshipResult(life, person, before);
   });
   const company = companions.length ? ` with ${introductionsList(companions)}` : '';
+  const experiences = [...completed, { scenario: trip.scenario, story, charge }];
+  const next = trip.itinerary?.[experiences.length];
+  const effects = { happiness: satisfaction ? firstStop ? earlierTrips ? 2 : 4 : 0 : -1,
+    stress: satisfaction ? firstStop ? -2 : 0 : 3, health: item.health ? -(repaired ? 1 : item.health) : 0 };
+  if (next) {
+    if (trip.itinerary) life.travel!.active = { ...trip, experiences, scenario: next };
+    life.pending = travelEvent;
+    record(life, 'life', story, effects);
+    return null;
+  }
   const ending = pickStory(life, 'vacation-return', satisfaction ? [
     `I came home after ${trip.plan.days} days in ${city}${company}, glad I’d taken the trip.`,
     `After ${trip.plan.days} days in ${city}${company}, it felt good to get back home.`,
@@ -208,14 +243,14 @@ export function finishVacation(life: Life, choice: string) {
     `I was ready to go home by the end of my ${trip.plan.days} days in ${city}${company}.`,
     `I made it home after ${trip.plan.days} days in ${city}${company}, grateful to be back.`,
   ], {});
-  const effects = { happiness: satisfaction ? earlierTrips ? 2 : 4 : -1, stress: satisfaction ? -2 : 3,
-    health: item.health ? -(repaired ? 1 : item.health) : 0 };
   if (romanticNotice) record(life, 'community', `${story} ${ending}`, effects);
   else {
     const notice = recordNotice(life, 'life', 'Vacation Complete', `${story} ${ending}`, effects);
     if (memories.length) notice.relationships = memories;
   }
-  life.travel!.history.push({ ...trip, status: 'completed', extras: charge, experience: story });
+  const { itinerary, experiences: _previous, ...details } = trip;
+  life.travel!.history.push({ ...details, status: 'completed', extras: experiences.reduce((total, entry) => total + entry.charge, 0),
+    experience: story, ...(itinerary ? { experiences } : {}) });
   delete life.travel!.active;
   return null;
 }

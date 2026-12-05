@@ -34,13 +34,14 @@ const row = (label: string, value: string) => ({ label, value });
 const availability = (available: boolean) => available ? 'Available' : 'Unavailable for new applications';
 
 export function nationalPolicyRows(city: City, page: NationalPolicyPage) {
-  const { tax, education, health, employment, pension, family, legal } = policyForCity(city);
+  const { tax, education, health, employment, pension, family, legal, immigration } = policyForCity(city);
   switch (page) {
     case 'policy-tax':
       return [row('Tax-free annual income', money(tax.threshold)),
         ...tax.brackets.map(([from, rate], index) => row(
           tax.brackets[index + 1] ? `Income from ${money(from)} to ${money(tax.brackets[index + 1]![0])}` : `Income above ${money(from)}`, percent(rate))),
         row('Taxable income', tax.taxable.map((kind) => ({ earnings: 'Employment', rent: 'Rent', investment: 'Investment', pension: 'Pension' })[kind]).join(', ')),
+        row('Overseas income', 'The current country of residence settles annual tax once, including eligible overseas rent and pension income.'),
         row('Employee social contribution', percent(tax.employee)), row('Employee pension contribution', percent(pension.employee))];
     case 'policy-education':
       return [row('School entry', age(education.entry)), row('Primary school', years(education.years[0])),
@@ -88,6 +89,10 @@ export function nationalPolicyRows(city: City, page: NationalPolicyPage) {
         row('Elective medical procedures', age(legal.electiveCare)), row('Driving eligibility', age(legal.driving)),
         row('Motorcycle eligibility', age(legal.motorcycle)), row('Gambling eligibility', age(legal.gambling)),
         row('Age of criminal responsibility', age(legal.responsibility)),
-        row('Passport validity', `${legal.passport.years} years`), row('Passport application or renewal', money(legal.passport.fee))];
+        row('Passport validity', `${legal.passport.years} years`), row('Passport application or renewal', money(legal.passport.fee)),
+        row('Minimum independent immigration age', age(immigration.age)), row('Standard immigration fee', money(immigration.fee)),
+        row('Temporary permit', `${immigration.permitYears} years`), row('Permanent residency', `After ${immigration.permanentYears} years if eligible`),
+        row('Naturalization', `After ${immigration.citizenshipYears} years if eligible`),
+        row('Dual citizenship', immigration.dual ? 'Permitted when both countries agree' : 'Requires release of other citizenships')];
   }
 }

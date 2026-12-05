@@ -1,5 +1,6 @@
 import { contextualStyle } from './personalStyle.ts';
 import { meetsJobQualification } from './academicRequirements.ts';
+import { needsRecognition } from './qualificationRecognition.ts';
 import { employerById, employersForJob, workplaceOffersPromotion } from '../data/employers.ts';
 import { jobById, jobs } from '../data/jobs.ts';
 import { hasProfessionalCertificate, professionForJob } from '../data/professions.ts';
@@ -74,6 +75,7 @@ export function vacancies(life: Life) {
     if (application.year !== life.year) continue;
     const job = jobById.get(application.jobId)!;
     const employer = employerById.get(application.employerId)!;
+    if (!Object.hasOwn(world.employers, employer.id)) continue;
     const listing = offers.get(application.id);
     offers.set(application.id, { id: application.id, job, employer, salary: application.salary,
       factor: application.factor ?? indexBase, competition: application.competition ?? listing?.competition ?? 50 });
@@ -91,7 +93,7 @@ export function jobMinimumAge(job: Job, city: City) {
   return Math.max(job.age, job.type === 'part-time' ? rules.partTimeAge : rules.fullTimeAge);
 }
 
-export function jobRequirementsIssue(life: Life, job: Job) {
+export function jobRequirementsIssue(life: Life, job: Job, immigrationProspect = false) {
   const age = jobMinimumAge(job, life.character.city);
   if (life.character.age < age) return `Available from age ${age}.`;
   if (life.career.retiredYear !== null) return 'You have retired.';
@@ -99,6 +101,7 @@ export function jobRequirementsIssue(life: Life, job: Job) {
   if ((job.qualification || job.tags.length) && !matchingQualifications(life, job).length) {
     return `Requires ${job.qualification ? `a ${job.qualification} qualification` : 'a relevant qualification'}${job.tags.length ? ` in ${job.tags.join(' or ')}` : ''}.`;
   }
+  if (!immigrationProspect && needsRecognition(life, job.id)) return 'Request recognition of your foreign qualification under Emigrate → Residency.';
   if ((life.career.industryExperience[job.industry] ?? 0) < job.experience) return `Requires ${job.experience} years of ${job.industry} experience.`;
   const profession = professionForJob(job.id);
   if (job.certified && profession && professionalYears(life, profession) < job.experience) {
@@ -111,9 +114,9 @@ export function jobRequirementsIssue(life: Life, job: Job) {
   return null;
 }
 
-export function vacancyIssue(life: Life, vacancy: Vacancy) {
+export function vacancyIssue(life: Life, vacancy: Vacancy, immigrationProspect = false) {
   if (life.career.current?.jobId === vacancy.job.id && life.career.current.employerId === vacancy.employer.id) return 'You already hold this job.';
-  const requirement = jobRequirementsIssue(life, vacancy.job);
+  const requirement = jobRequirementsIssue(life, vacancy.job, immigrationProspect);
   if (requirement) return requirement;
   if (!leadershipAvailable(life, vacancy.employer.id, vacancy.job)) return 'That leadership position is filled.';
   const adultAge = policyForCity(vacancy.employer.city).legal.adulthood;

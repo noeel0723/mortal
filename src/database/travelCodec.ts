@@ -1,8 +1,10 @@
-import { cityIdFor, countryOf, isCity } from '../data/geography.ts';
+import { cityIdFor, countryOf, isCity, isCountryId } from '../data/geography.ts';
 import { vacationRoute } from '../data/travelRoutes.ts';
-import { characterName } from '../engine/personNames.ts';
+import { citizenships } from '../engine/residency.ts';
+import { passportStatus } from '../engine/vacations.ts';
+import { historicalCountry } from './internationalCodec.ts';
 import { accommodationTiers, companionGroups, companionLimit, flightClasses, travelEvent, tripLimit, vacationBookingLabel,
-  vacationDurations, vacationExtrasLabel, vacationScenarios, vacationTransport } from '../engine/travelTypes.ts';
+  vacationDurations, vacationEventLimit, vacationExtrasLabel, vacationScenarios, vacationTransport } from '../engine/travelTypes.ts';
 import type { Contact, Life } from '../engine/types.ts';
 
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -42,12 +44,17 @@ export function validateTravel(life: Life, contacts: readonly Contact[]) {
   if (state === undefined && life.pending === travelEvent) return false;
   if (state !== undefined) {
     if (!record(state) || !Array.isArray(state.history) || (state.active !== undefined) !== (life.pending === travelEvent)) return false;
-    const passport = state.passport;
     const birth = life.character.birthCity;
-    const nationality = life.character.nationality ?? countryOf(birth);
-    if (passport !== undefined && (!record(passport) || !text(passport.fullName, 250) || passport.birthCity !== birth ||
-      passport.nationality !== nationality || !integer(passport.issued, life.character.birthYear, life.year) ||
-      !integer(passport.expires, passport.issued + 1, passport.issued + 20))) return false;
+    const nationalities = citizenships(life);
+    const validPassport = (value: unknown, country?: unknown) => record(value) && text(value.fullName, 250) && value.birthCity === birth &&
+      (country === undefined || value.nationality === country) && integer(value.issued, life.character.birthYear, life.year) &&
+      nationalities.some((entry) => entry.country === value.nationality && entry.year <= Number(value.issued) &&
+        (entry.releasedYear === undefined || entry.releasedYear >= Number(value.issued))) && integer(value.expires, value.issued + 1, value.issued + 20);
+    if (state.passport !== undefined && (!validPassport(state.passport) || state.passports !== undefined)) return false;
+    if (state.passports !== undefined && (!record(state.passports) ||
+      !Object.entries(state.passports).every(([country, passport]) => isCountryId(country) && validPassport(passport, country)))) return false;
+    if (state.selectedPassport !== undefined && !nationalities.some(({ country }) => country === state.selectedPassport)) return false;
+    if (state.passportHistory !== undefined && (!Array.isArray(state.passportHistory) || !state.passportHistory.every((passport) => validPassport(passport)))) return false;
 
     let previousYear = 0;
     let count = 0;
@@ -62,10 +69,10 @@ export function validateTravel(life: Life, contacts: readonly Contact[]) {
       const active = index === state.history.length;
       const origin = location(trip.origin);
       const city = location(trip.destination);
-      if (!origin || !city || origin === city || countryOf(origin) !== countryOf(home) ||
+      const bookingIndex = life.transactions.findIndex(({ label }) => label === vacationBookingLabel(id));
+      if (!origin || !city || origin === city || bookingIndex < 0 || countryOf(origin) !== historicalCountry(life, trip.year, bookingIndex) ||
         trip.status !== (active ? 'active' : 'completed') || active && (origin !== home || trip.year !== life.year) ||
-        active && countryOf(city) !== countryOf(home) && (!record(passport) || !integer(passport.expires, life.year + 1) ||
-          passport.fullName !== characterName(life.character))) return false;
+        active && countryOf(city) !== countryOf(home) && passportStatus(life) !== 'Valid') return false;
 
       const { plan, market, cost, companions, playerPaid } = trip;
       if (!record(plan) || !oneOf(plan.transport, vacationTransport) ||
@@ -86,18 +93,40 @@ export function validateTravel(life: Life, contacts: readonly Contact[]) {
         companionsSeen.add(traveler.id);
       }
       if (playerPaid + share * companions.length !== cost.total || !consume(vacationBookingLabel(id), playerPaid, trip.year)) return false;
-      if (!active && (!text(trip.experience, 1000) || !integer(trip.extras, 0) ||
+      const limit = vacationEventLimit[plan.days as keyof typeof vacationEventLimit];
+      const { experiences, itinerary } = trip;
+      if (active && itinerary !== undefined && (!Array.isArray(itinerary) || !itinerary.length || itinerary.length > limit ||
+        !itinerary.every((scenario) => oneOf(scenario, vacationScenarios)) || new Set(itinerary).size !== itinerary.length ||
+        !Array.isArray(experiences) || experiences.length >= itinerary.length || itinerary[experiences.length] !== trip.scenario)) return false;
+      if (active && itinerary === undefined && experiences !== undefined || !active && itinerary !== undefined) return false;
+      if (experiences !== undefined) {
+        if (!Array.isArray(experiences) || experiences.length > limit || !active && !experiences.length) return false;
+        let total = 0;
+        const scenarios = new Set();
+        for (const [stop, result] of experiences.entries()) {
+          if (!record(result) || !oneOf(result.scenario, vacationScenarios) || scenarios.has(result.scenario) ||
+            (Array.isArray(itinerary) && itinerary[stop] !== result.scenario) || !text(result.story, 1000) || !integer(result.charge, 0) ||
+            !consume(vacationExtrasLabel(id, stop + 1), result.charge, trip.year, result.scenario === 'accident' || result.scenario === 'illness')) return false;
+          scenarios.add(result.scenario);
+          total += result.charge;
+        }
+        if (!active && (trip.extras !== total || trip.scenario !== experiences.at(-1)?.scenario || trip.experience !== experiences.at(-1)?.story)) return false;
+      } else if (!active && (!text(trip.experience, 1000) || !integer(trip.extras, 0) ||
         !consume(vacationExtrasLabel(id), trip.extras, trip.year, trip.scenario === 'accident' || trip.scenario === 'illness'))) return false;
-      if (!active) tripById.set(id, { year: trip.year, city });
+      if (!active || Array.isArray(experiences) && experiences.length) tripById.set(id, { year: trip.year, city });
     }
   }
 
   return !receipts.size && contacts.every((person) => {
     const firstMeeting = life.social.profiles[person.id]?.firstMeeting;
     const place = firstMeeting?.place;
-    if (place?.kind !== 'travel') return countryOf(home) === countryOf(person.city);
+    const region = countryOf(person.city);
+    const recognizedLocation = region === countryOf(home) || !!life.international?.archivedWorlds[region];
+    if (place?.kind !== 'travel') return recognizedLocation;
     const trip = tripById.get(place.tripId);
+    const prefix = `npc-travel-${place.cityId}`;
+    const idValid = person.id === prefix || person.id.startsWith(`${prefix}-`) && /^[1-9]\d*$/.test(person.id.slice(prefix.length + 1));
     return trip?.year === firstMeeting?.year && trip?.city === place.city && person.birthCity === place.city &&
-      person.id === `npc-travel-${place.cityId}` && countryOf(person.city) === place.countryId;
+      idValid && (recognizedLocation || region === place.countryId);
   });
 }

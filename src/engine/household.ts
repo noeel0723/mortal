@@ -1,5 +1,5 @@
 import { assetById } from '../data/shops.ts';
-import { residenceLocation } from '../data/geography.ts';
+import { countryOf, residenceLocation } from '../data/geography.ts';
 import { recordNotice } from './eventNotices.ts';
 import { contributions, custodyArrangements } from './householdTypes.ts';
 import type { Household, HouseholdAction } from './householdTypes.ts';
@@ -74,6 +74,7 @@ export function reconcileCustody(life: Life, playerCity = life.character.city) {
     }
     const city = other?.alive && life.social.custody?.[child.id]?.residence === 'other' ? other.city : playerCity;
     if (child.city === city) continue;
+    if (countryOf(child.city) !== countryOf(city)) continue;
     ensureNpc(life, child).movedFrom = child.city;
     Object.assign(child, residenceLocation(city));
     moved = true;

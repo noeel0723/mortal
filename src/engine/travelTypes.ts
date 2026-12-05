@@ -2,6 +2,7 @@ import type { City, CityId, CountryId } from '../data/geography.ts';
 
 export const travelEvent = 'vacation-experience';
 export const vacationDurations = [3, 7, 14, 30] as const;
+export const vacationEventLimit = { 3: 1, 7: 2, 14: 3, 30: 4 } as const;
 export const vacationTransport = ['road', 'train', 'flight'] as const;
 export const flightClasses = ['economy', 'business', 'first'] as const;
 export const accommodationTiers = ['budget', 'standard', 'luxury'] as const;
@@ -33,11 +34,15 @@ type Trip = {
   market: DestinationMarket; plan: Omit<VacationPlan, 'companions' | 'destination'>;
   companions: TravelCompanion[]; cost: VacationCost; playerPaid: number; scenario: VacationScenario;
 };
-export type ActiveVacation = Trip & { status: 'active' };
-export type CompletedVacation = Trip & { status: 'completed'; extras: number; experience: string };
-export type TravelState = { passport?: Passport; active?: ActiveVacation; history: CompletedVacation[] };
-export type TravelAction = { type: 'passport'; change: 'apply' | 'renew' | 'update' } |
+export type VacationExperience = { scenario: VacationScenario; story: string; charge: number };
+export type ActiveVacation = Trip & { status: 'active'; itinerary?: VacationScenario[]; experiences?: VacationExperience[] };
+export type CompletedVacation = Trip & { status: 'completed'; extras: number; experience: string; experiences?: VacationExperience[] };
+export type TravelState = { passport?: Passport; passports?: Partial<Record<CountryId, Passport>>; passportHistory?: Passport[];
+  selectedPassport?: CountryId; active?: ActiveVacation; history: CompletedVacation[] };
+export type TravelAction = { type: 'passport'; change: 'apply' | 'renew' | 'update'; country?: CountryId } |
+  { type: 'select-passport'; country: CountryId } |
   { type: 'book-vacation'; booking: string; plan: VacationPlan };
 
 export const vacationBookingLabel = (id: string) => `Vacation booking · ${id}`;
-export const vacationExtrasLabel = (id: string) => `Vacation expenses · ${id}`;
+export const vacationExtrasLabel = (id: string, stop?: number) => `Vacation expenses · ${id}${stop === undefined ? '' : ` · ${stop}`}`;
+export const vacationStopId = (trip: ActiveVacation) => `${trip.id}:${(trip.experiences?.length ?? 0) + 1}`;

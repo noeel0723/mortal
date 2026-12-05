@@ -1,3 +1,4 @@
+import { worldForCity } from './internationalWorld.ts';
 import { doctorName, doctors } from '../data/doctors.ts';
 import { venueFor } from '../data/localVenues.ts';
 import { clinicalDefinition } from '../data/medicalCatalog.ts';
@@ -70,7 +71,8 @@ function performance(condition: IllnessCase, provider: typeof doctors[number]) {
 }
 
 function localFee(life: Life, patient: Contact | undefined, base: number) {
-  return healthExpense(life.world, patient?.city ?? life.character.city, base);
+  const city = patient?.city ?? life.character.city;
+  return healthExpense(worldForCity(life, city), city, base);
 }
 
 function strongestGrief(life: Life) {
@@ -114,7 +116,7 @@ export function healthcareQuote(life: Life, visit: HealthVisit): VisitQuote {
     const local = localFee(life, npc, price);
     const payment = medicalPayment(life, local, {
       service: service === 'optometrist' ? 'optometry' : service === 'emergency' ? 'emergency' : 'consultation',
-      city: npc?.city ?? character.city, noCharge: minorPublicCare, publicCare: service === 'emergency', insured: self,
+      city: npc?.city ?? character.city, noCharge: minorPublicCare, publicCare: service === 'emergency', insured: self, patient: npc,
     });
     const waiting = condition.recheck !== undefined && condition.recheck > life.year;
     const refusal = npc && !condition.urgent && (npc.bond.resentment >= 65 || takingSpace(life, npc.id) ||
@@ -347,7 +349,7 @@ function independentCare(life: Life, condition: IllnessCase, npc: Contact, tier:
   const provider = service === 'doctor' ? doctors[0] : undefined;
   const price = localFee(life, npc, service === 'emergency' ? emergencyCost : service === 'doctor' ? effects[condition.level].cost :
     condition.diagnosis === 'diagnosed' ? 850 : 500);
-  const payment = medicalPayment(life, price, { city: npc.city, insured: false, noCharge: npc.age < 18, publicCare: urgent,
+  const payment = medicalPayment(life, price, { city: npc.city, insured: false, patient: npc, noCharge: npc.age < 18, publicCare: urgent,
     cash: profile.savings, service: urgent ? 'emergency' : service === 'optometrist' ? 'optometry' : 'consultation' });
   const fee = payment.patient;
   if (profile.savings < fee) return false;

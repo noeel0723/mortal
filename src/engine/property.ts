@@ -6,10 +6,14 @@ import { clamp, postTransaction } from './journal.ts';
 import { ensureNpc, isParent, npcProfile, npcRandom } from './npcs.ts';
 import { indexedCents, localExpense } from './pricing.ts';
 import { national } from './world.ts';
+import { countryOf } from '../data/geography.ts';
+import type { CountryId } from '../data/geography.ts';
+import { worldForCity } from './internationalWorld.ts';
 import { skillRandom } from './skills.ts';
 import type { City, Life } from './types.ts';
 
 export type OwnedAsset = { id: string; year: number; source: 'purchase' | 'gift'; city: City;
+  acquisitionCountry?: CountryId;
   acquisition: { price: number; priceIndex: number; marketIndex: number } | null; ownershipId: string;
   condition: number; reliability: number | null; improvements: number;
   history: { year: number; action: AssetOperation | 'wear' | 'borrow'; amount: number; condition: number }[];
@@ -31,14 +35,15 @@ export const isHouse = (asset: OwnedAsset) => assetById.get(asset.id)?.kind === 
 
 export function makeOwnership(asset: Pick<OwnedAsset, 'id' | 'year' | 'source' | 'city' | 'acquisition'>, sequence: number): OwnedAsset {
   const home = assetById.get(asset.id)?.kind === 'houses';
-  return { ...asset, ownershipId: `owned-${asset.year}-${sequence}-${asset.id}`, condition: 100, reliability: home ? null : 95, improvements: 0,
+  return { ...asset, acquisitionCountry: countryOf(asset.city), ownershipId: `owned-${asset.year}-${sequence}-${asset.id}`, condition: 100, reliability: home ? null : 95, improvements: 0,
     history: [], sale: null, rental: home ? { offered: false, occupied: false, income: 0, expenses: 0, vacancies: 0, lastYear: null, lastRent: 0 } : null };
 }
 
 export function propertyQuote(life: Life, listing: AssetListing, city = life.character.city) {
-  const market = life.world.cities[city];
+  const world = worldForCity(life, city);
+  const market = world.cities[city];
   const marketIndex = listing.kind === 'houses' ? market.housing : Math.round(7000 + market.cost * .3);
-  const priceIndex = national(life.world).priceIndex;
+  const priceIndex = national(world).priceIndex;
   return { price: indexedCents(listing.price, priceIndex, marketIndex), marketIndex, priceIndex };
 }
 
@@ -57,7 +62,7 @@ export function assetSaleQuote(life: Life, asset: OwnedAsset) {
 }
 
 export function rentalQuote(life: Life, asset: OwnedAsset) {
-  const city = life.world.cities[asset.city];
+  const city = worldForCity(life, asset.city).cities[asset.city];
   return { rent: indexedCents(currentAssetValue(life, asset), 1020 + (city.jobs - 50) * 7),
     demand: clamp(Math.round(53 + (city.housing - 9500) / 65 + (city.jobs - 50) * .6 + (asset.condition - 70) / 3)) };
 }
@@ -115,8 +120,9 @@ function manageAsset(life: Life, id: string, operation: AssetOperation) {
       amount = proceeds;
       const shared = settleJointAsset(life, asset.ownershipId, proceeds);
       postTransaction(life, `Sold ${listing.name} after transaction costs`, proceeds - shared, 'asset-sale', detail);
-      story = shared ? `I sold ${listing.name} and the proceeds after fees were split according to its joint title.` :
-        `I sold ${listing.name} and received the proceeds after fees.`;
+      const description = countryOf(asset.city) === countryOf(life.character.city) ? listing.name : `${listing.name} in ${asset.city}`;
+      story = shared ? `I sold ${description} and the proceeds after fees were split according to its joint title.` :
+        `I sold ${description} and received the proceeds after fees.`;
       break;
     }
     case 'offer-rental': case 'end-rental': {
@@ -146,7 +152,7 @@ export function settleAssets(life: Life, elapsedYear: number) {
     const home = isHouse(asset);
     const age = elapsedYear - asset.year;
     const random = skillRandom(life.seed, `asset:${asset.ownershipId}:${elapsedYear}`);
-    const local = life.world.cities[asset.city];
+    const local = worldForCity(life, asset.city).cities[asset.city];
     const accident = random.next() < (home ? .045 : .075) ? random.integer(4, 12) : 0;
     const rental = asset.rental ? { ...asset.rental } : null;
     if (rental?.offered && rental.lastYear !== elapsedYear) {

@@ -42,6 +42,20 @@ export default defineConfig({
       return `${imports.join('\n')}\nexport default {${files.map((file, index) => `${JSON.stringify(file)}: asset${index}`).join(',')}};`;
     },
   }, {
+    name: 'mortal-retire-offline-worker-in-dev',
+    configureServer(server) {
+      // A production preview may have registered /sw.js on the same save origin.
+      server.middlewares.use((request, response, next) => {
+        if (request.method !== 'GET' || request.url?.split('?')[0] !== '/sw.js') return next();
+        response.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+        response.setHeader('Cache-Control', 'no-store');
+        response.end(`
+          self.addEventListener('install', (event) => event.waitUntil(self.skipWaiting()));
+          self.addEventListener('activate', (event) => event.waitUntil(self.registration.unregister()));
+        `);
+      });
+    },
+  }, {
     name: 'mortal-offline',
     apply: 'build',
     generateBundle: {

@@ -32,15 +32,16 @@ const aptitude: Record<NonNullable<ProfileInput['talent']>, Stat> = {
   academic: 'smarts', athletic: 'athleticism', creative: 'creativity', social: 'charisma',
 };
 
-export function validateProfile(profile: ProfileInput) {
+export function validateProfile(profile: ProfileInput, nameCity?: ProfileInput['city']) {
   if (!isCity(profile.city)) return 'Choose a city in your country.';
   const location = residenceLocation(profile.city);
   if (profile.country !== countries[location.countryId].name ||
     (profile.countryId !== undefined && profile.countryId !== location.countryId) ||
     (profile.cityId !== undefined && profile.cityId !== location.cityId)) return 'Choose a city in your country.';
+  const allowsSingleName = (nameCity ? countryOf(nameCity) : location.countryId) === 'id';
   if (!validBirthSurname(profile.firstName.trim()) ||
-    (!validBirthSurname(profile.lastName.trim()) && !(location.countryId === 'id' && !profile.lastName.trim()))) {
-    return location.countryId === 'id' ? 'Enter a name with up to 28 letters in each field.' : 'Enter a first and last name with 1–28 letters each.';
+    (!validBirthSurname(profile.lastName.trim()) && !(allowsSingleName && !profile.lastName.trim()))) {
+    return allowsSingleName ? 'Enter a name with up to 28 letters in each field.' : 'Enter a first and last name with 1–28 letters each.';
   }
   if (!Number.isInteger(profile.birthYear) || profile.birthYear < firstBirthYear || profile.birthYear > lastBirthYear) {
     return `Choose a birth year between ${firstBirthYear} and ${lastBirthYear}.`;

@@ -21,6 +21,7 @@ export type MeetingPlace =
 
 export const traits = ['ambition', 'loyalty', 'empathy', 'sociability', 'discipline', 'confidence', 'temperament', 'materialism', 'riskTolerance'] as const;
 export type Traits = Record<typeof traits[number], number>;
+export type NpcPensionCredit = { years: number; earnings: number; contributed: number };
 export const npcEducation = ['Early childhood', 'School', 'High school', 'Vocational', 'Undergraduate', 'Postgraduate'] as const;
 export const employment = ['student', 'seeking', 'employed', 'retired'] as const;
 export type SocialPerson = Person<'Sibling' | 'Grandparent' | 'Child' | 'Relative' | 'Acquaintance'> & { friend: boolean };
@@ -29,7 +30,8 @@ export type NpcProfile = {
   education: typeof npcEducation[number]; educationProgram?: string; status: typeof employment[number];
   job: string | null; experience: number; income: number; savings: number; expenses: number; commitments: number;
   currentEmployerId?: string;
-  pension?: { years: number; earnings: number; contributed: number };
+  pension?: NpcPensionCredit;
+  pensionRegions?: Partial<Record<CountryId, NpcPensionCredit>>;
   schoolDelay?: 1;
   professionalYears?: Partial<Record<string, number>>;
   professionalTraining?: ProfessionalTraining[];

@@ -457,6 +457,7 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
 .vacation-companions label { display: flex; align-items: center; gap: .6rem; padding-block: .3rem; }
 .vacation-companions input { width: 1rem; min-height: 1rem; padding: 0; accent-color: var(--blue); }
 .vacation-companions small { display: block; color: var(--muted); }
+.migration-form { padding: .75rem 1rem; }
 [data-play-page="adoption"] .flat-directory .play-meter {
   width: min(100%, 13rem);
   grid-template-columns: max-content minmax(0, 1fr) 2.15rem;

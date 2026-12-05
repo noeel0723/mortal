@@ -1,3 +1,4 @@
+import { worldForCity } from './internationalWorld.ts';
 import { jobById } from '../data/jobs.ts';
 import { employersForJob } from '../data/employers.ts';
 import type { Job } from '../data/jobs.ts';
@@ -121,7 +122,7 @@ export function npcSpecialtyPay(life: Life, profile: NpcProfile, job: Job, emplo
     delete profile.professionalSpecialty;
   }
   const premium = profile.professionalSpecialty && entry ? entry.premium : 0;
-  return indexedCents((job.salary[0] + job.salary[1]) / 2 * (1 + premium / 100), marketSalaryFactor(life.world, job, employer, city));
+  return indexedCents((job.salary[0] + job.salary[1]) / 2 * (1 + premium / 100), marketSalaryFactor(worldForCity(life, city ?? life.character.city), job, employer, city));
 }
 
 export function advanceNpcProfession(life: Life, person: Contact, profile: NpcProfile, elapsed: number, visible: boolean) {
@@ -143,9 +144,9 @@ export function advanceNpcProfession(life: Life, person: Contact, profile: NpcPr
   const employer = profile.currentEmployerId ?? (job && profession && profile.status === 'employed' ?
     employersForJob(job.id).find((company) => company.city === person.city)?.id : undefined);
   if (!visible || !job || !profession || !employer || profile.status !== 'employed' || person.age >= 65) return;
+  const company = worldForCity(life, person.city).employers[employer];
+  if (!company || company.health < 45) return;
   profile.currentEmployerId = employer;
-  const company = life.world.employers[employer]!;
-  if (company.health < 45) return;
   const years = profile.professionalYears?.[profession] ?? 0;
   const credentials: Credential[] = npcSpecialtyCredentials(person.age, profile).flatMap((program) =>
     program.level === 'equivalency' ? [] : [{ level: program.level, careerEligibility: program.careerEligibility }]);
