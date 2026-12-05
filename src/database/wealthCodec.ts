@@ -197,7 +197,8 @@ export function validateWealth(life: Life) {
         if (!assetIds.has(detail.ref) || !['asset-sale', 'maintenance', 'renovation', 'rental-income'].includes(category ?? '')) return false;
         break;
       case 'pet':
-        if (category !== 'pets' || typeof detail.ref !== 'string' || amount >= 0) return false;
+        if (category !== 'pets' || typeof detail.ref !== 'string' || amount > 0 ||
+          (amount === 0 && detail.purpose !== 'annual-care')) return false;
         break;
       case 'pension': {
         const credit = pensionByYear.get(year);

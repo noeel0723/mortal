@@ -10,6 +10,7 @@ import { accessoryIssue, applyAccessories, appearanceChanged, appearanceIssue, m
 import { customizeBirthGenetics } from './geneticInheritance.ts';
 import { advanceCareer, answerRecruitment, applyCareerEffect, closeCareerYear, endEmployment, performCareerAction, studyWorkload } from './career.ts';
 import { performPetAction } from './pets.ts';
+import { advancePets } from './petProgress.ts';
 import { interviewEvent, jobOfferEvent } from './careerTypes.ts';
 import { developChildInterests } from './childSkills.ts';
 import { advanceConnections, applyConnection } from './connectionActions.ts';
@@ -167,6 +168,8 @@ function ageUp(life: Life) {
   ageNewPeople(life, maxAge, aged);
   reconcileCustody(life);
   annualFinance(life, elapsedAge);
+  // Close the elapsed pet care year even if this age-up ends the player's life.
+  advancePets(life);
   closeCareerYear(life);
   const elapsedWorld = life.world;
   const elapsedCountries = { ...life.international?.archivedWorlds };
@@ -322,7 +325,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
   if (compatibilityIssue) return { error: compatibilityIssue };
   const life = structuredCloneLife(previous);
   switch (action.type) {
-    case 'acquire-pet': case 'rename-pet': {
+    case 'acquire-pet': case 'rename-pet': case 'interact-pet': case 'rehome-pet': {
       const issue = performPetAction(life, action);
       if (issue) return { error: issue };
       break;

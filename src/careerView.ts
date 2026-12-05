@@ -225,11 +225,22 @@ export function financeOverview(life: Life, year: number) {
   const baselineBalance = indexedCents(life.character.bank, indexBase * indexBase / country.priceIndex);
   const projection = Object.values(livingBudget(life)).reduce((sum, cost) => sum + cost, 0);
   let net = 0;
+  let petAcquisitionCosts = 0;
+  let petCareCosts = 0;
+  let petCareDue = 0;
   const capital = new Set(['savings-transfer', 'investment-trade', 'loan-disbursement', 'loan-principal', 'asset-sale', 'shopping']);
   for (const entry of life.transactions) {
     if (entry.year !== year) continue;
     const category = transactionCategory(entry);
     totals.set(category, (totals.get(category) ?? 0) + entry.amount);
+    if (category === 'pets' && entry.detail?.kind === 'pet') {
+      if (entry.detail.purpose === 'annual-care') {
+        petCareCosts -= entry.amount;
+        petCareDue += entry.detail.due;
+      } else {
+        petAcquisitionCosts -= entry.amount;
+      }
+    }
     if (!capital.has(category)) net += category === 'savings-interest' && entry.detail?.kind === 'savings' ? entry.detail.delta : entry.amount;
   }
   return [
@@ -244,7 +255,8 @@ export function financeOverview(life: Life, year: number) {
     { label: 'Tuition paid', value: money(Math.abs(totals.get('tuition') ?? 0)) },
     ...(totals.has('medical') ? [{ label: 'Doctor visits', value: money(Math.abs(totals.get('medical')!)) }] : []),
     ...(totals.has('shopping') ? [{ label: 'Asset purchases', value: money(Math.abs(totals.get('shopping')!)) }] : []),
-    ...(totals.has('pets') ? [{ label: 'Pet acquisitions', value: money(Math.abs(totals.get('pets')!)) }] : []),
+    ...(petAcquisitionCosts ? [{ label: 'Pet acquisitions', value: money(petAcquisitionCosts) }] : []),
+    ...(petCareDue ? [{ label: 'Annual pet care paid', value: `${money(petCareCosts)} of ${money(petCareDue)}` }] : []),
     { label: 'Scholarships', value: money(totals.get('scholarship') ?? 0) },
     { label: 'Net savings', value: money(net) },
     { label: 'Outstanding living bills', value: money(outstanding(life)) },

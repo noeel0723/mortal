@@ -45,6 +45,7 @@ export function petMarket(life: Life, source: PetSource, species?: PetSpecies) {
   const city = life.character.city;
   const cityId = cityIdFor(city);
   const world = worldForCity(life, city);
+  // Rehoming and death release ownership slots, while their original listings remain taken.
   const claimed = new Set(life.pets?.records.map((pet) => pet.id));
   return (species ? [species] : petSpeciesIds).flatMap((kind) => {
     const pool = petBreeds.filter((breed) => breed.species === kind);
@@ -63,7 +64,7 @@ export function petMarket(life: Life, source: PetSource, species?: PetSpecies) {
 
 export function petAnnualCare(life: Life, breed: PetBreed) {
   const city = life.character.city;
-  return localExpense(worldForCity(life, city), city, breed.annualCare);
+  return Math.max(1, localExpense(worldForCity(life, city), city, breed.annualCare));
 }
 
 const generalNames = ['Max', 'Luna', 'Milo', 'Coco', 'Bella', 'Leo', 'Mochi', 'Simba', 'Oliver', 'Nala'] as const;

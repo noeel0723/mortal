@@ -310,7 +310,6 @@ export function decodeLife(json: string): Life {
   const contacts = allContacts(life);
   if (!validateInternational(life, contacts)) throw new Error('This saved life has invalid immigration or residency data.');
   if (!validatePets(life)) throw new Error('This saved life has invalid pet ownership or acquisition data.');
-  life.pets ??= { records: [] };
   if (!validateTravel(life, contacts)) throw new Error('This saved life has invalid travel data.');
   const retired = life.career.retiredYear;
   if (retired !== null) {

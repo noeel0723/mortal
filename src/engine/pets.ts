@@ -1,14 +1,21 @@
 import { petBreedFor } from '../data/petBreeds.ts';
 import { record } from './journal.ts';
 import { npcRandom } from './npcs.ts';
+import { initialPetCare, petAge, petKind } from './petCare.ts';
+import { runPetInteraction } from './petInteractions.ts';
 import { petMarket } from './petMarket.ts';
 import { normalizePetName, petAcquisitionAge, petOwnershipLimit, petSources } from './petTypes.ts';
-import type { Pet, PetAction, PetListing } from './petTypes.ts';
+import type { HistoricalPet, Pet, PetAction, PetListing } from './petTypes.ts';
 import type { Life } from './types.ts';
 
-export const ownedPets = (life: Life) => life.pets?.records ?? [];
-export const petForId = (life: Life, id: string | undefined) => ownedPets(life).find((pet) => pet.id === id);
-export const petAge = (life: Life, pet: Pick<PetListing, 'birthYear'>) => life.year - pet.birthYear;
+const petRecords = (life: Life) => life.pets?.records ?? [];
+export const ownedPets = (life: Life) => petRecords(life).filter(({ status }) => status === 'owned');
+export const petHistory = (life: Life) => petRecords(life).filter((pet): pet is HistoricalPet => pet.status !== 'owned');
+export const petForId = (life: Life, id: string | undefined) => petRecords(life).find((pet) => pet.id === id);
+
+function replacePet(life: Life, pet: Pet) {
+  life.pets = { records: petRecords(life).map((item) => item.id === pet.id ? pet : item) };
+}
 
 export function petAcquisitionIssue(life: Life, listing: PetListing) {
   if (life.character.causeOfDeath || life.pending) return 'Pet acquisition is unavailable right now.';
@@ -35,17 +42,34 @@ function acquisitionNarrative(life: Life, pet: Pet) {
 }
 
 export function performPetAction(life: Life, action: PetAction) {
-  const name = normalizePetName(action.name);
-  if (!name) return 'Enter a valid pet name.';
-  const records = ownedPets(life);
-  if (action.type === 'rename-pet') {
+  if (life.character.causeOfDeath || life.pending) return 'Pet care is unavailable right now.';
+  if (action.type !== 'acquire-pet') {
     const pet = petForId(life, action.pet);
-    if (!pet) return 'That pet is no longer available.';
-    if (pet.name === name) return 'This pet already has that name.';
-    life.pets = { records: records.map((item) => item.id === pet.id ? { ...item, name } : item) };
-    record(life, 'family', `I renamed my pet ${pet.name} to ${name}.`);
+    if (!pet || pet.status !== 'owned') return 'This pet is no longer in your care.';
+    if (action.type === 'rename-pet') {
+      const name = normalizePetName(action.name);
+      if (!name) return 'Enter a valid pet name.';
+      if (pet.name === name) return 'This pet already has that name.';
+      replacePet(life, { ...pet, name });
+      record(life, 'family', `I renamed my pet ${pet.name} to ${name}.`);
+    } else if (action.type === 'rehome-pet') {
+      if (action.confirmed !== true) return 'Confirm rehoming before proceeding.';
+      replacePet(life, { ...pet, status: 'rehomed', ending: { year: life.year, age: petAge(life, pet), reason: 'New home' } });
+      const text = pet.relationship >= 70 ?
+        `I arranged a new home for my ${petKind(pet)} ${pet.name}. It was hard to say goodbye.` :
+        `I helped my ${petKind(pet)} ${pet.name} settle into a new home.`;
+      record(life, 'family', text, { happiness: pet.relationship >= 70 ? -2 : 0 });
+    } else {
+      const updated: Pet = { ...pet, care: { ...pet.care, needs: { ...pet.care.needs },
+        sessions: { ...pet.care.sessions }, training: { ...pet.care.training } } };
+      const issue = runPetInteraction(life, updated, action.interaction, action.behavior);
+      if (issue) return issue;
+      replacePet(life, updated);
+    }
     return null;
   }
+  const name = normalizePetName(action.name);
+  if (!name) return 'Enter a valid pet name.';
   if (!petSources.includes(action.source)) return 'Choose a valid pet listing.';
   const listing = petMarket(life, action.source).find((item) => item.id === action.listing);
   if (!listing || listing.price !== action.price) return 'This listing or price has changed. Choose a current listing.';
@@ -53,8 +77,8 @@ export function performPetAction(life: Life, action: PetAction) {
   if (issue) return issue;
   const { price, ...animal } = listing;
   const pet: Pet = { ...animal, name, status: 'owned', relationship: 35,
-    acquisition: { source: action.source, year: life.year, city: life.character.city, price } };
-  life.pets = { records: [...records, pet] };
-  record(life, 'family', acquisitionNarrative(life, pet), { bank: -price }, 'pets', undefined, { kind: 'pet', ref: pet.id });
+    acquisition: { source: action.source, year: life.year, city: life.character.city, price }, care: initialPetCare(life, animal) };
+  life.pets = { records: [...petRecords(life), pet] };
+  record(life, 'family', acquisitionNarrative(life, pet), { bank: -price }, 'pets', undefined, { kind: 'pet', ref: pet.id, purpose: 'acquisition' });
   return null;
 }

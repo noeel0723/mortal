@@ -240,6 +240,7 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'store-pets': 'pet-store',
   'pet-breed': 'store-pets',
   'my-pets': 'pets',
+  'pet-history': 'my-pets',
   'pet-profile': 'my-pets',
   'freelance-gigs': 'career',
   jobs: 'career',
@@ -372,6 +373,7 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if (page === 'reproductive-care' && (detail === 'journal' || detail === 'player-profile')) parent = detail;
   const [detailId, origin, subpage, clubOrigin] = detail?.split('~') ?? [];
   if (page === 'pet-profile' && origin === 'relationships') parent = 'relationships';
+  if (page === 'pet-profile' && origin === 'pet-history') parent = 'pet-history';
   if (page === 'career' && detail === 'education') parent = 'education';
   if (page === 'job' && origin === 'part-time-jobs') parent = 'part-time-jobs';
   if (page === 'world-city' && origin === 'job') parent = 'job';
@@ -1838,7 +1840,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       </div>;
     }
     case 'pets': case 'animal-shelter': case 'shelter-pets': case 'pet-store':
-    case 'store-pets': case 'pet-breed': case 'my-pets': case 'pet-profile':
+    case 'store-pets': case 'pet-breed': case 'my-pets': case 'pet-history': case 'pet-profile':
       return <PetsPage key={`${life.seed}:${page}:${detail ?? ''}`} life={life} page={page} detail={detail} go={go} />;
     case 'acquaintances':
     case 'acquaintance-source':
