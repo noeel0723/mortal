@@ -19,6 +19,7 @@ export type Policy = {
     overtime: number; protection: 'standard' | 'extended' };
   legal: { adulthood: number; bar: number; club: number; alcohol: number; gambling: number; driving: number;
     motorcycle: number; responsibility: number; electiveCare: number;
+    passport: { years: number; fee: number };
     civilRegistration: 'local'; identityRecord: 'birth-record'; residencyRecord: 'current-residence' };
   family: { marriageAge: number; marriageFee: number; divorceFee: number; childcareSupport: number;
     adoptionAge: number; adoptionFee: number; adoptionHousing: 'job-or-home' | 'home'; adoptionSavings: number;
@@ -49,8 +50,9 @@ const employment = (partTimeAge: number, fullTimeAge: number, minorHours: number
   overtime: number, protection: Policy['employment']['protection'] = 'standard'): Policy['employment'] =>
   ({ partTimeAge, fullTimeAge, minorHours, schoolHours, standardHours, overtime, protection });
 const legal = (adulthood: number, bar: number, club: number, alcohol: number, gambling: number, driving: number,
-  motorcycle: number, responsibility: number, electiveCare = 18): Policy['legal'] =>
+  motorcycle: number, responsibility: number, electiveCare = 18, passportYears = 10, passportFee = 3300): Policy['legal'] =>
   ({ adulthood, bar, club, alcohol, gambling, driving, motorcycle, responsibility, electiveCare,
+    passport: { years: passportYears, fee: passportFee },
     civilRegistration: 'local', identityRecord: 'birth-record', residencyRecord: 'current-residence' });
 const family = (marriageFee: number, divorceFee: number, childcareSupport: number, adoptionAge: number, adoptionFee: number,
   adoptionHousing: Policy['family']['adoptionHousing'], adoptionSavings: number, adoptionCapacity = 4,
@@ -63,7 +65,7 @@ export const nationalPolicies: Record<CountryId, Policy> = {
   veyra: {
     tax: tax(24000, 8, 16, 21, 0, ['earnings']), health: health('Public safety net', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
     pension: pension(65, 65, 65, 5, 2, 1.1, 1.55, 46000), education: education(6, [6, 3, 3], 16, 18, 40, 45, 0, [3, 2, 4, 2], 100, 0, 0, 0),
-    employment: employment(16, 18, 20, 20, 40, 10), legal: legal(18, 18, 18, 18, 18, 18, 18, 14),
+    employment: employment(16, 18, 20, 20, 40, 10), legal: legal(18, 18, 18, 18, 18, 18, 18, 14, 18, 8, 2350),
     family: family(0, 0, 0, 18, 3500, 'job-or-home', 0),
   },
   us: {
@@ -87,13 +89,13 @@ export const nationalPolicies: Record<CountryId, Policy> = {
   kr: {
     tax: tax(26000, 8, 17, 27, 2, earnedAndAssets), health: health('National health insurance', 68, 82, 70, 67, 56, 60, 80, 38, 18, 35),
     pension: pension(65, 60, 65, 10, 2.8, 2.8, 1.6, 47000), education: education(6, [6, 3, 3], 15, 18, 44, 49, 3, [4, 2, 3, 2], 108, 18, 25, 1300, ['medical-school', 'dental-school']),
-    employment: employment(17, 19, 19, 16, 40, 12), legal: legal(19, 18, 19, 19, 19, 18, 16, 14, 19),
+    employment: employment(17, 19, 19, 16, 40, 12), legal: legal(19, 18, 19, 19, 19, 18, 16, 14, 19, 10, 3050),
     family: family(420, 810, 29, 23, 31500, 'home', 2600),
   },
   id: {
     tax: tax(31000, 5, 13, 20, 1, earnedAndAssets), health: health('Subsidized public network', 75, 87, 66, 56, 42, 50, 84, 28, 22, 10),
     pension: pension(62, 58, 62, 7, 1.7, 2, 1.35, 37000), education: education(6, [6, 3, 3], 15, 18, 40, 45, 0, [4, 2, 3, 2], 87, 28, 38, 750, ['medical-school', 'law-school'], false),
-    employment: employment(16, 18, 16, 14, 40, 8), legal: legal(18, 18, 21, 21, 21, 17, 17, 14),
+    employment: employment(16, 18, 16, 14, 40, 8), legal: legal(18, 18, 21, 21, 21, 17, 17, 14, 18, 5, 1950),
     family: family(280, 530, 16, 24, 22000, 'job-or-home', 1600),
   },
   fr: {

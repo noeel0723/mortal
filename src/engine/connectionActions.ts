@@ -102,6 +102,7 @@ export function contactContexts(life: Life, person: Contact) {
   if (id.includes('library') || id.includes('reading-')) result.push('Library');
   if (id.startsWith('npc-dating-') || id.startsWith('npc-hookup-')) result.push('Dating');
   if (metThroughNightlife(life, id)) result.push('Nightlife');
+  if (profile.firstMeeting?.place?.kind === 'travel') result.push('Travel');
   if (profile.introduced) result.push('Mutual Connections');
   if (isFamily(life, id)) result.push('Family');
   if (!result.length) result.push('Other Encounters');

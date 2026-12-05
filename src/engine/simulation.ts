@@ -48,6 +48,9 @@ import { applyLove } from './love.ts';
 import { changeIdentity } from './identity.ts';
 import { advanceNpcLives, ageNewPeople, cloneSocial, remember, syncNpcs } from './npcs.ts';
 import { expireAfterparty, performNightlife } from './nightlife.ts';
+import { startVacation, updatePassport } from './vacations.ts';
+import { finishVacation } from './vacationExperience.ts';
+import { travelEvent } from './travelTypes.ts';
 import { accountForEnergyRecovery, recoverNightlifeEnergy } from './nightlifeFatigue.ts';
 import { progressNpcHairAtBoundary } from './npcAppearance.ts';
 import { applyPropertyAction, movingAge } from './property.ts';
@@ -311,6 +314,11 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
   if (compatibilityIssue) return { error: compatibilityIssue };
   const life = structuredCloneLife(previous);
   switch (action.type) {
+    case 'passport': case 'book-vacation': {
+      const issue = action.type === 'passport' ? updatePassport(life, action.change) : startVacation(life, action.booking, action.plan);
+      if (issue) return { error: issue };
+      break;
+    }
     case 'set-gender-identity': case 'set-sexuality': case 'change-name': {
       const issue = changeIdentity(life, action);
       if (issue) return { error: issue };
@@ -497,6 +505,11 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       const choice = eventById.get(action.event)?.choices?.find(({ id }) => id === action.choice);
       if (life.pending !== action.event || !choice) return { error: 'This decision is no longer available.' };
       life.pending = null;
+      if (action.event === travelEvent) {
+        const issue = finishVacation(life, action.choice);
+        if (issue) return { error: issue };
+        break;
+      }
       if (action.event === professionalEvent) {
         const issue = answerProfessionalDecision(life, action.choice);
         if (issue) return { error: issue };
@@ -713,6 +726,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
 function structuredCloneLife(life: Life): Life {
   return {
     ...life,
+    ...(life.travel ? { travel: { ...life.travel, passport: life.travel.passport && { ...life.travel.passport }, history: [...life.travel.history] } } : {}),
     character: { ...life.character, attributes: { ...life.character.attributes } },
     family: life.family.map((person) => ({ ...person, bond: { ...person.bond } })),
     schoolContacts: life.schoolContacts.map((person) => ({ ...person, bond: { ...person.bond } })),

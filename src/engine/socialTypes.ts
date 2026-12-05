@@ -11,10 +11,12 @@ import type { ConnectionAction } from './connectionActions.ts';
 import type { NpcUnion } from './npcUnions.ts';
 import type { Industry, ProfessionalTraining } from './careerTypes.ts';
 import type { SkillId } from '../data/skills.ts';
+import type { CityId, CountryId } from '../data/geography.ts';
 
 export type MeetingPlace =
   | { kind: 'academic'; institutionId: string; enrollmentId: string }
   | { kind: 'neighborhood'; city: City; site: string }
+  | { kind: 'travel'; city: City; cityId: CityId; countryId: CountryId; tripId: string; venueId?: string }
   | { kind: 'library' | 'nightlife' | 'community' | 'dating'; city: City; venueId?: string };
 
 export const traits = ['ambition', 'loyalty', 'empathy', 'sociability', 'discipline', 'confidence', 'temperament', 'materialism', 'riskTolerance'] as const;

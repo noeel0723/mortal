@@ -8,6 +8,7 @@ import type { City } from './types.ts';
 import { national } from './world.ts';
 import { indexBase, worldBounds } from './worldTypes.ts';
 import type { WorldState } from './worldTypes.ts';
+import { destinationEconomy } from './travelEconomy.ts';
 
 export const salaryFactorBounds = [8000, 18500] as const;
 
@@ -18,16 +19,24 @@ export function indexedCents(base: number, ...factors: number[]) {
 
 export function localExpense(world: WorldState, city: City, base: number, housing = false) {
   const local = world.cities[city];
+  if (!local) {
+    const market = destinationEconomy(0, city, national(world).year);
+    return indexedCents(base, market.priceIndex, housing ? indexBase : market.cost);
+  }
   const adjustment = housing ? local.housing / cityEconomies[city].housing * indexBase : local.cost;
   return indexedCents(base, national(world).priceIndex, adjustment);
 }
 
 export function residentialRent(world: WorldState, city: City) {
-  const rent = world.cities[city].rent;
+  const rent = world.cities[city]?.rent;
   return rent === undefined ? localExpense(world, city, cityEconomies[city].rent, true) : indexedCents(rent, national(world).priceIndex);
 }
 
 export function healthExpense(world: WorldState, city: City, base: number) {
+  if (!world.cities[city]) {
+    const market = destinationEconomy(0, city, national(world).year);
+    return indexedCents(base, market.priceIndex, market.cost, market.medicalIndex);
+  }
   return indexedCents(base, national(world).priceIndex, world.cities[city].cost, national(world).medicalCost ?? indexBase);
 }
 

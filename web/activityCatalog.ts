@@ -22,4 +22,5 @@ export const activityCatalog: readonly ActivityMenuEntry[] = [
   { id: 'nightlife', title: 'Nightlife', description: 'Go out after dark', icon: 'nightlife', route: 'nightlife' },
   { id: 'plastic-surgery', title: 'Plastic Surgery', description: 'Consult a cosmetic surgeon', icon: 'surgery', route: 'plastic-surgery' },
   { id: 'salon-spa', title: 'Salon & Spa', description: 'Book grooming and spa services', icon: 'massage', route: 'salon-spa' },
+  { id: 'vacation', title: 'Vacation', description: 'Plan a trip at home or abroad', icon: 'vacation', route: 'vacation' },
 ];

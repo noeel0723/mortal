@@ -87,6 +87,7 @@ export function nationalPolicyRows(city: City, page: NationalPolicyPage) {
         row('Bar entry', age(legal.bar)), row('Nightclub entry', age(legal.club)), row('Alcohol consumption', age(legal.alcohol)),
         row('Elective medical procedures', age(legal.electiveCare)), row('Driving eligibility', age(legal.driving)),
         row('Motorcycle eligibility', age(legal.motorcycle)), row('Gambling eligibility', age(legal.gambling)),
-        row('Age of criminal responsibility', age(legal.responsibility))];
+        row('Age of criminal responsibility', age(legal.responsibility)),
+        row('Passport validity', `${legal.passport.years} years`), row('Passport application or renewal', money(legal.passport.fee))];
   }
 }

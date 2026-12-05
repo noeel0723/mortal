@@ -3,7 +3,8 @@ import { employerById } from './data/employers.ts';
 import { clubs } from './data/localSocial.ts';
 import { schoolClub, schoolClubIds } from './data/schoolClubs.ts';
 import { educationLabels } from './data/veyra.ts';
-import { allCities, cityIdFor } from './data/geography.ts';
+import { allCities, cityIdFor, countries } from './data/geography.ts';
+import type { CountryId } from './data/geography.ts';
 import { venueById, venueFor } from './data/localVenues.ts';
 import { hasMetPlayer, neighborhoodSite } from './engine/introductions.ts';
 import { nightlife } from './engine/nightlife.ts';
@@ -19,6 +20,7 @@ export const acquaintanceSources = {
   neighborhood: { title: 'Neighborhood', icon: 'home' },
   community: { title: 'Community / Clubs', icon: 'art' },
   nightlife: { title: 'Nightlife', icon: 'nightlife' },
+  travel: { title: 'Travel', icon: 'vacation' },
   other: { title: 'Other', icon: 'person' },
 } as const;
 export type AcquaintanceSource = keyof typeof acquaintanceSources;
@@ -26,7 +28,7 @@ export const acquaintanceSource = (id?: string): AcquaintanceSource | undefined 
   id && Object.hasOwn(acquaintanceSources, id) ? id as AcquaintanceSource : undefined;
 
 type Period = { startedYear: number; endedYear?: number };
-type Origin = { source: AcquaintanceSource; id: string; title: string; detail?: string };
+type Origin = { source: AcquaintanceSource; id: string; title: string; detail?: string; country?: CountryId };
 export type AcquaintanceGroup = Origin & { people: Contact[] };
 
 const citySlug = cityIdFor;
@@ -198,6 +200,10 @@ export function acquaintanceOrigins(life: Life) {
   const home = neighborhoodSite(life);
   return (person: Contact): Origin => {
     const meeting = npcProfile(life, person).firstMeeting;
+    if (meeting?.place?.kind === 'travel') {
+      const { city, cityId, countryId } = meeting.place;
+      return { source: 'travel', id: `${countryId}:${cityId}`, title: city, country: countryId, detail: countries[countryId].name };
+    }
     const source = meeting?.source.toLowerCase() ?? '';
     const club = schoolClubOrigin(life, person, source);
     if (club) return club;

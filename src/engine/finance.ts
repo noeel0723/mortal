@@ -19,6 +19,7 @@ import type { FinanceState, LivingCategory, Transaction, TransactionCategory } f
 import type { Life } from './types.ts';
 
 export const financeLabels: Record<TransactionCategory, string> = {
+  travel: 'Travel',
   salary: 'Salary', 'employment-bonus': 'Employment bonus', tax: 'Income Tax', 'family-support': 'Public family support', housing: 'Housing', 'food-utilities': 'Food & Utilities',
   transport: 'Transportation', personal: 'Personal Expenses', tuition: 'Tuition', scholarship: 'Scholarships', medical: 'Doctor Visits', shopping: 'Asset Purchases',
   relationships: 'Relationships', training: 'Skill Training', leisure: 'Leisure', other: 'Other',

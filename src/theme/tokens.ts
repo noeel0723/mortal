@@ -34,7 +34,7 @@ export const emoji = {
   football: '⚽', basketball: '🏀', volleyball: '🏐', tennis: '🎾', swimming: '🏊', running: '👟', martialArts: '🥋',
   guitar: '🎸', piano: '🎹', violin: '🎻', drums: '🥁', singing: '🎤', drawing: '✏️',
   photography: '📷', acting: '🎭', math: '📐', leadership: '🧑‍💼', chess: '♟️', languages: '💬',
-  fitness: '🏋️', meditation: '🧘', food: '🥗', cinema: '🎬', park: '🌳', train: '🚆', music: '🎵',
+  fitness: '🏋️', meditation: '🧘', food: '🥗', cinema: '🎬', park: '🌳', train: '🚆', music: '🎵', vacation: '✈️', passport: '🛂',
   nightlife: '🌙', beer: '🍺', dance: '🕺', party: '🎉', fire: '🔥',
   wash: '🧼', tooth: '🦷', makeup: '💄', nails: '💅', foot: '🦶', necklace: '📿', massage: '💆', sun: '☀️',
   news: '📰',

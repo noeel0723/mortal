@@ -6,7 +6,7 @@ import { isSkillId } from '../data/skills.ts';
 import { industries } from '../engine/careerTypes.ts';
 import { institutionById, programAdmissionAge, programById, schoolCampusById } from '../data/academics.ts';
 import { genders } from '../data/veyra.ts';
-import { cityIdFor, isCity } from '../data/geography.ts';
+import { cityIdFor, countryOf, isCity } from '../data/geography.ts';
 import { venueById } from '../data/localVenues.ts';
 import { allContacts, hasPeopleRoom, storedPeopleLimit } from '../engine/npcs.ts';
 import { npcUnionLimit, unionEndReasons, unionId, unionOther } from '../engine/npcUnions.ts';
@@ -46,6 +46,9 @@ function validMeetingPlace(value: unknown) {
     typeof value.enrollmentId === 'string' && /^[a-z0-9-]{1,160}$/.test(value.enrollmentId);
   const city = value.city;
   if (!isCity(city)) return false;
+  if (value.kind === 'travel') return value.cityId === cityIdFor(city) && value.countryId === countryOf(city) &&
+    typeof value.tripId === 'string' && /^vacation-\d{4}-[12]$/.test(value.tripId) &&
+    (value.venueId === undefined || typeof value.venueId === 'string' && venueById.get(value.venueId)?.city === city);
   if (value.kind === 'library' || value.kind === 'nightlife' || value.kind === 'community' || value.kind === 'dating') {
     if (value.venueId === undefined) return true;
     const venue = typeof value.venueId === 'string' ? venueById.get(value.venueId) : undefined;

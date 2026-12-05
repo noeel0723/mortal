@@ -19,7 +19,7 @@ import { institutions, programById, schoolCampuses } from '../src/data/academics
 import { clubLeadershipTitle, clubOffered, isSchoolClubId, schoolClub, schoolClubIds } from '../src/data/schoolClubs';
 import type { AssetListing } from '../src/data/shops';
 import { backgroundLabels, genderLabels, talentLabels } from '../src/data/veyra';
-import { countries, countryCities, countryOf } from '../src/data/geography';
+import { countries, countryCities, countryOf, isCountryId } from '../src/data/geography';
 import { venueFor } from '../src/data/localVenues';
 import { contactBondRows, contactConnectionGroups, contactHistory, contactMenus, contactProfileRows, contactRole } from '../src/contactView';
 import { householdGroups } from '../src/householdView';
@@ -95,6 +95,8 @@ import { basicAppointment, clinicalAppointment, doctorAppointments, doctorCases,
 import type { Appointment, DoctorSelection } from './doctorCare';
 import { DatingDialog } from './datingDialog';
 import { Button, Feedback, Icon, Rows } from './ui';
+import { FlatDirectory, MenuRow } from './playDirectory';
+import { VacationPage } from './travelPages';
 
 export const pageTitles = {
   journal: en.lifeJournal,
@@ -129,6 +131,7 @@ export const pageTitles = {
   relationships: 'Relationships',
   acquaintances: 'Acquaintances',
   'acquaintance-source': 'Acquaintances',
+  'acquaintance-country': 'Travel',
   'acquaintance-group': 'Acquaintances',
   'love-life': 'Love Life',
   'dating-profiles': 'Dating Profiles',
@@ -158,6 +161,12 @@ export const pageTitles = {
   fund: 'Holding',
   transactions: 'Transaction History',
   activities: 'Activities',
+  vacation: 'Vacation',
+  passport: 'Passport',
+  'domestic-vacation': 'Domestic Vacation',
+  'international-vacation': 'International Vacation',
+  'vacation-destination': 'Destinations',
+  'travel-history': 'Travel History',
   identity: 'Identity',
   ...socialPages,
   love: 'Love',
@@ -235,6 +244,7 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   person: 'relationships',
   acquaintances: 'relationships',
   'acquaintance-source': 'acquaintances',
+  'acquaintance-country': 'acquaintance-source',
   'acquaintance-group': 'acquaintance-source',
   'tree-person': 'family-tree',
   'love-life': 'relationships',
@@ -301,6 +311,12 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'policy-pension': 'national-policies',
   'policy-family': 'national-policies',
   'policy-legal': 'national-policies',
+  vacation: 'activities',
+  passport: 'vacation',
+  'domestic-vacation': 'vacation',
+  'international-vacation': 'vacation',
+  'vacation-destination': 'international-vacation',
+  'travel-history': 'vacation',
   settings: 'menu',
   achievements: 'menu',
 };
@@ -328,6 +344,10 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if (page === 'job' && origin === 'part-time-jobs') parent = 'part-time-jobs';
   if (page === 'world-city' && origin === 'job') parent = 'job';
   if (page === 'work-person' && origin === 'supervisor') parent = 'current-job';
+  if (page === 'vacation' && detail === 'world') parent = 'world';
+  const vacationFromWorld = (page === 'passport' || page === 'domestic-vacation' || page === 'international-vacation' ||
+    page === 'travel-history') && detail === 'world' || page === 'vacation-destination' && origin === 'world';
+  if (page === 'acquaintance-group' && detailId === 'travel') parent = 'acquaintance-country';
   const clubTab = page === 'school-club' && (subpage === 'members' || subpage === 'achievements');
   const clubMember = (page === 'person' || page === 'class-person') && origin === 'school-club-members';
   if (page === 'school-club' && origin === 'education') parent = 'education';
@@ -348,13 +368,14 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if (page === 'education' && schoolTitle && detail !== 'career') parent = 'journal';
   const trainingCategory = page === 'skill' ? skillCategory(detail?.split('~')[1]) : undefined;
   if (trainingCategory) parent = 'skill-training';
-  const parentDetail = doctorBack ? doctorBack.returnDetail : accessoriesBack ? detail?.slice(7) :
+  const parentDetail = vacationFromWorld ? 'world' : doctorBack ? doctorBack.returnDetail : accessoriesBack ? detail?.slice(7) :
     page === 'world-city' && origin === 'job' ? [subpage, clubOrigin].filter(Boolean).join('~') :
     clubMember ? `${subpage}~${clubOrigin}~members` : clubTab ? `${detailId}~${origin}` :
     page === 'shop-item' ? assetById.get(detail ?? '')?.kind : page === 'club-member' ? detail?.split('~')[0] :
     ownedSection === 'asset-records' ? ownedOrigin :
       (page === 'library-books' || page === 'reading-history') && (detail === 'mind-body' || detail === 'education') ?
-        detail : page === 'acquaintance-group' ? acquaintanceSource(detailId) :
+        detail : page === 'acquaintance-country' ? 'travel' :
+          page === 'acquaintance-group' ? detailId === 'travel' ? origin?.split(':')[0] : acquaintanceSource(detailId) :
           acquaintanceParent ? [acquaintanceParent, subpage].filter(Boolean).join('~') : trainingCategory;
   const titleFor = (target: GamePage, value?: string) => {
     if (target === 'accessories' && value === 'outfit') return 'Outfit';
@@ -378,6 +399,8 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
       if (isSchoolClubId(club)) return section === 'members' ? 'Members' : section === 'achievements' ? 'Achievements' : schoolClub(club).name;
     }
     if (target === 'world-city') return cityFromSlug(value?.split('~')[0]) ?? pageTitles[target];
+    const country = target === 'vacation-destination' ? value?.split('~')[0] : target === 'acquaintance-country' ? value : undefined;
+    if (isCountryId(country)) return countries[country].name;
     if (target === 'shop-category') {
       const kind = shoppingCategory(value);
       return kind ? propertyCategories[kind].label : pageTitles[target];
@@ -422,38 +445,6 @@ function DirectoryTools({ query, sort, onQuery, onSort, filter }: {
       {directorySorts.map((item) => <option key={item} value={item}>{`${item[0]!.toUpperCase()}${item.slice(1)}`}</option>)}
     </select>
   </div>;
-}
-
-function FlatDirectory({ label, children }: { label: string; children: ReactNode }) {
-  return <nav className="flat-directory" aria-label={label}>{children}</nav>;
-}
-
-function MenuRow({ title, detail, icon, avatar, value, children, onClick, disabled, opensDialog, pressed, chevron }: {
-  title: string; detail?: string; icon?: Emoji; avatar?: ReactNode; value?: string;
-  children?: ReactNode; onClick?: () => void; disabled?: boolean; opensDialog?: boolean; pressed?: boolean; chevron?: boolean;
-}) {
-  const id = useId();
-  const titleId = `${id}-title`;
-  const detailId = `${id}-detail`;
-  const extraId = `${id}-extra`;
-  const description = [detail && detailId, children && extraId].filter(Boolean).join(' ');
-  const content = <>
-    {avatar ? <span className="play-row-avatar" aria-hidden="true">{avatar}</span> :
-      icon ? <span className="play-row-icon"><Icon name={icon} /></span> : null}
-    <span className="play-row-main">
-      <strong id={titleId}>{title}</strong>
-      {detail && <span id={detailId} className="play-row-detail">{detail}</span>}
-      {children && <span id={extraId}>{children}</span>}
-    </span>
-    {value && <span className="play-row-value">{value}</span>}
-    {opensDialog && <span className="play-row-info" aria-hidden="true">i</span>}
-    {chevron && <span className="play-row-chevron" aria-hidden="true">›</span>}
-  </>;
-  const className = `play-row${!icon && !avatar ? ' play-row--unadorned' : ''}`;
-  return onClick
-    ? <button type="button" className={className} disabled={disabled} onClick={onClick} aria-labelledby={titleId}
-        aria-describedby={description || undefined} aria-haspopup={opensDialog ? 'dialog' : undefined} aria-pressed={pressed}>{content}</button>
-    : <div className={className}>{content}</div>;
 }
 
 export function PageMeter({ label, value }: { label: string; value: number }) {
@@ -1830,15 +1821,19 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     }
     case 'acquaintances':
     case 'acquaintance-source':
+    case 'acquaintance-country':
     case 'acquaintance-group': {
       const catalogs = acquaintanceCatalog(life, directoryQuery, directorySort);
       const [key, groupId] = detail?.split('~') ?? [];
-      const source = acquaintanceSource(key);
+      const source = page === 'acquaintance-country' ? 'travel' : acquaintanceSource(key);
       const catalog = catalogs.find((item) => item.source === source);
-      const groups = catalog?.groups ?? [];
+      const groups = page === 'acquaintance-country' ? catalog?.groups.filter(({ country }) => country === key) ?? [] : catalog?.groups ?? [];
       const group = groups.find(({ id }) => id === groupId);
       const root = page === 'acquaintances';
-      const listingGroups = page === 'acquaintance-source' && source !== 'other';
+      const listingCountries = page === 'acquaintance-source' && source === 'travel';
+      const listingGroups = page === 'acquaintance-country' || page === 'acquaintance-source' && source !== 'other';
+      const travelCountries = [...new Set(groups.flatMap(({ country }) => country ? [country] : []))]
+        .sort((a, b) => countries[a].name.localeCompare(countries[b].name));
       const people = page === 'acquaintance-group' ? group?.people ?? [] : source === 'other' ? catalog?.people ?? [] : [];
       const searching = Boolean(directoryQuery.trim());
       const matches = searching ? catalogs.flatMap((entry) => entry.groups.filter(({ id }) => root ||
@@ -1850,6 +1845,11 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
           {catalogs.map(({ source, title, icon, people }) => <MenuRow key={source} icon={icon} title={title}
             value={String(people.length)} chevron onClick={() => go('acquaintance-source', source)} />)}
           {!catalogs.length && <p className="play-empty">No acquaintances match your search.</p>}
+        </FlatDirectory> : listingCountries ? <FlatDirectory label="Travel acquaintance countries">
+          {travelCountries.map((country) => <MenuRow key={country} icon="world" title={countries[country].name} chevron
+            value={String(groups.filter((entry) => entry.country === country).reduce((count, entry) => count + entry.people.length, 0))}
+            onClick={() => go('acquaintance-country', country)} />)}
+          {!travelCountries.length && <p className="play-empty">{searching ? 'No matches in Travel.' : 'You haven’t met anyone on a vacation yet.'}</p>}
         </FlatDirectory> : listingGroups ? <FlatDirectory label="Acquaintance groups">
           {groups.map(({ source, id, title, detail, people }) => <MenuRow key={id} icon={acquaintanceSources[source].icon}
             title={title} detail={detail} value={String(people.length)} chevron onClick={() => go('acquaintance-group', `${source}~${id}`)} />)}
@@ -2088,6 +2088,8 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         {activityCatalog.filter(({ visible }) => visible?.(life) ?? true).map(({ id, title, description, icon, route }) =>
           <MenuRow key={id} title={title} detail={description} icon={icon} chevron onClick={() => go(route)} />)}
       </FlatDirectory>;
+    case 'vacation': case 'passport': case 'domestic-vacation': case 'international-vacation': case 'vacation-destination': case 'travel-history':
+      return <VacationPage key={`${page}:${detail ?? ''}`} life={life} page={page} detail={detail} go={go} />;
     case 'identity':
       return <IdentityPage life={life} />;
     case 'love': {
@@ -2196,6 +2198,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         <PageGroup title="Reports">
           {worldReports.map((item) => <MenuRow key={item.id} icon={item.icon} title={item.label} onClick={() => go(`world-${item.id}`)} />)}
           <MenuRow icon="world" title="National Policies" detail="Rules and public services in your country" chevron onClick={() => go('national-policies')} />
+          <MenuRow icon="vacation" title="Vacation" detail="Browse domestic and international destinations" chevron onClick={() => go('vacation', 'world')} />
         </PageGroup>
         <PageGroup title="Economic Indicators"><Rows items={overview.economyRows} /></PageGroup>
         <PageGroup title="Public Services"><Rows items={overview.communityRows} /></PageGroup>

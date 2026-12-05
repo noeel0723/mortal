@@ -1,5 +1,5 @@
 import { recordNotice } from './eventNotices.ts';
-import { residenceLocation } from '../data/geography.ts';
+import { countryOf, residenceLocation } from '../data/geography.ts';
 import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
 import { datingIntent } from './dating.ts';
 import { playerGender } from './identity.ts';
@@ -214,7 +214,7 @@ export function relationshipCondition(life: Life, person: Contact) {
 }
 
 export function sharedMeetingPlace(life: Life, person: Contact): { kind: 'Campus' | 'Workplace'; city: City } | undefined {
-  if (!person.alive) return;
+  if (!person.alive || life.travel?.active) return;
   if (isWorkContact(person) && isCurrentCoworker(life, person)) {
     const employer = employerById.get(life.career.current!.employerId);
     if (employer) return { kind: 'Workplace', city: employer.city };
@@ -230,7 +230,10 @@ export function sharedMeetingPlace(life: Life, person: Contact): { kind: 'Campus
 }
 
 export function canMeetRecreationally(life: Life, person: Contact) {
+  const trip = life.travel?.active;
+  if (trip) return person.city === trip.destination.city || trip.companions.some(({ id }) => id === person.id);
   if (person.city === life.character.city) return true;
+  if (countryOf(person.city) !== countryOf(life.character.city)) return false;
   const visit = relationshipState(life, person.id)?.visit;
   return visit?.year === life.year && visit.city === person.city;
 }
@@ -242,6 +245,7 @@ export function togetherInPerson(life: Life, person: Contact) {
 export function inPersonIssue(life: Life, person: Contact, location: 'shared' | 'local' = 'shared') {
   if (takingSpace(life, person.id)) return 'They’ve asked for time apart.';
   if (location === 'local' ? canMeetRecreationally(life, person) : togetherInPerson(life, person)) return null;
+  if (countryOf(person.city) !== countryOf(life.character.city)) return 'Plan an international vacation to see them in person.';
   return 'You live in different cities. Arrange a visit first.';
 }
 
@@ -353,7 +357,9 @@ export function careIssue(life: Life, person: Contact, action: RelationshipCareA
   if (life.pending) return 'Resolve the pending decision first.';
   if (communicationEnded(life, person.id)) return 'Communication with this person has ended.';
   const repairContact = (action === 'discuss' || action === 'reconcile') && npcProfile(life, person).formerFriend;
-  if (life.character.age < 18 || person.age < 18 || (!knownRelationship(life, person) && !repairContact)) return 'Available with adult friends, matches, and partners.';
+  const travelContact = (action === 'phone' || action === 'message') &&
+    npcProfile(life, person).firstMeeting?.place?.kind === 'travel' && !togetherInPerson(life, person);
+  if (life.character.age < 18 || person.age < 18 || (!knownRelationship(life, person) && !repairContact && !travelContact)) return 'Available with adult friends, matches, and partners.';
   const early = earlyConnection(life, person.id) || (casualConnection(life, person.id) && !activeFor(life, person.id));
   if (early && !isEarlyAction(action)) return 'Available after you get to know each other better.';
   if (!early && (action === 'conversation' || action === 'interests' || action === 'end-contact')) return 'Available with an early romantic connection.';
@@ -380,6 +386,8 @@ export function careIssue(life: Life, person: Contact, action: RelationshipCareA
     return 'Follow through and make time over more than one year before asking to reconcile.';
   }
   if (action === 'space' && apart) return 'You are already taking time apart.';
+  if (action === 'visit' && countryOf(person.city) !== countryOf(life.character.city)) return 'Plan an international vacation to visit them.';
+  if (action === 'relocation' && countryOf(person.city) !== countryOf(life.character.city)) return 'Moving countries is unavailable.';
   if (action === 'visit' && person.city === life.character.city) return 'You already live in the same city.';
   if (action === 'visit' && life.character.bank < visitFee(life, person)) return 'Your balance does not cover the visit.';
   if (action === 'counseling' && (inPersonIssue(life, person) || life.character.bank < counselingFee)) {

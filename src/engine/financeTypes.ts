@@ -1,6 +1,6 @@
 export const livingCategories = ['housing', 'food-utilities', 'transport', 'personal'] as const;
 export type LivingCategory = typeof livingCategories[number];
-export const transactionCategories = ['salary', 'employment-bonus', 'tax', 'family-support', ...livingCategories, 'tuition', 'scholarship', 'medical', 'shopping', 'relationships', 'training', 'leisure',
+export const transactionCategories = ['salary', 'employment-bonus', 'tax', 'family-support', ...livingCategories, 'tuition', 'scholarship', 'medical', 'shopping', 'relationships', 'training', 'leisure', 'travel',
   'savings-transfer', 'savings-interest', 'loan-disbursement', 'loan-principal', 'loan-interest', 'asset-sale', 'maintenance', 'renovation',
   'rental-income', 'pension-contribution', 'pension-income', 'investment-trade', 'investment-income', 'other'] as const;
 export type TransactionCategory = typeof transactionCategories[number];

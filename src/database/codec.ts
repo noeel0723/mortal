@@ -34,6 +34,7 @@ import { allContacts, newSocial, syncNpcs } from '../engine/npcs.ts';
 import { reconcileLegacyWorkplace } from '../engine/workplace.ts';
 import { restoreLegacyNpcUnions } from '../engine/npcUnions.ts';
 import { validateSocial } from './socialCodec.ts';
+import { validateTravel } from './travelCodec.ts';
 import { validGeneticRecords } from './geneticCodec.ts';
 import { validateSkills } from './skillCodec.ts';
 import { validLifestyle } from './lifestyleCodec.ts';
@@ -303,7 +304,8 @@ export function decodeLife(json: string): Life {
   Object.assign(life.character, location, residenceLocation(life.character.city), { nationality: life.character.nationality ?? location.nationality });
   const region = countryOf(life.character.city);
   const contacts = allContacts(life);
-  if (contacts.some(({ city }) => countryOf(city) !== region) || life.property.owned.some(({ city }) => countryOf(city) !== region) ||
+  if (!validateTravel(life, contacts)) throw new Error('This saved life has invalid travel data.');
+  if (life.property.owned.some(({ city }) => countryOf(city) !== region) ||
     (life.career.current && !Object.hasOwn(life.world.employers, life.career.current.employerId))) {
     throw new Error('This saved life has invalid residence or workplace data.');
   }

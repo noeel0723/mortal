@@ -44,14 +44,14 @@ export function medicalEntry(life: Life, data: Omit<MedicalEntry, 'id' | 'year'>
 }
 
 export type MedicalPayment = MedicalExpense & { deductible: number };
-export function medicalPayment(life: Life, gross: number, options: { service?: MedicalService; city?: City;
+export function medicalPayment(life: Life, gross: number, options: { service?: MedicalService; city?: City; visitor?: boolean;
   publicCare?: boolean; noCharge?: boolean; insured?: boolean; cash?: number } = {}): MedicalPayment {
   const rules = policyForCity(options.city ?? life.character.city).health;
-  if (options.noCharge && rules.freeMinorPrimaryCare) return { gross, patient: 0, public: gross, insurer: 0, deductible: 0 };
-  const publicBase = Math.round(gross * rules.coverage[options.service ?? 'consultation'] / 100);
+  if (!options.visitor && options.noCharge && rules.freeMinorPrimaryCare) return { gross, patient: 0, public: gross, insurer: 0, deductible: 0 };
+  const publicBase = options.visitor ? 0 : Math.round(gross * rules.coverage[options.service ?? 'consultation'] / 100);
   const balance = gross - publicBase;
   const policy = life.medical?.advanced?.coverage;
-  const enrolled = options.insured !== false && policy?.status === 'active' && policy.year === life.year;
+  const enrolled = !options.visitor && options.insured !== false && policy?.status === 'active' && policy.year === life.year;
   const plan = enrolled ? coverageCatalog[policy.id] : undefined;
   const deductible = plan && policy ? Math.min(balance, Math.max(0, plan.deductible - policy.deductible)) : 0;
   const insurer = plan && policy ? Math.min(Math.max(0, plan.limit - policy.insurer), Math.round((balance - deductible) * plan.percent)) : 0;

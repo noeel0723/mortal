@@ -9,6 +9,7 @@ import type { FinanceState, Transaction } from './financeTypes.ts';
 import type { HealthVisit, IllnessCase, IllnessId, MedicalState } from './healthTypes.ts';
 import type { IdentityAction, IdentityGender, Sexuality } from './identity.ts';
 import type { NightlifeAction } from './nightlife.ts';
+import type { TravelAction, TravelState } from './travelTypes.ts';
 import type { MedicalVisit } from './advancedMedicalTypes.ts';
 import type { ReproductiveHealth } from './reproductiveHealth.ts';
 import type { libraryHobbies } from '../data/libraryEvents.ts';
@@ -169,6 +170,7 @@ export type Life = {
   medical?: MedicalState;
   personalCare?: PersonalCareState;
   reproductive?: ReproductiveHealth;
+  travel?: TravelState;
   seen: string[];
   pending: string | null;
   scheduled: { year: number; text: string; effects: Effect }[];
@@ -179,6 +181,7 @@ export type Life = {
 export type Action =
   | IdentityAction
   | NightlifeAction
+  | TravelAction
   | { type: 'age' }
   | { type: 'relocate'; city: City }
   | { type: 'choose'; event: string; choice: string }

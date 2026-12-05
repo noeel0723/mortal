@@ -1,6 +1,7 @@
 import { progressNpcStyle } from './personalStyle.ts';
 import { jobs, jobById } from '../data/jobs.ts';
 import { employersForJob, workplaceOffersPromotion } from '../data/employers.ts';
+import { cityEconomies, nationalEconomies } from '../data/cityEconomies.ts';
 import { professionForJob } from '../data/professions.ts';
 import { jobCompetencies } from '../data/skillLinks.ts';
 import { genders } from '../data/veyra.ts';
@@ -22,6 +23,7 @@ import { clamp } from './journal.ts';
 import { familyRelation } from './kinship.ts';
 import { friendshipStage } from './friendships.ts';
 import { indexedCents, localExpense, residentEarningsFactor } from './pricing.ts';
+import { destinationEconomy } from './travelEconomy.ts';
 import { npcNamePicker } from './npcNames.ts';
 import { advanceNpcEducation } from './npcEducation.ts';
 import { isCurrentClassContact, isSchoolStage } from './school.ts';
@@ -281,6 +283,40 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
     const family = isFamily(life, person.id);
     const reportToPlayer = hasMetPlayer(life, person.id) && (family || partners.has(person.id) || ('friend' in person && person.friend));
     const policy = policyForCity(person.city);
+    if (countryOf(person.city) !== countryOf(life.character.city)) {
+      if (profile.education === 'Early childhood' && person.age >= policy.education.entry) {
+        profile.education = 'School';
+        person.occupation = 'Student';
+      }
+      if (profile.education === 'School' && person.age >= schoolGraduationAge(policy.education)) {
+        profile.education = 'High school';
+        profile.status = 'seeking';
+        person.occupation = 'Job seeker';
+      }
+      const market = destinationEconomy(life.seed, person.city, life.year);
+      if (person.age >= policy.pension.normalAge && profile.status !== 'retired') {
+        profile.status = 'retired';
+        profile.income = npcPensionIncome(person, profile, market.priceIndex);
+        person.occupation = 'Retired';
+      } else if (profile.status === 'seeking' && person.health >= 45 && random.next() < (profile.traits.ambition + 20) / 350) {
+        profile.status = 'employed';
+        profile.income = indexedCents(39000, cityEconomies[person.city].salaryIndex, nationalEconomies[countryOf(person.city)].wages);
+        person.occupation = 'Local employee';
+      }
+      const living = indexedCents(profile.expenses, market.cost, market.priceIndex);
+      const wages = profile.status === 'employed' ? profile.income : 0;
+      const contribution = employeePensionContribution(wages, policy.pension);
+      if (wages) {
+        const credit = profile.pension ?? { years: 0, earnings: 0, contributed: 0 };
+        profile.pension = { years: credit.years + elapsed, earnings: credit.earnings + wages * elapsed,
+          contributed: credit.contributed + contribution * elapsed };
+      }
+      const { tax, employee } = nationalIncomeDeductions(policy, { earnings: wages,
+        pension: profile.status === 'retired' ? profile.income : 0, rent: 0, investment: 0 });
+      profile.savings = Math.min(20000000, Math.max(0, profile.savings + elapsed * (profile.income - living - tax - employee -
+        contribution - profile.commitments)));
+      continue;
+    }
     const school = policy.education;
     const expectedGraduation = schoolGraduationAge(school);
     const learning = life.social.children[person.id]?.learning;

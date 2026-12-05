@@ -5,6 +5,7 @@ import { activeCaseLimit, eyeCase, patientCaseLimit, playerPatient } from '../en
 import { careerEvents } from './careerEvents.ts';
 import { academicEvents } from './academicEvents.ts';
 import { professionalEventDefinition } from './professionalEvents.ts';
+import { travelEvent } from '../engine/travelTypes.ts';
 
 export const events: readonly LifeEvent[] = [
   ...academicEvents,
@@ -113,4 +114,11 @@ export const events: readonly LifeEvent[] = [
   ...careerEvents,
 ];
 
-export const eventById = new Map([...events, ...libraryEvents, ...socialEventCatalog].map((event) => [event.id, event]));
+const vacationEvent: LifeEvent = {
+  id: travelEvent, ages: [0, 115], category: 'life', probability: 0, text: '',
+  choices: [
+    { id: 'engage', label: 'Continue', emoji: 'accept', outcome: '', effects: {} },
+    { id: 'alternate', label: 'Choose another option', emoji: 'decline', outcome: '', effects: {} },
+  ],
+};
+export const eventById = new Map([...events, ...libraryEvents, ...socialEventCatalog, vacationEvent].map((event) => [event.id, event]));

@@ -1,4 +1,6 @@
 import { eventById } from './data/events.ts';
+import { travelEvent } from './engine/travelTypes.ts';
+import { vacationDecision } from './engine/vacationExperience.ts';
 import { characterName } from './engine/personNames.ts';
 import { workplaceEventCatalog } from './data/workplaceEvents.ts';
 import { libraryFriendEvent } from './data/libraryEvents.ts';
@@ -70,6 +72,19 @@ function eventParticipants(life: Life, ...ids: (string | null | undefined)[]) {
 }
 
 export function eventPopup(life: Life): EventPopup | undefined {
+  if (life.pending === travelEvent) {
+    const decision = vacationDecision(life);
+    if (!decision) return undefined;
+    const { trip, item, resident, detail, canEngage } = decision;
+    return {
+      key: trip.id, title: item.title, text: [item.text, detail].filter(Boolean).join(' '),
+      category: { label: 'Vacation', icon: 'vacation' }, ...eventParticipants(life, resident?.id, ...trip.companions.map(({ id }) => id)),
+      actions: [
+        { label: item.engage, icon: item.icon, action: { type: 'choose', event: travelEvent, choice: 'engage' }, disabled: !canEngage },
+        { label: item.alternate, icon: 'decline', action: { type: 'choose', event: travelEvent, choice: 'alternate' } },
+      ],
+    };
+  }
   if (life.pending === professionalEvent) {
     const context = professionalDecisionContext(life);
     if (!context) return undefined;

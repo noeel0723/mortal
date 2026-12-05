@@ -9,6 +9,7 @@ import { matchesDeclaredLoveInterest } from './engine/identity.ts';
 import { contactContexts } from './engine/connectionActions.ts';
 import { firstDateLocation, firstDatePrice, firstDateVenues } from './engine/firstDates.ts';
 import { venueFor } from './data/localVenues.ts';
+import { countries, countryOf } from './data/geography.ts';
 import type { FirstDateVenue } from './engine/firstDates.ts';
 import { friendshipLabel, lostContact, relationshipGroups } from './engine/relationshipDirectory.ts';
 import { familyRelation, familyRole } from './engine/kinship.ts';
@@ -31,14 +32,18 @@ import type { Emoji } from './theme/tokens.ts';
 export { friendshipLabel, relationshipGroups };
 
 export const directorySorts = ['closeness', 'name', 'recent'] as const;
-export const directoryCategories = ['All', 'Family', 'Neighborhood', 'School', 'University', 'Workplace', 'Community', 'Library', 'Nightlife', 'Mutual Connections', 'Dating', 'Other Encounters', 'Archived'] as const;
+export const directoryCategories = ['All', 'Family', 'Neighborhood', 'School', 'University', 'Workplace', 'Community', 'Library', 'Nightlife', 'Travel', 'Mutual Connections', 'Dating', 'Other Encounters', 'Archived'] as const;
 export type DirectorySort = typeof directorySorts[number];
 export type DirectoryCategory = typeof directoryCategories[number];
 
 function directoryPeople(life: Life, people: Contact[], query: string, category: DirectoryCategory, sort: DirectorySort) {
   const term = query.trim().toLocaleLowerCase();
-  return people.filter((person) => person.name.toLocaleLowerCase().includes(term) &&
-    (category === 'All' || category === 'Archived' || contactContexts(life, person).includes(category)))
+  return people.filter((person) => {
+    if (category !== 'All' && category !== 'Archived' && !contactContexts(life, person).includes(category)) return false;
+    if (person.name.toLocaleLowerCase().includes(term)) return true;
+    const place = life.social.profiles[person.id]?.firstMeeting?.place;
+    return place?.kind === 'travel' && (place.city.toLocaleLowerCase().includes(term) || countries[place.countryId].name.toLocaleLowerCase().includes(term));
+  })
     .sort((a, b) => sort === 'recent' ? npcProfile(life, b).lastInteraction - npcProfile(life, a).lastInteraction :
       sort === 'closeness' ? relationshipSatisfaction(life, b) - relationshipSatisfaction(life, a) : a.name.localeCompare(b.name));
 }
@@ -209,9 +214,15 @@ export function relationshipOverview(life: Life, person: Contact) {
 
 export function relationshipCareControls(life: Life, person: Contact): Control[] {
   if (!person.alive || life.character.age < 18 || person.age < 18 || communicationEnded(life, person.id)) return [];
-  if (!knownRelationship(life, person)) return npcProfile(life, person).formerFriend && visibleConcerns(life, person.id).length ? [
-    care(life, person, 'discuss', 'Discuss Concerns', 'thoughts'), care(life, person, 'reconcile', 'Try to Reconcile', 'thanks'),
-  ] : [];
+  if (!knownRelationship(life, person)) {
+    const profile = npcProfile(life, person);
+    if (profile.formerFriend && visibleConcerns(life, person.id).length) return [
+      care(life, person, 'discuss', 'Discuss Concerns', 'thoughts'), care(life, person, 'reconcile', 'Try to Reconcile', 'thanks'),
+    ];
+    return profile.firstMeeting?.place?.kind === 'travel' && !togetherInPerson(life, person) ? [
+      care(life, person, 'phone', 'Call', 'phone'), care(life, person, 'message', 'Send a Message', 'loveLetter'),
+    ] : [];
+  }
   const active = activeFor(life, person.id);
   const early = earlyConnection(life, person.id) || (casualConnection(life, person.id) && !active);
   const hasConcern = visibleConcerns(life, person.id).length > 0;
@@ -233,12 +244,13 @@ export function relationshipCareControls(life: Life, person: Contact): Control[]
     add('video', 'Video Call', 'camera', 'Talk face-to-face from a distance.');
     add('support', 'Check In and Offer Support', 'support', 'Show up for a friend who needs you.');
   }
-  if (person.city !== life.character.city) add('visit', 'Plan a Visit', 'train', `Visit ${person.city} this year · ${money(visitFee(life, person))}`);
+  const sameCountry = countryOf(person.city) === countryOf(life.character.city);
+  if (sameCountry && person.city !== life.character.city) add('visit', 'Plan a Visit', 'train', `Visit ${person.city} this year · ${money(visitFee(life, person))}`);
   if (early) {
     add('end-contact', 'End Communication', 'exit', 'Close the connection and keep your shared history.');
     return rows;
   }
-  if (active) add('relocation', 'Discuss Relocation', 'location', 'Talk about living in the same city.');
+  if (active && sameCountry) add('relocation', 'Discuss Relocation', 'location', 'Talk about living in the same city.');
   if (hasConcern) {
     add('discuss', 'Discuss Concerns', 'thoughts', 'Hear how they feel about the most urgent issue.');
     add('promise-time', 'Promise to Make Time', 'calendar');
