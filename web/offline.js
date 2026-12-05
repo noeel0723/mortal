@@ -1,7 +1,8 @@
-/* global __FILES__ */
+/* global __FILES__, __DEFERRED_IMAGES__ */
 const cachePrefix = 'mortal-web-';
 const cacheName = cachePrefix + '__VERSION__';
 const files = __FILES__;
+const deferredImages = new Set(__DEFERRED_IMAGES__);
 const scope = self.registration.scope;
 const assets = new Set(files.map((file) => new URL(file, scope).href));
 const imageAsset = (url) => /\.(?:png|webp|jpe?g|svg)$/i.test(new URL(url, scope).pathname);
@@ -10,7 +11,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(cacheName);
     await cache.addAll(files.filter((file) => !imageAsset(file)));
-    const images = files.filter(imageAsset);
+    const images = files.filter((file) => imageAsset(file) && !deferredImages.has(file));
     // A failed optional image leaves the bundled PNG recovery portrait available.
     // Bound concurrent cache writes on slow connections and low-storage devices.
     for (let index = 0; index < images.length; index += 12) {

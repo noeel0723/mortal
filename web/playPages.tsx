@@ -100,6 +100,9 @@ import { FreelanceGigsPage, OccupationPage } from './occupationPages';
 import { VacationPage } from './travelPages';
 import { MigrationPage } from './migrationPages';
 import { activeCitizenships, currentResidency } from '../src/engine/residency';
+import { petBreedFor } from '../src/data/petBreeds';
+import { ownedPets } from '../src/engine/pets';
+import { OwnedPetRows, petPages, petPageTitle, PetsPage } from './petPages';
 
 export const pageTitles = {
   journal: en.lifeJournal,
@@ -165,6 +168,7 @@ export const pageTitles = {
   fund: 'Holding',
   transactions: 'Transaction History',
   activities: 'Activities',
+  ...petPages,
   emigrate: 'Emigrate',
   'move-abroad': 'Move Abroad',
   'immigration-applications': 'Immigration Applications',
@@ -229,6 +233,14 @@ export function backgroundPage(page: GamePage): GamePage {
 }
 
 const parentPages: Partial<Record<DetailPage, GamePage>> = {
+  pets: 'activities',
+  'animal-shelter': 'pets',
+  'shelter-pets': 'animal-shelter',
+  'pet-store': 'pets',
+  'store-pets': 'pet-store',
+  'pet-breed': 'store-pets',
+  'my-pets': 'pets',
+  'pet-profile': 'my-pets',
   'freelance-gigs': 'career',
   jobs: 'career',
   'part-time-jobs': 'career',
@@ -359,6 +371,7 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if (page === 'records' && detail === 'player-profile') parent = 'player-profile';
   if (page === 'reproductive-care' && (detail === 'journal' || detail === 'player-profile')) parent = detail;
   const [detailId, origin, subpage, clubOrigin] = detail?.split('~') ?? [];
+  if (page === 'pet-profile' && origin === 'relationships') parent = 'relationships';
   if (page === 'career' && detail === 'education') parent = 'education';
   if (page === 'job' && origin === 'part-time-jobs') parent = 'part-time-jobs';
   if (page === 'world-city' && origin === 'job') parent = 'job';
@@ -388,7 +401,8 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   }
   const trainingCategory = page === 'skill' ? skillCategory(detail?.split('~')[1]) : undefined;
   if (trainingCategory) parent = 'skill-training';
-  const parentDetail = vacationFromWorld ? 'world' : doctorBack ? doctorBack.returnDetail : accessoriesBack ? detail?.slice(7) :
+  const parentDetail = page === 'pet-breed' ? petBreedFor(detail)?.species :
+    vacationFromWorld ? 'world' : doctorBack ? doctorBack.returnDetail : accessoriesBack ? detail?.slice(7) :
     page === 'world-city' && origin === 'job' ? [subpage, clubOrigin].filter(Boolean).join('~') :
     clubMember ? `${subpage}~${clubOrigin}~members` : clubTab ? `${detailId}~${origin}` :
     page === 'shop-item' ? assetById.get(detail ?? '')?.kind : page === 'club-member' ? detail?.split('~')[0] :
@@ -398,6 +412,8 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
           page === 'acquaintance-group' ? detailId === 'travel' ? origin?.split(':')[0] : acquaintanceSource(detailId) :
           acquaintanceParent ? [acquaintanceParent, subpage].filter(Boolean).join('~') : trainingCategory;
   const titleFor = (target: GamePage, value?: string) => {
+    const petTitle = petPageTitle(life, target, value);
+    if (petTitle) return petTitle;
     if (target === 'accessories' && value === 'outfit') return 'Outfit';
     if (target === 'accessories' && prescriptionAccessoryRoute(value)) return 'Eyewear';
     if (target === 'style-care') return styleScreens[styleScreen(value)];
@@ -1807,6 +1823,9 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
               people.map((person) => <RelationshipRow key={person.id} life={life} person={person} onClick={() => go('person', person.id)} />)}
             {loveLife && <MenuRow icon="rose" title="Open Love Life" detail="Dating, connections, and relationship history." onClick={() => go('love-life')} />}
           </PageGroup>)}
+          {ownedPets(life).length > 0 && <PageGroup title="Pets">
+            <OwnedPetRows life={life} open={(id) => go('pet-profile', `${id}~relationships`)} />
+          </PageGroup>}
           {archived && <details className="relationship-archive">
             <summary>{archived.title}</summary>
             {archived.people.map((person) => <RelationshipRow key={person.id} life={life} person={person}
@@ -1818,6 +1837,9 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         {issue && <p className="relationship-unavailable" id="relationship-all-issue">{issue}</p>}
       </div>;
     }
+    case 'pets': case 'animal-shelter': case 'shelter-pets': case 'pet-store':
+    case 'store-pets': case 'pet-breed': case 'my-pets': case 'pet-profile':
+      return <PetsPage key={`${life.seed}:${page}:${detail ?? ''}`} life={life} page={page} detail={detail} go={go} />;
     case 'acquaintances':
     case 'acquaintance-source':
     case 'acquaintance-country':

@@ -244,6 +244,7 @@ export function financeOverview(life: Life, year: number) {
     { label: 'Tuition paid', value: money(Math.abs(totals.get('tuition') ?? 0)) },
     ...(totals.has('medical') ? [{ label: 'Doctor visits', value: money(Math.abs(totals.get('medical')!)) }] : []),
     ...(totals.has('shopping') ? [{ label: 'Asset purchases', value: money(Math.abs(totals.get('shopping')!)) }] : []),
+    ...(totals.has('pets') ? [{ label: 'Pet acquisitions', value: money(Math.abs(totals.get('pets')!)) }] : []),
     { label: 'Scholarships', value: money(totals.get('scholarship') ?? 0) },
     { label: 'Net savings', value: money(net) },
     { label: 'Outstanding living bills', value: money(outstanding(life)) },

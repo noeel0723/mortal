@@ -9,6 +9,7 @@ import { adoptChild, advanceAdoption } from './adoption.ts';
 import { accessoryIssue, applyAccessories, appearanceChanged, appearanceIssue, mergeAppearance, validFace, validHair } from './appearance.ts';
 import { customizeBirthGenetics } from './geneticInheritance.ts';
 import { advanceCareer, answerRecruitment, applyCareerEffect, closeCareerYear, endEmployment, performCareerAction, studyWorkload } from './career.ts';
+import { performPetAction } from './pets.ts';
 import { interviewEvent, jobOfferEvent } from './careerTypes.ts';
 import { developChildInterests } from './childSkills.ts';
 import { advanceConnections, applyConnection } from './connectionActions.ts';
@@ -321,6 +322,11 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
   if (compatibilityIssue) return { error: compatibilityIssue };
   const life = structuredCloneLife(previous);
   switch (action.type) {
+    case 'acquire-pet': case 'rename-pet': {
+      const issue = performPetAction(life, action);
+      if (issue) return { error: issue };
+      break;
+    }
     case 'post-freelance-ad': {
       const issue = postFreelanceAd(life, action);
       if (issue) return { error: issue };

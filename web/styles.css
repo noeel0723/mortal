@@ -239,6 +239,8 @@ p { color: var(--muted); line-height: 1.56; }
 .game-content--page { background: #f2f7fc; padding: .85rem 0 .55rem; }
 .game-content:is([data-play-page="activities"], [data-play-page="identity"], [data-play-page="doctor"], [data-play-page="medical-records"], [data-play-page="reproductive-care"],
   [data-play-page="mind-body"], [data-play-page="salon-spa"], [data-play-page="fertility"], [data-play-page="nightlife"],
+  [data-play-page="pets"], [data-play-page="animal-shelter"], [data-play-page="shelter-pets"], [data-play-page="pet-store"],
+  [data-play-page="store-pets"], [data-play-page="my-pets"], [data-play-page="pet-breed"], [data-play-page="pet-profile"],
   [data-play-page="vacation"], [data-play-page="domestic-vacation"], [data-play-page="international-vacation"], [data-play-page="vacation-destination"],
   [data-play-page="plastic-surgery"]:has(> .flat-directory),
   [data-play-page="adoption"]:has(> .flat-directory),
@@ -367,6 +369,35 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
 .play-row-avatar:has(.portrait) { background: transparent; }
 .play-row-avatar .portrait { width: 100%; height: 100%; border-radius: inherit; }
 .play-row-avatar:has(.asset-art) { flex-basis: 3.4rem; width: 3.4rem; height: 3.4rem; }
+.play-row-avatar:has(.pet-portrait) { flex: 0 0 auto; width: auto; height: auto; background: transparent; }
+.pet-portrait {
+  --pet-portrait-size: 3.5rem;
+  display: grid;
+  place-items: center;
+  inline-size: var(--pet-portrait-size);
+  block-size: var(--pet-portrait-size);
+}
+.pet-portrait--compact { --pet-portrait-size: 3rem; }
+.pet-portrait--large { --pet-portrait-size: min(100%, 10rem); block-size: auto; aspect-ratio: 1; }
+.pet-portrait > img { display: block; inline-size: 100%; block-size: 100%; min-block-size: 0; object-fit: contain; }
+.pet-portrait-missing {
+  color: var(--muted);
+  background: #f1f4f7;
+  border-radius: .6rem;
+  padding: .3rem;
+  font-size: .67rem;
+  text-align: center;
+}
+.pet-profile { display: grid; gap: .85rem; padding: 1rem var(--gutter); }
+.pet-profile > p { margin: 0; color: var(--muted); }
+.pet-profile-art { display: grid; justify-items: center; background: #f2f7fc; border-radius: .85rem; padding: .65rem; }
+.pet-dialog-profile { display: grid; grid-template-columns: minmax(0, 6rem) minmax(0, 1fr); align-items: center; gap: .8rem; }
+.pet-dialog-profile strong { color: var(--blue-dark); }
+.pet-dialog-profile p { margin: .25rem 0 0; color: var(--muted); font-size: .87rem; }
+.pet-meters { display: grid; gap: .5rem; padding: .7rem .85rem; background: #f2f7fc; border-radius: .75rem; }
+.pet-meters .play-meter { grid-template-columns: minmax(5.75rem, auto) minmax(0, 1fr) auto; width: 100%; }
+.pet-dialog-profile + .pet-meters { margin: .75rem 0; }
+.play-row-avatar:has(.pet-portrait) + .play-row-main .play-meter { max-width: 100%; }
 .asset-art { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
 .asset-art--large { display: block; width: min(100%, 12.5rem); height: auto; border-radius: .8rem; }
 .asset-preview { display: grid; justify-items: center; gap: .8rem; padding: .9rem; color: var(--muted); font-size: .89rem; text-align: center; }

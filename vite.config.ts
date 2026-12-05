@@ -62,13 +62,18 @@ export default defineConfig({
       order: 'post',
       handler(_, bundle) {
         const files = [...new Set(['index.html', ...Object.keys(bundle)])].sort();
+        const deferredImages = Object.entries(bundle).flatMap(([file, output]) =>
+          output.type === 'asset' && output.originalFileNames.some((path) => /(?:^|[\\/])assets[\\/]pets[\\/]/.test(path))
+            ? [`./${file}`] : []).sort();
         const worker = readFileSync(new URL('./web/offline.js', import.meta.url), 'utf8');
         const version = createHash('sha256').update(worker).update(JSON.stringify(files))
+          .update(JSON.stringify(deferredImages))
           .update(String(bundle['index.html']?.type === 'asset' ? bundle['index.html'].source : '')).digest('hex').slice(0, 12);
         this.emitFile({
           type: 'asset', fileName: 'sw.js',
           source: worker.replace('__VERSION__', version)
-            .replace('const files = __FILES__;', `const files = ${JSON.stringify(files.map((file) => `./${file}`))};`),
+            .replace('const files = __FILES__;', `const files = ${JSON.stringify(files.map((file) => `./${file}`))};`)
+            .replace('new Set(__DEFERRED_IMAGES__)', `new Set(${JSON.stringify(deferredImages)})`),
         });
       },
     },

@@ -144,6 +144,7 @@ export function createLife(seed: number, profile?: ProfileInput, randomGenders: 
     skills: newSkills(),
     world: newWorld(seed, input.birthYear, false, region),
     wealth: initialWealth(),
+    pets: { records: [] },
     journal: [{ age: 0, category: 'life', text: `I was born in ${input.city}, ${input.country}.`, changes: {} }],
     seen: [],
     pending: null,

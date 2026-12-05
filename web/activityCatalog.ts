@@ -21,6 +21,7 @@ export const activityCatalog: readonly ActivityMenuEntry[] = [
   { id: 'love', title: 'Love', description: 'Find love and meet new people', icon: 'rose', route: 'love' },
   { id: 'mind-body', title: 'Mind & Body', description: 'Make time for your wellbeing', icon: 'meditation', route: 'mind-body' },
   { id: 'nightlife', title: 'Nightlife', description: 'Go out after dark', icon: 'nightlife', route: 'nightlife' },
+  { id: 'pets', title: 'Pets', description: 'Adopt or buy a pet', icon: 'pet', route: 'pets' },
   { id: 'plastic-surgery', title: 'Plastic Surgery', description: 'Consult a cosmetic surgeon', icon: 'surgery', route: 'plastic-surgery' },
   { id: 'salon-spa', title: 'Salon & Spa', description: 'Book grooming and spa services', icon: 'massage', route: 'salon-spa' },
   { id: 'vacation', title: 'Vacation', description: 'Plan a trip at home or abroad', icon: 'vacation', route: 'vacation' },
