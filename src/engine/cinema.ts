@@ -1,3 +1,4 @@
+import { worldForCity } from './internationalWorld.ts';
 import entries from '../data/cinemaCatalog.json' with { type: 'json' };
 import { localExpense } from './pricing.ts';
 import { skillRandom } from './skills.ts';
@@ -16,7 +17,7 @@ export function cinemaListing(id: string) {
 
 export function screeningPrice(life: Life, id: string, city: City = life.character.city, seats = 1) {
   const film = cinemaListing(id);
-  return film ? localExpense(life.world, city, film.price * seats) : 0;
+  return film ? localExpense(worldForCity(life, city), city, film.price * seats) : 0;
 }
 
 export function cinemaRotation(life: Life, round: number, context = 'solo') {

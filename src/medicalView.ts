@@ -1,7 +1,11 @@
 import { clinicalDefinition, specialties } from './data/medicalCatalog.ts';
+import { countries, countryOf } from './data/geography.ts';
+import { policyForCity } from './data/nationalPolicies.ts';
 import { advancedOffer, inpatient, localSpecialist, screeningNames } from './engine/advancedMedical.ts';
 import { coverageCatalog } from './engine/advancedMedicalTypes.ts';
 import type { MedicalVisit } from './engine/advancedMedicalTypes.ts';
+import { coverageCountry } from './engine/medicalFinance.ts';
+import { currentResidency, residentMedicalShare } from './engine/residency.ts';
 import { caseVisibleToPlayer } from './engine/health.ts';
 import { caseId, illnesses, playerPatient } from './engine/healthTypes.ts';
 import type { HealthService, IllnessCase } from './engine/healthTypes.ts';
@@ -152,15 +156,22 @@ export function clinicDetails(life: Life, menu: MedicalMenu, selected?: string) 
   if (menu === 'history') rows.push(...historyRows(life));
   if (menu === 'coverage') {
     const policy = state?.coverage;
-    rows.push({ label: 'Public Care', value: 'Veyra covers eligible basic care and urgent shortfalls without debt.' });
+    const region = countryOf(life.character.city);
+    const issuer = policy && coverageCountry(life, policy);
+    const { model } = policyForCity(life.character.city).health;
+    const share = residentMedicalShare(life, region);
+    rows.push({ label: 'Public Care', value: model },
+      { label: 'Residency coverage', value: `${currentResidency(life).type} · ${share === 0 ? 'No standard subsidy' :
+        share < 1 ? 'Limited resident subsidy' : 'Standard resident eligibility'}` });
     if (policy) {
-      rows.push({ label: coverageCatalog[policy.id].label.replace('Veyra', life.world.country), value: `${policy.status} · Auto renewal ${policy.auto ? 'on' : 'off'}` },
-        { label: 'Deductible met', value: money(policy.deductible) }, { label: 'Insurer paid this year', value: money(policy.insurer) });
-      if (policy.status === 'active') options.push(medicalOption(life, 'Toggle Auto Renewal', { service: 'coverage', change: 'toggle' }),
+      rows.push({ label: coverageCatalog[policy.id].label.replace('Veyra', countries[issuer ?? region].name),
+        value: issuer === region ? `${policy.status} · Auto renewal ${policy.auto ? 'on' : 'off'}` : 'Issued abroad · Local enrollment required' },
+        { label: 'Deductible met', value: money(policy.deductible) }, { label: `Insurer paid in ${policy.year}`, value: money(policy.insurer) });
+      if (policy.status === 'active' && issuer === region) options.push(medicalOption(life, 'Toggle Auto Renewal', { service: 'coverage', change: 'toggle' }),
         medicalOption(life, 'Cancel Coverage', { service: 'coverage', change: 'cancel' }));
-      if (policy.status === 'lapsed') options.push(medicalOption(life, 'Renew Coverage', { service: 'coverage', change: 'renew' }));
+      if (policy.status === 'lapsed' && issuer === region) options.push(medicalOption(life, 'Renew Coverage', { service: 'coverage', change: 'renew' }));
     }
-    if (!policy || policy.year < life.year || policy.status === 'lapsed') {
+    if (!policy || issuer !== region || policy.year < life.year || policy.status === 'lapsed') {
       for (const id of ['standard', 'extended'] as const) {
         const plan = coverageCatalog[id];
         const label = plan.label.replace('Veyra', life.world.country);

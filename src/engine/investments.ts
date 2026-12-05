@@ -1,4 +1,5 @@
 import { recordNotice } from './eventNotices.ts';
+import { countryOf } from '../data/geography.ts';
 import { postTransaction } from './journal.ts';
 import { indexedCents } from './pricing.ts';
 import { national } from './world.ts';
@@ -50,7 +51,8 @@ export function tradeInvestment(life: Life, action: Extract<WealthAction, { type
     const proceeds = saleInvestmentQuote(gross);
     const basis = Math.round(holding.basis * units / holding.units);
     life.wealth.portfolio[instrument] = { units: holding.units - units, basis: holding.basis - basis, realized: holding.realized + proceeds - basis };
-    postTransaction(life, `Sold ${units} units of ${name}`, proceeds, 'investment-trade', { kind: 'fund', ref: instrument, units: -units, basis: -basis });
+    postTransaction(life, `Sold ${units} units of ${name}`, proceeds, 'investment-trade',
+      { kind: 'fund', ref: instrument, units: -units, basis: -basis }, countryOf(life.character.city));
   }
   recordNotice(life, 'finance', side === 'buy' ? 'Investment Purchased' : 'Investment Sold',
     `I ${side === 'buy' ? 'bought' : 'sold'} ${units} ${units === 1 ? 'unit' : 'units'} of the ${name}.`);
@@ -68,5 +70,6 @@ export function bondIncome(life: Life) {
 
 export function settleBondIncome(life: Life) {
   const income = bondIncome(life);
-  if (income) postTransaction(life, `${life.world.country} government bond distribution`, income, 'investment-income');
+  if (income) postTransaction(life, `${life.world.country} government bond distribution`, income, 'investment-income',
+    undefined, countryOf(life.character.city));
 }

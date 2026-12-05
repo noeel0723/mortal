@@ -1,3 +1,4 @@
+import { worldForCity } from './internationalWorld.ts';
 import { venueFor } from '../data/localVenues.ts';
 import { facialHairOptions, femaleBasicOutfits, maleBasicOutfits, piercings, routines, salonProviders, salonServices, spaOptions, styleItems, styleSlots, tattoos } from '../data/personalStyle.ts';
 import { portraitAge } from '../portraits/portrait.ts';
@@ -166,7 +167,7 @@ export function styleQuote(life: Life, action: StyleAction): Quote {
       break;
     }
   }
-  const fee = localExpense(life.world, city, price);
+  const fee = localExpense(worldForCity(life, city), city, price);
   return { fee, issue: issue ?? (bank < fee ? 'Your balance does not cover this choice.' : null) };
 }
 

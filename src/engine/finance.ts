@@ -1,5 +1,7 @@
 import { employerById } from '../data/employers.ts';
 import { jobById } from '../data/jobs.ts';
+import { countries, countryOf } from '../data/geography.ts';
+import type { CountryId } from '../data/geography.ts';
 import { policyForCity, policyForCountry } from '../data/nationalPolicies.ts';
 import type { IncomeKind, Policy } from '../data/nationalPolicies.ts';
 import { postTransaction, record } from './journal.ts';
@@ -61,6 +63,53 @@ export function periodIncome(transactions: readonly Transaction[]): Record<Incom
 
 export const carriedIncome = (category: TransactionCategory | undefined) => category === 'employment-bonus' || category === 'investment-trade';
 
+function settleIncomeTax(life: Life, receipts: Transaction[]) {
+  const residence = countryOf(life.character.city);
+  const policy = policyForCountry(residence);
+  const income = periodIncome(receipts);
+  const foreign = new Map<CountryId, { rent: number; earnings: number }>();
+  for (const item of receipts) {
+    const category = item.category;
+    const kind = category === 'rental-income' ? 'rent' : category === 'salary' || category === 'employment-bonus' ? 'earnings' : undefined;
+    if (!kind) continue;
+    for (const source of item.incomeSources ?? []) {
+      if (source.country === residence) continue;
+      const total = foreign.get(source.country) ?? { rent: 0, earnings: 0 };
+      total[kind] += source.amount;
+      foreign.set(source.country, total);
+    }
+  }
+  let remainingTax = nationalIncomeDeductions(policy, income).tax;
+  let foreignCredit = 0;
+  let residentEarnings = income.earnings;
+  const withoutCreditableIncome = { ...income };
+  for (const [source, amounts] of foreign) {
+    const rules = policyForCountry(source).tax;
+    const rent = rules.taxable.includes('rent') ? amounts.rent : 0;
+    const earnings = rules.taxable.includes('earnings') ? amounts.earnings : 0;
+    const rate = rules.brackets.find(([, value]) => value > 0)?.[1] ?? 0;
+    const due = Math.round((rent + earnings) * rate / 100);
+    const paid = due ? -postTransaction(life, `Source income tax · ${countries[source].name}`, -due, 'tax') : 0;
+    if (paid) {
+      const taxableInBoth = (policy.tax.taxable.includes('rent') ? rent : 0) + (policy.tax.taxable.includes('earnings') ? earnings : 0);
+      foreignCredit += Math.min(paid, Math.round(taxableInBoth * rate / 100));
+      withoutCreditableIncome.rent -= rent;
+      withoutCreditableIncome.earnings -= earnings;
+      record(life, 'finance', `I paid tax in ${countries[source].name} on ${rent && earnings ? 'rent and employment income' : rent ? 'overseas rent' : 'employment income'} earned there.`);
+    }
+    residentEarnings -= amounts.earnings;
+    const employee = Math.round(amounts.earnings * rules.employee / 100);
+    if (employee) postTransaction(life, `Employee social contribution · ${countries[source].name}`, -employee, 'tax');
+  }
+  const credit = Math.min(foreignCredit, remainingTax - nationalIncomeDeductions(policy, withoutCreditableIncome).tax);
+  remainingTax -= credit;
+  if (remainingTax) record(life, 'finance', `I paid income tax for the year.${credit ? ' Foreign tax credits reduced my resident bill.' : ''}`,
+    { bank: -remainingTax }, 'tax');
+  else if (credit) record(life, 'finance', 'Foreign tax credits covered my remaining resident income tax.');
+  const employee = Math.round(residentEarnings * policy.tax.employee / 100);
+  if (employee) postTransaction(life, 'Employee social contribution', -employee, 'tax');
+}
+
 export function outstanding(life: Life) {
   return livingCategories.reduce((sum, key) => sum + life.finance.arrears[key], 0);
 }
@@ -92,27 +141,26 @@ export function annualFinance(life: Life, elapsedAge: number) {
   const firstReceipt = life.transactions.length;
   const policy = policyForCity(life.character.city);
   let gross = 0;
+  let salaryCountry = countryOf(life.character.city);
   if (paidWork) {
     const allowance = specialtyAllowance(paidWork);
     const overtime = overtimePay(life, paidWork);
     const salary = paidWork.salary + allowance + overtime;
     const employer = employerById.get(paidWork.employerId)!;
+    salaryCountry = countryOf(employer.city);
     record(life, 'finance', `I received my annual ${jobById.get(paidWork.jobId)!.type} salary from ${employer.name}.` +
-      (allowance ? ' It included my specialty allowance.' : '') + (overtime ? ' I was paid for overtime.' : ''), { bank: salary }, 'salary');
+      (allowance ? ' It included my specialty allowance.' : '') + (overtime ? ' I was paid for overtime.' : ''), { bank: salary }, 'salary', salaryCountry);
     gross = periodIncome(life.transactions.slice(firstReceipt)).earnings;
   }
   if (elapsedAge >= 18) {
     settleAssets(life, life.year - 1);
-    settlePension(life, gross, elapsedAge);
+    settlePension(life, gross, elapsedAge, salaryCountry);
     settleSavings(life);
     settleBondIncome(life);
   }
   const priorReceipts = life.transactions.slice(0, firstReceipt).filter(({ year, category }) =>
     year === life.year - 1 && carriedIncome(category));
-  const income = periodIncome([...priorReceipts, ...life.transactions.slice(firstReceipt)]);
-  const { tax, employee } = nationalIncomeDeductions(policy, income);
-  if (tax) record(life, 'finance', 'I paid income tax for the year.', { bank: -tax }, 'tax');
-  if (employee) postTransaction(life, 'Employee social contribution', -employee, 'tax');
+  settleIncomeTax(life, [...priorReceipts, ...life.transactions.slice(firstReceipt)]);
   if (elapsedAge < 18) return;
   const bills = livingBudget(life);
   const childcare = localExpense(life.world, life.character.city, annualChildcare(life));

@@ -1,4 +1,5 @@
 import type { Specialty } from '../data/medicalCatalog.ts';
+import type { CountryId } from '../data/geography.ts';
 import type { City } from './types.ts';
 
 export const medicalServices = ['specialist', 'therapy', 'medication', 'rehab', 'hospital', 'plan', 'caregiving',
@@ -23,7 +24,7 @@ export const coverageCatalog = {
 } as const;
 export type CoverageId = keyof typeof coverageCatalog;
 export type Coverage = { id: CoverageId; year: number; since: number; premium: number; auto: boolean; status: 'active' | 'lapsed' | 'cancelled';
-  deductible: number; spent: number; insurer: number };
+  deductible: number; spent: number; insurer: number; country?: CountryId };
 export const medicalEvents = ['symptoms', 'diagnosis', 'recovery', 'remission', 'recurrence', 'complication', 'death',
   'admission', 'procedure', 'monitoring', 'discharge', 'treatment', 'prevention', 'support', 'coverage'] as const;
 export type MedicalEvent = typeof medicalEvents[number];

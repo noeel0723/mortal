@@ -3,7 +3,8 @@ import { jobById } from '../data/jobs.ts';
 import { professionForJob, professionHasSpecialty, specialties, workplaceSupportsSpecialty } from '../data/professions.ts';
 import { professionalScenarios } from '../data/professionalEvents.ts';
 import { partTimeWorkAge, retirementAge, workHours } from '../engine/career.ts';
-import { policyForCity } from '../data/nationalPolicies.ts';
+import { policyForCountry } from '../data/nationalPolicies.ts';
+import { countryIds } from '../data/geography.ts';
 import type { City } from '../data/geography.ts';
 import { industries, interviewChoices, interviewEvent, jobOfferEvent, performanceRatings, professionalEvent, workRoles, workplaceIssues } from '../engine/careerTypes.ts';
 import { livingCategories } from '../engine/financeTypes.ts';
@@ -21,6 +22,7 @@ const object = (value: unknown): value is Record<string, unknown> => !!value && 
 const int = (value: unknown, min: number, max: number): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
 const stat = (value: unknown) => int(value, 0, 100);
+const earliestRetirementAge = Math.min(retirementAge, ...countryIds.map((id) => policyForCountry(id).pension.voluntaryAge));
 const salaryWithin = (salary: unknown, job: Job, factor: unknown) =>
   (factor === undefined || int(factor, ...salaryFactorBounds)) && int(salary, ...salaryBand(job, factor));
 
@@ -52,7 +54,7 @@ export function validProfessionalTraining(value: unknown, birthYear: number, yea
   return true;
 }
 
-export function validateCareer(value: unknown, year: number, birthYear: number, enrolled: boolean, dead: boolean, savedPerson: (person: unknown) => person is Record<string, unknown>, city?: City) {
+export function validateCareer(value: unknown, year: number, birthYear: number, enrolled: boolean, dead: boolean, savedPerson: (person: unknown) => person is Record<string, unknown>, _city?: City) {
   const minYear = birthYear + partTimeWorkAge;
   const dated = (date: unknown) => int(date, minYear, year);
   if (!object(value) || typeof value.seeking !== 'boolean' || !int(value.experience, 0, Math.max(0, year - minYear)) ||
@@ -60,7 +62,7 @@ export function validateCareer(value: unknown, year: number, birthYear: number, 
     !stat(value.reputation) || !object(value.industryExperience) ||
     !Object.entries(value.industryExperience).every(([key, years]) => industries.some((industry) => industry === key) && int(years, 0, 115)) ||
     Object.values(value.industryExperience).reduce<number>((total, years) => total + Number(years), 0) !== value.experience ||
-    (value.retiredYear !== null && (!int(value.retiredYear, birthYear + Math.min(retirementAge, city ? policyForCity(city).pension.voluntaryAge : retirementAge), year) || value.seeking)) ||
+    (value.retiredYear !== null && (!int(value.retiredYear, birthYear + earliestRetirementAge, year) || value.seeking)) ||
     !Array.isArray(value.history) || !Array.isArray(value.contacts) || !Array.isArray(value.applications) ||
     !validProfessionalTraining(value.professionalTraining, birthYear, year) ||
     (value.professionalEventYear !== undefined && !int(value.professionalEventYear, birthYear + 18, year))) return false;
@@ -186,7 +188,9 @@ export function validateCareer(value: unknown, year: number, birthYear: number, 
     if (!object(application) || !dated(application.year) || typeof application.jobId !== 'string' || typeof application.employerId !== 'string' ||
       application.id !== `${application.year}-${application.jobId}-${application.employerId}` || ids.has(application.id) ||
       !outcomes.some((outcome) => outcome === application.result) || ((application.result === 'offered' || application.result === 'interview') &&
-        (application.year !== year || value.retiredYear !== null)) ||
+        (Number(application.validUntil ?? application.year) < year || value.retiredYear !== null)) ||
+      (application.validUntil !== undefined && (!int(application.validUntil, application.year, application.year + 1) ||
+        application.result === 'interview' || application.interviewResponse === undefined)) ||
       (application.competition !== undefined && !stat(application.competition)) ||
       (application.interviewResponse !== undefined && !interviewChoices.some((choice) => choice === application.interviewResponse)) ||
       (application.reason !== undefined && typeof application.reason !== 'string')) return false;

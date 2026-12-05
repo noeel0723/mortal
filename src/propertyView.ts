@@ -80,9 +80,11 @@ export function assetDetails(life: Life, asset: OwnedAsset) {
   const rental = asset.rental;
   const title = jointTitle(life, asset.ownershipId);
   const marketValue = currentAssetValue(life, asset);
+  const localCountry = countryOf(asset.city);
+  const overseas = localCountry !== countryOf(life.character.city);
   const ownership = life.property.residence === asset.ownershipId ? 'Current home' : asset.sale ? `Sold in ${asset.sale.year}` : 'Owned';
   const displayRows = [
-    { label: 'Ownership', value: ownership }, { label: 'Location', value: `${asset.city}, ${countries[countryOf(asset.city)].name}` },
+    { label: 'Ownership', value: ownership }, { label: 'Location', value: `${asset.city}, ${countries[localCountry].name}${overseas ? ' · Overseas' : ''}` },
     { label: 'Acquisition year', value: asset.year },
     { label: 'Acquisition country', value: countries[asset.acquisitionCountry ?? countryOf(asset.city)].name },
     { label: 'Acquisition price', value: asset.acquisition ? money(asset.acquisition.price) : 'Unknown' },
@@ -98,6 +100,7 @@ export function assetDetails(life: Life, asset: OwnedAsset) {
     ...(!asset.sale ? [{ label: 'Estimated annual rent', value: money(rentalQuote(life, asset).rent) },
       { label: 'Local rental demand', value: `${rentalQuote(life, asset).demand}/100` }] : []),
     { label: 'Lifetime rent received', value: money(rental.income) }, { label: 'Turnover expenses', value: money(rental.expenses) },
+    ...(overseas && rental.offered ? [{ label: 'Rental income source', value: countries[localCountry].name }] : []),
     { label: 'Vacant years listed', value: rental.vacancies },
   ] : [];
   const sale = assetSaleQuote(life, asset);

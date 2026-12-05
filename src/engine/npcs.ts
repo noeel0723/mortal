@@ -22,8 +22,9 @@ import { clamp } from './journal.ts';
 import { familyRelation } from './kinship.ts';
 import { friendshipStage } from './friendships.ts';
 import { indexedCents, localExpense, residentEarningsFactor } from './pricing.ts';
-import { destinationEconomy } from './travelEconomy.ts';
-import { knownWorld } from './internationalWorld.ts';
+import { unvisitedMarket, worldForCity } from './internationalWorld.ts';
+import { advanceNpcResidency, migrantResidence } from './residency.ts';
+import { considerNpcRecognition, npcNeedsRecognition } from './qualificationRecognition.ts';
 import { npcNamePicker } from './npcNames.ts';
 import { advanceNpcEducation } from './npcEducation.ts';
 import { isCurrentClassContact, isSchoolStage } from './school.ts';
@@ -145,7 +146,7 @@ export function initialNpcProfile(life: Life, person: Contact): NpcProfile {
     preferences: life.character.gender === 'nonbinary' ? preferences : activeGenderPreferences(preferences),
     education, status, job: null, experience: 0,
     income: status === 'employed' ? indexedCents(parent ? 36000 + Math.floor(savings[life.character.background] * .5) : 53000,
-      residentEarningsFactor(life.world, person.city)) : 0,
+      residentEarningsFactor(worldForCity(life, person.city), person.city)) : 0,
     savings: parent ? savings[life.character.background] + Math.min(24, Math.max(0, person.age - 39)) * 520 : adult ? random.integer(1500, 18500) : 0,
     expenses: adult ? 36000 : 0, commitments: 0,
     born: parent ? Math.min(life.character.birthYear - 18, life.year - person.age) : life.year - person.age,
@@ -275,6 +276,9 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
     const previous = profile.progression;
     if (previous?.year === life.year) continue;
     const detailed = selected.has(person.id);
+    advanceNpcResidency(life, person, profile);
+    const residence = migrantResidence(life, person);
+    const permitExpired = residence?.status === 'Expired Residency';
     const elapsed = Math.min(3, life.year - (previous?.year ?? life.year - 1));
     if (!detailed && tier === 3 && elapsed < 3 && previous) continue;
     profile.progression = { year: life.year, tier, updates: (previous?.updates ?? 0) + Number(detailed),
@@ -285,34 +289,8 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
     const policy = policyForCity(person.city);
     const region = countryOf(person.city);
     const sameCountry = region === countryOf(life.character.city);
-    const localWorld = knownWorld(life, region);
-    const previousLocalWorld = sameCountry ? elapsedWorld : previousWorlds?.[region];
-    if (!localWorld) {
-      if (profile.education === 'Early childhood' && person.age >= policy.education.entry) {
-        profile.education = 'School';
-        person.occupation = 'Student';
-      }
-      if (profile.education === 'School' && person.age >= schoolGraduationAge(policy.education)) {
-        profile.education = 'High school';
-        profile.status = 'seeking';
-        person.occupation = 'Job seeker';
-      }
-      const market = destinationEconomy(life.seed, person.city, life.year);
-      if (person.age >= policy.pension.normalAge && profile.status === 'seeking') {
-        profile.status = 'retired';
-        profile.income = npcPensionIncome(person, profile, market.priceIndex, life);
-        person.occupation = 'Retired';
-      }
-      const living = indexedCents(profile.expenses, market.cost, market.priceIndex);
-      const wages = profile.status === 'employed' ? profile.income : 0;
-      const contribution = employeePensionContribution(wages, policy.pension);
-      creditNpcPension(profile, region, wages, contribution, elapsed);
-      const { tax, employee } = nationalIncomeDeductions(policy, { earnings: wages,
-        pension: profile.status === 'retired' ? profile.income : 0, rent: 0, investment: 0 });
-      profile.savings = Math.min(20000000, Math.max(0, profile.savings + elapsed * (profile.income - living - tax - employee -
-        contribution - profile.commitments)));
-      continue;
-    }
+    const localWorld = worldForCity(life, person.city);
+    const previousLocalWorld = sameCountry ? elapsedWorld : previousWorlds?.[region] ?? unvisitedMarket(life, region, life.year - 1);
     const school = policy.education;
     const expectedGraduation = schoolGraduationAge(school);
     const learning = life.social.children[person.id]?.learning;
@@ -331,16 +309,18 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
         person.occupation = person.age < school.entry ? 'At home' : 'Student';
         if (Object.values(schoolStartAges(school)).includes(person.age)) remember(life, person, 'Started a new school stage.');
       }
-      if (detailed && countryOf(person.city) !== 'veyra' && profile.education === 'School' &&
+      if (!permitExpired && detailed && countryOf(person.city) !== 'veyra' && profile.education === 'School' &&
         person.age >= policy.employment.partTimeAge && person.health >= 50 && random.next() < profile.traits.ambition / 225) {
         const available = jobs.filter((job) => job.type === 'part-time' && person.age >= jobMinimumAge(job, person.city) &&
           qualifiedNpc(person.age, profile, job) && employersForJob(job.id).some(({ city }) => city === person.city));
         const shift = available[random.integer(0, Math.max(0, available.length - 1))];
         if (shift) {
           const hours = Math.min(shift.hours, workHourLimit(shift, person.city, person.age, true));
-          const wages = indexedCents(shift.salary[0] * hours / shift.hours, residentEarningsFactor(elapsedWorld, person.city));
+          const wages = indexedCents(shift.salary[0] * hours / shift.hours, residentEarningsFactor(previousLocalWorld, person.city));
           const { tax, employee } = nationalIncomeDeductions(policy, { earnings: wages, rent: 0, investment: 0, pension: 0 });
-          profile.savings = Math.min(20000000, profile.savings + wages - tax - employee);
+          const contribution = employeePensionContribution(wages, policy.pension);
+          creditNpcPension(profile, region, wages, contribution, 1);
+          profile.savings = Math.min(20000000, Math.max(0, profile.savings + wages - tax - employee - contribution));
           remember(life, person, `Worked part-time as ${shift.title} alongside school.`);
         }
       }
@@ -373,7 +353,7 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
       }
     }
     const onStaff = isWorkplaceEmployee(life, person);
-    const education = onStaff ? undefined : advanceNpcEducation(life, person, profile, graduation);
+    const education = onStaff ? undefined : advanceNpcEducation(life, person, profile, graduation, !permitExpired);
     if (education?.graduated && reportToPlayer && updates < 2) {
       recordNotice(life, family ? 'family' : 'community', 'A Graduation', `${person.name} graduated from ${education.graduated.title}.`);
       updates++;
@@ -387,6 +367,9 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
       person.occupation = education?.graduated ? 'Graduate' : 'Job seeker';
     }
     const expenses = hasSharedEssentials(life, person.id) ? 7000 : profile.status === 'retired' ? 22000 : 36000;
+    if (profile.status === 'retired' && profile.pension) {
+      profile.income = npcPensionIncome(person, profile, national(previousLocalWorld).priceIndex, life);
+    }
     const wages = profile.status === 'employed' ? profile.income : 0;
     const { tax, employee } = nationalIncomeDeductions(policy, {
       earnings: wages, pension: profile.status === 'retired' ? profile.income : 0, rent: 0, investment: 0,
@@ -394,7 +377,7 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
     const contribution = wages ? employeePensionContribution(wages, policy.pension) : 0;
     creditNpcPension(profile, region, wages, contribution, elapsed);
     profile.savings = Math.min(20000000, Math.max(0, profile.savings + elapsed * (profile.income - tax - employee - contribution -
-      localExpense(previousLocalWorld ?? localWorld, person.city, expenses) - Math.max(0, profile.commitments - coveredChildCommitments(life, person.id)))));
+      localExpense(previousLocalWorld, person.city, expenses) - Math.max(0, profile.commitments - coveredChildCommitments(life, person.id)))));
     advanceNpcProfession(life, person, profile, elapsed, onStaff || detailed);
     const market = localWorld.cities[person.city];
     const economy = national(localWorld);
@@ -424,7 +407,8 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
           updates++;
         }
       }
-      const fits = (job: typeof jobs[number]) => person.age >= jobMinimumAge(job, person.city) && qualifiedNpc(person.age, profile, job);
+      const qualifies = (job: typeof jobs[number]) => person.age >= jobMinimumAge(job, person.city) && qualifiedNpc(person.age, profile, job);
+      const fits = (job: typeof jobs[number]) => !permitExpired && qualifies(job) && !npcNeedsRecognition(life, person, profile, job);
       const existingEmployer = profile.currentEmployerId;
       const promoted = profile.status === 'employed' && current && random.next() < (profile.traits.ambition + profile.traits.discipline) / 900 * (demand / 55)
         ? current.promotions.map((id) => jobById.get(id)!).find((job) => fits(job) && (!existingEmployer || workplaceOffersPromotion(existingEmployer, current.id, job.id))) : undefined;
@@ -433,6 +417,10 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
       const hiringCompanies = (jobId: string) => employersForJob(jobId).filter((employer) =>
         employer.city === person.city && (localWorld.employers[employer.id]?.demand ?? 0) >= 27 &&
         (!('employerId' in person) || leadershipAvailable(life, employer.id, jobById.get(jobId)!, person.id)));
+      if (residence && !permitExpired && profile.status === 'seeking') {
+        considerNpcRecognition(life, person, profile, jobs.filter((job) =>
+          !!professionForJob(job.id) && qualifies(job) && hiringCompanies(job.id).length > 0));
+      }
       const options = promoted || !canChange ? [] : jobs.filter((job) => fits(job) &&
         (market.industryDemand?.[job.industry] ?? localWorld.industries[job.industry].demand) >= 27 &&
         hiringCompanies(job.id).length > 0);

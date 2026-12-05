@@ -28,6 +28,7 @@ function PassportPage({ life }: { life: Life }) {
   const displayed = country ?? selected;
   const passport = passportFor(life, displayed);
   const status = passportStatus(life, displayed);
+  const selectedStatus = passportStatus(life, selected);
   const options = [...new Set(citizenships(life).map((entry) => entry.country))];
   const change = !passport ? 'apply' : status === 'Name update required' ? 'update' : 'renew';
   const quote = passportQuote(life, change, displayed);
@@ -46,9 +47,12 @@ function PassportPage({ life }: { life: Life }) {
       { label: 'Issued', value: passport?.issued ?? '—' }, { label: 'Expires', value: passport?.expires ?? '—' },
       { label: 'Status', value: status }, { label: 'Validity', value: `${quote.years} years` },
       ...(isCitizen(life, displayed) ? [{ label: 'Administrative fee', value: money(quote.fee) }] : []),
-      { label: 'Selected for travel', value: countries[selected].name },
+      { label: 'Selected for travel', value: `${countries[selected].name} · ${selectedStatus}` },
       ...(quote.guardian ? [{ label: 'Guardian approval', value: quote.guardian.name }] : []),
     ]} />
+    {selectedStatus !== 'Valid' && options.length > 1 && <p className="play-empty" role="status">
+      Choose an active citizenship above, then select a valid passport for travel.
+    </p>}
     {isCitizen(life, displayed) && <MenuRow title={title} icon="passport" detail={quote.issue ?? undefined} disabled={busy || !!quote.issue}
       onClick={() => void dispatch({ type: 'passport', change, country: displayed })} />}
     {activeCitizenships(life).some(({ country: id }) => id === displayed) && displayed !== selected && status === 'Valid' &&

@@ -163,8 +163,10 @@ export function settleAssets(life: Life, elapsedYear: number) {
       if (rental.occupied) {
         const cost = rentalTurnover(asset, quote.rent);
         const detail = { kind: 'asset', ref: asset.ownershipId } as const;
-        rental.income += postTransaction(life, `Rent from ${assetById.get(asset.id)!.name}`, quote.rent, 'rental-income', detail);
-        rental.expenses += -postTransaction(life, `Rental turnover at ${assetById.get(asset.id)!.name}`, -cost, 'maintenance', detail);
+        rental.lastRent = postTransaction(life, `Rent from ${assetById.get(asset.id)!.name} in ${asset.city}`, quote.rent,
+          'rental-income', detail, countryOf(asset.city));
+        rental.income += rental.lastRent;
+        rental.expenses += -postTransaction(life, `Rental turnover at ${assetById.get(asset.id)!.name}`, -Math.min(cost, rental.lastRent), 'maintenance', detail);
       } else rental.vacancies++;
     }
     const condition = clamp(asset.condition - (home ? 2 + Number(age > 18) + Number(!!rental?.occupied) : 4 + Number(age > 10)) - accident);
@@ -193,6 +195,7 @@ export function propertyIssue(life: Life, action: PropertyAction) {
     case 'move-into-home': {
       const owned = activeAsset(life, action.id);
       if (!owned || !isHouse(owned)) return 'You do not own this house.';
+      if (countryOf(owned.city) !== countryOf(life.character.city)) return `Use Emigrate to relocate to ${owned.city} before moving in.`;
       if (owned.city !== life.character.city) return `Relocate to ${owned.city} before moving into this house.`;
       if (owned.rental?.offered) return 'Stop renting this home out before moving in.';
       return life.property.residence === owned.ownershipId ? 'You already live here.' : null;

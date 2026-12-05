@@ -1,7 +1,8 @@
 import { genderLabels } from './data/veyra.ts';
 import { countries, countryOf } from './data/geography.ts';
 import { venueById } from './data/localVenues.ts';
-import { migrantResidence } from './engine/residency.ts';
+import { migrantResidence, npcCitizenships } from './engine/residency.ts';
+import { migrationPathLabels } from './engine/migrationTypes.ts';
 import { employerById } from './data/employers.ts';
 import { jobById } from './data/jobs.ts';
 import { specialties } from './data/professions.ts';
@@ -89,7 +90,15 @@ export function contactProfileRows(life: Life, person: Contact) {
     { label: venue ? 'Home city' : 'Current city', value: person.city },
     ...(venue ? [{ label: `${venue.kind} city`, value: venue.city }] : []),
     { label: 'Current country', value: countries[countryOf(person.city)].name },
-    ...(residence ? [{ label: 'Residency status', value: residence.status }, { label: 'Years in current country', value: residence.years }] : []),
+    ...(residence ? [{ label: 'Residency status', value: residence.status }, { label: 'Years in current country', value: residence.years },
+      { label: 'Arrival year', value: residence.entry.arrived },
+      { label: 'Immigration pathway', value: migrationPathLabels[residence.entry.pathway] },
+      ...(residence.expiry === undefined ? [] : [{ label: 'Permit expires', value: residence.expiry }]),
+      { label: 'Citizenships', value: [...npcCitizenships(life, person)].map((country) => countries[country].name).join(' · ') || 'Recorded locally' },
+    ] : []),
+    ...(profile.relocationJobs ?? []).slice().reverse().map((position) => ({
+      label: `Job before relocating · ${position.year}`, value: `${jobById.get(position.job)?.title ?? position.job} · ${position.city}`,
+    })),
     ...(person.birthCity ? [{ label: 'Birth city', value: person.birthCity },
       { label: 'Birth country', value: person.birthCountry ?? countries[countryOf(person.birthCity)].name }] : []),
     ...(person.nationality ? [{ label: 'Nationality', value: countries[person.nationality].name }] : []),

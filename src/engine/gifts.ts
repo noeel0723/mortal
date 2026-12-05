@@ -1,3 +1,4 @@
+import { worldForCity } from './internationalWorld.ts';
 import { giftById, gifts } from '../data/gifts.ts';
 import type { Gift } from '../data/gifts.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
@@ -12,7 +13,7 @@ import { findContact } from './school.ts';
 import { pickStory } from './stories.ts';
 import type { Contact, Life } from './types.ts';
 
-export const giftPrice = (life: Life, person: Contact, gift: Gift) => localExpense(life.world, person.city, gift.basePrice);
+export const giftPrice = (life: Life, person: Contact, gift: Gift) => localExpense(worldForCity(life, person.city), person.city, gift.basePrice);
 
 const giftBands = [gifts.filter(({ basePrice }) => basePrice <= 1000),
   gifts.filter(({ basePrice }) => basePrice > 1000 && basePrice <= 7500), gifts.filter(({ basePrice }) => basePrice > 7500)];

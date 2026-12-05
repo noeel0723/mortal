@@ -30,6 +30,8 @@ export type NpcProfile = {
   education: typeof npcEducation[number]; educationProgram?: string; status: typeof employment[number];
   job: string | null; experience: number; income: number; savings: number; expenses: number; commitments: number;
   currentEmployerId?: string;
+  relocationJobs?: { job: string; employer?: string; city: City; salary: number; year: number; specialty?: string }[];
+  credentialRecognitions?: { country: CountryId; profession: string; program: string; year: number; fee: number }[];
   pension?: NpcPensionCredit;
   pensionRegions?: Partial<Record<CountryId, NpcPensionCredit>>;
   schoolDelay?: 1;

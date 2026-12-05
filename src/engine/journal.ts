@@ -1,19 +1,30 @@
 import { stats } from './types.ts';
 import type { Category, Effect, Life } from './types.ts';
-import type { TransactionCategory, TransactionDetail } from './financeTypes.ts';
+import type { CountryId } from '../data/geography.ts';
+import type { IncomeSource, TransactionCategory, TransactionDetail } from './financeTypes.ts';
 
 export const clamp = (value: number) => Math.max(0, Math.min(100, value));
 
-export function postTransaction(life: Life, label: string, amount: number, category: TransactionCategory, detail?: TransactionDetail) {
+export function postTransaction(life: Life, label: string, amount: number, category: TransactionCategory, detail?: TransactionDetail,
+  source?: CountryId | readonly IncomeSource[]) {
   const delta = Math.min(Number.MAX_SAFE_INTEGER - life.character.bank, Math.max(-life.character.bank, amount));
   if (delta !== 0 || (amount === 0 && detail)) {
+    let remaining = delta;
+    const grossSources = typeof source === 'string' ? [{ country: source, amount: delta }] : source;
+    const incomeSources = delta > 0 ? grossSources?.flatMap(({ country, amount }) => {
+      const paid = Math.min(remaining, amount);
+      remaining -= paid;
+      return paid > 0 ? [{ country, amount: paid }] : [];
+    }) : undefined;
     life.character.bank += delta;
-    life.transactions.push({ year: life.year, label, amount: delta, category, ...(detail ? { detail } : {}) });
+    life.transactions.push({ year: life.year, label, amount: delta, category, ...(detail ? { detail } : {}),
+      ...(incomeSources?.length ? { incomeSources } : {}) });
   }
   return delta;
 }
 
-export function record(life: Life, category: Category, text: string, effects: Effect = {}, moneyCategory: TransactionCategory = 'other') {
+export function record(life: Life, category: Category, text: string, effects: Effect = {}, moneyCategory: TransactionCategory = 'other',
+  source?: CountryId) {
   const changes: Effect = {};
   const character = life.character;
   for (const stat of stats) {
@@ -21,7 +32,7 @@ export function record(life: Life, category: Category, text: string, effects: Ef
     character.attributes[stat] = clamp(previous + (effects[stat] ?? 0));
     if (character.attributes[stat] !== previous) changes[stat] = character.attributes[stat] - previous;
   }
-  const delta = postTransaction(life, text, effects.bank ?? 0, moneyCategory);
+  const delta = postTransaction(life, text, effects.bank ?? 0, moneyCategory, undefined, source);
   if (delta !== 0) changes.bank = delta;
   life.journal.push({ age: character.age, category, text, changes });
 }

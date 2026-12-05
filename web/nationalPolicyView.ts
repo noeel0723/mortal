@@ -41,7 +41,7 @@ export function nationalPolicyRows(city: City, page: NationalPolicyPage) {
         ...tax.brackets.map(([from, rate], index) => row(
           tax.brackets[index + 1] ? `Income from ${money(from)} to ${money(tax.brackets[index + 1]![0])}` : `Income above ${money(from)}`, percent(rate))),
         row('Taxable income', tax.taxable.map((kind) => ({ earnings: 'Employment', rent: 'Rent', investment: 'Investment', pension: 'Pension' })[kind]).join(', ')),
-        row('Overseas income', 'The current country of residence settles annual tax once, including eligible overseas rent and pension income.'),
+        row('Overseas income', 'Foreign rent and wages may have tax withheld at source. A credit reduces the resident bill on the same income. Eligible pensions and investment income are assessed by the country of residence.'),
         row('Employee social contribution', percent(tax.employee)), row('Employee pension contribution', percent(pension.employee))];
     case 'policy-education':
       return [row('School entry', age(education.entry)), row('Primary school', years(education.years[0])),

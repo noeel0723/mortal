@@ -1,3 +1,4 @@
+import { worldForCity } from './internationalWorld.ts';
 import { recordNotice } from './eventNotices.ts';
 import { countryOf, residenceLocation } from '../data/geography.ts';
 import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
@@ -347,7 +348,7 @@ export function responseScale(life: Life, person: Contact, action: string) {
 }
 
 export const counselingFee = 1750;
-export const visitFee = (life: Life, person: Contact) => localExpense(life.world, person.city, 1700);
+export const visitFee = (life: Life, person: Contact) => localExpense(worldForCity(life, person.city), person.city, 1700);
 const earlyActions = ['phone', 'message', 'conversation', 'interests', 'visit', 'end-contact'] as const;
 type EarlyAction = typeof earlyActions[number];
 const isEarlyAction = (action: RelationshipCareAction['action']): action is EarlyAction => earlyActions.some((kind) => kind === action);

@@ -50,6 +50,7 @@ import { advanceNpcLives, ageNewPeople, cloneSocial, remember, syncNpcs } from '
 import { expireAfterparty, performNightlife } from './nightlife.ts';
 import { selectPassport, startVacation, updatePassport } from './vacations.ts';
 import { advanceImmigration, applyForImmigration, emigrate, reviewImmigration } from './migration.ts';
+import { updateImmigrationEvidence } from './immigrationEvidence.ts';
 import { naturalize, updateResidence } from './residency.ts';
 import { recognizeQualification } from './qualificationRecognition.ts';
 import { finishVacation } from './vacationExperience.ts';
@@ -326,12 +327,14 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       break;
     }
     case 'immigration-apply': case 'immigration-decide': case 'immigration-withdraw': case 'emigrate':
+    case 'immigration-interview': case 'immigration-study':
     case 'residency-service': case 'naturalize': case 'recognize-qualification': {
       const issue = action.type === 'immigration-apply' ? applyForImmigration(life, action.city, action.pathway) :
+        action.type === 'immigration-interview' || action.type === 'immigration-study' ? updateImmigrationEvidence(life, action) :
         action.type === 'emigrate' ? emigrate(life, action.id, action.members, action.vehicles) :
-        action.type === 'residency-service' ? updateResidence(life, action.service) :
+        action.type === 'residency-service' ? updateResidence(life, action.service, action.member) :
         action.type === 'naturalize' ? naturalize(life, action.release) :
-        action.type === 'recognize-qualification' ? recognizeQualification(life, action.profession) :
+        action.type === 'recognize-qualification' ? recognizeQualification(life, action.profession, action.credential, action.application) :
         reviewImmigration(life, action.id, action.type === 'immigration-withdraw');
       if (issue) return { error: issue };
       break;
@@ -749,6 +752,7 @@ function structuredCloneLife(life: Life): Life {
       applications: life.international.applications.map((entry) => ({ ...entry })), moves: [...life.international.moves],
       citizenships: life.international.citizenships.map((entry) => ({ ...entry })),
       residences: life.international.residences.map((entry) => ({ ...entry })),
+      ...(life.international.npcResidences ? { npcResidences: { ...life.international.npcResidences } } : {}),
       residencyHistory: [...life.international.residencyHistory], recognitions: [...life.international.recognitions] } } : {}),
     character: { ...life.character, attributes: { ...life.character.attributes } },
     family: life.family.map((person) => ({ ...person, bond: { ...person.bond } })),

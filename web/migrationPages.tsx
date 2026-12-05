@@ -2,12 +2,23 @@ import { useState } from 'react';
 import { cityInfo, countries, countryCities, countryIds, countryOf } from '../src/data/geography';
 import type { City, CountryId } from '../src/data/geography';
 import { professions } from '../src/data/professions';
+import { institutionById, programById, schoolCampusById } from '../src/data/academics';
+import { employerById } from '../src/data/employers';
+import { jobById } from '../src/data/jobs';
 import { assetById } from '../src/data/shops';
 import { emigrationQuote, immigrationQuote } from '../src/engine/migration';
 import { migrationPathLabels, migrationPaths } from '../src/engine/migrationTypes';
 import type { ImmigrationApplication, MigrationPath } from '../src/engine/migrationTypes';
+import type { ImmigrationTuitionFunding } from '../src/engine/migrationTypes';
+import { hasMoveDecision, immigrationEvidenceIssue, immigrationPrograms, immigrationVacancies, requiresEvidence } from '../src/engine/immigrationEvidence';
+import { scholarshipFor } from '../src/engine/scholarships';
+import { scholarshipKinds } from '../src/engine/academicTypes';
+import type { ScholarshipKind } from '../src/engine/academicTypes';
+import { policyForCity } from '../src/data/nationalPolicies';
 import { recognitionQuote, regulatedProfessions } from '../src/engine/qualificationRecognition';
-import { citizenships, currentResidency, isCitizen, naturalizationQuote, residenceServiceQuote } from '../src/engine/residency';
+import { citizenships, currentResidency, dependentResidenceQuote, isCitizen, naturalizationQuote, residenceServiceQuote } from '../src/engine/residency';
+import { allContacts } from '../src/engine/npcs';
+import { passportStatus } from '../src/engine/vacations';
 import type { Life } from '../src/engine/types';
 import { money } from '../src/i18n/en';
 import { useGame } from './browserStore';
@@ -37,7 +48,9 @@ function ApplyDialog({ life, destination, returning, close }: { life: Life; dest
         ...(quote.family ? [{ label: 'Sponsor', value: quote.family.name }] : []),
         ...(quote.prospect ? [{ label: pathway === 'education' ? 'Eligible program' : 'Matching vacancy', value: quote.prospect }] : []),
       ]} />
-      {(pathway === 'employment' || pathway === 'education') && <p>Make a separate job or school application after settling in.</p>}
+      {requiresEvidence({ pathway }) && <p>{pathway === 'employment' ?
+        'Secure a conditional job offer and any required credential recognition before moving.' :
+        'Secure an admission offer and verify your tuition funding before moving.'}</p>}
       {quote.issue && <p role="status">{quote.issue}</p>}
       <Feedback error={problem} />
       <Button type="submit" kind="primary" disabled={busy || !!quote.issue}>Submit Application</Button>
@@ -75,9 +88,13 @@ function ConfirmMove({ life, application, close }: { life: Life; application: Im
       if (!quote.issue && !busy) void dispatch({ type: 'emigrate', id: application.id, members, vehicles }).then((ok) => { if (ok) close(); });
     }}>
       {quote.family.length > 0 && <fieldset className="vacation-companions"><legend>Family traveling with you</legend>
-        {quote.family.map(({ person, reason }) => <label key={person.id}>
-          <input type="checkbox" disabled={!!reason} checked={members.includes(person.id)} onChange={(event) => setMembers(pick(members, person.id, event.target.checked))} />
-          <span>{person.name}<small>{reason ?? (members.includes(person.id) ? 'Will move with you' : 'Will stay in their current city')}</small></span>
+        {quote.family.map(({ person, reason, plan }) => <label key={person.id}>
+          <input type="checkbox" disabled={!!reason} checked={members.includes(person.id)} onChange={(event) => {
+            const next = pick(members, person.id, event.target.checked);
+            setMembers(next);
+            setVehicles(emigrationQuote(life, application, next, vehicles).validVehicles.map(({ ownershipId }) => ownershipId));
+          }} />
+          <span>{person.name}<small>{reason ?? plan}</small></span>
         </label>)}
       </fieldset>}
       {quote.vehicles.length > 0 && <fieldset className="vacation-companions"><legend>Vehicles to import</legend>
@@ -91,6 +108,7 @@ function ConfirmMove({ life, application, close }: { life: Life; application: Im
         { label: 'Administrative costs', value: money(quote.administration) },
         { label: 'Initial housing', value: quote.housing ? 'Owned home' : money(quote.rent) },
         { label: 'Vehicle import costs', value: money(quote.imports) },
+        ...(quote.validVehicles.length ? [{ label: 'Import method', value: quote.importMethod }] : []),
         { label: 'Total due', value: money(quote.total) },
       ]} />
       {quote.issue && <p role="status">{quote.issue}</p>}
@@ -100,30 +118,130 @@ function ConfirmMove({ life, application, close }: { life: Life; application: Im
   </DetailDialog>;
 }
 
+function EvidenceDialog({ life, entry, close }: { life: Life; entry: ImmigrationApplication; close: () => void }) {
+  const { busy, dispatch, problem } = useGame();
+  const employment = entry.pathway === 'employment';
+  const vacancies = employment ? immigrationVacancies(life, entry.city).filter((item) =>
+    !entry.jobs?.some(({ id }) => id === item.id)) : [];
+  const programs = employment ? [] : immigrationPrograms(life, entry.city);
+  const [id, setId] = useState('');
+  const [response, setResponse] = useState('');
+  const [funding, setFunding] = useState<ImmigrationTuitionFunding>(entry.study?.funding ?? 'cash');
+  const [scholarship, setScholarship] = useState<ScholarshipKind>();
+  const vacancy = vacancies.find((item) => item.id === id);
+  const program = programs.find((item) => item.id === id);
+  const destination = policyForCity(entry.city).education;
+  return <DetailDialog title={employment ? 'Interview for a Conditional Offer' : 'Admission & Tuition Funding'}
+    titleIcon={<Icon name={employment ? 'work' : 'university'} />} variant="activity" onDismiss={close}>
+    <form className="activity-form field-grid" onSubmit={(event) => {
+      event.preventDefault();
+      if (busy) return;
+      if (vacancy && response) void dispatch({ type: 'immigration-interview', id: entry.id, vacancy: id, response }).then((ok) => { if (ok) close(); });
+      else if (program) void dispatch({ type: 'immigration-study', id: entry.id, program: id, funding,
+        ...(destination.scholarships && program.scholarshipScore && scholarship ? { scholarship } : {}) }).then((ok) => { if (ok) close(); });
+    }}>
+      <label>{employment ? 'Local vacancy' : 'Local program'}
+        <select value={id} onChange={(event) => { setId(event.target.value); setResponse(''); }}>
+          <option value="">{employment ? 'Choose a vacancy' : 'Choose a program'}</option>
+          {vacancies.map((item) => <option key={item.id} value={item.id}>{item.job.title} · {item.employer.name}</option>)}
+          {programs.map((item) => <option key={item.id} value={item.id}>{item.title} · {institutionById.get(item.institutionId)?.name}</option>)}
+        </select>
+      </label>
+      {employment && !vacancies.length && <p>No matching vacancy is open for a new interview in this city this year.</p>}
+      {!employment && !programs.length && <p>No program with current eligibility or an active offer is available in this city.</p>}
+      {vacancy && <>
+        <Rows items={[{ label: 'Quoted annual salary', value: money(vacancy.salary) }]} />
+        <fieldset className="vacation-companions"><legend>{vacancy.interview.prompt}</legend>
+          {vacancy.interview.options.map((option) => <label key={option.id}>
+            <input type="radio" name="interview-response" checked={response === option.id} onChange={() => setResponse(option.id)} />
+            <span>{option.label}</span>
+          </label>)}
+        </fieldset>
+      </>}
+      {program && <>
+        <label>Tuition funding<select value={funding} onChange={(event) => setFunding(event.target.value === 'student-loan' ? 'student-loan' : 'cash')}>
+          <option value="cash">Cash after relocation</option>
+          <option value="student-loan" disabled={!destination.loans}>Student loan</option>
+        </select></label>
+        {destination.scholarships && !!program.scholarshipScore && <label>Scholarship application
+          <select value={scholarship ?? ''} onChange={(event) => setScholarship(scholarshipKinds.find((kind) => kind === event.target.value))}>
+            <option value="">Keep current award or continue without applying</option>
+            <option value="academic">Academic</option><option value="athletic">Athletic</option><option value="need-based">Need-Based</option>
+          </select>
+        </label>}
+        <p>Admission and funding are reviewed here. Tuition and enrollment are handled through Education after moving.</p>
+      </>}
+      <Feedback error={problem} />
+      <Button type="submit" kind="primary" disabled={busy || (employment ? !vacancy || !response : !program)}>
+        {employment ? 'Submit Interview' : 'Review Admission & Funding'}
+      </Button>
+    </form>
+  </DetailDialog>;
+}
+
+function RecognitionChoices({ life, application }: { life: Life; application?: string }) {
+  const { busy, dispatch } = useGame();
+  const options = regulatedProfessions.flatMap((profession) => life.academic.qualifications.flatMap(({ programId }) => {
+    const quote = recognitionQuote(life, profession, programId, application);
+    return quote.relevant ? [{ ...quote, profession, programId }] : [];
+  }));
+  if (!options.length) return null;
+  return <section className="play-group"><h2>Credential Recognition</h2><div className="play-group-content">
+    {options.map(({ profession, programId, credential, fee, issue, recognized, assessment, minimum }) =>
+      <MenuRow key={`${profession}-${programId}`} title={`${professions[profession].title} · ${credential?.title}`} icon="university"
+        detail={recognized ? 'Recognized in this country' : issue ?? `Review fee ${money(fee)} · Assessment ${assessment}/${minimum}`} disabled={busy || !!issue}
+        onClick={() => void dispatch({ type: 'recognize-qualification', profession, credential: programId, application })} />)}
+  </div></section>;
+}
+
 function Applications({ life }: { life: Life }) {
   const { busy, dispatch } = useGame();
   const [selected, setSelected] = useState<string>();
+  const [evidence, setEvidence] = useState<string>();
   const entries = life.international?.applications ?? [];
   const application = entries.find((entry) => entry.id === selected);
+  const editing = entries.find((entry) => entry.id === evidence);
   return <>
     {!entries.length && <p className="play-empty">You haven’t submitted an immigration application.</p>}
-    {[...entries].reverse().map((entry) => <section key={entry.id} className="play-group">
+    {[...entries].reverse().map((entry) => {
+      const open = hasMoveDecision(entry);
+      const remaining = open && entry.pathway === 'education' ? life.character.bank - emigrationQuote(life, entry, [], []).total : life.character.bank;
+      const evidenceIssue = open && requiresEvidence(entry) ? immigrationEvidenceIssue(life, entry, remaining) : null;
+      const admission = life.academic.applications.find(({ id }) => id === entry.study?.admission);
+      const program = admission && programById.get(admission.programId);
+      const aid = admission ? scholarshipFor(life, admission.id)?.annualAmount : undefined;
+      return <section key={entry.id} className="play-group">
       <h2>{entry.city}, {countries[countryOf(entry.city)].name}</h2>
       <div className="play-group-content">
         <Rows items={[
           { label: 'Pathway', value: migrationPathLabels[entry.pathway] }, { label: 'Submitted', value: entry.year },
-          { label: 'Status', value: titleCase(entry.status) }, { label: 'Fee paid', value: money(entry.fee) },
+          { label: 'Status', value: open ? evidenceIssue ? 'Conditional Approval' : 'Approved' : titleCase(entry.status) },
+          { label: 'Fee paid', value: money(entry.fee) },
           ...(entry.reason ? [{ label: 'Decision', value: entry.reason }] : []),
-          ...(entry.status === 'approved' && entry.decisionYear !== undefined ? [{ label: 'Approval valid through', value: entry.decisionYear + 2 }] : []),
+          ...(open && entry.decisionYear !== undefined ? [{ label: 'Approval valid through', value: entry.decisionYear + 2 }] : []),
+          ...(entry.study && program ? [
+            { label: 'Admission offer', value: `${program.title} · Valid through ${entry.study.expires}` },
+            { label: 'First-year tuition after scholarship', value: money((admission?.tuition ?? program.tuition) - (aid ?? 0)) },
+            { label: 'Tuition funding', value: entry.study.funding === 'cash' ? 'Cash' : 'Student loan' },
+          ] : []),
+          ...(entry.jobs ?? []).map((item) => ({ key: item.id, label: jobById.get(item.jobId)?.title ?? item.jobId,
+            value: `${employerById.get(item.employerId)?.name ?? item.employerId} · ${item.result === 'offered' ?
+              (open && item.expires < life.year ? 'Expired offer' : `${money(item.salary)} / year · Valid through ${item.expires}`) : 'Interview declined'}` })),
         ]} />
         {entry.status === 'pending' && <MenuRow title="Request Decision" detail="Or wait until next year’s review" icon="files" disabled={busy}
           onClick={() => void dispatch({ type: 'immigration-decide', id: entry.id })} />}
-        {entry.status === 'approved' && <MenuRow title="Review Move" icon="world" opensDialog onClick={() => setSelected(entry.id)} />}
-        {(entry.status === 'pending' || entry.status === 'approved') && <MenuRow title="Withdraw Application" icon="decline" disabled={busy}
+        {open && requiresEvidence(entry) && <MenuRow title={entry.pathway === 'employment' ? 'Interview for a Local Job' : 'Review Admission & Funding'}
+          icon={entry.pathway === 'employment' ? 'work' : 'university'} opensDialog onClick={() => setEvidence(entry.id)} />}
+        {open && entry.pathway === 'employment' && !!evidenceIssue && <RecognitionChoices life={life} application={entry.id} />}
+        {open && <MenuRow title="Review Move" detail={evidenceIssue ?? undefined} icon="world" opensDialog onClick={() => setSelected(entry.id)} />}
+        {(entry.status === 'pending' || open) && <MenuRow title="Withdraw Application" icon="decline" disabled={busy}
           onClick={() => void dispatch({ type: 'immigration-withdraw', id: entry.id })} />}
       </div>
-    </section>)}
-    {application?.status === 'approved' && !life.pending && !life.notices.length && <ConfirmMove life={life} application={application} close={() => setSelected(undefined)} />}
+    </section>; })}
+    {application && hasMoveDecision(application) && !life.pending && !life.notices.length &&
+      <ConfirmMove life={life} application={application} close={() => setSelected(undefined)} />}
+    {editing && hasMoveDecision(editing) && !life.pending && !life.notices.length &&
+      <EvidenceDialog life={life} entry={editing} close={() => setEvidence(undefined)} />}
   </>;
 }
 
@@ -131,7 +249,8 @@ function ResidencyPage({ life, go }: { life: Life; go: Navigate }) {
   const { busy, dispatch } = useGame();
   const current = currentResidency(life);
   const residentOptions = (['renew', 'permanent'] as const).map((service) => ({ service, ...residenceServiceQuote(life, service) }));
-  const recognition = regulatedProfessions.map((profession) => ({ profession, ...recognitionQuote(life, profession) })).filter(({ relevant }) => relevant);
+  const dependents = allContacts(life).filter((person) => life.social.parents[person.id]?.includes('self'))
+    .map((person) => ({ person, ...dependentResidenceQuote(life, person) })).filter(({ eligible }) => eligible);
   return <>
     <section className="play-group"><h2>{countries[current.country].name}</h2><div className="play-group-content"><Rows items={[
       { label: 'Status', value: current.type }, { label: 'Continuous residence', value: `${current.years} years` },
@@ -142,12 +261,14 @@ function ResidencyPage({ life, go }: { life: Life; go: Navigate }) {
       <MenuRow key={service} title={service === 'renew' ? 'Renew or Regularize Permit' : 'Apply for Permanent Residency'} icon="passport"
         detail={issue ?? `Fee ${money(fee)}`} disabled={busy || !!issue} onClick={() => void dispatch({ type: 'residency-service', service })} />)}
     {current.type === 'Expired Residency' && <MenuRow title="Plan a Voluntary Return" icon="world" chevron onClick={() => go('move-abroad', 'residency')} />}
+    {current.type === 'Expired Residency' && <p className="play-empty">Renew to restore public resident coverage and eligibility for a new job or university program.</p>}
     </div></section>
-    {!!recognition.length && <section className="play-group"><h2>Credential Recognition</h2><div className="play-group-content">
-      {recognition.map(({ profession, fee, issue, recognized }) => <MenuRow key={profession} title={professions[profession].title} icon="university"
-        detail={recognized ? 'Recognized' : issue ?? `Review fee ${money(fee)}`} disabled={busy || !!issue}
-        onClick={() => void dispatch({ type: 'recognize-qualification', profession })} />)}
+    {dependents.length > 0 && <section className="play-group"><h2>Dependent Permits</h2><div className="play-group-content">
+      {dependents.map(({ person, fee, issue, residence }) => <MenuRow key={person.id} title={`Renew ${person.name}’s Permit`}
+        icon="passport" detail={`${residence?.status} · ${issue ?? `Pay ${money(fee)} to renew`}`} disabled={busy || !!issue}
+        onClick={() => void dispatch({ type: 'residency-service', service: 'renew', member: person.id })} />)}
     </div></section>}
+    <RecognitionChoices life={life} />
   </>;
 }
 
@@ -156,13 +277,15 @@ function CitizenshipPage({ life, go }: { life: Life; go: Navigate }) {
   const [open, show] = useState(false);
   const [release, setRelease] = useState(false);
   const quote = naturalizationQuote(life);
+  const primary = life.character.nationality ?? countryOf(life.character.birthCity);
   return <>
     <section className="play-group"><h2>Citizenship Records</h2><div className="play-group-content">
       <Rows items={citizenships(life).map(({ country, method, year, releasedYear }, index) => ({ key: String(index), label: countries[country].name,
-        value: `${titleCase(method)} · ${year}${releasedYear === undefined ? ' · Active' : ` · Released ${releasedYear}`}` }))} />
+        value: `${titleCase(method)} · ${year}${releasedYear === undefined ? country === primary ? ' · Primary' : ' · Active' : ` · Released ${releasedYear}`}` }))} />
       <MenuRow title="Apply for Citizenship" icon="world" opensDialog detail={quote.issue ?? `Fee ${money(quote.fee)}`} disabled={busy || !!quote.issue}
         onClick={() => { setRelease(false); show(true); }} />
-      <MenuRow title="Manage Passports" icon="passport" chevron onClick={() => go('passport', 'citizenship')} />
+      <MenuRow title="Manage Passports" detail={passportStatus(life) === 'Valid' ? undefined : `Selected passport · ${passportStatus(life)}`}
+        icon="passport" chevron onClick={() => go('passport', 'citizenship')} />
     </div></section>
     {open && !life.notices.length && <DetailDialog title={`Citizenship in ${countries[quote.country].name}`} variant="activity" onDismiss={() => show(false)}>
       <form className="activity-form field-grid" onSubmit={(event) => {
@@ -192,6 +315,8 @@ function MigrationHistory({ life }: { life: Life }) {
         { label: 'From', value: `${move.origin}, ${countries[countryOf(move.origin)].name}` }, { label: 'Year and Age', value: `${move.year} · Age ${move.age}` },
         { label: 'Pathway', value: migrationPathLabels[move.pathway] }, { label: 'Arrival status', value: titleCase(move.residence) },
         { label: 'Family who moved', value: move.members.map(({ name }) => name).join(', ') || 'None' },
+        ...move.members.flatMap(({ id, name, school }) => school ? [{ key: `school-${id}`, label: name,
+          value: `School at relocation · ${schoolCampusById.get(school)?.name ?? school}` }] : []),
         ...(move.vehicles.length ? [{ label: 'Vehicles imported', value: move.vehicles.map((id) => {
           const vehicle = life.property.owned.find(({ ownershipId }) => ownershipId === id);
           return (vehicle && assetById.get(vehicle.id)?.name) ?? id;

@@ -19,6 +19,7 @@ import { onMedicalLeave } from './medicalFunction.ts';
 import { npcRandom } from './npcs.ts';
 import { marketSalaryFactor, salaryBand } from './pricing.ts';
 import { seededRandom } from './random.ts';
+import { currentResidency } from './residency.ts';
 import { developJobSkills, jobSkillStrength } from './skillIntegration.ts';
 import { activeCoworkers, ensureWorkplace, leadershipAvailable, supervisorFor } from './workplace.ts';
 import { performWorkplaceInteraction, showWorkplaceOutcome, workplaceInteractionIssue, workplaceReception } from './workplaceInteractions.ts';
@@ -27,7 +28,7 @@ import { activeSpecialty, professionalYears, specialtyIssue, takeSpecialtyAction
 import { professionalActivityIssue, startProfessionalActivity } from './professionalDecisions.ts';
 import { indexBase } from './worldTypes.ts';
 import { interviewEvent, jobOfferEvent } from './careerTypes.ts';
-import type { CareerAction, CareerEffect, CareerState, CurrentJob, EndReason, PerformanceRating, SalaryChange } from './careerTypes.ts';
+import type { CareerAction, CareerEffect, CareerState, CurrentJob, EndReason, JobApplication, PerformanceRating, SalaryChange } from './careerTypes.ts';
 import type { Life } from './types.ts';
 
 export const workAge = policyForCountry('veyra').employment.fullTimeAge;
@@ -48,6 +49,9 @@ export function employmentStatus(life: Life) {
   if (career.seeking) return 'Job seeker';
   return 'Unemployed';
 }
+
+export const activeJobOffer = (application: JobApplication | undefined, year: number) =>
+  application?.result === 'offered' && application.year <= year && (application.validUntil ?? application.year) >= year;
 
 export function vacancies(life: Life) {
   const world = life.world;
@@ -72,11 +76,12 @@ export function vacancies(life: Life) {
   }));
   const offers = new Map(availableJobs.map((vacancy) => [vacancy.id, vacancy]));
   for (const application of life.career.applications) {
-    if (application.year !== life.year) continue;
+    if (application.year !== life.year && !activeJobOffer(application, life.year)) continue;
     const job = jobById.get(application.jobId)!;
     const employer = employerById.get(application.employerId)!;
     if (!Object.hasOwn(world.employers, employer.id)) continue;
     const listing = offers.get(application.id);
+    if (application.year < life.year) offers.delete(`${life.year}-${job.id}-${employer.id}`);
     offers.set(application.id, { id: application.id, job, employer, salary: application.salary,
       factor: application.factor ?? indexBase, competition: application.competition ?? listing?.competition ?? 50 });
   }
@@ -97,6 +102,7 @@ export function jobRequirementsIssue(life: Life, job: Job, immigrationProspect =
   const age = jobMinimumAge(job, life.character.city);
   if (life.character.age < age) return `Available from age ${age}.`;
   if (life.career.retiredYear !== null) return 'You have retired.';
+  if (!immigrationProspect && currentResidency(life).type === 'Expired Residency') return 'Renew your residence permit before taking up a new role.';
   if (job.type === 'full-time' && life.academic.enrollment) return 'Only part-time work fits your current enrollment.';
   if ((job.qualification || job.tags.length) && !matchingQualifications(life, job).length) {
     return `Requires ${job.qualification ? `a ${job.qualification} qualification` : 'a relevant qualification'}${job.tags.length ? ` in ${job.tags.join(' or ')}` : ''}.`;
@@ -166,6 +172,10 @@ export function careerActionIssue(life: Life, action: CareerAction) {
   const policies = policyForCity(character.city);
   if (character.age < policies.employment.partTimeAge) return `Part-time work becomes available at age ${policies.employment.partTimeAge}.`;
   if (career.retiredYear !== null) return 'You have retired.';
+  if (currentResidency(life).type === 'Expired Residency' &&
+    (action.type === 'seek-work' || action.type === 'apply-job' || action.type === 'accept-job' || action.type === 'request-promotion')) {
+    return 'Renew your residence permit before taking up new employment or applying for promotion.';
+  }
   if (action.type === 'retire') return character.age < policies.pension.voluntaryAge ? `Retirement opens at age ${policies.pension.voluntaryAge}.` : null;
   if (action.type === 'seek-work') return career.seeking || current ? 'You can already browse listings.' : null;
   if (action.type === 'workplace-interact') {
@@ -175,7 +185,7 @@ export function careerActionIssue(life: Life, action: CareerAction) {
   if ('vacancy' in action) {
     const previous = career.applications.find(({ id }) => id === action.vacancy);
     if (action.type === 'apply-job' && previous) return 'You already applied to this vacancy.';
-    if (action.type !== 'apply-job' && (previous?.result !== 'offered' || previous.year !== life.year)) return 'This offer is no longer available.';
+    if (action.type !== 'apply-job' && !activeJobOffer(previous, life.year)) return 'This offer is no longer available.';
     const vacancy = vacancies(life).find(({ id }) => id === action.vacancy);
     if (!vacancy) return 'This vacancy is no longer available.';
     return action.type === 'accept-job' ? vacancyIssue(life, vacancy) : null;
@@ -219,6 +229,20 @@ function applicationScore(life: Life, vacancy: Vacancy) {
     Math.min(6, clubMerit * 2) + Math.min(5, academicMerit) + contextualStyle(life, 'interview') - recentDismissalPenalty(life, job);
 }
 
+function shortlisted(life: Life, vacancy: Vacancy) {
+  return applicationScore(life, vacancy) + npcRandom(life, `job-shortlist:${vacancy.id}`, life.year).integer(-9, 10) >= vacancy.competition - 17;
+}
+
+function interviewAccepted(life: Life, vacancy: Vacancy, score: number) {
+  return applicationScore(life, vacancy) + score + npcRandom(life, `hiring-result:${vacancy.id}`, life.year).integer(-12, 11) >= vacancy.competition;
+}
+
+export function conditionalHiringDecision(life: Life, vacancy: Vacancy, choice: string) {
+  const response = interviewQuestion(life, vacancy.id, vacancy.job, vacancy.employer).options.find(({ id }) => id === choice);
+  if (!response) return;
+  return { response, offered: !vacancyIssue(life, vacancy, true) && shortlisted(life, vacancy) && interviewAccepted(life, vacancy, response.score) };
+}
+
 function recentDismissalPenalty(life: Life, job: Job) {
   const record = [...life.career.history].reverse().find(({ reason, jobId }) =>
     reason === 'dismissed' && jobById.get(jobId)?.industry === job.industry);
@@ -254,9 +278,8 @@ export function answerRecruitment(life: Life, event: string, choice: string) {
   application.interviewResponse = response.id;
   const { job, employer } = vacancy;
   const issue = vacancyIssue(life, vacancy);
-  const roll = npcRandom(life, `hiring-result:${vacancy.id}`, life.year).integer(-12, 11);
   record(life, 'career', `At my interview with ${employer.name}, I answered: “${response.label}”`);
-  if (!issue && applicationScore(life, vacancy) + response.score + roll >= vacancy.competition) {
+  if (!issue && interviewAccepted(life, vacancy, response.score)) {
     application.result = 'offered';
     record(life, 'career', `I received an offer for ${job.title} at ${employer.name}.`);
     queueRecruitment(life, vacancy.id, jobOfferEvent);
@@ -431,8 +454,7 @@ export function performCareerAction(life: Life, action: CareerAction) {
     const vacancy = vacancies(life).find(({ id }) => id === action.vacancy)!;
     if (action.type === 'apply-job') {
       const reason = vacancyIssue(life, vacancy);
-      const roll = npcRandom(life, `job-shortlist:${vacancy.id}`, life.year).integer(-9, 10);
-      const invited = !reason && applicationScore(life, vacancy) + roll >= vacancy.competition - 17;
+      const invited = !reason && shortlisted(life, vacancy);
       if (!career.current) career.seeking = true;
       career.applications.push({ id: vacancy.id, jobId: vacancy.job.id, employerId: vacancy.employer.id,
         salary: vacancy.salary, factor: vacancy.factor, competition: vacancy.competition, year: life.year,
@@ -629,7 +651,9 @@ export function advanceCareer(life: Life, random: ReturnType<typeof seededRandom
 
 export function closeCareerYear(life: Life) {
   const career = life.career;
-  for (const application of career.applications) if (application.year < life.year && application.result === 'offered') application.result = 'expired';
+  for (const application of career.applications) {
+    if (application.result === 'offered' && !activeJobOffer(application, life.year)) application.result = 'expired';
+  }
   if (career.current && career.current.startedYear < life.year) {
     const industry = jobById.get(career.current.jobId)!.industry;
     career.experience += 1;

@@ -1,4 +1,5 @@
 import { employerById } from '../data/employers.ts';
+import { countryOf } from '../data/geography.ts';
 import { jobById } from '../data/jobs.ts';
 import { professionForJob, professions } from '../data/professions.ts';
 import { professionalChoices, professionalScenarios } from '../data/professionalEvents.ts';
@@ -116,7 +117,8 @@ export function answerProfessionalDecision(life: Life, choice: string) {
   delete life.career.professionalDecision;
   if (award) {
     const bonus = Math.round(current.salary * .015);
-    if (bonus) record(life, 'career', 'I received a bonus for recognized professional work.', { bank: bonus }, 'employment-bonus');
+    if (bonus) record(life, 'career', 'I received a bonus for recognized professional work.', { bank: bonus }, 'employment-bonus',
+      countryOf(employerById.get(current.employerId)!.city));
     current.achievements = [...(current.achievements ?? []), { year: life.year, jobId: current.jobId, title: 'Professional Excellence', scenario: decision.scenario }];
   }
   if (choice !== 'refer') incidentalPractice(life, skill, success ? (paired ? 2 : 3) : 1, 72);

@@ -1,3 +1,4 @@
+import { worldForCity } from './internationalWorld.ts';
 import { venueFor } from '../data/localVenues.ts';
 import { contextualStyle } from './personalStyle.ts';
 import { skillsForInterest } from './hobbies.ts';
@@ -27,7 +28,7 @@ export const firstDateLocation = (city: City, venue: FirstDateVenue) => venue ==
   venue === 'restaurant' ? venueFor(city, 'restaurant') : undefined;
 
 export function firstDatePrice(life: Life, person: Contact, venue: FirstDateVenue) {
-  return localExpense(life.world, person.city, firstDateVenues[venue].price);
+  return localExpense(worldForCity(life, person.city), person.city, firstDateVenues[venue].price);
 }
 
 export function firstDateIssue(life: Life, person: Contact, venue: FirstDateVenue) {

@@ -5,7 +5,7 @@ import { professionForJob, specialties } from './data/professions.ts';
 import { professionalScenarios } from './data/professionalEvents.ts';
 import { jobCompetencies } from './data/skillLinks.ts';
 import { skills } from './data/skills.ts';
-import { careerActionIssue, contractedWorkHours, employmentStatus, jobMinimumAge, vacancyIssue, vacancies } from './engine/career.ts';
+import { activeJobOffer, careerActionIssue, contractedWorkHours, employmentStatus, jobMinimumAge, vacancyIssue, vacancies } from './engine/career.ts';
 import { policyForCity } from './data/nationalPolicies.ts';
 import { meetsJobQualification } from './engine/academicRequirements.ts';
 import type { CareerAction, EmploymentType, Industry, JobApplication } from './engine/careerTypes.ts';
@@ -96,7 +96,8 @@ export function jobRatings(life: Life) {
 
 export function jobListings(life: Life, filters: JobFilters = defaultJobFilters) {
   const { industry, type, query, city, eligible, minimumSalary } = filters;
-  const applications = new Map(life.career.applications.filter(({ year }) => year === life.year).map((item) => [item.id, item]));
+  const applications = new Map(life.career.applications.filter((item) => item.year === life.year || activeJobOffer(item, life.year))
+    .map((item) => [item.id, item]));
   const search = query.trim().toLowerCase();
   return vacancies(life).filter(({ job, employer, salary }) => (!industry || job.industry === industry) && (!type || job.type === type) &&
       (!city || employer.city === city) && salary >= minimumSalary && (!search || `${job.title} ${employer.name}`.toLowerCase().includes(search)))
@@ -136,6 +137,7 @@ export function vacancyRows(listing: Listing, life: Life) {
     ...(job.skill ? [{ label: 'Required proficiency', value: `${skills[job.skill.id].name} · ${job.skill.minimum}%` }] : []),
     { label: 'Industry experience', value: job.experience ? `${job.experience} years` : 'None required' },
     { label: 'Application status', value: status },
+    ...(application?.validUntil !== undefined && application.result === 'offered' ? [{ label: 'Offer valid through', value: application.validUntil }] : []),
     ...((application?.reason ?? issue) ? [{ label: 'Eligibility', value: (application?.reason ?? issue)! }] : []),
   ];
 }

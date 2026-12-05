@@ -14,6 +14,10 @@ import { onMedicalLeave } from './medicalFunction.ts';
 import { npcJobSkill, npcSpecialtyCredentials } from './npcQualifications.ts';
 import { npcRandom } from './npcs.ts';
 import { indexedCents, localExpense, marketSalaryFactor } from './pricing.ts';
+import { credentialCleared, npcCredentialCleared } from './qualificationRecognition.ts';
+import { currentResidency, migrantResidence } from './residency.ts';
+import { countryOf } from '../data/geography.ts';
+import { employerById } from '../data/employers.ts';
 import { incidentalPractice } from './skills.ts';
 import type { NpcProfile } from './socialTypes.ts';
 import type { City, Contact, Life } from './types.ts';
@@ -70,6 +74,7 @@ export function specialtyIssue(life: Life, id: string, inTraining: boolean) {
   const profession = professionForJob(job.jobId)!;
   const entry = specialties[id];
   if (!entry || !professionHasSpecialty(profession, id)) return 'This specialty is outside your profession.';
+  if (currentResidency(life).type === 'Expired Residency') return 'Renew your residence permit before changing specializations or starting training.';
   if (!workplaceSupportsSpecialty(entry, job.employerId)) return 'This employer does not offer this specialty.';
   const training = life.career.professionalTraining ?? [];
   const course = training.find((item) => item.id === id);
@@ -80,7 +85,11 @@ export function specialtyIssue(life: Life, id: string, inTraining: boolean) {
   if (inTraining && training.some((item) => item.completedYear === undefined || item.startedYear === life.year)) {
     return 'One professional course can be started at a time each year.';
   }
-  return specialtyFits(entry, life.academic.qualifications, professionalYears(life, profession),
+  const country = countryOf(employerById.get(job.employerId)?.city ?? life.character.city);
+  const cleared = life.academic.qualifications.filter((credential) => credentialCleared(life, profession, credential, country));
+  if (life.academic.qualifications.some((credential) => qualificationFits(entry, credential)) &&
+    !cleared.some((credential) => qualificationFits(entry, credential))) return 'Request recognition of the credential required by this specialty.';
+  return specialtyFits(entry, cleared, professionalYears(life, profession),
     life.skills.entries[entry.skill]?.proficiency ?? 0, inTraining) ??
     (inTraining && life.character.bank < trainingPrice(life, entry) ? 'Your balance does not cover the course fee.' : null);
 }
@@ -144,12 +153,15 @@ export function advanceNpcProfession(life: Life, person: Contact, profile: NpcPr
   const employer = profile.currentEmployerId ?? (job && profession && profile.status === 'employed' ?
     employersForJob(job.id).find((company) => company.city === person.city)?.id : undefined);
   if (!visible || !job || !profession || !employer || profile.status !== 'employed' || person.age >= 65) return;
+  const residence = migrantResidence(life, person);
+  if (residence?.status === 'Expired Residency') return;
   const company = worldForCity(life, person.city).employers[employer];
   if (!company || company.health < 45) return;
   profile.currentEmployerId = employer;
   const years = profile.professionalYears?.[profession] ?? 0;
   const credentials: Credential[] = npcSpecialtyCredentials(person.age, profile).flatMap((program) =>
-    program.level === 'equivalency' ? [] : [{ level: program.level, careerEligibility: program.careerEligibility }]);
+    program.level === 'equivalency' || residence && !npcCredentialCleared(profile, profession, program, residence.country) ?
+      [] : [{ level: program.level, careerEligibility: program.careerEligibility }]);
   const accepts = (entry: Specialty, learning: boolean) => workplaceSupportsSpecialty(entry, employer) &&
     !specialtyFits(entry, credentials, years, npcJobSkill(profile, entry.skill), learning);
   const choices = professions[profession].specialties.filter((id) => !training.some((course) => course.id === id) && accepts(specialties[id]!, true));

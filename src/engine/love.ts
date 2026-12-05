@@ -1,3 +1,4 @@
+import { worldForCity } from './internationalWorld.ts';
 import { contextualStyle } from './personalStyle.ts';
 import { venueFor } from '../data/localVenues.ts';
 import { policyForCity } from '../data/nationalPolicies.ts';
@@ -74,7 +75,7 @@ export const isPaidRomanticActivity = (action: string): action is PaidRomanticAc
 
 export function partnerDatePrice(life: Life, person: Contact, activity: PaidRomanticActivity, tier: DateTier = 'standard', film?: string) {
   if (activity === 'movie' && film) return screeningPrice(life, film, person.city, 2);
-  return localExpense(life.world, person.city, Math.round(dateActivities[activity].cost * tierMultipliers[tier]));
+  return localExpense(worldForCity(life, person.city), person.city, Math.round(dateActivities[activity].cost * tierMultipliers[tier]));
 }
 
 export function partnerDateOutcome(life: Life, person: Contact, activity: PaidRomanticActivity, tier: DateTier = 'standard', film?: string) {

@@ -1,6 +1,8 @@
 import { jobById } from '../data/jobs.ts';
 import { employerById } from '../data/employers.ts';
 import { professionForJob, professionHasSpecialty, professionIds, specialties, workplaceSupportsSpecialty } from '../data/professions.ts';
+import { policyForCountry } from '../data/nationalPolicies.ts';
+import { recognitionPolicies } from '../data/recognitionPolicies.ts';
 import { programTuitionBase, validQuotedCost } from '../engine/pricing.ts';
 import { isSkillId } from '../data/skills.ts';
 import { industries } from '../engine/careerTypes.ts';
@@ -186,6 +188,33 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
       (profile.job !== null && !jobById.has(profile.job)) ||
       (profile.currentEmployerId !== undefined && (typeof profile.currentEmployerId !== 'string' ||
         !employerById.has(profile.currentEmployerId) || profile.status !== 'employed')) ||
+      (profile.relocationJobs !== undefined && (!Array.isArray(profile.relocationJobs) ||
+        !profile.relocationJobs.every((entry: unknown, index: number, history: unknown[]) => {
+          if (!record(entry) || typeof entry.job !== 'string' || !jobById.has(entry.job) || !isCity(entry.city) ||
+            !amount(entry.salary) || !integer(entry.year, profile.born, year)) return false;
+          const previous = history[index - 1];
+          if (record(previous) && Number(previous.year) >= entry.year) return false;
+          const employer = typeof entry.employer === 'string' ? employerById.get(entry.employer) : undefined;
+          const profession = professionForJob(entry.job);
+          return (entry.employer === undefined || employer?.countryId === countryOf(entry.city)) &&
+            (entry.specialty === undefined || typeof entry.specialty === 'string' && !!profession && professionHasSpecialty(profession, entry.specialty));
+        }))) ||
+      (profile.credentialRecognitions !== undefined && (!Array.isArray(profile.credentialRecognitions) ||
+        !profile.credentialRecognitions.every((entry: unknown, index: number, history: unknown[]) => {
+          if (!record(entry) || !isCountryId(entry.country) || typeof entry.program !== 'string' || !integer(entry.year, profile.born, year)) return false;
+          const profession = professionIds.find((id) => id === entry.profession);
+          const rule = profession && recognitionPolicies[entry.country][profession];
+          const program = programById.get(entry.program);
+          const credential = profile.educationHistory?.find((item) => item.program === entry.program);
+          const source = program && institutionById.get(program.institutionId)?.countryId;
+          const previous = history[index - 1];
+          return !!rule && !!source && source !== entry.country &&
+            (credential ? (credential.graduated ?? entry.year) <= entry.year : profile.educationProgram === entry.program) &&
+            entry.fee === Math.round(policyForCountry(entry.country).immigration.fee * rule[2]) &&
+            (!record(previous) || Number(previous.year) < entry.year) &&
+            !history.slice(0, index).some((other) => record(other) && other.country === entry.country &&
+              other.profession === entry.profession && other.program === entry.program);
+        }))) ||
       !validProfessionalTraining(profile.professionalTraining, profile.born, year) ||
       (profile.professionalYears !== undefined && (!record(profile.professionalYears) ||
         !Object.entries(profile.professionalYears).every(([profession, years]) =>

@@ -2,6 +2,8 @@ import { institutionById, programAdmissionAge, programById, schoolCampusById, sc
 import { countryOf } from '../data/geography.ts';
 import { policyForCity, policyForCountry, schoolStartAges } from '../data/nationalPolicies.ts';
 import { localExpense, programTuition } from './pricing.ts';
+import { currentResidency } from './residency.ts';
+import { worldForCity } from './internationalWorld.ts';
 import { schoolClub } from '../data/schoolClubs.ts';
 import { offerAcademicDecision } from './academicDecisions.ts';
 import { meetsProgramPrerequisite, qualificationRank } from './academicRequirements.ts';
@@ -62,7 +64,7 @@ export function institutionName(id: string) {
 
 export function schoolTuition(life: Life, campusId: string) {
   const campus = schoolCampusById.get(campusId);
-  return campus && !campus.public ? localExpense(life.world, campus.city, policyForCity(campus.city).education.privateSchoolFee) : 0;
+  return campus && !campus.public ? localExpense(worldForCity(life, campus.city), campus.city, policyForCity(campus.city).education.privateSchoolFee) : 0;
 }
 
 export function academicProgramName(id: string) {
@@ -176,7 +178,7 @@ function issueForApplication(life: Life, program: Program, existingOffer: boolea
   return null;
 }
 
-function availableOffer(life: Life, programId: string) {
+export function availableOffer(life: Life, programId: string) {
   const application = latestApplication(life, programId);
   return application?.result === 'accepted' && life.year <= application.year + 2 ? application : undefined;
 }
@@ -185,7 +187,12 @@ export function tuitionForProgram(life: Life, program: Program) {
   const enrollment = life.academic.enrollment;
   const offer = availableOffer(life, program.id);
   if (enrollment?.programId === program.id) return enrollment.tuition;
-  return offer ? offer.tuition ?? program.tuition : programTuition(life.world, program);
+  return offer ? offer.tuition ?? program.tuition : currentProgramTuition(life, program);
+}
+
+function currentProgramTuition(life: Life, program: Program) {
+  const city = institutionById.get(program.institutionId)!.city;
+  return programTuition(worldForCity(life, city), program);
 }
 
 export function termCost(life: Life, enrollment: Enrollment) {
@@ -234,9 +241,11 @@ function arrangeTuition(life: Life, id: string, amount: number, funding: Tuition
   return false;
 }
 
-export function academicActionIssue(life: Life, action: AcademicAction): string | null {
+export function academicActionIssue(life: Life, action: AcademicAction, immigration = false): string | null {
   if (life.character.causeOfDeath) return 'This life has already ended.';
   if (life.pending) return 'Resolve the pending decision first.';
+  if (!immigration && (action.type === 'apply-program' || action.type === 'enroll-program') &&
+    currentResidency(life).type === 'Expired Residency') return 'Renew your residence permit before starting a new program.';
   const enrollment = life.academic.enrollment;
   if (action.type === 'school-club') return schoolClubIssue(life, action);
   if (action.type === 'change-school') {
@@ -307,8 +316,8 @@ function recordCompletion(life: Life, enrollment: Enrollment, outcome: AcademicR
   life.academic.enrollment = null;
 }
 
-export function performAcademicAction(life: Life, action: AcademicAction) {
-  const issue = academicActionIssue(life, action);
+export function performAcademicAction(life: Life, action: AcademicAction, immigration = false) {
+  const issue = academicActionIssue(life, action, immigration);
   if (issue) return issue;
   if (action.type === 'school-club') {
     performSchoolClubAction(life, action);
@@ -350,7 +359,7 @@ export function performAcademicAction(life: Life, action: AcademicAction) {
       const accepted = score >= admissionMinimum(program) - 4 && score + roll >= admissionMinimum(program);
       life.academic.applications.push({
         id: `${program.id}-${life.year}`, programId: program.id, year: life.year, score,
-        result: accepted ? 'accepted' : 'rejected', ...(accepted && { tuition: programTuition(life.world, program) }),
+        result: accepted ? 'accepted' : 'rejected', ...(accepted && { tuition: currentProgramTuition(life, program) }),
       });
       recordNotice(life, 'school', accepted ? 'Admission Offer' : 'Admission Decision',
         accepted ? `I was offered a place in ${program.title}.` : `My application for ${program.title} was declined.`);

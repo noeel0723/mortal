@@ -70,6 +70,7 @@ export type JobApplication = {
   employerId: string;
   salary: number;
   year: number;
+  validUntil?: number;
   factor?: number;
   competition?: number;
   interviewResponse?: typeof interviewChoices[number];

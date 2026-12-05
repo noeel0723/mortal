@@ -27,6 +27,7 @@ import { newWorld, restoreEmployerMarkets } from '../engine/world.ts';
 import type { Life, ProfileInput } from '../engine/types.ts';
 import { genders } from '../data/veyra.ts';
 import { birthLocation, countryOf, isCity, isCountryId, residenceLocation } from '../data/geography.ts';
+import { policyForCountry } from '../data/nationalPolicies.ts';
 import { identityGenders, sexualities } from '../engine/identity.ts';
 import { validAcademicDecision, validAcademicState, validSchoolClubHistory } from './academicCodec.ts';
 import { validateCareer, validateFinance, validateProfessionalDecision, validateRecruitment, validateWorkplaceDecision, validateWorkplaceEmployment } from './careerCodec.ts';
@@ -35,7 +36,7 @@ import { reconcileLegacyWorkplace } from '../engine/workplace.ts';
 import { restoreLegacyNpcUnions } from '../engine/npcUnions.ts';
 import { validateSocial } from './socialCodec.ts';
 import { validateTravel } from './travelCodec.ts';
-import { validateInternational } from './internationalCodec.ts';
+import { historicalCountry, validateInternational } from './internationalCodec.ts';
 import { validGeneticRecords } from './geneticCodec.ts';
 import { validateSkills } from './skillCodec.ts';
 import { validLifestyle } from './lifestyleCodec.ts';
@@ -308,6 +309,34 @@ export function decodeLife(json: string): Life {
   const contacts = allContacts(life);
   if (!validateInternational(life, contacts)) throw new Error('This saved life has invalid immigration or residency data.');
   if (!validateTravel(life, contacts)) throw new Error('This saved life has invalid travel data.');
+  const retired = life.career.retiredYear;
+  if (retired !== null) {
+    const sameYearMove = life.international?.moves.find(({ year }) => year === retired);
+    const regions = [historicalCountry(life, retired), ...(sameYearMove ? [countryOf(sameYearMove.origin)] : [])];
+    if (!regions.some((country) => retired - life.character.birthYear >= policyForCountry(country).pension.voluntaryAge)) {
+      throw new Error('This saved life has invalid retirement data for its historical residence.');
+    }
+  }
+  if (!life.transactions.every((item, index) => {
+    const sources = item.incomeSources;
+    if (sources === undefined) return true;
+    if (!Array.isArray(sources) || !sources.length || item.amount <= 0 ||
+      !sources.every((source) => record(source) && isCountryId(source.country) && integer(source.amount, 1, item.amount)) ||
+      new Set(sources.map(({ country }) => country)).size !== sources.length ||
+      sources.reduce((total, source) => total + source.amount, 0) !== item.amount) return false;
+    if (item.category === 'pension-income') return sources.every(({ country }) =>
+      life.wealth.pension.credits.some((credit) => (credit.country ?? 'veyra') === country && credit.year < item.year));
+    if (sources.length !== 1) return false;
+    if (item.category === 'rental-income' && item.detail?.kind === 'asset') {
+      const ref = item.detail.ref;
+      const asset = life.property.owned.find(({ ownershipId }) => ownershipId === ref);
+      return !!asset && countryOf(asset.city) === sources[0]!.country;
+    }
+    if (item.category === 'investment-trade' || item.category === 'investment-income') {
+      return sources[0]!.country === historicalCountry(life, item.year, index);
+    }
+    return item.category === 'salary' || item.category === 'employment-bonus';
+  })) throw new Error('This saved life has invalid income source records.');
   if (life.travel?.passport) {
     const passport = life.travel.passport;
     life.travel.passports = { [passport.nationality]: passport };

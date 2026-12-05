@@ -161,7 +161,7 @@ function chooseProgram(life: Life, person: Contact, profile: NpcProfile, educati
   return offers.sort((a, b) => b.score - a.score)[0];
 }
 
-export function advanceNpcEducation(life: Life, person: Contact, profile: NpcProfile, graduationAge: number) {
+export function advanceNpcEducation(life: Life, person: Contact, profile: NpcProfile, graduationAge: number, allowNewProgram = true) {
   let graduated: Program | undefined;
   const study = profile.familyStudies;
   if (study) {
@@ -180,7 +180,7 @@ export function advanceNpcEducation(life: Life, person: Contact, profile: NpcPro
       graduated = program;
     }
   }
-  const selection = chooseProgram(life, person, profile, graduated);
+  const selection = allowNewProgram ? chooseProgram(life, person, profile, graduated) : undefined;
   if (!selection) return { studying: false, graduated };
   const { offer, funding, gap } = selection;
   if (gap) {

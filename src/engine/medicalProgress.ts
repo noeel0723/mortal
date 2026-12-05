@@ -102,8 +102,11 @@ export function progressClinicalCase(life: Life, condition: IllnessCase, definit
     random.next() < .32 + profile.traits.discipline / 300 + (state.support === life.year - 1 ? .22 : 0)) {
     const provider = localSpecialist(life, npc.city, definition.specialty);
     const payer = ensureNpc(life, npc);
-    if (payer.savings >= provider.fee) {
-      payer.savings -= provider.fee;
+    const charge = medicalPayment(life, provider.fee, { city: npc.city, insured: false, patient: npc,
+      service: definition.specialty === 'dental' ? 'dental' : definition.specialty === 'eye' ? 'optometry' :
+        definition.kind === 'mental' ? 'mental' : 'consultation' });
+    if (payer.savings >= charge.patient) {
+      payer.savings -= charge.patient;
       const diagnosed = condition.diagnosis === 'diagnosed';
       condition.diagnosis = 'diagnosed';
       condition.status = definition.kind === 'injury' ? 'recovering' : 'managed';
@@ -114,7 +117,7 @@ export function progressClinicalCase(life: Life, condition: IllnessCase, definit
       state.progress = clamp(state.progress + 12);
       const detail = diagnosed ? 'The patient arranged ongoing specialist care.' : 'The patient arranged specialist assessment and ongoing care.';
       medicalEntry(life, { patient: condition.patient, event: diagnosed ? 'treatment' : 'diagnosis', detail,
-        expense: { gross: provider.fee, patient: provider.fee, public: 0, insurer: 0 } }, condition, false);
+        expense: commitMedicalPayment(life, charge) }, condition, false);
       if (!diagnosed && caseVisibleToPlayer(life, condition, npc)) recordNotice(life, 'health', 'Specialist Visit', `${npc.name} shared their diagnosis of ${definition.name.toLowerCase()}.`);
       if (condition.illness === 'cavity') {
         completeRecovery(life, condition, npc);

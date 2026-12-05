@@ -19,6 +19,9 @@ import { ensureNpc, npcRandom, remember } from './npcs.ts';
 import { programPrerequisite, programYears, qualifiedNpc } from './npcQualifications.ts';
 import { npcSpecialtyPay } from './professionalDevelopment.ts';
 import { national } from './world.ts';
+import { worldForCity } from './internationalWorld.ts';
+import { npcNeedsRecognition } from './qualificationRecognition.ts';
+import { migrantResidence } from './residency.ts';
 import { seededRandom } from './random.ts';
 import { workRoles } from './careerTypes.ts';
 import type { EndReason, Industry, NpcPosition, WorkContact } from './careerTypes.ts';
@@ -130,6 +133,26 @@ function archivePosition(life: Life, person: WorkContact, employerId: string, re
   delete person.positionStartedYear;
 }
 
+export function resignNpcForRelocation(life: Life, person: Contact) {
+  const profile = ensureNpc(life, person);
+  const job = profile.job;
+  const employer = profile.currentEmployerId;
+  if (isWorkContact(person) && (employer || !person.departure)) {
+    archivePosition(life, person, employer ?? person.employerId, 'resigned');
+    person.departure = { year: life.year, reason: 'resigned' };
+  } else if (job) {
+    profile.relocationJobs = [...(profile.relocationJobs ?? []), { job, employer, city: person.city,
+      salary: profile.income, year: life.year, ...(profile.professionalSpecialty ? { specialty: profile.professionalSpecialty } : {}) }];
+  }
+  remember(life, person, `Resigned from their job in ${person.city} to relocate with family.`);
+  profile.status = 'seeking';
+  profile.job = null;
+  profile.income = 0;
+  delete profile.currentEmployerId;
+  delete profile.professionalSpecialty;
+  person.occupation = 'Job seeker';
+}
+
 function assignStaffBackground(life: Life, person: WorkContact, job: Job, credential: ReturnType<typeof credentialFor>) {
   const profile = ensureNpc(life, person);
   if (credential) {
@@ -232,28 +255,31 @@ export function ensureWorkplace(life: Life, employerId: string) {
 export function advanceWorkplaceDepartures(life: Life) {
   reconcileLegacyWorkplace(life);
   const active = life.career.current?.employerId;
-  const economy = national(life.world);
   for (const person of life.career.contacts.filter((contact) => isWorkplaceEmployee(life, contact))) {
     if (person.positionStartedYear === life.year) continue;
     const profile = ensureNpc(life, person);
     const employerId = workplaceEmployer(life, person)!;
-    const employer = life.world.employers[employerId]!;
+    const city = employerById.get(employerId)?.city ?? person.city;
+    const world = worldForCity(life, city);
+    const employer = world.employers[employerId];
+    if (!employer) continue;
+    const permitExpired = migrantResidence(life, person)?.status === 'Expired Residency';
     const random = npcRandom(life, `staff:${person.id}`, life.year);
     const { ambition, discipline, riskTolerance } = profile.traits;
     const stress = 100 - employer.health;
     const current = profile.job ? jobById.get(profile.job) : undefined;
     const vacancies = () => jobs.filter((job) => job.industry === current?.industry && person.age >= jobMinimumAge(job, person.city) &&
-      qualifiedNpc(person.age, profile, job))
+      qualifiedNpc(person.age, profile, job) && !npcNeedsRecognition(life, person, profile, job))
       .flatMap((job) => employersForJob(job.id).filter((company) => company.id !== employerId && company.city === person.city &&
         leadershipAvailable(life, company.id, job, person.id) &&
-        (life.world.employers[company.id]?.demand ?? 0) >= employer.demand).map((company) => ({ job, company })));
+        (worldForCity(life, company.city).employers[company.id]?.demand ?? 0) >= employer.demand).map((company) => ({ job, company })));
     let reason: EndReason | undefined;
     if (profile.status === 'retired' || npcRetirementReady(person, profile, !!current?.attributes.includes('health'), () => random.next())) reason = 'retired';
     else if (employer.health < (policyForCity(person.city).employment.protection === 'extended' ? 38 : 42) &&
       random.next() < (48 - employer.health) / 260) reason = 'redundant';
     else if (discipline < 35 && stress > 55 && random.next() < .035) reason = 'dismissed';
     else if (riskTolerance > 54 && employer.health < 57 && random.next() < .045) reason = 'resigned';
-    const options = !reason && random.next() < (ambition > 65 ? .045 : .014) ? vacancies() : [];
+    const options = !reason && !permitExpired && random.next() < (ambition > 65 ? .045 : .014) ? vacancies() : [];
     const movement = options[random.integer(0, Math.max(0, options.length - 1))];
     if (movement) reason = 'changed jobs';
     if (reason) {
@@ -268,7 +294,7 @@ export function advanceWorkplaceDepartures(life: Life) {
         profile.job = null;
         delete profile.professionalSpecialty;
         profile.status = reason === 'retired' ? 'retired' : 'seeking';
-        profile.income = reason === 'retired' ? npcPensionIncome(person, profile, economy.priceIndex) : 0;
+        profile.income = reason === 'retired' ? npcPensionIncome(person, profile, national(world).priceIndex, life) : 0;
         person.occupation = reason === 'retired' ? 'Retired' : 'Job seeker';
       }
       const text = movement ? `${person.name} left for a ${movement.job.title} position at ${movement.company.name}.` :
@@ -284,11 +310,14 @@ export function advanceWorkplace(life: Life) {
   for (const person of life.career.contacts.filter((contact) => isWorkplaceEmployee(life, contact))) {
     const profile = ensureNpc(life, person);
     const employerId = workplaceEmployer(life, person)!;
-    const employer = life.world.employers[employerId]!;
-    if (person.positionStartedYear === life.year || employer.health < 40 || employer.demand < 31) continue;
+    const city = employerById.get(employerId)?.city ?? person.city;
+    const employer = worldForCity(life, city).employers[employerId];
+    if (person.positionStartedYear === life.year || !employer || employer.health < 40 || employer.demand < 31 ||
+      migrantResidence(life, person)?.status === 'Expired Residency') continue;
     const current = profile.job ? jobById.get(profile.job) : undefined;
     const promotion = current && current.promotions.map((id) => jobById.get(id)!).find((job) =>
-      workplaceOffersPromotion(employerId, current.id, job.id) && leadershipAvailable(life, employerId, job, person.id) && qualifiedNpc(person.age, profile, job));
+      workplaceOffersPromotion(employerId, current.id, job.id) && leadershipAvailable(life, employerId, job, person.id) &&
+      qualifiedNpc(person.age, profile, job) && !npcNeedsRecognition(life, person, profile, job));
     const { ambition, discipline } = profile.traits;
     if (promotion && npcRandom(life, `staff-promotion:${person.id}`, life.year).next() < (ambition + discipline + employer.demand) / 2100) {
       archivePosition(life, person, employerId, 'promotion');

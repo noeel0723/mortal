@@ -1,4 +1,4 @@
-import { isCity } from '../data/geography.ts';
+import { isCity, isCountryId } from '../data/geography.ts';
 import { clinicalDefinition, specialties } from '../data/medicalCatalog.ts';
 import { policyForCity } from '../data/nationalPolicies.ts';
 import type { MedicalService } from '../data/nationalPolicies.ts';
@@ -126,6 +126,7 @@ export function validAdvancedMedical(life: Life) {
   if (state.coverage !== undefined) {
     const policy = state.coverage;
     if (!object(policy) || (policy.id !== 'standard' && policy.id !== 'extended') || !year(policy.year) ||
+      policy.country !== undefined && !isCountryId(policy.country) ||
       !integer(policy.since, born + 18, Number(policy.year)) || !cents(policy.premium) || typeof policy.auto !== 'boolean' ||
       !['active', 'lapsed', 'cancelled'].some((status) => status === policy.status) ||
       !integer(policy.deductible, 0, coverageCatalog[policy.id].deductible) ||

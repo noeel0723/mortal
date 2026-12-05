@@ -850,7 +850,10 @@ function Finances({ life, historyOnly = false, go }: { life: Life; historyOnly?:
       {!historyOnly && <Rows items={financeOverview(life, year ?? life.year)} />}
     </PageGroup>
     <PageGroup title="Transactions">
-      {entries.length ? entries.map((item, index) => <MenuRow key={index} title={item.label} detail={`${item.year} · ${item.group}`} value={money(item.displayAmount)} />) :
+      {entries.length ? entries.map((item, index) => <MenuRow key={index} title={item.label}
+        detail={[`${item.year} · ${item.group}`, item.incomeSources?.map(({ country, amount }, _, sources) =>
+          `${countries[country].name}${sources.length > 1 ? ` ${money(amount)}` : ''}`).join(' · ')].filter(Boolean).join(' · ')}
+        value={money(item.displayAmount)} />) :
         <p className="play-empty">No transactions yet.</p>}
     </PageGroup>
     {!historyOnly && estateHistory(life).length > 0 && <PageGroup title="Annual Valuations"><Rows items={estateHistory(life)} /></PageGroup>}

@@ -3,9 +3,9 @@ import { indexedCents } from './pricing.ts';
 import { national } from './world.ts';
 import { policyForCity, policyForCountry } from '../data/nationalPolicies.ts';
 import type { Policy } from '../data/nationalPolicies.ts';
-import { countryOf } from '../data/geography.ts';
+import { countryCities, countryOf } from '../data/geography.ts';
 import type { CountryId } from '../data/geography.ts';
-import { knownWorld } from './internationalWorld.ts';
+import { worldForCity } from './internationalWorld.ts';
 import type { Life } from './types.ts';
 import type { Contact } from './types.ts';
 import type { NpcPensionCredit, NpcProfile } from './socialTypes.ts';
@@ -41,7 +41,7 @@ export function creditNpcPension(profile: NpcProfile, country: CountryId, wages:
 export function npcPensionIncome(person: Contact, profile: NpcProfile, priceIndex: number, life?: Life) {
   if (profile.pensionRegions) return (Object.entries(profile.pensionRegions) as [CountryId, NpcPensionCredit][]).reduce((total, [country, credit]) => {
     const policy = policyForCountry(country).pension;
-    const world = life && knownWorld(life, country);
+    const world = life && worldForCity(life, countryCities(country)[0]!);
     return total + (person.age >= policy.eligibilityAge ?
       pensionBenefit(policy, credit.years, credit.earnings / credit.years, world ? national(world).priceIndex : priceIndex) : 0);
   }, 0);
@@ -61,14 +61,20 @@ function pensionCredits(life: Life) {
   return credits;
 }
 
-export function pensionEntitlement(life: Life, claimAge = Infinity) {
-  return [...pensionCredits(life)].reduce((total, [country, entries]) => {
+function regionalPensionBenefits(life: Life, claimAge: number) {
+  return [...pensionCredits(life)].flatMap(([country, entries]) => {
     const rules = policyForCountry(country).pension;
-    if (claimAge < rules.eligibilityAge) return total;
+    if (claimAge < rules.eligibilityAge) return [];
     const recent = entries.slice(-15);
     const average = recent.reduce((sum, credit) => sum + credit.salary, 0) / recent.length;
-    return total + pensionBenefit(rules, entries.length, average, national(knownWorld(life, country) ?? life.world).priceIndex);
-  }, 0);
+    const world = worldForCity(life, countryCities(country)[0]!);
+    const amount = pensionBenefit(rules, entries.length, average, national(world).priceIndex);
+    return amount ? [{ country, amount }] : [];
+  });
+}
+
+export function pensionEntitlement(life: Life, claimAge = Infinity) {
+  return regionalPensionBenefits(life, claimAge).reduce((sum, { amount }) => sum + amount, 0);
 }
 
 export function pensionClaimAge(life: Life) {
@@ -79,9 +85,8 @@ export function pensionClaimAge(life: Life) {
   return eligible.length ? Math.min(...eligible) : policyForCity(life.character.city).pension.eligibilityAge;
 }
 
-export function settlePension(life: Life, gross: number, elapsedAge: number) {
+export function settlePension(life: Life, gross: number, elapsedAge: number, country = countryOf(life.character.city)) {
   const pension = life.wealth.pension;
-  const country = countryOf(life.character.city);
   const policy = policyForCountry(country).pension;
   pension.lastBenefit = 0;
   if (gross > 0) {
@@ -90,8 +95,9 @@ export function settlePension(life: Life, gross: number, elapsedAge: number) {
     const employee = -postTransaction(life, 'Employee pension contribution', -employeePensionContribution(gross, policy), 'pension-contribution', { kind: 'pension', employer });
     pension.credits.push({ year: life.year, salary: gross, employee, employer, country, rates });
   } else if (elapsedAge >= pensionClaimAge(life) && life.career.retiredYear !== null && life.career.retiredYear < life.year) {
-    const payment = pensionEntitlement(life, elapsedAge);
-    pension.lastBenefit = postTransaction(life, 'Annual retirement pension', payment, 'pension-income');
+    const sources = regionalPensionBenefits(life, elapsedAge);
+    const payment = sources.reduce((sum, { amount }) => sum + amount, 0);
+    pension.lastBenefit = postTransaction(life, 'Annual retirement pension', payment, 'pension-income', undefined, sources);
     pension.benefitsPaid += pension.lastBenefit;
   }
 }

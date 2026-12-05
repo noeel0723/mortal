@@ -1,3 +1,5 @@
+import type { CountryId } from '../data/geography.ts';
+
 export const livingCategories = ['housing', 'food-utilities', 'transport', 'personal'] as const;
 export type LivingCategory = typeof livingCategories[number];
 export const transactionCategories = ['salary', 'employment-bonus', 'tax', 'family-support', ...livingCategories, 'tuition', 'scholarship', 'medical', 'shopping', 'relationships', 'training', 'leisure', 'travel',
@@ -6,5 +8,7 @@ export const transactionCategories = ['salary', 'employment-bonus', 'tax', 'fami
 export type TransactionCategory = typeof transactionCategories[number];
 export type TransactionDetail = { kind: 'savings'; delta: number } | { kind: 'loan' | 'asset'; ref: string } |
   { kind: 'pension'; employer: number } | { kind: 'fund'; ref: string; units: number; basis: number };
-export type Transaction = { year: number; label: string; amount: number; category?: TransactionCategory; detail?: TransactionDetail };
+export type IncomeSource = { country: CountryId; amount: number };
+export type Transaction = { year: number; label: string; amount: number; category?: TransactionCategory; detail?: TransactionDetail;
+  incomeSources?: IncomeSource[] };
 export type FinanceState = { lastSettledYear: number | null; arrears: Record<LivingCategory, number> };
