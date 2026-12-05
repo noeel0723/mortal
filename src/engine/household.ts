@@ -27,6 +27,10 @@ export function householdMembers(life: Life): { person: Contact; role: 'Spouse' 
   return [...spouses.map((person) => ({ person: person!, role: 'Spouse' as const })), ...members];
 }
 
+export function spouseJoinsHouseholdMove(life: Life, id: string) {
+  return life.social.relationships[id]?.move?.year === life.year && !takingSpace(life, id);
+}
+
 export function moveHousehold(life: Life, city: City) {
   const members = householdMembers(life);
   let moved = false;
@@ -39,9 +43,7 @@ export function moveHousehold(life: Life, city: City) {
       continue;
     }
     if (life.social.romances.some(({ person: id, status }) => id === person.id && status === 'married')) {
-      const state = life.social.relationships[person.id];
-      const moves = state?.move?.year === life.year && !takingSpace(life, person.id);
-      if (!moves) {
+      if (!spouseJoinsHouseholdMove(life, person.id)) {
         householdFor(life, person).living = 'separate';
         continue;
       }

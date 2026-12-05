@@ -1,7 +1,7 @@
 import { petBreedFor } from '../data/petBreeds.ts';
 import { assetById } from '../data/shops.ts';
 import type { City } from '../data/geography.ts';
-import { householdMembers } from './household.ts';
+import { householdMembers, spouseJoinsHouseholdMove } from './household.ts';
 import { hasMetPlayer } from './introductions.ts';
 import { record } from './journal.ts';
 import { isFamily, npcProfile } from './npcs.ts';
@@ -21,8 +21,27 @@ export const petHistory = (life: Life) => petRecords(life).filter((pet) => pet.o
     (pet.ownership.firstOwner === 'self' || pet.ownership.transfers.some(({ to }) => to === 'self'))));
 export const petForId = (life: Life, id: string | undefined) => petRecords(life).find((pet) => pet.id === id);
 
-export function initialPetOwnership(origin: PetOwnership['origin'], owner: string, known: boolean): PetOwnership {
-  return { origin, firstOwner: owner, known, transfers: [], moves: [], npcCare: [], medical: [] };
+export function initialPetOwnership(origin: PetOwnership['origin'], owner: string, known: boolean, year?: number): PetOwnership {
+  return { origin, firstOwner: owner, known, ...(known && year !== undefined ? { knownSince: year } : {}),
+    transfers: [], moves: [], npcCare: [], medical: [] };
+}
+
+export function introducePet(life: Life, pet: Pet, relationship: number): Pet {
+  return { ...pet, relationship: Math.max(pet.relationship, relationship), ownership: { ...pet.ownership, known: true,
+    ...(pet.ownership.known ? {} : { knownSince: life.year }) } };
+}
+
+export function petOwnershipPeriods(pet: Pet) {
+  let owner = pet.ownership.firstOwner;
+  let from = pet.acquisition.year;
+  const periods = pet.ownership.transfers.map(({ year, to }) => {
+    const period: { owner: string; from: number; until?: number } = { owner, from, until: year };
+    owner = to;
+    from = year;
+    return period;
+  });
+  periods.push({ owner, from, ...(pet.ending ? { until: pet.ending.year } : {}) });
+  return periods;
 }
 
 export function replacePet(life: Life, pet: Pet) {
@@ -33,10 +52,16 @@ export const petOwnerName = (life: Life, pet: Pet) => petOwner(pet) === 'self' ?
 
 export function petCaregivers(life: Life) {
   if (life.property.residence !== 'family') return [];
-  return (life.social.parents.self ?? []).flatMap((id) => {
+  const parents = life.social.parents.self ?? [];
+  const located = parents.flatMap((id) => {
     const person = findContact(life, id);
     return person?.alive && person.age >= 18 && person.city === life.character.city ? [person] : [];
   });
+  const pair = life.social.unions?.findLast(({ people }) => people.every((id) => parents.includes(id)));
+  const separate = pair && (pair.ended || pair.separation && pair.separation.resumed === undefined);
+  // The family residence has no player custody split. Keep the first available legal caregiver there
+  // when an established parental union records that the two homes are separate.
+  return separate ? located.slice(0, 1) : located;
 }
 
 export function householdOwnerIds(life: Life) {
@@ -93,13 +118,23 @@ export function petPlacementIssue(life: Life, animal: Pick<PetListing, 'breedId'
   return petSpaceIssue(life, [...companions, animal], life.property.residence, true);
 }
 
+export function petHousingWarning(life: Life, residence: string, acrossCities = false) {
+  const keep = new Set(['self', ...householdMembers(life)
+    .filter(({ role, person }) => !acrossCities || (role === 'Spouse' && spouseJoinsHouseholdMove(life, person.id)))
+    .map(({ person }) => person.id)]);
+  const companions = householdPets(life).filter((pet) => keep.has(petOwner(pet)));
+  const issue = petSpaceIssue(life, companions, residence);
+  return issue ? `${issue} Existing pets can stay. Further acquisitions require suitable space.` : null;
+}
+
 export function movePet(life: Life, pet: Pet, city: City, migration?: string): Pet {
   if (petCity(pet) === city) return pet;
   return { ...pet, ownership: { ...pet.ownership, moves: [...pet.ownership.moves, { year: life.year, city, ...(migration ? { migration } : {}) }] } };
 }
 
 export function transferPet(life: Life, pet: Pet, to: string, reason: PetOwnership['transfers'][number]['reason']): Pet {
-  return { ...pet, ownership: { ...pet.ownership, known: pet.ownership.known || to === 'self',
+  const ownership = to === 'self' ? introducePet(life, pet, pet.relationship).ownership : pet.ownership;
+  return { ...pet, ownership: { ...ownership,
     transfers: [...pet.ownership.transfers, { year: life.year, to, reason }] } };
 }
 
@@ -144,7 +179,7 @@ export function syncPetOwners(life: Life) {
         }
       }
       if (!pet.ownership.known && person && household.has(owner) && city === life.character.city) {
-        updated = { ...updated, relationship: Math.max(18, pet.relationship), ownership: { ...updated.ownership, known: true } };
+        updated = introducePet(life, updated, 18);
         record(life, 'family', `${person.name} introduced their pet ${pet.name} when we started sharing a home.`);
       }
       if (updated !== pet) replacePet(life, updated);

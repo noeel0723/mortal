@@ -2,10 +2,10 @@ import { countryOf } from '../data/geography.ts';
 import { petBreedFor, petBreeds } from '../data/petBreeds.ts';
 import { hasMetPlayer } from './introductions.ts';
 import { record } from './journal.ts';
-import { ensureNpc, isFamily, npcProfile, npcRandom } from './npcs.ts';
+import { allContacts, ensureNpc, isFamily, npcProfile, npcRandom } from './npcs.ts';
 import { initialPetCare } from './petCare.ts';
 import { buildPetListing, petAnnualCare, petMarket, suggestedPetName } from './petMarket.ts';
-import { householdPets, initialPetOwnership, petCaregivers, petCity, petOwner, petPlacementIssue, petRecords } from './petOwnership.ts';
+import { householdPets, initialPetOwnership, petCaregivers, petCity, petOwner, petOwnershipPeriods, petPlacementIssue, petRecords } from './petOwnership.ts';
 import { normalizePetName, petSources } from './petTypes.ts';
 import type { Pet, PetAction, PetListing, PetSource } from './petTypes.ts';
 import { worldForCity } from './internationalWorld.ts';
@@ -14,14 +14,14 @@ import type { Contact, Life } from './types.ts';
 
 const birthPetChance = { 'working-class': .17, 'middle-income': .28, affluent: .38 };
 const npcPetPopulationLimit = 14;
-const npcGeneratedHistoryLimit = 32;
+const npcPetCooldown = 3;
 const askKey = 'pets:ask-parent';
 
 function npcPet(life: Life, owner: Contact, listing: PetListing, source: PetSource | 'existing',
   origin: 'childhood' | 'parent-market' | 'npc', known: boolean, name = suggestedPetName(life, listing, owner.city)): Pet {
   const { price, ...animal } = listing;
   const profile = ensureNpc(life, owner);
-  const ownership = initialPetOwnership(origin, owner.id, known);
+  const ownership = initialPetOwnership(origin, owner.id, known, life.year);
   if (price > 0) {
     ownership.purchaseFunds = profile.savings;
     profile.savings -= price;
@@ -40,7 +40,8 @@ function generatedListing(life: Life, owner: Contact, slot: number, existing: bo
   const pool = petBreeds.filter((breed) => breed.shelterWeight >= 4);
   const breed = pool[random.integer(0, pool.length - 1)]!;
   const price = existing ? 0 : Math.max(1, localExpense(worldForCity(life, owner.city), owner.city, breed.adoptionFee));
-  return buildPetListing(life, breed, 'shelter', id, price);
+  const listing = buildPetListing(life, breed, 'shelter', id, price);
+  return existing ? { ...listing, birthYear: life.year - random.integer(1, Math.min(6, breed.lifespan[0] - 2)) } : listing;
 }
 
 export function childhoodPetsAtBirth(life: Life) {
@@ -115,20 +116,30 @@ export function askParentForPet(life: Life, action: Extract<PetAction, { type: '
 export function advanceNpcPets(life: Life) {
   if (life.character.age < 3) return;
   const records = petRecords(life);
+  // One new NPC adoption per year and a fixed active population bound the simulation.
+  // Historical ownership and receipts never compete for an active slot.
   if (records.filter((pet) => pet.status === 'owned' && petOwner(pet) !== 'self').length >= npcPetPopulationLimit ||
-    records.filter(({ ownership }) => ownership.origin === 'npc').length >= npcGeneratedHistoryLimit) return;
+    records.some(({ ownership, acquisition }) => ownership.origin === 'npc' && acquisition.year === life.year)) return;
   const partners = new Set(life.social.romances.filter(({ ended, status }) => ended === null &&
     (status === 'dating' || status === 'committed' || status === 'engaged' || status === 'married')).map(({ person }) => person));
-  const currentOwners = new Set(records.flatMap((pet) => [pet.ownership.firstOwner, petOwner(pet)]));
-  const candidates = [...life.family, ...life.social.people].filter((person) =>
-    person.alive && person.age >= 20 && !currentOwners.has(person.id) && hasMetPlayer(life, person.id) &&
+  const currentOwners = new Set(records.filter((pet) => pet.status === 'owned').map((pet) => petOwner(pet)));
+  const previous = new Map<string, number>();
+  for (const pet of records) {
+    for (const { owner, until } of petOwnershipPeriods(pet)) {
+      if (until !== undefined) previous.set(owner, Math.max(until, previous.get(owner) ?? -Infinity));
+    }
+  }
+  const candidates = allContacts(life).filter((person) =>
+    person.alive && person.age >= 20 && !currentOwners.has(person.id) &&
+    life.year - (previous.get(person.id) ?? -Infinity) >= npcPetCooldown && hasMetPlayer(life, person.id) &&
     (isFamily(life, person.id) || partners.has(person.id) || 'friend' in person && person.friend && person.bond.affection >= 68));
   for (const owner of candidates) {
     const profile = npcProfile(life, owner);
     const random = npcRandom(life, `npc-adopts-pet:${owner.id}`, life.year);
-    if (profile.savings < 12500 || owner.health < 45 || random.next() >= .014 + profile.traits.empathy / 4500) continue;
+    const willingness = (.014 + profile.traits.empathy / 4500) * (previous.has(owner.id) ? .7 : 1);
+    if (profile.savings < 12500 || owner.health < 45 || random.next() >= willingness) continue;
     const listing = generatedListing(life, owner, 0, false);
-    const reserve = petBreedFor(listing.breedId)!.annualCare * 2 + profile.commitments;
+    const reserve = petAnnualCare(life, petBreedFor(listing.breedId)!, owner.city) * 2 + profile.commitments;
     if (profile.savings < listing.price + reserve || petPlacementIssue(life, listing, owner.id)) continue;
     const known = isFamily(life, owner.id);
     const pet = npcPet(life, owner, listing, 'shelter', 'npc', known);

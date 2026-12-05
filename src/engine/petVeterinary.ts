@@ -6,7 +6,7 @@ import { petProcedures, petTreatmentAdjustment, veterinaryCatalog } from '../dat
 import { worldForCity } from './internationalWorld.ts';
 import { clamp, record } from './journal.ts';
 import { ensureNpc, npcProfile, npcRandom } from './npcs.ts';
-import { activePetConditions, petLifeStage, preventiveUntil } from './petCare.ts';
+import { activePetConditions, petConditionProgress, petConditionSeverity, petHealthStatus, petLifeStage, preventiveUntil } from './petCare.ts';
 import { householdOwnerIds, petCity, petForId, petLocal, petOwner, replacePet } from './petOwnership.ts';
 import { veterinaryServices } from './petTypes.ts';
 import type { Pet, PetAction, VeterinaryRecord, VeterinaryService } from './petTypes.ts';
@@ -50,8 +50,11 @@ export function veterinaryPayer(life: Life, pet: Pet) {
 }
 
 export function veterinaryQuote(life: Life, pet: Pet, providerId: string, service: VeterinaryService) {
+  return quoteVisit(life, pet, providerId, service, veterinaryPayer(life, pet));
+}
+
+function quoteVisit(life: Life, pet: Pet, providerId: string, service: VeterinaryService, payer: string | undefined) {
   const city = petCity(pet);
-  const payer = veterinaryPayer(life, pet);
   const provider = veterinaryProviders(life, city).find(({ id }) => id === providerId);
   const condition = activePetConditions(pet)[0];
   const procedure = condition && petProcedures[condition.id];
@@ -60,22 +63,30 @@ export function veterinaryQuote(life: Life, pet: Pet, providerId: string, servic
   const basic = veterinaryCatalog[service];
   const base = service === 'procedure' && procedure ? procedure.price : basic.price;
   const size = petBreedFor(pet.breedId)!.size;
-  const severity = (service === 'procedure' || service === 'treatment') && condition ? condition.severity : 1;
-  const price = provider ? Math.max(1, localExpense(worldForCity(life, city), city, Math.round(base * provider.pricing / 100 *
-    (size === 'Large' ? 1.14 : 1) * (1 + (severity - 1) * .13)))) : 0;
+  const severity = condition ? petConditionSeverity(condition) : 1;
+  const caseSurcharge = service === 'procedure' || service === 'treatment' ? 1 + (severity - 1) * .13 : 1;
+  const price = provider ? Math.max(1, localExpense(worldForCity(life, city), city,
+    Math.round(base * provider.pricing / 100 * (size === 'Large' ? 1.14 : 1) * caseSurcharge))) : 0;
   const person = payer === 'self' ? undefined : findContact(life, payer);
   const funds = payer === 'self' ? life.character.bank : person ? npcProfile(life, person).savings : 0;
   const validThrough = preventiveUntil(pet);
+  const status = petHealthStatus(pet);
   const issue = !provider ? 'Choose a clinic in the pet’s city.' : !payer ? 'You need permission from an adult owner in this household.' :
+    pet.status !== 'owned' || status === 'Deceased' ? 'This pet is no longer available for treatment.' :
     service === 'procedure' && life.character.age < 18 ? 'Only adults can approve a procedure.' :
     service === 'checkup' && medical.some((visit) => visit.year === life.year && visit.service === service) ? 'This pet had a checkup this year.' :
     service === 'preventive' && validThrough !== undefined && validThrough > life.year ? `Preventive care is valid until ${validThrough}.` :
+    service === 'preventive' && (status === 'Critical' || status === 'Serious') ? 'Treat the current health problem before scheduling vaccination.' :
     service === 'treatment' && (!condition || medical.filter((visit) => visit.year === life.year && visit.service === service && sameCase(visit)).length >= 2) ?
       (condition ? 'This condition has already had two treatments this year.' : 'There is no active condition to treat.') :
-    service === 'procedure' && (!condition || !procedure || condition.severity < 2 || medical.some((visit) => visit.service === service && sameCase(visit))) ?
+    service === 'procedure' && status === 'Critical' ? 'Stabilize this pet with treatment before considering a procedure.' :
+    service === 'procedure' && (!condition || !procedure || severity < 2 || medical.some((visit) => visit.service === service && sameCase(visit))) ?
       'No procedure is indicated for this condition.' :
     funds < price ? (person ? `${person.name} cannot cover this fee.` : 'Your balance does not cover this fee.') : null;
-  return { price, payer, issue, provider, condition, procedure, title: service === 'procedure' && procedure ? procedure.label : basic.label };
+  const procedureRisk = provider && service === 'procedure' ?
+    .07 + (100 - provider.quality) / 480 + (petLifeStage(life, pet) === 'Senior' ? .045 : 0) : 0;
+  return { price, payer, issue, provider, condition, procedure, severity, procedureRisk,
+    title: service === 'procedure' && procedure ? procedure.label : basic.label };
 }
 
 export function performPetVeterinary(life: Life, action: Extract<PetAction, { type: 'pet-vet' }>) {
@@ -88,54 +99,84 @@ export function performPetVeterinary(life: Life, action: Extract<PetAction, { ty
   const condition = quote.condition;
   if (applies ? !condition || action.condition?.id !== condition.id || action.condition?.onsetYear !== condition.onsetYear :
     action.condition !== undefined) return 'Choose the current condition before continuing.';
+  replacePet(life, completeVisit(life, pet, quote, action.service));
+  return null;
+}
+
+function completeVisit(life: Life, pet: Pet, quote: ReturnType<typeof quoteVisit>, service: VeterinaryService,
+  automatic = false, announce = true): Pet {
   const clinic = quote.provider!;
   const payer = quote.payer!;
+  const condition = quote.condition;
   const visit: VeterinaryRecord = {
-    id: `vet-visit-${pet.ownership.medical.length + 1}`, year: life.year, city: clinic.city, provider: clinic.id, service: action.service,
+    id: `vet-visit-${pet.ownership.medical.length + 1}`, year: life.year, city: clinic.city, provider: clinic.id, service,
     payer, price: quote.price, healthChange: 0, recoveryChange: 0, result: 'Healthy',
+    ...(automatic ? { initiatedBy: 'npc' } : {}),
   };
   const updated: Pet = { ...pet, care: { ...pet.care }, ownership: { ...pet.ownership, medical: [...pet.ownership.medical, visit] } };
   let text = `${pet.name} had a checkup at ${clinic.name}. The vet found no active condition.`;
-  if (action.service === 'checkup' && (condition || pet.health < 60)) {
+  if (service === 'checkup' && petHealthStatus(pet) !== 'Healthy') {
     visit.result = 'Care recommended';
     if (condition) visit.condition = { id: condition.id, onsetYear: condition.onsetYear };
     text = condition ? `The vet at ${clinic.name} recommended care for ${pet.name}’s ${petConditions[condition.id].label.toLowerCase()}.` :
       `The vet at ${clinic.name} recommended gentle care and monitoring for ${pet.name}.`;
   }
-  if (action.service === 'preventive') {
+  if (service === 'preventive') {
     visit.result = 'Vaccinated';
     text = `${pet.name} received preventive care at ${clinic.name}.`;
   }
-  if (applies && condition) {
+  if ((service === 'treatment' || service === 'procedure') && condition) {
     const random = npcRandom(life, `pet-vet:${pet.id}:${visit.id}:${clinic.id}`, life.year);
     const vulnerability = petBreedFor(pet.breedId)!.tendencies.vulnerability;
     const senior = petLifeStage(life, pet) === 'Senior';
-    const procedure = action.service === 'procedure';
-    const complication = procedure && random.next() < .07 + (100 - clinic.quality) / 480 + (senior ? .045 : 0);
-    const chronic = condition.id === 'age-related-decline' || condition.id === 'joint-problems' && senior;
-    const improvement = Math.round(15 + clinic.quality * .36 + pet.health / 9 - condition.severity * 7 - vulnerability / 15 -
+    const procedure = service === 'procedure';
+    const complication = procedure && random.next() < quote.procedureRisk;
+    const improvement = Math.round(15 + clinic.quality * .36 + pet.health / 9 - quote.severity * 7 - vulnerability / 15 -
       (senior ? 7 : 0) + petTreatmentAdjustment[condition.id] + (procedure ? 23 : 0) + random.integer(-9, 13));
-    const recovery = complication ? condition.recovery : Math.max(condition.recovery,
-      Math.min(chronic ? 94 : 100, condition.recovery + Math.max(5, improvement)));
+    const next = petConditionProgress(life, pet, condition, complication ? 0 : Math.max(5, improvement));
     visit.condition = { id: condition.id, onsetYear: condition.onsetYear };
-    updated.health = clamp(pet.health + (complication ? -5 : Math.max(1, Math.min(senior ? 6 : 12, Math.round(improvement / 5)))));
+    visit.recoveryChange = next.recovery - condition.recovery;
+    const healthGain = Math.min(senior ? 6 : 12, Math.ceil(visit.recoveryChange / 5));
+    updated.health = Math.max(1, clamp(pet.health + (complication ? -5 : healthGain)));
     visit.healthChange = updated.health - pet.health;
-    visit.recoveryChange = recovery - condition.recovery;
-    visit.result = recovery === 100 ? 'Recovered' : complication ? 'Complication' : visit.recoveryChange >= 18 ? 'Improving' : 'Limited progress';
-    updated.care.conditions = pet.care.conditions.map((item) => item !== condition ? item : recovery === 100 ?
-      { ...item, status: 'recovered', recovery, resolvedYear: life.year } : { ...item, recovery });
+    visit.result = next.status === 'recovered' ? 'Recovered' : complication ? 'Complication' : visit.recoveryChange >= 18 ? 'Improving' : 'Limited progress';
+    updated.care.conditions = pet.care.conditions.map((item) => item === condition ? next : item);
     const label = petConditions[condition.id].label.toLowerCase();
-    text = recovery === 100 ? `${pet.name} recovered from ${label} following treatment at ${clinic.name}.` :
+    text = next.status === 'recovered' ? `${pet.name} recovered from ${label} following treatment at ${clinic.name}.` :
       complication ? `${pet.name} had a complication during treatment for ${label}. The vet recommended rest and follow-up care.` :
       `The vet treated ${pet.name} for ${label}. ${visit.result === 'Improving' ? 'Recovery improved.' : 'Progress was limited and ongoing care is still needed.'}`;
   }
-  replacePet(life, updated);
   if (payer === 'self') {
     record(life, 'family', text, { bank: -visit.price }, 'pets', undefined,
       { kind: 'pet', ref: pet.id, purpose: 'veterinary', service: visit.service, visit: visit.id });
   } else {
-    ensureNpc(life, findContact(life, payer)!).savings -= visit.price;
-    record(life, 'family', `${text} ${findContact(life, payer)!.name} paid the clinic.`);
+    const owner = findContact(life, payer)!;
+    ensureNpc(life, owner).savings -= visit.price;
+    if (announce) record(life, 'family', automatic ? `${owner.name} arranged and paid for veterinary care. ${text}` :
+      `${text} ${owner.name} paid the clinic.`);
   }
-  return null;
+  return updated;
+}
+
+export function autonomousPetCare(life: Life, pet: Pet, shared: boolean): Pet {
+  const owner = findContact(life, petOwner(pet));
+  const condition = activePetConditions(pet)[0];
+  if (pet.status !== 'owned' || !owner?.alive || owner.age < 18 || owner.city !== petCity(pet) || pet.health === 0 ||
+    !condition || condition.recovery >= 90 || pet.ownership.medical.some((visit) => visit.year === life.year)) return pet;
+  const severity = petConditionSeverity(condition);
+  const status = petHealthStatus(pet);
+  const profile = npcProfile(life, owner);
+  if (severity === 1 && status !== 'Serious' && status !== 'Critical') return pet;
+  const recent = pet.ownership.medical.at(-1);
+  if (recent?.condition?.onsetYear === condition.onsetYear && recent.condition.id === condition.id &&
+    recent.year === life.year - 1 && status !== 'Critical') return pet;
+  const reserve = Math.max(1800, Math.round(profile.commitments / 3));
+  const clinics = veterinaryProviders(life, owner.city).map(({ id }) => quoteVisit(life, pet, id, 'treatment', owner.id))
+    .filter((quote) => !quote.issue && quote.price + reserve <= profile.savings)
+    .sort((a, b) => a.price - b.price);
+  const preferred = clinics.length > 1 && profile.savings > clinics[1]!.price * 4 && profile.traits.empathy > 68 ? clinics[1] : clinics[0];
+  if (!preferred) return pet;
+  const chance = (status === 'Critical' ? .52 : severity === 3 ? .32 : .10) + profile.traits.empathy / 250;
+  return npcRandom(life, `npc-pet-vet:${pet.id}:${owner.id}`, life.year).next() < chance ?
+    completeVisit(life, pet, preferred, 'treatment', true, shared && pet.ownership.known) : pet;
 }

@@ -5,7 +5,7 @@ import { initialPetCare, petAge, petKind } from './petCare.ts';
 import { askParentForPet } from './petHousehold.ts';
 import { runPetInteraction } from './petInteractions.ts';
 import { petAnnualCare, petMarket } from './petMarket.ts';
-import { initialPetOwnership, petCanMeet, petForId, petLocal, petOwner, petOwnerName, petPlacementIssue, petRecords, replacePet, transferPet } from './petOwnership.ts';
+import { initialPetOwnership, introducePet, petCanMeet, petForId, petLocal, petOwner, petOwnerName, petPlacementIssue, petRecords, replacePet, transferPet } from './petOwnership.ts';
 import { normalizePetName, petAcquisitionAge, petSources } from './petTypes.ts';
 import type { Pet, PetAction, PetListing } from './petTypes.ts';
 import { performPetVeterinary } from './petVeterinary.ts';
@@ -75,7 +75,7 @@ export function performPetAction(life: Life, action: PetAction) {
     if (!pet || pet.status !== 'owned') return 'This pet is no longer in your care.';
     if (action.type === 'meet-pet') {
       if (!petCanMeet(life, pet)) return 'This pet is not available to meet right now.';
-      replacePet(life, { ...pet, relationship: Math.max(20, pet.relationship), ownership: { ...pet.ownership, known: true } });
+      replacePet(life, introducePet(life, pet, 20));
       record(life, 'family', `${petOwnerName(life, pet)} introduced me to ${pet.name}, their ${petKind(pet)}.`);
       return null;
     }
@@ -124,7 +124,7 @@ export function performPetAction(life: Life, action: PetAction) {
   const { price, ...animal } = listing;
   const pet: Pet = { ...animal, name, status: 'owned', relationship: 35,
     acquisition: { source: action.source, year: life.year, city: life.character.city, price }, care: initialPetCare(life, animal),
-    ownership: initialPetOwnership('player-market', 'self', true) };
+    ownership: initialPetOwnership('player-market', 'self', true, life.year) };
   life.pets = { records: [...petRecords(life), pet] };
   record(life, 'family', acquisitionNarrative(life, pet), { bank: -price }, 'pets', undefined, { kind: 'pet', ref: pet.id, purpose: 'acquisition' });
   return null;

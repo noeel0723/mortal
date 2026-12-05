@@ -113,7 +113,7 @@ function ConfirmMove({ life, application, close }: { life: Life; application: Im
             onChange={(event) => setExcludedPets(pick(excludedPets, pet.id, !event.target.checked))} />
           <span>{pet.name}<small>{issue ?? `Transport ${money(transport)} · Documents ${money(documents)}`}</small></span>
         </label>)}
-        <small>These are Mortal’s travel rules. To leave a pet behind, arrange care with a new owner before moving.</small>
+        <small>Mortal’s international moves require suitable housing and travel clearance. Pets whose owners stay behind stay with them.</small>
       </fieldset>}
       <Rows items={[
         { label: 'Moving and travel', value: money(quote.moving) },

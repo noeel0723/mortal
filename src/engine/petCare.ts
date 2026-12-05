@@ -1,4 +1,6 @@
 import { petBreedFor, petSpecies } from '../data/petBreeds.ts';
+import type { PetCondition } from '../data/petConditions.ts';
+import { clamp } from './journal.ts';
 import { npcRandom } from './npcs.ts';
 import type { Pet, PetCare, PetIdentity, PetListing } from './petTypes.ts';
 import type { Life } from './types.ts';
@@ -38,6 +40,36 @@ export function petBond(value: number) {
 export const petPronoun = (pet: Pet) => pet.sex === 'Female' ? 'she' : 'he';
 export const petKind = (pet: Pet) => petSpecies[pet.species].name.toLowerCase();
 export const activePetConditions = (pet: Pet) => pet.care.conditions.filter(({ status }) => status === 'active');
+export const petHealthLimits = { critical: 18, serious: 38, travel: 48, monitored: 60 } as const;
+export const petSeverityLabels = { 1: 'Mild', 2: 'Moderate', 3: 'Severe' } as const;
+export const petCareBalance = {
+  shortfallThreshold: .75,
+  persistentShortfall: 2,
+  fundedFloor: { nutrition: 77, cleanliness: 72, stimulation: 60, attention: 62 },
+} as const;
+
+export function petConditionSeverity(condition: Pick<PetCondition, 'severity' | 'recovery'>): PetCondition['severity'] {
+  return condition.recovery >= 74 ? 1 : condition.recovery >= 44 && condition.severity === 3 ? 2 : condition.severity;
+}
+
+export function petHealthStatus(pet: Pet) {
+  if (pet.status === 'deceased' || pet.health === 0) return 'Deceased';
+  if (pet.health <= petHealthLimits.critical) return 'Critical';
+  const condition = activePetConditions(pet)[0];
+  if (pet.health < petHealthLimits.serious || condition && petConditionSeverity(condition) === 3) return 'Serious';
+  if (condition && condition.recovery >= 25) return 'Recovering';
+  if (condition) return petConditionSeverity(condition) === 1 ? 'Minor condition' : 'Unwell';
+  return pet.health < petHealthLimits.monitored ? 'Unwell' : 'Healthy';
+}
+
+export function petConditionProgress(life: Life, pet: Pet, condition: PetCondition, gain: number): PetCondition {
+  const chronic = condition.id === 'age-related-decline' || condition.id === 'joint-problems' && petLifeStage(life, pet) === 'Senior';
+  const recovery = Math.max(condition.recovery, Math.min(chronic ? 94 : 100, clamp(condition.recovery + gain)));
+  const severity = petConditionSeverity({ ...condition, recovery });
+  return recovery === 100 ? { ...condition, recovery, severity, status: 'recovered', resolvedYear: life.year } :
+    { ...condition, recovery, severity };
+}
+
 export const preventiveDuration = 3;
 export function preventiveUntil(pet: Pet, year = Infinity) {
   const last = pet.ownership.medical.findLast((visit) => visit.service === 'preventive' && visit.year <= year);

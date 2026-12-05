@@ -2,7 +2,7 @@ import { cityIdFor, countryOf, isCity } from '../data/geography.ts';
 import { petBreedFor } from '../data/petBreeds.ts';
 import { petConditionHistoryLimit, petConditionIds, petConditions } from '../data/petConditions.ts';
 import { historicalCountry } from '../engine/internationalWorld.ts';
-import { initialPetCare, preventiveDuration } from '../engine/petCare.ts';
+import { initialPetCare, petConditionSeverity, preventiveDuration } from '../engine/petCare.ts';
 import { generatedPetId } from '../engine/petHousehold.ts';
 import { initialPetOwnership, petCity, petOwner } from '../engine/petOwnership.ts';
 import { veterinaryProviders } from '../engine/petVeterinary.ts';
@@ -84,6 +84,7 @@ function validOwnership(value: PetIdentity & Record<string, unknown>, life: Life
     typeof ownership.known !== 'boolean' || !Array.isArray(ownership.transfers) || !Array.isArray(ownership.moves) ||
     !Array.isArray(ownership.npcCare) || !Array.isArray(ownership.medical)) return false;
   const finalYear = record(value.ending) && typeof value.ending.year === 'number' ? value.ending.year : life.year;
+  if (ownership.knownSince !== undefined && (!ownership.known || !integer(ownership.knownSince, acquisition.year, finalYear))) return false;
   const adult = (id: string, year: number) => id === 'self' ? year - life.character.birthYear >= petAcquisitionAge :
     people.has(id) && year - (life.social.profiles[id]?.born ?? life.year - people.get(id)!.age) >= 18;
   const playerOrigin = ownership.origin === 'player-market';
@@ -118,6 +119,7 @@ function validOwnership(value: PetIdentity & Record<string, unknown>, life: Life
       if (agreements.has(change.year)) return false;
       agreements.add(change.year);
     }
+    if (change.to === 'self' && typeof ownership.knownSince === 'number' && ownership.knownSince > change.year) return false;
     owner = change.to;
     year = change.year;
   }
@@ -160,6 +162,8 @@ function validMedical(pet: Pet, life: Life) {
     const owners = [petOwner(pet, visitYear - 1), ...pet.ownership.transfers.filter(({ year }) => year === visitYear).map(({ to }) => to)];
     const cities = [petCity(pet, visitYear - 1), ...pet.ownership.moves.filter(({ year }) => year === visitYear).map(({ city }) => city)];
     if (typeof item.payer !== 'string' || !owners.includes(item.payer) || !cities.includes(item.city)) return false;
+    if (item.initiatedBy !== undefined && (item.initiatedBy !== 'npc' || item.payer === 'self' || service !== 'treatment' ||
+      visitYear <= lastYear)) return false;
     const condition = item.condition;
     if (condition !== undefined && (!record(condition) || !petConditionIds.some((id) => id === condition.id) ||
       !integer(condition.onsetYear, pet.care.startedYear + 1, visitYear))) return false;
@@ -169,6 +173,8 @@ function validMedical(pet: Pet, life: Life) {
       service === 'checkup' && item.result !== 'Healthy' && item.result !== 'Care recommended') return false;
     if (service === 'preventive') lastPreventive = visitYear;
     if (treats && !['Recovered', 'Improving', 'Limited progress', 'Complication'].includes(String(item.result))) return false;
+    // Phase 3 also recorded zero change when a procedure was attempted at zero health.
+    if (item.result === 'Complication' && (service !== 'procedure' || item.recoveryChange !== 0 || item.healthChange > 0)) return false;
     const c = record(condition) ? condition : undefined;
     if (c && pet.care.conditions.some((entry) => entry.onsetYear === c.onsetYear &&
       (entry.id !== c.id || entry.status === 'recovered' && visitYear > entry.resolvedYear))) return false;
@@ -203,7 +209,7 @@ export function validatePets(life: Life, contacts: readonly Contact[]) {
     }
     if (value.ownership === undefined) {
       if (!marketId(value) || value.acquisition.year - life.character.birthYear < petAcquisitionAge) return false;
-      const ownership = initialPetOwnership('player-market', 'self', true);
+      const ownership = initialPetOwnership('player-market', 'self', true, value.acquisition.year);
       const ending = record(value.ending) ? value.ending.year : undefined;
       const current = value.status === 'owned' ? life.character.city : value.acquisition.city;
       ownership.legacyResidenceYear = typeof ending === 'number' ? ending : life.year;
@@ -213,7 +219,20 @@ export function validatePets(life: Life, contacts: readonly Contact[]) {
     if (!validCare(normalized, life) || !validOwnership(normalized, life, people) || !validMedical(normalized, life)) return false;
     if (normalized.status === 'owned' && petOwner(normalized) === 'self' && ++active > petOwnershipLimit) return false;
     if (normalized.ownership.origin === 'childhood' && ++childhood > 2) return false;
-    records.set(normalized.id, normalized);
+    let health = normalized.health;
+    if (normalized.status === 'owned' && health === 0) {
+      // A Phase 3 complication could leave an active pet at zero. Keep the visit and receipt intact.
+      const visits = normalized.ownership.medical;
+      const index = visits.findLastIndex((visit) => visit.year === life.year && visit.service === 'procedure' &&
+        visit.result === 'Complication' && visit.healthChange < 0);
+      if (index < 0 || visits.slice(index + 1).some(({ healthChange }) => healthChange > 0)) return false;
+      health = 1;
+    }
+    const ownership = normalized.ownership.known && normalized.ownership.knownSince === undefined && normalized.ownership.origin !== 'npc' ?
+      { ...normalized.ownership, knownSince: normalized.acquisition.year } : normalized.ownership;
+    const conditions = normalized.care.conditions.map((condition) => condition.status === 'active' ?
+      { ...condition, severity: petConditionSeverity(condition) } : condition);
+    records.set(normalized.id, { ...normalized, health, ownership, care: { ...normalized.care, conditions } });
   }
   const acquisitions = new Set<string>();
   const careYears = new Map<string, Set<number>>();

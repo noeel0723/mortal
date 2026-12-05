@@ -3,7 +3,7 @@ import type { City } from '../data/geography.ts';
 import { petImportPolicy } from '../data/nationalPolicies.ts';
 import { petBreedFor } from '../data/petBreeds.ts';
 import { record } from './journal.ts';
-import { activePetConditions, preventiveUntil } from './petCare.ts';
+import { petHealthLimits, petHealthStatus, preventiveUntil } from './petCare.ts';
 import { familyPets, householdOwnerIds, movePet, petCity, petOwner, petRecords, petSpaceIssue, replacePet } from './petOwnership.ts';
 import { localExpense } from './pricing.ts';
 import type { Life } from './types.ts';
@@ -20,17 +20,19 @@ export function emigrationPetQuote(life: Life, city: City, world: WorldState, re
     const documents = Math.max(1, localExpense(world, city, policy.documentation));
     const localCare = household.has(petOwner(pet));
     const cleared = pet.ownership.medical.some((visit) => visit.service === 'checkup' && visit.year >= life.year - 1 && visit.city === petCity(pet));
-    const issue = pet.health < 48 || activePetConditions(pet).some(({ severity }) => severity === 3) ?
-      `${pet.name} needs to recover before traveling.` : localCare && !cleared ? `Get a recent checkup for ${pet.name} before moving.` :
+    const issue = pet.health < petHealthLimits.travel || petHealthStatus(pet) === 'Serious' ?
+      `${pet.name} needs to recover before traveling internationally.` : localCare && !cleared ? `Get a recent checkup for ${pet.name} before moving.` :
         localCare && policy.preventive && (preventiveUntil(pet) ?? 0) <= life.year ? `${pet.name} needs current preventive care for this destination.` : null;
     return { pet, owner: petOwner(pet), transport, documents, cost: transport + documents, issue };
   });
   const selection = imports ?? items.map(({ pet }) => pet.id);
   const selected = items.filter(({ pet }) => selection.includes(pet.id));
   const incoming = petRecords(life).filter((pet) => pet.status === 'owned' && petCity(pet) === city && movingOwners.has(petOwner(pet)));
+  const housing = petSpaceIssue(life, [...selected.map(({ pet }) => pet), ...incoming], residence);
   const issue = selected.length !== selection.length ? 'A selected pet cannot move on this application.' :
     selected.length !== items.length ? 'Bring each pet whose owner is moving, or arrange a transfer or rehoming first.' :
-      selected.find((item) => item.issue)?.issue ?? petSpaceIssue(life, [...selected.map(({ pet }) => pet), ...incoming], residence);
+      selected.find((item) => item.issue)?.issue ?? (housing ?
+        `${housing} For an international move, use suitable housing or arrange care with an eligible owner before moving.` : null);
   return { items, selected, issue, total: selected.reduce((cost, item) => cost + item.cost, 0) };
 }
 

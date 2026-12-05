@@ -21,6 +21,7 @@ export type VeterinaryRecord = {
   id: string; year: number; city: City; provider: string; service: VeterinaryService; payer: string; price: number;
   condition?: { id: PetConditionId; onsetYear: number }; result: typeof veterinaryResults[number];
   healthChange: number; recoveryChange: number;
+  initiatedBy?: 'npc';
 };
 export type PetOwnership = {
   origin: typeof petOrigins[number];
@@ -28,6 +29,7 @@ export type PetOwnership = {
   purchaseFunds?: number;
   legacyResidenceYear?: number;
   known: boolean;
+  knownSince?: number;
   transfers: { year: number; to: string; reason: typeof petTransferReasons[number] }[];
   moves: { year: number; city: City; migration?: string }[];
   npcCare: { year: number; owner: string; city: City; due: number; paid: number }[];

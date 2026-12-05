@@ -1,6 +1,7 @@
 import { clamp, record } from './journal.ts';
 import { npcRandom } from './npcs.ts';
-import { householdPets, petCanMeet, petOwner, petOwnerName, petRecords, replacePet } from './petOwnership.ts';
+import { petHealthStatus, petLifeStage } from './petCare.ts';
+import { householdPets, introducePet, petCanMeet, petOwner, petOwnerName, petRecords, replacePet } from './petOwnership.ts';
 import type { Pet } from './petTypes.ts';
 import type { Life } from './types.ts';
 
@@ -15,6 +16,18 @@ const petEvents = [
     story: (pet: Pet) => `${pet.name} joined a family outing and spent most of it exploring new smells.`, effects: { happiness: 1 }, bond: 3 },
   { id: 'shared-routine', test: (life: Life, pet: Pet) => life.character.age >= 6 && petOwner(pet) !== 'self' && pet.care.needs.attention <= 68,
     story: (pet: Pet) => `We made time for ${pet.name} together. I took an extra turn keeping our pet company.`, effects: {}, bond: 2 },
+  { id: 'child-returns', test: (life: Life, pet: Pet) => life.character.age >= 6 && life.character.age < 13 &&
+      ['primary', 'secondary'].some((level) => level === life.academic.enrollment?.level) && pet.relationship >= 40,
+    story: (pet: Pet) => `When I came home from school, ${pet.name} was waiting in our usual spot. I sat down for a while before starting my homework.`,
+    effects: { happiness: 1 }, bond: 2 },
+  { id: 'cat-affection', test: (_: Life, pet: Pet) => pet.species === 'cat' && pet.relationship >= 62 && pet.personality.includes('Independent'),
+    story: (pet: Pet) => `${pet.name} usually keeps some space, but climbed onto the seat beside me and settled in for the evening.`, effects: { stress: -1 }, bond: 2 },
+  { id: 'slow-evening', test: (life: Life, pet: Pet) => petLifeStage(life, pet) === 'Senior' && pet.relationship >= 55,
+    story: (pet: Pet) => `${pet.name} took longer to settle into bed. I brought the blanket closer and stayed nearby.`, effects: {}, bond: 1 },
+  { id: 'learned-cue', test: (_: Life, pet: Pet) => pet.relationship >= 48 && Object.values(pet.care.training).includes(100),
+    story: (pet: Pet) => `${pet.name} remembered one of the cues we had practiced, even though we hadn’t started a training session.`, effects: { happiness: 1 }, bond: 1 },
+  { id: 'child-familiarity', test: (life: Life, pet: Pet) => life.character.age <= 5 && petOwner(pet) !== 'self',
+    story: (pet: Pet) => `My family told me that ${pet.name} often rested nearby while they looked after me.`, effects: {}, bond: 2 },
 ] as const;
 
 export function offerPetEvent(life: Life) {
@@ -22,10 +35,10 @@ export function offerPetEvent(life: Life) {
   const random = npcRandom(life, 'pet-world-event', life.year);
   if (random.next() >= .30) return;
   const introductions = petRecords(life).filter((pet) => petCanMeet(life, pet));
-  const local = householdPets(life).filter((pet) => pet.ownership.known);
+  const local = householdPets(life).filter((pet) => pet.ownership.known && !['Critical', 'Serious'].includes(petHealthStatus(pet)));
   if (introductions.length && (!local.length || random.next() < .35)) {
     const pet = introductions[random.integer(0, introductions.length - 1)]!;
-    replacePet(life, { ...pet, relationship: 20, ownership: { ...pet.ownership, known: true } });
+    replacePet(life, introducePet(life, pet, 20));
     record(life, 'family', `${petOwnerName(life, pet)} introduced me to ${pet.name}.`);
     return;
   }

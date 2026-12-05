@@ -101,7 +101,7 @@ import { VacationPage } from './travelPages';
 import { MigrationPage } from './migrationPages';
 import { activeCitizenships, currentResidency } from '../src/engine/residency';
 import { petBreedFor } from '../src/data/petBreeds';
-import { familyPets, knownNpcPets, ownedPets, petCanMeet, petOwner, petRecords } from '../src/engine/petOwnership';
+import { familyPets, knownNpcPets, ownedPets, petCanMeet, petHousingWarning, petOwner, petRecords } from '../src/engine/petOwnership';
 import { OwnedPetRows, petPages, petPageTitle, PetsPage } from './petPages';
 
 export const pageTitles = {
@@ -388,8 +388,8 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
     petBackDetail = petRouteTail || detailId;
   }
   if (page === 'veterinarian' && detailId) {
-    parent = origin === 'profile' ? 'pet-profile' : 'veterinarian';
-    if (origin === 'profile') petBackDetail = petRouteTail || detailId;
+    parent = origin === 'profile' || origin === 'treatment' ? 'pet-profile' : 'veterinarian';
+    if (parent === 'pet-profile') petBackDetail = petRouteTail || detailId;
   }
   if (page === 'pet-medical') {
     parent = origin === 'veterinarian' ? 'veterinarian' : 'pet-profile';
@@ -1057,6 +1057,7 @@ function WorldCity({ life, city }: { life: Life; city: City }) {
     </PageGroup>)}
     {confirm && <DetailDialog title="Confirm Relocation" onDismiss={() => setConfirm(false)}>
       <p>{relocationDescription}</p>
+      {petHousingWarning(life, 'rent', true) && <p role="status">{petHousingWarning(life, 'rent', true)}</p>}
       <Rows items={[{ label: 'Moving cost', value: report.fee }]} />
       <Button kind="primary" icon="accept" disabled={busy || !!report.issue} onClick={() => {
         setConfirm(false);

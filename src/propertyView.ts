@@ -3,6 +3,7 @@ import { countries, countryOf } from './data/geography.ts';
 import type { AssetKind } from './data/shops.ts';
 import { drivingIssue } from './engine/familyDriving.ts';
 import { householdMembers, jointTitle, partnerAssetShare } from './engine/household.ts';
+import { petHousingWarning } from './engine/petOwnership.ts';
 import { assetActionLabels, assetSaleQuote, currentAssetValue, isHouse, ownedAssets, propertyIssue, propertyQuote, rentalQuote, rentMovingFee, upkeepQuote } from './engine/property.ts';
 import type { AssetOperation, OwnedAsset, PropertyAction } from './engine/property.ts';
 import type { Action, Life } from './engine/types.ts';
@@ -65,10 +66,13 @@ export function housingControls(life: Life) {
     ({ action, label, icon, detail, issue: propertyIssue(life, action) });
   const homes = ownedListings(life).filter(({ listing }) => listing.kind === 'houses');
   return [
-    control({ type: 'rent-home' }, 'Rent My Own Place', 'exit', `${money(rentMovingFee(life))} in moving costs. Annual rent follows.`),
+    control({ type: 'rent-home' }, 'Rent My Own Place', 'exit', [
+      `${money(rentMovingFee(life))} in moving costs. Annual rent follows.`, petHousingWarning(life, 'rent'),
+    ].filter(Boolean).join(' ')),
     ...life.family.filter(({ alive }) => alive).map((person) => control({ type: 'ask-for-home', parent: person.id },
       `Ask ${person.name} to Buy a Home`, 'gift', `${starterHome.name} · ${money(propertyQuote(life, starterHome).price)}`)),
-    ...homes.map(({ listing, city, ownershipId }) => control({ type: 'move-into-home', id: ownershipId }, `Move Into ${listing.name}`, 'home', city)),
+    ...homes.map(({ listing, city, ownershipId }) => control({ type: 'move-into-home', id: ownershipId },
+      `Move Into ${listing.name}`, 'home', [city, petHousingWarning(life, ownershipId)].filter(Boolean).join(' · '))),
   ];
 }
 
@@ -116,7 +120,8 @@ export function assetDetails(life: Life, asset: OwnedAsset) {
   });
   if (!asset.sale && house) {
     const action = { type: 'move-into-home', id: asset.ownershipId } as const;
-    controls.unshift({ action, label: 'Move Into Property', icon: 'key', detail: asset.city, issue: propertyIssue(life, action) });
+    controls.unshift({ action, label: 'Move Into Property', icon: 'key',
+      detail: [asset.city, petHousingWarning(life, asset.ownershipId)].filter(Boolean).join(' · '), issue: propertyIssue(life, action) });
   }
   const history = [...asset.history].reverse().map(({ year, action, amount, condition }, index) => ({
     key: `${year}-${action}-${index}`, label: `${year} · ${action === 'wear' ? 'Unexpected wear' : action === 'borrow' ? 'Family loan' : assetActionLabels[action]}`,

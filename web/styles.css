@@ -392,6 +392,10 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
 .pet-profile { display: grid; gap: .85rem; padding: 1rem var(--gutter); }
 .pet-profile > p { margin: 0; color: var(--muted); }
 .pet-profile-section { display: grid; gap: .45rem; min-width: 0; }
+.pet-disclosure { border-block-start: 1px solid var(--line); padding-block-start: .55rem; min-width: 0; }
+.pet-disclosure > summary { cursor: pointer; color: var(--blue-dark); font-size: .89rem; font-weight: 760; }
+.pet-disclosure[open] > summary { margin-block-end: .55rem; }
+.pet-disclosure .rows + .rows { margin-block-start: .45rem; }
 .pet-profile-section h2, .pet-list-heading { margin: 0; color: var(--blue-dark); font-size: .89rem; font-weight: 760; }
 .pet-list-heading { padding: .65rem 1rem; background: #eaf3fc; border-bottom: 1px solid var(--line); }
 .pet-interactions { border: 1px solid var(--line); border-radius: .65rem; overflow: hidden; }
