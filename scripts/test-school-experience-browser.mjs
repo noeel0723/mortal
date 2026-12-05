@@ -71,7 +71,8 @@ try {
     await rosterReady();
     await take('class', width);
     await click('Back to School');
-    await click('Close School');
+    await click('Back to Occupation');
+    await click('Close Occupation');
     await click('Family');
     assert.equal(await button(peer.name).count(), 0);
     const relative = button(life.family[0].name).locator('[data-avatar-renderer="png"]');
@@ -90,7 +91,8 @@ try {
     await click('Back to Acquaintances');
     await click('Back to Relationships');
     await click('Close Relationships');
-    await click('School');
+    await click('Occupation');
+    await page.getByRole('navigation', { name: 'Current occupation and schedule' }).getByRole('button').first().click();
     await click('Extracurricular Activities');
     assert.equal(await button('Student Council').count(), 0);
     assert.equal(await button('Art Club').count(), 1);

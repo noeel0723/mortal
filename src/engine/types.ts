@@ -5,6 +5,7 @@ import type { CosmeticTarget, PersonalCareState, ProcedureId, SurgeonId } from '
 import type { FertilityAction } from './fertility.ts';
 import type { RelationshipActivity } from './interactions.ts';
 import type { CareerAction, CareerEffect, CareerState, WorkContact } from './careerTypes.ts';
+import type { FreelanceAction } from './freelance.ts';
 import type { FinanceState, Transaction } from './financeTypes.ts';
 import type { HealthVisit, IllnessCase, IllnessId, MedicalState } from './healthTypes.ts';
 import type { IdentityAction, IdentityGender, Sexuality } from './identity.ts';
@@ -218,4 +219,5 @@ export type Action =
   | SkillAction
   | LifestyleAction
   | WealthAction
-  | CareerAction;
+  | CareerAction
+  | FreelanceAction;

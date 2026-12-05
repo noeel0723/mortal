@@ -43,11 +43,12 @@ export function familyRole(life: Life, person: Contact) {
   const type = familyRelation(life, person.id);
   const { gender } = person;
   const role = (woman: string, man: string, neutral: string) => gender === 'woman' ? woman : gender === 'man' ? man : neutral;
+  if (type === 'sibling') return role('Sister', 'Brother', 'Sibling');
   if (type === 'step-parent') return role('Stepmother', 'Stepfather', 'Stepparent');
-  if (type === 'step-sibling') return 'Stepsibling';
+  if (type === 'step-sibling') return role('Stepsister', 'Stepbrother', 'Stepsibling');
   if (type === 'former-step-parent') return role('Former stepmother', 'Former stepfather', 'Former stepparent');
-  if (type === 'former-step-sibling') return 'Former stepsibling';
-  if (type === 'half-sibling') return 'Half-sibling';
+  if (type === 'former-step-sibling') return role('Former stepsister', 'Former stepbrother', 'Former stepsibling');
+  if (type === 'half-sibling') return role('Half-sister', 'Half-brother', 'Half-sibling');
   if (type === 'grandparent') {
     const label = role('Grandmother', 'Grandfather', 'Grandparent');
     const branches = life.family.filter(({ id }) => life.social.parents[id]?.includes(person.id))

@@ -53,15 +53,14 @@ try {
   assert.equal(migrated.version, 11);
   assert.deepEqual(migrated.character.appearance, appearance);
   assert.ok(migrated.academic.qualifications.some(({ level }) => level === 'high-school'));
-  await click('Career');
+  await click('Occupation');
   await click('Job seeker');
   await details.getByText('Highest qualification', { exact: true }).waitFor();
   await page.keyboard.press('Escape');
   await details.waitFor({ state: 'hidden' });
-  await click('Find a Job');
-  await page.getByRole('searchbox', { name: 'Search by title' }).fill('Records Clerk');
+  await click('Part-Time Jobs');
+  await page.getByRole('searchbox', { name: 'Search by job or employer' }).fill('Records Clerk');
   await page.getByRole('combobox', { name: 'Industry', exact: true }).selectOption('Administration');
-  await page.getByRole('combobox', { name: 'Employment type', exact: true }).selectOption('part-time');
   assert.equal(await button('Records Clerk').locator('.play-row-icon .emoji').textContent(), '🗃️');
   await click('Records Clerk');
   await page.getByText('high-school', { exact: true }).waitFor();
@@ -71,7 +70,7 @@ try {
   await click('Accept Offer');
   await button('Records Clerk').waitFor();
   assert.equal(await page.getByText('Annual gross salary', { exact: true }).count(), 0);
-  await click('Records Clerk');
+  await click('Career Details');
   await details.getByText('Annual gross salary', { exact: true }).waitFor();
   await details.getByRole('progressbar', { name: 'Job security', exact: true }).waitFor();
   await page.reload();
@@ -80,13 +79,13 @@ try {
   await details.waitFor({ state: 'hidden' });
   let life = await read();
   assert.equal(life.career.current.jobId, 'records-clerk');
-  const groups = page.locator('.play-group');
-  const actions = groups.filter({ has: page.getByRole('heading', { name: 'Career Actions', exact: true }) });
-  const navigation = groups.filter({ has: page.getByRole('heading', { name: 'Career Navigation', exact: true }) });
+  const navigation = page.getByRole('navigation', { name: 'Work and education options' });
+  for (const name of ['Jobs', 'Career History', 'Education']) await navigation.getByRole('button', { name, exact: true }).waitFor();
+  await click('Records Clerk');
+  const actions = page.getByRole('navigation', { name: 'Job actions' });
   await actions.getByRole('button', { name: 'Work Harder', exact: true }).waitFor();
-  for (const name of ['Find a Job', 'Career History', 'View Education']) {
+  for (const name of ['Jobs', 'Career History', 'Education']) {
     assert.equal(await actions.getByRole('button', { name, exact: true }).count(), 0);
-    assert.equal(await navigation.getByRole('button', { name, exact: true }).count(), 1);
   }
   assert.ok(!life.transactions.some(({ category }) => category === 'salary'));
   const gross = life.career.current.salary;
@@ -101,7 +100,7 @@ try {
     await page.goto(relationshipsUrl);
     await page.getByRole('heading', { name: 'Relationships', exact: true }).waitFor();
   };
-  const colleague = page.locator('button.play-row').filter({ hasText: 'Co-worker ·' }).first();
+  const colleague = page.locator('button.relationship-entry').filter({ hasText: 'Co-worker ·' }).first();
   const coworkerName = await colleague.locator('strong').textContent();
   const savedSlot = await page.evaluate(saveSlot, { id: slotId });
   const workplaceFixture = JSON.parse(savedSlot.payload);
@@ -181,8 +180,9 @@ try {
   }
   const knownWorkplace = (await read()).career.contacts.map(({ id }) => id);
   await click('Back to Co-workers');
-  await click('Back to Career');
-  await click('Close Career');
+  await click('Back to Job');
+  await click('Back to Occupation');
+  await click('Close Occupation');
   await click('Age Up');
   await page.locator('.profile-identity p').filter({ hasText: 'Age 19 ·' }).waitFor();
   await acknowledgeEvents(page, true);
@@ -195,23 +195,23 @@ try {
   await click('View Detailed Finances');
   await page.getByText('Net savings', { exact: true }).waitFor();
   await page.getByRole('combobox', { name: 'Transaction year', exact: true }).selectOption('');
-  await page.getByText('I paid income tax on the year’s salary.', { exact: true }).waitFor();
+  await page.getByText('I paid income tax for the year.', { exact: true }).waitFor();
   await click('Back to Transaction History');
   await click('Back to Assets');
   await click('Close Assets');
-  await click('Career');
+  await click('Occupation');
   await page.reload();
   await button('Records Clerk').waitFor();
   assert.deepEqual((await read()).career.contacts.map(({ id }) => id), knownWorkplace);
   await page.setViewportSize({ width: 320, height: 740 });
-  await click('Records Clerk');
+  await click('Career Details');
   await details.waitFor();
   const dialog = await details.boundingBox();
   const frame = await page.locator('.mortal-frame').boundingBox();
   assert.ok(dialog && frame && dialog.width < frame.width && dialog.height < frame.height);
   await click('Close Career Details');
   await click('Career History');
-  await page.getByText('Lifetime gross earnings', { exact: true }).waitFor();
+  await page.getByText('Career earnings', { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth), true);
   assert.deepEqual(failures, []);
   console.log('Career smoke passed: V3 migration, diploma, job filters, hiring, workplace interactions, payroll, and reload.');

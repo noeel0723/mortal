@@ -238,6 +238,7 @@ export function financeOverview(life: Life, year: number) {
     { label: 'Current inflation', value: ratioLabel(country.inflation) },
     { label: 'Current annual essentials estimate', value: money(projection) },
     { label: 'Gross salary', value: money(totals.get('salary') ?? 0) },
+    ...(totals.has('freelance-income') ? [{ label: 'Freelance income', value: money(totals.get('freelance-income')!) }] : []),
     { label: 'Income tax', value: money(Math.abs(totals.get('tax') ?? 0)) },
     { label: 'Living expenses paid', value: money(Math.abs(livingCategories.reduce((sum, category) => sum + (totals.get(category) ?? 0), 0))) },
     { label: 'Tuition paid', value: money(Math.abs(totals.get('tuition') ?? 0)) },

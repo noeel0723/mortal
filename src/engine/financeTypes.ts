@@ -1,13 +1,15 @@
 import type { CountryId } from '../data/geography.ts';
+import type { FreelanceGig } from '../data/freelanceGigs.ts';
 
 export const livingCategories = ['housing', 'food-utilities', 'transport', 'personal'] as const;
 export type LivingCategory = typeof livingCategories[number];
-export const transactionCategories = ['salary', 'employment-bonus', 'tax', 'family-support', ...livingCategories, 'tuition', 'scholarship', 'medical', 'shopping', 'relationships', 'training', 'leisure', 'travel',
+export const transactionCategories = ['salary', 'employment-bonus', 'freelance-income', 'tax', 'family-support', ...livingCategories, 'tuition', 'scholarship', 'medical', 'shopping', 'relationships', 'training', 'leisure', 'travel',
   'savings-transfer', 'savings-interest', 'loan-disbursement', 'loan-principal', 'loan-interest', 'asset-sale', 'maintenance', 'renovation',
   'rental-income', 'pension-contribution', 'pension-income', 'investment-trade', 'investment-income', 'other'] as const;
 export type TransactionCategory = typeof transactionCategories[number];
 export type TransactionDetail = { kind: 'savings'; delta: number } | { kind: 'loan' | 'asset'; ref: string } |
-  { kind: 'pension'; employer: number } | { kind: 'fund'; ref: string; units: number; basis: number };
+  { kind: 'pension'; employer: number } | { kind: 'fund'; ref: string; units: number; basis: number } |
+  { kind: 'freelance'; gig: FreelanceGig['id']; hours: number; hourlyRate: number };
 export type IncomeSource = { country: CountryId; amount: number };
 export type Transaction = { year: number; label: string; amount: number; category?: TransactionCategory; detail?: TransactionDetail;
   incomeSources?: IncomeSource[] };

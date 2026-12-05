@@ -8,6 +8,8 @@ import { countryIds } from '../data/geography.ts';
 import type { City } from '../data/geography.ts';
 import { industries, interviewChoices, interviewEvent, jobOfferEvent, performanceRatings, professionalEvent, workRoles, workplaceIssues } from '../engine/careerTypes.ts';
 import { livingCategories } from '../engine/financeTypes.ts';
+import type { Transaction } from '../engine/financeTypes.ts';
+import { freelanceMinimumAge } from '../data/freelanceGigs.ts';
 import { salaryBand, salaryFactorBounds } from '../engine/pricing.ts';
 import { isWorkplaceEvent, workplaceDecisionPeople } from '../engine/workplaceEvents.ts';
 import { workplaceEmployer } from '../engine/workplace.ts';
@@ -300,9 +302,12 @@ export function validateRecruitment(life: Life) {
     interviews.length === 0 && application.result === 'offered' && application.interviewResponse !== undefined);
 }
 
-export function validateFinance(value: unknown, year: number, birthYear: number) {
+export function validateFinance(value: unknown, year: number, birthYear: number, transactions: readonly Transaction[] = []) {
   if (!object(value) || !object(value.arrears)) return false;
   const arrears = value.arrears;
-  return (value.lastSettledYear === null || int(value.lastSettledYear, birthYear + partTimeWorkAge + 1, year)) &&
+  const settled = value.lastSettledYear;
+  return (settled === null || int(settled, birthYear + freelanceMinimumAge + 1, year) &&
+    (settled >= birthYear + partTimeWorkAge + 1 ||
+      transactions.some((item) => item.year === settled - 1 && item.category === 'freelance-income' && item.detail?.kind === 'freelance'))) &&
     livingCategories.every((key) => int(arrears[key], 0, Number.MAX_SAFE_INTEGER));
 }

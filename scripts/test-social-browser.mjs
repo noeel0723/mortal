@@ -308,10 +308,9 @@ try {
   const spouseMeter = spouseRow.getByRole('progressbar', { name: 'Relationship' });
   const current = await read();
   assert.equal(Number(await spouseMeter.getAttribute('value')), relationshipSatisfaction(current, current.communityFriends.find(({ id }) => id === friend.id)));
-  await page.getByRole('searchbox', { name: 'Search contacts' }).fill(child.name);
-  assert.equal(await spouseRow.count(), 0);
-  await page.getByRole('searchbox', { name: 'Search contacts' }).fill('');
-  await page.getByRole('combobox', { name: 'Sort contacts' }).selectOption('name');
+  assert.equal(await page.getByRole('searchbox', { name: 'Search contacts' }).count(), 0);
+  assert.equal(await page.getByRole('combobox', { name: 'Sort contacts' }).count(), 0);
+  assert.equal(await page.getByRole('combobox', { name: 'Contact category' }).count(), 0);
   await spouseRow.waitFor();
   await section('Family').getByRole('button', { name: child.name, exact: true }).waitFor();
   assert.equal(await section('Love Life').getByRole('button', { name: friend.name, exact: true }).count(), 0);

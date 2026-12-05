@@ -53,9 +53,9 @@ import type { DatingAppSource } from '../src/engine/dating';
 import { identityMenu, identityMenuIds, identityOptions, identityValues, loveInterestLabel } from '../src/identityView';
 import type { IdentityMenu } from '../src/identityView';
 import { acquaintanceSource, acquaintanceSources, nightlifeOutingLabel } from '../src/acquaintanceView';
-import { acquaintanceCatalog, acquaintanceGroupTitle, childParents, datingCandidates, datingControls, datingSummary, directoryCategories, directorySorts, familyTreeGroups, hookupControl,
+import { acquaintanceCatalog, acquaintanceGroupTitle, childParents, datingCandidates, datingControls, datingSummary, directorySorts, familyTreeGroups, hookupControl,
   relationshipDialog, relationshipGroups, relationshipOverview, relationshipSections } from '../src/socialView';
-import type { DirectoryCategory, DirectorySort, RelationshipDialogKind } from '../src/socialView';
+import type { DirectorySort, RelationshipDialogKind } from '../src/socialView';
 import { accessoryIssue, applyAccessories, accessoryOptions, chooseGlasses, chooseLenses, hasVisionPrescription, noAccessories } from '../src/engine/appearance';
 import type { Accessories } from '../src/engine/appearance';
 import { adoptionCandidates, adoptionHousingRequirement, adoptionIssue, adoptionResidenceEligible } from '../src/engine/adoption';
@@ -95,14 +95,16 @@ import { basicAppointment, clinicalAppointment, doctorAppointments, doctorCases,
 import type { Appointment, DoctorSelection } from './doctorCare';
 import { DatingDialog } from './datingDialog';
 import { Button, Feedback, Icon, Rows } from './ui';
-import { FlatDirectory, MenuRow } from './playDirectory';
+import { FlatDirectory, MenuRow, PageMeter } from './playDirectory';
+import { FreelanceGigsPage, OccupationPage } from './occupationPages';
 import { VacationPage } from './travelPages';
 import { MigrationPage } from './migrationPages';
 import { activeCitizenships, currentResidency } from '../src/engine/residency';
 
 export const pageTitles = {
   journal: en.lifeJournal,
-  career: 'Career',
+  career: 'Occupation',
+  'freelance-gigs': 'Freelance Gigs',
   'career-info': 'Career Details',
   jobs: 'Jobs',
   'part-time-jobs': 'Part-Time Jobs',
@@ -227,6 +229,7 @@ export function backgroundPage(page: GamePage): GamePage {
 }
 
 const parentPages: Partial<Record<DetailPage, GamePage>> = {
+  'freelance-gigs': 'career',
   jobs: 'career',
   'part-time-jobs': 'career',
   'current-job': 'career',
@@ -383,7 +386,6 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
     if (ownedSection === 'properties') parent = 'housing';
     if (ownedSection === 'housing' || ownedSection === 'vehicles' || ownedSection === 'asset-records') parent = ownedSection;
   }
-  if (page === 'education' && schoolTitle && detail !== 'career') parent = 'journal';
   const trainingCategory = page === 'skill' ? skillCategory(detail?.split('~')[1]) : undefined;
   if (trainingCategory) parent = 'skill-training';
   const parentDetail = vacationFromWorld ? 'world' : doctorBack ? doctorBack.returnDetail : accessoriesBack ? detail?.slice(7) :
@@ -454,24 +456,15 @@ function PageGroup({ title, children }: { title: string; children: ReactNode }) 
   return <section className="play-group"><h2>{title}</h2><div className="play-group-content">{children}</div></section>;
 }
 
-function DirectoryTools({ query, sort, onQuery, onSort, filter }: {
-  query: string; sort: DirectorySort; onQuery: (value: string) => void; onSort: (value: DirectorySort) => void; filter?: ReactNode;
+function DirectoryTools({ query, sort, onQuery, onSort }: {
+  query: string; sort: DirectorySort; onQuery: (value: string) => void; onSort: (value: DirectorySort) => void;
 }) {
   return <div className="directory-tools">
     <input type="search" aria-label="Search contacts" placeholder="Search contacts" value={query} onChange={(event) => onQuery(event.target.value)} />
-    {filter}
     <select aria-label="Sort contacts" value={sort} onChange={(event) => onSort(event.target.value as DirectorySort)}>
       {directorySorts.map((item) => <option key={item} value={item}>{`${item[0]!.toUpperCase()}${item.slice(1)}`}</option>)}
     </select>
   </div>;
-}
-
-export function PageMeter({ label, value }: { label: string; value: number }) {
-  return <span className="play-meter">
-    <span>{label}</span>
-    <progress aria-label={label} max={100} value={value} />
-    <span>{value}%</span>
-  </span>;
 }
 
 function IdentityPage({ life }: { life: Life }) {
@@ -720,7 +713,7 @@ function SchoolPage({ life, go, showingDetails }: { life: Life; go: Navigate; sh
       <MenuRow icon="medical" title="School Nurse" detail="Review your health and find care." chevron onClick={() => go('school-nurse')} />
       <AcademicActivityRows life={life} />
       <MenuRow icon="extracurricular" title="Extracurricular Activities" detail="Try a club or a school sport." chevron onClick={() => go('extracurriculars')} />
-      {life.character.age >= policies.employment.partTimeAge && <MenuRow icon="career" title="View Career" detail="Find work that fits your school schedule."
+      {life.character.age >= policies.employment.partTimeAge && <MenuRow icon="career" title="View Occupation" detail="Find work that fits your school schedule."
         chevron onClick={() => go('career', 'education')} />}
       {life.character.age >= policies.education.leaving && <MenuRow icon="decline" title="Drop Out" detail="Leave your current school enrollment." chevron onClick={() => go('withdraw')} />}
     </FlatDirectory>
@@ -1436,7 +1429,6 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
   const giftRound = useRef(0);
   const [giftShop, setGiftShop] = useState<{ person: string; round: number }>();
   const [directoryQuery, setDirectoryQuery] = useState('');
-  const [directoryCategory, setDirectoryCategory] = useState<DirectoryCategory>('All');
   const [directorySort, setDirectorySort] = useState<DirectorySort>('closeness');
   const [expandedHousehold, setExpandedHousehold] = useState<{ person: string; title: string }>();
   const [jobFilters, setJobFilters] = useState<Record<EmploymentType, JobFilters>>({ 'full-time': defaultJobFilters, 'part-time': defaultJobFilters });
@@ -1485,25 +1477,8 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'career-info': {
       const career = careerCard(life);
       const details = careerRows(life);
-      const browse = (page: 'jobs' | 'part-time-jobs') => {
-        if (!job && !life.career.seeking && !life.pending) void dispatch({ type: 'seek-work' }).then((success) => { if (success) go(page); });
-        else go(page);
-      };
       return <>
-        <div className="school-summary">
-          <MenuRow icon={career.icon} title={career.title} detail={career.detail} opensDialog onClick={() => go('career-info')}>
-            {job && <PageMeter label="Performance" value={job.performance} />}
-          </MenuRow>
-        </div>
-        <FlatDirectory label="Career menu">
-          {job && <MenuRow icon="career" title="Job" detail="Manage your current job." chevron onClick={() => go('current-job')} />}
-          <MenuRow icon="search" title="Jobs" detail={character.age < workAge ? `Full-time work opens at age ${workAge}.` : 'Browse full-time positions.'}
-            chevron disabled={busy || !canFindFullTime} onClick={() => browse('jobs')} />
-          <MenuRow icon="work" title="Part-Time Jobs" detail={character.age < partTimeWorkAge ? `Part-time work opens at age ${partTimeWorkAge}.` : 'Find work with shorter hours.'}
-            chevron disabled={busy || !canFindJob} onClick={() => browse('part-time-jobs')} />
-          <MenuRow icon="school" title="Education" detail="View your studies and qualifications." chevron onClick={() => go('education', 'career')} />
-          <MenuRow icon="history" title="Career History" detail="Review past jobs and earnings." chevron onClick={() => go('career-history')} />
-        </FlatDirectory>
+        <OccupationPage life={life} go={go} />
         {page === 'career-info' && <DetailDialog title="Career Details" onDismiss={() => go('career', undefined, true)}>
           <div className="detail-identity"><span className="play-row-icon"><Icon name={career.icon} /></span>
             <div><strong>{career.title}</strong>{career.detail && <p>{career.detail}</p>}</div>
@@ -1516,6 +1491,8 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         </DetailDialog>}
       </>;
     }
+    case 'freelance-gigs':
+      return <FreelanceGigsPage life={life} />;
     case 'current-job': {
       if (!job) return <p className="play-empty">You are not currently employed.</p>;
       const career = careerCard(life);
@@ -1680,7 +1657,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
           {fees.length > 0 && <PageGroup title="Funding"><ControlRows controls={fees} go={go} /></PageGroup>}
         </> : <PageGroup title="Education status"><Rows items={educationOverview(life)} /></PageGroup>}
         <PageGroup title="Academic options">
-          {enrollment && character.age >= partTimeWorkAge && <MenuRow icon="career" title="View Career" onClick={() => go('career', 'education')} />}
+          {enrollment && character.age >= partTimeWorkAge && <MenuRow icon="career" title="View Occupation" onClick={() => go('career', 'education')} />}
           {!enrollment && character.age >= Math.min(18, policies.education.higherAge) && <MenuRow icon="university" title="Browse Programs" onClick={() => go('programs')} />}
           <MenuRow icon="history" title="Academic Records" onClick={() => go('records')} />
           {enrollment && <MenuRow icon="decline" title="Drop Out" onClick={() => go('withdraw')} />}
@@ -1820,21 +1797,21 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     }
     case 'relationships': {
       const issue = spendTimeAllIssue(life);
-      const sections = relationshipSections(life, directoryQuery, directoryCategory, directorySort, true);
+      const sections = relationshipSections(life, '', 'All', 'closeness', true);
+      const [archived] = relationshipSections(life, '', 'Archived');
       return <div className="relationship-list">
         <div className="relationship-directory">
-          <DirectoryTools query={directoryQuery} sort={directorySort} onQuery={setDirectoryQuery} onSort={setDirectorySort} filter={
-            <select aria-label="Contact category" value={directoryCategory} onChange={(event) => setDirectoryCategory(event.target.value as DirectoryCategory)}>
-              {directoryCategories.map((item) => <option key={item} value={item}>{item === 'All' ? 'All categories' : item}</option>)}
-            </select>
-          } />
-          {!sections.length && <p className="play-empty">No contacts match these filters.</p>}
           {sections.map(({ title, people, loveLife }) => <PageGroup key={title} title={title}>
             {title === 'Acquaintances' ? <MenuRow icon="relationships" title="Acquaintances" detail="Browse contacts by where you met."
               value={String(people.length)} chevron onClick={() => go('acquaintances')} /> :
               people.map((person) => <RelationshipRow key={person.id} life={life} person={person} onClick={() => go('person', person.id)} />)}
             {loveLife && <MenuRow icon="rose" title="Open Love Life" detail="Dating, connections, and relationship history." onClick={() => go('love-life')} />}
           </PageGroup>)}
+          {archived && <details className="relationship-archive">
+            <summary>{archived.title}</summary>
+            {archived.people.map((person) => <RelationshipRow key={person.id} life={life} person={person}
+              onClick={() => go('person', person.id)} />)}
+          </details>}
         </div>
         <button className="relationship-all" type="button" disabled={busy || !!issue} aria-describedby={issue ? 'relationship-all-issue' : undefined}
           onClick={() => void dispatch({ type: 'spend-time-all' })}><Icon name="hours" /> Spend Time with All</button>

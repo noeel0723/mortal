@@ -16,6 +16,7 @@ import { discoveryEvent, searchDatingPool, updateDatingProfile } from './datingD
 import { answerCasualFollowup } from './casualConnections.ts';
 import { recordContactDeath, recordPlayerDeath, respondToDeath } from './death.ts';
 import { annualFinance } from './finance.ts';
+import { postFreelanceAd } from './freelance.ts';
 import { enqueueNotice, eventTitle, recordNotice, resultMeter } from './eventNotices.ts';
 import { onMedicalLeave } from './medicalFunction.ts';
 import { professionalEvent } from './careerTypes.ts';
@@ -320,6 +321,11 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
   if (compatibilityIssue) return { error: compatibilityIssue };
   const life = structuredCloneLife(previous);
   switch (action.type) {
+    case 'post-freelance-ad': {
+      const issue = postFreelanceAd(life, action);
+      if (issue) return { error: issue };
+      break;
+    }
     case 'passport': case 'select-passport': case 'book-vacation': {
       const issue = action.type === 'passport' ? updatePassport(life, action.change, action.country) :
         action.type === 'select-passport' ? selectPassport(life, action.country) : startVacation(life, action.booking, action.plan);

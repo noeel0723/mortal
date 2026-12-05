@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { eventPopup, resultChange } from '../src/eventView';
 import { educationStatus } from '../src/engine/academics';
+import { careerCard } from '../src/careerView';
 import { hasVisionPrescription, visionCorrected } from '../src/engine/appearance';
 import { hasMetPlayer } from '../src/engine/introductions';
 import { caseVisibleToPlayer } from '../src/engine/health';
@@ -13,7 +14,8 @@ import { en, money, statLabels } from '../src/i18n/en';
 import type { Emoji } from '../src/theme/tokens';
 import { useGame } from './browserStore';
 import { doctorRoute, medicalResultRows } from './doctorCare';
-import { PageMeter, PlayPage, PlayPageHeader, backgroundPage } from './playPages';
+import { PlayPage, PlayPageHeader, backgroundPage } from './playPages';
+import { PageMeter } from './playDirectory';
 import type { GamePage, Navigate } from './playPages';
 import { Button, Feedback, Icon, Rows } from './ui';
 import { DetailDialog } from './detailDialog';
@@ -25,7 +27,8 @@ function Profile({ life, open }: { life: Life; open: () => void }) {
   const { character } = life;
   const name = characterName(character);
   const education = educationStatus(life);
-  const status = isSchoolStage(life.academic.enrollment?.level) ? `${education} student` : education;
+  const status = life.career.current && !life.academic.enrollment ? careerCard(life).title :
+    isSchoolStage(life.academic.enrollment?.level) ? `${education} student` : education;
   return (
     <section className="character" aria-label="Life overview">
       <div className="profile-identity">
@@ -91,7 +94,7 @@ function Journal({ life, go }: { life: Life; go: Navigate }) {
 }
 
 const navigation = [
-  { page: 'career', icon: 'career', label: 'Career' },
+  { page: 'career', icon: 'career', label: 'Occupation' },
   { page: 'assets', icon: 'assets', label: 'Assets' },
   { page: 'age', icon: 'age', label: 'Age Up' },
   { page: 'relationships', icon: 'relationships', label: 'Family' },
@@ -167,10 +170,7 @@ export function Play({ life, page, personId, go, home, newLife }: {
         {navigation.map((item) => {
           if (item.page === 'age') return <Button key={item.page} icon={item.icon} kind="primary" className="age-button"
             disabled={busy || !!popup} onClick={() => void age()}>{item.label}</Button>;
-          const isSchool = item.page === 'career' && !!schoolTitle;
-          const destination = isSchool ? 'education' : item.page;
-          return <Button key={item.page} icon={isSchool ? 'school' : item.icon} kind="quiet"
-            onClick={() => go(destination)}>{isSchool ? schoolTitle : item.label}</Button>;
+          return <Button key={item.page} icon={item.icon} kind="quiet" onClick={() => go(item.page)}>{item.label}</Button>;
         })}
       </nav>}
       {isJournal && <LifeStats character={life.character} go={go} />}

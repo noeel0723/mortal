@@ -8,7 +8,7 @@ import { createLife } from '../src/engine/create.ts';
 import { recordContactDeath } from '../src/engine/death.ts';
 import { householdFor, householdMembers, partnerAssetShare, settleChildSupport } from '../src/engine/household.ts';
 import { postTransaction } from '../src/engine/journal.ts';
-import { closeKin, familyRelation } from '../src/engine/kinship.ts';
+import { closeKin, familyRelation, familyRole } from '../src/engine/kinship.ts';
 import { changeRomance, loveIssue } from '../src/engine/love.ts';
 import { generateNpcAppearanceV2 } from '../src/engine/npcAppearance.ts';
 import { inheritPhysicalTraits } from '../src/engine/geneticInheritance.ts';
@@ -115,6 +115,17 @@ test('parent references determine half-siblings, step-siblings and cousins and e
   assert.equal(familyRelation(life, cousin.id), 'cousin');
   assert.equal(familyRelation(life, sibling.id), 'step-sibling');
   assert.equal(familyRelation(life, half.id), 'half-sibling');
+  const full = contact(life, 'full-sibling', 24, 'Relative');
+  life.social.parents[full.id] = [...life.social.parents.self!];
+  for (const [gender, label, stepLabel, halfLabel] of [
+    ['man', 'Brother', 'Stepbrother', 'Half-brother'],
+    ['woman', 'Sister', 'Stepsister', 'Half-sister'],
+    ['nonbinary', 'Sibling', 'Stepsibling', 'Half-sibling'],
+  ] as const) {
+    assert.equal(familyRole(life, { ...full, gender }), label);
+    assert.equal(familyRole(life, { ...sibling, gender }), stepLabel);
+    assert.equal(familyRole(life, { ...half, gender }), halfLabel);
+  }
   assert.ok(closeKin(life, sibling.id, half.id));
   assert.match(loveIssue(life, { type: 'romance', action: 'ask', person: cousin.id }) ?? '', /relatives/i);
   assert.deepEqual(decodeLife(JSON.stringify(life)), life);

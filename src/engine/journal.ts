@@ -24,7 +24,7 @@ export function postTransaction(life: Life, label: string, amount: number, categ
 }
 
 export function record(life: Life, category: Category, text: string, effects: Effect = {}, moneyCategory: TransactionCategory = 'other',
-  source?: CountryId) {
+  source?: CountryId, detail?: TransactionDetail) {
   const changes: Effect = {};
   const character = life.character;
   for (const stat of stats) {
@@ -32,7 +32,7 @@ export function record(life: Life, category: Category, text: string, effects: Ef
     character.attributes[stat] = clamp(previous + (effects[stat] ?? 0));
     if (character.attributes[stat] !== previous) changes[stat] = character.attributes[stat] - previous;
   }
-  const delta = postTransaction(life, text, effects.bank ?? 0, moneyCategory, undefined, source);
+  const delta = postTransaction(life, text, effects.bank ?? 0, moneyCategory, detail, source);
   if (delta !== 0) changes.bank = delta;
   life.journal.push({ age: character.age, category, text, changes });
 }

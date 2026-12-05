@@ -7,6 +7,14 @@ export function FlatDirectory({ label, children }: { label: string; children: Re
   return <nav className="flat-directory" aria-label={label}>{children}</nav>;
 }
 
+export function PageMeter({ label, value }: { label: string; value: number }) {
+  return <span className="play-meter">
+    <span>{label}</span>
+    <progress aria-label={label} max={100} value={value} />
+    <span>{value}%</span>
+  </span>;
+}
+
 export function MenuRow({ title, detail, icon, avatar, value, children, onClick, disabled, opensDialog, pressed, chevron }: {
   title: string; detail?: string; icon?: Emoji; avatar?: ReactNode; value?: string;
   children?: ReactNode; onClick?: () => void; disabled?: boolean; opensDialog?: boolean; pressed?: boolean; chevron?: boolean;

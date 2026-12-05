@@ -247,7 +247,7 @@ export function decodeLife(json: string): Life {
     life.finance = initialFinance();
   } else if (!validateCareer(value.career, year, Number(character.birthYear), !!life.academic.enrollment,
     !!character.causeOfDeath, (person): person is Record<string, unknown> => savedPerson(person, true), life.character.city) ||
-    !validateFinance(value.finance, year, Number(character.birthYear)) || !validateRecruitment(life)) {
+    !validateFinance(value.finance, year, Number(character.birthYear), life.transactions) || !validateRecruitment(life)) {
     throw new Error('This saved life has invalid career or finance data.');
   }
   if (version < 6) {
@@ -319,7 +319,7 @@ export function decodeLife(json: string): Life {
   }
   if (!life.transactions.every((item, index) => {
     const sources = item.incomeSources;
-    if (sources === undefined) return true;
+    if (sources === undefined) return item.category !== 'freelance-income';
     if (!Array.isArray(sources) || !sources.length || item.amount <= 0 ||
       !sources.every((source) => record(source) && isCountryId(source.country) && integer(source.amount, 1, item.amount)) ||
       new Set(sources.map(({ country }) => country)).size !== sources.length ||
@@ -332,7 +332,7 @@ export function decodeLife(json: string): Life {
       const asset = life.property.owned.find(({ ownershipId }) => ownershipId === ref);
       return !!asset && countryOf(asset.city) === sources[0]!.country;
     }
-    if (item.category === 'investment-trade' || item.category === 'investment-income') {
+    if (item.category === 'investment-trade' || item.category === 'investment-income' || item.category === 'freelance-income') {
       return sources[0]!.country === historicalCountry(life, item.year, index);
     }
     return item.category === 'salary' || item.category === 'employment-bonus';

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { creationAppearance } from '../src/engine/appearance.ts';
 import { webAvatarTemplateSupport } from '../src/portraits/avatarScene.ts';
+import { faceViewport } from '../web/portraitFraming.ts';
 import { resolveWebPortrait } from '../web/resolvePortrait.ts';
 
 const source = (file: string) => file;
@@ -40,6 +41,20 @@ test('legacy web choices use stage-appropriate PNG artwork and retain compatible
   assert.equal(legacy.mode, 'png');
   assert.equal(adult.mode, 'png');
   assert.equal(legacy.templateId.replace('infant-', ''), adult.templateId.replace('adult-', ''));
+});
+
+test('close-up portraits keep the crown of rear-layer hairstyles in view', () => {
+  for (const hair of ['Bun', 'Ponytail'] as const) {
+    for (const age of [7, 15, 24, 55, 75]) {
+      const result = resolveWebPortrait({ ...creationAppearance, hair }, age, 'woman', source);
+      assert.equal(result.mode, 'png');
+      const rear = result.scene.layers.find(({ slot, pigment }) => slot === 'backHair' && !pigment);
+      assert.ok(rear);
+      const viewport = faceViewport(result.scene);
+      assert.ok(rear.frame.y - viewport.y >= 20, `${hair} at age ${age} needs room above the rear hair layer`);
+      assert.ok(viewport.y + viewport.height > result.scene.template.anchors.neck[1], 'the portrait keeps the neckline');
+    }
+  }
 });
 
 test('missing web layers select bundled recovery PNGs for the same age template', () => {

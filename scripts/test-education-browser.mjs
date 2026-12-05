@@ -56,7 +56,8 @@ try {
   await page.reload();
   await click('Continue Life');
   await heading('Life Journal').waitFor();
-  await click('School');
+  await click('Occupation');
+  await page.getByRole('navigation', { name: 'Current occupation and schedule' }).getByRole('button').first().click();
   await page.getByText('Grade unavailable', { exact: true }).waitFor();
   assert.equal(await page.getByText('Academic year', { exact: true }).count(), 0);
   await click(`${city} High School`);
@@ -65,7 +66,8 @@ try {
   await page.keyboard.press('Escape');
   await institution.waitFor({ state: 'hidden' });
   assert.equal((await read()).version, 1);
-  await click('Close School');
+  await click('Back to Occupation');
+  await click('Close Occupation');
   await click('Age Up');
   await button('Apply to University').waitFor();
   assert.ok(await button('Age Up').isDisabled());
@@ -79,8 +81,8 @@ try {
   await click('Apply to University');
   await page.locator('dialog[data-life-event="decision-graduation-plan"]').waitFor({ state: 'hidden' });
   await acknowledgeEvents(page);
-  await click('Career');
-  await click('View Education');
+  await click('Occupation');
+  await click('Education');
   await click('Browse Programs');
   await click('Education');
   await click('Apply to Program');
@@ -133,7 +135,8 @@ try {
   await heading('Academic Records').waitFor();
   assert.equal((await read()).academic.enrollment.programId, 'education');
   await click('Back to University');
-  await click('Close University');
+  await click('Back to Occupation');
+  await click('Close Occupation');
   for (let years = 1; years <= 3; years++) {
     await click('Age Up');
     await page.locator('.profile-identity p').filter({ hasText: `Age ${18 + years} ·` }).waitFor();

@@ -1,4 +1,5 @@
 import { assetById } from '../data/shops.ts';
+import { freelanceAdLimit, freelanceGigFor } from '../data/freelanceGigs.ts';
 import { isCountryId } from '../data/geography.ts';
 import { policyForCountry } from '../data/nationalPolicies.ts';
 import { loanFirstDue, loanInstallment, minimumPrincipal, principalLimit, savingsCap } from '../engine/banking.ts';
@@ -163,14 +164,16 @@ export function validateWealth(life: Life) {
   let pensionIncome = 0;
   let currentBenefit = 0;
   const trades = new Map<string, { units: number; basis: number; realized: number }>();
+  const gigsByYear = new Map<number, Set<string>>();
   const assetIds = new Set(life.property.owned.map(({ ownershipId }) => ownershipId));
-  for (const { amount, detail, category, year } of life.transactions) {
+  for (const { amount, detail, category, year, incomeSources } of life.transactions) {
     if (category === 'pension-income') {
       if (amount <= 0) return false;
       pensionIncome += amount;
       if (year === life.year) currentBenefit += amount;
     }
     if (['savings-interest', 'savings-transfer', 'loan-disbursement', 'loan-principal', 'loan-interest', 'pension-contribution', 'investment-trade'].includes(category ?? '') && !detail) return false;
+    if (category === 'freelance-income' && detail?.kind !== 'freelance') return false;
     if (detail === undefined) continue;
     if (!obj(detail)) return false;
     switch (detail.kind) {
@@ -210,6 +213,19 @@ export function validateWealth(life: Life) {
         if (detail.units < 0) row.realized += amount + detail.basis;
         if (!integer(row.units, 0, investmentPositionLimit) || !cents(row.basis) || !signed(row.realized)) return false;
         trades.set(detail.ref, row);
+        break;
+      }
+      case 'freelance': {
+        const gig = freelanceGigFor(detail.gig);
+        const country = incomeSources?.[0]?.country;
+        if (category !== 'freelance-income' || !gig || !isCountryId(country) ||
+          year - life.character.birthYear < Math.max(gig.age, policyForCountry(country).employment.partTimeAge - 3) ||
+          detail.hours !== gig.hours || !integer(detail.hourlyRate, 1, Number.MAX_SAFE_INTEGER) ||
+          !cents(amount) || amount !== detail.hourlyRate * detail.hours) return false;
+        const paid = gigsByYear.get(year) ?? new Set<string>();
+        if (paid.has(gig.id) || paid.size >= freelanceAdLimit) return false;
+        paid.add(gig.id);
+        gigsByYear.set(year, paid);
         break;
       }
       default: return false;
