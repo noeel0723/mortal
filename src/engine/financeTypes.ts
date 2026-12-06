@@ -3,12 +3,14 @@ import type { FreelanceGig } from '../data/freelanceGigs.ts';
 import type { VeterinaryService } from './petTypes.ts';
 import type { LegalTransaction } from './crimeTypes.ts';
 import type { PrisonJobId } from './prisonTypes.ts';
+import type { LivingLawReceipt } from './livingLawTypes.ts';
 
 export const livingCategories = ['housing', 'food-utilities', 'transport', 'personal'] as const;
 export type LivingCategory = typeof livingCategories[number];
 export const transactionCategories = ['salary', 'employment-bonus', 'freelance-income', 'tax', 'family-support', ...livingCategories, 'tuition', 'scholarship', 'medical', 'shopping', 'relationships', 'training', 'leisure', 'travel', 'pets',
   'savings-transfer', 'savings-interest', 'loan-disbursement', 'loan-principal', 'loan-interest', 'asset-sale', 'maintenance', 'renovation',
-  'rental-income', 'pension-contribution', 'pension-income', 'investment-trade', 'investment-income', 'legal', 'prison-work', 'other'] as const;
+  'rental-income', 'pension-contribution', 'pension-income', 'investment-trade', 'investment-income', 'legal', 'prison-work',
+  'victim-loss', 'victim-compensation', 'civil-legal', 'other'] as const;
 export type TransactionCategory = typeof transactionCategories[number];
 export type TransactionDetail = { kind: 'savings'; delta: number } | { kind: 'loan' | 'asset'; ref: string } |
   { kind: 'pet'; ref: string; purpose?: 'acquisition' } |
@@ -16,7 +18,7 @@ export type TransactionDetail = { kind: 'savings'; delta: number } | { kind: 'lo
   { kind: 'pet'; ref: string; purpose: 'veterinary'; service: VeterinaryService; visit: string } |
   { kind: 'pension'; employer: number } | { kind: 'fund'; ref: string; units: number; basis: number } |
   { kind: 'freelance'; gig: FreelanceGig['id']; hours: number; hourlyRate: number } |
-  { kind: 'prison-work'; sentence: string; assignment: PrisonJobId; elapsed: number } | LegalTransaction;
+  { kind: 'prison-work'; sentence: string; assignment: PrisonJobId; elapsed: number } | LegalTransaction | LivingLawReceipt;
 export type IncomeSource = { country: CountryId; amount: number };
 export type Transaction = { year: number; label: string; amount: number; category?: TransactionCategory; detail?: TransactionDetail;
   incomeSources?: IncomeSource[] };

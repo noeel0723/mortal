@@ -8,7 +8,7 @@ import { ensureNpc, npcProfile, npcRandom, remember } from './npcs.ts';
 import { assetSaleQuote, ownedAssets } from './property.ts';
 import { communicationEnded, meaningfulTime, openConcern, relationshipEpisode, relationshipSatisfaction, stateFor, takingSpace, visitFee } from './relationships.ts';
 import { findContact } from './school.ts';
-import { prisonChildCare } from './prisonState.ts';
+import { activeNpcCustody, childPlacement } from './legalStatus.ts';
 import type { City, Contact, Life } from './types.ts';
 
 export function dependentChildren(life: Life) {
@@ -19,12 +19,12 @@ export function householdMembers(life: Life): { person: Contact; role: 'Spouse' 
   const members = life.social.people.filter((person) => {
     const child = life.social.children[person.id];
     return person.alive && person.city === life.character.city && !!child &&
-      (person.age < 18 ? life.social.custody?.[person.id]?.residence !== 'other' : child.atHome === true);
+      (person.age < 18 ? childStaysWithPlayer(life, person.id) : child.atHome === true);
   })
     .map((person) => ({ person, role: 'Child' as const }));
   const spouses = life.social.romances.filter(({ status }) => status === 'married')
     .map(({ person }) => findContact(life, person)).filter((person) => person?.alive && person.city === life.character.city &&
-      life.social.household?.living !== 'separate');
+      life.social.household?.living !== 'separate' && !activeNpcCustody(life, person.id));
   return [...spouses.map((person) => ({ person: person!, role: 'Spouse' as const })), ...members];
 }
 
@@ -61,7 +61,7 @@ export function moveHousehold(life: Life, city: City) {
 export function reconcileCustody(life: Life, playerCity = life.character.city) {
   let moved = false;
   for (const child of dependentChildren(life)) {
-    if (prisonChildCare(life, child.id)) continue;
+    if (childPlacement(life, child.id)) continue;
     const existing = life.social.custody?.[child.id];
     const other = findContact(life, existing?.other ?? life.social.parents[child.id]?.find((id) => id !== 'self'));
     const household = life.social.household;
@@ -132,7 +132,7 @@ export function hasSharedEssentials(life: Life, id: string) {
   const agreement = life.social.household;
   const spouse = findContact(life, id);
   return !!agreement && agreement.spouse === id && agreement.living === 'together' && agreement.contribution !== 'independent' &&
-    !!spouse?.alive && spouse.city === life.character.city;
+    !!spouse?.alive && !activeNpcCustody(life, spouse.id) && spouse.city === life.character.city;
 }
 
 export function householdContribution(life: Life, housing: number, food: number, childcare: number,
@@ -157,7 +157,7 @@ export function householdCosts(life: Life, housing: number, food: number, childc
   return paid;
 }
 
-export const childStaysWithPlayer = (life: Life, id: string) => life.social.custody?.[id]?.residence !== 'other';
+export const childStaysWithPlayer = (life: Life, id: string) => !childPlacement(life, id) && life.social.custody?.[id]?.residence !== 'other';
 
 export function coveredChildCommitments(life: Life, id: string) {
   const household = life.social.household;
@@ -174,9 +174,20 @@ export function childSupportDue(life: Life, income: number, id: string) {
 
 export function settleChildSupport(life: Life) {
   for (const child of dependentChildren(life)) {
+    const placement = childPlacement(life, child.id);
+    if (placement) {
+      const caregiver = findContact(life, placement);
+      const earned = life.transactions.filter((transaction) => transaction.year === life.year && transaction.category === 'prison-work')
+        .reduce((sum, item) => sum + item.amount, 0);
+      const income = life.career.current?.salary ?? (life.wealth.pension.lastBenefit + earned);
+      const amount = Math.max(0, Math.min(3600, Math.round(income * .09)));
+      const paid = -postTransaction(life, `Child support for ${child.name}`, -amount, 'relationships');
+      if (caregiver?.alive && paid > 0) ensureNpc(life, caregiver).savings += paid;
+      continue;
+    }
     const custody = life.social.custody?.[child.id];
     const other = findContact(life, custody?.other);
-    if (!custody || !other?.alive) continue;
+    if (!custody || !other?.alive || activeNpcCustody(life, other.id)) continue;
     const profile = ensureNpc(life, other);
     const factor = custody.residence === 'shared' ? .045 : .09;
     if (custody.residence === 'other') {

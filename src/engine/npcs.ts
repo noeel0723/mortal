@@ -8,6 +8,7 @@ import { birthLocation, countryCities, countryOf, residenceLocation } from '../d
 import type { City } from '../data/geography.ts';
 import { policyForCity, schoolGraduationAge, schoolStartAges } from '../data/nationalPolicies.ts';
 import { nationalIncomeDeductions } from './finance.ts';
+import { activeNpcCustody } from './legalStatus.ts';
 import { creditNpcPension, employeePensionContribution, npcPensionIncome, npcRetirementReady } from './pension.ts';
 import { jobMinimumAge, workHourLimit } from './career.ts';
 import { activeGender, activeGenderPreferences, contactGender, generateAppearance } from './appearance.ts';
@@ -275,6 +276,12 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
     const profile = ensureNpc(life, person);
     const previous = profile.progression;
     if (previous?.year === life.year) continue;
+    const custody = activeNpcCustody(life, person.id);
+    if (custody) {
+      profile.progression = { year: life.year, tier, updates: previous?.updates ?? 0, ...(previous?.detailed !== undefined && { detailed: previous.detailed }) };
+      person.occupation = custody.known === undefined ? 'Away' : 'In custody';
+      continue;
+    }
     const detailed = selected.has(person.id);
     advanceNpcResidency(life, person, profile);
     const residence = migrantResidence(life, person);

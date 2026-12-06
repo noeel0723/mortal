@@ -18,6 +18,8 @@ export function incarcerationIssue(life: Life, action: Action) {
   switch (action.type) {
     case 'age': case 'choose': case 'acknowledge-event': case 'respond-death': case 'respond-family': case 'respond-casual':
     case 'pay-legal-obligation': case 'savings-transfer': case 'repay-loan': case 'trade-fund':
+    case 'victim-report': case 'civil-file': case 'civil-settlement': case 'civil-counsel': case 'civil-hearing':
+    case 'civil-payment': case 'npc-legal-contact': case 'record-relief':
     case 'prison-activity': case 'prison-inmate': case 'prison-job': case 'prison-course': case 'prison-contact': case 'prison-parole':
       return;
     case 'healthcare':

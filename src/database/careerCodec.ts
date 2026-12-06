@@ -209,7 +209,8 @@ export function validateCareer(value: unknown, year: number, birthYear: number, 
       (person.department !== undefined && !industries.some((industry) => industry === person.department)) ||
       (person.positionStartedYear !== undefined && !dated(person.positionStartedYear)) ||
       (departure !== undefined && (!object(departure) || !dated(departure.year) ||
-        !reasons.some((reason) => reason === departure.reason) || (departure.reason === 'died' && person.alive))) ||
+        (departure.reason !== 'incarcerated' && !reasons.some((reason) => reason === departure.reason)) ||
+        (departure.reason === 'died' && person.alive))) ||
       contacts.has(person.id) || typeof person.friend !== 'boolean') return false;
     if (person.positions !== undefined) {
       if (!Array.isArray(person.positions)) return false;
@@ -219,7 +220,7 @@ export function validateCareer(value: unknown, year: number, birthYear: number, 
           !int(position.endedYear, previous, year) ||
           (position.startedYear !== undefined && !int(position.startedYear, previous, position.endedYear)) ||
           !int(position.salary, 0, Number.MAX_SAFE_INTEGER) || !workRoles.some((role) => role === position.role) ||
-          !(position.reason === 'promotion' || reasons.some((reason) => reason === position.reason))) return false;
+          !(position.reason === 'promotion' || position.reason === 'incarcerated' || reasons.some((reason) => reason === position.reason))) return false;
         const job = jobById.get(position.jobId);
         if (!job || !employerById.get(position.employerId)?.industries.includes(job.industry)) return false;
         if (position.specialty !== undefined) {

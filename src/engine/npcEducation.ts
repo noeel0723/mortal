@@ -7,6 +7,7 @@ import type { Program } from '../data/academics.ts';
 import { meetsProgramPrerequisite } from './academicRequirements.ts';
 import { recordNotice } from './eventNotices.ts';
 import { clamp, postTransaction } from './journal.ts';
+import { activeNpcCustody } from './legalStatus.ts';
 import { ensureNpc, npcProfile, npcRandom, remember } from './npcs.ts';
 import { programPrerequisite, validNpcProgram } from './npcQualifications.ts';
 import { localExpense, programTuition } from './pricing.ts';
@@ -74,7 +75,7 @@ function startStudies(life: Life, person: Contact, profile: NpcProfile, offer: O
 export function childEducationSupport(life: Life, person: Contact) {
   const profile = npcProfile(life, person);
   const offer = profile.educationOffer;
-  if (!person.alive || profile.familyStudies || !offer || offer.year !== life.year ||
+  if (!person.alive || activeNpcCustody(life, person.id) || profile.familyStudies || !offer || offer.year !== life.year ||
     !life.social.parents[person.id]?.includes('self')) return undefined;
   return { offer, program: programById.get(offer.program)!, ...estimateFunding(life, person, profile, offer) };
 }

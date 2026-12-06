@@ -8,7 +8,7 @@ import type { Gender } from '../src/engine/types';
 import { anchorLabels, avatarManifest, avatarSlots, avatarTemplateFor, completeFemaleAvatar, completeFemaleFace, completeMaleAvatar, completeMaleFace,
   femaleAvatarDefaults, fittedBasicOutfitLabels, hairstyleArtworkComparison, hairstyleNeedsOutfitReview, hairstyleReviewedForOutfit,
   maleAvatarDefaults } from '../src/portraits/avatarManifest';
-import type { AvatarAnchor, AvatarComponent, AvatarSelection, AvatarSlot, AvatarTemplateId } from '../src/portraits/avatarManifest';
+import type { AvatarAnchor, AvatarComponent, AvatarOutfitContext, AvatarSelection, AvatarSlot, AvatarTemplateId } from '../src/portraits/avatarManifest';
 import { avatarAppearanceFields } from '../src/portraits/avatarOptions';
 import { inspectAvatarAppearance } from '../src/portraits/avatarCatalogQueries';
 import { resolveVisualMapping } from '../src/portraits/avatarCompatibility';
@@ -189,8 +189,8 @@ function AppearanceControls({ appearance, age, gender, templateId, onChange, fie
   </section>;
 }
 
-function TemplatePreview({ templateId, preset, resolution, ...identity }: PreviewIdentity & {
-  templateId: AvatarTemplateId; preset: PreviewPreset; resolution: AvatarResolution<string>;
+function TemplatePreview({ templateId, preset, resolution, uniform, ...identity }: PreviewIdentity & {
+  templateId: AvatarTemplateId; preset: PreviewPreset; resolution: AvatarResolution<string>; uniform?: AvatarOutfitContext;
 }) {
   const [selection, setSelection] = useState<AvatarSelection>(presetLayers[preset]);
   const [hiddenLayers, setHiddenLayers] = useState<ReadonlySet<AvatarSlot>>(new Set());
@@ -216,7 +216,8 @@ function TemplatePreview({ templateId, preset, resolution, ...identity }: Previe
     prototype ? resolveAvatarPrototype(templateId, identity.appearance, previewSource) :
       hairstyle ? resolveAvatarHairstyle(templateId, identity.appearance, previewSource) :
       modular ? (resolution.mode === 'png' ? resolution.scene : resolution.preview ??
-      resolveAvatarAppearance(templateId, identity.appearance, webAvatarSource)) : composeAvatar(templateId, selection, previewSource);
+      resolveAvatarAppearance(templateId, identity.appearance, webAvatarSource, avatarManifest, identity.age, undefined, uniform)) :
+      composeAvatar(templateId, selection, previewSource);
   const { template } = scene;
   const [width, height] = template.size;
   const showUndressed = prototype && hiddenLayers.has('outfit') && hiddenLayers.has('collar');
@@ -257,7 +258,7 @@ function TemplatePreview({ templateId, preset, resolution, ...identity }: Previe
   const sourceOutfitId = scene.layers.find(({ slot }) => slot === 'outfit')?.id;
   const sourceOutfitFile = sourceOutfitId ? avatarManifest.layers[sourceOutfitId]?.sourceFile : undefined;
   const originalGarment = sourceOutfitFile && garmentSources[`../assets/avatars/${sourceOutfitFile}`];
-  const sourceGarment = prototype && compareSource ? originalGarment : undefined;
+  const sourceGarment = (prototype || uniform) && compareSource ? originalGarment : undefined;
   const comparingSource = Boolean(comparison || sourceGarment);
 
   function selectLayer(slot: AvatarSlot, id?: string) {
@@ -371,7 +372,7 @@ function TemplatePreview({ templateId, preset, resolution, ...identity }: Previe
       {(child || infant) && faceOnly && <label className="base-choice fit-note">
         <input type="checkbox" checked={compareSource} onChange={(event) => setCompareSource(event.target.checked)} /> {infant ? 'Compare with Child fitting' : 'Compare with Teen source'}
       </label>}
-      {prototype && originalGarment && <label className="base-choice fit-note">
+      {(prototype || uniform) && originalGarment && <label className="base-choice fit-note">
         <input type="checkbox" checked={compareSource} onChange={(event) => setCompareSource(event.target.checked)} /> Compare with source garment
       </label>}
     </section>
@@ -885,13 +886,16 @@ function App() {
   const [appearance, setAppearance] = useState(maleAvatarDefaults);
   const [preset, setPreset] = useState<PreviewPreset>('male-avatar');
   const [infantAppearance, setInfantAppearance] = useState(infantFaceDefaults);
-  const [view, setView] = useState<'stage' | 'cross-age' | 'inheritance'>('stage');
+  const [view, setView] = useState<'stage' | 'cross-age' | 'inheritance' | 'uniforms'>(() =>
+    new URLSearchParams(window.location.search).get('view') === 'uniforms' ? 'uniforms' : 'stage');
+  const [uniform, setUniform] = useState<AvatarOutfitContext>('police-duty');
   const crossAge = view === 'cross-age';
   const [crossAgeAppearance, setCrossAgeAppearance] = useState(maleAvatarDefaults);
   const [crossAgeGender, setCrossAgeGender] = useState<Gender>('man');
   const infant = portraitAge(age) === 'infant';
   const previewAppearance = infant ? infantAppearance : appearance;
-  const resolution = resolvePlayableAvatar(previewAppearance, age, gender, webAvatarSource, avatarManifest, webAvatarTemplateSupport);
+  const resolution = resolvePlayableAvatar(previewAppearance, age, gender, webAvatarSource, avatarManifest, webAvatarTemplateSupport,
+    undefined, view === 'uniforms' ? uniform : undefined);
   const template = resolution.templateId;
   const registered = template && avatarManifest.templates[template] && avatarManifest.catalog[template];
   const adult = resolution.stage === 'adult';
@@ -935,8 +939,13 @@ function App() {
             setCrossAgeGender(gender);
           }
           setView(next);
-        }}><option value="stage">Stage workbench</option><option value="cross-age">Cross-age comparison</option><option value="inheritance">Inheritance diagnostics</option></select></label>
-        {view === 'stage' && <><label>Age stage<select aria-label="Age stage" value={resolution.stage} onChange={(event) => {
+        }}><option value="stage">Stage workbench</option><option value="cross-age">Cross-age comparison</option>
+          <option value="inheritance">Inheritance diagnostics</option><option value="uniforms">Uniform review</option></select></label>
+        {view === 'uniforms' && <label>Uniform<select value={uniform} onChange={(event) => setUniform(event.target.value as AvatarOutfitContext)}>
+          <option value="police-duty">Police Uniform</option><option value="judicial-duty">Judge Robe</option>
+          <option value="incarcerated">Prison Uniform</option>
+        </select></label>}
+        {(view === 'stage' || view === 'uniforms') && <><label>Age stage<select aria-label="Age stage" value={resolution.stage} onChange={(event) => {
           const next = portraitAgeStages.find(({ id }) => id === event.target.value);
           if (next) setAge(next.previewAge);
         }}>
@@ -955,7 +964,7 @@ function App() {
           {!template && <option value="">Procedural only</option>}
           {templateChoices.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
         </select></label>
-        {registered && !studySex && !elderSex && <label>Preset<select aria-label="Preset" value={effectivePreset} onChange={(event) => setPreset(event.target.value as PreviewPreset)}>
+        {view === 'stage' && registered && !studySex && !elderSex && <label>Preset<select aria-label="Preset" value={effectivePreset} onChange={(event) => setPreset(event.target.value as PreviewPreset)}>
           <option value="base">Clean Base Head</option>
           {template === 'adult-male' && <>
             <option value="male-face">Complete Male Face</option>
@@ -981,7 +990,12 @@ function App() {
         </select></label>}</>}
       </div>
     </header>
-    {view === 'inheritance' ? <AvatarInheritancePreview sourceFor={previewSource} /> :
+    {view === 'uniforms' && registered && template ? <>
+      {!avatarManifest.templates[template]?.contextualOutfits?.[uniform] &&
+        <p className="fit-note">This age template uses its ordinary outfit. Select Adult, Mature, or Elder to review the uniform.</p>}
+      <TemplatePreview key={`${template}/uniforms`} templateId={template} preset="modular" uniform={uniform}
+        resolution={resolution} {...identity} />
+    </> : view === 'inheritance' ? <AvatarInheritancePreview sourceFor={previewSource} /> :
       crossAge ? <CrossAgePreview gender={crossAgeGender} appearance={crossAgeAppearance} onChange={setCrossAgeAppearance} /> :
       elderSex && registered ? <ElderPreview key={elderSex} sex={elderSex} age={age} onAge={setAge} /> :
       studySex && studyReference ? <MaturePreview key={studySex} sex={studySex} reference={studyReference} age={age} onAge={setAge} /> :

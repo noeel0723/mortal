@@ -64,7 +64,7 @@ export function ageFamilyOpportunities(life: Life) {
 
 export function annualChildcare(life: Life) {
   const children = life.social.people.filter((person) =>
-    person.alive && person.age <= 18 && Object.hasOwn(life.social.children, person.id) && childStaysWithPlayer(life, person.id));
+    person.alive && person.age < 18 && Object.hasOwn(life.social.children, person.id) && childStaysWithPlayer(life, person.id));
   return children.reduce((total, child) => total + (child.age <= 5 ? 7600 : 5300), 0);
 }
 

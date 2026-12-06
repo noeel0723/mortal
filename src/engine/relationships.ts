@@ -10,6 +10,7 @@ import { sharedHobbies } from './hobbies.ts';
 import { employerById } from '../data/employers.ts';
 import { skills } from '../data/skills.ts';
 import { clamp } from './journal.ts';
+import { activeNpcCustody, knownNpcCustody } from './legalStatus.ts';
 import { hasMetPlayer } from './introductions.ts';
 import { ensureNpc, isFamily, npcProfile, npcRandom, remember } from './npcs.ts';
 import { localExpense } from './pricing.ts';
@@ -215,6 +216,7 @@ export function relationshipCondition(life: Life, person: Contact) {
 }
 
 export function sharedMeetingPlace(life: Life, person: Contact): { kind: 'Campus' | 'Workplace'; city: City } | undefined {
+  if (activeNpcCustody(life, person.id)) return;
   if (!person.alive || life.travel?.active || countryOf(person.city) !== countryOf(life.character.city)) return;
   if (isWorkContact(person) && isCurrentCoworker(life, person)) {
     const employer = employerById.get(life.career.current!.employerId);
@@ -231,6 +233,7 @@ export function sharedMeetingPlace(life: Life, person: Contact): { kind: 'Campus
 }
 
 export function canMeetRecreationally(life: Life, person: Contact) {
+  if (activeNpcCustody(life, person.id)) return false;
   const trip = life.travel?.active;
   if (trip) return person.city === trip.destination.city || trip.companions.some(({ id }) => id === person.id);
   if (person.city === life.character.city) return true;
@@ -244,6 +247,8 @@ export function togetherInPerson(life: Life, person: Contact) {
 }
 
 export function inPersonIssue(life: Life, person: Contact, location: 'shared' | 'local' = 'shared') {
+  if (activeNpcCustody(life, person.id)) return knownNpcCustody(life, person.id) ?
+    'They are in custody. Use the facility contact options.' : 'They are unavailable for in-person activities.';
   if (takingSpace(life, person.id)) return 'They’ve asked for time apart.';
   if (location === 'local' ? canMeetRecreationally(life, person) : togetherInPerson(life, person)) return null;
   if (countryOf(person.city) !== countryOf(life.character.city)) return 'Plan an international vacation to see them in person.';

@@ -7,6 +7,7 @@ import { familyPets } from './petOwnership.ts';
 import { emigrationPetQuote, movePetsInternationally, recordPetsStaying } from './petRelocation.ts';
 import { vacationRoute } from '../data/travelRoutes.ts';
 import { activeCaseIssue } from './justice.ts';
+import { activeNpcCustody, internationalLegalIssue } from './legalStatus.ts';
 import { recordNotice } from './eventNotices.ts';
 import { hasMoveDecision, immigrationEvidenceIssue, immigrationJobOffer, immigrationPrograms, immigrationVacancies, requiresEvidence } from './immigrationEvidence.ts';
 import { introductionsList } from './introductions.ts';
@@ -38,7 +39,7 @@ function pathwayTerms(life: Life, city: City, pathway: MigrationPath, showProspe
   const financial = { employment: .65, education: .55, family: .35, independent: 1.35, returning: 0 }[pathway];
   const fee = Math.round(policy.fee * { employment: 1, education: .8, family: .7, independent: 1.25, returning: .15 }[pathway]);
   const funds = Math.round(policy.funds * financial);
-  const family = pathway === 'family' ? allContacts(life).find((person) => person.alive && countryOf(person.city) === country &&
+  const family = pathway === 'family' ? allContacts(life).find((person) => person.alive && !activeNpcCustody(life, person.id) && countryOf(person.city) === country &&
     person.age >= policy.age && (isFamily(life, person.id) || activeFor(life, person.id)) && person.bond.trust >= policy.familyTrust &&
     !communicationEnded(life, person.id)) : undefined;
   const prospect = showProspects ? migrationProspects(life, city, pathway) : undefined;
@@ -54,7 +55,9 @@ const availableFunds = (life: Life) => life.character.bank + life.wealth.savings
 export function immigrationQuote(life: Life, city: City, pathway: MigrationPath) {
   const terms = pathwayTerms(life, city, pathway, true);
   const last = life.international?.applications.findLast((entry) => countryOf(entry.city) === terms.country);
+  const legal = internationalLegalIssue(life, terms.country, pathway === 'returning' ? 'visit' : 'review');
   const issue = unavailable(life) ?? (terms.country === countryOf(life.character.city) ? 'Choose a different country.' :
+    legal ? legal :
     life.character.age < terms.policy.age ? `Independent applications open at age ${terms.policy.age}.` :
     passportStatus(life) !== 'Valid' ? 'Select a valid passport in your legal name first.' :
     last && (last.status === 'pending' || hasMoveDecision(last)) ? 'You already have an open application for this country.' :
@@ -86,7 +89,8 @@ function decide(life: Life, application: ImmigrationApplication) {
     (terms.family?.bond.trust ?? 0) / 9 + (terms.prospect ? 8 : 0) + (life.property.residence === 'family' ? 0 : 5) +
     (application.pathway === 'employment' ? Math.min(8, experience) : application.pathway === 'education' ? education : 0);
   const roll = npcRandom(life, `immigration:${terms.country}:${application.pathway}`, application.year).integer(42, 88);
-  application.reason = terms.issue ?? (passportStatus(life) !== 'Valid' ? 'The passport requirement is no longer met.' :
+  application.reason = terms.issue ?? internationalLegalIssue(life, terms.country, application.pathway === 'returning' ? 'visit' : 'review') ??
+    (passportStatus(life) !== 'Valid' ? 'The passport requirement is no longer met.' :
     reserved < terms.funds ? 'Financial reserves fell below the pathway requirement.' :
     application.pathway !== 'returning' && roll > score ? 'The review found the settlement plan and financial reserves too uncertain.' : undefined);
   application.status = application.reason ? 'rejected' : requiresEvidence(application) ? 'conditional' : 'approved';
@@ -148,7 +152,7 @@ export function migratingFamily(life: Life, id: string, destination: City) {
         profile.traits.loyalty * .17 + Math.min(10, Math.max(0, profile.savings - profile.commitments) / 2800) -
         careerCommitment - (hasDependents ? 19 : 0) + (activeFor(life, person.id) ? 10 : 0);
       const roll = npcRandom(life, `migration:${id}:${person.id}:${destination}`, life.year).integer(32, 67);
-      const reason = person.health < 40 || medicalMobilityIssue(life, 8, person.id) ||
+      const reason = activeNpcCustody(life, person.id) || person.health < 40 || medicalMobilityIssue(life, 8, person.id) ||
         communicationEnded(life, person.id) || takingSpace(life, person.id) ?
         'They are unavailable to move right now.' : minors ?
           !parentIds.includes('self') ? 'Only a legal guardian may arrange this child’s move.' :
@@ -200,7 +204,9 @@ export function emigrationQuote(life: Life, application: ImmigrationApplication,
     transport.options.includes('road'));
   const baseTotal = moving + rent + administration + imports;
   const total = baseTotal + pets.total;
-  const issue = unavailable(life) ?? activeCaseIssue(life) ?? (life.travel?.active ? 'Finish your vacation before moving.' :
+  const issue = unavailable(life) ?? activeCaseIssue(life) ??
+    internationalLegalIssue(life, terms.country, application.pathway === 'returning' ? 'visit' : 'move') ??
+    (life.travel?.active ? 'Finish your vacation before moving.' :
     !hasMoveDecision(application) || life.year > (application.decisionYear ?? application.year) + 2 ||
     application.origin !== countryOf(current) || terms.country === countryOf(current) ? 'This approval is no longer valid.' :
     life.international?.moves.at(-1)?.year === life.year ? 'You already moved countries this year.' :

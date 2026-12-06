@@ -176,6 +176,7 @@ export function validateWealth(life: Life) {
     if (category === 'freelance-income' && detail?.kind !== 'freelance') return false;
     if (category === 'legal' && detail?.kind !== 'legal') return false;
     if (category === 'prison-work' && detail?.kind !== 'prison-work') return false;
+    if ((category === 'victim-loss' || category === 'victim-compensation' || category === 'civil-legal') && detail?.kind !== 'living-law') return false;
     if (detail === undefined) continue;
     if (!obj(detail)) return false;
     switch (detail.kind) {
@@ -184,6 +185,10 @@ export function validateWealth(life: Life) {
         break;
       case 'prison-work':
         if (category !== 'prison-work' || amount < 0 || incomeSources !== undefined) return false;
+        break;
+      case 'living-law':
+        if (incomeSources !== undefined || amount === 0 ||
+          (category !== 'victim-loss' && category !== 'victim-compensation' && category !== 'civil-legal')) return false;
         break;
       case 'savings':
         if (!signed(detail.delta) || (category === 'savings-transfer' ? amount !== -detail.delta :

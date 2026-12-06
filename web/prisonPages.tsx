@@ -33,6 +33,7 @@ const visitTitles: Record<VisitMethod, string> = { visit: 'Request a Visit', cal
 export function prisonSentenceRows(life: Life, entry: PrisonRecord) {
   const terms = custodyTerms(life, entry)!;
   const supervision = supervisionUntil(life, entry);
+  const terminal = life.livingLaw?.parole.find(({ sentence }) => sentence === entry.sentence)?.completed;
   return [
     { label: 'Facility', value: entry.facility.name },
     { label: 'Status', value: entry.exit ? releaseTitles[entry.exit.reason] : 'In custody' },
@@ -44,7 +45,7 @@ export function prisonSentenceRows(life: Life, entry: PrisonRecord) {
       { label: 'Expected release', value: entry.admitted + terms.years },
     ] : [{ label: entry.exit.reason === 'death' ? 'Ended' : 'Released', value: entry.exit.year }]),
     ...(supervision !== undefined ? [{ label: 'Parole supervision',
-      value: life.year < supervision && !life.character.causeOfDeath ? `Active until ${supervision}` :
+      value: terminal?.reason === 'death' ? 'Ended at death' : life.year < supervision && !life.character.causeOfDeath ? `Active until ${supervision}` :
         life.year >= supervision ? `Completed in ${supervision}` : 'Ended at death' }] : []),
   ];
 }
@@ -78,6 +79,10 @@ function PrisonDetail({ life, entry, page, detail, go }: {
       <MenuRow title="Inmate Records" detail="People from this facility" icon="classroom" chevron
         onClick={() => go('prison-inmates', `${sentence}~history`)} />
       <MenuRow title="Incarceration History" icon="history" chevron onClick={() => go('prison-history')} />
+      {!active && !life.character.causeOfDeath && <>
+        <MenuRow title="Return to Work" icon="career" chevron onClick={() => go('career')} />
+        <MenuRow title="Continue Education" icon="study" chevron onClick={() => go('education')} />
+      </>}
     </FlatDirectory>
   </div>;
   if (page === 'prison-inmates') {

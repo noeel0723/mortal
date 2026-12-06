@@ -20,6 +20,7 @@ import { programPrerequisite, programYears, qualifiedNpc } from './npcQualificat
 import { npcSpecialtyPay } from './professionalDevelopment.ts';
 import { national } from './world.ts';
 import { worldForCity } from './internationalWorld.ts';
+import { activeNpcCustody } from './legalStatus.ts';
 import { npcNeedsRecognition } from './qualificationRecognition.ts';
 import { migrantResidence } from './residency.ts';
 import { seededRandom } from './random.ts';
@@ -57,7 +58,13 @@ export function isCurrentCoworker(life: Life, person: WorkContact) {
 }
 
 export function isWorkplaceEmployee(life: Life, person: Contact): person is WorkContact {
-  return isWorkContact(person) && person.alive && !!workplaceEmployer(life, person);
+  return isWorkContact(person) && person.alive && !activeNpcCustody(life, person.id) && !!workplaceEmployer(life, person);
+}
+
+export function interruptNpcWork(life: Life, person: Contact) {
+  if (!isWorkplaceEmployee(life, person)) return;
+  archivePosition(life, person, workplaceEmployer(life, person)!, 'incarcerated');
+  person.departure = { year: life.year, reason: 'incarcerated' };
 }
 
 export function supervisorFor(life: Life) {

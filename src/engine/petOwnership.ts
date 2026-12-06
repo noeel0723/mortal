@@ -4,6 +4,7 @@ import type { City } from '../data/geography.ts';
 import { householdMembers, spouseJoinsHouseholdMove } from './household.ts';
 import { hasMetPlayer } from './introductions.ts';
 import { record } from './journal.ts';
+import { activeNpcCustody } from './legalStatus.ts';
 import { isFamily, npcProfile } from './npcs.ts';
 import { findContact } from './school.ts';
 import { petOwnershipLimit } from './petTypes.ts';
@@ -55,7 +56,7 @@ export function petCaregivers(life: Life) {
   const parents = life.social.parents.self ?? [];
   const located = parents.flatMap((id) => {
     const person = findContact(life, id);
-    return person?.alive && person.age >= 18 && person.city === life.character.city ? [person] : [];
+    return person?.alive && !activeNpcCustody(life, id) && person.age >= 18 && person.city === life.character.city ? [person] : [];
   });
   const pair = life.social.unions?.findLast(({ people }) => people.every((id) => parents.includes(id)));
   const separate = pair && (pair.ended || pair.separation && pair.separation.resumed === undefined);
@@ -81,7 +82,7 @@ export function petCanMeet(life: Life, pet: Pet) {
   if (pet.status !== 'owned' || pet.ownership.known || life.character.age < 3 || life.character.causeOfDeath ||
     life.pending || life.travel?.active || petCity(pet) !== life.character.city) return false;
   const owner = findContact(life, petOwner(pet));
-  return !!owner?.alive && hasMetPlayer(life, owner.id) &&
+  return !!owner?.alive && !activeNpcCustody(life, owner.id) && hasMetPlayer(life, owner.id) &&
     (isFamily(life, owner.id) || owner.bond.affection >= 54 || life.social.romances.some((item) => item.person === owner.id && item.ended === null));
 }
 

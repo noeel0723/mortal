@@ -13,6 +13,7 @@ export type CustodialTerms = { id: string; years: number; paroleAfter: number };
 export type PrisonInmate = {
   person: SocialPerson; admitted: number; born: number; release: number; background: 'property' | 'public-order';
   disposition: 'reserved' | 'social' | 'methodical'; conflict: boolean; deceased?: number;
+  reintegrated?: number;
 };
 export type PrisonRecord = {
   sentence: string; caseId: string; admitted: number; processed: number;

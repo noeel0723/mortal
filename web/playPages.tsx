@@ -106,6 +106,8 @@ import { OwnedPetRows, petPages, petPageTitle, PetsPage } from './petPages';
 import { isJusticePage, justicePages, JusticePageView } from './justicePages';
 import { activePrison, incarcerationIssue } from '../src/engine/prisonState';
 import { isPrisonPage, prisonPages, PrisonPageView } from './prisonPages';
+import { isLivingLawPage, livingLawPages, LivingLawPageView, NpcLegalPanel } from './livingLawPages';
+import { knownNpcCustody } from '../src/engine/legalStatus';
 
 export const pageTitles = {
   journal: en.lifeJournal,
@@ -174,6 +176,7 @@ export const pageTitles = {
   ...petPages,
   ...justicePages,
   ...prisonPages,
+  ...livingLawPages,
   emigrate: 'Emigrate',
   'move-abroad': 'Move Abroad',
   'immigration-applications': 'Immigration Applications',
@@ -366,6 +369,12 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'prison-sentence': 'prison-history',
   'prison-history': 'justice',
   'prison-pet-care': 'prison',
+  'victim-history': 'justice',
+  'crime-report': 'victim-history',
+  'civil-disputes': 'justice',
+  'civil-case': 'civil-disputes',
+  'parole-supervision': 'justice',
+  'record-relief': 'justice',
   emigrate: 'activities',
   'move-abroad': 'emigrate',
   'immigration-applications': 'emigrate',
@@ -407,6 +416,9 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
     origin === 'prison-sentence')) parent = origin;
   const petRouteTail = detail?.split('~').slice(2).join('~');
   let petBackDetail: string | undefined;
+  if (page === 'civil-case' && origin === 'obligations') parent = 'legal-fines';
+  if (page === 'civil-case' && origin?.startsWith('victim-')) { parent = 'crime-report'; petBackDetail = origin; }
+  if (page === 'crime-report' && origin === 'unreported') petBackDetail = origin;
   if (page === 'legal-case' && origin === 'prison-sentence') petBackDetail = subpage;
   if (page === 'prison-inmates' && origin === 'history') {
     parent = 'prison-sentence';
@@ -730,7 +742,8 @@ function PersonRow({ person, life, detail, onClick, opensDialog, disabled }: {
   person: Contact; life?: Life; detail?: string; onClick?: () => void; opensDialog?: boolean; disabled?: boolean;
 }) {
   const role = contactRole(person, life);
-  return <MenuRow title={person.name} avatar={<Portrait appearance={person.appearance} age={person.age} gender={person.gender} />} onClick={onClick}
+  return <MenuRow title={person.name} avatar={<Portrait appearance={person.appearance} age={person.age} gender={person.gender}
+    context={knownNpcCustody(life, person.id) ? 'incarcerated' : undefined} />} onClick={onClick}
     opensDialog={opensDialog} disabled={disabled}
     detail={detail ?? `${role} · ${person.alive ? en.age(person.age) : 'Deceased'}`}>
     <PageMeter label="Affection" value={person.bond.affection} />
@@ -745,7 +758,8 @@ function RelationshipRow({ life, person, roster, rosterRole, originDetail, onCli
   const label = [rosterRole ?? contactRole(person, roster ? undefined : life), originDetail].filter(Boolean).join(' · ');
   return <button type="button" className={`relationship-entry${roster ? ' relationship-entry--roster' : ''}`}
     aria-label={person.name} aria-describedby={id} onClick={onClick}>
-    <span className="relationship-avatar" aria-hidden="true"><Portrait appearance={person.appearance} age={person.age} gender={person.gender} focusFace /></span>
+    <span className="relationship-avatar" aria-hidden="true"><Portrait appearance={person.appearance} age={person.age} gender={person.gender} focusFace
+      context={knownNpcCustody(life, person.id) ? 'incarcerated' : undefined} /></span>
     <span className="relationship-copy">
       <span className="relationship-name"><strong>{person.name}</strong> <span id={id}>{label}</span></span>
       {person.alive ? <span className="relationship-meter">
@@ -1547,6 +1561,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
 
   if (isJusticePage(page)) return <JusticePageView life={life} page={page} detail={detail} go={go} />;
   if (isPrisonPage(page)) return <PrisonPageView life={life} page={page} detail={detail} go={go} />;
+  if (isLivingLawPage(page)) return <LivingLawPageView life={life} page={page} detail={detail} go={go} />;
   if (incarcerated && !['activities', 'assets', 'finances', 'transactions', 'asset-records', 'career-history', 'records', 'player-profile',
     'medical-records', 'doctor', 'family-tree', 'person-info', 'tree-person-info', 'relationship-history', 'settings', 'summary',
     'veterinarian', 'pet-medical', 'stats', 'world', 'world-news', 'world-history', 'owned-assets', 'banking', 'loans', 'retirement',
@@ -2053,6 +2068,11 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'class-person-info': {
       if (!person) return <p className="play-empty">This character is unavailable.</p>;
       const contact = person;
+      const detained = knownNpcCustody(life, contact.id);
+      if (detained) return <PageGroup title={contact.name}>
+        <PersonRow life={life} person={contact} detail={`In custody · ${relationshipCondition(life, contact)}`} />
+        <NpcLegalPanel life={life} person={contact.id} />
+      </PageGroup>;
       const { relationship, remote, interactions } = contactMenus(life, contact);
       const overview = relationshipOverview(life, contact);
       const memories = contactHistory(life, contact);
@@ -2126,6 +2146,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
             <div><strong>{contact.name}</strong><p>{contactRole(contact, life)}</p></div>
           </div>
           <Rows items={contactProfileRows(life, contact)} />
+          <NpcLegalPanel life={life} person={contact.id} controls={false} />
           {showPets && <MenuRow icon="pet" title="Pets" chevron onClick={openPets} />}
           <section className="detail-bond"><h3>Your bond</h3>
             {contactBondRows(contact).map((row) => <PageMeter key={row.label} {...row} />)}

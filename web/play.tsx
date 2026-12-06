@@ -229,6 +229,10 @@ export function Play({ life, page, personId, go, home, newLife }: {
             onClick={() => void dispatch(dismiss).then((saved) => { if (saved) go('doctor', careOrigin); })}>Open Doctors</Button>}
           {dismiss && incarcerated && popup.title === 'Prison Admission' && <Button icon="court" disabled={busy}
             onClick={() => void dispatch(dismiss).then((saved) => { if (saved) go('prison'); })}>Open Prison</Button>}
+          {dismiss && (popup.title === 'Victim Incident' || popup.title === 'Civil Dispute') && <Button icon="court" disabled={busy}
+            onClick={() => void dispatch(dismiss).then((saved) => {
+              if (saved) go(popup.title === 'Civil Dispute' ? 'civil-disputes' : 'victim-history');
+            })}>Open Justice Records</Button>}
           {managePrescription && <Button icon="glasses" disabled={busy} onClick={() => void dispatch(dismiss).then((saved) => {
             if (saved) go('accessories', visiblePage === 'doctor' && personId ? `doctor~${personId}` : 'doctor');
           })}>Manage Prescription Frames</Button>}

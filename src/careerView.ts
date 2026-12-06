@@ -11,6 +11,7 @@ import { meetsJobQualification } from './engine/academicRequirements.ts';
 import type { CareerAction, EmploymentType, Industry, JobApplication } from './engine/careerTypes.ts';
 import { financeLabels, livingBudget, outstanding, transactionCategory } from './engine/finance.ts';
 import { legalObligations } from './engine/justice.ts';
+import { civilRemaining } from './engine/legalStatus.ts';
 import { livingCategories } from './engine/financeTypes.ts';
 import { indexedCents } from './engine/pricing.ts';
 import { activeSpecialty, professionalYears, specialtyAllowance } from './engine/professionalDevelopment.ts';
@@ -225,7 +226,8 @@ export function financeOverview(life: Life, year: number) {
   const country = national(life.world);
   const baselineBalance = indexedCents(life.character.bank, indexBase * indexBase / country.priceIndex);
   const projection = Object.values(livingBudget(life)).reduce((sum, cost) => sum + cost, 0);
-  const legalDue = year === life.year ? legalObligations(life).reduce((amount, entry) => amount + entry.remaining, 0) : 0;
+  const legalDue = year === life.year ? legalObligations(life).reduce((amount, entry) => amount + entry.remaining, 0) +
+    (life.livingLaw?.civil ?? []).reduce((amount, entry) => amount + (entry.direction === 'respondent' ? civilRemaining(entry) : 0), 0) : 0;
   let net = 0;
   let petAcquisitionCosts = 0;
   let veterinaryCosts = 0;
@@ -261,6 +263,9 @@ export function financeOverview(life: Life, year: number) {
     { label: 'Tuition paid', value: money(Math.abs(totals.get('tuition') ?? 0)) },
     ...(totals.has('medical') ? [{ label: 'Doctor visits', value: money(Math.abs(totals.get('medical')!)) }] : []),
     ...(totals.has('legal') ? [{ label: 'Legal expenses paid', value: money(-(totals.get('legal') ?? 0)) }] : []),
+    ...(totals.has('victim-loss') ? [{ label: 'Documented victim losses', value: money(-(totals.get('victim-loss') ?? 0)) }] : []),
+    ...(totals.has('victim-compensation') ? [{ label: 'Victim compensation received', value: money(totals.get('victim-compensation') ?? 0) }] : []),
+    ...(totals.has('civil-legal') ? [{ label: 'Net civil payments', value: money(totals.get('civil-legal') ?? 0) }] : []),
     ...(legalDue ? [{ label: 'Outstanding legal obligations', value: money(legalDue) }] : []),
     ...(totals.has('shopping') ? [{ label: 'Asset purchases', value: money(Math.abs(totals.get('shopping')!)) }] : []),
     ...(petAcquisitionCosts ? [{ label: 'Pet acquisitions', value: money(petAcquisitionCosts) }] : []),

@@ -10,6 +10,8 @@ import { localExpense } from './pricing.ts';
 import { findContact } from './school.ts';
 import { admitToPrison, sentenceId } from './prison.ts';
 import { activePrison } from './prisonState.ts';
+import { activeSupervision } from './legalStatus.ts';
+import { noteNewConviction } from './livingLaw.ts';
 import type { CustodialTerms } from './prisonTypes.ts';
 import type { Life } from './types.ts';
 
@@ -113,6 +115,7 @@ function resolveCase(life: Life, legalCase: LegalCase, verdict: LegalVerdict, st
   const costs = obligations.map(({ kind, amount }) => kind === 'fine' ? `a ${money(amount)} fine` : `${money(amount)} in restitution`);
   record(life, 'community', `${story}${costs.length ? ` I owe ${costs.join(' and ')}.` : ''}`,
     verdict === 'ended' ? {} : { stress: verdict === 'convicted' || verdict === 'juvenile-finding' ? 4 : -3 });
+  if (verdict === 'convicted') noteNewConviction(life, legalCase);
 }
 
 function respondPolice(life: Life, legalCase: LegalCase, incident: Incident, response: typeof policeResponses[number]) {
@@ -157,7 +160,7 @@ function attendCourt(life: Life, legalCase: LegalCase, incident: Incident) {
   } else {
     const prior = life.justice!.cases.filter(({ result }) => result?.verdict === 'convicted').length;
     const range = custodialRange(offense);
-    if (range && (incident.completed || offense.severity === 5 || roll > 80)) {
+    if (range && !activeSupervision(life).length && (incident.completed || offense.severity === 5 || roll > 80)) {
       const policy = prisonPolicy(incident.country);
       const severity = npcRandom(life, `justice:sentence:${legalCase.id}`, incident.year).integer(range[0], range[1]);
       const years = Math.max(2, Math.round(severity * policy.durationFactor) - (incident.completed ? 0 : 1));

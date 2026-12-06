@@ -3,6 +3,7 @@ import type { CountryId } from '../data/geography.ts';
 import { policyForCountry } from '../data/nationalPolicies.ts';
 import { recordNotice } from './eventNotices.ts';
 import { postTransaction } from './journal.ts';
+import { internationalLegalIssue } from './legalStatus.ts';
 import { allContacts, npcRandom, remember } from './npcs.ts';
 import { citizenshipReceipt, dependentResidencyReceipt, residencyReceipt } from './migrationTypes.ts';
 import type { Citizenship, InternationalState, MigrationRecord, NpcResidence, NpcResidencyChange } from './migrationTypes.ts';
@@ -208,8 +209,10 @@ export function naturalizationQuote(life: Life) {
   const fee = policy.naturalizationFee;
   const score = Math.round(life.character.attributes.smarts * .35 + life.character.attributes.discipline * .30 +
     life.character.attributes.charisma * .15 + Math.min(20, current.years * 2));
+  const legal = internationalLegalIssue(life, current.country, 'citizenship');
   const issue = life.pending || life.character.causeOfDeath ? 'Resolve the current life event first.' :
     current.type === 'Citizen' ? 'You already hold citizenship here.' : current.type !== 'Permanent Resident' ? 'Permanent residency is required.' :
+    legal ? legal :
     current.years < policy.citizenshipYears ? `Complete ${policy.citizenshipYears} years of continuous residence.` :
     life.character.age < policy.age ? `Available from age ${policy.age}.` :
     life.character.bank < fee || life.character.bank + life.wealth.savings - fee < policy.funds / 2 ? 'Additional financial reserves are required.' :

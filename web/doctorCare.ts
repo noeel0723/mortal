@@ -30,7 +30,7 @@ export function doctorRoute(detail?: string) {
   const [origin, ...parts] = (detail ?? '').split('~');
   const contactPage = origin === 'person' || origin === 'class-person' || origin === 'tree-person' || origin === 'work-person' ? origin : undefined;
   const returnPage = contactPage ?? (origin === 'journal' || origin === 'player-profile' || origin === 'school-nurse' ||
-      origin === 'style-care' || origin === 'plastic-surgery' || origin === 'prison' ? origin : 'activities');
+      origin === 'style-care' || origin === 'plastic-surgery' || origin === 'prison' || origin === 'parole-supervision' ? origin : 'activities');
   return { returnPage, returnDetail: parts.join('~') || undefined, patient: contactPage ? parts[0] ?? '' : playerPatient,
     initialService: origin === 'style-care' && parts[0] === 'oral' ? 'dental' : undefined } as const;
 }

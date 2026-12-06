@@ -14,6 +14,7 @@ import { jobCompetencies } from '../data/skillLinks.ts';
 import { recordNotice } from './eventNotices.ts';
 import { interviewQuestion } from './interview.ts';
 import { clamp, record } from './journal.ts';
+import { careerLegalIssue, hiringRecordPenalty, reintegrationCredit } from './legalStatus.ts';
 import { lifestyleReadiness } from './lifestyleState.ts';
 import { onMedicalLeave } from './medicalFunction.ts';
 import { npcRandom } from './npcs.ts';
@@ -99,6 +100,8 @@ export function jobMinimumAge(job: Job, city: City) {
 }
 
 export function jobRequirementsIssue(life: Life, job: Job, immigrationProspect = false) {
+  const legal = careerLegalIssue(life, job);
+  if (legal) return legal;
   const age = jobMinimumAge(job, life.character.city);
   if (life.character.age < age) return `Available from age ${age}.`;
   if (life.career.retiredYear !== null) return 'You have retired.';
@@ -226,7 +229,8 @@ function applicationScore(life: Life, vacancy: Vacancy) {
   return attributes.smarts * .13 + attributes.discipline * .17 + attributes.charisma * .13 + attributes.health * .09 +
     attributesForRole * .32 + grade * .07 + life.career.reputation * .12 + Math.min(12, relevant * 3) +
     (matched.length ? 5 : 0) + (!job.qualification ? 5 : 0) + jobSkillStrength(life, job) * .13 +
-    Math.min(6, clubMerit * 2) + Math.min(5, academicMerit) + contextualStyle(life, 'interview') - recentDismissalPenalty(life, job);
+    Math.min(6, clubMerit * 2) + Math.min(5, academicMerit) + contextualStyle(life, 'interview') -
+    recentDismissalPenalty(life, job) - hiringRecordPenalty(life, job) + reintegrationCredit(life);
 }
 
 function shortlisted(life: Life, vacancy: Vacancy) {

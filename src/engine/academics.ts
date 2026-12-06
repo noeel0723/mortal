@@ -11,6 +11,7 @@ import { jobById } from '../data/jobs.ts';
 import type { Program } from '../data/academics.ts';
 import { educationLabels } from '../data/veyra.ts';
 import { introductionsList, recordFirstMeeting } from './introductions.ts';
+import { academicLegalIssue } from './legalStatus.ts';
 import { clamp, record } from './journal.ts';
 import { lifestyleReadiness } from './lifestyleState.ts';
 import { medicalFocusPenalty, onMedicalLeave } from './medicalFunction.ts';
@@ -147,6 +148,8 @@ export function latestApplication(life: Life, programId: string) {
 }
 
 function issueForApplication(life: Life, program: Program, existingOffer: boolean) {
+  const legal = academicLegalIssue(life, program);
+  if (legal) return legal;
   const minimumAge = programAdmissionAge(program);
   if (life.character.age < minimumAge) return `Applications open at age ${minimumAge}.`;
   if (life.academic.enrollment) return 'Finish or leave your current program first.';

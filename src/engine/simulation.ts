@@ -13,6 +13,9 @@ import { performPetAction } from './pets.ts';
 import { activeCaseIssue, closeJusticeOnDeath, performJusticeAction } from './justice.ts';
 import { closePrisonBoundary, performPrisonAction, reconcilePrisonCare, settlePrisonYear } from './prison.ts';
 import { activePrison, incarcerationIssue } from './prisonState.ts';
+import { advanceCivilFinance, advanceVictimsAndCivil } from './civilJustice.ts';
+import { performLivingLaw, settleSupervision } from './livingLaw.ts';
+import { advanceNpcJustice, introduceReleasedInmates, livingLawState, reassessLegalCare, reconcileNpcPetCare } from './npcJustice.ts';
 import { advancePets } from './petProgress.ts';
 import { advanceNpcPets } from './petHousehold.ts';
 import { noteHouseholdPetChanges, syncPetOwners } from './petOwnership.ts';
@@ -173,6 +176,7 @@ function ageUp(life: Life) {
   }
   ageWorkplace(life, maxAge, aged);
   ageNewPeople(life, maxAge, aged);
+  reassessLegalCare(life);
   if (incarceratedYear) {
     reconcilePrisonCare(life);
     settlePrisonYear(life);
@@ -186,6 +190,10 @@ function ageUp(life: Life) {
   const medicalCause = advanceIllnesses(life, age < maxAge);
   advanceReproductiveHealth(life);
   advanceNpcLives(life, elapsedWorld, elapsedCountries);
+  advanceNpcJustice(life, false);
+  reassessLegalCare(life);
+  if (incarceratedYear) reconcilePrisonCare(life);
+  reconcileNpcPetCare(life);
   advancePets(life, elapsedWorld, elapsedCountries);
   reconcileCustody(life);
   advanceNeighborhood(life);
@@ -196,6 +204,7 @@ function ageUp(life: Life) {
     (age >= 72 && random.next() < (age - 69) / 650 + (100 - character.attributes.health) / 1800);
   if (dies) {
     character.causeOfDeath = character.attributes.health === 0 ? medicalCause ?? 'Declining health' : 'Natural causes';
+    settleSupervision(life);
     closePrisonBoundary(life);
     if (life.lifestyle?.gym) life.lifestyle.gym.status = 'cancelled';
     archivePatientCases(life, playerPatient);
@@ -270,6 +279,13 @@ function ageUp(life: Life) {
   advanceNpcPets(life);
   if (!incarceratedYear) offerPetEvent(life);
   if (incarceratedYear) closePrisonBoundary(life);
+  if (livingLawState(life).lastYear !== life.year) {
+    settleSupervision(life);
+    introduceReleasedInmates(life);
+    advanceCivilFinance(life);
+    advanceVictimsAndCivil(life, advanceNpcJustice(life, true, false));
+    livingLawState(life).lastYear = life.year;
+  }
   recordValuation(life);
   life.random = random.state;
 }
@@ -344,6 +360,12 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
   if (compatibilityIssue) return { error: compatibilityIssue };
   const life = structuredCloneLife(previous);
   switch (action.type) {
+    case 'victim-report': case 'civil-file': case 'civil-settlement': case 'civil-counsel':
+    case 'civil-hearing': case 'civil-payment': case 'npc-legal-contact': case 'record-relief': {
+      const issue = performLivingLaw(life, action);
+      if (issue) return { error: issue };
+      break;
+    }
     case 'prison-activity': case 'prison-inmate': case 'prison-job': case 'prison-course': case 'prison-contact': case 'prison-parole': {
       const issue = performPrisonAction(life, action);
       if (issue) return { error: issue };
@@ -800,6 +822,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
 function structuredCloneLife(life: Life): Life {
   return {
     ...life,
+    ...(life.livingLaw ? { livingLaw: { ...life.livingLaw } } : {}),
     ...(life.travel ? { travel: { ...life.travel, ...(life.travel.passports ? { passports: { ...life.travel.passports } } : {}), history: [...life.travel.history],
       ...(life.travel.passportHistory ? { passportHistory: [...life.travel.passportHistory] } : {}) } } : {}),
     ...(life.international ? { international: { ...life.international, archivedWorlds: { ...life.international.archivedWorlds },

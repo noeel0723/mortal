@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { crimes, custodialRange, legalInstitution, offenseFor, offenseSeverity } from '../src/data/crimes';
 import type { CrimeId } from '../src/data/crimes';
 import { countries } from '../src/data/geography';
@@ -9,6 +9,7 @@ import { activeCase, counselTitles, incidentFor, incidentStory, legalCaregivers,
 import { findContact } from '../src/engine/school';
 import { makeNpc } from '../src/engine/npcs';
 import { activePrison, prisonForCase } from '../src/engine/prisonState';
+import { civilRemaining } from '../src/engine/legalStatus';
 import type { Life } from '../src/engine/types';
 import { money } from '../src/i18n/en';
 import { useGame } from './browserStore';
@@ -16,11 +17,12 @@ import { DetailDialog } from './detailDialog';
 import { FlatDirectory, MenuRow } from './playDirectory';
 import { Portrait } from './portraits';
 import { prisonSentenceRows } from './prisonPages';
+import { LivingLawDirectory } from './livingLawPages';
 import type { Navigate } from './playPages';
 import { Button, Feedback, Icon, Rows } from './ui';
 
 export const justicePages = {
-  crime: 'Crime', justice: 'Justice', 'legal-case': 'Legal Case', 'legal-fines': 'Outstanding Fines',
+  crime: 'Crime', justice: 'Justice', 'legal-case': 'Legal Case', 'legal-fines': 'Outstanding Obligations',
   'criminal-record': 'Criminal Record', 'legal-history': 'Legal History', 'juvenile-history': 'Juvenile History',
   'incident-history': 'Incident History',
 } as const;
@@ -147,8 +149,10 @@ function CasePage({ life, legalCase, incident, go }: { life: Life; legalCase: Le
   const dismiss = () => { if (!busy) setSelection(undefined); };
   const payment = selection?.kind === 'payment' && obligations.find(({ id }) => id === selection.obligation);
   const prison = prisonForCase(life, legalCase.id);
+  const relief = life.livingLaw?.relief.find(({ caseId }) => caseId === legalCase.id);
   const duty = stage === 'encounter' ? 'police-duty' : stage === 'court' ? 'judicial-duty' : undefined;
-  const official = duty && makeNpc(life, `${legalCase.id}-${duty}`, 41, 'Acquaintance', undefined, { city: incident.city });
+  const official = useMemo(() => duty && makeNpc(life, `${legalCase.id}-${duty}`, 41, 'Acquaintance', undefined, { city: incident.city }),
+    [duty, incident.city, legalCase.id, life]);
   return <section className="legal-case-profile" aria-label="Legal case details">
     {official && <div className="legal-official detail-identity">
       <Portrait appearance={official.appearance} age={official.age} gender={official.gender} context={duty} />
@@ -170,6 +174,7 @@ function CasePage({ life, legalCase, incident, go }: { life: Life; legalCase: Le
       ...(plea ? [{ label: 'Response to charge', value: plea === 'accept' ? 'Accepted' : 'Contested' }] : []),
       ...(result ? [{ label: 'Verdict', value: verdictTitles[result.verdict] }, { label: 'Resolution year', value: result.year },
         { label: 'Disposition', value: sentenceTitles[result.sentence] }] : []),
+      ...(relief ? [{ label: 'Disclosure relief', value: `${relief.granted ? 'Granted' : 'Declined'} in ${relief.year}` }] : []),
     ]} />
     {prison && <>
       <Rows items={prisonSentenceRows(life, prison)} />
@@ -243,16 +248,19 @@ export function JusticePageView({ life, page, detail, go }: { life: Life; page: 
   const state = life.justice;
   const active = activeCase(life);
   const outstanding = legalObligations(life).filter(({ remaining }) => remaining > 0);
+  const civilDue = (life.livingLaw?.civil ?? []).filter((entry) => entry.direction === 'respondent' && civilRemaining(entry) > 0);
   if (page === 'justice') return <FlatDirectory label="Justice menu">
     {active && <MenuRow title="Active Case" icon="court" detail={stageTitles[active.stage]} chevron onClick={() => go('legal-case', active.id)} />}
     {activePrison(life) && <MenuRow title="Prison" icon="court" chevron onClick={() => go('prison')} />}
-    <MenuRow title="Outstanding Fines" icon="bank" detail={outstanding.length ? money(outstanding.reduce((total, item) => total + item.remaining, 0)) :
-      'Review fines and restitution'} chevron onClick={() => go('legal-fines')} />
+    <MenuRow title="Outstanding Obligations" icon="bank" detail={outstanding.length || civilDue.length ?
+      money(outstanding.reduce((total, item) => total + item.remaining, 0) + civilDue.reduce((total, item) => total + civilRemaining(item), 0)) :
+      'Review fines, restitution, and civil awards'} chevron onClick={() => go('legal-fines')} />
     <MenuRow title="Criminal Record" icon="files" detail="Adult convictions" chevron onClick={() => go('criminal-record')} />
     <MenuRow title="Legal History" icon="history" detail="Completed legal cases" chevron onClick={() => go('legal-history')} />
     <MenuRow title="Incarceration History" icon="history" detail="Sentences, release and supervision" chevron onClick={() => go('prison-history')} />
     <MenuRow title="Juvenile History" icon="files" detail="Child and juvenile proceedings" chevron onClick={() => go('juvenile-history')} />
     <MenuRow title="Incident History" icon="work" detail="Recorded offense attempts and outcomes" chevron onClick={() => go('incident-history')} />
+    <LivingLawDirectory life={life} go={go} />
   </FlatDirectory>;
   if (page === 'legal-case') {
     const legalCase = state?.cases.find(({ id }) => id === detail?.split('~')[0]);
@@ -261,12 +269,14 @@ export function JusticePageView({ life, page, detail, go }: { life: Life; page: 
       <p className="play-empty">This legal case is unavailable.</p>;
   }
   if (page === 'legal-fines') return <FlatDirectory label={justicePages[page]}>
-    {!outstanding.length && <p className="play-empty">You have no outstanding legal fines or restitution.</p>}
+    {!outstanding.length && !civilDue.length && <p className="play-empty">You have no outstanding legal obligations.</p>}
     {outstanding.map(({ legalCase, obligation, remaining }) => {
       const incident = incidentFor(life, legalCase.incident)!;
       return <MenuRow key={obligation.id} icon="bank" title={`${penaltyTitle[obligation.kind]} · ${offenseFor(incident.offense)!.title}`}
         detail={`${money(remaining)} outstanding · ${legalCase.result!.year}`} chevron onClick={() => go('legal-case', `${legalCase.id}~${page}`)} />;
     })}
+    {civilDue.map((entry) => <MenuRow key={entry.id} icon="court" title="Civil Award" detail={`${money(civilRemaining(entry))} outstanding`}
+      chevron onClick={() => go('civil-case', `${entry.id}~obligations`)} />)}
   </FlatDirectory>;
   if (page === 'incident-history') return <FlatDirectory label={justicePages[page]}>
     {!state?.incidents.length && <p className="play-empty">You have no recorded incidents.</p>}

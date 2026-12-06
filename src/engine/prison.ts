@@ -10,6 +10,8 @@ import { dependentChildren, householdMembers } from './household.ts';
 import { clamp, postTransaction, record } from './journal.ts';
 import { allContacts, ensureNpc, isFamily, makeNpc, npcProfile, npcRandom, remember } from './npcs.ts';
 import { progressNpcHairAtBoundary } from './npcAppearance.ts';
+import { activeNpcCustody } from './legalStatus.ts';
+import { retainReleasedCare } from './npcJustice.ts';
 import { ownedPets, petCaregivers, petCity } from './petOwnership.ts';
 import { localExpense } from './pricing.ts';
 import { inmateInteractions, visitMethods } from './prisonTypes.ts';
@@ -38,7 +40,7 @@ function savePrison(life: Life, entry: PrisonRecord) {
 }
 
 function localAdult(life: Life, person: Contact | undefined, city = life.character.city): person is Contact {
-  return !!person?.alive && person.age >= 18 && person.city === city;
+  return !!person?.alive && person.age >= 18 && person.city === city && !activeNpcCustody(life, person.id);
 }
 
 export function reconcilePrisonCare(life: Life, initial = false) {
@@ -51,7 +53,8 @@ export function reconcilePrisonCare(life: Life, initial = false) {
   for (const child of dependentChildren(life)) {
     const parents = life.social.parents[child.id] ?? [];
     const candidate = findContact(life, parents.find((id) => id !== 'self'));
-    const other = candidate?.alive && candidate.age >= 18 && countryOf(candidate.city) === countryOf(child.city) ? candidate : undefined;
+    const other = candidate?.alive && candidate.age >= 18 && countryOf(candidate.city) === countryOf(child.city) &&
+      !activeNpcCustody(life, candidate.id) ? candidate : undefined;
     const previous = findContact(life, entry.childCare[child.id]);
     const guardian = other ?? (localAdult(life, previous, child.city) ? previous : localFamily.find(({ city }) => city === child.city));
     children[child.id] = guardian?.id ?? 'family-services';
@@ -120,6 +123,7 @@ function exitPrison(life: Life, entry: PrisonRecord, reason: NonNullable<PrisonR
     record(life, 'life', `My incarceration at ${entry.facility.name} ended with my death.`);
     return;
   }
+  retainReleasedCare(life, entry.childCare);
   recordNotice(life, 'life', reason === 'parole' ? 'Released on Parole' : 'Sentence Completed', reason === 'parole' ?
     'I left prison on parole and will remain under supervision for the rest of my original sentence.' :
     'I finished serving my sentence and returned to life outside prison.', { stress: -9, happiness: 7 });

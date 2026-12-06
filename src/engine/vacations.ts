@@ -3,6 +3,7 @@ import type { CountryId } from '../data/geography.ts';
 import { policyForCity, policyForCountry } from '../data/nationalPolicies.ts';
 import { vacationRoute } from '../data/travelRoutes.ts';
 import { activeCaseIssue } from './justice.ts';
+import { activeNpcCustody, internationalLegalIssue } from './legalStatus.ts';
 import { communicationEnded, activeFor, takingSpace } from './relationships.ts';
 import { hasMetPlayer, introductionsList } from './introductions.ts';
 import { medicalMobilityIssue } from './medicalFunction.ts';
@@ -65,7 +66,7 @@ export function passportQuote(life: Life, change: Extract<TravelAction, { type: 
   const fee = change === 'update' ? Math.round(rules.passport.fee * .4) : rules.passport.fee;
   const guardianApproval = vacationRequiresGuardian(life) || life.character.age < rules.adulthood;
   const guardian = guardianApproval ? allContacts(life).find((person) => {
-    if (!person.alive || !isGuardian(life, person)) return false;
+    if (!person.alive || activeNpcCustody(life, person.id) || !isGuardian(life, person)) return false;
     const { traits } = npcProfile(life, person);
     return (person.bond.trust * .48 + person.bond.affection * .22 + traits.empathy * .30) >=
       npcRandom(life, `passport-consent:${person.id}`, life.year).integer(32, 58);
@@ -114,7 +115,7 @@ export function updatePassport(life: Life, change: Extract<TravelAction, { type:
 
 export function vacationCompanions(life: Life, group: VacationPlan['group']) {
   if (group === 'solo') return [];
-  return allContacts(life).filter((person) => person.alive && hasMetPlayer(life, person.id) &&
+  return allContacts(life).filter((person) => person.alive && !activeNpcCustody(life, person.id) && hasMetPlayer(life, person.id) &&
     person.city === life.character.city && !communicationEnded(life, person.id) && !takingSpace(life, person.id) &&
     (group === 'partner' ? activeFor(life, person.id) : group === 'family' ? isFamily(life, person.id) :
       'friend' in person && person.friend && !npcProfile(life, person).formerFriend));
@@ -156,6 +157,8 @@ export function vacationQuote(life: Life, plan: VacationPlan) {
   if (!route.options.includes(plan.transport)) return { issue: 'This route does not support that transportation.' };
   const country = countryOf(plan.destination);
   const international = country !== countryOf(origin);
+  const legal = international && internationalLegalIssue(life, country, 'visit');
+  if (legal) return { issue: legal };
   const adultAge = travelAdulthood(origin, plan.destination);
   const market = travelMarket(life, plan.destination);
   const party = plan.companions.length + 1;
