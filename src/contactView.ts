@@ -30,7 +30,7 @@ import type { Emoji } from './theme/tokens.ts';
 import { money } from './i18n/en.ts';
 
 const presentation: Record<RelationshipActivity, { label: string; icon: Emoji; detail: string }> = {
-  'ask-allowance': { label: 'Ask for Pocket Money', icon: 'bank', detail: 'Ask for a small allowance once per year.' },
+  'ask-allowance': { label: 'Ask for Pocket Money', icon: 'bank', detail: 'Receive pocket money from this parent up to twice a year.' },
   'thank-parent': { label: 'Say Thank You', icon: 'thanks', detail: 'Show appreciation for their care.' },
   'family-time': { label: 'Spend Time Together', icon: 'together', detail: 'Share an afternoon and unwind together.' },
   'ask-advice': { label: 'Ask for Advice', icon: 'guidance', detail: 'Get their perspective on something on your mind.' },

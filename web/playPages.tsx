@@ -11,8 +11,7 @@ import { afterpartyVisible, nightlife, nightlifeAge, nightlifeCompanions, nightl
 import type { NightlifeAction, NightlifeId } from '../src/engine/nightlife';
 import { walkIssue, walkMinutes, walkPaces, wellbeingIssue } from '../src/engine/wellbeing';
 import type { WalkPlan } from '../src/engine/wellbeing';
-import { lifestyleDetails, lifestyleFacts, lifestylePages, mindAndBodyGroups } from '../src/lifestyleView';
-import type { LifestyleGroup } from '../src/lifestyleView';
+import { dietControls, gymControls, lifestyleFacts, lifestylePages, mindAndBodyQuickActions } from '../src/lifestyleView';
 import { isSocialPage, localSocialGroups, localSocialTitle, socialPages } from '../src/localSocialView';
 import { assetById, assetKinds } from '../src/data/shops';
 import { institutions, programById, schoolCampuses } from '../src/data/academics';
@@ -200,7 +199,6 @@ export const pageTitles = {
   threesome: 'Threesome',
   'mind-body': 'Mind & Body',
   nightlife: 'Nightlife',
-  'wellbeing-routines': 'Wellbeing & Routines',
   'salon-spa': 'Salon & Spa',
   ...lifestylePages,
   ...entertainmentPages,
@@ -342,9 +340,8 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   threesome: 'love',
   'mind-body': 'activities',
   nightlife: 'activities',
-  'wellbeing-routines': 'statistics',
   'salon-spa': 'activities',
-  fitness: 'wellbeing-routines', nutrition: 'wellbeing-routines', sleep: 'wellbeing-routines', mental: 'wellbeing-routines', leisure: 'wellbeing-routines',
+  diet: 'mind-body', gym: 'mind-body',
   entertainment: 'activities',
   'entertainment-cinema': 'entertainment',
   'entertainment-tv': 'entertainment',
@@ -356,7 +353,6 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'entertainment-history': 'entertainment',
   'shared-recreation': 'entertainment',
   'recreation-invitation': 'entertainment',
-  'my-lifestyle': 'wellbeing-routines', 'wellbeing-history': 'wellbeing-routines', 'shared-wellbeing': 'wellbeing-routines', gym: 'fitness',
   skills: 'statistics',
   'skill-training': 'activities',
   skill: 'skills',
@@ -431,12 +427,12 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if (doctorBack) parent = doctorBack.returnPage;
   if (accessoriesBack) parent = 'doctor';
   if (page === 'accessories' && detail === 'outfit') parent = 'accessories';
-  if ((page === 'local-library' || page === 'gym') && detail === 'mind-body') parent = 'mind-body';
+  if (page === 'local-library' && (detail === 'mind-body' || detail === 'mind-body~statistics')) parent = 'mind-body';
+  if (page === 'mind-body' && detail === 'statistics') parent = 'statistics';
   if (page === 'local-library' && detail === 'education') parent = 'education';
   if (page === 'local-library' && detail === 'entertainment') parent = 'entertainment';
   if (page === 'communities' && detail === 'hobbies') parent = 'hobbies';
   if (page === 'entertainment-tv' && detail) parent = 'entertainment-tv';
-  if (page === 'wellbeing-routines' && detail === 'mind-body') parent = 'mind-body';
   if (page === 'records' && detail === 'player-profile') parent = 'player-profile';
   if (page === 'reproductive-care' && (detail === 'journal' || detail === 'player-profile')) parent = detail;
   const [detailId, origin, subpage, clubOrigin] = detail?.split('~') ?? [];
@@ -508,7 +504,6 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   const acquaintanceParent = page === 'person' ? acquaintanceSource(origin) : undefined;
   if (acquaintanceParent) parent = subpage ? 'acquaintance-group' : 'acquaintance-source';
   if (page === 'class-person' && origin === 'faculty') parent = 'faculty';
-  if (page === 'wellbeing-history' && detail === 'statistics') parent = 'statistics';
   if (page === 'love-life' && detail === 'love') parent = 'love';
   if (page === 'loans' && detail === 'finances') parent = 'finances';
   if (page === 'shop-category' && (detail === 'cars' || detail === 'motorcycles')) parent = 'vehicle-shopping';
@@ -520,13 +515,16 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   }
   const trainingCategory = page === 'skill' ? skillCategory(detail?.split('~')[1]) : undefined;
   if (trainingCategory) parent = 'skill-training';
-  const parentDetail = hobbyBackDetail ?? petBackDetail ?? (page === 'pet-breed' ? petBreedFor(detail)?.species :
+  const wellbeingBackDetail = ((page === 'gym' || page === 'diet') && detail === 'statistics') ||
+    (page === 'local-library' && detail === 'mind-body~statistics') ? 'statistics' : undefined;
+  const parentDetail = hobbyBackDetail ?? petBackDetail ?? wellbeingBackDetail ?? (page === 'pet-breed' ? petBreedFor(detail)?.species :
     vacationFromWorld ? 'world' : doctorBack ? doctorBack.returnDetail : accessoriesBack ? detail?.slice(7) :
     page === 'world-city' && origin === 'job' ? [subpage, clubOrigin].filter(Boolean).join('~') :
     clubMember ? `${subpage}~${clubOrigin}~members` : clubTab ? `${detailId}~${origin}` :
     page === 'shop-item' ? assetById.get(detail ?? '')?.kind : page === 'club-member' ? detail?.split('~')[0] :
     ownedSection === 'asset-records' ? ownedOrigin :
-      (page === 'library-books' || page === 'reading-history') && (detail === 'mind-body' || detail === 'education' || detail === 'entertainment') ?
+      (page === 'library-books' || page === 'reading-history') &&
+        (detail === 'mind-body' || detail === 'mind-body~statistics' || detail === 'education' || detail === 'entertainment') ?
         detail : page === 'acquaintance-country' ? 'travel' :
           page === 'acquaintance-group' ? detailId === 'travel' ? origin?.split(':')[0] : acquaintanceSource(detailId) :
           acquaintanceParent ? [acquaintanceParent, subpage].filter(Boolean).join('~') : trainingCategory);
@@ -848,11 +846,11 @@ function SchoolPage({ life, go, showingDetails }: { life: Life; go: Navigate; sh
     <h2 className="school-section-title">School Actions</h2>
     <FlatDirectory label="School actions">
       <MenuRow icon="school" title="Change Schools" detail="Choose another campus in your city." chevron onClick={() => go('change-schools')} />
+      <MenuRow icon="extracurricular" title="Extracurricular Activities" detail="Try a club or a school sport." chevron onClick={() => go('extracurriculars')} />
       <MenuRow icon="classroom" title="Class" detail="See your current class roster." chevron onClick={() => go('class')} />
       <MenuRow icon="guidance" title="Faculty" detail="Meet your teacher and ask for help." chevron onClick={() => go('faculty')} />
       <MenuRow icon="medical" title="School Nurse" detail="Review your health and find care." chevron onClick={() => go('school-nurse')} />
       <AcademicActivityRows life={life} />
-      <MenuRow icon="extracurricular" title="Extracurricular Activities" detail="Try a club or a school sport." chevron onClick={() => go('extracurriculars')} />
       {life.character.age >= policies.employment.partTimeAge && <MenuRow icon="career" title="View Occupation" detail="Find work that fits your school schedule."
         chevron onClick={() => go('career', 'education')} />}
       {life.character.age >= policies.education.leaving && <MenuRow icon="decline" title="Drop Out" detail="Leave your current school enrollment." chevron onClick={() => go('withdraw')} />}
@@ -1297,7 +1295,24 @@ function AccessoriesDirectory({ life, go }: { life: Life; go: Navigate }) {
 
 const defaultWalk: WalkPlan = { pace: 'Easy', minutes: 30 };
 
-function MindAndBodyPage({ life, go }: { life: Life; go: Navigate }) {
+function LifestyleRows({ items }: { items: ActivityControl[] }) {
+  const { busy, dispatch } = useGame();
+  return <>{items.map(({ action, label, icon, detail, issue }) => <MenuRow key={label} title={label} icon={icon}
+    detail={[detail, issue].filter(Boolean).join(' · ')} disabled={busy || !!issue} onClick={() => void dispatch(action)} />)}</>;
+}
+
+function GymPage({ life }: { life: Life }) {
+  const { workouts, plans, management, membership } = gymControls(life);
+  return <>
+    <PageGroup title="Workouts"><LifestyleRows items={workouts} /></PageGroup>
+    <PageGroup title="Membership">
+      {membership && <Rows items={[membership]} />}
+      <LifestyleRows items={[...management, ...plans]} />
+    </PageGroup>
+  </>;
+}
+
+function MindAndBodyPage({ life, go, fromStatistics }: { life: Life; go: Navigate; fromStatistics: boolean }) {
   const { busy, dispatch, problem, clearMessage } = useGame();
   const [selection, select] = useState<'walk' | 'meditate'>();
   const [walk, setWalk] = useState(defaultWalk);
@@ -1306,16 +1321,20 @@ function MindAndBodyPage({ life, go }: { life: Life; go: Navigate }) {
   const meditationIssue = wellbeingIssue(life, 'meditate');
   const issue = walking ? walkIssue(life, walk) : meditationIssue;
   const action: Action = walking ? { type: 'walk-session', plan: walk } : { type: 'lifestyle', activity: 'meditate' };
+  const { rest, yoga } = mindAndBodyQuickActions(life);
+  const origin = fromStatistics ? 'statistics' : undefined;
+  const returnRoute = fromStatistics ? 'mind-body~statistics' : 'mind-body';
   return <>
     <FlatDirectory label="Mind & Body menu">
       <MenuRow title="Walk" detail={firstWalkIssue ?? 'Choose a pace and duration'} icon="walk" opensDialog
         disabled={busy || !!firstWalkIssue} onClick={() => { clearMessage(); setWalk(defaultWalk); select('walk'); }} />
       <MenuRow title="Meditate" detail={meditationIssue ?? 'Take a quiet moment'} icon="meditation" opensDialog
         disabled={busy || !!meditationIssue} onClick={() => { clearMessage(); select('meditate'); }} />
-      <MenuRow title="Library" detail="Visit the public library" icon="library" chevron onClick={() => go('local-library', 'mind-body')} />
-      <MenuRow title="Gym" detail="Explore local gyms and memberships" icon="fitness" chevron onClick={() => go('gym', 'mind-body')} />
-      <MenuRow title="Wellbeing & Routines" detail="Manage exercise, nutrition, sleep, and mental wellbeing" icon="health"
-        chevron onClick={() => go('wellbeing-routines', 'mind-body')} />
+      <MenuRow title="Library" detail="Visit the public library" icon="library" chevron onClick={() => go('local-library', returnRoute)} />
+      <MenuRow title="Gym" detail="Work out or manage your membership" icon="fitness" chevron onClick={() => go('gym', origin)} />
+      <MenuRow title="Diet" detail="Choose how you eat" icon="food" chevron onClick={() => go('diet', origin)} />
+      <LifestyleRows items={[rest, yoga]} />
+      <MenuRow title="Therapy" detail="View mental health appointments" icon="thoughts" chevron onClick={() => go('doctor', returnRoute)} />
     </FlatDirectory>
     {selection && !life.pending && !life.notices.length && <DetailDialog title={walking ? 'Walk' : 'Meditate'}
       titleIcon={<Icon name={walking ? 'walk' : 'meditation'} />} variant="activity" onDismiss={() => { if (!busy) select(undefined); }}>
@@ -1592,11 +1611,6 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       if (item.action.type === 'dating-match' && isDatingApp(item.action.source)) setDatingApp(item.action.source);
       else void dispatch(item.action);
     }} />;
-  const wellbeingGroup = ({ title, rows, links, values }: LifestyleGroup) => <PageGroup key={title} title={title}>
-    {values && <Rows items={values} />}
-    {rows?.map(activityRow)}
-    {links?.map((item) => <MenuRow key={item.page} icon={item.icon} title={item.label} detail={item.detail} onClick={() => go(item.page)} />)}
-  </PageGroup>;
   const datingDialog = datingApp && <DatingDialog key={datingApp} source={datingApp} life={life} busy={busy}
     onClose={() => setDatingApp(undefined)} search={(preferences) => {
       setDatingApp(undefined);
@@ -1621,7 +1635,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         key={key ?? label} title={label} icon={icon} detail={issue ?? description} disabled={busy || !!issue}
         avatar={person && <Portrait appearance={person.appearance} age={person.age} gender={person.gender} label={`Portrait of ${person.name}`} />}
         onClick={action ? () => void dispatch(action) : route ? () => go(route.page,
-          page === 'local-library' && (detail === 'mind-body' || detail === 'education' || detail === 'entertainment') &&
+          page === 'local-library' && (detail === 'mind-body' || detail === 'mind-body~statistics' || detail === 'education' || detail === 'entertainment') &&
             (route.page === 'library-books' || route.page === 'reading-history') ? detail : route.detail) : undefined} />)}
     </PageGroup>);
 
@@ -1900,8 +1914,13 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         const practice = joined ? academicControl(life, { type: 'school-club', action: 'practice', club: id }, 'Practice Harder', 'study') : undefined;
         const clubDetail = `${id}~${origin}`;
         return <><PageGroup title={joined ? 'Your membership' : 'About the activity'}>
-          <p className="play-empty">{club.description}</p>
-          {joined && <PageMeter label="Performance" value={schoolClubPerformance(life, enrollment)} />}
+          <div className="school-club-overview">
+            <Icon name={club.icon} />
+            <div>
+              <p>{club.description}</p>
+              {joined && <PageMeter label="Performance" value={schoolClubPerformance(life, enrollment)} />}
+            </div>
+          </div>
           <Rows items={[
             { label: 'Develops', value: skills[club.skill].name },
             ...(joined ? [{ label: 'Current Role', value: enrollment.clubLeader ? clubLeadershipTitle(id) : 'Member' },
@@ -2301,22 +2320,15 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'threesome':
       return <GroupEncounter life={life} />;
     case 'mind-body':
-      return <MindAndBodyPage life={life} go={go} />;
+      return <MindAndBodyPage life={life} go={go} fromStatistics={detail === 'statistics'} />;
     case 'nightlife':
       return <NightlifePage life={life} />;
     case 'salon-spa':
       return <SalonSpaPage life={life} />;
-    case 'wellbeing-routines':
-      return <>{mindAndBodyGroups(life).map(wellbeingGroup)}</>;
-    case 'fitness': case 'nutrition': case 'sleep': case 'mental': case 'leisure': case 'my-lifestyle': case 'wellbeing-history': case 'shared-wellbeing': case 'gym': {
-      const history = life.lifestyle?.history.slice(-8) ?? [];
-      return <>
-        {page === 'wellbeing-history' && history.length > 0 && <PageGroup title="Recent Physical Conditioning">
-          {history.map((entry) => <PageMeter key={entry.year} label={String(entry.year)} value={entry.conditioning} />)}
-        </PageGroup>}
-        {lifestyleDetails(life, page).map(wellbeingGroup)}
-      </>;
-    }
+    case 'gym':
+      return <GymPage life={life} />;
+    case 'diet':
+      return <FlatDirectory label="Diet options"><LifestyleRows items={dietControls(life)} /></FlatDirectory>;
     case 'doctor':
       return <DoctorsPage key={detail} life={life} detail={detail} go={go} />;
     case 'medical-records':
@@ -2341,8 +2353,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       return <>
         <PageGroup title="Personal Growth"><MenuRow icon="study" title="My Skills" onClick={() => go('skills')} /></PageGroup>
         <PageGroup title="Lifestyle">
-          <MenuRow icon="meditation" title="Wellbeing & Routines" onClick={() => go('wellbeing-routines')} />
-          <MenuRow icon="history" title="Wellbeing History" onClick={() => go('wellbeing-history', 'statistics')} />
+          <MenuRow icon="health" title="Mind & Body" onClick={() => go('mind-body', 'statistics')} />
           <Rows items={lifestyleFacts(life)} />
         </PageGroup>
         {!!healthcareFacts(life).length && <PageGroup title="Healthcare"><Rows items={healthcareFacts(life)} /></PageGroup>}

@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { DetailMeter, DetailModal } from '../../src/components/detailModal';
@@ -12,8 +12,10 @@ import { useGame } from '../../src/stores/game';
 import { colors, emoji, radius, space } from '../../src/theme/tokens';
 
 export default function Doctor() {
+  const { service } = useLocalSearchParams<{ service?: string }>();
   const { slot, busy, problem, dispatch, clearMessage } = useGame();
-  const [selection, setSelection] = useState<{ service: HealthService; caseId?: string }>();
+  const [selection, setSelection] = useState<{ service: HealthService; caseId?: string } | undefined>(
+    service === 'psychiatrist' ? { service } : undefined);
   const [clinic, setClinic] = useState<{ service: MedicalMenu; caseId?: string }>();
   if (!slot) return null;
   const { life } = slot;
@@ -47,7 +49,7 @@ export default function Doctor() {
   }
 
   return <Page inGame>
-    <Heading title="Doctors" back={() => router.dismissTo('/game/activities')} />
+    <Heading title="Doctors" back={() => service === 'psychiatrist' && router.canGoBack() ? router.back() : router.dismissTo('/game/activities')} />
     {doctorsSections.map(({ title, services }) => <Section key={title} title={title}>
       {services.map((id) => {
         const item = isMedicalMenu(id) ? medicalMenus[id] : careServices[id];

@@ -12,6 +12,5 @@ export const freelanceGigs = [
 
 export type FreelanceGig = typeof freelanceGigs[number];
 export const freelanceGigFor = (id: unknown) => freelanceGigs.find((gig) => gig.id === id);
-export const freelanceAdLimit = 3;
 export const freelanceRateFactors = [10000, 12000, 14000] as const;
 export const freelanceMinimumAge = Math.min(...freelanceGigs.map(({ age }) => age));

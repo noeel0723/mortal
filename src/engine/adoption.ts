@@ -8,7 +8,7 @@ import { adoptionCost, registerChild, roomForChild } from './familyLife.ts';
 import { recordNotice } from './eventNotices.ts';
 import { familyPlanningWillingness } from './household.ts';
 import { ensureNpc, makeNpc, npcRandom, remember } from './npcs.ts';
-import { progressNpcHairAtBoundary } from './npcAppearance.ts';
+import { progressNpcAppearanceAtBoundary } from './npcAppearance.ts';
 import { isHouse, ownedAssets } from './property.ts';
 import { findContact } from './school.ts';
 import type { City, Life } from './types.ts';
@@ -138,7 +138,7 @@ export function advanceAdoption(life: Life) {
   if (application.appearance) {
     selected.person.appearance = application.appearance;
     if (application.genetics) selected.person.genetics = application.genetics;
-    progressNpcHairAtBoundary(life.seed, selected.person, previousAge);
+    progressNpcAppearanceAtBoundary(life.seed, selected.person, previousAge);
   }
   completePlacement(life, selected, partner, fee);
 }

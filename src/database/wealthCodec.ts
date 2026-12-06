@@ -1,5 +1,5 @@
 import { assetById } from '../data/shops.ts';
-import { freelanceAdLimit, freelanceGigFor } from '../data/freelanceGigs.ts';
+import { freelanceGigFor } from '../data/freelanceGigs.ts';
 import { isCountryId } from '../data/geography.ts';
 import { policyForCountry } from '../data/nationalPolicies.ts';
 import { loanFirstDue, loanInstallment, minimumPrincipal, principalLimit, savingsCap } from '../engine/banking.ts';
@@ -164,7 +164,6 @@ export function validateWealth(life: Life) {
   let pensionIncome = 0;
   let currentBenefit = 0;
   const trades = new Map<string, { units: number; basis: number; realized: number }>();
-  const gigsByYear = new Map<number, Set<string>>();
   const assetIds = new Set(life.property.owned.map(({ ownershipId }) => ownershipId));
   for (const { amount, detail, category, year, incomeSources } of life.transactions) {
     if (category === 'pension-income') {
@@ -244,10 +243,6 @@ export function validateWealth(life: Life) {
           year - life.character.birthYear < Math.max(gig.age, policyForCountry(country).employment.partTimeAge - 3) ||
           detail.hours !== gig.hours || !integer(detail.hourlyRate, 1, Number.MAX_SAFE_INTEGER) ||
           !cents(amount) || amount !== detail.hourlyRate * detail.hours) return false;
-        const paid = gigsByYear.get(year) ?? new Set<string>();
-        if (paid.has(gig.id) || paid.size >= freelanceAdLimit) return false;
-        paid.add(gig.id);
-        gigsByYear.set(year, paid);
         break;
       }
       default: return false;

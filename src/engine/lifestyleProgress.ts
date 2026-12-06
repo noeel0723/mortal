@@ -9,6 +9,7 @@ import { clamp, postTransaction } from './journal.ts';
 import { dependentChildren } from './household.ts';
 import { isFamily } from './npcs.ts';
 import { localExpense } from './pricing.ts';
+import { activePrison } from './prisonState.ts';
 import { activeFor, communicationEnded, inPersonIssue, recordSocialExperience, trackConnection } from './relationships.ts';
 import { findContact } from './school.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
@@ -223,8 +224,13 @@ export function performAdvancedLifestyle(life: Life, action: LifestyleAction) {
     if (action.choice === undefined) delete state.habits[action.habit];
     else state.habits[action.habit] = { choice: action.choice, since: life.year, consistency: 45, streak: 0, best: 0, interruptions: 0 };
     const labels: Readonly<Record<string, string>> = routines[action.habit];
-    recordNotice(life, 'life', 'Lifestyle Routine', action.choice === undefined ? `I stopped my ${action.habit} routine.` :
-      `I decided to try ${labels[action.choice]!.toLowerCase()} as a routine.`);
+    if (action.habit === 'nutrition') {
+      recordNotice(life, 'life', 'Diet', action.choice === undefined ? 'I returned to my usual diet.' :
+        `I chose the ${labels[action.choice]!.toLowerCase()} option.`);
+    } else {
+      recordNotice(life, 'life', 'Lifestyle Routine', action.choice === undefined ? `I stopped my ${action.habit} routine.` :
+        `I decided to try ${labels[action.choice]!.toLowerCase()} as a routine.`);
+    }
   } else if (action.type === 'gym') {
     if (action.change === 'join') changeGym(life, action.provider);
     else if (action.change === 'renew') changeGym(life, state.gym!.id);
@@ -380,7 +386,7 @@ export function closeLifestyleYear(life: Life, elapsedWorld: WorldState, physica
   const gym = state.gym;
   if (gym?.status === 'active' && gym.paid < life.year) {
     const cost = localExpense(elapsedWorld, gym.city, gyms[gym.id].fee);
-    if (gym.auto && gym.city === life.character.city && life.character.bank >= cost) {
+    if (gym.auto && gym.city === life.character.city && !activePrison(life) && life.character.bank >= cost) {
       gym.paid = life.year;
       gym.paidFee = cost;
       state.current.costs += -postTransaction(life, `${venueFor(gym.city, 'gym').name} membership renewal`, -cost, 'leisure');

@@ -14,7 +14,7 @@ import { jobMinimumAge, workHourLimit } from './career.ts';
 import { activeGender, activeGenderPreferences, contactGender, generateAppearance } from './appearance.ts';
 import { founderGenetics, inheritPhysicalTraits } from './geneticInheritance.ts';
 import type { GeneticParent } from './geneticInheritance.ts';
-import { generateNpcAppearanceV2, progressNpcHairAtBoundary } from './npcAppearance.ts';
+import { generateNpcAppearanceV2, progressNpcAppearanceAtBoundary } from './npcAppearance.ts';
 import { recordContactDeath } from './death.ts';
 import { recordNotice } from './eventNotices.ts';
 import { hasMetPlayer } from './introductions.ts';
@@ -241,7 +241,7 @@ export function ageNewPeople(life: Life, maxAge: number, aged = new Set<string>(
     if (person.age >= maxAge || person.health === 0) {
       recordContactDeath(life, person, person.health === 0 ? 'Declining health' : 'Natural causes', isFamily(life, person.id) ? 'family' : 'community');
     }
-    progressNpcHairAtBoundary(life.seed, person, person.age - 1);
+    progressNpcAppearanceAtBoundary(life.seed, person, person.age - 1);
     const child = life.social.children[person.id];
     if (child && person.alive && person.age <= 18) {
       const profile = ensureNpc(life, person);

@@ -278,7 +278,7 @@ export function interactionStory(life: Life, person: Contact, activity: Relation
     };
     const attempt = attempts[activity];
     if (attempt) return `${attempt} ${person.name}.`;
-    if (activity === 'ask-allowance') return `I asked ${person.name} for pocket money and received it.`;
+    if (activity === 'ask-allowance') return `I asked ${person.name} for pocket money, but they declined this time.`;
   }
   if (activity === 'family-time' || activity === 'hang-out' || activity === 'work-break') return timeTogetherStory(life, person);
   const { name, role } = person;

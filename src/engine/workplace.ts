@@ -9,7 +9,7 @@ import { npcPensionIncome, npcRetirementReady } from './pension.ts';
 import { birthLocation, countryOf, residenceLocation } from '../data/geography.ts';
 import type { City } from '../data/geography.ts';
 import { meetsJobQualification } from './academicRequirements.ts';
-import { generateNpcAppearanceV2, progressNpcHairAtBoundary } from './npcAppearance.ts';
+import { generateNpcAppearanceV2, progressNpcAppearanceAtBoundary } from './npcAppearance.ts';
 import { founderGenetics } from './geneticInheritance.ts';
 import { recordContactDeath } from './death.ts';
 import { clamp, record } from './journal.ts';
@@ -354,6 +354,6 @@ export function ageWorkplace(life: Life, maxAge: number, aged = new Set<string>(
       person.departure = { year: life.year, reason: 'died' };
       recordContactDeath(life, person, !person.health ? 'Declining health' : 'Natural causes', 'career');
     }
-    progressNpcHairAtBoundary(life.seed, person, person.age - 1);
+    progressNpcAppearanceAtBoundary(life.seed, person, person.age - 1);
   }
 }

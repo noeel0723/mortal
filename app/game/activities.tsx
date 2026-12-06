@@ -1,14 +1,12 @@
 import { appearanceLinks, personalStyleLinks, styleScreens } from '../../src/styleView';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Portrait } from '../../src/components/portrait';
 import { DatingOptions } from '../../src/components/datingOptions';
 import { IdentityOptions } from '../../src/components/identityOptions';
-import { DetailMeter, DetailModal } from '../../src/components/detailModal';
 import { ActionButton, DataRow, Heading, Page, Section } from '../../src/components/ui';
-import { cinemaOptions, opensCinema, travelActivities, type ActivityControl } from '../../src/activityView';
-import { lifestyleDetails, lifestylePages, mindAndBodyGroups } from '../../src/lifestyleView';
-import type { LifestyleGroup, LifestylePage } from '../../src/lifestyleView';
+import { mindAndBodyActivities, travelActivities, type ActivityControl } from '../../src/activityView';
+import { dietControls, gymControls, legacyLifestylePage, lifestylePages, mindAndBodyQuickActions } from '../../src/lifestyleView';
 import { socialActivityLinks } from '../../src/localSocialView';
 import { canEditFace } from '../../src/engine/appearance';
 import { intimacyGuests, intimacyIssue } from '../../src/engine/intimacy';
@@ -17,47 +15,56 @@ import { datingControls, hookupControl, socialRole } from '../../src/socialView'
 import { useGame } from '../../src/stores/game';
 
 export default function Activities() {
-  const { screen } = useLocalSearchParams<{ screen?: string }>();
+  const { screen: requestedPage } = useLocalSearchParams<{ screen?: string }>();
+  const screen = legacyLifestylePage(requestedPage) ?? requestedPage;
   const { slot, busy, dispatch } = useGame();
   const [selected, select] = useState<string>();
-  const [cinemaRound, setCinemaRound] = useState<number>();
-  const nextCinemaRound = useRef(0);
   if (!slot) return null;
   const life = slot.life;
 
   function action(item: ActivityControl) {
+    const detail = screen === 'diet' || screen === 'gym' ? [item.detail, item.issue].filter(Boolean).join(' · ') : item.issue ?? item.detail;
     return (
-      <ActionButton key={item.label} icon={item.icon} label={item.label} compactDetail detail={item.issue ?? item.detail}
-        disabled={busy || !!item.issue} onPress={() => {
-          if (opensCinema(item)) setCinemaRound(nextCinemaRound.current++);
-          else void dispatch(item.action);
-        }} />
+      <ActionButton key={item.label} icon={item.icon} label={item.label} compactDetail detail={detail}
+        disabled={busy || !!item.issue} onPress={() => void dispatch(item.action)} />
     );
   }
 
-  const wellbeingGroup = ({ title, rows, links, values }: LifestyleGroup) => <Section key={title} title={title}>
-    {values?.map((row) => <DataRow key={row.label} {...row} />)}
-    {rows?.map(action)}
-    {links?.map((item) => <ActionButton key={item.page} icon={item.icon} label={item.label} detail={item.detail} onPress={() =>
-      item.page === 'doctor' ? router.push('/game/doctor') : router.push({ pathname: '/game/activities', params: { screen: item.page } })} />)}
-  </Section>;
-  const cinema = cinemaRound !== undefined && <DetailModal title="Cinema Tickets" open onDismiss={() => setCinemaRound(undefined)}>
-    {cinemaOptions(life, cinemaRound).map((item) => <ActionButton key={item.label} icon={item.icon} label={item.label}
-      detail={[item.detail, item.issue].filter(Boolean).join(' · ')} disabled={busy || !!item.issue}
-      onPress={() => { setCinemaRound(undefined); void dispatch(item.action); }} />)}
-  </DetailModal>;
-
-  if (screen && Object.hasOwn(lifestylePages, screen)) {
-    const page = screen as LifestylePage;
-    const history = life.lifestyle?.history.slice(-8) ?? [];
+  const backToMindAndBody = () => router.canGoBack() ? router.back() :
+    router.replace({ pathname: '/game/activities', params: { screen: 'mind-body' } });
+  if (screen === 'diet') return <Page inGame>
+    <Heading title={lifestylePages.diet} back={backToMindAndBody} />
+    <Section>{dietControls(life).map(action)}</Section>
+  </Page>;
+  if (screen === 'gym') {
+    const { workouts, plans, management, membership } = gymControls(life);
     return <Page inGame>
-      <Heading title={lifestylePages[page]} back={() => router.canGoBack() ? router.back() :
-        router.replace({ pathname: '/game/activities', params: { screen: 'mind-body' } })} />
-      {page === 'wellbeing-history' && history.length > 0 && <Section title="Recent Physical Conditioning">
-        {history.map((entry) => <DetailMeter key={entry.year} label={String(entry.year)} value={entry.conditioning} />)}
-      </Section>}
-      {lifestyleDetails(life, page).map(wellbeingGroup)}
-      {cinema}
+      <Heading title={lifestylePages.gym} back={backToMindAndBody} />
+      <Section title="Workouts">{workouts.map(action)}</Section>
+      <Section title="Membership">
+        {membership && <DataRow {...membership} />}
+        {[...management, ...plans].map(action)}
+      </Section>
+    </Page>;
+  }
+
+  if (screen === 'mind-body') {
+    const { rest, yoga } = mindAndBodyQuickActions(life);
+    return <Page inGame>
+      <Heading title="Mind & Body" back={() => router.canGoBack() ? router.back() : router.replace('/game/activities')} />
+      <Section>
+        {mindAndBodyActivities(life).filter(({ label }) => label === 'Take a Walk' || label === 'Meditate')
+          .map((item) => action(item.label === 'Take a Walk' ? { ...item, label: 'Walk' } : item))}
+        <ActionButton label="Library" icon="library" detail="Visit the public library"
+          onPress={() => router.push({ pathname: '/game/social', params: { screen: 'local-library' } })} />
+        <ActionButton label="Gym" icon="fitness" detail="Work out or manage your membership"
+          onPress={() => router.push({ pathname: '/game/activities', params: { screen: 'gym' } })} />
+        <ActionButton label="Diet" icon="food" detail="Choose how you eat"
+          onPress={() => router.push({ pathname: '/game/activities', params: { screen: 'diet' } })} />
+        {action(rest)}{action(yoga)}
+        <ActionButton label="Therapy" icon="thoughts" detail="View mental health appointments"
+          onPress={() => router.push({ pathname: '/game/doctor', params: { service: 'psychiatrist' } })} />
+      </Section>
     </Page>;
   }
 
@@ -87,25 +94,23 @@ export default function Activities() {
     </Page>;
   }
 
-  if (screen === 'love' || screen === 'dating-profile' || screen === 'mind-body') {
-    const love = screen !== 'mind-body';
-    const groupIssue = love ? intimacyIssue(life, { encounter: 'threesome' }) : null;
+  if (screen === 'love' || screen === 'dating-profile') {
+    const groupIssue = intimacyIssue(life, { encounter: 'threesome' });
     return (
       <Page inGame>
-        <Heading title={love ? 'Love' : 'Mind & Body'}
+        <Heading title="Love"
           back={() => router.canGoBack() ? router.back() : router.replace('/game/activities')} />
-        {love ? <Section title="Discover"><DatingOptions life={life} controls={datingControls(life)} /></Section> : mindAndBodyGroups(life).map(wellbeingGroup)}
-        {!love && cinema}
-        {love && <Section title="Casual Encounters">
+        <Section title="Discover"><DatingOptions life={life} controls={datingControls(life)} /></Section>
+        <Section title="Casual Encounters">
           {action(hookupControl(life))}
           <ActionButton icon="classroom" label="Threesome" compactDetail detail={groupIssue ?? 'Invite two adults'}
             disabled={busy || !!groupIssue}
             onPress={() => router.push({ pathname: '/game/activities', params: { screen: 'threesome' } })} />
-        </Section>}
-        {love && <Section title="Your Love Life">
+        </Section>
+        <Section title="Your Love Life">
           <ActionButton icon="loveLetter" label="My Love Life" detail="See your matches and partners"
             onPress={() => router.push({ pathname: '/game/love-life', params: { source: 'activities' } })} />
-        </Section>}
+        </Section>
       </Page>
     );
   }

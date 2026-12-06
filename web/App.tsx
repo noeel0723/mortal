@@ -1,6 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { ProfileInput } from '../src/engine/types';
 import { en } from '../src/i18n/en';
+import { legacyLifestylePage } from '../src/lifestyleView';
 import { useGame } from './browserStore';
 import { Achievements, CustomLife, NewLife, SavedLives, Settings, Welcome } from './menu';
 import { Play } from './play';
@@ -30,8 +31,9 @@ export function App() {
   const [section, routeId, routePage, detail] = hash.slice(1).split('/');
   const playId = section === 'play' && routeId && /^[a-z0-9-]+$/.test(routeId) ? routeId : undefined;
   const activeLife = playId && slot?.id === playId ? slot.life : undefined;
-  const page: GamePage = routePage === 'dating-profile' ? 'love' :
-    routePage && Object.hasOwn(pageTitles, routePage) ? routePage as GamePage : 'journal';
+  const legacyPage = legacyLifestylePage(routePage);
+  const page: GamePage = routePage === 'dating-profile' ? 'love' : legacyPage ?? (
+    routePage && Object.hasOwn(pageTitles, routePage) ? routePage as GamePage : 'journal');
   const loadedId = slot?.id;
   const attemptedId = useRef<string | null>(null);
 

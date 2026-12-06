@@ -129,6 +129,10 @@ export function transactionCategory(item: Transaction): TransactionCategory {
   return 'other';
 }
 
+export function annualFoodUtilities(life: Life, factor = foodLifestyleFactor(life)) {
+  return localExpense(life.world, life.character.city, activePrison(life) ? 2100 : Math.round(9600 * factor));
+}
+
 export function livingBudget(life: Life): Record<LivingCategory, number> {
   const { world, property, career, character } = life;
   const city = character.city;
@@ -136,9 +140,10 @@ export function livingBudget(life: Life): Record<LivingCategory, number> {
   const commute = job && employerById.get(job.employerId)?.city !== city;
   const vehicle = ownedAssets(life).find((asset) => asset.city === city && assetById.get(asset.id)?.kind !== 'houses' && (asset.reliability ?? 0) >= 50);
   const housing = Math.round(residentialRent(world, city) * (property.residence === 'family' ? .65 : property.residence === 'rent' ? 1 : .25));
-  if (activePrison(life)) return { housing, 'food-utilities': localExpense(world, city, 2100), transport: 0,
+  const food = annualFoodUtilities(life);
+  if (activePrison(life)) return { housing, 'food-utilities': food, transport: 0,
     personal: localExpense(world, city, 900) };
-  return { housing, 'food-utilities': localExpense(world, city, Math.round(9600 * foodLifestyleFactor(life))),
+  return { housing, 'food-utilities': food,
     transport: localExpense(world, city, (job ? commute ? 4600 : 4000 : 2800) - (vehicle && !commute ? 450 : 0)),
     personal: localExpense(world, city, 3200) };
 }

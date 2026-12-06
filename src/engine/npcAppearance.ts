@@ -4,7 +4,8 @@ import { avatarTemplateFor } from '../portraits/avatarManifest.ts';
 import type { AvatarTemplateId } from '../portraits/avatarManifest.ts';
 import { avatarBackgrounds } from '../portraits/avatarPalettes.ts';
 import { portraitAge } from '../portraits/portraitAge.ts';
-import { appearanceOptions, facialDetails, generateAppearance, naturalHairColor } from './appearance.ts';
+import type { PortraitStage } from '../portraits/portraitAge.ts';
+import { activeGender, appearanceOptions, facialDetails, generateAppearance, naturalHairColor } from './appearance.ts';
 import type { Appearance } from './appearance.ts';
 import { seededRandom } from './random.ts';
 import type { Contact, Gender } from './types.ts';
@@ -85,6 +86,18 @@ type StylePool = {
 const styleCache = new Map<AvatarTemplateId, StylePool>();
 const everydayHats = ['Black Cap', 'White Cap'] as const;
 
+// Indices match the fitted basic garments in each stage's own catalog.
+const outfitWeights = {
+  infant: { man: [1, 0, 0, 0, 0], woman: [1, 0, 0, 0, 0] },
+  child: { man: [10, 5, 7, 2, 5], woman: [9, 8, 6, 4, 3] },
+  teen: { man: [5, 5, 8, 10, 7], woman: [9, 6, 7, 10, 4] },
+  adult: { man: [4, 7, 8, 6, 5], woman: [4, 8, 7, 6, 4] },
+  mature: { man: [6, 10, 7, 3, 0], woman: [6, 11, 8, 0, 0] },
+  elder: { man: [9, 12, 5, 0, 0], woman: [9, 12, 5, 0, 0] },
+} as const satisfies Record<PortraitStage, Record<'man' | 'woman', readonly [number, number, number, number, number]>>;
+
+const npcVisualGender = (gender: Gender) => activeGender(0, 'legacy-web-portrait', gender);
+
 export function proceduralGroomingChoices(age: number) {
   const supported = new Set((['man', 'woman'] as const).flatMap((gender) => stylePool({ age, gender })?.hair.map(({ value }) => value) ?? []));
   return appearanceOptions.hair.values.filter((value) => supported.has(value));
@@ -105,8 +118,12 @@ function stylePool({ age, gender }: Context) {
   const hair = appearanceOptions.hair.values.filter((value) => exact.has(value) || (!exact.size && supportedHair.has(value)))
     .map((value) => ({ value, weight: value === 'Bald' ? stage === 'infant' ? 3 : 1 :
       (continuous.has(value) ? 2 : 0) + (stage === 'child' && ['Buzz Cut', 'Mullet', 'Two-Tone Long Layers'].includes(value) ? 2 : 5) }));
-  const outfits = compatibleBasicOutfits(id).map(({ requested, status }) => ({ value: Number(requested), weight:
-    status === 'represented' ? 1 : stage === 'infant' ? 16 : ['adult', 'mature', 'elder'].includes(stage) && requested === '0' ? 2 : 5 }));
+  const weights = outfitWeights[stage][npcVisualGender(gender)];
+  const outfits = compatibleBasicOutfits(id).flatMap(({ requested, status }) => {
+    const value = Number(requested);
+    const weight = weights[value] ?? 0;
+    return weight > 0 && status === 'exact' ? [{ value, weight }] : [];
+  });
   const requirements = avatarCombinationRequirements(id);
   const readyHats = new Set(exactAvatarChoices(id, 'hat').filter(({ assetIds }) =>
     assetIds.every((asset) => !requirements.headwearRequiringFrontHair.includes(asset))).map(({ requested }) => requested));
@@ -121,7 +138,22 @@ function compatible(appearance: Appearance, context: Context) {
   return inspectAvatarAppearance(appearance, context.age, context.gender).status !== 'procedural';
 }
 
+export function npcBasicOutfit(context: Context, appearance: Appearance, roll: number) {
+  if (appearance.wear?.outfit) return appearance.outfit;
+  const gender = npcVisualGender(context.gender);
+  const pool = stylePool({ ...context, gender });
+  if (!pool) return appearance.outfit;
+  const existingIssues = new Set(inspectAvatarAppearance(appearance, context.age, gender).fallbackReasons);
+  for (const outfit of preferredFirst(pool.outfits, roll)) {
+    const fit = inspectAvatarAppearance({ ...appearance, outfit }, context.age, gender);
+    if (fit.decisions.some(({ component, status }) => component === 'outfit' && status === 'exact') &&
+        fit.fallbackReasons.every((issue) => existingIssues.has(issue))) return outfit;
+  }
+  return appearance.outfit;
+}
+
 export function generateNpcAppearanceV2(seed: number, id: string, context: Context, physical?: NpcPhysicalTraits): Appearance {
+  const outfitRoll = appearanceRandom(seed, id, `clothing:${portraitAge(context.age)}`).next();
   const pool = stylePool(context);
   if (!pool) {
     const legacy = generateAppearance(seed, id);
@@ -129,10 +161,9 @@ export function generateNpcAppearanceV2(seed: number, id: string, context: Conte
     const hair = choices.includes(legacy.hair) ? legacy.hair :
       choices[Math.floor(appearanceRandom(seed, id, 'hair').next() * choices.length)] ?? 'Bald';
     const hairColor = physical?.hairColor ?? naturalHairColor(appearanceRandom(seed, id, 'physical').next());
-    return { ...legacy, ...physical, hair, hairColor };
+    return { ...legacy, ...physical, hair, hairColor, outfit: npcBasicOutfit(context, legacy, outfitRoll) };
   }
   const hairRoll = appearanceRandom(seed, id, 'hair').next();
-  const outfitRoll = appearanceRandom(seed, id, 'clothing').next();
   const appearance: Appearance = { ...(physical ?? generateNpcPhysicalTraitsV2(seed, id, context.gender)), hair: choose(pool.hair, hairRoll) ?? 'Bald',
     outfit: choose(pool.outfits, outfitRoll) ?? 0, background: appearanceRandom(seed, id, 'background').integer(0, avatarBackgrounds.length - 1) };
   const result = inspectAvatarAppearance(appearance, context.age, context.gender);
@@ -164,6 +195,22 @@ export function progressNpcHairAtBoundary(seed: number, person: Contact, previou
       return;
     }
   }
+}
+
+export function progressNpcAppearanceAtBoundary(seed: number, person: Contact, previousAge: number) {
+  const stage = portraitAge(person.age);
+  if (!person.alive || portraitAge(previousAge) === stage) return;
+  progressNpcHairAtBoundary(seed, person, previousAge);
+  const outfit = npcBasicOutfit(person, person.appearance, appearanceRandom(seed, person.id, `clothing:${stage}`).next());
+  if (outfit !== person.appearance.outfit) person.appearance = { ...person.appearance, outfit };
+}
+
+export function refreshLegacyNpcOutfit(seed: number, person: Contact) {
+  const stage = portraitAge(person.age);
+  if (!person.alive || person.appearance.wear?.outfit || (stage !== 'mature' && stage !== 'elder')) return;
+  if (outfitWeights[stage][npcVisualGender(person.gender)][person.appearance.outfit]) return;
+  const outfit = npcBasicOutfit(person, person.appearance, appearanceRandom(seed, person.id, `clothing:${stage}`).next());
+  if (outfit !== person.appearance.outfit) person.appearance = { ...person.appearance, outfit };
 }
 
 export function npcCatalogGrooming(person: Contact, appearance: Appearance, rolls: { hair: number; outfit: number;

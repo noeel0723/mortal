@@ -25,8 +25,19 @@ type Rule = {
   title: string;
 };
 
-const allowance = { 'working-class': 200, 'middle-income': 500, affluent: 800 };
+const allowance = { 'working-class': 200, 'middle-income': 500, affluent: 1_000 };
 const allowanceKey = (id: string) => `allowance:${id}`;
+
+function allowanceAmount(life: Life, person: Contact, profile = npcProfile(life, person)) {
+  const available = Math.max(0, profile.savings - profile.commitments);
+  const { empathy, materialism } = profile.traits;
+  const { affection, trust, resentment } = person.bond;
+  const means = .75 + Math.min(.85, available / 150_000);
+  const generosity = 1 + (empathy - materialism) / 200;
+  const closeness = Math.max(.3, .55 + (affection + trust) / 200 - resentment / 250);
+  const amount = Math.round(allowance[life.character.background] * means * generosity * closeness);
+  return Math.min(amount, available, Number.MAX_SAFE_INTEGER - life.character.bank);
+}
 
 export const relationshipActivities = {
   'ask-allowance': { groups: ['parent'], age: 8, bond: { familiarity: 2 }, title: 'Pocket Money' },
@@ -88,8 +99,9 @@ export function relationshipIssue(life: Life, person: Contact, activity: Relatio
     if (!isParent(life, person.id)) return 'Only a parent can give an allowance.';
     if (life.character.age >= 18) return 'Pocket money is available before age 18.';
     if (person.bond.trust < 45) return 'Build more trust before asking for pocket money.';
-    if (npcProfile(life, person).savings < allowance[life.character.background]) return 'They cannot afford pocket money right now.';
     if (life.usedActions.filter((key) => key === allowanceKey(person.id)).length >= 2) return 'They already gave you pocket money twice this year.';
+    if (life.character.bank === Number.MAX_SAFE_INTEGER) return 'Your balance cannot receive pocket money.';
+    if (allowanceAmount(life, person) <= 0) return 'They cannot afford pocket money right now.';
   }
   if (rule.academic) {
     const enrollment = life.academic.enrollment;
@@ -130,6 +142,7 @@ export function performRelationshipActivity(life: Life, id: string, activity: Re
     return null;
   }
   const reception = conflict ? 1 : outcome.weight;
+  const payment = activity === 'ask-allowance' && reception > 0 ? allowanceAmount(life, person, profile) : 0;
   if (reception >= 0) changeBond(person, rule.bond, reception);
   else tenseInteraction(person, reception);
   const enrollment = life.academic.enrollment;
@@ -143,11 +156,12 @@ export function performRelationshipActivity(life: Life, id: string, activity: Re
   if (knownRelationship(life, person)) {
     if (conflict || reception <= -.60) openConcern(life, id, 'argument', Math.min(75, 25 + person.bond.resentment));
   }
-  if (activity === 'ask-allowance') {
-    profile.savings -= allowance[life.character.background];
+  if (payment > 0) {
+    profile.savings -= payment;
     life.usedActions.push(allowanceKey(id));
   }
-  const story = interactionStory(life, person, activity, reception < 0) + (conflict ? '' : ` ${outcome.note}`);
+  const difficult = activity === 'ask-allowance' ? payment === 0 : reception < 0;
+  const story = interactionStory(life, person, activity, difficult) + (conflict ? '' : ` ${outcome.note}`);
   if (reception > 0 && !conflict && ['family-time', 'hang-out', 'study-together', 'ask-advice'].includes(activity)) {
     recordSocialExperience(life, person, activity, reception, story, activity === 'ask-advice' ? 'support' : 'time', 5);
   } else if (reception > 0) successfulContact(life, person);
@@ -159,7 +173,7 @@ export function performRelationshipActivity(life: Life, id: string, activity: Re
   const notice = recordNotice(life, rule.academic ? 'school' : group === 'parent' ? 'family' : group === 'worker' ? 'career' : 'community',
     rule.title, story, {
     ...effects,
-    ...(activity === 'ask-allowance' ? { bank: allowance[life.character.background] } : {}),
+    ...(payment > 0 ? { bank: payment } : {}),
   });
   notice.meter = resultMeter(eventTitle(tracked), previous, person.bond[tracked]);
   notice.relationships = [relationshipResult(life, person, before)];

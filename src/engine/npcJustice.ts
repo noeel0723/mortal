@@ -6,7 +6,7 @@ import { clamp, record } from './journal.ts';
 import { activeNpcCustody, caregiverAvailable, emptyLivingLaw } from './legalStatus.ts';
 import type { NpcLegalCase } from './livingLawTypes.ts';
 import { allContacts, ensureNpc, hasPeopleRoom, isFamily, npcProfile, npcRandom, npcTiers, remember } from './npcs.ts';
-import { progressNpcHairAtBoundary } from './npcAppearance.ts';
+import { progressNpcAppearanceAtBoundary } from './npcAppearance.ts';
 import { worldForCity } from './internationalWorld.ts';
 import { activePrison } from './prisonState.ts';
 import { visitMethods } from './prisonTypes.ts';
@@ -261,7 +261,7 @@ export function introduceReleasedInmates(life: Life) {
       }
       if (!hasPeopleRoom(life)) return inmate;
       const person = { ...inmate.person, age, occupation: 'Job seeker', bond: { ...inmate.person.bond } };
-      progressNpcHairAtBoundary(life.seed, person, inmate.person.age);
+      progressNpcAppearanceAtBoundary(life.seed, person, inmate.person.age);
       life.social.people.push(person);
       recordFirstMeeting(life, person, 'At a correctional facility');
       const introducedProfile = ensureNpc(life, person);

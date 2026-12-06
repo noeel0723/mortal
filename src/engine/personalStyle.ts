@@ -11,7 +11,7 @@ import { caseId, playerPatient } from './healthTypes.ts';
 import type { IllnessId } from './healthTypes.ts';
 import { clamp, postTransaction } from './journal.ts';
 import { npcRandom } from './npcs.ts';
-import { npcCatalogGrooming, proceduralGroomingChoices } from './npcAppearance.ts';
+import { npcBasicOutfit, npcCatalogGrooming, proceduralGroomingChoices } from './npcAppearance.ts';
 import { cosmeticRecoveryIssue, currentRecovery, personalCareState } from './plasticSurgery.ts';
 import { localExpense } from './pricing.ts';
 import type { Contact, Life } from './types.ts';
@@ -322,7 +322,8 @@ export function progressNpcStyle(life: Life, person: Contact, profile: NpcProfil
     const hat = profile.savings >= 450 && random.next() < .16 ? random.next() : undefined;
     if (person.gender === 'nonbinary') {
       const choices = proceduralGroomingChoices(person.age);
-      appearance = { ...appearance, hair: choices[Math.floor(hair * choices.length)] ?? appearance.hair, outfit: Math.floor(outfit * outfitDefaults.length) };
+      appearance = { ...appearance, hair: choices[Math.floor(hair * choices.length)] ?? appearance.hair,
+        outfit: npcBasicOutfit(person, appearance, outfit) };
       if (hat !== undefined && !appearance.wear?.hat && (!appearance.accessories?.hat || appearance.accessories.hat === 'None')) {
         const hats = ['None', 'Black Cap', 'White Cap'] as const;
         appearance.accessories = { ...(appearance.accessories ?? { hat: 'None', glasses: 'None' }), hat: hats[Math.floor(hat * hats.length)]! };

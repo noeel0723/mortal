@@ -9,7 +9,7 @@ import { recordNotice } from './eventNotices.ts';
 import { dependentChildren, householdMembers } from './household.ts';
 import { clamp, postTransaction, record } from './journal.ts';
 import { allContacts, ensureNpc, isFamily, makeNpc, npcProfile, npcRandom, remember } from './npcs.ts';
-import { progressNpcHairAtBoundary } from './npcAppearance.ts';
+import { progressNpcAppearanceAtBoundary } from './npcAppearance.ts';
 import { activeNpcCustody } from './legalStatus.ts';
 import { retainReleasedCare } from './npcJustice.ts';
 import { ownedPets, petCaregivers, petCity } from './petOwnership.ts';
@@ -159,7 +159,7 @@ export function settlePrisonYear(life: Life) {
     if (!isCurrentInmate(inmate, elapsed)) return inmate;
     const person = { ...inmate.person, age: life.year - inmate.born,
       health: clamp(inmate.person.health + (inmate.person.age > 65 ? -1 : random.integer(-2, 2))) };
-    progressNpcHairAtBoundary(life.seed, person, person.age - 1);
+    progressNpcAppearanceAtBoundary(life.seed, person, person.age - 1);
     if (person.health === 0) return { ...inmate, person: { ...person, alive: false }, deceased: life.year };
     if (inmate.release === life.year && person.friend) record(life, 'community', `${person.name} finished serving their sentence and left the facility.`);
     return { ...inmate, person };

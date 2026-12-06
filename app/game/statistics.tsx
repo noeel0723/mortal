@@ -15,8 +15,8 @@ export default function Statistics() {
     <Page inGame>
       <Heading title="Life Statistics" subtitle={`${character.firstName} ${character.lastName}`} back={() => router.dismissTo('/game')} />
       <Section title="Personal Growth"><ActionButton icon="study" label="My Skills" onPress={() => router.push('/game/skills')} /></Section>
-      <Section title="Lifestyle"><ActionButton icon="history" label="Wellbeing History" onPress={() =>
-        router.push({ pathname: '/game/activities', params: { screen: 'wellbeing-history' } })} />
+      <Section title="Lifestyle"><ActionButton icon="health" label="Mind & Body" onPress={() =>
+        router.push({ pathname: '/game/activities', params: { screen: 'mind-body' } })} />
         {lifestyleFacts(life).map((row) => <DataRow key={row.label} {...row} />)}</Section>
       {!!healthcareFacts(life).length && <Section title="Healthcare">{healthcareFacts(life).map((row) => <DataRow key={row.label} {...row} />)}</Section>}
       <Section title="Attributes">
