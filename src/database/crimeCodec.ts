@@ -1,9 +1,10 @@
-import { annualOffenseLimit, justicePolicy, offenseFor } from '../data/crimes.ts';
+import { annualOffenseLimit, custodialRange, justicePolicy, offenseFor } from '../data/crimes.ts';
 import { countryOf, isCity, isCountryId } from '../data/geography.ts';
 import { counselTiers, pleas, policeResponses } from '../engine/crimeTypes.ts';
 import type { Incident, LegalCase, LegalVerdict } from '../engine/crimeTypes.ts';
 import { historicalCountry } from '../engine/internationalWorld.ts';
 import { emptyJustice, incidentId, legalCaseId, legalTrack, sentenceFor, verdictTitles } from '../engine/justice.ts';
+import { sentenceId } from '../engine/prison.ts';
 import type { Contact, Life } from '../engine/types.ts';
 
 const object = (value: unknown) => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -66,13 +67,18 @@ function validObligations(life: Life, legalCase: LegalCase, incident: Incident, 
   if (!result) return true;
   if (!Array.isArray(result.obligations) || (support !== undefined && !Array.isArray(support))) return false;
   const discharge = result.verdict === 'convicted' && result.sentence === 'discharge';
+  const { custody } = result;
+  const offense = offenseFor(incident.offense)!;
+  if (custody !== undefined && (!object(custody) || track !== 'adult' || result.verdict !== 'convicted' ||
+    !custodialRange(offense) || custody.id !== sentenceId(legalCase.id) || !integer(custody.years, 2, 25) ||
+    !integer(custody.paroleAfter, 1, custody.years - 1))) return false;
   if (discharge && (terms.restitution !== 0 || offenseFor(incident.offense)?.severity !== 1)) {
     return false;
   }
   const owesRestitution = terms.restitution > 0 && (result.verdict === 'diversion' || result.verdict === 'juvenile-finding' ||
     result.verdict === 'convicted' && !discharge);
   const owesFine = result.verdict === 'convicted' && !discharge;
-  if (result.sentence !== sentenceFor(track, result.verdict, owesRestitution, discharge) ||
+  if (result.sentence !== sentenceFor(track, result.verdict, owesRestitution, discharge, !!custody) ||
     result.obligations.length !== Number(owesRestitution) + Number(owesFine)) return false;
   const supportYears = new Map<number, NonNullable<LegalCase['support']>[number]>();
   let previousSupportYear = result.year - 1;
@@ -128,6 +134,7 @@ export function validateJustice(life: Life, knownContacts: readonly Contact[]) {
       countryOf(incident.city) !== incident.country || typeof incident.completed !== 'boolean' ||
       !['failed', 'unreported', 'police'].includes(incident.outcome) ||
       (incident.outcome !== 'police' && incident.completed !== (incident.outcome === 'unreported'))) return false;
+    if (custodialRange(offense) && incident.age < justicePolicy(incident.country).adulthood) return false;
     const move = life.international?.moves.find((entry) => entry.year === incident.year);
     if (historicalCountry(life, incident.year) !== incident.country && (!move || countryOf(move.origin) !== incident.country)) return false;
     const sequence = (attempts.get(incident.year) ?? 0) + 1;

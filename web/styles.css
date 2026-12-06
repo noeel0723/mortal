@@ -444,6 +444,13 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
 .active-legal-case .button { min-height: 2.3rem; }
 .legal-case-profile { display: grid; gap: .85rem; }
 .legal-case-profile .data-row dd { overflow-wrap: anywhere; }
+.legal-official { margin-inline: var(--gutter); }
+.legal-official .portrait { width: 4rem; }
+.prison-detail { display: grid; gap: .8rem; padding-inline: var(--gutter); }
+.prison-detail .play-row-main { min-width: 0; }
+.prison-detail .detail-identity .portrait { width: 4rem; }
+.prison-detail .data-row dd { overflow-wrap: anywhere; }
+.prison-meters { display: grid; gap: .35rem; }
 .game-content:is([data-play-page="career"], [data-play-page="current-job"]) { background: var(--white); }
 .acquaintance-directory .directory-tools { background: var(--blue-soft); }
 .acquaintance-directory .directory-tools select { grid-column: 1 / -1; }

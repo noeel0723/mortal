@@ -104,6 +104,8 @@ import { petBreedFor } from '../src/data/petBreeds';
 import { familyPets, knownNpcPets, ownedPets, petCanMeet, petHousingWarning, petOwner, petRecords } from '../src/engine/petOwnership';
 import { OwnedPetRows, petPages, petPageTitle, PetsPage } from './petPages';
 import { isJusticePage, justicePages, JusticePageView } from './justicePages';
+import { activePrison, incarcerationIssue } from '../src/engine/prisonState';
+import { isPrisonPage, prisonPages, PrisonPageView } from './prisonPages';
 
 export const pageTitles = {
   journal: en.lifeJournal,
@@ -171,6 +173,7 @@ export const pageTitles = {
   activities: 'Activities',
   ...petPages,
   ...justicePages,
+  ...prisonPages,
   emigrate: 'Emigrate',
   'move-abroad': 'Move Abroad',
   'immigration-applications': 'Immigration Applications',
@@ -352,6 +355,17 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'legal-history': 'justice',
   'juvenile-history': 'justice',
   'incident-history': 'justice',
+  prison: 'journal',
+  'prison-activities': 'prison',
+  'prison-inmates': 'prison',
+  'prison-inmate': 'prison-inmates',
+  'prison-job': 'prison',
+  'prison-visitation': 'prison',
+  'prison-rehabilitation': 'prison',
+  'prison-parole': 'prison',
+  'prison-sentence': 'prison-history',
+  'prison-history': 'justice',
+  'prison-pet-care': 'prison',
   emigrate: 'activities',
   'move-abroad': 'emigrate',
   'immigration-applications': 'emigrate',
@@ -376,6 +390,7 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   life: Life; page: DetailPage; person?: Contact; schoolTitle?: string; detail?: string; go: Navigate;
 }) {
   let parent = parentPages[page] ?? 'journal';
+  if (page === 'justice' && activePrison(life)) parent = 'activities';
   if (page === 'style-care' && detail === 'accessory-shop') parent = 'accessories';
   const doctorBack = page === 'doctor' ? doctorRoute(detail) : undefined;
   const accessoriesBack = page === 'accessories' && prescriptionAccessoryRoute(detail);
@@ -388,9 +403,18 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if (page === 'reproductive-care' && (detail === 'journal' || detail === 'player-profile')) parent = detail;
   const [detailId, origin, subpage, clubOrigin] = detail?.split('~') ?? [];
   if (page === 'legal-case' && (origin === 'journal' || origin === 'crime' || origin === 'legal-fines' ||
-    origin === 'criminal-record' || origin === 'legal-history' || origin === 'juvenile-history' || origin === 'incident-history')) parent = origin;
+    origin === 'criminal-record' || origin === 'legal-history' || origin === 'juvenile-history' || origin === 'incident-history' ||
+    origin === 'prison-sentence')) parent = origin;
   const petRouteTail = detail?.split('~').slice(2).join('~');
   let petBackDetail: string | undefined;
+  if (page === 'legal-case' && origin === 'prison-sentence') petBackDetail = subpage;
+  if (page === 'prison-inmates' && origin === 'history') {
+    parent = 'prison-sentence';
+    petBackDetail = detailId;
+  }
+  if (page === 'prison-inmate') petBackDetail = [detailId, subpage === 'history' ? subpage : undefined].filter(Boolean).join('~');
+  if (page === 'prison-sentence' && origin === 'prison') parent = 'prison';
+  if (page === 'prison-sentence' && origin === 'case') { parent = 'legal-case'; petBackDetail = subpage; }
   if (page === 'pet-profile' && (origin === 'relationships' || origin === 'pet-history' || origin === 'family-pets' || origin === 'npc-pets')) {
     parent = origin;
     if (origin === 'npc-pets') petBackDetail = petRouteTail;
@@ -399,7 +423,9 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
     parent = origin;
     petBackDetail = petRouteTail || detailId;
   }
-  if (page === 'veterinarian' && detailId) {
+  if (page === 'veterinarian' && origin === 'prison-pet-care') {
+    parent = activePrison(life) ? 'prison-pet-care' : 'my-pets';
+  } else if (page === 'veterinarian' && detailId) {
     parent = origin === 'profile' || origin === 'treatment' ? 'pet-profile' : 'veterinarian';
     if (parent === 'pet-profile') petBackDetail = petRouteTail || detailId;
   }
@@ -913,6 +939,7 @@ function Finances({ life, historyOnly = false, go }: { life: Life; historyOnly?:
 function AssetsPage({ life, go }: { life: Life; go: Navigate }) {
   const [finances, setFinances] = useState(false);
   const { appearance, age, gender } = life.character;
+  const custody = !!activePrison(life);
   return <>
     <PageGroup title="Banking">
       <MenuRow icon="bank" title="Finances" detail="View your finances" opensDialog onClick={() => setFinances(true)} />
@@ -920,19 +947,19 @@ function AssetsPage({ life, go }: { life: Life; go: Navigate }) {
       <MenuRow icon="assets" title="Owned Assets" value={String(ownedListings(life).length)} onClick={() => go('owned-assets')} />
       <MenuRow icon="history" title="Transaction History" onClick={() => go('transactions')} />
     </PageGroup>
-    <PageGroup title="Properties">
+    {!custody && <PageGroup title="Properties">
       <MenuRow icon="home" title="Properties" detail="Manage your housing and vehicles" chevron onClick={() => go('properties')} />
-    </PageGroup>
+    </PageGroup>}
     <PageGroup title="Long-Term Finances">
       <MenuRow icon="retire" title="Retirement" onClick={() => go('retirement')} />
       <MenuRow icon="harder" title="Investments" onClick={() => go('investments')} />
     </PageGroup>
-    <div className="assets-shopping">
+    {!custody && <div className="assets-shopping">
       <Button icon="cart" kind="primary" onClick={() => go('shopping')}>Go Shopping...</Button>
-    </div>
+    </div>}
     {finances && <DetailDialog title="Finances" variant="finances" titleIcon={<Icon name="bank" />} onDismiss={() => setFinances(false)}
       identity={<div className="finance-identity">
-        <Portrait appearance={appearance} age={age} gender={gender} />
+        <Portrait appearance={appearance} age={age} gender={gender} context={custody ? 'incarcerated' : undefined} />
         <div><strong>{characterName(life.character)}</strong><span>You</span></div>
       </div>}>
       <Rows items={financeSummaryRows(life)} />
@@ -978,8 +1005,11 @@ function WealthPage({ life, page, detail, go }: { life: Life; page: 'banking' | 
   const [amount, setAmount] = useState('');
   const [selected, select] = useState<{ label: string; detail?: string; action: Action } | null>(null);
   const busy = useGame((state) => state.busy);
-  const rows = (controls: FinanceControl[]) => controls.map((item) => <MenuRow key={item.label} title={item.label} icon={item.icon}
-    detail={item.issue ?? item.detail} disabled={busy || !!item.issue} opensDialog onClick={() => select(item)} />);
+  const rows = (controls: FinanceControl[]) => controls.map((item) => {
+    const issue = item.issue ?? incarcerationIssue(life, item.action);
+    return <MenuRow key={item.label} title={item.label} icon={item.icon}
+      detail={issue ?? item.detail} disabled={busy || !!issue} opensDialog onClick={() => select(item)} />;
+  });
   const modal = selected && <FinanceConfirm selection={selected} close={() => select(null)} />;
   if (page === 'banking') {
     const history = savingsHistory(life);
@@ -1012,7 +1042,7 @@ function WealthPage({ life, page, detail, go }: { life: Life; page: 'banking' | 
     const control = careerControl(life, action, 'Retire', 'retire');
     return <>
       <PageGroup title={`${life.world.country} Pension`}><Rows items={model.rows} />
-        {life.career.retiredYear === null && <MenuRow title="Retire" icon="retire" detail={control.issue ?? 'Ends employment and opens eligible pension payments.'}
+        {life.career.retiredYear === null && !activePrison(life) && <MenuRow title="Retire" icon="retire" detail={control.issue ?? 'Ends employment and opens eligible pension payments.'}
           disabled={busy || !!control.issue} opensDialog onClick={() => select({ label: 'Retire', detail: 'This ends employment permanently.', action })} />}
       </PageGroup>
       {model.history.length > 0 && <PageGroup title="Contribution History"><Rows items={model.history} /></PageGroup>}
@@ -1485,6 +1515,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
   const [expandedHousehold, setExpandedHousehold] = useState<{ person: string; title: string }>();
   const [jobFilters, setJobFilters] = useState<Record<EmploymentType, JobFilters>>({ 'full-time': defaultJobFilters, 'part-time': defaultJobFilters });
   const { character } = life;
+  const incarcerated = !!activePrison(life);
   const policies = policyForCity(character.city);
   const { partTimeAge: partTimeWorkAge, fullTimeAge: workAge } = policies.employment;
   const job = life.career.current;
@@ -1515,6 +1546,14 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     }} />;
 
   if (isJusticePage(page)) return <JusticePageView life={life} page={page} detail={detail} go={go} />;
+  if (isPrisonPage(page)) return <PrisonPageView life={life} page={page} detail={detail} go={go} />;
+  if (incarcerated && !['activities', 'assets', 'finances', 'transactions', 'asset-records', 'career-history', 'records', 'player-profile',
+    'medical-records', 'doctor', 'family-tree', 'person-info', 'tree-person-info', 'relationship-history', 'settings', 'summary',
+    'veterinarian', 'pet-medical', 'stats', 'world', 'world-news', 'world-history', 'owned-assets', 'banking', 'loans', 'retirement',
+    'investments', 'fund'].includes(page)) {
+    return <div className="prison-detail"><p>This page is unavailable while you are in custody.</p>
+      <Button icon="court" onClick={() => go('prison')}>Open Prison</Button></div>;
+  }
   if (isSocialPage(page)) return localSocialGroups(life, page, detail).map((group) =>
     <PageGroup key={group.title} title={group.title}>
       {group.rows.map(({ key, label, icon, detail: description, issue, person, route, action }) => <MenuRow
@@ -1977,7 +2016,8 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       }) : <p className="play-empty">Your relationship history is empty.</p>;
     case 'player-profile':
       return <PageGroup title={characterName(character)}>
-        <div className="profile-art"><Portrait appearance={character.appearance} age={character.age} gender={character.gender} label="Your portrait" large /></div>
+        <div className="profile-art"><Portrait appearance={character.appearance} age={character.age} gender={character.gender}
+          label="Your portrait" context={incarcerated ? 'incarcerated' : undefined} large /></div>
         <Rows items={[
           { label: character.causeOfDeath ? 'Age at death' : 'Age', value: character.age },
           { label: 'Gender identity', value: genderLabels[playerGender(character)] },
@@ -1998,7 +2038,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         <MenuRow icon="history" title="Health Records" detail="Review medical history and coverage." onClick={() => go('medical-records')} />
         <MenuRow icon="university" title="Education History" detail="Review your Grades, qualifications and achievements."
           chevron onClick={() => go('records', 'player-profile')} />
-        {life.social.pregnancies?.some(({ mother }) => mother === playerPatient) &&
+        {!incarcerated && life.social.pregnancies?.some(({ mother }) => mother === playerPatient) &&
           <MenuRow icon="medical" title="Reproductive Care" detail="Review prenatal care." onClick={() => go('reproductive-care', 'player-profile')} />}
         <MenuRow icon="tree" title="Family Tree" onClick={() => go('family-tree')} />
         <MenuRow icon="world" title="World" detail="News, cities, and relocation" onClick={() => go('world')} />
@@ -2155,6 +2195,10 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'banking': case 'loans': case 'retirement': case 'investments': case 'fund':
       return <WealthPage key={`${page}-${detail ?? ''}`} page={page} detail={detail} life={life} go={go} />;
     case 'activities':
+      if (incarcerated) return <FlatDirectory label="Activities in custody">
+        <MenuRow title="Prison" icon="court" chevron onClick={() => go('prison')} />
+        <MenuRow title="Justice" icon="files" chevron onClick={() => go('justice')} />
+      </FlatDirectory>;
       return <FlatDirectory label="Activities menu">
         {activityCatalog.filter(({ visible }) => visible?.(life) ?? true).map(({ id, title, description, icon, route }) =>
           <MenuRow key={id} title={title} detail={description} icon={icon} chevron onClick={() => go(route)} />)}

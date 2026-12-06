@@ -4,6 +4,7 @@ import { elderGrayPigmentFile, grayPigmentFile } from './avatarHairPigmentation.
 import type { HairPigmentCrop } from './avatarHairPigmentation.ts';
 import { adultAvatarTemplates, avatarComponentSlots, avatarLayerPaletteFamilies, avatarManifest, avatarSlots, avatarTemplateFor } from './avatarManifest.ts';
 import type { AvatarComponent, AvatarManifest, AvatarPoint, AvatarSelection, AvatarSlot, AvatarTemplate, AvatarTemplateId, HairBand } from './avatarManifest.ts';
+import type { AvatarOutfitContext } from './avatarManifest.ts';
 import { avatarBackgrounds, avatarVariantFile } from './avatarPalettes.ts';
 import type { AvatarPalettes } from './avatarPalettes.ts';
 import { portraitAge } from './portraitAge.ts';
@@ -240,8 +241,9 @@ export function resolveAvatarPrototype<T>(
 
 export function resolveAvatarAppearance<T>(
   templateId: AvatarTemplateId, appearance: Appearance, sourceFor: AvatarSource<T>, manifest = avatarManifest, age?: number, policy = avatarVisualRules,
+  context?: AvatarOutfitContext,
 ): AvatarScene<T> {
-  return resolveAvatarComponents(templateId, appearance, sourceFor, manifest, undefined, age, policy);
+  return resolveAvatarComponents(templateId, appearance, sourceFor, manifest, undefined, age, policy, context);
 }
 
 export function resolveAvatarComponents<T>(
@@ -249,6 +251,7 @@ export function resolveAvatarComponents<T>(
   components?: readonly AvatarComponent[],
   age?: number,
   policy = avatarVisualRules,
+  context?: AvatarOutfitContext,
 ): AvatarScene<T> {
   const catalog = manifest.catalog[templateId];
   const choices = avatarComponentChoices(appearance);
@@ -258,7 +261,13 @@ export function resolveAvatarComponents<T>(
   const advanced = advancedAgeTemplate(templateId);
   const compatibility: AvatarCompatibilityDecision[] = [];
   const selectedComponents = components ?? Object.keys(choices) as AvatarComponent[];
+  const uniform = context && manifest.templates[templateId]?.contextualOutfits?.[context];
   for (const component of selectedComponents) {
+    if (uniform && component === 'outfit') {
+      Object.assign(selection, uniform);
+      continue;
+    }
+    if (uniform && (component === 'hat' || component === 'neck')) continue;
     const choice = choices[component];
     if (choice === undefined) continue;
     const { group, decision } = resolveVisualMapping(templateId, component, choice, catalog?.[component],
@@ -365,7 +374,7 @@ export type AvatarResolution<T> = { stage: PortraitStage } & (
 /** Resolve exactly one age template. A fallback never borrows another stage's anatomy. */
 export function resolvePlayableAvatar<T>(
   appearance: Appearance, age: number, gender: Gender, sourceFor: AvatarSource<T>, manifest: AvatarManifest = avatarManifest,
-  supported: AvatarTemplateSupport = defaultAvatarTemplates, policy: VisualRules = avatarVisualRules,
+  supported: AvatarTemplateSupport = defaultAvatarTemplates, policy: VisualRules = avatarVisualRules, context?: AvatarOutfitContext,
 ): AvatarResolution<T> {
   const stage = portraitAge(age);
   const templateId = avatarTemplateFor(stage, gender);
@@ -373,7 +382,7 @@ export function resolvePlayableAvatar<T>(
   if (!manifest.templates[templateId]) return { stage, templateId, mode: 'procedural', issues: [`Template ${templateId} is planned, with no registered artwork.`] };
   if (!manifest.catalog[templateId]) return { stage, templateId, mode: 'procedural', issues: [`Template ${templateId} has no appearance catalog.`] };
   if (!supported.includes(templateId)) return { stage, templateId, mode: 'procedural', issues: [`Renderer does not enable ${templateId}.`] };
-  const scene = resolveAvatarAppearance(templateId, appearance, sourceFor, manifest, age, policy);
+  const scene = resolveAvatarAppearance(templateId, appearance, sourceFor, manifest, age, policy, context);
   return scene.issues.length ? { stage, templateId, mode: 'procedural', issues: scene.issues, preview: scene } :
     { stage, templateId, mode: 'png', scene };
 }

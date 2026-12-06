@@ -3,6 +3,7 @@ import type { AdvancedMedical, Coverage, MedicalEntry, MedicalExpense, MedicalVi
 import { caseId, playerPatient } from './healthTypes.ts';
 import { clinicalDefinition } from '../data/medicalCatalog.ts';
 import { policyForCity } from '../data/nationalPolicies.ts';
+import { activePrison } from './prisonState.ts';
 import type { MedicalService } from '../data/nationalPolicies.ts';
 import type { IllnessCase } from './healthTypes.ts';
 import { healthExpense } from './pricing.ts';
@@ -70,7 +71,8 @@ export function medicalPayment(life: Life, gross: number, options: { service?: M
   const deductible = plan && policy ? Math.min(balance, Math.max(0, plan.deductible - policy.deductible)) : 0;
   const insurer = plan && policy ? Math.min(Math.max(0, plan.limit - policy.insurer), Math.round((balance - deductible) * plan.percent)) : 0;
   const due = balance - insurer;
-  const patient = options.publicCare && rules.protectEmergency ? Math.min(options.cash ?? life.character.bank, due) : due;
+  const prisonCare = !options.patient && !options.visitor && !!activePrison(life);
+  const patient = prisonCare || options.publicCare && rules.protectEmergency ? Math.min(options.cash ?? life.character.bank, due) : due;
   return { gross, insurer, patient, public: publicBase + (due - patient), deductible: Math.min(deductible, patient) };
 }
 

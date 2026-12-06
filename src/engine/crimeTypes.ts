@@ -1,5 +1,6 @@
 import type { CrimeId } from '../data/crimes.ts';
 import type { City, CountryId } from '../data/geography.ts';
+import type { CustodialTerms } from './prisonTypes.ts';
 
 export const policeResponses = ['cooperate', 'representation', 'formal'] as const;
 export const counselTiers = ['self', 'appointed', 'standard', 'experienced'] as const;
@@ -16,7 +17,7 @@ export type Incident = {
 };
 export type LegalTrack = 'child' | 'juvenile' | 'adult';
 export type LegalVerdict = 'warning' | 'dismissed' | 'acquitted' | 'convicted' | 'diversion' | 'juvenile-finding' | 'ended';
-export type LegalSentence = 'warning' | 'discharge' | 'financial' | 'juvenile' | 'none';
+export type LegalSentence = 'warning' | 'discharge' | 'financial' | 'juvenile' | 'custodial' | 'none';
 export type LegalObligation = {
   id: string; kind: PenaltyKind; amount: number; payments: { year: number; amount: number; caregiver?: string }[];
 };
@@ -28,7 +29,7 @@ export type LegalCase = {
   police?: PoliceResponse;
   counsel?: { tier: CounselTier; year: number; fee: number };
   plea?: Plea;
-  result?: { verdict: LegalVerdict; sentence: LegalSentence; year: number; obligations: LegalObligation[] };
+  result?: { verdict: LegalVerdict; sentence: LegalSentence; year: number; obligations: LegalObligation[]; custody?: CustodialTerms };
   support?: { year: number; caregiver: string; obligation: string; amount: number }[];
 };
 export type JusticeState = { incidents: Incident[]; cases: LegalCase[] };

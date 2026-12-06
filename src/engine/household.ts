@@ -8,6 +8,7 @@ import { ensureNpc, npcProfile, npcRandom, remember } from './npcs.ts';
 import { assetSaleQuote, ownedAssets } from './property.ts';
 import { communicationEnded, meaningfulTime, openConcern, relationshipEpisode, relationshipSatisfaction, stateFor, takingSpace, visitFee } from './relationships.ts';
 import { findContact } from './school.ts';
+import { prisonChildCare } from './prisonState.ts';
 import type { City, Contact, Life } from './types.ts';
 
 export function dependentChildren(life: Life) {
@@ -60,6 +61,7 @@ export function moveHousehold(life: Life, city: City) {
 export function reconcileCustody(life: Life, playerCity = life.character.city) {
   let moved = false;
   for (const child of dependentChildren(life)) {
+    if (prisonChildCare(life, child.id)) continue;
     const existing = life.social.custody?.[child.id];
     const other = findContact(life, existing?.other ?? life.social.parents[child.id]?.find((id) => id !== 'self'));
     const household = life.social.household;

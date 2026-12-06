@@ -3,6 +3,7 @@ import type { HairPigmentCrop, HairPigmentPass } from './avatarHairPigmentation.
 import { matureAgingFrames } from './matureAgingFrames.ts';
 import { elderAgingFrames } from './elderAgingFrames.ts';
 import { elderHairPigmentFrames } from './elderHairPigmentFrames.ts';
+import { justiceUniformFrames } from './justiceUniformFrames.ts';
 import { matureHairPigmentFrames } from './matureHairPigmentFrames.ts';
 import { matureFemaleHeadwearRequiringHair, matureWardrobeChoices } from './matureWardrobe.ts';
 import type { Gender } from '../engine/types.ts';
@@ -70,6 +71,8 @@ export const avatarSlots = [
 ] as const;
 export type AvatarSlot = typeof avatarSlots[number];
 export type AvatarSelection = Partial<Record<AvatarSlot, string>>;
+const uniformArtwork = { 'police-duty': 'police', 'judicial-duty': 'judge_robe', incarcerated: 'prison_uniform' } as const;
+export type AvatarOutfitContext = keyof typeof uniformArtwork;
 type OutfitDependencies = { collar?: string; upperBody?: string; neckAperture?: boolean };
 
 export type AvatarTemplate = {
@@ -80,6 +83,7 @@ export type AvatarTemplate = {
   hairPigmentation?: boolean;
   elderGray4?: Readonly<Record<string, HairPigmentCrop | null>>;
   outfitDependencies?: Readonly<Record<string, OutfitDependencies>>;
+  contextualOutfits?: Readonly<Partial<Record<AvatarOutfitContext, AvatarSelection>>>;
   headwearRequiringHair?: readonly string[];
   reference: { file: string; size: AvatarSize };
   anchors: Readonly<Record<AvatarAnchor, AvatarPoint>>;
@@ -842,6 +846,28 @@ for (const sex of ['male', 'female'] as const) {
     if (asset.upperBody) shared.add(asset.upperBody.asset);
   }
   catalog[id] = reviewed;
+}
+
+for (const sex of ['male', 'female'] as const) {
+  const ids = [`adult-${sex}`, `mature-${sex}`, `elder-${sex}`] as const;
+  const contextualOutfits: Partial<Record<AvatarOutfitContext, AvatarSelection>> = {};
+  const dependencies: Record<string, OutfitDependencies> = {};
+  for (const context of Object.keys(uniformArtwork) as AvatarOutfitContext[]) {
+    const artwork = uniformArtwork[context];
+    const outfit = `outfit_${sex}_${artwork}` as const;
+    const collar = `collar_${sex}_${artwork}` as const;
+    const label = context === 'police-duty' ? 'Police Uniform' : context === 'judicial-duty' ? 'Judge Robe' : 'Prison Uniform';
+    const source = `layers/outfits/${outfit}.png`;
+    const frame = justiceUniformFrames[outfit];
+    layers[outfit] = { ...fittedLayer(ids[0], [outfit, frame, label, 'outfit', 'neck', source]), templates: ids };
+    layers[collar] = { ...fittedLayer(ids[0], [collar, frame, `${label} Collar`, 'collar', 'neck', source]), templates: ids };
+    contextualOutfits[context] = { outfit, collar };
+    dependencies[outfit] = { collar };
+  }
+  for (const id of ids) {
+    const template = templates[id]!;
+    templates[id] = { ...template, contextualOutfits, outfitDependencies: { ...template.outfitDependencies, ...dependencies } };
+  }
 }
 
 export const avatarManifest: AvatarManifest = { templates, layers, catalog };

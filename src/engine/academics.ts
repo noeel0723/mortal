@@ -316,6 +316,14 @@ function recordCompletion(life: Life, enrollment: Enrollment, outcome: AcademicR
   life.academic.enrollment = null;
 }
 
+export function interruptForIncarceration(life: Life) {
+  const enrollment = life.academic.enrollment;
+  if (!enrollment) return;
+  if (isSchoolStage(enrollment.level)) life.academic.leftSchool = true;
+  recordCompletion(life, enrollment, 'withdrawn');
+  record(life, 'school', `My enrollment in ${academicProgramName(enrollment.programId)} ended when I entered prison.`);
+}
+
 export function performAcademicAction(life: Life, action: AcademicAction, immigration = false) {
   const issue = academicActionIssue(life, action, immigration);
   if (issue) return issue;

@@ -3,6 +3,7 @@ import { venueFor } from '../src/data/localVenues.ts';
 import { inpatient, screeningNames } from '../src/engine/advancedMedical.ts';
 import { hasVisionPrescription, visionCorrected } from '../src/engine/appearance.ts';
 import { caseVisibleToPlayer, matchesService } from '../src/engine/health.ts';
+import { incarcerationIssue } from '../src/engine/prisonState.ts';
 import { caseId, eyeCase, illnesses, playerPatient } from '../src/engine/healthTypes.ts';
 import type { IllnessCase } from '../src/engine/healthTypes.ts';
 import { hasMetPlayer } from '../src/engine/introductions.ts';
@@ -29,7 +30,7 @@ export function doctorRoute(detail?: string) {
   const [origin, ...parts] = (detail ?? '').split('~');
   const contactPage = origin === 'person' || origin === 'class-person' || origin === 'tree-person' || origin === 'work-person' ? origin : undefined;
   const returnPage = contactPage ?? (origin === 'journal' || origin === 'player-profile' || origin === 'school-nurse' ||
-    origin === 'style-care' || origin === 'plastic-surgery' ? origin : 'activities');
+      origin === 'style-care' || origin === 'plastic-surgery' || origin === 'prison' ? origin : 'activities');
   return { returnPage, returnDetail: parts.join('~') || undefined, patient: contactPage ? parts[0] ?? '' : playerPatient,
     initialService: origin === 'style-care' && parts[0] === 'oral' ? 'dental' : undefined } as const;
 }
@@ -121,7 +122,7 @@ export function doctorAppointments(life: Life, service: DoctorSelection, patient
     (visionCorrected(life) ? 'Prescribed lenses equipped.' : 'A prescription is on file.') : undefined;
   const empty = service === 'emergency' ? 'No urgent condition qualifies for emergency care right now.' :
     'There is no available appointment for this patient under this service.';
-  return { cases, current, appointments, prescription, empty,
+  return { cases, current, appointments: appointments.filter(({ action }) => !incarcerationIssue(life, action)), prescription, empty,
     caseLabels: cases.map((item) => ({ id: caseId(item), label: illnessSummary(item) })) };
 }
 

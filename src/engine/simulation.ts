@@ -11,6 +11,8 @@ import { customizeBirthGenetics } from './geneticInheritance.ts';
 import { advanceCareer, answerRecruitment, applyCareerEffect, closeCareerYear, endEmployment, performCareerAction, studyWorkload } from './career.ts';
 import { performPetAction } from './pets.ts';
 import { activeCaseIssue, closeJusticeOnDeath, performJusticeAction } from './justice.ts';
+import { closePrisonBoundary, performPrisonAction, reconcilePrisonCare, settlePrisonYear } from './prison.ts';
+import { activePrison, incarcerationIssue } from './prisonState.ts';
 import { advancePets } from './petProgress.ts';
 import { advanceNpcPets } from './petHousehold.ts';
 import { noteHouseholdPetChanges, syncPetOwners } from './petOwnership.ts';
@@ -116,6 +118,7 @@ function ageUp(life: Life) {
   const random = seededRandom(life.random);
   const character = life.character;
   const elapsedAge = character.age;
+  const incarceratedYear = !!activePrison(life);
   const lifestyleContext = elapsedLifestyleContext(life);
   const physicalSessions = (Object.keys(life.skills.annual.sessions) as SkillId[]).reduce((count, skill) =>
     count + (physicalSkill(skill) ? life.skills.annual.sessions[skill] ?? 0 : 0), 0);
@@ -170,6 +173,10 @@ function ageUp(life: Life) {
   }
   ageWorkplace(life, maxAge, aged);
   ageNewPeople(life, maxAge, aged);
+  if (incarceratedYear) {
+    reconcilePrisonCare(life);
+    settlePrisonYear(life);
+  }
   reconcileCustody(life);
   annualFinance(life, elapsedAge);
   closeCareerYear(life);
@@ -189,6 +196,7 @@ function ageUp(life: Life) {
     (age >= 72 && random.next() < (age - 69) / 650 + (100 - character.attributes.health) / 1800);
   if (dies) {
     character.causeOfDeath = character.attributes.health === 0 ? medicalCause ?? 'Declining health' : 'Natural causes';
+    closePrisonBoundary(life);
     if (life.lifestyle?.gym) life.lifestyle.gym.status = 'cancelled';
     archivePatientCases(life, playerPatient);
     closeAppearanceOnDeath(life);
@@ -207,13 +215,13 @@ function ageUp(life: Life) {
   closeLifestyleYear(life, elapsedWorld, physicalSessions, lifestyleContext);
   advanceAppearance(life);
   advancePersonalStyle(life);
-  studyWorkload(life);
+  if (!incarceratedYear) studyWorkload(life);
   deliverPregnancies(life);
   advanceAdoption(life);
-  offerFirstDrivingLessons(life);
-  ageFamilyOpportunities(life);
-  const graduated = advanceAcademics(life, random, completedActions);
-  finishProfessionalTraining(life);
+  if (!incarceratedYear) offerFirstDrivingLessons(life);
+  if (!incarceratedYear) ageFamilyOpportunities(life);
+  const graduated = !incarceratedYear && advanceAcademics(life, random, completedActions);
+  if (!incarceratedYear) finishProfessionalTraining(life);
   advanceWorkplaceDepartures(life);
   advanceCareer(life, random, employmentLeave);
   advanceImmigration(life);
@@ -229,7 +237,8 @@ function ageUp(life: Life) {
     life.seen.push(photo.id);
     recordNotice(life, photo.category, eventTitle(photo.id), photo.text, photo.effects);
   }
-  const eligible = events.filter((event) => event.id !== discoveryEvent && event.id !== protectionEvent && event.id !== 'social-friendship' &&
+  const eligible = events.filter((event) => (!incarceratedYear || !!event.illness) &&
+    event.id !== discoveryEvent && event.id !== protectionEvent && event.id !== 'social-friendship' &&
     event.id !== 'social-friend-aid' && event.id !== 'social-celebrate-promotion' &&
     age >= event.ages[0] && age <= event.ages[1] &&
     !life.seen.includes(event.id) && !(life.academic.leftSchool && age < 18 && event.category === 'school') &&
@@ -256,10 +265,11 @@ function ageUp(life: Life) {
   reconcileCustody(life);
   advanceFriendships(life);
   advanceEarlyConnections(life);
-  offerSocialEvent(life);
+  if (!incarceratedYear) offerSocialEvent(life);
   syncPetOwners(life);
   advanceNpcPets(life);
-  offerPetEvent(life);
+  if (!incarceratedYear) offerPetEvent(life);
+  if (incarceratedYear) closePrisonBoundary(life);
   recordValuation(life);
   life.random = random.state;
 }
@@ -328,10 +338,17 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
   }
   if (previous.character.causeOfDeath) return { error: 'This life has already ended.' };
   if (previous.pending && action.type !== 'choose') return { error: 'Resolve the pending decision first.' };
+  const custodyIssue = incarcerationIssue(previous, action);
+  if (custodyIssue) return { error: custodyIssue };
   const compatibilityIssue = appearanceIssueFor?.(previous, action);
   if (compatibilityIssue) return { error: compatibilityIssue };
   const life = structuredCloneLife(previous);
   switch (action.type) {
+    case 'prison-activity': case 'prison-inmate': case 'prison-job': case 'prison-course': case 'prison-contact': case 'prison-parole': {
+      const issue = performPrisonAction(life, action);
+      if (issue) return { error: issue };
+      break;
+    }
     case 'commit-offense': case 'respond-police': case 'select-legal-representation': case 'respond-charge':
     case 'attend-court': case 'pay-legal-obligation': case 'ask-legal-support': {
       const issue = performJusticeAction(life, action);
@@ -771,6 +788,8 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
   }
   if (action.type !== 'nightlife') expireAfterparty(life);
   if (life.character.causeOfDeath) closeJusticeOnDeath(life);
+  if (life.character.causeOfDeath) closePrisonBoundary(life);
+  else if (activePrison(life)) reconcilePrisonCare(life);
   accountForEnergyRecovery(previous, life);
   syncNpcs(life);
   syncPetOwners(life);

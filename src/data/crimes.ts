@@ -3,8 +3,9 @@ import { policyForCountry } from './nationalPolicies.ts';
 
 type Offense = {
   id: string; title: string; description: string; category: 'Property' | 'Public Order';
-  severity: 1 | 2 | 3; minAge: number; response: 'warning-first' | 'standard';
+  severity: 1 | 2 | 3 | 4 | 5; minAge: number; response: 'warning-first' | 'standard';
   fine: readonly [number, number]; restitution: readonly [number, number] | null;
+  custody?: readonly [number, number];
   incident: string;
 };
 
@@ -25,10 +26,30 @@ export const crimes = [
   { id: 'disorderly-conduct', title: 'Disorderly Conduct', description: 'A minor public disturbance.',
     category: 'Public Order', severity: 1, minAge: 10, response: 'warning-first', fine: [1000, 2000], restitution: null,
     incident: 'I caused a disturbance in public.' },
+  { id: 'assault', title: 'Assault', description: 'A serious incident involving harm to another person.',
+    category: 'Public Order', severity: 4, minAge: 18, response: 'standard', fine: [3000, 6200], restitution: [2300, 6000],
+    custody: [2, 4], incident: 'I was involved in an assault.' },
+  { id: 'robbery', title: 'Robbery', description: 'A serious theft involving a confrontation.',
+    category: 'Property', severity: 4, minAge: 18, response: 'standard', fine: [3500, 7000], restitution: [2100, 5500],
+    custody: [3, 6], incident: 'I was involved in a robbery.' },
+  { id: 'burglary', title: 'Burglary', description: 'A serious offense involving unlawful entry.',
+    category: 'Property', severity: 4, minAge: 18, response: 'standard', fine: [3100, 6500], restitution: [1700, 4900],
+    custody: [2, 5], incident: 'I was involved in a burglary.' },
+  { id: 'fraud', title: 'Fraud', description: 'A serious offense involving financial loss.',
+    category: 'Property', severity: 4, minAge: 18, response: 'standard', fine: [3900, 7500], restitution: [2400, 6400],
+    custody: [2, 4], incident: 'I was involved in a fraud case.' },
+  { id: 'serious-property-damage', title: 'Serious Property Damage', description: 'An incident involving substantial damage to property.',
+    category: 'Property', severity: 4, minAge: 18, response: 'standard', fine: [3000, 6200], restitution: [2500, 6400],
+    custody: [2, 4], incident: 'I caused serious damage to property.' },
+  { id: 'homicide', title: 'Homicide', description: 'A severe incident involving loss of life.',
+    category: 'Public Order', severity: 5, minAge: 18, response: 'standard', fine: [4400, 8500], restitution: null,
+    custody: [8, 16], incident: 'I was involved in an incident in which someone died.' },
 ] as const satisfies readonly Offense[];
 
 export type CrimeId = typeof crimes[number]['id'];
 export const offenseFor = (id: unknown) => crimes.find((offense) => offense.id === id);
+export const custodialRange = (offense: (typeof crimes)[number]) => 'custody' in offense ? offense.custody : undefined;
+export const offenseSeverity = { 1: 'Minor', 2: 'Minor', 3: 'Moderate', 4: 'Serious', 5: 'Severe' } as const;
 export const annualOffenseLimit = 2;
 
 type JusticeSettings = {

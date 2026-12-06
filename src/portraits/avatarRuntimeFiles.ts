@@ -14,6 +14,9 @@ export function webAvatarRuntimeFiles(
     const catalog = manifest.catalog[templateId];
     if (!template || !catalog) continue;
     const layers = new Set([template.base]);
+    for (const group of Object.values(template.contextualOutfits ?? {})) {
+      for (const id of Object.values(group)) layers.add(id);
+    }
     if (template.aging) layers.add(template.aging);
     for (const choices of Object.values(catalog)) {
       for (const group of Object.values(choices)) for (const id of Object.values(group)) layers.add(id);

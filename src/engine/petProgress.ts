@@ -10,6 +10,7 @@ import { petAnnualCare } from './petMarket.ts';
 import { householdOwnerIds, petCity, petLocal, petOwner, petOwnerName, petRecords } from './petOwnership.ts';
 import { autonomousPetCare } from './petVeterinary.ts';
 import { regionalSnapshot } from './internationalWorld.ts';
+import { prisonPetCare } from './prisonState.ts';
 import type { Pet } from './petTypes.ts';
 import type { Life } from './types.ts';
 import type { WorldState } from './worldTypes.ts';
@@ -118,7 +119,7 @@ export function advancePets(life: Life, world: WorldState, archived: Partial<Rec
         shortfallYears: funded < petCareBalance.shortfallThreshold ? pet.care.shortfallYears + 1 : Math.max(0, pet.care.shortfallYears - 1) },
       ownership: owner === 'self' ? pet.ownership : { ...pet.ownership,
         npcCare: [...pet.ownership.npcCare, { year: careYear, owner, city, due, paid }] } };
-      const shared = members.has(owner) && petLocal(life, pet);
+      const shared = members.has(owner) && petLocal(life, pet) && !prisonPetCare(life, pet.id);
       // Bonding reads last year's sessions. The new year starts with a fresh allowance.
       progressNeeds(life, current, funded, shared);
       current.care.sessions = {};

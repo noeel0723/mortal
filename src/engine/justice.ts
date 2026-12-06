@@ -1,4 +1,5 @@
-import { annualOffenseLimit, justicePolicy, legalInstitution, offenseFor } from '../data/crimes.ts';
+import { annualOffenseLimit, custodialRange, justicePolicy, legalInstitution, offenseFor } from '../data/crimes.ts';
+import { prisonPolicy } from '../data/prisonPolicies.ts';
 import { countryOf, isCity } from '../data/geography.ts';
 import { money } from '../i18n/en.ts';
 import { counselTiers, pleas, policeResponses } from './crimeTypes.ts';
@@ -7,6 +8,9 @@ import { record } from './journal.ts';
 import { ensureNpc, npcRandom, npcProfile } from './npcs.ts';
 import { localExpense } from './pricing.ts';
 import { findContact } from './school.ts';
+import { admitToPrison, sentenceId } from './prison.ts';
+import { activePrison } from './prisonState.ts';
+import type { CustodialTerms } from './prisonTypes.ts';
 import type { Life } from './types.ts';
 
 export const emptyJustice = (): JusticeState => ({ incidents: [], cases: [] });
@@ -28,7 +32,8 @@ export const verdictTitles: Record<LegalVerdict, string> = {
   diversion: 'Juvenile diversion', 'juvenile-finding': 'Juvenile finding', ended: 'Proceedings ended',
 };
 export const sentenceTitles: Record<LegalSentence, string> = {
-  warning: 'Formal warning', discharge: 'Discharge', financial: 'Financial penalty', juvenile: 'Juvenile disposition', none: 'None',
+  warning: 'Formal warning', discharge: 'Discharge', financial: 'Financial penalty', juvenile: 'Juvenile disposition',
+  custodial: 'Custodial sentence', none: 'None',
 };
 export const stageTitles = { encounter: 'Police Encounter', charged: 'Charged', court: 'Awaiting Court', closed: 'Closed' } as const;
 export const counselTitles = { self: 'Self Representation', appointed: 'Appointed Lawyer',
@@ -38,9 +43,11 @@ export function offenseIssue(life: Life, id: unknown) {
   const offense = offenseFor(id);
   if (!offense) return 'Choose an available offense.';
   if (life.character.causeOfDeath) return 'This life has ended.';
+  if (activePrison(life)) return 'Unavailable during incarceration.';
   if (life.pending) return 'Resolve the pending decision first.';
   if (!isCity(life.character.city) || life.travel?.active) return 'Crime activities are only available in your home city between trips.';
-  if (life.character.age < offense.minAge) return `Available from age ${offense.minAge}.`;
+  const minimum = custodialRange(offense) ? Math.max(offense.minAge, justicePolicy(countryOf(life.character.city)).adulthood) : offense.minAge;
+  if (life.character.age < minimum) return `Available from age ${minimum}.`;
   return activeCaseIssue(life) ?? (attemptsThisYear(life) >= annualOffenseLimit ? 'You have used this year’s offense attempts.' : undefined);
 }
 
@@ -88,21 +95,21 @@ function startIncident(life: Life, action: Extract<JusticeAction, { type: 'commi
   record(life, 'community', incidentStory(incident), { stress: contacted ? 4 : 1, ...(completed ? {} : { happiness: -1 }) });
 }
 
-export function sentenceFor(track: LegalTrack, verdict: LegalVerdict, restitution: boolean, discharged = false): LegalSentence {
+export function sentenceFor(track: LegalTrack, verdict: LegalVerdict, restitution: boolean, discharged = false, custodial = false): LegalSentence {
   if (verdict === 'warning') return 'warning';
-  if (verdict === 'convicted') return discharged ? 'discharge' : 'financial';
+  if (verdict === 'convicted') return custodial ? 'custodial' : discharged ? 'discharge' : 'financial';
   if (verdict === 'juvenile-finding' || verdict === 'diversion') return track === 'child' && !restitution ? 'warning' : 'juvenile';
   return 'none';
 }
 
-function resolveCase(life: Life, legalCase: LegalCase, verdict: LegalVerdict, story: string, discharged = false) {
+function resolveCase(life: Life, legalCase: LegalCase, verdict: LegalVerdict, story: string, discharged = false, custody?: CustodialTerms) {
   const restitution = legalCase.terms.restitution > 0 && (verdict === 'diversion' || verdict === 'juvenile-finding' ||
     verdict === 'convicted' && !discharged);
-  const sentence = sentenceFor(legalCase.track, verdict, restitution, discharged);
+  const sentence = sentenceFor(legalCase.track, verdict, restitution, discharged, !!custody);
   const obligations: LegalObligation[] = [];
-  if (sentence === 'financial') obligations.push({ id: `${legalCase.id}-fine`, kind: 'fine', amount: legalCase.terms.fine, payments: [] });
+  if (sentence === 'financial' || sentence === 'custodial') obligations.push({ id: `${legalCase.id}-fine`, kind: 'fine', amount: legalCase.terms.fine, payments: [] });
   if (restitution) obligations.push({ id: `${legalCase.id}-restitution`, kind: 'restitution', amount: legalCase.terms.restitution, payments: [] });
-  replaceCase(life, { ...legalCase, stage: 'closed', result: { verdict, sentence, year: life.year, obligations } });
+  replaceCase(life, { ...legalCase, stage: 'closed', result: { verdict, sentence, year: life.year, obligations, ...(custody && { custody }) } });
   const costs = obligations.map(({ kind, amount }) => kind === 'fine' ? `a ${money(amount)} fine` : `${money(amount)} in restitution`);
   record(life, 'community', `${story}${costs.length ? ` I owe ${costs.join(' and ')}.` : ''}`,
     verdict === 'ended' ? {} : { stress: verdict === 'convicted' || verdict === 'juvenile-finding' ? 4 : -3 });
@@ -115,7 +122,7 @@ function respondPolice(life: Life, legalCase: LegalCase, incident: Incident, res
   const next = { ...legalCase, police: response };
   const roll = npcRandom(life, `justice:police:${incident.id}`, incident.year).integer(1, 100);
   const dismissal = incident.completed ? 8 : 22;
-  const warned = roll <= dismissal + (offense.response === 'warning-first' ? 29 : 17) + (response === 'cooperate' ? 8 : 0);
+  const warned = !custodialRange(offense) && roll <= dismissal + (offense.response === 'warning-first' ? 29 : 17) + (response === 'cooperate' ? 8 : 0);
   const caregivers = legalCaregivers(life);
   const guardian = legalCase.track !== 'adult' && caregivers.length > 0 ?
     ` ${caregivers[0]!.name} was contacted as my caregiver.` : '';
@@ -149,6 +156,16 @@ function attendCourt(life: Life, legalCase: LegalCase, incident: Incident) {
     resolveCase(life, legalCase, 'juvenile-finding', `At ${court}, the hearing ended with a juvenile finding and a formal caution.`);
   } else {
     const prior = life.justice!.cases.filter(({ result }) => result?.verdict === 'convicted').length;
+    const range = custodialRange(offense);
+    if (range && (incident.completed || offense.severity === 5 || roll > 80)) {
+      const policy = prisonPolicy(incident.country);
+      const severity = npcRandom(life, `justice:sentence:${legalCase.id}`, incident.year).integer(range[0], range[1]);
+      const years = Math.max(2, Math.round(severity * policy.durationFactor) - (incident.completed ? 0 : 1));
+      const custody = { id: sentenceId(legalCase.id), years, paroleAfter: Math.min(years - 1, Math.ceil(years * policy.paroleFraction)) };
+      resolveCase(life, legalCase, 'convicted', `At ${court}, I was convicted and sentenced to ${years} years in prison.`, false, custody);
+      admitToPrison(life, legalCase.id, incident, custody);
+      return;
+    }
     const discharged = offense.severity === 1 && legalCase.terms.restitution === 0 &&
       roll <= 72 - Math.min(12, prior * 6) + (legalCase.plea === 'accept' ? 5 : 0);
     resolveCase(life, legalCase, 'convicted', discharged ?

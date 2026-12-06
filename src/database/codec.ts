@@ -38,6 +38,7 @@ import { validateSocial } from './socialCodec.ts';
 import { validateTravel } from './travelCodec.ts';
 import { historicalCountry, validateInternational } from './internationalCodec.ts';
 import { validateJustice } from './crimeCodec.ts';
+import { validatePrison } from './prisonCodec.ts';
 import { validatePets } from './petCodec.ts';
 import { validGeneticRecords } from './geneticCodec.ts';
 import { validateSkills } from './skillCodec.ts';
@@ -312,6 +313,7 @@ export function decodeLife(json: string): Life {
   if (!validateInternational(life, contacts)) throw new Error('This saved life has invalid immigration or residency data.');
   if (!validateJustice(life, contacts)) throw new Error('This saved life has invalid incidents, legal cases or payments.');
   if (!validatePets(life, contacts)) throw new Error('This saved life has invalid pet ownership, care or acquisition data.');
+  if (!validatePrison(life, savedPerson)) throw new Error('This saved life has invalid custodial sentences, prison records, or work receipts.');
   if (!validateTravel(life, contacts)) throw new Error('This saved life has invalid travel data.');
   const retired = life.career.retiredYear;
   if (retired !== null) {

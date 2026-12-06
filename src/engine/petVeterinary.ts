@@ -4,6 +4,7 @@ import { petBreedFor } from '../data/petBreeds.ts';
 import { petConditions } from '../data/petConditions.ts';
 import { petProcedures, petTreatmentAdjustment, veterinaryCatalog } from '../data/veterinaryServices.ts';
 import { worldForCity } from './internationalWorld.ts';
+import { activePrison, prisonPetCare } from './prisonState.ts';
 import { clamp, record } from './journal.ts';
 import { ensureNpc, npcProfile, npcRandom } from './npcs.ts';
 import { activePetConditions, petConditionProgress, petConditionSeverity, petHealthStatus, petLifeStage, preventiveUntil } from './petCare.ts';
@@ -42,6 +43,7 @@ export function veterinaryPayer(life: Life, pet: Pet) {
   if (pet.status !== 'owned' || !pet.ownership.known || !petLocal(life, pet) || life.character.age < 10 ||
     life.character.causeOfDeath || life.pending) return undefined;
   const owner = petOwner(pet);
+  if (activePrison(life)) return owner === 'self' && prisonPetCare(life, pet.id) ? 'self' : undefined;
   if (owner === 'self') return life.character.age >= 18 ? 'self' : undefined;
   const adult = findContact(life, owner);
   if (!adult?.alive || !householdOwnerIds(life).has(owner)) return undefined;
@@ -147,7 +149,10 @@ function completeVisit(life: Life, pet: Pet, quote: ReturnType<typeof quoteVisit
       `The vet treated ${pet.name} for ${label}. ${visit.result === 'Improving' ? 'Recovery improved.' : 'Progress was limited and ongoing care is still needed.'}`;
   }
   if (payer === 'self') {
-    record(life, 'family', text, { bank: -visit.price }, 'pets', undefined,
+    const care = prisonPetCare(life, pet.id);
+    const caregiver = care && findContact(life, care);
+    const update = care ? `${caregiver ? caregiver.name : 'The boarding service'} arranged the visit. ${text}` : text;
+    record(life, 'family', update, { bank: -visit.price }, 'pets', undefined,
       { kind: 'pet', ref: pet.id, purpose: 'veterinary', service: visit.service, visit: visit.id });
   } else {
     const owner = findContact(life, payer)!;

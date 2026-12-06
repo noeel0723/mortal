@@ -174,7 +174,7 @@ export function validateCareer(value: unknown, year: number, birthYear: number, 
   let previousEnd = minYear;
   for (const job of value.history) {
     if (!jobRecord(job) || !int(job.endedYear, Number(job.startedYear), year) || Number(job.startedYear) < previousEnd ||
-      !reasons.some((reason) => reason === job.reason)) return false;
+      (job.reason !== 'incarcerated' && !reasons.some((reason) => reason === job.reason))) return false;
     previousEnd = job.endedYear;
   }
   if (value.current !== null) {

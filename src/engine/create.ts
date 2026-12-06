@@ -147,6 +147,7 @@ export function createLife(seed: number, profile?: ProfileInput, randomGenders: 
     wealth: initialWealth(),
     pets: { records: [] },
     justice: { incidents: [], cases: [] },
+    prison: { records: [] },
     journal: [{ age: 0, category: 'life', text: `I was born in ${input.city}, ${input.country}.`, changes: {} }],
     seen: [],
     pending: null,

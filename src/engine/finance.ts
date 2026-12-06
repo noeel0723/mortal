@@ -9,6 +9,7 @@ import { foodLifestyleFactor } from './lifestyleProgress.ts';
 import { specialtyAllowance } from './professionalDevelopment.ts';
 import { overtimePay } from './career.ts';
 import { annualChildcare } from './familyLife.ts';
+import { activePrison } from './prisonState.ts';
 import { householdCosts, settleChildSupport } from './household.ts';
 import { settleAssets, ownedAssets } from './property.ts';
 import { settleLoans, settleSavings } from './banking.ts';
@@ -25,7 +26,8 @@ export const financeLabels: Record<TransactionCategory, string> = {
   salary: 'Salary', 'employment-bonus': 'Employment bonus', 'freelance-income': 'Freelance income', tax: 'Income Tax',
   'family-support': 'Public family support', housing: 'Housing', 'food-utilities': 'Food & Utilities',
   transport: 'Transportation', personal: 'Personal Expenses', tuition: 'Tuition', scholarship: 'Scholarships', medical: 'Doctor Visits', shopping: 'Asset Purchases',
-  relationships: 'Relationships', training: 'Skill Training', leisure: 'Leisure', pets: 'Pets', legal: 'Legal Expenses', other: 'Other',
+  relationships: 'Relationships', training: 'Skill Training', leisure: 'Leisure', pets: 'Pets', legal: 'Legal Expenses',
+  'prison-work': 'Prison Work', other: 'Other',
   'savings-transfer': 'Savings transfers', 'savings-interest': 'Savings interest', 'loan-disbursement': 'Loan proceeds',
   'loan-principal': 'Loan principal', 'loan-interest': 'Loan interest', 'asset-sale': 'Asset sales', maintenance: 'Maintenance',
   renovation: 'Renovations', 'rental-income': 'Rental income', 'pension-contribution': 'Pension contributions', 'pension-income': 'Pension income',
@@ -133,6 +135,8 @@ export function livingBudget(life: Life): Record<LivingCategory, number> {
   const commute = job && employerById.get(job.employerId)?.city !== city;
   const vehicle = ownedAssets(life).find((asset) => asset.city === city && assetById.get(asset.id)?.kind !== 'houses' && (asset.reliability ?? 0) >= 50);
   const housing = Math.round(residentialRent(world, city) * (property.residence === 'family' ? .65 : property.residence === 'rent' ? 1 : .25));
+  if (activePrison(life)) return { housing, 'food-utilities': localExpense(world, city, 2100), transport: 0,
+    personal: localExpense(world, city, 900) };
   return { housing, 'food-utilities': localExpense(world, city, Math.round(9600 * foodLifestyleFactor(life))),
     transport: localExpense(world, city, (job ? commute ? 4600 : 4000 : 2800) - (vehicle && !commute ? 450 : 0)),
     personal: localExpense(world, city, 3200) };

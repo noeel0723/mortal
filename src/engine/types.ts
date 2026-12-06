@@ -8,6 +8,7 @@ import type { CareerAction, CareerEffect, CareerState, WorkContact } from './car
 import type { FreelanceAction } from './freelance.ts';
 import type { PetAction, PetsState } from './petTypes.ts';
 import type { JusticeAction, JusticeState } from './crimeTypes.ts';
+import type { PrisonAction, PrisonState } from './prisonTypes.ts';
 import type { FinanceState, Transaction } from './financeTypes.ts';
 import type { HealthVisit, IllnessCase, IllnessId, MedicalState } from './healthTypes.ts';
 import type { IdentityAction, IdentityGender, Sexuality } from './identity.ts';
@@ -170,6 +171,7 @@ export type Life = {
   wealth: WealthState;
   pets?: PetsState;
   justice?: JusticeState;
+  prison?: PrisonState;
   journal: JournalEntry[];
   notices: LifeNotice[];
   illnesses: IllnessCase[];
@@ -226,4 +228,5 @@ export type Action =
   | CareerAction
   | FreelanceAction
   | PetAction
-  | JusticeAction;
+  | JusticeAction
+  | PrisonAction;

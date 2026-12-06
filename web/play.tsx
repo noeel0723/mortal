@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { eventPopup, resultChange } from '../src/eventView';
 import { activeCase, stageTitles } from '../src/engine/justice';
+import { activePrison } from '../src/engine/prisonState';
 import { educationStatus } from '../src/engine/academics';
 import { careerCard } from '../src/careerView';
 import { hasVisionPrescription, visionCorrected } from '../src/engine/appearance';
@@ -28,13 +29,15 @@ function Profile({ life, open }: { life: Life; open: () => void }) {
   const { character } = life;
   const name = characterName(character);
   const education = educationStatus(life);
-  const status = life.career.current && !life.academic.enrollment ? careerCard(life).title :
+  const incarcerated = !!activePrison(life);
+  const status = incarcerated ? 'In custody' : life.career.current && !life.academic.enrollment ? careerCard(life).title :
     isSchoolStage(life.academic.enrollment?.level) ? `${education} student` : education;
   return (
     <section className="character" aria-label="Life overview">
       <div className="profile-identity">
         <button type="button" className="profile-portrait-button" aria-label="Open my profile" onClick={open}>
-          <Portrait appearance={character.appearance} age={character.age} gender={character.gender} focusFace />
+          <Portrait appearance={character.appearance} age={character.age} gender={character.gender} focusFace
+            context={incarcerated ? 'incarcerated' : undefined} />
         </button>
         <div><h2>{name}</h2><p>{en.age(character.age)} · {status}</p></div>
       </div>
@@ -135,6 +138,7 @@ export function Play({ life, page, personId, go, home, newLife }: {
   }
   const isJournal = page === 'journal';
   const caseToResolve = activeCase(life);
+  const incarcerated = !!activePrison(life);
   const schoolTitle = life.academic.enrollment ? educationTab(life) : undefined;
   const contactId = page === 'doctor' ? doctorRoute(personId).patient : personId?.split('~')[0];
   const person = contactId && hasMetPlayer(life, contactId) ? findContact(life, contactId) : undefined;
@@ -149,14 +153,14 @@ export function Play({ life, page, personId, go, home, newLife }: {
   const dismiss = popup?.dismiss;
   const medicalResult = dismiss?.type === 'acknowledge-event' ? medicalResultRows(life, dismiss.entry) : [];
   const managePrescription = dismiss && popup?.title === 'Eye Care Visit' &&
-    hasVisionPrescription(life) && !visionCorrected(life);
+    hasVisionPrescription(life) && !visionCorrected(life) && !incarcerated;
   const prenatalCare = dismiss && popup?.title === 'Pregnancy' && visiblePage !== 'reproductive-care' &&
-    life.social.pregnancies?.some(({ mother }) => mother === playerPatient);
+    !incarcerated && life.social.pregnancies?.some(({ mother }) => mother === playerPatient);
   const canOpenDoctors = dismiss?.type === 'acknowledge-event' && !life.character.causeOfDeath && visiblePage !== 'doctor' &&
     life.journal[dismiss.entry]?.category === 'health' &&
     life.illnesses.some((item) => (item.patient === playerPatient || hasMetPlayer(life, item.patient)) &&
       caseVisibleToPlayer(life, item, findContact(life, item.patient)));
-  const careOrigin = visiblePage === 'school-nurse' || visiblePage === 'player-profile' ||
+  const careOrigin = incarcerated ? 'prison' : visiblePage === 'school-nurse' || visiblePage === 'player-profile' ||
     visiblePage === 'plastic-surgery' || visiblePage === 'style-care' ? [visiblePage, personId].filter(Boolean).join('~') : 'journal';
   return (
     <main className="game" id="main">
@@ -177,7 +181,10 @@ export function Play({ life, page, personId, go, home, newLife }: {
         {navigation.map((item) => {
           if (item.page === 'age') return <Button key={item.page} icon={item.icon} kind="primary" className="age-button"
             disabled={busy || !!popup} onClick={() => void age()}>{item.label}</Button>;
-          return <Button key={item.page} icon={item.icon} kind="quiet" onClick={() => go(item.page)}>{item.label}</Button>;
+          const page = incarcerated && item.page === 'career' ? 'prison' :
+            incarcerated && item.page === 'relationships' ? 'prison-visitation' : item.page;
+          return <Button key={item.page} icon={page === 'prison' ? 'court' : item.icon} kind="quiet" onClick={() => go(page)}>
+            {page === 'prison' ? 'Prison' : page === 'prison-visitation' ? 'Visitation' : item.label}</Button>;
         })}
       </nav>}
       {isJournal && <LifeStats character={life.character} go={go} />}
@@ -220,6 +227,8 @@ export function Play({ life, page, personId, go, home, newLife }: {
             onClick={() => void dispatch(action).then((saved) => { if (saved && destination) go(destination); })}>{label}</Button>)}
           {canOpenDoctors && <Button icon="medical" disabled={busy}
             onClick={() => void dispatch(dismiss).then((saved) => { if (saved) go('doctor', careOrigin); })}>Open Doctors</Button>}
+          {dismiss && incarcerated && popup.title === 'Prison Admission' && <Button icon="court" disabled={busy}
+            onClick={() => void dispatch(dismiss).then((saved) => { if (saved) go('prison'); })}>Open Prison</Button>}
           {managePrescription && <Button icon="glasses" disabled={busy} onClick={() => void dispatch(dismiss).then((saved) => {
             if (saved) go('accessories', visiblePage === 'doctor' && personId ? `doctor~${personId}` : 'doctor');
           })}>Manage Prescription Frames</Button>}

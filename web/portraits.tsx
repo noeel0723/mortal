@@ -5,6 +5,7 @@ import type { Gender, Life } from '../src/engine/types';
 import { useGame } from './browserStore';
 import { Button } from './ui';
 import { avatarTemplateFor, fittedBasicOutfitLabels } from '../src/portraits/avatarManifest';
+import type { AvatarOutfitContext } from '../src/portraits/avatarManifest';
 import { avatarSkinMidtones, avatarSkinTones } from '../src/portraits/avatarPalettes';
 import { portraitAge } from '../src/portraits/portraitAge';
 import { webAvatarTemplateSupport } from '../src/portraits/avatarScene';
@@ -24,10 +25,10 @@ export function webFittedOutfitLabels({ age, gender }: Pick<Life['character'], '
   return labels?.every((label) => label !== undefined) ? labels : undefined;
 }
 
-export const Portrait = memo(function Portrait({ appearance, age, gender, label = '', large = false, focusFace = false }: {
-  appearance: Appearance; age: number; gender: Gender; label?: string; large?: boolean; focusFace?: boolean;
+export const Portrait = memo(function Portrait({ appearance, age, gender, label = '', large = false, focusFace = false, context }: {
+  appearance: Appearance; age: number; gender: Gender; label?: string; large?: boolean; focusFace?: boolean; context?: AvatarOutfitContext;
 }) {
-  const avatar = resolveWebPortrait(appearance, age, gender, webAvatarSource);
+  const avatar = resolveWebPortrait(appearance, age, gender, webAvatarSource, context);
   const className = `portrait${large ? ' portrait--large' : ''}${focusFace ? ' portrait--face' : ''}`;
   const recovery = <img className="portrait-recovery" src={recoverySources[`./portrait-recovery/${avatar.templateId}.png`]}
     alt="" width={120} height={120} />;

@@ -2,17 +2,23 @@ import { activeGender } from '../src/engine/appearance.ts';
 import type { Appearance } from '../src/engine/appearance.ts';
 import type { Gender } from '../src/engine/types.ts';
 import { avatarManifest, avatarTemplateFor, femaleAvatarDefaults, maleAvatarDefaults } from '../src/portraits/avatarManifest.ts';
+import type { AvatarOutfitContext } from '../src/portraits/avatarManifest.ts';
 import { resolvePlayableAvatar, webAvatarTemplateSupport } from '../src/portraits/avatarScene.ts';
 import type { AvatarSource } from '../src/portraits/avatarScene.ts';
 import { portraitAge } from '../src/portraits/portraitAge.ts';
 
 /** Select a complete web portrait without changing the character's stored Appearance. */
-export function resolveWebPortrait<T>(appearance: Appearance, age: number, gender: Gender, sourceFor: AvatarSource<T>) {
+export function resolveWebPortrait<T>(appearance: Appearance, age: number, gender: Gender, sourceFor: AvatarSource<T>, context?: AvatarOutfitContext) {
   const visualGender = activeGender(0, 'legacy-web-portrait', gender);
   const stage = portraitAge(age);
   const templateId = avatarTemplateFor(stage, visualGender)!;
-  const resolve = (visible: Appearance) =>
-    resolvePlayableAvatar(visible, age, visualGender, sourceFor, avatarManifest, webAvatarTemplateSupport);
+  const resolve = (visible: Appearance) => {
+    const dressed = resolvePlayableAvatar(visible, age, visualGender, sourceFor, avatarManifest, webAvatarTemplateSupport, undefined, context);
+    if (context && dressed.mode !== 'png' && dressed.issues.some((issue) => /Missing PNG: .*_(?:police|judge_robe|prison_uniform)\.png/.test(issue))) {
+      return resolvePlayableAvatar(visible, age, visualGender, sourceFor, avatarManifest, webAvatarTemplateSupport);
+    }
+    return dressed;
+  };
   const original = resolve(appearance);
   if (original.mode === 'png') return { ...original, adapted: false };
 
