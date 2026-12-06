@@ -4,7 +4,7 @@ import type { Appearance } from '../src/engine/appearance';
 import type { Gender, Life } from '../src/engine/types';
 import { useGame } from './browserStore';
 import { Button } from './ui';
-import { avatarTemplateFor, fittedBasicOutfitLabels } from '../src/portraits/avatarManifest';
+import { avatarManifest, avatarTemplateFor, fittedBasicOutfitLabels } from '../src/portraits/avatarManifest';
 import type { AvatarOutfitContext } from '../src/portraits/avatarManifest';
 import { avatarSkinMidtones, avatarSkinTones } from '../src/portraits/avatarPalettes';
 import { portraitAge } from '../src/portraits/portraitAge';
@@ -12,7 +12,7 @@ import { webAvatarTemplateSupport } from '../src/portraits/avatarScene';
 import { WebAvatarPng } from './avatarPng';
 import { webAvatarSource } from './avatarSources';
 import { webAppearanceCatalog } from './appearanceCatalog';
-import { faceViewport } from './portraitFraming';
+import { faceViewport, frameWithinViewport } from './portraitFraming';
 import { resolveWebPortrait } from './resolvePortrait';
 
 const recoverySources = import.meta.glob<string>('./portrait-recovery/*.png', { eager: true, import: 'default', query: '?inline' });
@@ -25,21 +25,33 @@ export function webFittedOutfitLabels({ age, gender }: Pick<Life['character'], '
   return labels?.every((label) => label !== undefined) ? labels : undefined;
 }
 
-export const Portrait = memo(function Portrait({ appearance, age, gender, label = '', large = false, focusFace = false, context }: {
-  appearance: Appearance; age: number; gender: Gender; label?: string; large?: boolean; focusFace?: boolean; context?: AvatarOutfitContext;
+export const Portrait = memo(function Portrait({ appearance, age, gender, label = '', large = false, focusFace = false, headOnly = false, context, smooth }: {
+  appearance: Appearance; age: number; gender: Gender; label?: string; large?: boolean; focusFace?: boolean; headOnly?: boolean;
+  context?: AvatarOutfitContext; smooth?: boolean;
 }) {
   const avatar = resolveWebPortrait(appearance, age, gender, webAvatarSource, context);
-  const className = `portrait${large ? ' portrait--large' : ''}${focusFace ? ' portrait--face' : ''}`;
+  const closeUp = focusFace || headOnly;
+  const className = `portrait${large ? ' portrait--large' : ''}${closeUp ? ' portrait--face' : ''}${headOnly ? ' portrait--head' : ''}`;
+  const template = avatarManifest.templates[avatar.templateId];
+  const recoveryViewport = headOnly && template ? faceViewport({ template, layers: [] }, 'head') : undefined;
   const recovery = <img className="portrait-recovery" src={recoverySources[`./portrait-recovery/${avatar.templateId}.png`]}
+    style={{
+      imageRendering: smooth === false ? 'pixelated' : undefined,
+      ...(recoveryViewport && template && { position: 'absolute' as const, ...frameWithinViewport({
+        x: 0, y: 0, width: template.size[0], height: template.size[1],
+      }, recoveryViewport) }),
+    }}
     alt="" width={120} height={120} />;
   if (avatar.mode === 'fallback-image') return <span className={className}
     role={label ? 'img' : undefined} aria-label={label || undefined}
     data-avatar-renderer="png" data-avatar-template={avatar.templateId} data-avatar-state="fallback-image">
     {recovery}
   </span>;
-  return <WebAvatarPng scene={avatar.scene} templateId={avatar.templateId} label={label} className={className}
-    viewport={focusFace ? faceViewport(avatar.scene) : undefined} recovery={recovery}
-    adapted={avatar.adapted} transparent smooth={focusFace} />;
+  const scene = headOnly ? { ...avatar.scene, layers: avatar.scene.layers.filter(({ slot }) =>
+    slot !== 'upperBody' && slot !== 'outfit' && slot !== 'collar' && slot !== 'neckAccessory') } : avatar.scene;
+  return <WebAvatarPng scene={scene} templateId={avatar.templateId} label={label} className={className}
+    viewport={closeUp ? faceViewport(scene, headOnly ? 'head' : 'face') : undefined} recovery={recovery}
+    adapted={avatar.adapted} transparent smooth={smooth ?? closeUp} />;
 });
 
 export function PortraitEditor({ appearance, age, gender, hairOnly, onChange }: {
@@ -53,7 +65,7 @@ export function PortraitEditor({ appearance, age, gender, hairOnly, onChange }: 
   const adultHair = adult?.mode === 'png' ?
     adult.scene.compatibility?.find(({ component, resolved }) => component === 'hair' && resolved !== appearance.hair)?.resolved : undefined;
   return <div className="portrait-editor">
-    <div className="portrait-previews">
+    <div className={birthPreview ? 'portrait-previews portrait-previews--birth' : 'portrait-previews'}>
       <figure><Portrait appearance={appearance} age={age} gender={gender} label="Portrait preview" large />
         {birthPreview && <figcaption>At birth</figcaption>}</figure>
       {birthPreview && <figure><Portrait appearance={appearance} age={24} gender={gender} label="Adult portrait preview" large />

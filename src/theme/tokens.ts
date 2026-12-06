@@ -28,6 +28,7 @@ export const emoji = {
   dna: '🧬', specimen: '🥛', microscope: '🔬', clown: '🤡', lightning: '⚡', eggplant: '🍆',
   mirror: '🪞', ruler: '📏', bandage: '🩹', blouse: '👚', shirt: '👕',
   court: '⚖️', restaurant: '🍽️', cooking: '🍳', cart: '🛒', camera: '🎥',
+  purse: '👛', paintbrush: '🖌️', package: '📦', megaphone: '📣', fist: '👊', receipt: '🧾', hammer: '🔨',
   car: '🚗', motorcycle: '🏍️',
   rose: '🌹', loveLetter: '💌', ring: '💍', brokenHeart: '💔', bottle: '🍼', baby: '👶', pregnancy: '🤰',
   star: '🌟', datingPhone: '📲', pride: '🏳️‍🌈', blackHeart: '🖤',

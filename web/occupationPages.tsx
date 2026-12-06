@@ -41,7 +41,6 @@ function ScheduleDialog({ life, close }: { life: Life; close: () => void }) {
       { label: 'Weekly hours', value: `${study + work} hr` },
       ...(enrollment ? [{ label: educationTab(life), value: `${study} hr · estimated study time` }] : []),
       ...(job ? [{ label: career.title, value: `${work} hr · contracted work` }] : []),
-      ...(!job && !enrollment ? [{ label: 'Employment', value: career.title }] : []),
       ...(hoursWorked ? [{ label: 'Freelance hours this year', value: `${hoursWorked} hr` }] : []),
     ]} />
     <section className="detail-bond occupation-stress" aria-label="Stress breakdown">
@@ -57,6 +56,7 @@ export function OccupationPage({ life, go }: { life: Life; go: Navigate }) {
   const [scheduleOpen, showSchedule] = useState(false);
   const enrollment = life.academic.enrollment;
   const job = life.career.current;
+  const hasSchedule = !!(enrollment || job);
   const career = careerCard(life);
   const institution = enrollment && institutionCard(life, enrollment);
   const school = enrollment && isSchoolStage(enrollment.level);
@@ -84,10 +84,10 @@ export function OccupationPage({ life, go }: { life: Life; go: Navigate }) {
         {job && <MenuRow icon={career.icon} title={career.title} detail={career.detail} chevron onClick={() => go('current-job')}>
           <PageMeter label="Performance" value={job.performance} />
         </MenuRow>}
-        {!enrollment && !job && <MenuRow icon={career.icon} title={career.title} opensDialog onClick={() => go('career-info')} />}
-        <MenuRow icon="calendar" title="Schedule" opensDialog onClick={() => showSchedule(true)}>
+        {!hasSchedule && <MenuRow icon={career.icon} title={career.title} opensDialog onClick={() => go('career-info')} />}
+        {hasSchedule && <MenuRow icon="calendar" title="Schedule" opensDialog onClick={() => showSchedule(true)}>
           <span className="occupation-stress"><PageMeter label="Stress" value={life.character.attributes.stress} /></span>
-        </MenuRow>
+        </MenuRow>}
       </FlatDirectory>
     </section>
     <section className="occupation-group">
@@ -104,7 +104,7 @@ export function OccupationPage({ life, go }: { life: Life; go: Navigate }) {
         <MenuRow icon="history" title="Career History" detail="Review past jobs and earnings." chevron onClick={() => go('career-history')} />
       </FlatDirectory>
     </section>
-    {scheduleOpen && <ScheduleDialog life={life} close={() => showSchedule(false)} />}
+    {hasSchedule && scheduleOpen && <ScheduleDialog life={life} close={() => showSchedule(false)} />}
   </>;
 }
 

@@ -44,6 +44,7 @@ type EventPortrait = Pick<Contact, 'appearance' | 'name' | 'age' | 'gender'> & {
 type EventPopup = {
   key: string;
   title: string;
+  titleIcon?: Emoji;
   text: string;
   category: { label: string; icon: Emoji };
   actions: { label: string; icon: Emoji; action: Action; disabled?: boolean; tone?: 'primary' | 'quiet'; destination?: 'summary' | 'journal' | 'programs' | 'jobs' | 'career' }[];
@@ -190,7 +191,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
     const inviter = event.id === 'social-friendship' ? findContact(life, life.social.pendingPerson ?? undefined) : undefined;
     if (inviter?.alive) {
       return {
-        key: `decision-${event.id}-${inviter.id}`, title: 'Friendship Invitation', special: 'friendship',
+        key: `decision-${event.id}-${inviter.id}`, title: 'Friendship Invitation', titleIcon: 'relationships', special: 'friendship',
         text: `${inviter.name} would like to become your friend.`, category: categories.community,
         portrait: { gender: inviter.gender, appearance: inviter.appearance, name: inviter.name, age: inviter.age, role: inviter.role },
         profileRows: [
@@ -348,6 +349,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
   const nightlifeResult = entry.category === 'community' && Object.values(nightlife).some(({ title }) => title === notice.title);
   const fatigueRecovery = notice.title === 'Time to Rest' && !!entry.changes.energy;
   return { key: `notice-${notice.entry}`, title: notice.title, text: entry.text, category: categories[entry.category],
+    titleIcon: entry.category === 'life' && notice.title === 'Block Tower' ? 'build' : undefined,
     ...((notice.relationships?.length === 1 || (entry.category === 'career' && notice.relationships?.length)) &&
       eventParticipants(life, ...(notice.relationships ?? []).map(({ person }) => person))),
     relationships: notice.relationships?.map(({ person, before, after, bond }) => ({

@@ -19,6 +19,7 @@ export { portraitAge } from './portraitAge.ts';
 export const portraitSize = 96;
 
 const hairTones: Record<Appearance['hairColor'], Shades> = {
+  Black: [0x151515, 0x2a2b2c, 0x414346],
   Ink: [0x241c2d, 0x3b3043, 0x64536b], Chestnut: [0x442732, 0x744039, 0xac6550],
   Copper: [0x752435, 0xb44949, 0xec7e64], Honey: [0x755047, 0xb58454, 0xe5b676],
   Ash: [0x454052, 0x797384, 0xb9aab7], Plum: [0x3f243f, 0x6d415d, 0xaa6e8d],

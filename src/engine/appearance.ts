@@ -7,10 +7,11 @@ import { seededRandom } from './random.ts';
 import type { Gender, Life } from './types.ts';
 
 const originalHair = ['Crop', 'Sweep', 'Tousled', 'Bob', 'Long', 'Tied'] as const;
+const originalHairColors = ['Ink', 'Chestnut', 'Copper', 'Honey', 'Ash', 'Plum'] as const;
 export const npcHairStyles = [...originalHair, ...newHairstyles] as const;
 export const appearanceOptions = {
   hair: { label: 'Hairstyle', values: [...npcHairStyles, ...adultFemalePackStyles] },
-  hairColor: { label: 'Hair color', values: ['Ink', 'Chestnut', 'Copper', 'Honey', 'Ash', 'Plum'] },
+  hairColor: { label: 'Hair color', values: ['Black', ...originalHairColors] },
   eyes: { label: 'Eye shape', values: ['Almond', 'Round', 'Sharp', 'Soft'] },
   eyeColor: { label: 'Eye color', values: ['Brown', 'Blue', 'Green', 'Gray', 'Amber', 'Violet'] },
   nose: { label: 'Nose', values: ['Button', 'Straight', 'Wide', 'Upturned'] },
@@ -33,6 +34,15 @@ export type Appearance = AppearanceChoices & { skin: number; background: number;
 export const hairFields = ['hair', 'hairColor'] as const;
 export const faceFields = ['eyes', 'eyeColor', 'nose', 'mouth'] as const;
 
+const naturalHairWeights: Record<Appearance['hairColor'], number> = {
+  Black: 68, Ink: 8, Chestnut: 14, Copper: 4, Honey: 4, Ash: 1, Plum: 1,
+};
+
+export function naturalHairColor(roll: number, supported: readonly Appearance['hairColor'][] = appearanceOptions.hairColor.values) {
+  let remaining = roll * supported.reduce((total, color) => total + naturalHairWeights[color], 0);
+  return supported.find((color) => (remaining -= naturalHairWeights[color]) < 0) ?? supported.at(-1) ?? 'Black';
+}
+
 function options(seed: number, identity: string) {
   let hash = (seed ^ 0x5bd1e995) >>> 0;
   for (const letter of identity) hash = Math.imul(hash ^ letter.codePointAt(0)!, 16777619);
@@ -50,7 +60,7 @@ export function activeGenderPreferences(preferences: readonly Gender[]): Gender[
 export function generateAppearance(seed: number, identity: string): Appearance {
   const random = options(seed, identity);
   return {
-    hair: random.pick(originalHair), hairColor: random.pick(appearanceOptions.hairColor.values),
+    hair: random.pick(originalHair), hairColor: random.pick(originalHairColors),
     eyes: random.pick(appearanceOptions.eyes.values), eyeColor: random.pick(appearanceOptions.eyeColor.values),
     nose: random.pick(appearanceOptions.nose.values), mouth: random.pick(appearanceOptions.mouth.values),
     skin: random.integer(0, 5), background: random.integer(0, 5), outfit: random.integer(0, 4),
@@ -58,7 +68,7 @@ export function generateAppearance(seed: number, identity: string): Appearance {
 }
 
 export const creationAppearance: Appearance = {
-  hair: 'Tousled', hairColor: 'Ink', eyes: 'Almond', eyeColor: 'Blue', nose: 'Button', mouth: 'Natural',
+  hair: 'Tousled', hairColor: 'Black', eyes: 'Almond', eyeColor: 'Blue', nose: 'Button', mouth: 'Natural',
   skin: 1, background: 0, outfit: 0,
 };
 

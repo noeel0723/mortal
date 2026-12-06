@@ -12,6 +12,7 @@ import { activePrison, prisonForCase } from '../src/engine/prisonState';
 import { civilRemaining } from '../src/engine/legalStatus';
 import type { Life } from '../src/engine/types';
 import { money } from '../src/i18n/en';
+import type { Emoji } from '../src/theme/tokens';
 import { useGame } from './browserStore';
 import { DetailDialog } from './detailDialog';
 import { FlatDirectory, MenuRow } from './playDirectory';
@@ -34,6 +35,19 @@ const location = (incident: Incident) => `${incident.city}, ${countries[incident
 const caseOutcome = (legalCase: LegalCase) => legalCase.result ?
   verdictTitles[legalCase.result.verdict] : stageTitles[legalCase.stage];
 const lifeActionsBlocked = (life: Life) => !!(life.character.causeOfDeath || life.pending);
+const crimeIcons: Record<CrimeId, Emoji> = {
+  shoplifting: 'cart',
+  pickpocketing: 'purse',
+  vandalism: 'paintbrush',
+  'petty-theft': 'package',
+  'disorderly-conduct': 'megaphone',
+  assault: 'fist',
+  robbery: 'assets',
+  burglary: 'exit',
+  fraud: 'receipt',
+  'serious-property-damage': 'hammer',
+  homicide: 'remembrance',
+};
 
 function CrimePage({ life, go }: { life: Life; go: Navigate }) {
   const { busy, dispatch, problem } = useGame();
@@ -56,7 +70,7 @@ function CrimePage({ life, go }: { life: Life; go: Navigate }) {
     <FlatDirectory label="Offense catalog">
       {crimes.map((item) => {
         const restriction = offenseIssue(life, item.id);
-        return <MenuRow key={item.id} icon={item.category === 'Public Order' ? 'talk' : 'options'}
+        return <MenuRow key={item.id} icon={crimeIcons[item.id]}
           title={item.title} detail={restriction ?? (custodialRange(item) ?
             `${offenseSeverity[item.severity]} adult offense · Prison sentence possible` : item.description)} opensDialog
           disabled={busy || !!restriction} onClick={() => setSelection({ offense: item.id, attempt: nextAttempt(life) })} />;
@@ -64,7 +78,8 @@ function CrimePage({ life, go }: { life: Life; go: Navigate }) {
       <MenuRow icon="court" title="Justice" detail={acting ? 'Review your active case and records' : 'Review legal obligations and records'}
         onClick={() => go('justice')} chevron />
     </FlatDirectory>
-    {selection && offense && <DetailDialog title={offense.title} variant="activity" onDismiss={() => { if (!busy) setSelection(undefined); }}>
+    {selection && offense && <DetailDialog title={offense.title} titleIcon={<Icon name={crimeIcons[offense.id]} />}
+      variant="activity" onDismiss={() => { if (!busy) setSelection(undefined); }}>
       <p>{offense.description}</p>
       <p>Police involvement and legal costs are possible. The response depends on your age and jurisdiction.</p>
       {custodialRange(offense) && <p>An adult conviction can lead to a prison sentence.</p>}

@@ -44,6 +44,7 @@ import { industries } from '../src/engine/careerTypes';
 import type { EmploymentType } from '../src/engine/careerTypes';
 import { currentClass, findContact, isPeer, isSchoolStage } from '../src/engine/school';
 import { schoolClubPerformance, schoolClubRoster } from '../src/engine/schoolActivities';
+import { familyRelation } from '../src/engine/kinship';
 import { spendTimeAllIssue } from '../src/engine/relationshipTime';
 import { giftIssue } from '../src/engine/gifts';
 import { intimacyGuests, intimacyIssue } from '../src/engine/intimacy';
@@ -109,7 +110,7 @@ import { isPrisonPage, prisonPages, PrisonPageView } from './prisonPages';
 import { isLivingLawPage, livingLawPages, LivingLawPageView, NpcLegalPanel } from './livingLawPages';
 import { knownNpcCustody } from '../src/engine/legalStatus';
 import { EntertainmentPageView, entertainmentPages, isEntertainmentPage } from './entertainmentPages';
-import { ContactRecreation } from './socialRecreation';
+import { ContactActivities } from './socialRecreation';
 import { HobbyPageView, hobbyPages, hobbyPageTitle, isHobbyPage } from './hobbyPages';
 
 export const pageTitles = {
@@ -784,11 +785,12 @@ function FertilityPage({ life }: { life: Life }) {
   </>;
 }
 
-function PersonRow({ person, life, detail, onClick, opensDialog, disabled }: {
-  person: Contact; life?: Life; detail?: string; onClick?: () => void; opensDialog?: boolean; disabled?: boolean;
+function PersonRow({ person, life, detail, onClick, opensDialog, disabled, headOnly }: {
+  person: Contact; life?: Life; detail?: string; onClick?: () => void; opensDialog?: boolean; disabled?: boolean; headOnly?: boolean;
 }) {
   const role = contactRole(person, life);
   return <MenuRow title={person.name} avatar={<Portrait appearance={person.appearance} age={person.age} gender={person.gender}
+    headOnly={headOnly}
     context={knownNpcCustody(life, person.id) ? 'incarcerated' : undefined} />} onClick={onClick}
     opensDialog={opensDialog} disabled={disabled}
     detail={detail ?? `${role} · ${person.alive ? en.age(person.age) : 'Deceased'}`}>
@@ -805,6 +807,7 @@ function RelationshipRow({ life, person, roster, rosterRole, originDetail, onCli
   return <button type="button" className={`relationship-entry${roster ? ' relationship-entry--roster' : ''}`}
     aria-label={person.name} aria-describedby={id} onClick={onClick}>
     <span className="relationship-avatar" aria-hidden="true"><Portrait appearance={person.appearance} age={person.age} gender={person.gender} focusFace
+      smooth={familyRelation(life, person.id) !== 'grandparent'}
       context={knownNpcCustody(life, person.id) ? 'incarcerated' : undefined} /></span>
     <span className="relationship-copy">
       <span className="relationship-name"><strong>{person.name}</strong> <span id={id}>{label}</span></span>
@@ -1575,6 +1578,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
   const [expandedHousehold, setExpandedHousehold] = useState<{ person: string; title: string }>();
   const [jobFilters, setJobFilters] = useState<Record<EmploymentType, JobFilters>>({ 'full-time': defaultJobFilters, 'part-time': defaultJobFilters });
   const { character } = life;
+  const canOpenLoveLife = character.age >= 18;
   const incarcerated = !!activePrison(life);
   const policies = policyForCity(character.city);
   const { partTimeAge: partTimeWorkAge, fullTimeAge: workAge } = policies.employment;
@@ -2039,6 +2043,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         </PageGroup>)}
       </>;
     case 'love-life': {
+      if (!canOpenLoveLife) return <p className="play-empty">Love Life opens at age 18.</p>;
       const { partners, prospects } = relationshipGroups(life);
       return <>
         {partners.length > 0 && <PageGroup title={partners.length === 1 ? 'Current Partner' : 'Current Partners'}>
@@ -2049,13 +2054,13 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
           {prospects.map((person) => <PersonRow key={person.id} life={life} person={person} onClick={() => go('person', person.id)} />)}
         </PageGroup>}
         <PageGroup title="Connections and History">
-          <MenuRow icon="support" title="Ask Someone Out" detail={character.age < 18 ? 'Dating opens at age 18.' : undefined}
-            disabled={character.age < 18} onClick={() => go('dating-profiles')} />
+          <MenuRow icon="support" title="Ask Someone Out" onClick={() => go('dating-profiles')} />
           <MenuRow icon="history" title="Relationship History" onClick={() => go('relationship-history')} />
         </PageGroup>
       </>;
     }
     case 'dating-profiles': {
+      if (!canOpenLoveLife) return <p className="play-empty">Dating opens at age 18.</p>;
       const people = datingCandidates(life);
       return <PageGroup title="People you know">
         {people.length ? people.map((person) => <PersonRow key={person.id} life={life} person={person} detail={datingSummary(life, person)}
@@ -2063,6 +2068,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       </PageGroup>;
     }
     case 'relationship-history':
+      if (!canOpenLoveLife) return <p className="play-empty">Love Life opens at age 18.</p>;
       return life.social.romances.length ? life.social.romances.map((entry) => {
         const person = findContact(life, entry.person)!;
         return <PageGroup key={person.id} title={person.name}>
@@ -2112,7 +2118,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       const contact = person;
       const detained = knownNpcCustody(life, contact.id);
       if (detained) return <PageGroup title={contact.name}>
-        <PersonRow life={life} person={contact} detail={`In custody · ${relationshipCondition(life, contact)}`} />
+        <PersonRow life={life} person={contact} headOnly detail={`In custody · ${relationshipCondition(life, contact)}`} />
         <NpcLegalPanel life={life} person={contact.id} />
       </PageGroup>;
       const { relationship, remote, interactions } = contactMenus(life, contact);
@@ -2122,6 +2128,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       const connections = contactConnectionGroups(life, contact, [...interactions, ...relationship, ...remote].map(({ label }) => label));
       const household = householdGroups(life, contact);
       const giftUnavailable = giftIssue(life, contact);
+      const summary = overview?.summary ?? `${en.age(contact.age)} · ${relationshipCondition(life, contact)}`;
       const dialog = relationshipSelection?.person === contact.id ? relationshipDialog(life, contact, relationshipSelection.kind, relationshipSelection.round) : undefined;
       const socialRow = (item: (typeof interactions)[number]) => <MenuRow key={item.label} icon={item.icon} title={item.label}
         detail={item.issue ?? item.detail} disabled={busy || !!item.issue} opensDialog={!!item.dialog || item.action.type === 'intimacy'}
@@ -2139,15 +2146,21 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       const openPets = () => go('npc-pets', `${contact.id}~${base}~${profileDetail}`);
       return <>
         <PageGroup title="Character">
-          <PersonRow person={contact} life={life} detail={contact.alive ? `${overview?.summary ?? en.age(contact.age)} · ${relationshipCondition(life, contact)} · ${relationshipSatisfaction(life, contact)}%` : 'Deceased'}
+          <PersonRow person={contact} life={life} headOnly detail={contact.alive ? `${summary} · ${relationshipSatisfaction(life, contact)}%` : 'Deceased'}
             opensDialog onClick={() => go(`${base}-info`, profileDetail)} />
           {!character.causeOfDeath && doctorCases(life, contact.id).length > 0 &&
             <MenuRow icon="medical" title="Arrange Medical Care" detail="Review the conditions they have shared with you."
               chevron onClick={() => go('doctor', `${base}~${profileDetail}`)} />}
           {showPets && <MenuRow icon="pet" title="Pets" chevron onClick={openPets} />}
         </PageGroup>
-        <ContactRecreation key={contact.id} life={life} person={contact} />
-        {relationship.length > 0 && <PageGroup title={contact.role === 'Child' ? 'Parenting' : 'Love Life'}>
+        <ContactActivities key={contact.id} life={life} person={contact}>
+          {(interactions.length > 0 || showGift) && <>
+            {interactions.map(socialRow)}
+            {showGift && <MenuRow icon="gift" title="Give a Gift" detail={giftUnavailable ?? undefined}
+              disabled={busy || !!giftUnavailable} opensDialog onClick={() => setGiftShop({ person: contact.id, round: giftRound.current++ })} />}
+          </>}
+        </ContactActivities>
+        {relationship.length > 0 && (contact.role === 'Child' || canOpenLoveLife) && <PageGroup title={contact.role === 'Child' ? 'Parenting' : 'Love Life'}>
           {relationship.map(socialRow)}
         </PageGroup>}
         {remote.length > 0 && <PageGroup title="Relationship & Communication">
@@ -2155,11 +2168,6 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
           {overview?.goal && <MenuRow title="Relationship Goal" detail={overview.goal} />}
           {overview?.concerns.map(({ label, value }) => <MenuRow key={label} title={label} detail={value} />)}
           {remote.map(socialRow)}
-        </PageGroup>}
-        {(interactions.length > 0 || showGift) && <PageGroup title="Interactions">
-          {interactions.map(socialRow)}
-          {showGift && <MenuRow icon="gift" title="Give a Gift" detail={giftUnavailable ?? undefined}
-            disabled={busy || !!giftUnavailable} opensDialog onClick={() => setGiftShop({ person: contact.id, round: giftRound.current++ })} />}
         </PageGroup>}
         {connections.map(({ title, rows }) => <PageGroup key={title} title={title}>
           {rows.map((item) => <MenuRow key={item.label} icon={item.icon} title={item.label} detail={item.issue ?? item.detail}
@@ -2185,7 +2193,8 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
             void dispatch({ type: 'give-gift', person: contact.id, gift });
           }} />}
         {showingProfile && <DetailDialog title="Character Profile" onDismiss={() => go(base, profileDetail, true)}>
-          <div className="detail-identity"><Portrait appearance={contact.appearance} age={contact.age} gender={contact.gender} label={`Portrait of ${contact.name}`} />
+          <div className="detail-identity contact-profile-identity"><Portrait appearance={contact.appearance} age={contact.age} gender={contact.gender}
+            headOnly label={`Portrait of ${contact.name}`} />
             <div><strong>{contact.name}</strong><p>{contactRole(contact, life)}</p></div>
           </div>
           <Rows items={contactProfileRows(life, contact)} />
@@ -2281,11 +2290,11 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
           <MenuRow icon="classroom" title="Threesome" detail={issue ?? 'Invite two adults'}
             disabled={busy || !!issue} onClick={() => go('threesome')} />
         </PageGroup>
-        <PageGroup title="Your Love Life">
+        {canOpenLoveLife && <PageGroup title="Your Love Life">
           <MenuRow icon="loveLetter" title="My Love Life" detail="See your matches and partners" onClick={() => go('love-life', 'love')} />
-          {character.age >= 18 && <MenuRow icon="medical" title="Reproductive Care" detail="Review screening, treatment, and prevention."
-            onClick={() => go('reproductive-care')} />}
-        </PageGroup>
+          <MenuRow icon="medical" title="Reproductive Care" detail="Review screening, treatment, and prevention."
+            onClick={() => go('reproductive-care')} />
+        </PageGroup>}
         {datingDialog}
       </>;
     }

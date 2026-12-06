@@ -57,7 +57,7 @@ export function relationshipSections(life: Life, query = '', category: Directory
     { title: 'Siblings', people: groups.relatives.filter(({ id }) => familyRelation(life, id) !== 'grandparent') },
     { title: 'Grandparents', people: groups.relatives.filter(({ id }) => familyRelation(life, id) === 'grandparent') },
     { title: 'Extended Family', people: groups.extended },
-    { title: 'Love Life', people: groups.partners, loveLife: true },
+    ...(life.character.age >= 18 ? [{ title: 'Love Life', people: groups.partners, loveLife: true }] : []),
     { title: 'Friends', people: groups.friends },
     { title: 'Acquaintances', people: groups.acquaintances },
     { title: 'Former Relationships', people: groups.former },
@@ -66,7 +66,7 @@ export function relationshipSections(life: Life, query = '', category: Directory
   const filter = (people: Contact[]) => directoryPeople(life, people, query, category, sort);
   if (category === 'Archived') return [{ title: 'Archived Contacts', people: filter(groups.archived) }].filter(({ people }) => people.length);
   if (includePassive) {
-    const order = ['Parents', 'Grandparents', 'Siblings', 'Family', 'Extended Family', 'Friends', 'Acquaintances',
+    const order = ['Parents', 'Siblings', 'Grandparents', 'Family', 'Extended Family', 'Friends', 'Acquaintances',
       'Love Life', 'Former Relationships', 'Remembered Loved Ones'];
     sections.sort((a, b) => order.indexOf(a.title) - order.indexOf(b.title));
   }

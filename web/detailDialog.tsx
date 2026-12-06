@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
 
-export function DetailDialog({ title, onDismiss, children, eventKey, special, identity, variant, titleIcon, footer }: {
+export function DetailDialog({ title, onDismiss, children, eventKey, eventCategory, special, identity, variant, titleIcon, footer }: {
   title: string; onDismiss?: () => void; children: ReactNode; eventKey?: string; special?: 'enjoyment' | 'death' | 'match' | 'family' | 'friendship'; identity?: ReactNode;
+  eventCategory?: string;
   variant?: 'finances' | 'healthcare' | 'identity' | 'accessories' | 'activity'; titleIcon?: ReactNode; footer?: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -30,6 +31,7 @@ export function DetailDialog({ title, onDismiss, children, eventKey, special, id
       if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) onDismiss?.();
     }}>
     {identity}
+    {eventCategory && <p className="event-category-band">{eventCategory}</p>}
     <header className="detail-dialog-header">
       <h2 id={id} ref={heading} tabIndex={-1}>{titleIcon}{title}</h2>
       {onDismiss && !special && <button type="button" aria-label={`Close ${title}`} onClick={onDismiss}>×</button>}

@@ -14,6 +14,8 @@ import { maleSourceIris } from './lib/male-eye-layout.mjs';
 
 const root = new URL('../assets/avatars/', import.meta.url);
 const check = process.argv.includes('--check');
+const onlyHairColor = process.argv.find((arg) => arg.startsWith('--hair='))?.slice('--hair='.length);
+if (onlyHairColor !== undefined && !Object.hasOwn(avatarHairRamps, onlyHairColor)) throw Error(`Unknown hair color: ${onlyHairColor}`);
 const rgb = (color) => [color >> 16, color >> 8 & 255, color & 255];
 const luma = (r, g, b) => .2126 * r + .7152 * g + .0722 * b;
 const clamp = (value, max = 255) => Math.max(0, Math.min(max, value));
@@ -97,7 +99,7 @@ const irisMasks = {
 };
 
 const longHairAccents = new Set([0x925659, 0xb97769, 0xd4937c, 0xe8ae92, 0xf5c5a7, 0xfbd9bc]);
-const secondaryHair = { Ink: 'Ash', Chestnut: 'Honey', Honey: 'Chestnut', Ash: 'Ink', Plum: 'Ash' };
+const secondaryHair = { Black: 'Black', Ink: 'Ash', Chestnut: 'Honey', Honey: 'Chestnut', Ash: 'Ink', Plum: 'Ash' };
 
 function recolor(id, slot, width, source, palette, variant) {
   const pixels = new Uint8Array(source);
@@ -149,12 +151,15 @@ const outputs = new Set();
 for (const [id, asset] of Object.entries(avatarManifest.layers)) {
   const { palette, size, file } = asset;
   if (!palette?.variants.length) continue;
+  const variants = onlyHairColor === undefined ? palette.variants :
+    palette.family === 'hair' ? palette.variants.filter((variant) => variant === onlyHairColor) : [];
+  if (!variants.length) continue;
   const source = readRgba(new URL(file, root), size);
   const [width, height] = size;
   // The same artwork keeps material-specific palette rules after a template refit.
   const artworkId = asset.slot === 'frontHair' || asset.slot === 'backHair' ?
     asset.sourceFile?.split('/').at(-1)?.replace(/\.png$/, '') ?? id : id;
-  for (const variant of palette.variants) {
+  for (const variant of variants) {
     const target = new URL(avatarVariantFile(file, palette.family, variant), root);
     if (outputs.has(target.href)) throw Error(`Duplicate palette output: ${target.pathname}`);
     outputs.add(target.href);

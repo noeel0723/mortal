@@ -20,6 +20,7 @@ export function avatarVariantFile(file: string, family: AvatarPaletteFamily, var
 
 type Ramp = readonly [dark: number, shadow: number, mid: number, light: number, gleam: number];
 export const avatarHairRamps: Record<AvatarPalettes['hair'], Ramp> = {
+  Black: [0x080808, 0x151515, 0x2a2b2c, 0x414346, 0x6b6e73],
   Ink: [0x0c0a10, 0x211929, 0x423348, 0x6c576d, 0xa7909f],
   Chestnut: [0x150b0b, 0x39201d, 0x754638, 0xb77c59, 0xe3b587],
   Copper: [0x1e0912, 0x531723, 0xb7474b, 0xd97569, 0xf2a88b],

@@ -143,7 +143,7 @@ export type AvatarManifest = {
 };
 
 const adultSize = [1254, 1254] as const;
-const hairPalette: AvatarPaletteAsset = { family: 'hair', original: 'Copper', variants: ['Ink', 'Chestnut', 'Honey', 'Ash', 'Plum'] };
+const hairPalette: AvatarPaletteAsset = { family: 'hair', original: 'Copper', variants: ['Black', 'Ink', 'Chestnut', 'Honey', 'Ash', 'Plum'] };
 const eyePalette: AvatarPaletteAsset = { family: 'eye', original: 'Amber', variants: ['Brown', 'Blue', 'Green', 'Gray', 'Violet'] };
 const skinPalette: AvatarPaletteAsset = { family: 'skin', original: 0, variants: [1, 2, 3, 4, 5] };
 type FittedFacialFrame = {

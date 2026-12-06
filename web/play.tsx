@@ -40,7 +40,7 @@ function Profile({ life, open }: { life: Life; open: () => void }) {
           <Portrait appearance={character.appearance} age={character.age} gender={character.gender} focusFace
             context={incarcerated ? 'incarcerated' : undefined} />
         </button>
-        <div><h2>{name}</h2><p>{en.age(character.age)} · {status}</p></div>
+        <div><h2>{name}</h2><p>{status}</p></div>
       </div>
       <div className="profile-balance">
         <strong>{money(character.bank)}</strong>
@@ -196,13 +196,10 @@ export function Play({ life, page, personId, go, home, newLife }: {
         })}
       </nav>}
       {isJournal && <LifeStats character={life.character} go={go} />}
-      {popup && <DetailDialog key={popup.key} eventKey={popup.key} title={popup.title} special={popup.special}
-        titleIcon={popup.special === 'friendship' ? <Icon name="relationships" /> : undefined}
-        identity={popup.special ? eventIdentities : undefined}
+      {popup && <DetailDialog key={popup.key} eventKey={popup.key} eventCategory={popup.category.label} title={popup.title} special={popup.special}
+        titleIcon={<Icon name={popup.titleIcon ?? popup.category.icon} />}
         onDismiss={dismiss ? () => { if (!busy) void dispatch(dismiss); } : undefined}>
-        {(!popup.special || (popup.special === 'family' && !popup.portrait)) &&
-          <div className="event-category"><Icon name={popup.category.icon} />{popup.meter || popup.relationships ? 'Activity result' : popup.category.label}</div>}
-        {!popup.special && eventIdentities}
+        {eventIdentities}
         <p className="event-story">{popup.text}</p>
         {popup.cause && <p className="event-death-cause"><span>Cause of death</span><strong>{popup.cause}</strong></p>}
         {popup.match?.netWorth && <div className="event-match-stat">
@@ -229,9 +226,9 @@ export function Play({ life, page, personId, go, home, newLife }: {
           <PageMeter label={popup.meter.label} value={popup.meter.value} />
           <p className="event-result-change">{resultChange(popup.meter.change)}</p>
         </div>}
-        {!dismiss && !popup.special && <p className="event-question">What will you do?</p>}
+        {!dismiss && popup.actions.length > 1 && <p className="event-question">What will you do?</p>}
         <div className="event-options">{popup.actions.map(({ label, icon, action, tone, destination, disabled }) =>
-          <Button key={label} icon={icon} kind={tone ?? (dismiss ? 'primary' : 'plain')} disabled={busy || disabled}
+          <Button key={label} icon={icon} kind={tone ?? 'primary'} disabled={busy || disabled}
             onClick={() => void dispatch(action).then((saved) => { if (saved && destination) go(destination); })}>{label}</Button>)}
           {canOpenDoctors && <Button icon="medical" disabled={busy}
             onClick={() => void dispatch(dismiss).then((saved) => { if (saved) go('doctor', careOrigin); })}>Open Doctors</Button>}

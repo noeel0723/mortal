@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { entertainmentTitles } from '../src/data/entertainment';
 import { money } from '../src/i18n/en';
 import { recreationSequence } from '../src/engine/lifestyleProgress';
@@ -131,26 +132,28 @@ export function ProjectShareDialog({ life, onDismiss, project, person }: {
   </DetailDialog>;
 }
 
-export function ContactRecreation({ life, person }: { life: Life; person: Contact }) {
+export function ContactActivities({ life, person, children }: { life: Life; person: Contact; children?: ReactNode }) {
   const { clearMessage } = useGame();
   const [dialog, setDialog] = useState<'invite' | 'project'>();
   const known = knownRecreationPreferences(life, person);
   const issue = recreationContactIssue(life, person);
   const projects = personalProjects(life).filter((item) => item.status === 'completed');
-  if (!known.length && issue) return null;
   return <>
+    {(!issue || !!children) && <section className="contact-activities">
+      <h2>Activities</h2>
+      <FlatDirectory label="Activities">
+        {children}
+        {!issue && <>
+          <MenuRow title="Invite to an Activity" icon="cinema" opensDialog onClick={() => { clearMessage(); setDialog('invite'); }} />
+          {projects.length > 0 && <MenuRow title="Share a Creative Project" icon="art" opensDialog
+            onClick={() => { clearMessage(); setDialog('project'); }} />}
+        </>}
+      </FlatDirectory>
+    </section>}
     {known.length > 0 && <>
       <h2 className="school-section-title">Known Interests</h2>
       <FlatDirectory label="Known interests">{known.map(({ id, topic, label }) =>
         <MenuRow key={id} title={topic ?? id} detail={label} icon="star" />)}</FlatDirectory>
-    </>}
-    {!issue && <>
-      <h2 className="school-section-title">Recreation Together</h2>
-      <FlatDirectory label="Recreation together">
-        <MenuRow title="Invite to an Activity" icon="cinema" opensDialog onClick={() => { clearMessage(); setDialog('invite'); }} />
-        {projects.length > 0 && <MenuRow title="Share a Creative Project" icon="art" opensDialog
-          onClick={() => { clearMessage(); setDialog('project'); }} />}
-      </FlatDirectory>
     </>}
     {dialog === 'invite' && <DetailDialog title={`Invite ${person.name}`} variant="activity" onDismiss={() => setDialog(undefined)}>
       <SharedOutingForm life={life} person={person} onSaved={() => setDialog(undefined)} />

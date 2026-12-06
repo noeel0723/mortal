@@ -4,7 +4,7 @@ import { avatarTemplateFor } from '../portraits/avatarManifest.ts';
 import type { AvatarTemplateId } from '../portraits/avatarManifest.ts';
 import { avatarBackgrounds } from '../portraits/avatarPalettes.ts';
 import { portraitAge } from '../portraits/portraitAge.ts';
-import { appearanceOptions, facialDetails, generateAppearance } from './appearance.ts';
+import { appearanceOptions, facialDetails, generateAppearance, naturalHairColor } from './appearance.ts';
 import type { Appearance } from './appearance.ts';
 import { seededRandom } from './random.ts';
 import type { Contact, Gender } from './types.ts';
@@ -56,16 +56,16 @@ function physicalPool(gender: 'man' | 'woman') {
 }
 
 export function generateNpcPhysicalTraitsV2(seed: number, id: string, gender: Gender): NpcPhysicalTraits {
+  const random = appearanceRandom(seed, id, 'physical');
   if (gender === 'nonbinary') {
-    const { skin, hairColor, eyeColor, eyes, eyebrows, nose, mouth, freckles } = generateAppearance(seed, id);
-    return { skin, hairColor, eyeColor, eyes, eyebrows, nose, mouth, freckles };
+    const { skin, eyeColor, eyes, eyebrows, nose, mouth, freckles } = generateAppearance(seed, id);
+    return { skin, hairColor: naturalHairColor(random.next()), eyeColor, eyes, eyebrows, nose, mouth, freckles };
   }
   const pool = physicalPool(gender);
-  const random = appearanceRandom(seed, id, 'physical');
   const pick = <T>(values: readonly T[], fallback: T) => values[random.integer(0, values.length - 1)] ?? fallback;
   return {
     skin: pick(pool.skin, 1),
-    hairColor: pick(pool.hairColor, 'Ink'),
+    hairColor: naturalHairColor(random.next(), pool.hairColor),
     eyeColor: pick(pool.eyeColor, 'Brown'),
     eyes: pick(pool.eyes, 'Almond'),
     eyebrows: pick(pool.eyebrows, 'Classic'),
@@ -128,7 +128,8 @@ export function generateNpcAppearanceV2(seed: number, id: string, context: Conte
     const choices = proceduralGroomingChoices(context.age);
     const hair = choices.includes(legacy.hair) ? legacy.hair :
       choices[Math.floor(appearanceRandom(seed, id, 'hair').next() * choices.length)] ?? 'Bald';
-    return { ...legacy, ...physical, hair };
+    const hairColor = physical?.hairColor ?? naturalHairColor(appearanceRandom(seed, id, 'physical').next());
+    return { ...legacy, ...physical, hair, hairColor };
   }
   const hairRoll = appearanceRandom(seed, id, 'hair').next();
   const outfitRoll = appearanceRandom(seed, id, 'clothing').next();
