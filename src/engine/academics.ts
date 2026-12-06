@@ -11,15 +11,15 @@ import { jobById } from '../data/jobs.ts';
 import type { Program } from '../data/academics.ts';
 import { educationLabels } from '../data/veyra.ts';
 import { introductionsList, recordFirstMeeting } from './introductions.ts';
-import { academicLegalIssue } from './legalStatus.ts';
+import { academicLegalIssue, caregiverAvailable, legalCaregivers } from './legalStatus.ts';
 import { clamp, record } from './journal.ts';
 import { lifestyleReadiness } from './lifestyleState.ts';
 import { medicalFocusPenalty, onMedicalLeave } from './medicalFunction.ts';
 import { continueStudentLoanDeferral, endStudentLoanDeferral, issueStudentLoan, studentLoanIssue } from './banking.ts';
-import { ensureNpc, isParent, npcProfile, npcRandom } from './npcs.ts';
+import { ensureNpc, npcProfile, npcRandom } from './npcs.ts';
 import { seededRandom } from './random.ts';
 import { recordNotice } from './eventNotices.ts';
-import { createProgramClass, createSchoolClass, educationAt, isSchoolStage } from './school.ts';
+import { createProgramClass, createSchoolClass, educationAt, findContact, isSchoolStage } from './school.ts';
 import { closeSchoolClubMembership, performSchoolClubAction, schoolClubIssue, settleSchoolClub } from './schoolActivities.ts';
 import { developAcademicSkills, programCompetencies } from './skillIntegration.ts';
 import { applyForScholarship, reviewScholarship, scholarshipFor, scholarshipRequestIssue } from './scholarships.ts';
@@ -202,7 +202,10 @@ export function termCost(life: Life, enrollment: Enrollment) {
   return enrollment.tuition - (scholarshipFor(life, enrollment.id)?.annualAmount ?? 0);
 }
 
-const parentsForTuition = (life: Life) => life.family.filter((person) => person.alive && isParent(life, person.id));
+const parentsForTuition = (life: Life) => legalCaregivers(life).flatMap((id) => {
+  const person = findContact(life, id);
+  return caregiverAvailable(life, person) ? [person] : [];
+});
 const parentRequest = (offerId: string) => `tuition-parent:${offerId}`;
 
 function tuitionIssue(life: Life, id: string, amount: number, funding: TuitionFunding) {
@@ -217,7 +220,7 @@ function tuitionIssue(life: Life, id: string, amount: number, funding: TuitionFu
     if (isSchoolStage(life.academic.enrollment?.level)) return 'Student loans apply to higher education.';
     return studentLoanIssue(life, amount);
   }
-  if (!parentsForTuition(life).length) return 'There is no parent available to ask.';
+  if (!parentsForTuition(life).length) return 'There is no caregiver available to ask.';
   return life.usedActions.includes(parentRequest(id)) ? 'You already asked about this tuition this year.' : null;
 }
 
@@ -240,7 +243,7 @@ function arrangeTuition(life: Life, id: string, amount: number, funding: Tuition
     record(life, 'school', `${parent.name} agreed to pay this year’s tuition from their savings.`, { bank: amount }, 'relationships');
     return true;
   }
-  recordNotice(life, 'school', 'Tuition Support Declined', 'My parents couldn’t commit to paying this year’s tuition.');
+  recordNotice(life, 'school', 'Tuition Support Declined', 'My family couldn’t commit to paying this year’s tuition.');
   return false;
 }
 

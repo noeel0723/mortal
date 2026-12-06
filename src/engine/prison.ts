@@ -14,7 +14,7 @@ import { activeNpcCustody } from './legalStatus.ts';
 import { retainReleasedCare } from './npcJustice.ts';
 import { ownedPets, petCaregivers, petCity } from './petOwnership.ts';
 import { localExpense } from './pricing.ts';
-import { inmateInteractions, visitMethods } from './prisonTypes.ts';
+import { inmateInteractions, prisonActivityGroup, visitMethods } from './prisonTypes.ts';
 import type { CustodialTerms, InmateInteraction, PrisonAction, PrisonActivityId, PrisonInmate, PrisonRecord, VisitMethod } from './prisonTypes.ts';
 import { activePrison, custodyTerms, isCurrentInmate, yearsServed } from './prisonState.ts';
 import { findContact } from './school.ts';
@@ -166,7 +166,9 @@ export function settlePrisonYear(life: Life) {
   });
   const terms = custodyTerms(life, entry)!;
   const finalYear = yearsServed(next) >= terms.years;
-  if (!finalYear && next.inmates.length < prisonRosterLimit && next.inmates.filter((inmate) => isCurrentInmate(inmate, life.year)).length < prisonCurrentInmates) {
+  const vacancies = prisonCurrentInmates - next.inmates.filter((inmate) => isCurrentInmate(inmate, life.year)).length;
+  const replacements = finalYear ? 0 : Math.min(2, vacancies, prisonRosterLimit - next.inmates.length);
+  for (let index = 0; index < replacements; index++) {
     next.inmates.push(newInmate(life, next, next.inmates.length));
   }
   const tension = next.inmates.find((inmate) => isCurrentInmate(inmate, life.year) && inmate.conflict);
@@ -213,10 +215,11 @@ export function paroleIssue(life: Life, entry: PrisonRecord) {
 
 export function prisonActivityIssue(life: Life, entry: PrisonRecord, activity: PrisonActivityId | InmateInteraction) {
   const annual = entry.activities.filter(({ year }) => year === life.year);
+  const group = prisonActivityGroup(activity);
   if (annual.length >= prisonActivityLimit) return 'You have used this year’s prison activity allowance.';
-  if (annual.filter(({ kind }) => kind === activity).length >= 2) return 'You have already done this twice this year.';
-  if ((activity === 'exercise' || activity === 'exercise-together') && life.character.attributes.health < 32) return 'Your health is too low for exercise.';
-  if (activity === 'study' && !entry.course) return 'Enroll in a prison course before studying.';
+  if (annual.filter(({ kind }) => prisonActivityGroup(kind) === group).length >= 2) return 'You have used both sessions for this activity this year.';
+  if (group === 'exercise' && life.character.attributes.health < 32) return 'Your health is too low for exercise.';
+  if (group === 'study' && !entry.course) return 'Enroll in a prison course before studying.';
 }
 
 function interactInPrison(life: Life, entry: PrisonRecord, activity: PrisonActivityId | InmateInteraction, id?: string) {
@@ -229,10 +232,13 @@ function interactInPrison(life: Life, entry: PrisonRecord, activity: PrisonActiv
   if (activity === 'befriend' && (!inmate || inmate.person.friend || inmate.person.bond.trust < 47 || inmate.person.bond.familiarity < 31)) {
     return 'Spend more time getting to know this inmate first.';
   }
-  const count = entry.activities.filter((item) => item.year === life.year && item.kind === activity).length;
+  const group = prisonActivityGroup(activity);
+  const count = entry.activities.filter((item) => item.year === life.year && prisonActivityGroup(item.kind) === group).length;
   const gain = count ? 1 : 2;
-  const next: PrisonRecord = { ...entry, activities: [...entry.activities, { year: life.year, kind: activity, ...(id && { person: id }) }],
-    rehabilitation: clamp(entry.rehabilitation + gain) };
+  const session: PrisonRecord['activities'][number] = { year: life.year, kind: activity, ...(id && { person: id }) };
+  const next: PrisonRecord = { ...entry, activities: [...entry.activities, session],
+    trackedActivitiesFrom: entry.trackedActivitiesFrom ?? entry.activities.length };
+  let productive = true;
   if (inmate) {
     const { person } = inmate;
     const first = !introduced(entry, person.id);
@@ -241,6 +247,7 @@ function interactInPrison(life: Life, entry: PrisonRecord, activity: PrisonActiv
     const disagreement = activity !== 'resolve' && activity !== 'distance' && activity !== 'befriend' &&
       roll <= (inmate.disposition === 'reserved' ? 12 : 7) + (inmate.conflict ? 13 : 0);
     const restored = activity === 'resolve' && roll <= 55 + bond.trust / 3;
+    productive = !disagreement;
     bond.familiarity = clamp(bond.familiarity + (activity === 'distance' ? 0 : gain + 3));
     bond.trust = clamp(bond.trust + (disagreement ? -4 : restored ? 5 : activity === 'distance' ? 0 : gain + 1));
     bond.affection = clamp(bond.affection + (disagreement ? -3 : activity === 'distance' ? 0 : gain));
@@ -257,22 +264,29 @@ function interactInPrison(life: Life, entry: PrisonRecord, activity: PrisonActiv
       first ? `I met ${person.name} at the facility.` : `I spent time talking with ${person.name}.`;
     record(life, 'community', story, { happiness: disagreement ? -1 : 1, stress: disagreement ? 3 : -1 });
   }
-  if (activity === 'exercise' || activity === 'exercise-together') {
-    incidentalPractice(life, 'fitness', 1, 60);
-    record(life, 'health', inmate ? 'I finished the supervised exercise session.' : 'I exercised at the facility.', { athleticism: gain, health: 1, stress: -gain });
+  if (!productive) {
+    savePrison(life, next);
+    return;
+  }
+  const constructive = group === 'exercise' || group === 'study' || group === 'read';
+  if (constructive && !count) next.rehabilitation = clamp(next.rehabilitation + 1);
+  if (group === 'exercise') {
+    if (!count) incidentalPractice(life, 'fitness', 1, 60);
+    record(life, 'health', inmate ? 'I finished the supervised exercise session.' : 'I exercised at the facility.', { athleticism: gain, health: Number(!count), stress: -gain });
   } else if (activity === 'read') {
     record(life, 'life', 'I spent some time reading a book from the prison library.', { smarts: gain, stress: -1 });
   } else if (activity === 'meditate') {
     record(life, 'health', 'I took time to meditate and settle my thoughts.', { stress: -gain * 2 });
   } else if (activity === 'counseling') {
-    next.rehabilitation = clamp(next.rehabilitation + gain * 2);
+    next.rehabilitation = clamp(next.rehabilitation + gain);
     record(life, 'health', 'I spoke with a counselor about adjusting to prison and preparing for release.', { stress: -gain * 2 });
-  } else if (activity === 'study' || activity === 'study-together') {
-    incidentalPractice(life, entry.course?.id === 'literacy' ? 'writing' : 'mathematics', 1, 60);
+  } else if (group === 'study') {
     if (entry.course) {
-      const course = { ...entry.course, units: entry.course.units + 1 };
+      session.course = entry.course.id;
+      if (!count) incidentalPractice(life, entry.course.id === 'literacy' ? 'writing' : 'mathematics', 1, 60);
+      const course = { ...entry.course, units: entry.course.units + 1, legacyUnits: entry.course.legacyUnits ?? entry.course.units };
       if (course.units >= prisonPrograms[course.id].units) {
-        next.courses = [...entry.courses, { id: course.id, since: course.since, completed: life.year }];
+        next.courses = [...entry.courses, { id: course.id, since: course.since, completed: life.year, legacyUnits: course.legacyUnits }];
         delete next.course;
         next.rehabilitation = clamp(next.rehabilitation + 7);
         record(life, 'school', `I completed ${prisonPrograms[course.id].title} at the facility.`, { smarts: gain, happiness: 2 });
@@ -298,23 +312,25 @@ export function performPrisonAction(life: Life, action: PrisonAction) {
     case 'prison-job': {
       if (action.job === 'leave') {
         if (!entry.job) return 'You do not have a prison assignment.';
-        const next = { ...entry };
+        const next = { ...entry, lastAssignment: entry.lastAssignment ?? entry.job.since };
         delete next.job;
         savePrison(life, next);
         record(life, 'career', 'I stepped down from my prison work assignment.');
         return;
       }
       if (!entry.facility.jobs.includes(action.job) || entry.job) return 'Leave your current assignment before choosing another.';
+      if (entry.lastAssignment === life.year) return 'Choose another assignment next year.';
       const job = prisonJobs[action.job];
       if (life.character.attributes.health < job.health || entry.conduct < 38) return 'Your current health or conduct does not meet this assignment’s requirements.';
-      savePrison(life, { ...entry, job: { id: action.job, since: life.year, pay: localExpense(life.world, entry.facility.city, job.pay) } });
+      savePrison(life, { ...entry, lastAssignment: life.year,
+        job: { id: action.job, since: life.year, pay: localExpense(life.world, entry.facility.city, job.pay) } });
       record(life, 'career', `I took a prison assignment as ${job.title.toLowerCase()}.`);
       return;
     }
     case 'prison-course': {
       const id = action.program;
       if (!entry.facility.programs.includes(id) || entry.course || entry.courses.some((course) => course.id === id)) return 'Choose an available course you have not completed.';
-      savePrison(life, { ...entry, course: { id, since: life.year, units: 0 } });
+      savePrison(life, { ...entry, course: { id, since: life.year, units: 0, legacyUnits: 0 } });
       record(life, 'school', `I enrolled in ${prisonPrograms[id].title} at the facility.`);
       return;
     }

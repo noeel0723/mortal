@@ -8,6 +8,7 @@ import { conditionalHiringDecision, vacancies, vacancyIssue } from './career.ts'
 import { recordNotice } from './eventNotices.ts';
 import { destinationWorld } from './internationalWorld.ts';
 import { interviewQuestion } from './interview.ts';
+import { internationalLegalIssue } from './legalStatus.ts';
 import type { ImmigrationApplication, MigrationAction } from './migrationTypes.ts';
 import type { Life } from './types.ts';
 
@@ -50,6 +51,8 @@ export function immigrationJobOffer(life: Life, application: ImmigrationApplicat
 }
 
 export function immigrationEvidenceIssue(life: Life, application: ImmigrationApplication, bank = life.character.bank) {
+  const legal = internationalLegalIssue(life, countryOf(application.city), application.pathway === 'returning' ? 'visit' : 'review');
+  if (legal) return legal;
   if (application.pathway === 'employment') {
     return immigrationJobOffer(life, application) ? null :
       application.jobs?.some(({ result, expires }) => result === 'offered' && expires >= life.year) ?
@@ -71,6 +74,8 @@ export function updateImmigrationEvidence(life: Life, action: Extract<MigrationA
   const application = life.international?.applications.find(({ id }) => id === action.id);
   if (!application || !hasMoveDecision(application) || application.origin !== countryOf(life.character.city) ||
     life.year > (application.decisionYear ?? application.year) + 2) return 'This application is unavailable.';
+  const legal = internationalLegalIssue(life, countryOf(application.city), 'review');
+  if (legal) return legal;
   if (action.type === 'immigration-interview' && application.pathway === 'employment') {
     const item = immigrationVacancies(life, application.city).find(({ id }) => id === action.vacancy);
     if (!item || application.jobs?.some(({ id }) => id === item.id)) return 'Choose an open vacancy you have not interviewed for this year.';

@@ -39,5 +39,5 @@ export const prisonPrograms = {
 
 export const prisonActivityLimit = 6;
 export const prisonVisitLimit = 3;
-export const prisonRosterLimit = 26;
 export const prisonCurrentInmates = 5;
+export const prisonRosterLimit = prisonCurrentInmates + 2 * 25;

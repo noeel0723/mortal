@@ -8,7 +8,7 @@ import { ensureNpc, npcProfile, npcRandom, remember } from './npcs.ts';
 import { assetSaleQuote, ownedAssets } from './property.ts';
 import { communicationEnded, meaningfulTime, openConcern, relationshipEpisode, relationshipSatisfaction, stateFor, takingSpace, visitFee } from './relationships.ts';
 import { findContact } from './school.ts';
-import { activeNpcCustody, childPlacement } from './legalStatus.ts';
+import { activeNpcCustody, caregiverAvailable, childPlacement } from './legalStatus.ts';
 import type { City, Contact, Life } from './types.ts';
 
 export function dependentChildren(life: Life) {
@@ -177,12 +177,15 @@ export function settleChildSupport(life: Life) {
     const placement = childPlacement(life, child.id);
     if (placement) {
       const caregiver = findContact(life, placement);
+      if (placement !== 'family-services' && !caregiverAvailable(life, caregiver)) continue;
       const earned = life.transactions.filter((transaction) => transaction.year === life.year && transaction.category === 'prison-work')
         .reduce((sum, item) => sum + item.amount, 0);
       const income = life.career.current?.salary ?? (life.wealth.pension.lastBenefit + earned);
       const amount = Math.max(0, Math.min(3600, Math.round(income * .09)));
-      const paid = -postTransaction(life, `Child support for ${child.name}`, -amount, 'relationships');
-      if (caregiver?.alive && paid > 0) ensureNpc(life, caregiver).savings += paid;
+      const profile = caregiver && ensureNpc(life, caregiver);
+      const due = profile ? Math.min(amount, Number.MAX_SAFE_INTEGER - profile.savings) : amount;
+      const paid = -postTransaction(life, `Child support for ${child.name}`, -due, 'relationships');
+      if (profile) profile.savings += paid;
       continue;
     }
     const custody = life.social.custody?.[child.id];
@@ -218,7 +221,9 @@ export function householdIssue(life: Life, person: Contact, action: HouseholdAct
   if (action.action === 'custody' || action.action === 'custody-visit') {
     const child = findContact(life, action.child);
     const custody = child && life.social.custody?.[child.id];
-    if (!child?.alive || child.age >= 18 || custody?.other !== person.id) return 'Choose a valid co-parenting arrangement.';
+    if (!child?.alive || child.age >= 18 || custody?.other !== person.id || !caregiverAvailable(life, person)) {
+      return 'Choose an available co-parent and a valid arrangement.';
+    }
     if (action.action === 'custody-visit') {
       if (person.city === life.character.city || custody.residence === 'shared') return 'Available when the parents live in different cities.';
       if (custody.residence === 'other' && life.character.bank < visitFee(life, child)) return 'Your balance does not cover the visit.';
@@ -226,6 +231,10 @@ export function householdIssue(life: Life, person: Contact, action: HouseholdAct
       return null;
     }
     if (!custodyArrangements.includes(action.residence)) return 'Choose a valid co-parenting arrangement.';
+    const home = action.residence === 'other' ? person.city : life.character.city;
+    if (childPlacement(life, child.id) && countryOf(child.city) !== countryOf(home)) {
+      return 'This temporary placement requires a caregiver in the child’s current country.';
+    }
     return action.residence === 'shared' && person.city !== life.character.city ? 'Shared care requires both parents to live in the same city.' : null;
   }
   if (!life.social.romances.some(({ status, person: id }) => status === 'married' && id === person.id)) return 'Available with your spouse.';
@@ -282,6 +291,11 @@ export function applyHousehold(life: Life, action: HouseholdAction) {
   if (action.action === 'custody') {
     const child = findContact(life, action.child)!;
     life.social.custody![child.id] = { other: person.id, residence: action.residence, since: life.year };
+    if (life.livingLaw?.childPlacement[child.id]) {
+      const remaining = { ...life.livingLaw.childPlacement };
+      delete remaining[child.id];
+      life.livingLaw.childPlacement = remaining;
+    }
     reconcileCustody(life);
     recordNotice(life, 'family', 'Co-parenting Agreement', `${person.name} and I agreed that ${child.name} would ${action.residence === 'shared' ? 'share time between our homes' : action.residence === 'player' ? 'live primarily with me' : 'live primarily with them'}.`);
     return null;

@@ -136,6 +136,13 @@ function manageAsset(life: Life, id: string, operation: AssetOperation) {
       postTransaction(life, `${assetActionLabels[operation]} · ${listing.name}`, amount, operation === 'renovate' ? 'renovation' : 'maintenance', detail);
       const conditionGain = { maintain: 15, renovate: 26, service: 14, repair: 30 }[operation];
       asset.condition = clamp(asset.condition + conditionGain);
+      const law = life.livingLaw;
+      if (law && (operation === 'maintain' || operation === 'repair')) {
+        const damage = law.victims.findLast((entry) => entry.asset === asset.ownershipId && entry.damageEstimate !== undefined);
+        if (damage && damage.repairReceipt === undefined) {
+          law.victims = law.victims.map((entry) => entry === damage ? { ...entry, repairReceipt: life.transactions.length - 1 } : entry);
+        }
+      }
       if (asset.reliability !== null) asset.reliability = clamp(asset.reliability + (operation === 'repair' ? 34 : 19));
       if (operation === 'renovate') asset.improvements++;
       story = `I paid for ${operation === 'renovate' ? 'renovations' : 'upkeep'} on ${listing.name}.`;

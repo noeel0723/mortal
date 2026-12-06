@@ -20,6 +20,7 @@ import { adoptionApplicationFee, validAdoptionCandidateId } from '../engine/adop
 import { validAppearance } from '../engine/appearance.ts';
 import { validFounderSnapshot } from '../engine/geneticInheritance.ts';
 import { contributions, custodyArrangements } from '../engine/householdTypes.ts';
+import { isFormerInmateId } from '../engine/prisonTypes.ts';
 import { datingGoals } from '../engine/dating.ts';
 import { playerGender } from '../engine/identity.ts';
 import { discoveryEvent, validDatingState } from '../engine/datingDiscovery.ts';
@@ -117,7 +118,8 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
     value.every((item: unknown) => record(item) && date(item.year) && typeof item.text === 'string');
   if (!record(social) || !Array.isArray(social.people) || social.people.length > storedPeopleLimit ||
     !social.people.every((person: unknown) => savedPerson(person) && typeof person.id === 'string' &&
-      /^npc-[a-z0-9-]+$/.test(person.id) && ['Sibling', 'Grandparent', 'Child', 'Relative', 'Acquaintance'].includes(String(person.role)) &&
+      (/^npc-[a-z0-9-]+$/.test(person.id) || isFormerInmateId(person.id) && person.role === 'Acquaintance') &&
+      ['Sibling', 'Grandparent', 'Child', 'Relative', 'Acquaintance'].includes(String(person.role)) &&
       typeof person.friend === 'boolean') || !record(social.profiles) || !record(social.parents) || !record(social.children) ||
       !Array.isArray(social.romances)) return false;
   const contacts = allContacts(life);

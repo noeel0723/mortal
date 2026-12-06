@@ -8,7 +8,7 @@ import { birthLocation, countryCities, countryOf, residenceLocation } from '../d
 import type { City } from '../data/geography.ts';
 import { policyForCity, schoolGraduationAge, schoolStartAges } from '../data/nationalPolicies.ts';
 import { nationalIncomeDeductions } from './finance.ts';
-import { activeNpcCustody } from './legalStatus.ts';
+import { activeNpcCustody, caregiverAvailable, childPlacement } from './legalStatus.ts';
 import { creditNpcPension, employeePensionContribution, npcPensionIncome, npcRetirementReady } from './pension.ts';
 import { jobMinimumAge, workHourLimit } from './career.ts';
 import { activeGender, activeGenderPreferences, contactGender, generateAppearance } from './appearance.ts';
@@ -18,8 +18,8 @@ import { generateNpcAppearanceV2, progressNpcHairAtBoundary } from './npcAppeara
 import { recordContactDeath } from './death.ts';
 import { recordNotice } from './eventNotices.ts';
 import { hasMetPlayer } from './introductions.ts';
-import { coveredChildCommitments, hasSharedEssentials, settleHousehold } from './household.ts';
-import { clamp } from './journal.ts';
+import { childStaysWithPlayer, coveredChildCommitments, dependentChildren, hasSharedEssentials, settleHousehold } from './household.ts';
+import { clamp, postTransaction } from './journal.ts';
 import { familyRelation } from './kinship.ts';
 import { friendshipStage } from './friendships.ts';
 import { indexedCents, localExpense, residentEarningsFactor } from './pricing.ts';
@@ -28,7 +28,7 @@ import { advanceNpcResidency, migrantResidence } from './residency.ts';
 import { considerNpcRecognition, npcNeedsRecognition } from './qualificationRecognition.ts';
 import { npcNamePicker } from './npcNames.ts';
 import { advanceNpcEducation } from './npcEducation.ts';
-import { isCurrentClassContact, isSchoolStage } from './school.ts';
+import { findContact, isCurrentClassContact, isSchoolStage } from './school.ts';
 import { activeNpcUnion, npcUnionLimit, startNpcUnion } from './npcUnions.ts';
 import { qualifiedNpc } from './npcQualifications.ts';
 import { advanceNpcProfession, npcSpecialtyPay } from './professionalDevelopment.ts';
@@ -271,6 +271,7 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
   const schedule = npcTiers(life, contacts);
   const selected = detailedNpcs(life, schedule);
   const important = schedule.filter(({ tier }) => tier < 3).map(({ person }) => person);
+  const minorChildren = dependentChildren(life);
   let updates = 0;
   for (const { person, tier } of schedule) {
     const profile = ensureNpc(life, person);
@@ -278,6 +279,34 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
     if (previous?.year === life.year) continue;
     const custody = activeNpcCustody(life, person.id);
     if (custody) {
+      const city = custody.city;
+      const region = countryOf(city);
+      const market = region === countryOf(life.character.city) ? elapsedWorld :
+        previousWorlds?.[region] ?? unvisitedMarket(life, region, life.year - 1);
+      const pension = profile.status === 'retired' ? npcPensionIncome(person, profile, national(market).priceIndex, life) : 0;
+      const { tax, employee } = nationalIncomeDeductions(policyForCity(city), { earnings: 0, rent: 0, investment: 0, pension });
+      const essentials = localExpense(market, city, 900);
+      const children = minorChildren.filter(({ id }) => life.social.parents[id]?.includes(person.id));
+      const commitments = Math.max(0, profile.commitments - children.length * 2000);
+      profile.income = pension;
+      profile.expenses = essentials;
+      const net = pension - tax - employee - essentials - commitments;
+      profile.savings = Math.max(0, profile.savings + Math.min(Number.MAX_SAFE_INTEGER - profile.savings, net));
+      for (const child of children) {
+        const amount = Math.min(profile.savings, 3600, Math.round(Math.max(0, pension - tax) * .09));
+        if (!amount) break;
+        const placement = childPlacement(life, child.id);
+        const caregiver = findContact(life, placement);
+        if (placement === 'family-services') profile.savings -= amount;
+        else if (caregiverAvailable(life, caregiver) && caregiver.city === child.city && caregiver.id !== person.id) {
+          const payee = ensureNpc(life, caregiver);
+          const paid = Math.min(amount, Number.MAX_SAFE_INTEGER - payee.savings);
+          payee.savings += paid;
+          profile.savings -= paid;
+        } else if (childStaysWithPlayer(life, child.id)) {
+          profile.savings -= postTransaction(life, `Child support for ${child.name} from ${person.name}`, amount, 'relationships');
+        }
+      }
       profile.progression = { year: life.year, tier, updates: previous?.updates ?? 0, ...(previous?.detailed !== undefined && { detailed: previous.detailed }) };
       person.occupation = custody.known === undefined ? 'Away' : 'In custody';
       continue;

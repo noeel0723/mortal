@@ -4,7 +4,7 @@ import type { City } from '../data/geography.ts';
 import { householdMembers, spouseJoinsHouseholdMove } from './household.ts';
 import { hasMetPlayer } from './introductions.ts';
 import { record } from './journal.ts';
-import { activeNpcCustody } from './legalStatus.ts';
+import { activeNpcCustody, legalCaregivers } from './legalStatus.ts';
 import { isFamily, npcProfile } from './npcs.ts';
 import { findContact } from './school.ts';
 import { petOwnershipLimit } from './petTypes.ts';
@@ -53,7 +53,7 @@ export const petOwnerName = (life: Life, pet: Pet) => petOwner(pet) === 'self' ?
 
 export function petCaregivers(life: Life) {
   if (life.property.residence !== 'family') return [];
-  const parents = life.social.parents.self ?? [];
+  const parents = legalCaregivers(life);
   const located = parents.flatMap((id) => {
     const person = findContact(life, id);
     return person?.alive && !activeNpcCustody(life, id) && person.age >= 18 && person.city === life.character.city ? [person] : [];

@@ -3,7 +3,7 @@ import type { CountryId } from '../data/geography.ts';
 import { policyForCity, policyForCountry } from '../data/nationalPolicies.ts';
 import { vacationRoute } from '../data/travelRoutes.ts';
 import { activeCaseIssue } from './justice.ts';
-import { activeNpcCustody, internationalLegalIssue } from './legalStatus.ts';
+import { activeNpcCustody, caregiverAvailable, internationalLegalIssue, legalCaregivers } from './legalStatus.ts';
 import { communicationEnded, activeFor, takingSpace } from './relationships.ts';
 import { hasMetPlayer, introductionsList } from './introductions.ts';
 import { medicalMobilityIssue } from './medicalFunction.ts';
@@ -42,8 +42,8 @@ export function vacationRequiresGuardian(life: Life, destination = life.characte
 }
 
 function isGuardian(life: Life, person: Contact, child = 'self') {
-  return person.age >= Math.max(18, policyForCity(person.city).legal.adulthood) &&
-    (life.social.parents[child]?.includes(person.id) ?? false);
+  return caregiverAvailable(life, person) && person.age >= policyForCity(person.city).legal.adulthood &&
+    legalCaregivers(life, child).includes(person.id);
 }
 
 export function passportFor(life: Life, country = authority(life)) {

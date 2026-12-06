@@ -5,12 +5,12 @@ import { money } from '../i18n/en.ts';
 import { counselTiers, pleas, policeResponses } from './crimeTypes.ts';
 import type { Incident, JusticeAction, JusticeState, LegalCase, LegalObligation, LegalSentence, LegalTrack, LegalVerdict } from './crimeTypes.ts';
 import { record } from './journal.ts';
+import { caregiverAvailable } from './legalStatus.ts';
 import { ensureNpc, npcRandom, npcProfile } from './npcs.ts';
 import { localExpense } from './pricing.ts';
 import { findContact } from './school.ts';
 import { admitToPrison, sentenceId } from './prison.ts';
 import { activePrison } from './prisonState.ts';
-import { activeSupervision } from './legalStatus.ts';
 import { noteNewConviction } from './livingLaw.ts';
 import type { CustodialTerms } from './prisonTypes.ts';
 import type { Life } from './types.ts';
@@ -85,7 +85,7 @@ function startIncident(life: Life, action: Extract<JusticeAction, { type: 'commi
   if (contacted) {
     const policy = justicePolicy(country);
     const track = legalTrack(age, policy);
-    const price = (base: number) => Math.max(1, localExpense(life.world, city, base));
+    const price = (base: number) => Math.max(1, Math.min(Math.round(base * 1.8), localExpense(life.world, city, base)));
     const fees: LegalCase['terms']['fees'] = track === 'child' ? {} : track === 'juvenile' ? { appointed: 0 } :
       { self: 0, appointed: policy.freeAdultCounsel ? 0 : price(650), standard: price(2400), experienced: price(4900) };
     const terms = { adulthood: policy.adulthood, responsibility: policy.responsibility, diversion: policy.juvenileDiversion,
@@ -160,7 +160,7 @@ function attendCourt(life: Life, legalCase: LegalCase, incident: Incident) {
   } else {
     const prior = life.justice!.cases.filter(({ result }) => result?.verdict === 'convicted').length;
     const range = custodialRange(offense);
-    if (range && !activeSupervision(life).length && (incident.completed || offense.severity === 5 || roll > 80)) {
+    if (range && (incident.completed || offense.severity === 5 || roll > 80)) {
       const policy = prisonPolicy(incident.country);
       const severity = npcRandom(life, `justice:sentence:${legalCase.id}`, incident.year).integer(range[0], range[1]);
       const years = Math.max(2, Math.round(severity * policy.durationFactor) - (incident.completed ? 0 : 1));
@@ -180,7 +180,8 @@ function attendCourt(life: Life, legalCase: LegalCase, incident: Incident) {
 export function legalCaregivers(life: Life) {
   return (life.social.parents.self ?? []).flatMap((id) => {
     const parent = findContact(life, id);
-    return parent?.alive && parent.city === life.character.city && parent.age >= justicePolicy(countryOf(parent.city)).adulthood ? [parent] : [];
+    return caregiverAvailable(life, parent) && parent.city === life.character.city &&
+      parent.age >= justicePolicy(countryOf(parent.city)).adulthood ? [parent] : [];
   });
 }
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { offenseFor } from '../src/data/crimes';
 import { countries } from '../src/data/geography';
-import { activeCivilCase, civilClaimIssue, civilFee, victimTitles } from '../src/engine/civilJustice';
+import { activeCivilCase, civilClaimAmount, civilClaimIssue, civilCounselFee, victimTitles } from '../src/engine/civilJustice';
 import { activeSupervision, civilRemaining, knownNpcCase, npcLegalSummary } from '../src/engine/legalStatus';
 import { recordReliefIssue } from '../src/engine/livingLaw';
 import type { CivilCase, LivingLawAction, VictimIncident } from '../src/engine/livingLawTypes';
@@ -22,24 +22,31 @@ export const livingLawPages = { 'victim-history': 'Victim Incident History', 'cr
 export type LivingLawPage = keyof typeof livingLawPages;
 export const isLivingLawPage = (page: string): page is LivingLawPage => Object.hasOwn(livingLawPages, page);
 
-const reportTitles = { pending: 'Inquiry open', closed: 'Inquiry closed', declined: 'Report declined', identified: 'Responsible party identified' } as const;
+const reportTitles = { pending: 'Inquiry open', closed: 'Inquiry closed', declined: 'Report declined',
+  identified: 'Responsible party identified', terminated: 'Inquiry ended' } as const;
 const civilTitles = { settlement: 'Settlement proposed', hearing: 'Awaiting hearing', closed: 'Resolved' } as const;
+const civilStatus = (entry: CivilCase) => entry.terminal ? entry.result?.outcome === 'terminated' ?
+  'Closed without ruling' : 'Collection ended' : civilTitles[entry.stage];
 const visitTitles = { visit: 'Request a Visit', call: 'Phone Call', letter: 'Write a Letter' } as const;
 const blocked = (life: Life) => !!life.pending || !!life.character.causeOfDeath;
 
-export function LivingLawDirectory({ life, go }: { life: Life; go: Navigate }) {
+export function LivingLawDirectory({ life, go, records = false }: { life: Life; go: Navigate; records?: boolean }) {
   const pending = life.livingLaw?.victims.filter((entry) => !entry.report).length ?? 0;
   const civil = activeCivilCase(life);
+  const hasParole = activeSupervision(life).length > 0;
+  if (records) return <>
+    {!!life.livingLaw?.victims.length && <MenuRow title="Victim Incident History" icon="history" chevron onClick={() => go('victim-history')} />}
+    {!!life.livingLaw?.civil.length && <MenuRow title="Civil Dispute History" icon="court" chevron onClick={() => go('civil-disputes')} />}
+    {!hasParole && !!life.prison?.records.some(({ exit }) => exit?.reason === 'parole') &&
+      <MenuRow title="Parole History" icon="history" chevron onClick={() => go('parole-supervision')} />}
+    {!!life.justice?.cases.some(({ result }) => result?.verdict === 'convicted') &&
+      <MenuRow title="Record Relief" icon="files" chevron onClick={() => go('record-relief')} />}
+  </>;
   return <>
     {pending > 0 && <MenuRow title="Report a Crime" detail={`${pending} incident${pending === 1 ? '' : 's'} awaiting a decision`} icon="files"
       chevron onClick={() => go('victim-history', 'unreported')} />}
-    {!!life.livingLaw?.victims.length && <MenuRow title="Victim Incident History" icon="history" chevron onClick={() => go('victim-history')} />}
-    {(civil || life.livingLaw?.civil.length) ? <MenuRow title="Civil Disputes" icon="court"
-      detail={civil ? civilTitles[civil.stage] : 'Review settlements and judgments'} chevron onClick={() => go('civil-disputes')} /> : null}
-    {!!life.prison?.records.some(({ exit }) => exit?.reason === 'parole') && <MenuRow title="Parole Supervision" icon="files"
-      detail={activeSupervision(life).length ? 'Supervision active' : 'Review supervision history'} chevron onClick={() => go('parole-supervision')} />}
-    {!!life.justice?.cases.some(({ result }) => result?.verdict === 'convicted') &&
-      <MenuRow title="Record Relief" icon="files" chevron onClick={() => go('record-relief')} />}
+    {civil && <MenuRow title="Active Civil Case" icon="court" detail={civilStatus(civil)} chevron onClick={() => go('civil-case', `${civil.id}~justice`)} />}
+    {hasParole && <MenuRow title="Parole Supervision" icon="files" detail="Supervision active" chevron onClick={() => go('parole-supervision')} />}
   </>;
 }
 
@@ -50,13 +57,20 @@ function VictimPage({ life, entry, go }: { life: Life; entry: VictimIncident; go
   const offender = report?.status === 'identified' ? findContact(life, report.offender) : undefined;
   const claim = life.livingLaw?.civil.find(({ origin }) => origin === entry.id);
   const issue = civilClaimIssue(life, entry);
+  const repair = entry.repairReceipt === undefined ? undefined : life.transactions[entry.repairReceipt];
+  const received = claim?.payments.reduce((total, payment) => total + payment.amount, 0) ?? 0;
+  const remainingLoss = civilClaimAmount(entry) - received;
   return <div className="prison-detail">
     <Rows items={[{ label: 'Incident', value: victimTitles[entry.kind] }, { label: 'Year', value: entry.year },
       { label: 'Location', value: `${entry.city}, ${countries[entry.country].name}` },
       { label: 'Financial loss', value: money(entry.loss) },
       ...(entry.damage ? [{ label: 'Property condition', value: `−${entry.damage} points` }] : []),
+      ...(entry.damageEstimate ? [{ label: 'Estimated repair loss', value: money(entry.damageEstimate) }] : []),
+      ...(repair ? [{ label: 'Recorded repair payment', value: money(-repair.amount) }] : []),
       { label: 'Report status', value: report ? reportTitles[report.status] : 'Awaiting your decision' },
       ...(report?.recovered ? [{ label: 'Recovered', value: money(report.recovered) }] : []),
+      ...(received ? [{ label: 'Civil payments received', value: money(received) }] : []),
+      ...(entry.loss || entry.damageEstimate ? [{ label: 'Uncompensated loss', value: money(remainingLoss) }] : []),
       ...(offender ? [{ label: 'Identified party', value: offender.name }] : [])]} />
     {!report && <FlatDirectory label="Report decision">
       <MenuRow title="Report to Police" detail="Open an inquiry into this incident." icon="files" disabled={busy || blocked(life)}
@@ -65,11 +79,11 @@ function VictimPage({ life, entry, go }: { life: Life; entry: VictimIncident; go
         onClick={() => void dispatch({ type: 'victim-report', id: entry.id, choice: 'decline' })} />
     </FlatDirectory>}
     {claim ? <Button onClick={() => go('civil-case', `${claim.id}~${entry.id}`)}>Open Civil Case</Button> :
-      offender && entry.loss > 0 && <Button kind="primary" disabled={busy || blocked(life) || !!issue}
+      offender && civilClaimAmount(entry) > 0 && <Button kind="primary" disabled={busy || blocked(life) || !!issue}
         onClick={() => setConfirm(true)}>File a Civil Claim</Button>}
     {offender && !claim && issue && <Feedback notice={issue} />}
     {confirm && <DetailDialog title="File a Civil Claim" onDismiss={() => { if (!busy) setConfirm(false); }}>
-      <p>File a claim for the documented loss of {money(entry.loss)}.</p>
+      <p>File a claim for the outstanding documented loss of {money(civilClaimAmount(entry))}.</p>
       <Button kind="primary" disabled={busy || blocked(life) || !!issue} onClick={() =>
         void dispatch({ type: 'civil-file', origin: entry.id, confirmed: true }).then((saved) => {
           if (saved) go('civil-case', `civil-${entry.id}~${entry.id}`);
@@ -82,33 +96,38 @@ function VictimPage({ life, entry, go }: { life: Life; entry: VictimIncident; go
 function CivilPage({ life, entry }: { life: Life; entry: CivilCase }) {
   const { busy, problem, dispatch } = useGame();
   const remaining = civilRemaining(entry);
+  const counselFee = civilCounselFee(entry);
+  const person = findContact(life, entry.person);
   const [dialog, setDialog] = useState<'settlement' | 'counsel' | 'payment'>();
   const [draft, setDraft] = useState('');
   const [expected, setExpected] = useState(0);
   const amount = /^\d+(?:\.\d{1,2})?$/.test(draft) ? Math.round(Number(draft) * 100) : 0;
-  const disabled = blocked(life) || busy;
+  const disabled = blocked(life) || busy || !!entry.terminal || !person?.alive;
   const close = () => { if (!busy) setDialog(undefined); };
   const send = (action: LivingLawAction) => void dispatch(action).then((saved) => { if (saved) setDialog(undefined); });
   return <div className="prison-detail">
     <Rows items={[{ label: 'Case', value: entry.id }, { label: 'Your role', value: entry.direction === 'claimant' ? 'Claimant' : 'Respondent' },
-      { label: 'Other party', value: findContact(life, entry.person)?.name ?? 'Recorded party' },
+      { label: 'Other party', value: person?.name ?? 'Recorded party' },
       { label: 'Jurisdiction', value: `${entry.city}, ${countries[entry.country].name}` },
-      { label: 'Status', value: civilTitles[entry.stage] }, { label: 'Claimed loss', value: money(entry.amount) },
+      { label: 'Status', value: civilStatus(entry) }, { label: 'Claimed loss', value: money(entry.amount) },
+      ...(entry.terminal ? [{ label: 'Closed', value: entry.terminal.year }, { label: 'Reason',
+        value: entry.terminal.reason === 'participant-unavailable' ? 'Other party unavailable' : 'Death of a party' }] : []),
       ...(entry.counsel ? [{ label: 'Representation fee', value: money(entry.counsel.fee) }] : []),
       ...(entry.result ? [{ label: 'Outcome', value: entry.result.outcome }, { label: 'Award', value: money(entry.result.award) },
-        { label: 'Paid', value: money(entry.result.award - remaining) }, { label: 'Outstanding', value: money(remaining) }] : [])]} />
+        { label: 'Paid', value: money(entry.result.award - remaining) },
+        ...(remaining > 0 ? [{ label: entry.terminal ? 'Uncollected' : 'Outstanding', value: money(remaining) }] : [])] : [])]} />
     {entry.stage === 'settlement' && <FlatDirectory label="Settlement options">
       <MenuRow title="Accept Settlement" detail={money(entry.proposal)} opensDialog disabled={disabled} onClick={() => setDialog('settlement')} />
       <MenuRow title="Decline Settlement" detail="Continue to a civil hearing." disabled={disabled}
         onClick={() => send({ type: 'civil-settlement', id: entry.id, choice: 'decline', confirmed: true })} />
     </FlatDirectory>}
     {entry.stage === 'hearing' && <FlatDirectory label="Hearing options">
-      {!entry.counsel && <MenuRow title="Hire Civil Representative" detail={money(civilFee)} opensDialog
-        disabled={disabled || life.character.bank < civilFee} onClick={() => setDialog('counsel')} />}
+      {!entry.counsel && <MenuRow title="Hire Civil Representative" detail={money(counselFee)} opensDialog
+        disabled={disabled || life.character.bank < counselFee} onClick={() => setDialog('counsel')} />}
       <MenuRow title="Attend Hearing" detail={entry.counsel ? 'Appear with your representative.' : 'Represent yourself.'}
         disabled={disabled} onClick={() => send({ type: 'civil-hearing', id: entry.id })} />
     </FlatDirectory>}
-    {entry.direction === 'respondent' && remaining > 0 && <Button icon="bank" disabled={disabled || life.character.bank < 1} onClick={() => {
+    {entry.direction === 'respondent' && !entry.terminal && remaining > 0 && <Button icon="bank" disabled={disabled || life.character.bank < 1} onClick={() => {
       setDraft((Math.min(remaining, life.character.bank) / 100).toFixed(2));
       setExpected(entry.payments.length);
       setDialog('payment');
@@ -123,7 +142,7 @@ function CivilPage({ life, entry }: { life: Life; entry: CivilCase }) {
         <Button kind="primary" disabled={disabled || amount < 1 || amount > Math.min(remaining, life.character.bank)}
           onClick={() => send({ type: 'civil-payment', id: entry.id, amount, expected })}>Confirm Payment</Button>
       </div> : <>
-        <p>{dialog === 'counsel' ? `This costs ${money(civilFee)}.` : `The agreement sets a civil award of ${money(entry.proposal)}.`}</p>
+        <p>{dialog === 'counsel' ? `This costs ${money(counselFee)}.` : `The agreement sets a civil award of ${money(entry.proposal)}.`}</p>
         <Button kind="primary" disabled={disabled} onClick={() => send(dialog === 'counsel' ?
           { type: 'civil-counsel', id: entry.id, confirmed: true } :
           { type: 'civil-settlement', id: entry.id, choice: 'accept', confirmed: true })}>Confirm</Button>
@@ -174,7 +193,7 @@ export function LivingLawPageView({ life, page, detail, go }: { life: Life; page
   if (page === 'civil-disputes') return <FlatDirectory label="Civil disputes">
     {!law?.civil.length && <p className="play-empty">You have no civil disputes.</p>}
     {law?.civil.slice().reverse().map((entry) => <MenuRow key={entry.id} title={`Dispute with ${findContact(life, entry.person)?.name ?? 'recorded party'}`}
-      detail={`${entry.year} · ${civilTitles[entry.stage]}${civilRemaining(entry) > 0 ? ` · ${money(civilRemaining(entry))} outstanding` : ''}`}
+      detail={`${entry.year} · ${civilStatus(entry)}${civilRemaining(entry) > 0 ? ` · ${money(civilRemaining(entry))} ${entry.terminal ? 'uncollected' : 'outstanding'}` : ''}`}
       icon="court" chevron onClick={() => go('civil-case', entry.id)} />)}
   </FlatDirectory>;
   if (page === 'parole-supervision') return <div className="prison-detail">
@@ -184,7 +203,8 @@ export function LivingLawPageView({ life, page, detail, go }: { life: Life; page
       return <Rows key={entry.sentence} items={[{ label: 'Released on parole', value: entry.exit!.year },
         { label: 'Original supervision end', value: end },
         { label: 'Status', value: record?.completed?.reason === 'death' ? 'Ended at death' : life.year >= end ? 'Completed' : 'Active' },
-        ...(record?.reviews ?? []).map(({ caseId, year }) => ({ key: caseId, label: `Review · ${year}`, value: 'Warning issued' }))]} />;
+        ...(record?.reviews ?? []).map(({ caseId, year, privilegeUntil }) => ({ key: caseId, label: `Review · ${year}`,
+          value: privilegeUntil === undefined ? 'Warning issued' : `Nightlife restriction ended or expires in ${privilegeUntil}` }))]} />;
     })}
     {!life.character.causeOfDeath && <FlatDirectory label="Reintegration">
       <MenuRow title="Occupation" icon="career" chevron onClick={() => go('career')} />

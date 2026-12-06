@@ -6,6 +6,7 @@ import { friendshipExperience } from './friendships.ts';
 import { intimacyIssue } from './intimacy.ts';
 import { hasMetPlayer, recordFirstMeeting } from './introductions.ts';
 import { clamp } from './journal.ts';
+import { supervisedNightlifeIssue } from './legalStatus.ts';
 import { noteLifestyle } from './lifestyleProgress.ts';
 import { applyLove, loveIssue } from './love.ts';
 import { medicalMobilityIssue } from './medicalFunction.ts';
@@ -88,6 +89,8 @@ export function nightlifeIssue(life: Life, action: NightlifeAction): string | nu
   if (!Object.hasOwn(nightlife, outing)) return 'Choose a nightlife activity.';
   if (life.character.causeOfDeath) return 'This life has ended.';
   if (life.pending) return 'Resolve the pending decision first.';
+  const legalIssue = supervisedNightlifeIssue(life);
+  if (legalIssue) return legalIssue;
   const minAge = nightlifeAge(life, outing);
   if (life.character.age < minAge) return `Available from age ${minAge}.`;
   if (outing === 'afterparty' && !afterpartyVisible(life)) return 'Finish a night out sober and well enough to continue.';

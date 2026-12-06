@@ -417,6 +417,8 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   const petRouteTail = detail?.split('~').slice(2).join('~');
   let petBackDetail: string | undefined;
   if (page === 'civil-case' && origin === 'obligations') parent = 'legal-fines';
+  if (page === 'civil-case' && origin === 'journal') parent = 'journal';
+  if (page === 'civil-case' && origin === 'justice') parent = 'justice';
   if (page === 'civil-case' && origin?.startsWith('victim-')) { parent = 'crime-report'; petBackDetail = origin; }
   if (page === 'crime-report' && origin === 'unreported') petBackDetail = origin;
   if (page === 'legal-case' && origin === 'prison-sentence') petBackDetail = subpage;

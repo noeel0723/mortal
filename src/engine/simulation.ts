@@ -13,7 +13,7 @@ import { performPetAction } from './pets.ts';
 import { activeCaseIssue, closeJusticeOnDeath, performJusticeAction } from './justice.ts';
 import { closePrisonBoundary, performPrisonAction, reconcilePrisonCare, settlePrisonYear } from './prison.ts';
 import { activePrison, incarcerationIssue } from './prisonState.ts';
-import { advanceCivilFinance, advanceVictimsAndCivil } from './civilJustice.ts';
+import { advanceCivilFinance, advanceVictimsAndCivil, closeUnavailableCivil } from './civilJustice.ts';
 import { performLivingLaw, settleSupervision } from './livingLaw.ts';
 import { advanceNpcJustice, introduceReleasedInmates, livingLawState, reassessLegalCare, reconcileNpcPetCare } from './npcJustice.ts';
 import { advancePets } from './petProgress.ts';
@@ -206,6 +206,9 @@ function ageUp(life: Life) {
     character.causeOfDeath = character.attributes.health === 0 ? medicalCause ?? 'Declining health' : 'Natural causes';
     settleSupervision(life);
     closePrisonBoundary(life);
+    closeJusticeOnDeath(life);
+    closeUnavailableCivil(life);
+    livingLawState(life).lastYear = life.year;
     if (life.lifestyle?.gym) life.lifestyle.gym.status = 'cancelled';
     archivePatientCases(life, playerPatient);
     closeAppearanceOnDeath(life);
@@ -283,7 +286,7 @@ function ageUp(life: Life) {
     settleSupervision(life);
     introduceReleasedInmates(life);
     advanceCivilFinance(life);
-    advanceVictimsAndCivil(life, advanceNpcJustice(life, true, false));
+    advanceVictimsAndCivil(life, advanceNpcJustice(life, true, false), !incarceratedYear);
     livingLawState(life).lastYear = life.year;
   }
   recordValuation(life);
@@ -809,7 +812,10 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     }
   }
   if (action.type !== 'nightlife') expireAfterparty(life);
-  if (life.character.causeOfDeath) closeJusticeOnDeath(life);
+  if (life.character.causeOfDeath) {
+    closeJusticeOnDeath(life);
+    closeUnavailableCivil(life);
+  }
   if (life.character.causeOfDeath) closePrisonBoundary(life);
   else if (activePrison(life)) reconcilePrisonCare(life);
   accountForEnergyRecovery(previous, life);

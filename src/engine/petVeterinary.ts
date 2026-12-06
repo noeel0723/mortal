@@ -6,6 +6,7 @@ import { petProcedures, petTreatmentAdjustment, veterinaryCatalog } from '../dat
 import { worldForCity } from './internationalWorld.ts';
 import { activePrison, prisonPetCare } from './prisonState.ts';
 import { clamp, record } from './journal.ts';
+import { activeNpcCustody } from './legalStatus.ts';
 import { ensureNpc, npcProfile, npcRandom } from './npcs.ts';
 import { activePetConditions, petConditionProgress, petConditionSeverity, petHealthStatus, petLifeStage, preventiveUntil } from './petCare.ts';
 import { householdOwnerIds, petCity, petForId, petLocal, petOwner, replacePet } from './petOwnership.ts';
@@ -46,7 +47,7 @@ export function veterinaryPayer(life: Life, pet: Pet) {
   if (activePrison(life)) return owner === 'self' && prisonPetCare(life, pet.id) ? 'self' : undefined;
   if (owner === 'self') return life.character.age >= 18 ? 'self' : undefined;
   const adult = findContact(life, owner);
-  if (!adult?.alive || !householdOwnerIds(life).has(owner)) return undefined;
+  if (!adult?.alive || activeNpcCustody(life, owner) || !householdOwnerIds(life).has(owner)) return undefined;
   const profile = npcProfile(life, adult);
   return adult.bond.trust >= 42 || profile.traits.empathy >= 62 ? adult.id : undefined;
 }

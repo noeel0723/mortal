@@ -1,17 +1,19 @@
 import { crimes, custodialRange, justicePolicy, offenseFor } from '../data/crimes.ts';
-import { countryOf } from '../data/geography.ts';
+import { countryOf, residenceLocation } from '../data/geography.ts';
 import { prisonName, prisonPolicy } from '../data/prisonPolicies.ts';
 import { recordFirstMeeting, hasMetPlayer } from './introductions.ts';
 import { clamp, record } from './journal.ts';
-import { activeNpcCustody, emptyLivingLaw } from './legalStatus.ts';
+import { activeNpcCustody, caregiverAvailable, emptyLivingLaw } from './legalStatus.ts';
 import type { NpcLegalCase } from './livingLawTypes.ts';
 import { allContacts, ensureNpc, hasPeopleRoom, isFamily, npcProfile, npcRandom, npcTiers, remember } from './npcs.ts';
 import { progressNpcHairAtBoundary } from './npcAppearance.ts';
+import { worldForCity } from './internationalWorld.ts';
 import { activePrison } from './prisonState.ts';
 import { visitMethods } from './prisonTypes.ts';
 import type { VisitMethod } from './prisonTypes.ts';
 import { medicalMobilityIssue } from './medicalFunction.ts';
 import { petCity, petOwner, petRecords } from './petOwnership.ts';
+import { localExpense } from './pricing.ts';
 import { findContact } from './school.ts';
 import { interruptNpcWork } from './workplace.ts';
 import type { Contact, Life } from './types.ts';
@@ -36,7 +38,8 @@ function finishNpcCase(life: Life, entry: NpcLegalCase, person: Contact) {
     reveal(life, result, person, `I heard that the charge against ${person.name} ended with ${verdict === 'acquitted' ? 'an acquittal' : 'a dismissal'}.`) : result;
   const profile = ensureNpc(life, person);
   const factor = justicePolicy(entry.country).fineFactor;
-  const due = Math.round((offense.fine[0] + offense.fine[1]) * factor / 2);
+  const base = Math.round((offense.fine[0] + offense.fine[1]) * factor / 2);
+  const due = Math.max(1, Math.min(Math.round(base * 1.8), localExpense(worldForCity(life, entry.city), entry.city, base)));
   const paid = Math.min(due, profile.savings);
   profile.savings -= paid;
   result.fine = { due, paid };
@@ -63,48 +66,60 @@ function finishNpcCase(life: Life, entry: NpcLegalCase, person: Contact) {
   return result;
 }
 
+function progressNpcCase(life: Life, entry: NpcLegalCase, person: Contact | undefined): NpcLegalCase {
+  if (entry.fine && entry.fine.paid < entry.fine.due && person?.alive) {
+    const profile = ensureNpc(life, person);
+    const payment = Math.min(profile.savings, entry.fine.due - entry.fine.paid);
+    if (payment > 0) {
+      profile.savings -= payment;
+      entry = { ...entry, fine: { ...entry.fine, paid: entry.fine.paid + payment } };
+    }
+  }
+  const custody = entry.custody;
+  if (custody && !custody.exit) {
+    if (!person?.alive || life.year >= custody.admitted + custody.duration) {
+      const reason = !person ? 'unavailable' : person.alive ? 'completed' : 'death';
+      const year = Math.min(life.year, custody.admitted + custody.duration);
+      const next: NpcLegalCase = { ...entry, custody: { ...custody, exit: { year, reason } } };
+      if (person && reason === 'completed') {
+        const profile = ensureNpc(life, person);
+        person.occupation = profile.status === 'retired' ? 'Retired' : profile.status === 'student' ? 'Student' : 'Job seeker';
+      }
+      return person && reason === 'completed' && entry.known !== undefined ?
+        reveal(life, next, person, `${person.name} completed their sentence and was released.`) : next;
+    }
+    if (entry.known === undefined && person && close(life, person) && hasMetPlayer(life, person.id)) {
+      person.occupation = 'In custody';
+      return reveal(life, entry, person, `I learned that ${person.name} is serving a sentence at ${custody.facility}.`);
+    }
+    return entry;
+  }
+  if (entry.stage === 'resolved') return entry;
+  if (!person?.alive) return { ...entry, stage: 'resolved', verdict: 'terminated', resolved: life.year };
+  if (entry.stage === 'charged') return finishNpcCase(life, entry, person);
+  const roll = npcRandom(life, `npc-justice:police:${entry.id}`, entry.year).integer(1, 100);
+  const age = justicePolicy(entry.country);
+  if (entry.age < age.adulthood || roll < 35) return { ...entry, stage: 'resolved', resolved: life.year,
+    verdict: entry.age >= age.responsibility && entry.age < age.adulthood && roll >= 35 ? 'diversion' : 'warning' };
+  return reveal(life, { ...entry, stage: 'charged' }, person, `I learned that ${person.name} was facing a criminal charge.`);
+}
+
 export function advanceNpcJustice(life: Life, generate: boolean, progress = true) {
   const law = livingLawState(life);
   const existing = allContacts(life);
-  const contacts = new Map(existing.map((person) => [person.id, person]));
-  if (progress) law.npcCases = law.npcCases.map<NpcLegalCase>((entry) => {
-    const person = contacts.get(entry.person);
-    if (!person) return entry;
-    if (entry.fine && entry.fine.paid < entry.fine.due && person.alive) {
-      const profile = ensureNpc(life, person);
-      const payment = Math.min(profile.savings, entry.fine.due - entry.fine.paid);
-      if (payment > 0) {
-        profile.savings -= payment;
-        entry = { ...entry, fine: { ...entry.fine, paid: entry.fine.paid + payment } };
-      }
-    }
-    const custody = entry.custody;
-    if (custody && !custody.exit) {
-      if (!person.alive || life.year >= custody.admitted + custody.duration) {
-        const completed = person.alive;
-        const next: NpcLegalCase = { ...entry, custody: { ...custody, exit: { year: life.year, reason: completed ? 'completed' : 'death' } } };
-        if (completed) {
-          const profile = ensureNpc(life, person);
-          person.occupation = profile.status === 'retired' ? 'Retired' : profile.status === 'student' ? 'Student' : 'Job seeker';
-        }
-        return completed && entry.known !== undefined ?
-          reveal(life, next, person, `${person.name} completed their sentence and was released.`) : next;
-      }
-      return entry;
-    }
-    if (entry.stage === 'resolved') return entry;
-    if (!person.alive) return { ...entry, stage: 'resolved', verdict: 'dismissed', resolved: life.year };
-    if (entry.stage === 'charged') return finishNpcCase(life, entry, person);
-    const roll = npcRandom(life, `npc-justice:police:${entry.id}`, entry.year).integer(1, 100);
-    const age = justicePolicy(entry.country);
-    if (entry.age < age.adulthood || roll < 35) return { ...entry, stage: 'resolved', resolved: life.year,
-      verdict: entry.age >= age.responsibility && entry.age < age.adulthood && roll >= 35 ? 'diversion' : 'warning' };
-    return reveal(life, { ...entry, stage: 'charged' }, person, `I learned that ${person.name} was facing a criminal charge.`);
-  });
+  if (progress && law.npcProgressYear !== life.year) {
+    const contacts = new Map<string, Contact>();
+    for (const person of existing) if (!contacts.has(person.id)) contacts.set(person.id, person);
+    law.npcCases = law.npcCases.map((entry) => progressNpcCase(life, entry, contacts.get(entry.person)));
+    law.npcProgressYear = life.year;
+  }
   if (!generate || life.character.causeOfDeath || law.npcCases.some(({ year }) => year === life.year)) return undefined;
-  const unresolved = new Set(law.npcCases.filter(({ stage, custody }) => stage !== 'resolved' || custody && !custody.exit).map(({ person }) => person));
-  const candidates = npcTiers(life, existing).filter(({ person, tier }) => tier <= 2 && person.age >= 15 &&
-    hasMetPlayer(life, person.id) && !unresolved.has(person.id)).slice(0, 8);
+  const unavailable = new Set(law.npcCases.filter(({ stage, custody }) =>
+    stage !== 'resolved' || custody && (!custody.exit || life.year - custody.exit.year <= 2)).map(({ person }) => person));
+  const candidates = npcTiers(life, existing).filter(({ person, tier }) => tier <= 2 && person.alive && person.age >= 15 &&
+    hasMetPlayer(life, person.id) && !unavailable.has(person.id)).map(({ person, tier }) => ({
+      person, rank: npcRandom(life, `npc-justice:sample:${person.id}`, life.year).next() + tier * .12,
+    })).sort((a, b) => a.rank - b.rank).slice(0, 8);
   const selected = candidates.flatMap(({ person }) => {
     const traits = npcProfile(life, person).traits;
     const rng = npcRandom(life, `npc-justice:annual:${person.id}`, life.year);
@@ -113,8 +128,10 @@ export function advanceNpcJustice(life: Life, generate: boolean, progress = true
   if (!selected) return undefined;
   const random = npcRandom(life, `npc-justice:incident:${selected.id}`, life.year);
   const country = countryOf(selected.city);
-  const serious = selected.age >= justicePolicy(country).adulthood && random.next() < .23;
-  const catalog = crimes.filter((item) => selected.age >= item.minAge && !!custodialRange(item) === serious);
+  const serious = selected.age >= justicePolicy(country).adulthood && random.next() < .13;
+  const highestSeverity = serious && random.next() < .08;
+  const catalog = crimes.filter((item) => selected.age >= item.minAge && !!custodialRange(item) === serious &&
+    (item.severity !== 5 || highestSeverity));
   const offense = catalog[random.integer(0, catalog.length - 1)]!;
   const roll = random.integer(1, 100);
   const verdict = roll < 21 ? 'unsuccessful' : roll < 39 ? 'no-proceedings' : undefined;
@@ -133,26 +150,52 @@ export function reassessLegalCare(life: Life) {
   const placements = { ...law.childPlacement };
   for (const [id, guardian] of Object.entries(placements)) {
     const child = findContact(life, id);
+    if (!child?.alive || child.age >= 18) {
+      delete placements[id];
+      continue;
+    }
     const carer = findContact(life, guardian);
-    if (!child?.alive || child.age >= 18 || !carer?.alive || activeNpcCustody(life, guardian) ||
-      carer.city !== child.city) delete placements[id];
+    if (caregiverAvailable(life, carer) && carer.city === child.city) continue;
+    const other = (life.social.parents[id] ?? []).map((parent) => findContact(life, parent)).find((person) =>
+      caregiverAvailable(life, person) && person.city === child.city);
+    if (other) placements[id] = other.id;
+    else if (!inCustody && !life.character.causeOfDeath && countryOf(child.city) === countryOf(life.character.city)) {
+      delete placements[id];
+      const custody = life.social.custody?.[id];
+      if (custody) life.social.custody![id] = { ...custody, since: life.year, residence: 'player' };
+      if (child.city !== life.character.city) {
+        ensureNpc(life, child).movedFrom = child.city;
+        Object.assign(child, residenceLocation(life.character.city));
+      }
+      record(life, 'family', `${child.name} returned to my care after their temporary placement ended.`);
+    } else placements[id] = 'family-services';
   }
   if (!inCustody) {
     for (const child of life.social.people) if (child.alive && child.age < 18 && life.social.children[child.id]) {
-      const coParent = life.social.custody?.[child.id]?.other;
-      if (coParent && activeNpcCustody(life, coParent) && life.social.custody?.[child.id]?.residence === 'other') {
-        life.social.custody[child.id] = { other: coParent, since: life.year, residence: 'player' };
-        delete placements[child.id];
+      const custody = life.social.custody?.[child.id];
+      const coParent = custody?.other ?? life.social.parents[child.id]?.find((id) => id !== 'self');
+      if (placements[child.id] || !coParent || !activeNpcCustody(life, coParent) ||
+        custody?.residence !== 'other' && child.city === life.character.city) continue;
+      if (countryOf(child.city) === countryOf(life.character.city)) {
+        (life.social.custody ??= {})[child.id] = { other: coParent, since: life.year, residence: 'player' };
+        if (child.city !== life.character.city) {
+          ensureNpc(life, child).movedFrom = child.city;
+          Object.assign(child, residenceLocation(life.character.city));
+        }
         record(life, 'family', `${child.name} moved into my care while their other parent was in custody.`);
+      } else {
+        placements[child.id] = 'family-services';
+        record(life, 'family', `Family services arranged care for ${child.name} in ${child.city} while their other parent was in custody.`);
       }
     }
   }
   law.childPlacement = placements;
   const parents = (life.social.parents.self ?? []).map((id) => findContact(life, id)).filter((person): person is Contact => !!person);
   if (life.character.age < 18 && parents.some((person) => activeNpcCustody(life, person.id))) {
-    const other = parents.find((person) => person.alive && person.age >= 18 && person.city === life.character.city && !activeNpcCustody(life, person.id));
-    const family = allContacts(life).find((person) => person.alive && person.age >= 18 && person.city === life.character.city &&
-      isFamily(life, person.id) && !activeNpcCustody(life, person.id));
+    const other = parents.find((person) => caregiverAvailable(life, person) && person.city === life.character.city);
+    const previous = findContact(life, law.minorCare);
+    const family = caregiverAvailable(life, previous) && previous.city === life.character.city ? previous :
+      allContacts(life).find((person) => caregiverAvailable(life, person) && person.city === life.character.city && isFamily(life, person.id));
     const guardian = other ?? family;
     if (law.minorCare !== (guardian?.id ?? 'family-services')) record(life, 'family', guardian ?
       `${guardian.name} took responsibility for my day-to-day care during my parent’s sentence.` :
@@ -193,7 +236,7 @@ export function retainReleasedCare(life: Life, arrangements: Record<string, stri
   for (const [id, caregiver] of Object.entries(arrangements)) {
     const child = findContact(life, id);
     const carer = findContact(life, caregiver);
-    if (child?.alive && child.age < 18 && carer?.alive && carer.city === child.city && !activeNpcCustody(life, caregiver)) placement[id] = caregiver;
+    if (child?.alive && child.age < 18 && caregiverAvailable(life, carer) && carer.city === child.city) placement[id] = caregiver;
   }
   law.childPlacement = placement;
 }
@@ -204,20 +247,28 @@ export function introduceReleasedInmates(life: Life) {
   let slots = 2;
   const records = state.records.map((entry) => {
     const inmates = entry.inmates.map((inmate) => {
-      if (!slots || inmate.reintegrated !== undefined || inmate.deceased || inmate.release > life.year || !hasPeopleRoom(life) ||
+      if (!slots || inmate.reintegrated !== undefined || inmate.deceased || inmate.release > life.year ||
         !entry.activities.some(({ person }) => person === inmate.person.id) ||
         !inmate.person.friend && inmate.person.bond.familiarity < 39) return inmate;
       const age = life.year - inmate.born;
-      if (age > 114 || findContact(life, inmate.person.id)) return inmate;
+      if (age > 114) return inmate;
+      const existing = findContact(life, inmate.person.id);
+      const profile = life.social.profiles[inmate.person.id];
+      if (existing || profile) {
+        if (profile?.born !== inmate.born) return inmate;
+        slots--;
+        return { ...inmate, reintegrated: life.year };
+      }
+      if (!hasPeopleRoom(life)) return inmate;
       const person = { ...inmate.person, age, occupation: 'Job seeker', bond: { ...inmate.person.bond } };
       progressNpcHairAtBoundary(life.seed, person, inmate.person.age);
       life.social.people.push(person);
       recordFirstMeeting(life, person, 'At a correctional facility');
-      const profile = ensureNpc(life, person);
+      const introducedProfile = ensureNpc(life, person);
       const meeting = entry.activities.find((activity) => activity.person === person.id)!;
-      profile.met = meeting.year;
-      profile.firstMeeting = { year: meeting.year, source: 'At a correctional facility' };
-      if (person.friend) profile.friendsSince = entry.activities.find((activity) =>
+      introducedProfile.met = meeting.year;
+      introducedProfile.firstMeeting = { year: meeting.year, source: 'At a correctional facility' };
+      if (person.friend) introducedProfile.friendsSince = entry.activities.find((activity) =>
         activity.person === person.id && activity.kind === 'befriend')?.year ?? meeting.year;
       remember(life, person, 'We became acquainted during incarceration.');
       slots--;

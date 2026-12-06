@@ -121,7 +121,9 @@ export function advanceImmigration(life: Life) {
     if (entry.status === 'pending' && entry.year < life.year) decide(life, entry);
     else if (hasMoveDecision(entry)) {
       if (life.year > (entry.decisionYear ?? entry.year) + 2) entry.status = 'expired';
-      else if (requiresEvidence(entry)) entry.status = immigrationEvidenceIssue(life, entry) ? 'conditional' : 'approved';
+      else if (requiresEvidence(entry) && !internationalLegalIssue(life, countryOf(entry.city), 'review')) {
+        entry.status = immigrationEvidenceIssue(life, entry) ? 'conditional' : 'approved';
+      }
     }
   }
   residenceYearNotice(life);

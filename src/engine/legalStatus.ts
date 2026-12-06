@@ -4,7 +4,7 @@ import type { Job } from '../data/jobs.ts';
 import type { Program } from '../data/academics.ts';
 import type { NpcLegalCase, LivingLawState } from './livingLawTypes.ts';
 import { activePrison, supervisionUntil } from './prisonState.ts';
-import type { Life } from './types.ts';
+import type { Contact, Life } from './types.ts';
 
 export const emptyLivingLaw = (): LivingLawState => ({ npcCases: [], victims: [], npcLosses: [], civil: [], contact: [],
   parole: [], relief: [], childPlacement: {} });
@@ -17,6 +17,13 @@ export const knownNpcCustody = (life: Life, id: string) => {
   return entry?.known !== undefined ? entry : undefined;
 };
 export const childPlacement = (life: Life, id: string) => activePrison(life)?.childCare[id] ?? life.livingLaw?.childPlacement[id];
+export function caregiverAvailable(life: Life, person: Contact | undefined): person is Contact {
+  return !!person?.alive && person.age >= 18 && !activeNpcCustody(life, person.id);
+}
+export function legalCaregivers(life: Life, child = 'self') {
+  const placement = child === 'self' ? life.livingLaw?.minorCare : childPlacement(life, child);
+  return placement === 'family-services' ? [] : placement ? [placement] : life.social.parents[child] ?? [];
+}
 export const civilRemaining = (entry: { result?: { award: number }; payments: { amount: number }[] }) =>
   (entry.result?.award ?? 0) - entry.payments.reduce((sum, payment) => sum + payment.amount, 0);
 
@@ -25,9 +32,16 @@ export function activeSupervision(life: Life, year = life.year) {
     (supervisionUntil(life, record) ?? 0) > year && !life.livingLaw?.parole.find((item) => item.sentence === record.sentence)?.completed);
 }
 
+export function supervisedNightlifeIssue(life: Life) {
+  if (activeSupervision(life).some(({ sentence }) => life.livingLaw?.parole.find((item) =>
+    item.sentence === sentence)?.reviews.some(({ privilegeUntil }) => (privilegeUntil ?? 0) > life.year))) {
+    return 'Nightlife is restricted until the next annual review of your parole conditions.';
+  }
+}
+
 const stricterReview = new Set<CountryId>(['au', 'us', 'gb', 'jp']);
 export const legalReviewYears = (country: CountryId) => stricterReview.has(country) ? 4 : 3;
-const publicPropertyOffenses = new Set(['fraud', 'burglary', 'robbery']);
+const financialOffenses = new Set(['fraud', 'burglary', 'robbery', 'shoplifting', 'petty-theft', 'pickpocketing']);
 
 function playerConvictions(life: Life) {
   const incidents = new Map(life.justice?.incidents.map((incident) => [incident.id, incident]));
@@ -45,8 +59,8 @@ function playerConvictions(life: Life) {
 function relevantConviction(life: Life, industry: string) {
   return playerConvictions(life).find(({ offense, year }) => {
     const years = life.year - year;
-    if (industry === 'Finance') return years < 4 && publicPropertyOffenses.has(offense.id);
-    if (industry === 'Legal' || industry === 'Public Service' || industry === 'Government') return years < 4 && offense.severity >= 4;
+    if (industry === 'Finance') return years < 7 && financialOffenses.has(offense.id);
+    if (industry === 'Legal' || industry === 'Administration') return years < 4 && offense.severity >= 4;
     return (industry === 'Healthcare' || industry === 'Education') && years < 3 &&
       (offense.id === 'assault' || offense.id === 'homicide' || offense.id === 'fraud');
   });
@@ -54,11 +68,15 @@ function relevantConviction(life: Life, industry: string) {
 
 export function careerLegalIssue(life: Life, job: Job) {
   if (activePrison(life)) return 'Civilian employment is unavailable in custody.';
-  if (relevantConviction(life, job.industry) && (job.industry === 'Legal' || activeSupervision(life).length > 0)) {
+  const relevant = relevantConviction(life, job.industry);
+  if (relevant && relevant.offense.severity >= 4 && (job.industry === 'Legal' || activeSupervision(life).length > 0)) {
     return 'This role requires clearance under its fictional background policy.';
   }
 }
-export const hiringRecordPenalty = (life: Life, job: Job) => relevantConviction(life, job.industry) ? 8 : 0;
+export const hiringRecordPenalty = (life: Life, job: Job) => {
+  const relevant = relevantConviction(life, job.industry);
+  return relevant ? relevant.offense.severity >= 4 ? 8 : 3 : 0;
+};
 
 export function reintegrationCredit(life: Life) {
   const last = life.prison?.records.findLast(({ exit }) => exit?.reason === 'completed' || exit?.reason === 'parole');
@@ -84,6 +102,7 @@ export function internationalLegalIssue(life: Life, country: CountryId, scope: '
 
 export function npcLegalSummary(entry: NpcLegalCase) {
   if (entry.custody) return entry.custody.exit?.reason === 'death' ? 'Died in custody' :
+    entry.custody.exit?.reason === 'unavailable' ? 'Custody record ended' :
     entry.custody.exit ? 'Released from custody' : 'In custody';
   if (entry.verdict) return entry.verdict[0]!.toUpperCase() + entry.verdict.slice(1).replaceAll('-', ' ');
   return entry.stage === 'charged' ? 'Charged · awaiting a decision' : 'Police inquiry';

@@ -48,12 +48,13 @@ function validStage(life: Life, legalCase: LegalCase, incident: Incident, receip
     return stage === 'charged' ? plea === undefined : plea !== undefined;
   }
   if (!object(result) || !result || typeof result.verdict !== 'string' ||
-    !Object.hasOwn(verdictTitles, result.verdict) || result.year !== incident.year) return false;
+    !Object.hasOwn(verdictTitles, result.verdict)) return false;
   const verdict: LegalVerdict = result.verdict;
   if (verdict === 'ended') {
-    return !!life.character.causeOfDeath && result.year === life.year && (police !== undefined || !counsel && !plea);
+    return !!life.character.causeOfDeath && result.year === life.year && result.year >= incident.year &&
+      (police !== undefined || !counsel && !plea);
   }
-  if (police === undefined) return false;
+  if (police === undefined || result.year !== incident.year) return false;
   if (verdict === 'warning' || verdict === 'diversion') {
     return !counsel && !plea && (verdict !== 'diversion' || track !== 'adult' && (track !== 'child' || legalCase.terms.restitution > 0));
   }

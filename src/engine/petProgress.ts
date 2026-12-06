@@ -10,12 +10,13 @@ import { petAnnualCare } from './petMarket.ts';
 import { householdOwnerIds, petCity, petLocal, petOwner, petOwnerName, petRecords } from './petOwnership.ts';
 import { autonomousPetCare } from './petVeterinary.ts';
 import { regionalSnapshot } from './internationalWorld.ts';
-import { prisonPetCare } from './prisonState.ts';
+import { caregiverAvailable } from './legalStatus.ts';
+import { findContact } from './school.ts';
 import type { Pet } from './petTypes.ts';
 import type { Life } from './types.ts';
 import type { WorldState } from './worldTypes.ts';
 
-function progressNeeds(life: Life, pet: Pet, funded: number, shared: boolean) {
+function progressNeeds(life: Life, pet: Pet, funded: number, shared: boolean, temporaryCare?: 'family' | 'boarding') {
   const needs = pet.care.needs;
   const grooming = petBreedFor(pet.breedId)!.tendencies.grooming;
   const digestive = activePetConditions(pet).some(({ id }) => id === 'digestive-upset');
@@ -30,10 +31,15 @@ function progressNeeds(life: Life, pet: Pet, funded: number, shared: boolean) {
   needs.nutrition = maintain(needs.nutrition, 9 + 15 * uncovered + (digestive ? 5 : 0), fundedFloor.nutrition - 53 * uncovered - (digestive ? 4 : 0));
   needs.cleanliness = maintain(needs.cleanliness, 8 + grooming / 8 + 12 * uncovered + (irritation ? 5 : 0),
     fundedFloor.cleanliness - 45 * uncovered - grooming / 10);
+  const routine = temporaryCare === 'family' ? 7 : temporaryCare === 'boarding' ? -6 : 0;
   needs.stimulation = maintain(needs.stimulation, 10 + (pet.energy + pet.intelligence) / 19,
-    fundedFloor.stimulation - 20 * uncovered - pet.energy / 20);
+    fundedFloor.stimulation - 20 * uncovered - pet.energy / 20 + routine);
   needs.attention = maintain(needs.attention, 15 - pet.independence / 14,
-    fundedFloor.attention - 12 * uncovered + pet.independence / 30);
+    fundedFloor.attention - 12 * uncovered + pet.independence / 30 + routine);
+  if (temporaryCare === 'boarding') {
+    needs.nutrition = Math.max(needs.nutrition, Math.round(35 + funded * 23));
+    needs.cleanliness = Math.max(needs.cleanliness, Math.round(34 + funded * 21));
+  }
   const comfort = (needs.nutrition + needs.cleanliness + needs.stimulation + needs.attention) / 4;
   const ill = activePetConditions(pet).some((condition) => petConditionSeverity(condition) >= 2);
   const senior = petLifeStage(life, pet) === 'Senior';
@@ -119,9 +125,16 @@ export function advancePets(life: Life, world: WorldState, archived: Partial<Rec
         shortfallYears: funded < petCareBalance.shortfallThreshold ? pet.care.shortfallYears + 1 : Math.max(0, pet.care.shortfallYears - 1) },
       ownership: owner === 'self' ? pet.ownership : { ...pet.ownership,
         npcCare: [...pet.ownership.npcCare, { year: careYear, owner, city, due, paid }] } };
-      const shared = members.has(owner) && petLocal(life, pet) && !prisonPetCare(life, pet.id);
+      const playerCustody = owner === 'self' && life.prison?.records.find(({ admitted, exit }) =>
+        admitted <= careYear && (!exit || exit.year > careYear));
+      const npcCustody = owner !== 'self' && life.livingLaw?.npcCases.findLast(({ person, custody }) =>
+        person === owner && custody && custody.admitted <= careYear && (!custody.exit || custody.exit.year > careYear))?.custody;
+      const arrangement = playerCustody || npcCustody;
+      const caregiver = arrangement ? findContact(life, arrangement.petCare?.[pet.id]) : undefined;
+      const temporaryCare = arrangement ? caregiverAvailable(life, caregiver) && caregiver.city === city ? 'family' : 'boarding' : undefined;
+      const shared = members.has(owner) && petLocal(life, pet) && !temporaryCare;
       // Bonding reads last year's sessions. The new year starts with a fresh allowance.
-      progressNeeds(life, current, funded, shared);
+      progressNeeds(life, current, funded, shared, temporaryCare);
       current.care.sessions = {};
       progressPetHealth(life, current, funded);
       return { pet: current, shared };

@@ -248,20 +248,28 @@ export function JusticePageView({ life, page, detail, go }: { life: Life; page: 
   const state = life.justice;
   const active = activeCase(life);
   const outstanding = legalObligations(life).filter(({ remaining }) => remaining > 0);
-  const civilDue = (life.livingLaw?.civil ?? []).filter((entry) => entry.direction === 'respondent' && civilRemaining(entry) > 0);
-  if (page === 'justice') return <FlatDirectory label="Justice menu">
-    {active && <MenuRow title="Active Case" icon="court" detail={stageTitles[active.stage]} chevron onClick={() => go('legal-case', active.id)} />}
-    {activePrison(life) && <MenuRow title="Prison" icon="court" chevron onClick={() => go('prison')} />}
-    <MenuRow title="Outstanding Obligations" icon="bank" detail={outstanding.length || civilDue.length ?
-      money(outstanding.reduce((total, item) => total + item.remaining, 0) + civilDue.reduce((total, item) => total + civilRemaining(item), 0)) :
-      'Review fines, restitution, and civil awards'} chevron onClick={() => go('legal-fines')} />
-    <MenuRow title="Criminal Record" icon="files" detail="Adult convictions" chevron onClick={() => go('criminal-record')} />
-    <MenuRow title="Legal History" icon="history" detail="Completed legal cases" chevron onClick={() => go('legal-history')} />
-    <MenuRow title="Incarceration History" icon="history" detail="Sentences, release and supervision" chevron onClick={() => go('prison-history')} />
-    <MenuRow title="Juvenile History" icon="files" detail="Child and juvenile proceedings" chevron onClick={() => go('juvenile-history')} />
-    <MenuRow title="Incident History" icon="work" detail="Recorded offense attempts and outcomes" chevron onClick={() => go('incident-history')} />
-    <LivingLawDirectory life={life} go={go} />
-  </FlatDirectory>;
+  const civilDue = (life.livingLaw?.civil ?? []).filter((entry) =>
+    entry.direction === 'respondent' && !entry.terminal && civilRemaining(entry) > 0);
+  if (page === 'justice') return <>
+    <h2 className="school-section-title">Current Matters</h2>
+    <FlatDirectory label="Current matters">
+      {active && <MenuRow title="Active Criminal Case" icon="court" detail={stageTitles[active.stage]} chevron onClick={() => go('legal-case', active.id)} />}
+      {activePrison(life) && <MenuRow title="Prison" icon="court" chevron onClick={() => go('prison')} />}
+      <MenuRow title="Outstanding Obligations" icon="bank" detail={outstanding.length || civilDue.length ?
+        money(outstanding.reduce((total, item) => total + item.remaining, 0) + civilDue.reduce((total, item) => total + civilRemaining(item), 0)) :
+        'Review fines, restitution, and civil awards'} chevron onClick={() => go('legal-fines')} />
+      <LivingLawDirectory life={life} go={go} />
+    </FlatDirectory>
+    <h2 className="school-section-title">Records</h2>
+    <FlatDirectory label="Records">
+      <MenuRow title="Criminal Record" icon="files" detail="Adult convictions" chevron onClick={() => go('criminal-record')} />
+      <MenuRow title="Legal History" icon="history" detail="Completed legal cases" chevron onClick={() => go('legal-history')} />
+      <MenuRow title="Incarceration History" icon="history" detail="Sentences, release and supervision" chevron onClick={() => go('prison-history')} />
+      <MenuRow title="Juvenile History" icon="files" detail="Child and juvenile proceedings" chevron onClick={() => go('juvenile-history')} />
+      <MenuRow title="Incident History" icon="work" detail="Recorded offense attempts and outcomes" chevron onClick={() => go('incident-history')} />
+      <LivingLawDirectory life={life} go={go} records />
+    </FlatDirectory>
+  </>;
   if (page === 'legal-case') {
     const legalCase = state?.cases.find(({ id }) => id === detail?.split('~')[0]);
     const incident = legalCase && incidentFor(life, legalCase.incident);

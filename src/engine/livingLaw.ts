@@ -30,16 +30,21 @@ export function settleSupervision(life: Life) {
 
 export function noteNewConviction(life: Life, legalCase: LegalCase) {
   const law = livingLawState(life);
+  const incident = life.justice?.incidents.find(({ id }) => id === legalCase.incident);
+  const serious = (offenseFor(incident?.offense)?.severity ?? 0) >= 4;
   for (const entry of activeSupervision(life)) {
     const current = law.parole.find(({ sentence }) => sentence === entry.sentence);
     if (current?.reviews.some(({ caseId }) => caseId === legalCase.id)) continue;
+    const privilegeUntil = serious ? Math.min(life.year + 1, supervisionUntil(life, entry)!) : undefined;
     law.parole = [...law.parole.filter(({ sentence }) => sentence !== entry.sentence), {
-      sentence: entry.sentence, reviews: [...(current?.reviews ?? []), { caseId: legalCase.id, year: life.year }],
+      sentence: entry.sentence, reviews: [...(current?.reviews ?? []), { caseId: legalCase.id, year: life.year,
+        ...(privilegeUntil !== undefined && { privilegeUntil }) }],
     }];
-    record(life, 'decision', 'The parole panel reviewed my new conviction and issued a warning. The original supervision end date stayed in place.', { stress: 2 });
+    record(life, 'decision', privilegeUntil !== undefined ?
+      `The parole panel restricted nightlife through the end of this year after my new conviction. My supervision still ends in ${supervisionUntil(life, entry)}.` :
+      'The parole panel issued a formal warning after reviewing my new conviction.', { stress: serious ? 3 : 2 });
   }
-  const incident = life.justice?.incidents.find(({ id }) => id === legalCase.incident);
-  if (!incident || (offenseFor(incident.offense)?.severity ?? 0) < 4) return;
+  if (!serious) return;
   const job = life.career.current && jobById.get(life.career.current.jobId);
   if (job && careerLegalIssue(life, job) && life.justice?.cases.find(({ id }) => id === legalCase.id)?.result?.sentence !== 'custodial') {
     endEmployment(life, 'dismissed');
@@ -66,8 +71,10 @@ export function recordReliefIssue(life: Life, entry: LegalCase) {
   if (entry.track !== 'adult' || result?.verdict !== 'convicted') return 'Only adult convictions may be reviewed for disclosure relief.';
   if (life.livingLaw?.relief.some(({ caseId }) => caseId === entry.id)) return 'This conviction has already received a relief decision.';
   const incident = life.justice?.incidents.find(({ id }) => id === entry.incident);
-  if (!incident || (offenseFor(incident.offense)?.severity ?? 5) > 3) return 'Serious convictions are outside this initial relief program.';
-  if (life.year < result.year + 4) return `Eligible for review from ${result.year + 4}.`;
+  const severity = offenseFor(incident?.offense)?.severity ?? 5;
+  if (severity > 3) return 'Serious convictions are outside this relief program.';
+  const eligible = result.year + (severity === 3 ? 6 : 4);
+  if (life.year < eligible) return `Eligible for review from ${eligible}.`;
   if (result.obligations.some((item) => item.payments.reduce((total, payment) => total + payment.amount, 0) < item.amount)) {
     return 'Settle the legal obligations on this conviction first.';
   }

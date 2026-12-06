@@ -2,6 +2,7 @@ import { ensureNpc, npcProfile } from './npcs.ts';
 import { findContact } from './school.ts';
 import type { Contact, Life } from './types.ts';
 import { money } from '../i18n/en.ts';
+import { caregiverAvailable, legalCaregivers } from './legalStatus.ts';
 
 type Approval = { parent: Contact; amount: number };
 export type FamilyMedicalSupport = Approval | { refusal: string };
@@ -11,9 +12,9 @@ export function familyMedicalOffer(life: Life, fee: number, ownCare: boolean, is
   if (issue || life.character.bank >= fee) return { issue };
   if (!ownCare || life.character.age >= 18) return { issue: unpaid };
 
-  const parents = (life.social.parents.self ?? []).flatMap((id) => {
+  const parents = legalCaregivers(life).flatMap((id) => {
     const parent = findContact(life, id);
-    return parent?.alive && parent.age >= 18 ? [parent] : [];
+    return caregiverAvailable(life, parent) ? [parent] : [];
   });
   const affordable = parents.flatMap((parent) => {
     const { traits, savings, income, expenses, commitments } = npcProfile(life, parent);
@@ -26,7 +27,7 @@ export function familyMedicalOffer(life: Life, fee: number, ownCare: boolean, is
   }).sort((a, b) => b.willingness - a.willingness);
   const best = affordable[0];
   const support: FamilyMedicalSupport = best && best.willingness >= 40 ? { parent: best.parent, amount: fee } : {
-    refusal: !parents.length ? 'No living parent is available to cover this appointment.' :
+    refusal: !parents.length ? 'No caregiver is available to cover this appointment.' :
       !best ? 'My family cannot afford this appointment right now.' :
         'My family decided not to pay for this appointment.',
   };

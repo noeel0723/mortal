@@ -161,9 +161,10 @@ function PrisonDetail({ life, entry, page, detail, go }: {
     </div> : <FlatDirectory label="Available work assignments">
       {entry.facility.jobs.map((job) => {
         const item = prisonJobs[job];
-        const issue = entry.conduct < 38 || life.character.attributes.health < item.health;
-        return <MenuRow key={job} title={item.title} icon="work" detail={issue ? 'Current health or conduct is below the requirement.' :
-          `${item.detail} · ${item.hours} hours per week`} disabled={blocked || issue}
+        const issue = entry.lastAssignment === life.year ? 'Choose a new assignment next year.' :
+          entry.conduct < 38 || life.character.attributes.health < item.health ? 'Current health or conduct is below the requirement.' : undefined;
+        return <MenuRow key={job} title={item.title} icon="work" detail={issue ??
+          `${item.detail} · ${item.hours} hours per week`} disabled={blocked || !!issue}
           onClick={() => void send({ type: 'prison-job', sentence, job })} />;
       })}
     </FlatDirectory>}
@@ -194,7 +195,7 @@ function PrisonDetail({ life, entry, page, detail, go }: {
       <PageMeter label="Conduct" value={entry.conduct} /><PageMeter label="Rehabilitation" value={entry.rehabilitation} />
       <PageMeter label="Adjustment" value={entry.adjustment} />
     </div>
-    <FlatDirectory label="Rehabilitation programs">
+    <FlatDirectory label="Prison education programs">
       {entry.facility.programs.map((program) => {
         const data = prisonPrograms[program];
         const enrolled = entry.course?.id === program ? entry.course : undefined;
@@ -239,7 +240,7 @@ function PrisonDetail({ life, entry, page, detail, go }: {
     <FlatDirectory label="Prison directory">
       <MenuRow title="Inmates" icon="classroom" chevron onClick={() => go('prison-inmates', sentence)} />
       <MenuRow title="Prison Activities" icon="activities" chevron onClick={() => go('prison-activities')} />
-      <MenuRow title="Prison Job" icon="work" chevron onClick={() => go('prison-job')} />
+      <MenuRow title="Prison Job" icon="work" detail={entry.job && prisonJobs[entry.job.id].title} chevron onClick={() => go('prison-job')} />
       <MenuRow title="Visitation" icon="phone" chevron onClick={() => go('prison-visitation')} />
       <MenuRow title="Healthcare" icon="medical" chevron onClick={() => go('doctor', 'prison')} />
       <MenuRow title="Rehabilitation" icon="study" chevron onClick={() => go('prison-rehabilitation')} />

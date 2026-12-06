@@ -2,7 +2,7 @@ import { countryOf, isCity } from '../data/geography.ts';
 import { prisonActivities, prisonActivityLimit, prisonCurrentInmates, prisonJobs, prisonPrograms, prisonRosterLimit, prisonVisitLimit } from '../data/prisonPolicies.ts';
 import { facilityId, inmateId } from '../engine/prison.ts';
 import { isCurrentInmate } from '../engine/prisonState.ts';
-import { inmateInteractions, visitMethods } from '../engine/prisonTypes.ts';
+import { inmateInteractions, prisonActivityGroup, visitMethods } from '../engine/prisonTypes.ts';
 import type { CustodialTerms, PrisonRecord } from '../engine/prisonTypes.ts';
 import type { Life } from '../engine/types.ts';
 
@@ -51,8 +51,10 @@ function validActions(entry: PrisonRecord, terms: CustodialTerms) {
   const inmates = new Map(entry.inmates.map((inmate) => [inmate.person.id, inmate]));
   const annual = new Map<number, number>();
   const perAction = new Map<string, number>();
+  const perGroup = new Map<string, number>();
+  if (entry.trackedActivitiesFrom !== undefined && !integer(entry.trackedActivitiesFrom, 0, entry.activities.length - 1)) return false;
   let year = entry.admitted;
-  for (const action of entry.activities) {
+  for (const [index, action] of entry.activities.entries()) {
     if (!object(action) || typeof action.kind !== 'string' || !integer(action.year, year, maxActionYear)) return false;
     const interaction = inmateInteractions.some((id) => id === action.kind);
     if (!interaction && !Object.hasOwn(prisonActivities, action.kind)) return false;
@@ -63,9 +65,16 @@ function validActions(entry: PrisonRecord, terms: CustodialTerms) {
     const count = (annual.get(action.year) ?? 0) + 1;
     const key = `${action.year}:${action.kind}`;
     const repetitions = (perAction.get(key) ?? 0) + 1;
-    if (count > prisonActivityLimit || repetitions > 2) return false;
+    const tracked = index >= (entry.trackedActivitiesFrom ?? Infinity);
+    const group = prisonActivityGroup(action.kind);
+    const groupKey = `${action.year}:${group}`;
+    const groupCount = (perGroup.get(groupKey) ?? 0) + 1;
+    if (count > prisonActivityLimit || repetitions > 2 || tracked && groupCount > 2 ||
+      action.course !== undefined && (!tracked || group !== 'study' || !entry.facility.programs.includes(action.course)) ||
+      tracked && action.kind === 'study' && action.course === undefined) return false;
     annual.set(action.year, count);
     perAction.set(key, repetitions);
+    perGroup.set(groupKey, groupCount);
     year = action.year;
   }
   year = entry.admitted;
@@ -103,6 +112,8 @@ function validActions(entry: PrisonRecord, terms: CustodialTerms) {
 function validWorkAndCourses(entry: PrisonRecord, receipts: Map<string, PrisonReceipt>) {
   const { admitted, processed, facility, job, course } = entry;
   if (!Array.isArray(entry.work) || !Array.isArray(entry.courses)) return false;
+  if (entry.lastAssignment !== undefined && (!integer(entry.lastAssignment, admitted, processed) ||
+    job !== undefined && job.since !== entry.lastAssignment)) return false;
   if (job !== undefined && (!object(job) || !facility.jobs.includes(job.id) || !integer(job.since, admitted, processed) ||
     !integer(job.pay, 1, 10000))) return false;
   let previous = admitted;
@@ -113,17 +124,30 @@ function validWorkAndCourses(entry: PrisonRecord, receipts: Map<string, PrisonRe
     previous = work.year;
   }
   const completed = new Set<string>();
+  const assigned = new Set<number>();
+  const trackedFrom = entry.trackedActivitiesFrom ?? entry.activities.length;
+  function validStudy(id: PrisonRecord['courses'][number]['id'], since: number, end: number, units: number, legacyUnits?: number) {
+    const matching = entry.activities.flatMap((activity, index) =>
+      activity.course === id && activity.year >= since && activity.year <= end ? [index] : []);
+    if (legacyUnits === undefined) return !matching.length && entry.activities.slice(0, trackedFrom)
+      .filter(({ year, kind }) => year >= since && year <= end && prisonActivityGroup(kind) === 'study').length >= units;
+    if (!integer(legacyUnits, 0, Math.min(units, prisonPrograms[id].units - 1)) ||
+      matching.length + legacyUnits !== units || matching.some((index) => assigned.has(index))) return false;
+    for (const index of matching) assigned.add(index);
+    return true;
+  }
   previous = admitted;
   for (const program of entry.courses) {
     if (!object(program) || !facility.programs.includes(program.id) || completed.has(program.id) ||
       !integer(program.since, previous, processed) || !integer(program.completed, program.since, processed) ||
-      entry.activities.filter(({ year, kind }) => year >= program.since && year <= program.completed &&
-        (kind === 'study' || kind === 'study-together')).length < prisonPrograms[program.id].units) return false;
+      !validStudy(program.id, program.since, program.completed, prisonPrograms[program.id].units, program.legacyUnits)) return false;
     completed.add(program.id);
     previous = program.completed;
   }
-  return course === undefined || object(course) && facility.programs.includes(course.id) && !completed.has(course.id) &&
-    integer(course.since, previous, processed) && integer(course.units, 0, prisonPrograms[course.id].units - 1);
+  if (course !== undefined && (!object(course) || !facility.programs.includes(course.id) || completed.has(course.id) ||
+    !integer(course.since, previous, processed) || !integer(course.units, 0, prisonPrograms[course.id].units - 1) ||
+    course.legacyUnits !== undefined && !validStudy(course.id, course.since, processed, course.units, course.legacyUnits))) return false;
+  return entry.activities.every((activity, index) => activity.course === undefined || assigned.has(index));
 }
 
 export function validatePrison(life: Life, savedPerson: SavedPerson) {
