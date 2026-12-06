@@ -33,7 +33,10 @@ function actor(life: Life, condition: IllnessCase, npc?: Contact) {
 
 function annualRecord(life: Life, condition: IllnessCase, event: MedicalEvent, detail: string, npc?: Contact) {
   medicalEntry(life, { patient: condition.patient, event, detail }, condition);
-  if (caseVisibleToPlayer(life, condition, npc)) recordNotice(life, 'health', 'Medical Update', detail);
+  if (caseVisibleToPlayer(life, condition, npc)) {
+    const seriousDiagnosis = event === 'diagnosis' && (condition.level === 'severe' || condition.urgent || condition.illness === 'cancer');
+    recordNotice(life, 'health', seriousDiagnosis ? 'Serious Diagnosis' : 'Medical Update', detail);
+  }
 }
 
 function completeRecovery(life: Life, condition: IllnessCase, npc?: Contact) {
@@ -118,7 +121,10 @@ export function progressClinicalCase(life: Life, condition: IllnessCase, definit
       const detail = diagnosed ? 'The patient arranged ongoing specialist care.' : 'The patient arranged specialist assessment and ongoing care.';
       medicalEntry(life, { patient: condition.patient, event: diagnosed ? 'treatment' : 'diagnosis', detail,
         expense: commitMedicalPayment(life, charge) }, condition, false);
-      if (!diagnosed && caseVisibleToPlayer(life, condition, npc)) recordNotice(life, 'health', 'Specialist Visit', `${npc.name} shared their diagnosis of ${definition.name.toLowerCase()}.`);
+      if (!diagnosed && caseVisibleToPlayer(life, condition, npc)) {
+        const title = condition.level === 'severe' || condition.urgent || condition.illness === 'cancer' ? 'Serious Diagnosis' : 'Specialist Visit';
+        recordNotice(life, 'health', title, `${npc.name} shared their diagnosis of ${definition.name.toLowerCase()}.`);
+      }
       if (condition.illness === 'cavity') {
         completeRecovery(life, condition, npc);
         return false;

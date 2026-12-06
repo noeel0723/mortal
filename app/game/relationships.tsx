@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Portrait } from '../../src/components/portrait';
 import { ActionButton, Heading, Page } from '../../src/components/ui';
 import { spendTimeAllIssue } from '../../src/engine/relationshipTime';
-import { relationshipCondition, relationshipSatisfaction } from '../../src/engine/relationships';
+import { relationshipSatisfaction, relationshipStatus } from '../../src/engine/relationships';
 import { DetailModal } from '../../src/components/detailModal';
 import { useGame } from '../../src/stores/game';
 import { directoryCategories, directorySorts, relationshipSections, socialRole, type DirectoryCategory, type DirectorySort } from '../../src/socialView';
@@ -45,7 +45,7 @@ export default function Relationships() {
           {people.map((person) => {
             const role = socialRole(life, person);
             const quality = relationshipSatisfaction(life, person);
-            const condition = relationshipCondition(life, person);
+            const condition = relationshipStatus(life, person);
             return <Pressable key={person.id} accessibilityRole="button" accessibilityLabel={`${person.name}, ${role}`}
               accessibilityHint={person.alive ? `${condition}, relationship quality ${quality}%` : 'Deceased'}
               style={({ pressed }) => [styles.row, pressed && styles.pressed]}

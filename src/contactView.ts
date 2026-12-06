@@ -170,7 +170,32 @@ export function contactBondRows(person: Contact) {
   return Object.entries(person.bond).map(([key, value]) => ({ label: key.charAt(0).toUpperCase() + key.slice(1), value }));
 }
 
-type InteractionRow = { label: string; icon: Emoji; detail?: string; issue: string | null; action: Action; dialog?: RelationshipDialogKind };
+export type InteractionRow = { label: string; icon: Emoji; detail?: string; issue: string | null; action: Action; dialog?: RelationshipDialogKind };
+
+export function isSpendTimeAction(action: Action) {
+  return action.type === 'talk' || action.type === 'share-hobby' ||
+    (action.type === 'interact' && (action.activity === 'family-time' || action.activity === 'hang-out')) ||
+    (action.type === 'workplace-interact' && (action.activity === 'conversation' || action.activity === 'time')) ||
+    (action.type === 'relationship-care' && (action.action === 'conversation' || action.action === 'interests')) ||
+    (action.type === 'connection' && ['play', 'child-play', 'visit', 'invite', 'gather'].includes(action.action));
+}
+
+export function isRelationshipConflictAction(action: Action) {
+  return action.type === 'relationship-care' && ['discuss', 'promise-time', 'promise-support', 'space', 'reconcile', 'counseling'].includes(action.action);
+}
+
+export function contactSpendTimeOptions(life: Life, person: Contact, interactions: InteractionRow[]) {
+  const youngest = Math.min(life.character.age, person.age);
+  const relevant = [...interactions, ...connectionControls(life, person)].filter(({ action, issue }) => isSpendTimeAction(action) && !issue);
+  return relevant.map((item) => {
+    const { action } = item;
+    if (action.type === 'interact') return { ...item, label: youngest < 12 ? 'Play Together' : 'Relax Together' };
+    if (action.type === 'talk' || (action.type === 'workplace-interact' && action.activity === 'conversation') ||
+        (action.type === 'relationship-care' && action.action === 'conversation')) return { ...item, label: 'Talk' };
+    if (action.type === 'workplace-interact') return { ...item, label: 'Take a Break Together' };
+    return item;
+  }).filter((item, index, options) => options.findIndex(({ label }) => label === item.label) === index);
+}
 
 export function contactMenus(life: Life, person: Contact) {
   const { remote, local } = relationshipCareMenu(life, person);

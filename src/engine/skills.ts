@@ -146,7 +146,8 @@ export function trainSkill(life: Life, id: SkillId, method: TrainingMethod) {
     coaching: `I took a private ${definition.name} lesson and worked on the coach’s feedback.`,
   }[method];
   recordNotice(life, 'life', title, `${story}${context}`, { bank: -training.fee,
-    stress: overtrained ? 4 : method === 'practice' ? 0 : 1, health: overtrained ? -2 : 0 }, 'training').meter =
+    stress: overtrained ? 4 : method === 'practice' ? 0 : 1, health: overtrained ? -2 : 0,
+    energy: physicalSkill(id) ? overtrained ? -5 : -3 : 0 }, 'training').meter =
     resultMeter(definition.name, before.proficiency, after.proficiency);
   return null;
 }

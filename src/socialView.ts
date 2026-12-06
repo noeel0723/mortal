@@ -203,8 +203,8 @@ export function relationshipOverview(life: Life, person: Contact) {
     condition, person.alive && !togetherInPerson(life, person) ? 'Long-distance' : undefined].filter(Boolean).join(' · ');
   const concerns = visibleConcerns(life, person.id).map((entry) => ({ label: concernLabels[entry.kind],
     value: `${entry.state === 'repairing' ? 'Working on it' : 'Open'} · Since ${entry.year}` }));
-  if (state?.promise) concerns.push({ label: state.promise.kind === 'time' ? 'Promise to make time' : 'Promise to offer support',
-    value: state.promise.status === 'pending' ? `Due by ${state.promise.due}` : state.promise.status === 'kept' ? 'Kept' : 'Broken' });
+  if (state?.promise && state.promise.status !== 'kept') concerns.push({ label: state.promise.kind === 'time' ? 'Promise to make time' : 'Promise to offer support',
+    value: state.promise.status === 'pending' ? `Due by ${state.promise.due}` : 'Broken' });
   if ((state?.apartUntil ?? 0) > life.year) concerns.push({ label: 'Taking time apart', value: `Until ${state!.apartUntil}` });
   const milestones = Object.values(state?.milestones ?? {}).sort((a, b) => a.year - b.year)
     .map((entry) => ({ label: memories[entry.kind], value: String(entry.year) }));
@@ -334,7 +334,8 @@ export function relationshipControls(life: Life, person: Contact) {
   if (isActiveRomance(romance)) {
     const privateEvening = isIntimacyContact(life, person) ?
       [intimacy(life, { type: 'intimacy', encounter: 'make-love', person: id }, 'Make Love', 'loveLetter', 'Invite them to spend a private evening together.')] : [];
-    const dates = (Object.keys(romanceIcons) as (keyof typeof romanceIcons)[]).map((action) => {
+    const dates = (Object.keys(romanceIcons) as (keyof typeof romanceIcons)[])
+      .filter((action) => action !== 'apologize' || visibleConcerns(life, id).length > 0).map((action) => {
       const request = { type: 'romance', person: id, action } as const;
       const item = love(life, request, dateActivities[action].label, romanceIcons[action]);
       return isPaidRomanticActivity(action) ? { ...item, issue: loveIssue(life, request, false), dialog: action } : item;

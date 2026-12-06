@@ -25,7 +25,7 @@ import { developJobSkills, jobSkillStrength } from './skillIntegration.ts';
 import { activeCoworkers, ensureWorkplace, leadershipAvailable, supervisorFor } from './workplace.ts';
 import { performWorkplaceInteraction, showWorkplaceOutcome, workplaceInteractionIssue, workplaceReception } from './workplaceInteractions.ts';
 import { national } from './world.ts';
-import { activeSpecialty, professionalYears, specialtyIssue, takeSpecialtyAction } from './professionalDevelopment.ts';
+import { activeSpecialty, professionalYears, specialtyAllowance, specialtyIssue, takeSpecialtyAction } from './professionalDevelopment.ts';
 import { professionalActivityIssue, startProfessionalActivity } from './professionalDecisions.ts';
 import { indexBase } from './worldTypes.ts';
 import { interviewEvent, jobOfferEvent } from './careerTypes.ts';
@@ -297,16 +297,19 @@ export function answerRecruitment(life: Life, event: string, choice: string) {
   return null;
 }
 
-export function endEmployment(life: Life, reason: EndReason) {
+export function endEmployment(life: Life, reason: EndReason, atAnnualReview = false) {
   const job = life.career.current;
   if (!job) return;
   const { jobId, initialJobId, employerId, startedYear, startingSalary, startingFactor, salary, salaryHistory,
     promotions, demotions, performanceReviews, achievements, specialties } = job;
+  // A departure during play closes half of the current annual period for an established job.
+  const finalPay = !atAnnualReview && reason !== 'died' && startedYear < life.year ?
+    Math.round((salary + specialtyAllowance(job) + overtimePay(life, job)) / 2) : undefined;
   life.career.history.push({ jobId, initialJobId, employerId, startedYear, startingSalary, salary, salaryHistory, promotions,
     ...(startingFactor !== undefined ? { startingFactor } : {}),
     ...(demotions && { demotions }), ...(performanceReviews && { performanceReviews }), ...(achievements && { achievements }),
     ...(specialties && { specialties }),
-    endedYear: life.year, reason });
+    endedYear: life.year, reason, ...(finalPay !== undefined && { finalPay }) });
   life.career.current = null;
   life.career.seeking = reason === 'dismissed' || reason === 'redundant';
 }
@@ -492,7 +495,8 @@ export function performCareerAction(life: Life, action: CareerAction) {
       const job = jobById.get(career.current!.jobId)!;
       applyCareerEffect(life, { performance: [8, 5, 2][count]! + (count === 0 ? Math.floor(jobSkillStrength(life, job) / 30) : 0), stress: 5 + count * 2 });
       if (count < 2) developJobSkills(life, job, 1);
-      record(life, 'career', count ? 'I took on more work, but the extra effort was starting to wear me down.' : 'I put in extra effort at work.', { stress: 3 + count });
+      record(life, 'career', count ? 'I took on more work, but the extra effort was starting to wear me down.' : 'I put in extra effort at work.',
+        { stress: 3 + count, energy: -(4 + count) });
     }
   }
   return null;
@@ -557,7 +561,7 @@ function respondToPerformance(life: Life, current: CurrentJob, score: number, co
     return true;
   }
   applyCareerEffect(life, { reputation: conduct ? -13 : -9 });
-  endEmployment(life, 'dismissed');
+  endEmployment(life, 'dismissed', true);
   recordNotice(life, 'career', 'Dismissal', `I did not meet the improvement plan at ${employer.name}. ${conduct ?
     'Unresolved conduct concerns were part of the decision. ' : ''}There was no suitable lower position, so my employer ended my contract.`, { happiness: -9, stress: 9 });
   return true;
@@ -638,7 +642,7 @@ export function advanceCareer(life: Life, random: ReturnType<typeof seededRandom
   current.review = rating === 'Excellent' || rating === 'Good' ? 'strong' : 'steady';
   record(life, 'career', `My annual review at ${employer.name} rated my work ${rating.toLowerCase()} (${score}%).`);
   if (laidOff) {
-    endEmployment(life, 'redundant');
+    endEmployment(life, 'redundant', true);
     recordNotice(life, 'career', 'Layoff', `${employer.name} cut jobs during the downturn. My role was eliminated in the restructuring.`, { happiness: -5, stress: 6 });
     return;
   }

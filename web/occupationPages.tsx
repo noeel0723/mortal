@@ -8,7 +8,7 @@ import { educationTab, institutionCard } from '../src/educationView';
 import { institutionName } from '../src/engine/academics';
 import type { AcademicLevel } from '../src/engine/academicTypes';
 import { careerActionIssue } from '../src/engine/career';
-import { freelanceHours, freelanceIssue, freelanceRates } from '../src/engine/freelance';
+import { freelanceHourLimit, freelanceHours, freelanceIssue, freelanceRates } from '../src/engine/freelance';
 import { characterName } from '../src/engine/personNames';
 import { isSchoolStage } from '../src/engine/school';
 import type { Life } from '../src/engine/types';
@@ -137,6 +137,7 @@ function FreelanceDialog({ life, gig, close }: { life: Life; gig: FreelanceGig; 
 export function FreelanceGigsPage({ life }: { life: Life }) {
   const [selected, select] = useState<FreelanceGig>();
   return <>
+    <p className="play-empty">Freelance hours this year · {freelanceHours(life)} / {freelanceHourLimit(life)}</p>
     <FlatDirectory label="Freelance gig catalog">
       {freelanceGigs.map((gig) => {
         const issue = freelanceIssue(life, gig);

@@ -62,7 +62,7 @@ export type CurrentJob = JobRecord & {
   warnings: number;
   review: 'new' | 'steady' | 'strong' | 'warning' | 'promoted';
 };
-export type PastJob = JobRecord & { endedYear: number; reason: EndReason };
+export type PastJob = JobRecord & { endedYear: number; reason: EndReason; finalPay?: number };
 export type ApplicationResult = 'interview' | 'offered' | 'rejected' | 'ineligible' | 'accepted' | 'declined' | 'expired';
 export type JobApplication = {
   id: string;

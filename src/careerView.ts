@@ -173,6 +173,7 @@ export function careerTimeline(life: Life) {
       ...(item.endedYear !== null ? [{ label: 'Reason for leaving', value: item.reason === 'redundant' ? 'Layoff' : item.reason }] : []),
       { label: 'Starting salary', value: money(item.startingSalary) },
       { label: item.endedYear === null ? 'Current salary' : 'Final salary', value: money(item.salary) },
+      ...('finalPay' in item && item.finalPay !== undefined ? [{ label: 'Prorated final pay', value: money(item.finalPay) }] : []),
       ...[
         ...item.promotions.map((move) => ({ year: move.year, label: 'Promotion', value: jobById.get(move.to)!.title })),
         ...(item.demotions ?? []).map((move) => ({ year: move.year, label: 'Demotion', value: jobById.get(move.to)!.title })),

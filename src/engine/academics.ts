@@ -411,7 +411,7 @@ function annualPerformance(life: Life, enrollment: Enrollment, random: ReturnTyp
   const { attributes, talent } = life.character;
   const aptitude = programById.get(enrollment.programId)?.aptitude ?? 'academic';
   const effort = enrollment.studyEffort ?? 0;
-  const effortBonus = [0, 4, 8, 11][effort] ?? 0;
+  const effortBonus = [0, 4, 7, 9][effort] ?? 0;
   const supported = enrollment.improvementPlan && effort > 0;
   const attendance = clamp(Math.round(enrollment.attendance * .68 + (attributes.discipline * .45 + attributes.health * .55) * .32 +
     effort + (supported ? 4 : 0) + random.integer(-3, 3)));
@@ -450,7 +450,9 @@ function graduate(life: Life, enrollment: Enrollment, program?: Program) {
     year: life.year, performance: enrollment.performance, careerEligibility: [...(program?.careerEligibility ?? ['entry-level'])],
   });
   recordCompletion(life, enrollment, 'graduated');
-  record(life, 'school', schoolDiploma ? 'I graduated from high school.' : `I earned my ${title}.`, { smarts: 2, discipline: 1 });
+  const story = schoolDiploma ? 'I graduated from high school.' : `I earned my ${title}.`;
+  const effects = { smarts: 2, discipline: 1 };
+  recordNotice(life, 'school', 'Graduation', story, effects);
   return level === 'high-school';
 }
 

@@ -30,6 +30,7 @@ import { recordContactDeath, recordPlayerDeath, respondToDeath } from './death.t
 import { annualFinance } from './finance.ts';
 import { postFreelanceAd } from './freelance.ts';
 import { enqueueNotice, eventTitle, recordNotice, resultMeter } from './eventNotices.ts';
+import { recordStudyPractice, studyPracticeBenefit } from './academicFeedback.ts';
 import { onMedicalLeave } from './medicalFunction.ts';
 import { professionalEvent } from './careerTypes.ts';
 import { finishProfessionalTraining } from './professionalDevelopment.ts';
@@ -62,7 +63,7 @@ import { activityAgingOffset, doWellbeing, recoverAnnualStress, wellbeingIssue }
 import { advanceClubMemberships, advanceNeighborhood, performLocalSocial } from './localSocial.ts';
 import { applyLove } from './love.ts';
 import { changeIdentity } from './identity.ts';
-import { advanceNpcLives, ageNewPeople, cloneSocial, remember, syncNpcs } from './npcs.ts';
+import { advanceNpcLives, ageNewPeople, cloneSocial, isFamily, remember, syncNpcs } from './npcs.ts';
 import { expireAfterparty, performNightlife } from './nightlife.ts';
 import { selectPassport, startVacation, updatePassport } from './vacations.ts';
 import { advanceImmigration, applyForImmigration, emigrate, reviewImmigration } from './migration.ts';
@@ -93,31 +94,52 @@ import { advanceSocialGraph, introduceThroughFriend } from './socialGraph.ts';
 import { progressWorlds } from './internationalWorld.ts';
 import { cloneWealth, performWealth, recordValuation } from './wealth.ts';
 import { stats } from './types.ts';
-import type { Action, Effect, Life } from './types.ts';
+import type { Action, Effect, Life, LifeNotice } from './types.ts';
 
 export const maxAge = 115;
 
 export const activities = {
   'go-to-library': { age: 5, effects: { smarts: 2, happiness: 1 }, title: 'Library Visit', meter: 'smarts' },
-  study: { age: 6, effects: { discipline: 1, stress: 2 }, title: 'Study Session', meter: 'discipline' },
-  library: { age: 6, effects: { smarts: 1 }, title: 'School Library Visit', meter: 'smarts' },
+  study: { age: 6, effects: { discipline: 1, stress: 1, energy: -3 }, title: 'Study Session', meter: 'discipline' },
+  library: { age: 6, effects: { smarts: 1, energy: -1 }, title: 'School Library Visit', meter: 'smarts' },
   socialize: { age: 6, effects: { happiness: 3 }, title: 'Time with Classmates', meter: 'happiness' },
   extracurricular: { age: 6, effects: { discipline: 2, happiness: 2 }, title: 'Club Activity', meter: 'discipline' },
   'academic-talk': { age: 6, effects: { stress: -2 }, title: 'Academic Feedback', meter: 'stress' },
-  exams: { age: 6, effects: { discipline: 1, stress: 4 }, title: 'Exam Practice', meter: 'discipline' },
+  exams: { age: 6, effects: { discipline: 1, stress: 3, energy: -4 }, title: 'Exam Practice', meter: 'discipline' },
 } as const;
 type Activity = Extract<Action, { type: 'activity' }>['activity'];
 
 const academicEffects = {
-  study: { performance: 0, attendance: 1, stress: 5 },
-  library: { performance: 3, attendance: 0, stress: -2 },
+  study: { performance: 1, attendance: 1, stress: 3 },
+  library: { performance: 2, attendance: 0, stress: -2 },
   socialize: { performance: 0, attendance: 2, stress: -6 },
-  exams: { performance: 7, attendance: 0, stress: 7 },
+  exams: { performance: 4, attendance: 0, stress: 5 },
 } as const;
 type AcademicActivity = keyof typeof academicEffects;
 
 export function isAcademicActivity(activity: Activity): activity is AcademicActivity {
   return Object.hasOwn(academicEffects, activity);
+}
+
+const importantYearlyNotices = new Set([
+  'Graduation', 'Academic Dismissal', 'Enrollment Terminated', 'Scholarship Warning', 'Scholarship Ended',
+  'Promotion', 'Demotion', 'Dismissal', 'Layoff', 'Conditional Job Offer', 'Admission Offer',
+  'Pregnancy', 'Pregnancy Loss', 'A New Sibling', 'Adoption Day', 'Serious Diagnosis', 'Serious Symptoms', 'Symptoms Worsened', 'Hospital Admission',
+  'Victim Incident', 'Civil Dispute', 'Prison Admission', 'Released on Parole', 'Sentence Completed',
+  'Adoption Application Closed', 'A Friendship Ended', 'Conditional Immigration Approval', 'Immigration Application Approved',
+]);
+
+function showYearlyNotice(life: Life, notice: LifeNotice) {
+  if (notice.title === 'Graduation' && life.pending === 'graduation-plan') return false;
+  const detail = notice.details;
+  if (detail?.kind === 'death') {
+    const person = findContact(life, detail.person);
+    return detail.person === 'self' || isFamily(life, detail.person) || !!activeFor(life, detail.person) ||
+      !!(person && 'friend' in person && person.friend && person.bond.affection >= 70);
+  }
+  if (detail && detail.kind !== 'enjoyment') return true;
+  const invitation = life.socialRecreation?.invitation;
+  return importantYearlyNotices.has(notice.title) || (invitation?.status === 'pending' && invitation.entry === notice.entry);
 }
 
 function ageUp(life: Life) {
@@ -134,6 +156,8 @@ function ageUp(life: Life) {
   life.year += 1;
   const employmentLeave = onMedicalLeave(life);
   recoverAnnualStress(life);
+  const { health, stress, energy } = character.attributes;
+  character.attributes.energy = Math.max(energy, clamp(Math.round(78 + health * .19 - stress * .14)));
   const age = character.age;
   const naturalHealthChange = age < 18 ? random.integer(0, 1) : age < 45 ? random.integer(-1, 1) :
     age < 66 ? random.integer(-2, 0) : random.integer(-4, -1);
@@ -252,7 +276,7 @@ function ageUp(life: Life) {
   if (graduated && age === 18) {
     const photo = eventById.get('graduation-photo')!;
     life.seen.push(photo.id);
-    recordNotice(life, photo.category, eventTitle(photo.id), photo.text, photo.effects);
+    record(life, photo.category, photo.text, photo.effects);
   }
   const eligible = events.filter((event) => (!incarceratedYear || !!event.illness) &&
     event.id !== discoveryEvent && event.id !== protectionEvent && event.id !== 'social-friendship' &&
@@ -312,7 +336,10 @@ export function activityIssue(life: Life, activity: Activity) {
     const enrollment = life.academic.enrollment;
     if (!enrollment) return 'Only available while attending school or a program.';
     if (isTuitionDue(enrollment)) return 'Pay this year’s tuition to attend.';
-    if (activity === 'study') return (enrollment.studyEffort ?? 0) >= 3 ? 'You have finished your study sessions for this school year.' : null;
+    if (activity === 'study' || activity === 'library' || activity === 'exams') {
+      if (!studyPracticeBenefit(life, activity)) return 'Further practice adds no academic benefit this year.';
+      if (activity === 'study') return (enrollment.studyEffort ?? 0) >= 3 ? 'You have finished your study sessions for this school year.' : null;
+    }
     if (activity === 'academic-talk') {
       const adviser = currentClass(life).find((person) => person.alive && !isPeer(person));
       return adviser ? relationshipIssue(life, adviser, 'academic-help') : 'Your adviser is unavailable.';
@@ -491,7 +518,9 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     case 'age': {
       const issue = activeCaseIssue(life);
       if (issue) return { error: issue };
+      const firstNewEntry = life.journal.length;
       ageUp(life);
+      life.notices = life.notices.filter((notice) => notice.entry < firstNewEntry || showYearlyNotice(life, notice));
       break;
     }
     case 'relocate': {
@@ -702,16 +731,17 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       const academic = isAcademicActivity(activity);
       const beforeGrades = life.academic.enrollment?.performance ?? 0;
       if (academic && life.academic.enrollment) {
-        if (!life.usedActions.includes(activity)) life.usedActions.push(activity);
         const effect = academicEffects[activity];
         const enrollment = life.academic.enrollment;
-        const effort = enrollment.studyEffort ?? 0;
-        if (activity === 'study') enrollment.studyEffort = effort + 1;
-        enrollment.performance = clamp(enrollment.performance + (activity === 'study' ? Math.max(0, 2 - effort) : effect.performance));
+        const practice = activity === 'study' || activity === 'library' || activity === 'exams';
+        const benefit = practice ? recordStudyPractice(life, activity) : 1;
+        if (!life.usedActions.includes(activity)) life.usedActions.push(activity);
+        if (activity === 'study') enrollment.studyEffort = (enrollment.studyEffort ?? 0) + 1;
+        enrollment.performance = clamp(enrollment.performance + Math.round(effect.performance * benefit));
         if (effect.performance || activity === 'study') enrollment.performanceRecorded = true;
-        enrollment.attendance = clamp(enrollment.attendance + effect.attendance);
-        enrollment.stress = clamp(enrollment.stress + effect.stress);
-        if (activity === 'study' || activity === 'library' || activity === 'exams') developAcademicSkills(life, enrollment.programId, 1);
+        enrollment.attendance = clamp(enrollment.attendance + Math.round(effect.attendance * benefit));
+        enrollment.stress = clamp(enrollment.stress + Math.round(effect.stress * benefit));
+        if (practice && benefit >= .5) developAcademicSkills(life, enrollment.programId, 1);
       }
       const before = life.character.attributes[item.meter];
       let effects: Effect = item.effects;

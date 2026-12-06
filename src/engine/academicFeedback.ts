@@ -11,6 +11,27 @@ export type AcademicOutcome = { text: string; grades?: number; attendance?: numb
 
 type Situation = 'bullying' | 'coursework' | 'attendance' | 'probation';
 
+type StudyPractice = 'study' | 'study-together' | 'academic-help' | 'library' | 'exams';
+const practicePrefix = 'academic-practice:';
+const studyPractices = ['study', 'study-together', 'academic-help', 'library', 'exams'] as const;
+
+export function studyPracticeBenefit(life: Life, activity: StudyPractice) {
+  const logged = life.usedActions.filter((key) => key.startsWith(practicePrefix));
+  const countFor = (kind: StudyPractice) => {
+    const count = logged.filter((key) => key === practicePrefix + kind).length;
+    if (kind === 'study') return Math.max(count, life.academic.enrollment?.studyEffort ?? 0);
+    return kind === 'library' || kind === 'exams' ? Math.max(count, Number(life.usedActions.includes(kind))) : count;
+  };
+  const total = studyPractices.reduce((sum, kind) => sum + countFor(kind), 0);
+  return Math.min([1, 1, .75, .5, .5][total] ?? 0, [1, .65, .35][countFor(activity)] ?? 0);
+}
+
+export function recordStudyPractice(life: Life, activity: StudyPractice) {
+  const benefit = studyPracticeBenefit(life, activity);
+  if (benefit > 0) life.usedActions.push(practicePrefix + activity);
+  return benefit;
+}
+
 export function teacherResponse(life: Life, enrollment: Enrollment, teacher: Contact, situation: Situation, peer?: Contact) {
   const traits = npcProfile(life, teacher).traits;
   const { empathy, discipline, temperament, loyalty } = traits;
@@ -26,14 +47,17 @@ export function teacherResponse(life: Life, enrollment: Enrollment, teacher: Con
   return score >= 56 ? 'supportive' : score >= 41 ? 'neutral' : 'unhelpful';
 }
 
-export function courseworkResponse(life: Life, enrollment: Enrollment, teacher: Contact): AcademicOutcome {
+export function courseworkResponse(life: Life, enrollment: Enrollment, teacher: Contact, benefit = 1): AcademicOutcome {
   const response = teacherResponse(life, enrollment, teacher, 'coursework');
   if (response === 'supportive') return { text: `I asked ${teacher.name} for academic feedback. They walked me through a mistake and gave me another example to try.`,
-    grades: 3, pressure: -4, effects: { smarts: 1, stress: -3, happiness: 2 }, relationship: { person: teacher, trust: 3, respect: 2 } };
+    grades: Math.round(3 * benefit), pressure: -Math.round(4 * benefit),
+    effects: { smarts: Number(benefit === 1), stress: -Math.round(3 * benefit), happiness: Math.round(2 * benefit), energy: -1 },
+    relationship: { person: teacher, trust: Math.round(3 * benefit), respect: Math.round(2 * benefit) } };
   if (response === 'neutral') return { text: `I asked ${teacher.name} for academic feedback. They pointed me to the relevant material and left me to work through it.`,
-    grades: 1, pressure: -1, effects: { discipline: 1 }, relationship: { person: teacher, familiarity: 1 } };
+    grades: Number(benefit >= .5), pressure: -Number(benefit >= .5), effects: { discipline: Number(benefit === 1), energy: -1 },
+    relationship: { person: teacher, familiarity: Number(benefit >= .5) } };
   return { text: `I asked ${teacher.name} for academic feedback. They told me to review the assignment again and ended the conversation before I could ask a follow-up question.`,
-    pressure: 3, effects: { stress: 3, happiness: -2 }, relationship: { person: teacher, trust: -2 } };
+    pressure: 3, effects: { stress: 3, happiness: -2, energy: -1 }, relationship: { person: teacher, trust: -2 } };
 }
 
 export function applyAcademicResponse(life: Life, enrollment: Enrollment, title: string, outcome: AcademicOutcome) {

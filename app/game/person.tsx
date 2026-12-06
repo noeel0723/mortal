@@ -5,9 +5,10 @@ import { DetailMeter, DetailModal } from '../../src/components/detailModal';
 import { GiftPicker } from '../../src/components/giftPicker';
 import { Portrait } from '../../src/components/portrait';
 import { ActionButton, DataRow, Heading, Page, Section, shared } from '../../src/components/ui';
-import { contactBondRows, contactConnectionGroups, contactHistory, contactMenus, contactProfileRows, contactRole } from '../../src/contactView';
+import { contactBondRows, contactConnectionGroups, contactHistory, contactMenus, contactProfileRows, contactRole, contactSpendTimeOptions,
+  isRelationshipConflictAction, isSpendTimeAction } from '../../src/contactView';
 import { householdGroups } from '../../src/householdView';
-import { communicationEnded, relationshipCondition, relationshipSatisfaction } from '../../src/engine/relationships';
+import { communicationEnded, relationshipSatisfaction, relationshipStatus } from '../../src/engine/relationships';
 import { genderLabels } from '../../src/data/veyra';
 import { educationStatus } from '../../src/engine/academics';
 import { giftIssue } from '../../src/engine/gifts';
@@ -23,6 +24,8 @@ export default function Person() {
   const { id, source } = useLocalSearchParams<{ id?: string; source?: string }>();
   const { slot, busy, dispatch } = useGame();
   const [profileId, setProfileId] = useState<string | null>(null);
+  const [spendTimeId, setSpendTimeId] = useState<string>();
+  const [extraId, setExtraId] = useState<string>();
   const [selection, setSelection] = useState<{ person: string; kind: RelationshipDialogKind; round: number }>();
   const cinemaRound = useRef(0);
   const giftRound = useRef(0);
@@ -55,6 +58,13 @@ export default function Person() {
   const memories = person ? contactHistory(life, person) : [];
   const showGift = person?.alive && !communicationEnded(life, person.id);
   const connections = person ? contactConnectionGroups(life, person, [...interactions, ...relationship, ...remote].map(({ label }) => label)) : [];
+  const extras = connections.map(({ title, rows }) => ({ title, rows: rows.filter(({ action }) => !isSpendTimeAction(action)) }))
+    .filter(({ rows }) => rows.length > 0);
+  const time = person ? contactSpendTimeOptions(life, person, interactions) : [];
+  const activities = interactions.filter(({ action }) => !isSpendTimeAction(action) && !isRelationshipConflictAction(action));
+  const concerns = [...interactions, ...remote].filter(({ action }) => isRelationshipConflictAction(action));
+  const communication = remote.filter(({ action }) => !isRelationshipConflictAction(action) &&
+    !(action.type === 'relationship-care' && action.action === 'conversation'));
   const household = person ? householdGroups(life, person) : [];
   const giftUnavailable = person ? giftIssue(life, person) : null;
   const dialog = person && selection?.person === person.id ? relationshipDialog(life, person, selection.kind, selection.round) : undefined;
@@ -70,22 +80,25 @@ export default function Person() {
       {person ? <>
         <ActionButton icon="person" label={person.name} onPress={() => setProfileId(person.id)}
           leading={<Portrait appearance={person.appearance} age={person.age} gender={person.gender} />}
-          detail={person.alive ? `${overview?.summary ?? `Age ${person.age}`} · ${relationshipCondition(life, person)} · ${relationshipSatisfaction(life, person)}%` : 'Deceased'} />
-        {(interactions.length > 0 || showGift) && <Section title="Interactions">
-          {interactions.map(actionRow)}
+          detail={person.alive ? `Age ${person.age} · ${relationshipStatus(life, person)}` : 'Deceased'} />
+        {person.alive && <DetailMeter label="Relationship" value={relationshipSatisfaction(life, person)} />}
+        {(time.length > 0 || activities.length > 0 || showGift) && <Section title="Activities">
+          {time.length > 0 && <ActionButton icon="together" label="Spend Time Together" onPress={() => setSpendTimeId(person.id)} />}
+          {activities.map(actionRow)}
           {showGift && <ActionButton icon="gift" label="Give a Gift" detail={giftUnavailable ?? undefined}
             disabled={busy || !!giftUnavailable} onPress={() => setGiftShop({ person: person.id, round: giftRound.current++ })} />}
         </Section>}
         {relationship.length > 0 && <Section title={person.role === 'Child' ? 'Parenting' : 'Love Life'}>
           {relationship.map(actionRow)}
         </Section>}
-        {remote.length > 0 && <Section title="Relationship & Communication">
-          {overview?.agreement && <DataRow label="Agreement" value={overview.agreement} />}
-          {overview?.goal && <DataRow label="Relationship Goal" value={overview.goal} />}
+        {communication.length > 0 && <Section title="Relationship & Communication">{communication.map(actionRow)}</Section>}
+        {(!!overview?.concerns.length || concerns.length > 0) && <Section title="Relationship Concerns">
           {overview?.concerns.map((row) => <DataRow key={row.label} {...row} />)}
-          {remote.map(actionRow)}
+          {concerns.map(actionRow)}
         </Section>}
-        {connections.map(({ title, rows }) => <Section key={title} title={title}>
+        {extras.length > 0 && <ActionButton icon="options" label={extraId === person.id ? 'Hide Other Interactions' : 'More Interactions'}
+          onPress={() => setExtraId(extraId === person.id ? undefined : person.id)} />}
+        {extraId === person.id && extras.map(({ title, rows }) => <Section key={title} title={title}>
           {rows.map((item) => <ActionButton key={item.label} icon={item.icon} label={item.label} detail={item.issue ?? undefined}
             disabled={busy || !!item.issue} onPress={() => void dispatch(item.action)} />)}
         </Section>)}
@@ -103,12 +116,16 @@ export default function Person() {
             detail={[item.detail, item.issue].filter(Boolean).join(' · ')} disabled={busy || !!item.issue}
             onPress={() => { setSelection(undefined); void dispatch(item.action); }} />)}
         </DetailModal>}
+        {spendTimeId === person.id && <DetailModal title="Spend Time Together" open onDismiss={() => setSpendTimeId(undefined)}>
+          {time.map(({ label, icon, detail, action }) => <ActionButton key={label} label={label} icon={icon} detail={detail} disabled={busy}
+            onPress={() => void dispatch(action).then((saved) => { if (saved) setSpendTimeId(undefined); })} />)}
+        </DetailModal>}
         {giftShop?.person === person.id && <GiftPicker life={life} person={person} round={giftShop.round} busy={busy}
           onCancel={() => setGiftShop(undefined)} onGive={(gift) => {
             setGiftShop(undefined);
             void dispatch({ type: 'give-gift', person: person.id, gift });
           }} />}
-        <DetailModal title="Character Profile" open={profileId === person.id} onDismiss={() => setProfileId(null)}>
+        <DetailModal title="More Details" open={profileId === person.id} onDismiss={() => setProfileId(null)}>
           <View style={styles.identity}>
             <Portrait appearance={person.appearance} age={person.age} gender={person.gender} size={52} label={`Portrait of ${person.name}`} />
             <View style={styles.name}><Text style={shared.strong}>{person.name}</Text><Text style={shared.small}>{contactRole(person, life)}</Text></View>

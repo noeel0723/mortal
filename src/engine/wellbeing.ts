@@ -11,7 +11,6 @@ import { clinicalDefinition } from '../data/medicalCatalog.ts';
 import { medicalMobilityIssue, needsInjuryRest } from './medicalFunction.ts';
 import { clamp } from './journal.ts';
 import { leisureBudgetIssue, noteLifestyle, recreationBenefit, recreationSequence, useLeisureAllowance } from './lifestyleProgress.ts';
-import { nightlifeEnergyDebt, recoverNightlifeEnergy } from './nightlifeFatigue.ts';
 import { localExpense } from './pricing.ts';
 import { openingIssue, skillRandom } from './skills.ts';
 import { skillLimits } from './skillTypes.ts';
@@ -120,7 +119,7 @@ function eligibility(life: Life, id: WellbeingId, film?: string) {
   if (id !== 'walk' && id !== 'meditate' && count(life, id) >= item.limit) return 'No more benefits from this activity this year.';
   if (id === 'rest' && !needsInjuryRest(life) && attributes.stress === 0 && (physicalContext(life).effort < 3 || life.usedActions.includes(recoveryMarker)) &&
     ((life.lifestyle?.strain ?? 0) < 8 || life.usedActions.includes('lifestyle:rest-recovery')) &&
-    (attributes.energy >= 100 || nightlifeEnergyDebt(life) === 0)) {
+    attributes.energy >= 100) {
     return 'You are already rested right now.';
   }
   if (id === 'balanced-meal' && nutritionChoices(life) >= 2) {
@@ -179,7 +178,8 @@ function experience(life: Life, id: WellbeingId, film: string, repeat: number, w
             pressure.work >= 48 && pressure.work >= pressure.school ? 'I set work messages aside and took a break from the workday.' :
               pressure.school >= 40 ? 'I put my coursework away for a while and took a break.' :
                 ['I turned down the noise around me and took a quiet break.', 'I left a few chores for later and rested for a while.'][random.integer(0, 1)]!;
-      return { text, effects: { stress: relieve(illness || recovered || stress >= 40 ? 5 : 3) }, meter: 'stress', ...(recovered ? { marker: recoveryMarker } : {}) };
+      return { text, effects: { stress: relieve(illness || recovered || stress >= 40 ? 5 : 3),
+        energy: Math.max(8, 22 - repeat * 3) }, meter: 'energy', ...(recovered ? { marker: recoveryMarker } : {}) };
     }
     case 'exercise': {
       const readiness = health * .38 + athleticism * .22 + fitness * .15 - stress * .18 - illness * 12 - effort * 4 + random.integer(-12, 12);
@@ -189,7 +189,7 @@ function experience(life: Life, id: WellbeingId, film: string, repeat: number, w
       return { text: productive ? ['I finished a short circuit at a steady pace.', 'I picked a manageable routine and finished feeling refreshed.'][random.integer(0, 1)]! :
         readiness < 18 && effort >= 4 ? 'I stopped early when I realized I had done too much already.' :
           light ? 'I kept to gentle movement and took breaks when I needed them.' : 'I tried a short routine and kept the session easy.',
-      effects: { health: gain, athleticism: conditioning, stress: relieve(readiness < 18 ? 0 : 2) },
+      effects: { health: gain, athleticism: conditioning, stress: relieve(readiness < 18 ? 0 : 2), energy: light ? -2 : -4 },
       meter: gain ? 'health' : conditioning ? 'athleticism' : 'stress', ...(gain ? { marker: physicalGainMarker } : {}) };
     }
     case 'balanced-meal': {
@@ -206,7 +206,8 @@ function experience(life: Life, id: WellbeingId, film: string, repeat: number, w
           strongest === pressure.work ? 'I paused and paid attention to my breathing after thinking about work.' :
             'I made some quiet space between study sessions.' :
         ['I sat quietly and followed my breathing for a few minutes.', 'I put my phone down and noticed the sounds around me.'][random.integer(0, 1)]!;
-      return { text, effects: { stress: repeat < wellbeingActivities.meditate.limit ? relieve(stress >= 30 ? 4 : 2) : 0 }, meter: 'stress' };
+      return { text, effects: { stress: repeat < wellbeingActivities.meditate.limit ? relieve(stress >= 30 ? 4 : 2) : 0,
+        energy: repeat < 2 ? 2 : 0 }, meter: 'stress' };
     }
     case 'movie': {
       const legacy = Object.hasOwn(cinemaFilms, film) ? cinemaFilms[film as CinemaFilm] : undefined;
@@ -261,7 +262,6 @@ function wellbeingPlan(life: Life, id: WellbeingId, film?: string, walk?: WalkPl
   const attributes = life.character.attributes;
   const changed = (Object.keys(result.effects) as (Stat | 'bank')[]).filter((key): key is Stat =>
     key !== 'bank' && attributes[key] !== clamp(attributes[key] + (result.effects[key] ?? 0)));
-  if (id === 'rest' && attributes.energy < 100 && nightlifeEnergyDebt(life) > 0) changed.push('energy');
   if (!changed.length && !result.marker && !result.effects.bank && id !== 'walk' && id !== 'meditate' && id !== 'exercise' && id !== 'park' &&
     (id !== 'rest' || !needsInjuryRest(life))) {
     return { issue: 'There is no further benefit right now.' };
@@ -304,10 +304,6 @@ export function doWellbeing(life: Life, id: WellbeingId, film: string = defaultC
     rememberEntertainment(life, booking, result.outcome, receipt);
     noteEntertainmentMilestones(life, 'cinema', receipt);
     for (const interest of filmInterests(film)) discoverInterest(life, interest, result.outcome, film);
-  }
-  if (id === 'rest') {
-    const recovered = recoverNightlifeEnergy(life);
-    if (recovered) life.journal[notice.entry]!.changes.energy = recovered;
   }
   if (!routine || changed.length) notice.meter = result.mealProgress ? resultMeter('Meal Routine', beforeMeal * 50, (beforeMeal + 1) * 50) :
     resultMeter(stat[0]!.toUpperCase() + stat.slice(1), before, attributes[stat]);

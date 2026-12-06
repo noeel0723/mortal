@@ -1,5 +1,5 @@
 import { isTuitionDue } from './academics.ts';
-import { applyAcademicResponse, courseworkResponse } from './academicFeedback.ts';
+import { applyAcademicResponse, courseworkResponse, recordStudyPractice, studyPracticeBenefit } from './academicFeedback.ts';
 import { eventTitle, recordNotice, resultMeter } from './eventNotices.ts';
 import { changeBond, relationshipResult, relationshipSnapshot, tenseInteraction } from './activityEffects.ts';
 import { clamp } from './journal.ts';
@@ -46,7 +46,8 @@ export const relationshipActivities = {
   'ask-advice': { groups: ['parent'], age: 8, bond: { trust: 4, respect: 3 }, effects: { stress: -4, discipline: 1 }, title: 'A Little Advice' },
   compliment: { groups: ['parent', 'peer', 'educator', 'worker'], age: 6, bond: { affection: 4, respect: 2 }, title: 'A Kind Word' },
   'hang-out': { groups: ['peer'], age: 6, bond: { affection: 5, familiarity: 6, compatibility: 2 }, effects: { happiness: 5, stress: -3 }, title: 'Time Together' },
-  'study-together': { groups: ['peer'], age: 6, bond: { trust: 3, familiarity: 3 }, academic: { performance: 3, attendance: 1, stress: -2 }, title: 'Study Partners' },
+  'study-together': { groups: ['peer'], age: 6, bond: { trust: 3, familiarity: 3 }, effects: { energy: -2 },
+    academic: { performance: 2, attendance: 0, stress: -2 }, title: 'Study Partners' },
   'academic-help': { groups: ['educator'], age: 6, bond: { respect: 3, familiarity: 2 }, effects: { stress: -2 }, academic: { performance: 3, attendance: 2, stress: -4 }, title: 'Help with Coursework' },
   'mentor-guidance': { groups: ['educator'], age: 12, bond: { trust: 3, respect: 4 }, effects: { discipline: 2, stress: -3 }, title: 'Mentor Guidance' },
   'thank-educator': { groups: ['educator'], age: 6, bond: { respect: 4, affection: 2 }, title: 'A Word of Thanks' },
@@ -107,6 +108,7 @@ export function relationshipIssue(life: Life, person: Contact, activity: Relatio
     const enrollment = life.academic.enrollment;
     if (!enrollment || !canStudyWith(life, person)) return 'Available with your current class.';
     if (isTuitionDue(enrollment)) return 'Pay this year’s tuition to attend.';
+    if (activity === 'academic-help' && !studyPracticeBenefit(life, activity)) return 'Further academic help adds no benefit this year.';
   }
   return null;
 }
@@ -136,7 +138,7 @@ export function performRelationshipActivity(life: Life, id: string, activity: Re
   }
   if (activity === 'academic-help' && life.academic.enrollment) {
     const enrollment = life.academic.enrollment;
-    const response = courseworkResponse(life, enrollment, person);
+    const response = courseworkResponse(life, enrollment, person, recordStudyPractice(life, activity));
     if ((response.grades ?? 0) > 0) successfulContact(life, person);
     applyAcademicResponse(life, enrollment, title ?? rule.title, response);
     return null;
@@ -147,10 +149,13 @@ export function performRelationshipActivity(life: Life, id: string, activity: Re
   else tenseInteraction(person, reception);
   const enrollment = life.academic.enrollment;
   if (enrollment && rule.academic) {
-    enrollment.performance = clamp(enrollment.performance + rule.academic.performance);
-    enrollment.performanceRecorded = true;
-    enrollment.attendance = clamp(enrollment.attendance + rule.academic.attendance);
-    enrollment.stress = clamp(enrollment.stress + rule.academic.stress);
+    const benefit = activity === 'study-together' && reception > 0 ? recordStudyPractice(life, activity) : 0;
+    if (benefit > 0) {
+      enrollment.performance = clamp(enrollment.performance + Math.round(rule.academic.performance * benefit));
+      enrollment.performanceRecorded = true;
+      enrollment.attendance = clamp(enrollment.attendance + Math.round(rule.academic.attendance * benefit));
+      enrollment.stress = clamp(enrollment.stress + Math.round(rule.academic.stress * benefit));
+    }
   }
   const group = contactGroup(person);
   if (knownRelationship(life, person)) {

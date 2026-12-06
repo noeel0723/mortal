@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 import { entertainmentTitles } from '../src/data/entertainment';
 import { money } from '../src/i18n/en';
 import { recreationSequence } from '../src/engine/lifestyleProgress';
-import { knownRecreationPreferences } from '../src/engine/npcRecreation';
 import { personalProjects } from '../src/engine/personalHobbies';
+import type { InteractionRow } from '../src/contactView';
 import type { PersonalProject } from '../src/engine/personalHobbyTypes';
 import { invitationIssue, projectSharingIssue, recreationContactIssue, recreationContacts, sharedCategories, sharedChoices, sharedPlanIssue,
   sharedQuote } from '../src/engine/socialRecreation';
@@ -19,6 +19,11 @@ type GroupChoice = 'single' | 'family' | 'group';
 const invitationStatus = { pending: 'Waiting for your response', accepted: 'Accepted', declined: 'Declined', expired: 'Expired' } as const;
 export const sharedContentFor = (value?: string) => sharedCategories.find((item) => item === value);
 
+function canPlanContactOuting(life: Life, person: Contact, activity: SharedContent) {
+  return sharedChoices(life, activity).some(({ ref }) =>
+    !sharedPlanIssue(life, { activity, ref, guests: [person.id], mode: 'social' }));
+}
+
 export function SharedOutingForm({ life, onSaved, person, initialActivity, initialRef }: {
   life: Life; onSaved?: () => void; person?: Contact; initialActivity?: SharedContent; initialRef?: string;
 }) {
@@ -29,7 +34,9 @@ export function SharedOutingForm({ life, onSaved, person, initialActivity, initi
   const [selected, setSelected] = useState<string[]>(person ? [person.id] : []);
   const mode = group === 'family' ? 'family' : 'social';
   const maximum = group === 'single' ? 1 : 3;
-  const choices = sharedChoices(life, activity, ref);
+  const categories = person ? sharedCategories.filter((category) => canPlanContactOuting(life, person, category)) : sharedCategories;
+  const choices = sharedChoices(life, activity, ref).filter((item) => !person ||
+    !sharedPlanIssue(life, { activity, ref: item.ref, guests: [person.id], mode: 'social' }));
   const option = choices.find((item) => item.ref === ref) ?? choices.find((item) => !item.issue && life.character.age >= item.age) ?? choices[0];
   const contacts = recreationContacts(life, mode);
   const plan: SharedPlan = { activity, ref: option?.ref ?? '', guests: selected, mode };
@@ -54,7 +61,7 @@ export function SharedOutingForm({ life, onSaved, person, initialActivity, initi
     <label>Activity<select value={activity} onChange={(event) => {
       const next = sharedContentFor(event.target.value);
       if (next) { setActivity(next); setRef(''); }
-    }}>{sharedCategories.map((id) => <option value={id} key={id}>{entertainmentTitles[id]}</option>)}</select></label>
+    }}>{categories.map((id) => <option value={id} key={id}>{entertainmentTitles[id]}</option>)}</select></label>
     <label>Selection<select value={option?.ref ?? ''} onChange={(event) => setRef(event.target.value)}>
       {!choices.length && <option value="">No listings</option>}
       {choices.map((item) => <option key={item.ref} value={item.ref}>{item.title}{item.price ? ` · ${money(item.price)}/person` : ''}</option>)}
@@ -132,31 +139,32 @@ export function ProjectShareDialog({ life, onDismiss, project, person }: {
   </DetailDialog>;
 }
 
-export function ContactActivities({ life, person, children }: { life: Life; person: Contact; children?: ReactNode }) {
-  const { clearMessage } = useGame();
-  const [dialog, setDialog] = useState<'invite' | 'project'>();
-  const known = knownRecreationPreferences(life, person);
+export function ContactActivities({ life, person, timeOptions, children }: {
+  life: Life; person: Contact; timeOptions: InteractionRow[]; children?: ReactNode;
+}) {
+  const { busy, clearMessage, dispatch } = useGame();
+  const [dialog, setDialog] = useState<'time' | 'outing' | 'project'>();
   const issue = recreationContactIssue(life, person);
-  const projects = personalProjects(life).filter((item) => item.status === 'completed');
+  const outing = !issue ? sharedCategories.find((activity) => canPlanContactOuting(life, person, activity)) : undefined;
+  const projects = !issue && personalProjects(life).some((item) => item.status === 'completed');
   return <>
-    {(!issue || !!children) && <section className="contact-activities">
+    {(!!outing || timeOptions.length > 0 || projects || !!children) && <section className="contact-activities">
       <h2>Activities</h2>
       <FlatDirectory label="Activities">
+        {(!!outing || timeOptions.length > 0) && <MenuRow title="Spend Time Together" icon="together" opensDialog
+          onClick={() => { clearMessage(); setDialog('time'); }} />}
         {children}
-        {!issue && <>
-          <MenuRow title="Invite to an Activity" icon="cinema" opensDialog onClick={() => { clearMessage(); setDialog('invite'); }} />
-          {projects.length > 0 && <MenuRow title="Share a Creative Project" icon="art" opensDialog
-            onClick={() => { clearMessage(); setDialog('project'); }} />}
-        </>}
+        {projects && <MenuRow title="Share a Creative Project" icon="art" opensDialog
+          onClick={() => { clearMessage(); setDialog('project'); }} />}
       </FlatDirectory>
     </section>}
-    {known.length > 0 && <>
-      <h2 className="school-section-title">Known Interests</h2>
-      <FlatDirectory label="Known interests">{known.map(({ id, topic, label }) =>
-        <MenuRow key={id} title={topic ?? id} detail={label} icon="star" />)}</FlatDirectory>
-    </>}
-    {dialog === 'invite' && <DetailDialog title={`Invite ${person.name}`} variant="activity" onDismiss={() => setDialog(undefined)}>
-      <SharedOutingForm life={life} person={person} onSaved={() => setDialog(undefined)} />
+    {(dialog === 'time' || dialog === 'outing') && <DetailDialog title="Spend Time Together" variant="activity" onDismiss={() => setDialog(undefined)}>
+      {dialog === 'outing' && outing ? <SharedOutingForm life={life} person={person} initialActivity={outing} onSaved={() => setDialog(undefined)} /> :
+        <FlatDirectory label="Ways to spend time together">
+          {timeOptions.map(({ label, icon, detail, action }) => <MenuRow key={label} title={label} icon={icon} detail={detail} disabled={busy}
+            onClick={() => void dispatch(action).then((saved) => { if (saved) setDialog(undefined); })} />)}
+          {outing && <MenuRow title="Choose an Outing" icon="cinema" chevron onClick={() => setDialog('outing')} />}
+        </FlatDirectory>}
     </DetailDialog>}
     {dialog === 'project' && <ProjectShareDialog life={life} person={person} onDismiss={() => setDialog(undefined)} />}
   </>;

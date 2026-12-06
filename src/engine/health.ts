@@ -332,7 +332,9 @@ export function startIllness(life: Life, illness: IllnessId, npc?: Contact, sour
   if (announce && (!npc || disclosed)) {
     const text = npc ? `${npc.name} told me about their symptoms: ${symptoms.toLowerCase()}.` :
       `${source ? source + ' ' : ''}I noticed ${symptoms.toLowerCase()}.`;
-    recordNotice(life, 'health', clinical?.kind === 'injury' ? 'Injury' : npc ? `${npc.name} Is Ill` : 'I Fell Ill',
+    const title = condition.urgent || condition.level === 'severe' ? 'Serious Symptoms' :
+      clinical?.kind === 'injury' ? 'Injury' : npc ? `${npc.name} Is Ill` : 'I Fell Ill';
+    recordNotice(life, 'health', title,
       condition.urgent ? `${text} These symptoms need urgent care.` : text, npc ? undefined : { health: -loss });
   }
   return condition;

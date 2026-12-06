@@ -183,7 +183,7 @@ export function performEntertainment(life: Life, action: EntertainmentAction) {
   const open = introduction(life, action.activity, option);
   const text = random.next() < .36 ? `${story[grade]} ${open}` : `${open} ${story[grade]}`;
   recordEntertainment(life, 'life', entertainmentTitles[action.activity], text, detail, outcomeOrder[grade], option.price,
-    { happiness: gain, stress: relief, smarts: Number(learning) });
+    { happiness: gain, stress: relief, energy: !option.venue && grade < 2 && benefit > 0 ? 2 : 0, smarts: Number(learning) });
   discoverInterest(life, interest, outcomeOrder[grade], option.ref);
   return null;
 }

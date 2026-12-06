@@ -168,6 +168,15 @@ export function attraction(life: Life, person: Contact) {
     person.bond.affection * .16 + profile.traits.empathy * .08 - person.bond.resentment * .38 - recency));
 }
 
+export function relationshipGrace(life: Life, person: Contact) {
+  const romance = life.social.romances.find(({ person: id, ended }) => id === person.id && ended === null);
+  const profile = npcProfile(life, person);
+  const years = life.year - (romance?.started ?? profile.friendsSince ?? profile.met);
+  if (visibleConcerns(life, person.id).length || person.bond.trust < 50 || person.bond.resentment >= 34) return 1;
+  if (years >= 4 && person.bond.trust >= 65) return 4;
+  return isFamily(life, person.id) ? 3 : 2;
+}
+
 export function relationshipSatisfaction(life: Life, person: Contact) {
   const { affection, trust, respect, compatibility, resentment, familiarity } = person.bond;
   const state = relationshipState(life, person.id);
@@ -182,7 +191,8 @@ export function relationshipSatisfaction(life: Life, person: Contact) {
   const attachment = perspective ? (perspective.npc - 50) * .09 : 0;
   const imbalance = perspective?.player === undefined ? 0 : Math.abs(perspective.player - perspective.npc) * .07;
   return clamp(Math.round(affinity - resentment * .28 - (primary?.severity ?? 0) * .25 - (secondary?.severity ?? 0) * .08 +
-    sharedHistory + attachment - imbalance + (state?.lastMeaningful === life.year ? 2 : 0) - Math.min(12, Math.max(0, recency - 1) * 2)));
+    sharedHistory + attachment - imbalance + (state?.lastMeaningful === life.year ? 2 : 0) -
+    Math.min(12, Math.max(0, recency - relationshipGrace(life, person)) * 2)));
 }
 
 export function recordConnectionPerspective(life: Life, person: Contact, impact: number, playerInitiated = false) {
@@ -210,9 +220,16 @@ export function relationshipCondition(life: Life, person: Contact) {
   const perspective = state?.perspective;
   if ((perspective?.player !== undefined && Math.abs(perspective.player - perspective.npc) >= 32) ||
     ((activeFor(life, person.id) || earlyConnection(life, person.id)) && attraction(life, person) < 30)) return 'One-Sided';
-  if (life.year - (state?.lastMeaningful ?? npcProfile(life, person).lastInteraction) >= (activeFor(life, person.id) ? 2 : 4)) return 'Distant';
+  if (life.year - Math.max(state?.lastMeaningful ?? 0, lastSuccessfulContact(life, person)) > relationshipGrace(life, person)) return 'Distant';
   if (score >= 82 && person.bond.trust >= 78 && person.bond.familiarity >= 70) return 'Deeply Connected';
   return score >= 66 ? 'Healthy' : 'Stable';
+}
+
+export function relationshipStatus(life: Life, person: Contact) {
+  const condition = relationshipCondition(life, person);
+  if (condition === 'Deeply Connected' || condition === 'Healthy') return 'Healthy';
+  if (condition === 'Distant' || condition === 'Estranged') return 'Distant';
+  return condition === 'Stable' ? 'Stable' : 'Strained';
 }
 
 export function sharedMeetingPlace(life: Life, person: Contact): { kind: 'Campus' | 'Workplace'; city: City } | undefined {
@@ -319,7 +336,8 @@ export function lastSuccessfulContact(life: Life, person: Contact) {
 export function socialReturn(life: Life, id: string, activity: string) {
   const contact = relationshipState(life, id)?.contact;
   const sharedTime = ['family-time', 'connection:family-time', 'connection:play', 'connection:child-play', 'parenting:read',
-    'hang-out', 'spend-time-all', 'connection:visit', 'connection:invite', 'connection:gather', 'connection:birthday', 'connection:grandchildren', 'visit'];
+    'hang-out', 'spend-time-all', 'shared-recreation', 'connection:visit', 'connection:invite', 'connection:gather', 'connection:birthday',
+    'connection:grandchildren', 'visit'];
   const equivalent = sharedTime.includes(activity) ? sharedTime : [activity];
   const repeated = contact?.year === life.year ? equivalent.reduce((count, key) => count + (contact.activities[key] ?? 0), 0) : 0;
   return Math.max(0, 1 - Math.max(0, repeated - 1) * .24 - Math.max(0, recentConnections(life, id) - 4) * .12);
@@ -638,7 +656,8 @@ export function advanceRelationships(life: Life) {
     const years = life.year - Math.max(romance.started, state?.lastMeaningful ?? profile.lastInteraction);
     const age = life.year - romance.started;
     let issue: [Concern, number] | undefined;
-    if (years >= 2) issue = ['neglect', Math.min(84, 23 + years * 8)];
+    const grace = relationshipGrace(life, person);
+    if (years > grace) issue = ['neglect', Math.min(84, 31 + (years - grace) * 8)];
     else if (age >= 2 && romance.status === 'married' && outstanding(life) >= 4000) issue = ['money', 35 + Math.min(25, Math.floor(outstanding(life) / 4000))];
     else if (age >= 2 && !togetherInPerson(life, person)) issue = ['distance', 38];
     else if ((life.career.current?.hours ?? 0) > 45 && life.character.attributes.stress >= 60) issue = ['workload', 40];

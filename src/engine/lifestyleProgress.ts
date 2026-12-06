@@ -5,7 +5,7 @@ import { venueFor } from '../data/localVenues.ts';
 import { exertionInjury, medicalMobilityIssue } from './medicalFunction.ts';
 import { mostSevereIllness } from './healthTypes.ts';
 import { discoverInterest } from './interests.ts';
-import { clamp, postTransaction } from './journal.ts';
+import { clamp, postTransaction, record } from './journal.ts';
 import { dependentChildren } from './household.ts';
 import { isFamily } from './npcs.ts';
 import { localExpense } from './pricing.ts';
@@ -14,7 +14,7 @@ import { activeFor, communicationEnded, inPersonIssue, recordSocialExperience, t
 import { findContact } from './school.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
 import { openingIssue, skillAt, skillRandom } from './skills.ts';
-import { conditioning, foodExpenseFactors, gyms, habitKeys, historyLimit, initialLifestyle, leisure, leisureLimit, lifestyleContactLimit, lifestyleReadiness, recreationLimit, routines, trainingActivities } from './lifestyleState.ts';
+import { conditioning, foodExpenseFactors, gyms, historyLimit, initialLifestyle, leisure, leisureLimit, lifestyleContactLimit, lifestyleReadiness, recreationLimit, routines, trainingActivities } from './lifestyleState.ts';
 import type { GymId, Habit, LifestyleAction, TrainingActivity } from './lifestyleState.ts';
 import type { Contact, Life } from './types.ts';
 import type { WorldState } from './worldTypes.ts';
@@ -116,6 +116,7 @@ export function lifestyleActionIssue(life: Life, action: LifestyleAction): strin
   if (blocked) return blocked;
   const { age, bank, attributes } = life.character;
   if (action.type === 'lifestyle-routine') {
+    if (action.habit !== 'nutrition') return 'This routine is now managed automatically.';
     if (age < 8) return 'Available from age 8.';
     if (!Object.hasOwn(routines, action.habit) || action.choice !== undefined && !Object.hasOwn(routines[action.habit], action.choice)) return 'Choose a valid routine.';
     if (life.lifestyle?.habits[action.habit]?.choice === action.choice) return 'This routine is already selected.';
@@ -208,7 +209,8 @@ function trainFitness(life: Life, session: TrainingActivity) {
   state.current.training++;
   noteLifestyle(life, 'physical', cost);
   recordNotice(life, 'life', title, `I tried ${item.label.toLowerCase()}. ${scale > 0 ? 'I kept a pace I could manage.' : 'I cut the session short because I needed more recovery.'}`,
-    { bank: -cost, stress: readiness >= 47 ? -2 : readiness < 20 ? 2 : 0 }, 'leisure').meter = resultMeter('Conditioning', before, conditioning(state));
+    { bank: -cost, stress: readiness >= 47 ? -2 : readiness < 20 ? 2 : 0, energy: -Math.ceil(item.exertion / 3) },
+    'leisure').meter = resultMeter('Conditioning', before, conditioning(state));
   exertionInjury(life, item.exertion, session);
 }
 
@@ -221,16 +223,11 @@ export function performAdvancedLifestyle(life: Life, action: LifestyleAction) {
   if (issue) return issue;
   const state = ensured(life);
   if (action.type === 'lifestyle-routine') {
-    if (action.choice === undefined) delete state.habits[action.habit];
-    else state.habits[action.habit] = { choice: action.choice, since: life.year, consistency: 45, streak: 0, best: 0, interruptions: 0 };
-    const labels: Readonly<Record<string, string>> = routines[action.habit];
-    if (action.habit === 'nutrition') {
-      recordNotice(life, 'life', 'Diet', action.choice === undefined ? 'I returned to my usual diet.' :
-        `I chose the ${labels[action.choice]!.toLowerCase()} option.`);
-    } else {
-      recordNotice(life, 'life', 'Lifestyle Routine', action.choice === undefined ? `I stopped my ${action.habit} routine.` :
-        `I decided to try ${labels[action.choice]!.toLowerCase()} as a routine.`);
-    }
+    if (action.choice === undefined) delete state.habits.nutrition;
+    else state.habits.nutrition = { choice: action.choice, since: life.year, consistency: 45, streak: 0, best: 0, interruptions: 0 };
+    const labels: Readonly<Record<string, string>> = routines.nutrition;
+    recordNotice(life, 'life', 'Diet', action.choice === undefined ? 'I returned to my usual diet.' :
+      `I chose the ${labels[action.choice]!.toLowerCase()} option.`);
   } else if (action.type === 'gym') {
     if (action.change === 'join') changeGym(life, action.provider);
     else if (action.change === 'renew') changeGym(life, state.gym!.id);
@@ -295,7 +292,7 @@ export function longTermAgingOffset(life: Life, natural: number) {
   const { age, attributes } = life.character;
   if (!state || age < 45 || illness(life) === 'severe' || illness(life) === 'moderate' || attributes.health < 40 || attributes.health > 85) return 0;
   if (age < 80 && natural <= -2 && conditioning(state) >= 60 && state.sleep >= 64 && state.nutrition >= 66 && state.recovery >= 60 &&
-    (state.habits.physical?.streak ?? 0) >= 3) return 1;
+    (state.current.participation.physical ?? 0) >= 3) return 1;
   return age >= 60 && natural < 0 && state.sleep <= 30 && state.recovery <= 40 ? -1 : 0;
 }
 
@@ -324,37 +321,32 @@ export function closeLifestyleYear(life: Life, elapsedWorld: WorldState, physica
   const { pressure, foodPressure, children, livingWithFamily } = context;
   const training = Math.min(8, physicalSessions + (state.current.participation.physical ?? 0));
   let milestone: string | undefined;
-  const interrupted: Habit[] = [];
-  for (const key of habitKeys) {
-    const habit = state.habits[key];
-    if (!habit || habit.since > elapsed) continue;
-    const practice = key === 'physical' ? training : state.current.participation[key] ?? 0;
-    const difficulty = key === 'physical' && habit.choice === 'intensive' ? 19 : key === 'physical' && habit.choice === 'gentle' ? -8 :
-      key === 'sleep' && habit.choice === 'consistent' ? 8 : 0;
-    const random = skillRandom(life.seed, `habit:${elapsed}:${key}`).integer(-13, 13);
-    const score = 66 + practice * 6 + habit.consistency * .16 - pressure - difficulty - (key === 'nutrition' ? foodPressure : 0) + random;
+  const habit = state.habits.nutrition;
+  if (habit && habit.since <= elapsed) {
+    const practice = state.current.participation.nutrition ?? 0;
+    const random = skillRandom(life.seed, `habit:${elapsed}:nutrition`).integer(-13, 13);
+    const score = 66 + practice * 6 + habit.consistency * .16 - pressure - foodPressure + random;
     const sustained = score >= 47;
     if (sustained) {
       habit.last = elapsed;
       habit.streak++;
       habit.best = Math.max(habit.best, habit.streak);
       if ([3, 10, 25].includes(habit.streak)) {
-        const id = `${key}:${habit.streak}`;
+        const id = `nutrition:${habit.streak}`;
         if (!state.achievements?.some((entry) => entry.id === id)) {
           (state.achievements ??= []).push({ id, year: elapsed });
-          milestone ??= `${habit.streak}-year ${key} routine`;
+          milestone = `${habit.streak}-year nutrition routine`;
         }
       }
     } else {
-      if (habit.streak >= 3) interrupted.push(key);
+      if (habit.streak >= 3) record(life, 'life', 'I found it harder to keep up my usual diet this year.');
       habit.streak = 0;
       habit.interruptions++;
     }
     habit.consistency = clamp(Math.round(habit.consistency * .7 + score * .3));
   }
-  const sleepChoice = state.habits.sleep?.choice;
-  const sleepTarget = sleepChoice === 'consistent' ? 82 : sleepChoice === 'irregular' ? 53 : sleepChoice === 'insufficient' ? 35 : sleepChoice === 'variable' ?
-    skillRandom(life.seed, `sleep:${elapsed}`).integer(49, 71) : 65;
+  const calmingActivity = Math.min(5, state.current.participation.coping ?? 0);
+  const sleepTarget = 65 + calmingActivity * 2 + (attributes.health - 65) * .12 - Math.max(0, training - 4) * 2;
   state.sleep = clamp(Math.round(state.sleep * .65 + (sleepTarget - pressure * .57 + (livingWithFamily ? -1 : 2)) * .35));
   const nutritionHabit = state.habits.nutrition;
   const nutritionTarget = 53 + (nutritionHabit?.consistency ?? 42) * .20 + Math.min(9, (state.current.participation.nutrition ?? 0) * 3) - foodPressure -
@@ -362,24 +354,19 @@ export function closeLifestyleYear(life: Life, elapsedWorld: WorldState, physica
   state.nutrition = clamp(Math.round(state.nutrition * .68 + nutritionTarget * .32));
   state.recovery = clamp(Math.round(state.recovery * .3 + (state.sleep * .62 + state.nutrition * .32 + attributes.health * .14 -
     pressure * .16 - Math.max(0, training - 4) * 3 - state.strain * .06) * .7));
-  const physical = state.habits.physical;
-  const routine = physical && physical.streak > 0 ? (physical.choice === 'gentle' ? 1 : 2) : 0;
-  const decline = Number(age >= 55) + Number(age >= 75) + Number(!training && !routine);
-  const progression = Math.min(2, routine + Number(training >= 2 && state.recovery >= 52)) - decline;
+  const decline = Number(age >= 55) + Number(age >= 75) + Number(!training);
+  const progression = Number(training >= 2 && state.recovery >= 48) + Number(training >= 4 && state.recovery >= 65) - decline;
   const baseCapacity = Math.round(7 + attributes.athleticism * .12 + attributes.health * .10);
   for (const dimension of ['strength', 'endurance', 'mobility'] as const) {
     const change = progression > 0 ? state[dimension] >= 82 ? 0 : progression : Math.max(progression, Math.min(0, baseCapacity - state[dimension]));
     state[dimension] = clamp(state[dimension] + change);
   }
-  const coping = state.habits.coping;
-  if (coping && coping.streak >= 2 && attributes.stress >= 30) attributes.stress = clamp(attributes.stress - 1);
-  if ((state.habits.recreation?.streak ?? 0) >= 2 && attributes.happiness < 75) attributes.happiness++;
-  if (interrupted.length) recordNotice(life, 'life', 'Routine Interrupted', `I had trouble keeping up these routines this year · ${interrupted.join(', ')}.`);
-  if (milestone) recordNotice(life, 'life', 'Lifestyle Milestone', `I kept up a ${milestone}.`);
-  const habitValues = Object.values(state.habits);
+  if (calmingActivity >= 2 && attributes.stress >= 30) attributes.stress = clamp(attributes.stress - 1);
+  if ((state.current.participation.recreation ?? 0) >= 2 && attributes.happiness < 75) attributes.happiness++;
+  if (milestone) record(life, 'life', `I kept up a ${milestone}.`);
   state.history = [...state.history.slice(-(historyLimit - 1)), { year: elapsed, health: attributes.health, conditioning: conditioning(state), stress: attributes.stress,
     happiness: attributes.happiness, sleep: state.sleep, nutrition: state.nutrition,
-    consistency: habitValues.length ? Math.round(habitValues.reduce((sum, habit) => sum + habit.consistency, 0) / habitValues.length) : 0,
+    consistency: habit?.consistency ?? 0,
     activity: training, costs: state.current.costs, ...(milestone ? { milestone } : {}) }];
   state.current = { training: 0, leisure: 0, costs: 0, participation: {} };
   state.strain = Math.round(state.strain * .15);

@@ -9,7 +9,7 @@ import { ensureNpc, isFamily, npcProfile, npcRandom, remember } from './npcs.ts'
 import { activeNpcUnion } from './npcUnions.ts';
 import { approveChildEducation, childEducationSupport } from './npcEducation.ts';
 import { money } from '../i18n/en.ts';
-import { activeFor, communicationEnded, inPersonIssue, openConcern, recordConnectionPerspective, recordSocialExperience, relationshipCondition,
+import { activeFor, communicationEnded, inPersonIssue, openConcern, recordConnectionPerspective, recordSocialExperience, relationshipCondition, relationshipGrace,
   relationshipEpisode, relationshipMemory, relationshipState, stateFor, takingSpace, togetherInPerson, trackConnection } from './relationships.ts';
 import { findContact } from './school.ts';
 import { hasMetPlayer, metThroughNightlife } from './introductions.ts';
@@ -369,7 +369,8 @@ export function advanceConnections(life: Life) {
     const person = findContact(life, id);
     if (!person?.alive) continue;
     const profile = npcProfile(life, person);
-    if (state.perspective && life.year - (state.lastMeaningful ?? profile.lastInteraction) > 3 && state.perspective.updated < life.year) {
+    if (state.perspective && life.year - Math.max(state.lastMeaningful ?? 0, profile.lastInteraction) > relationshipGrace(life, person) + 1 &&
+        state.perspective.updated < life.year) {
       recordConnectionPerspective(life, person, profile.traits.loyalty >= 70 ? -1 : -3);
     }
     if (state.confidence && !state.confidence.recipient && life.year > state.confidence.shared && profile.traits.loyalty < 38 &&
