@@ -339,7 +339,9 @@ p { color: var(--muted); line-height: 1.56; }
   outline-color: var(--white);
   outline-offset: -3px;
 }
-.relationship-directory .play-group-content { border: 0; border-radius: 0; }
+.more-interactions > .play-group { margin-inline: 0; }
+.relationship-directory .play-group-content,
+.more-interactions > .play-group > .play-group-content { border: 0; border-radius: 0; }
 .relationship-entry {
   --relationship-portrait-size: 3.5rem;
   display: grid; grid-template-columns: var(--relationship-portrait-size) minmax(0, 1fr) auto; align-items: center; gap: .65rem;

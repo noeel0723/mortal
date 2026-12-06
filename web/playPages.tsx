@@ -2197,7 +2197,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
           {overview?.concerns.map(({ label, value }) => <MenuRow key={label} title={label} detail={value} />)}
           {concerns.map(socialRow)}
         </PageGroup>}
-        {connections.length > 0 && <details className="relationship-archive">
+        {connections.length > 0 && <details className="relationship-archive more-interactions">
           <summary>More Interactions</summary>
           {connections.map(({ title, rows }) => <PageGroup key={title} title={title}>
             {rows.map((item) => <MenuRow key={item.label} icon={item.icon} title={item.label} detail={item.issue ?? item.detail}

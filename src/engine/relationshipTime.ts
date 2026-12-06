@@ -11,8 +11,8 @@ import { availability, contextualOutcome } from './socialContext.ts';
 import type { Life, RelationshipResult } from './types.ts';
 
 function availableContacts(life: Life) {
-  const { archived: _archived, remembered: _remembered, ...groups } = relationshipGroups(life);
-  const people = Object.values(groups).flat();
+  const { parents, family, relatives, extended, partners, friends, former } = relationshipGroups(life);
+  const people = [...parents, ...family, ...relatives, ...extended, ...(life.character.age >= 18 ? partners : []), ...friends, ...former];
   return [...new Map(people.map((person) => [person.id, person])).values()]
     .filter((person) => !contactIssue(life, person) && !takingSpace(life, person.id));
 }
