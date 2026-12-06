@@ -16,7 +16,7 @@ import { localExpense } from './pricing.ts';
 import { openingIssue, skillRandom } from './skills.ts';
 import { skillLimits } from './skillTypes.ts';
 import type { Effect, Life, Stat } from './types.ts';
-import { cinemaInterests, cinemaListing, screeningPrice } from './cinema.ts';
+import { cinemaInterests, cinemaListing, cinemaParticipationIssue, screeningPrice } from './cinema.ts';
 
 export const wellbeingActivities = {
   walk: { label: 'Take a Walk', title: 'A Walk Outside', detail: 'Get a little fresh air', icon: 'walk', age: 4, limit: 6 },
@@ -127,9 +127,10 @@ function eligibility(life: Life, id: WellbeingId, film?: string) {
     return 'Your balanced meal routine is already set for this year.';
   }
   if (id === 'movie') {
-    const cinemaIssue = entertainmentLocationIssue(life, 4) ?? leisureBudgetIssue(life);
+    const cinemaIssue = entertainmentLocationIssue(life, 4) ?? leisureBudgetIssue(life) ?? cinemaParticipationIssue(life);
     if (cinemaIssue) return cinemaIssue;
   }
+  if (id === 'park' && leisureBudgetIssue(life)) return leisureBudgetIssue(life);
   if (id === 'movie' && film !== undefined) {
     const listing = cinemaListing(film);
     if (!Object.hasOwn(cinemaFilms, film) && (!listing || listing.year > life.year)) return 'Choose a film from the current listings.';
@@ -283,7 +284,7 @@ export function doWellbeing(life: Life, id: WellbeingId, film: string = defaultC
   if (id === 'movie' && ticket !== undefined && ticket !== price) return 'The ticket price changed. Review the updated quote.';
   if (id === 'movie' && sequence !== undefined && sequence !== recreationSequence(life)) return 'Review the ticket for a new screening.';
   const leisure = id === 'movie' ? useLeisureAllowance(life, price) : undefined;
-  if (id === 'park' && !leisureBudgetIssue(life)) useLeisureAllowance(life);
+  if (id === 'park') useLeisureAllowance(life);
   const attributes = life.character.attributes;
   const routine = id === 'walk' || id === 'meditate';
   if (!routine || repeat < wellbeingActivities[id].limit) {

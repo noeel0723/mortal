@@ -452,6 +452,10 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
 .prison-detail .data-row dd { overflow-wrap: anywhere; }
 .hobby-details { display: grid; gap: .8rem; padding-inline: var(--gutter); }
 .hobby-details .data-row dd { overflow-wrap: anywhere; }
+.shared-outing-guests { min-width: 0; max-height: 12rem; overflow-y: auto; margin: 0; padding: .55rem .7rem; }
+.shared-outing-guests label { display: flex; align-items: center; gap: .5rem; min-width: 0; overflow-wrap: anywhere; }
+.shared-outing-guests input { width: auto; min-height: 0; flex: 0 0 auto; }
+.shared-outing-guests small { margin-inline-start: auto; }
 .prison-meters { display: grid; gap: .35rem; }
 .game-content:is([data-play-page="career"], [data-play-page="current-job"]) { background: var(--white); }
 .acquaintance-directory .directory-tools { background: var(--blue-soft); }

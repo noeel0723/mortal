@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { cinemaOptions } from '../src/activityView';
 import { entertainmentTitles } from '../src/data/entertainment';
 import type { EntertainmentActivity, HomeEntertainment } from '../src/data/entertainment';
+import { books } from '../src/data/localSocial';
+import { isSkillId, skills } from '../src/data/skills';
 import { cinemaCatalog, cinemaListing } from '../src/engine/cinema';
 import { cinemaVenue, entertainmentIssue, entertainmentItem, entertainmentOptions } from '../src/engine/entertainment';
 import { cinemaFilms } from '../src/engine/wellbeing';
@@ -14,6 +16,7 @@ import { DetailDialog } from './detailDialog';
 import { FlatDirectory, MenuRow } from './playDirectory';
 import type { Navigate } from './playPages';
 import { Button, Feedback, Rows } from './ui';
+import { RecreationInvitationView, SharedOutingForm, sharedContentFor } from './socialRecreation';
 
 export const entertainmentPages = {
   entertainment: 'Entertainment',
@@ -25,6 +28,8 @@ export const entertainmentPages = {
   'entertainment-museum': 'Museum',
   'entertainment-local': 'Local Events',
   'entertainment-history': 'Entertainment History',
+  'shared-recreation': 'Recreation Together',
+  'recreation-invitation': 'Recreation Invitation',
 } as const;
 type EntertainmentPage = keyof typeof entertainmentPages;
 export const isEntertainmentPage = (page: string): page is EntertainmentPage => Object.hasOwn(entertainmentPages, page);
@@ -61,7 +66,20 @@ export function EntertainmentPageView({ life, page, detail, go }: { life: Life; 
   const [round, setRound] = useState(0);
   const [selected, setSelected] = useState<Selection>();
 
+  if (page === 'shared-recreation') {
+    const divider = detail?.indexOf('~') ?? -1;
+    const kind = divider >= 0 ? detail?.slice(0, divider) : detail;
+    return <div className="hobby-details"><SharedOutingForm life={life} initialActivity={sharedContentFor(kind)}
+      initialRef={divider >= 0 ? detail?.slice(divider + 1) : undefined} onSaved={() => go('entertainment')} /></div>;
+  }
+  if (page === 'recreation-invitation') return <RecreationInvitationView life={life} />;
+
   if (page === 'entertainment') return <FlatDirectory label="Entertainment categories">
+    <MenuRow title="Recreation Together" detail="Invite a contact, organize a family outing, or spend time with a small group"
+      icon="together" chevron onClick={() => go('shared-recreation')} />
+    {life.socialRecreation?.invitation && <MenuRow title="Recreation Invitation" icon="loveLetter" chevron
+      detail={life.socialRecreation.invitation.status === 'pending' ? `From ${life.socialRecreation.invitation.initiator.name}` : undefined}
+      onClick={() => go('recreation-invitation')} />}
     {screens.map(([route, description, icon]) => <MenuRow key={route} icon={icon} title={entertainmentPages[route]} detail={description}
       chevron onClick={() => go(route)} />)}
     <MenuRow title="Reading" detail="Browse books or visit your public library" icon="library" chevron onClick={() => go('local-library', 'entertainment')} />
@@ -72,12 +90,14 @@ export function EntertainmentPageView({ life, page, detail, go }: { life: Life; 
     {!life.entertainment?.length && <p className="play-empty">You haven’t recorded an entertainment experience yet.</p>}
     {life.entertainment?.slice().reverse().map((entry) => {
       const { activity, ref, city, year, receipt, sequence, outcome } = entry;
-      const item = activity === 'cinema' ? cinemaListing(ref) ?? cinemaFilms[ref as keyof typeof cinemaFilms] :
-        entertainmentItem(life.seed, year, city, activity, ref);
+      const title = activity === 'cinema' ? (cinemaListing(ref) ?? cinemaFilms[ref as keyof typeof cinemaFilms])?.title :
+        activity === 'books' ? books[ref]?.title : activity === 'shared-hobby' ? isSkillId(ref) ? skills[ref].name : undefined :
+          entertainmentItem(life.seed, year, city, activity, ref)?.title;
       const paid = receipt === undefined ? undefined : life.transactions[receipt];
-      return <MenuRow key={`${year}:${sequence}`} title={item?.title ?? entertainmentTitles[activity]}
-        icon={activity === 'cinema' ? 'cinema' : categoryIcon[activity]}
-        detail={[`${year} · ${city}`, resultLabels[outcome], paid && money(-paid.amount)].filter(Boolean).join(' · ')} />;
+      const party = entry.party?.guests.map(({ name }) => name).join(', ');
+      return <MenuRow key={`${year}:${sequence}`} title={title ?? entertainmentTitles[activity]}
+        icon={activity === 'cinema' ? 'cinema' : activity === 'books' ? 'library' : activity === 'shared-hobby' ? 'art' : categoryIcon[activity]}
+        detail={[`${year} · ${city}`, resultLabels[outcome], paid && money(-paid.amount), party ? `With ${party}` : 'Solo'].filter(Boolean).join(' · ')} />;
     })}
   </FlatDirectory>;
 
@@ -110,6 +130,8 @@ export function EntertainmentPageView({ life, page, detail, go }: { life: Life; 
           if (item.price > 0) setSelected(item);
           else void dispatch(item.action);
         }} />)}
+      {!!options.length && <MenuRow title="Invite Someone" icon="together" chevron
+        onClick={() => go('shared-recreation', cinema ? 'cinema' : activity)} />}
       {cinema && cinemaCatalog.filter(({ year }) => year <= life.year).length > 6 &&
         <MenuRow title="More Screenings" icon="cinema" disabled={busy} onClick={() => setRound((value) => value + 1)} />}
     </FlatDirectory>
@@ -120,6 +142,7 @@ export function EntertainmentPageView({ life, page, detail, go }: { life: Life; 
       <Feedback notice={changedQuote ? 'The listing changed. Open it again to review the new quote.' : currentSelection?.issue} error={problem} />
       <Button kind="primary" disabled={busy || changedQuote || !!currentSelection?.issue}
         onClick={() => void dispatch(selected.action).then((saved) => { if (saved) setSelected(undefined); })}>Confirm Ticket</Button>
+      <Button icon="together" disabled={busy} onClick={() => go('shared-recreation', `${cinema ? 'cinema' : activity}~${selected.id}`)}>Invite Someone</Button>
     </DetailDialog>}
   </>;
 }

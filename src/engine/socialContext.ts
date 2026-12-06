@@ -9,7 +9,7 @@ import { conversationReactionsFor, socialNarratives } from './socialNarratives.t
 import { pickStory } from './stories.ts';
 import type { Contact, Life } from './types.ts';
 
-export type SocialOccasion = { key: string; location?: 'local' | 'shared' | 'remote'; cost?: number; group?: readonly string[]; demanding?: boolean; topic?: string };
+export type SocialOccasion = { key: string; location?: 'local' | 'shared' | 'remote'; cost?: number; group?: readonly string[]; demanding?: boolean; topic?: string; affinity?: number };
 export type SocialAvailability = { reason: string; alternative?: string };
 
 export function availability(life: Life, person: Contact, occasion: SocialOccasion): SocialAvailability | null {
@@ -81,7 +81,7 @@ export function contextualOutcome(life: Life, person: Contact, occasion: SocialO
   const recent = recentConnections(life, person.id);
   const context = occasion.group?.length ? profile.traits.sociability * .06 : profile.traits.empathy * .06;
   const score = 15 + affection * .10 + trust * .13 + respect * .09 + familiarity * .08 + compatibility * .12 +
-    profile.traits.empathy * .09 + charisma * .04 + (health + person.health) * .065 + shared + context + past -
+    profile.traits.empathy * .09 + charisma * .04 + (health + person.health) * .065 + shared + context + past + (occasion.affinity ?? 0) -
     resentment * .30 - stress * .17 - concerns * .27 - Math.min(8, recent) * 2 - (occasion.demanding ? (100 - person.health) * .10 : 0) +
     npcRandom(life, `social-quality:${person.id}:${occasion.key}`, life.year).integer(-18, 18);
   const index = score < 18 ? 0 : score < 31 ? 1 : score < 45 ? 2 : score < 62 ? 3 : score < 80 ? 4 : 5;

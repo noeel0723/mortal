@@ -45,6 +45,7 @@ import { validGeneticRecords } from './geneticCodec.ts';
 import { validateSkills } from './skillCodec.ts';
 import { validLifestyle } from './lifestyleCodec.ts';
 import { validateEntertainment } from './entertainmentCodec.ts';
+import { validateSocialRecreation } from './socialRecreationCodec.ts';
 import { validatePersonalHobbies } from './personalHobbyCodec.ts';
 import { validWorld } from './worldCodec.ts';
 import { validateOwnership, validateWealth } from './wealthCodec.ts';
@@ -321,6 +322,7 @@ export function decodeLife(json: string): Life {
   if (!validateTravel(life, contacts)) throw new Error('This saved life has invalid travel data.');
   if (!validateEntertainment(life)) throw new Error('This saved life has invalid entertainment records or receipts.');
   if (!validatePersonalHobbies(life)) throw new Error('This saved life has invalid personal interests or creative project records.');
+  if (!validateSocialRecreation(life)) throw new Error('This saved life has invalid shared recreation records.');
   const retired = life.career.retiredYear;
   if (retired !== null) {
     const sameYearMove = life.international?.moves.find(({ year }) => year === retired);

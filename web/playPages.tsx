@@ -109,6 +109,7 @@ import { isPrisonPage, prisonPages, PrisonPageView } from './prisonPages';
 import { isLivingLawPage, livingLawPages, LivingLawPageView, NpcLegalPanel } from './livingLawPages';
 import { knownNpcCustody } from '../src/engine/legalStatus';
 import { EntertainmentPageView, entertainmentPages, isEntertainmentPage } from './entertainmentPages';
+import { ContactRecreation } from './socialRecreation';
 import { HobbyPageView, hobbyPages, hobbyPageTitle, isHobbyPage } from './hobbyPages';
 
 export const pageTitles = {
@@ -352,6 +353,8 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'entertainment-museum': 'entertainment',
   'entertainment-local': 'entertainment',
   'entertainment-history': 'entertainment',
+  'shared-recreation': 'entertainment',
+  'recreation-invitation': 'entertainment',
   'my-lifestyle': 'wellbeing-routines', 'wellbeing-history': 'wellbeing-routines', 'shared-wellbeing': 'wellbeing-routines', gym: 'fitness',
   skills: 'statistics',
   'skill-training': 'activities',
@@ -430,6 +433,7 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if ((page === 'local-library' || page === 'gym') && detail === 'mind-body') parent = 'mind-body';
   if (page === 'local-library' && detail === 'education') parent = 'education';
   if (page === 'local-library' && detail === 'entertainment') parent = 'entertainment';
+  if (page === 'communities' && detail === 'hobbies') parent = 'hobbies';
   if (page === 'entertainment-tv' && detail) parent = 'entertainment-tv';
   if (page === 'wellbeing-routines' && detail === 'mind-body') parent = 'mind-body';
   if (page === 'records' && detail === 'player-profile') parent = 'player-profile';
@@ -2142,6 +2146,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
               chevron onClick={() => go('doctor', `${base}~${profileDetail}`)} />}
           {showPets && <MenuRow icon="pet" title="Pets" chevron onClick={openPets} />}
         </PageGroup>
+        <ContactRecreation key={contact.id} life={life} person={contact} />
         {relationship.length > 0 && <PageGroup title={contact.role === 'Child' ? 'Parenting' : 'Love Life'}>
           {relationship.map(socialRow)}
         </PageGroup>}

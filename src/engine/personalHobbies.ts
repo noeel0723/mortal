@@ -108,6 +108,7 @@ export const projectTitleValid = (title: unknown): title is string => typeof tit
 const unfinished = (item: CreativeProject) => item.status === 'paused' || item.status === 'in-progress';
 export const projectQuality = (quality: number) => quality >= 92 ? 'Exceptional' : quality >= 77 ? 'Excellent' :
   quality >= 60 ? 'Good' : quality >= 41 ? 'Competent' : 'Modest';
+export const personalProjects = (life: Life) => [...(life.personalHobbies?.archive ?? []), ...(life.personalHobbies?.projects ?? [])];
 
 export function projectStartIssue(life: Life, kind: ProjectKind, skill: SkillId, title?: string) {
   if (!Object.hasOwn(projectCatalog, kind) || !isSkillId(skill)) return 'Choose a valid creative project.';
@@ -120,7 +121,6 @@ export function projectStartIssue(life: Life, kind: ProjectKind, skill: SkillId,
   if (skillAt(life, skill).firstYear === null) return `Try ${skills[skill].name} first.`;
   if (title !== undefined && !projectTitleValid(title)) return 'Enter a title between 1 and 48 characters.';
   const projects = life.personalHobbies?.projects ?? [];
-  if (projects.length >= projectLimit) return 'Your personal project archive is full.';
   if (projects.filter(unfinished).length >= unfinishedProjectLimit) return 'Finish or abandon one of your two unfinished projects first.';
   if (projects.filter(({ started }) => started === life.year).length >= projectStartsPerYear) return 'You’ve started enough projects for this year.';
   return null;
@@ -148,10 +148,21 @@ function startProject(life: Life, action: Extract<PersonalHobbyAction, { type: '
   const title = typeof action.title === 'string' ? action.title.trim() : '';
   const issue = projectStartIssue(life, action.kind, action.skill, title);
   if (issue) return issue;
-  const count = life.personalHobbies?.projects.length ?? 0;
+  const count = personalProjects(life).length;
   if (action.expected !== count) return 'Review your creative projects before starting another.';
   const id = `project-${count + 1}`;
-  personalHobbies(life).projects.push({ id, kind: action.kind, skill: action.skill, title, started: life.year,
+  const state = personalHobbies(life);
+  if (state.projects.length >= projectLimit) {
+    const previous = state.projects.find((item) => !unfinished(item) && item.ended !== undefined && item.ended < life.year);
+    if (!previous || previous.status !== 'completed' && previous.status !== 'abandoned' || previous.ended === undefined) {
+      return 'There are too many recent project records to start another today.';
+    }
+    const { kind, skill, title, started, ended, status, quality } = previous;
+    state.archive = [...(state.archive ?? []), { id: previous.id, kind, skill, title, started, ended, status,
+      ...(quality !== undefined && { quality }) }];
+    state.projects = state.projects.filter(({ id }) => id !== previous.id);
+  }
+  state.projects.push({ id, kind: action.kind, skill: action.skill, title, started: life.year,
     status: 'in-progress', progress: 0, sessions: 0, craft: 0, sessionsThisYear: 0 });
   const type = projectCatalog[action.kind].name.toLowerCase();
   record(life, 'life', `I started working on “${title}”, a new ${type}.`);

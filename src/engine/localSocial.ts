@@ -1,4 +1,4 @@
-import { books, clubs } from '../data/localSocial.ts';
+import { books, clubs, clubTopics } from '../data/localSocial.ts';
 import { readingInterest } from '../data/interests.ts';
 import type { ClubId } from '../data/localSocial.ts';
 import { jobById } from '../data/jobs.ts';
@@ -13,8 +13,9 @@ import { cityIdFor, countryCities, countryOf, residenceLocation } from '../data/
 import { venueFor } from '../data/localVenues.ts';
 import { recordNotice } from './eventNotices.ts';
 import { entertainmentLocationIssue } from './entertainment.ts';
+import { learnNpcPreference, sharedInterestFit } from './npcRecreation.ts';
 import { discoverInterest, interestModifier, noteReadingMilestone } from './interests.ts';
-import { useLeisureAllowance } from './lifestyleProgress.ts';
+import { leisureBudgetIssue, optionalLeisureBenefit, useLeisureAllowance } from './lifestyleProgress.ts';
 import { friendshipExperience } from './friendships.ts';
 import { skillsForInterest } from './hobbies.ts';
 import { clamp } from './journal.ts';
@@ -171,7 +172,9 @@ function individual(life: Life, visitor: Visitor, occasion: SocialOccasion, scen
   }
   const person = register(life, visitor, source);
   if (!person) return { text: 'I joined the activity without adding new contacts to my social circle.', weight: 0 };
-  const outcome = contextualOutcome(life, person, occasion);
+  const sharedTopic = occasion.key === 'shared-recreation' ? occasion.topic : undefined;
+  const outcome = contextualOutcome(life, person, sharedTopic ?
+    { ...occasion, affinity: sharedInterestFit(life, person, [sharedTopic]) } : occasion);
   trackConnection(life, person.id, occasion.key);
   const text = `${scene} ${outcome.note}`;
   person.bond.affection = clamp(person.bond.affection + Math.round(outcome.weight * 5));
@@ -182,6 +185,7 @@ function individual(life: Life, visitor: Visitor, occasion: SocialOccasion, scen
   recordSocialExperience(life, person, occasion.key, outcome.weight, text, 'time', 3);
   remember(life, person, text, outcome.weight <= -.60);
   friendshipExperience(life, person, outcome.weight);
+  if (sharedTopic) learnNpcPreference(life, person, [sharedTopic], outcome.weight);
   return { person, text, weight: outcome.weight, title: outcome.title };
 }
 
@@ -218,6 +222,11 @@ export function localSocialIssue(life: Life, action: LocalSocialAction) {
     }
   } else if (action.type === 'community') {
     if (!Object.hasOwn(clubs, action.club) || !clubActivities.includes(action.activity)) return 'Choose a local community.';
+    if (action.activity !== 'leave') {
+      const blocked = entertainmentLocationIssue(life, action.club === 'football' && action.activity !== 'join' ? 11 : 4) ??
+        (action.activity === 'attend' || action.activity === 'project' ? leisureBudgetIssue(life) : null);
+      if (blocked) return blocked;
+    }
     const member = membership(life, action.club);
     if (action.activity === 'join') {
       if (member?.active) return 'You’re already a member.';
@@ -226,6 +235,11 @@ export function localSocialIssue(life: Life, action: LocalSocialAction) {
     }
     if (!member?.active) return 'Join this community first.';
     if (action.activity === 'leave') return null;
+    if (action.activity === 'attend' || action.activity === 'project') {
+      const key = activityKey(action);
+      const limit = action.activity === 'attend' ? 2 : 1;
+      if (life.usedActions.filter((entry) => entry === key).length >= limit) return 'You’ve used this year’s sessions for this activity.';
+    }
     if (action.activity === 'meet' && !clubMembers(life, action.club).some(({ person }) =>
       person.id === action.person && !communicationEnded(life, person.id))) return 'This member is unavailable.';
     if (action.activity === 'project' && !hasAttended(member)) return 'Attend a session before joining a project.';
@@ -294,20 +308,25 @@ export function performLocalSocial(life: Life, action: LocalSocialAction) {
     recordNotice(life, 'community', 'Membership Ended', story);
     return null;
   }
-  if (activity === 'attend' || hasAttended(member)) member.attended = true;
   const people = clubMembers(life, club);
   const selected = activity === 'meet' ? people.filter(({ person }) => person.id === action.person) : people;
   const label = activity === 'project' ? venue.project : activity === 'attend' ? venue.session : 'got to know each other between sessions';
-  const visit = gathering(life, selected, { key, location: 'local', demanding: activity !== 'meet', cost: activity === 'project' ? 250 : 0 },
+  if (activity !== 'meet') life.usedActions.push(key);
+  const visit = gathering(life, selected, { key: activity === 'meet' ? key : 'shared-recreation', location: 'local',
+    demanding: activity !== 'meet', topic: clubTopics[club] },
     `at the ${venue.name}`, (name) => `${name} and I ${label}.`);
-  const story = `${activity === 'attend' ? 'I attended a session' : activity === 'project' ? 'I joined a project' : 'I met a member'} with the ${venue.name} at ${venueFor(life.character.city, 'community').name}. ${visit.story}`;
+  const story = visit.count ? `${activity === 'attend' ? 'I attended a session' : activity === 'project' ? 'I joined a project' : 'I met a member'} with the ${venue.name} at ${venueFor(life.character.city, 'community').name}. ${visit.story}` :
+    `I made plans with the ${venue.name}, but we didn’t get together. ${visit.story}`;
   clubHistory(life, member, story);
   if (activity !== 'meet' && visit.count) {
+    member.attended = true;
+    const { benefit } = useLeisureAllowance(life);
     member.standing = clamp(member.standing + Math.round(visit.total * (activity === 'project' ? 7 : 5)));
-    if (visit.total > .8 && npcRandom(life, `club-benefit:${key}`, life.year).next() < .64 &&
+    if (club !== 'gaming' && benefit > 0 && visit.total > .8 && npcRandom(life, `club-benefit:${key}`, life.year).next() < .64 &&
       life.character.age >= skills[venue.skill].age) incidentalPractice(life, venue.skill, 1, 46);
   }
   recordNotice(life, 'community', activity === 'project' ? 'Community Project' : activity === 'meet' ? 'A Club Conversation' : 'Club Session', story);
+  if (visit.count) discoverInterest(life, clubTopics[club], visit.total >= .75 ? 'enjoyed' : visit.total < 0 ? 'disappointed' : 'quiet', club);
   return null;
 }
 
@@ -385,7 +404,7 @@ function performLibraryVisit(life: Life, action: Extract<LocalSocialAction, { ty
     const story = `I read ${book.title} by ${book.author}. ${book.experience}`;
     const interest = readingInterest(book.genre);
     const mood = npcRandom(life, `reading-interest:${id}`, life.year).integer(26, 80) + interestModifier(life, [interest]);
-    const { benefit } = useLeisureAllowance(life);
+    const benefit = optionalLeisureBenefit(life);
     // Reading stays repeatable. Only the first few distinct books grant benefits each year.
     if (used === 0) {
       life.usedActions.push(key);

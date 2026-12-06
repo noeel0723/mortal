@@ -4,9 +4,9 @@ import { interestGroups, personalInterestCatalog } from '../src/data/interests';
 import { isSkillId, skillCategories, skillIds, skills } from '../src/data/skills';
 import type { SkillId } from '../src/data/skills';
 import { discoveredInterests, interestAffinity, interestLabel, personalMilestoneTitle, pinInterestIssue, suggestedHobbies } from '../src/engine/interests';
-import { hobbyParticipationCount, hobbyTimeIssue, projectManageIssue, projectQuality, projectStartIssue } from '../src/engine/personalHobbies';
+import { hobbyParticipationCount, hobbyTimeIssue, personalProjects, projectManageIssue, projectQuality, projectStartIssue } from '../src/engine/personalHobbies';
 import { projectCatalog, projectStatuses } from '../src/engine/personalHobbyTypes';
-import type { CreativeProject, PersonalHobbyAction, ProjectKind, ProjectStatus } from '../src/engine/personalHobbyTypes';
+import type { PersonalProject, PersonalHobbyAction, ProjectKind, ProjectStatus } from '../src/engine/personalHobbyTypes';
 import { hobbyIssue, skillAt, skillTier } from '../src/engine/skills';
 import type { Action, Life } from '../src/engine/types';
 import type { Emoji } from '../src/theme/tokens';
@@ -15,6 +15,7 @@ import { DetailDialog } from './detailDialog';
 import { FlatDirectory, MenuRow, PageMeter } from './playDirectory';
 import type { Navigate } from './playPages';
 import { Button, Feedback, Rows } from './ui';
+import { ProjectShareDialog } from './socialRecreation';
 
 export const hobbyPages = {
   hobbies: 'Hobbies', 'my-hobbies': 'My Hobbies', 'my-interests': 'My Interests', 'hobby-category': 'Hobby Category',
@@ -33,7 +34,7 @@ export function hobbyPageTitle(life: Life, page: HobbyPage, detail?: string) {
   const id = detail?.split('~')[0];
   if (page === 'hobby-category') return categoryTitles[categories.find((category) => category === id) ?? 'creative'];
   if (page === 'hobby-profile' && isSkillId(id)) return skills[id].name;
-  if (page === 'creative-project') return life.personalHobbies?.projects.find((project) => project.id === id)?.title ?? hobbyPages[page];
+  if (page === 'creative-project') return personalProjects(life).find((project) => project.id === id)?.title ?? hobbyPages[page];
   return hobbyPages[page];
 }
 
@@ -66,8 +67,9 @@ export function HobbyPageView({ life, page, detail, go }: { life: Life; page: Ho
   const { busy, dispatch, problem, clearMessage } = useGame();
   const [interest, setInterest] = useState<string>();
   const [draft, setDraft] = useState<ProjectDraft>();
+  const [sharing, setSharing] = useState(false);
   const state = life.personalHobbies;
-  const projects = state?.projects ?? [];
+  const projects = personalProjects(life);
   const [id, origin] = detail?.split('~') ?? [];
   const send = (action: Action) => void dispatch(action);
   const linkHobby = (skill: SkillId, from: string) => <MenuRow key={skill} title={skills[skill].name} icon={skills[skill].icon}
@@ -76,8 +78,9 @@ export function HobbyPageView({ life, page, detail, go }: { life: Life; page: Ho
     clearMessage();
     setDraft({ kind, skill, title: projectCatalog[kind].title });
   };
-  const projectLink = (item: CreativeProject) => <MenuRow key={item.id} title={item.title} icon={skills[item.skill].icon}
-    detail={[`${projectCatalog[item.kind].name} · ${item.started}`, `${item.progress}%`, item.quality === undefined ? undefined : projectQuality(item.quality)]
+  const projectLink = (item: PersonalProject) => <MenuRow key={item.id} title={item.title} icon={skills[item.skill].icon}
+    detail={[`${projectCatalog[item.kind].name} · ${item.started}`, 'progress' in item ? `${item.progress}%` : `Archived · ${item.ended}`,
+      item.quality === undefined ? undefined : projectQuality(item.quality)]
       .filter(Boolean).join(' · ')} chevron onClick={() => go('creative-project', item.id)} />;
   const choicesForProject = (kind: ProjectKind): readonly SkillId[] => projectCatalog[kind].skills;
   const draftIssue = draft && projectStartIssue(life, draft.kind, draft.skill, draft.title.trim());
@@ -113,6 +116,7 @@ export function HobbyPageView({ life, page, detail, go }: { life: Life; page: Ho
       {categories.map((category) => <MenuRow key={category} title={categoryTitles[category]} icon={categoryIcons[category]} chevron
         onClick={() => go('hobby-category', category)} />)}
       <MenuRow title="Creative Projects" detail="Start or continue a personal project" icon="custom" chevron onClick={() => go('creative-projects')} />
+      <MenuRow title="Hobby Communities" detail="Find local clubs and meet other members" icon="together" chevron onClick={() => go('communities', 'hobbies')} />
       <MenuRow title="Achievements" detail="Review personal milestones" icon="history" chevron onClick={() => go('personal-achievements')} />
     </FlatDirectory>;
   }
@@ -234,23 +238,31 @@ export function HobbyPageView({ life, page, detail, go }: { life: Life; page: Ho
   if (page === 'creative-project') {
     const item = projects.find((project) => project.id === id);
     if (!item) return <p className="play-empty">This project is unavailable.</p>;
+    const detailed = 'progress' in item ? item : undefined;
     const actions: ProjectChoice[] = item.status === 'in-progress' ? ['work', 'pause', 'abandon'] : item.status === 'paused' ? ['resume', 'abandon'] : [];
     const status: ProjectStatus = item.status;
+    const presentations = life.socialRecreation?.presentations.filter(({ project }) => project === item.id) ?? [];
     return <>
       <div className="hobby-details">
         <Rows items={[{ label: 'Project', value: projectCatalog[item.kind].name }, { label: 'Skill', value: skills[item.skill].name },
-          { label: 'Status', value: statusTitles[status] }, { label: 'Started', value: item.started }, { label: 'Work sessions', value: item.sessions },
+          { label: 'Status', value: statusTitles[status] }, { label: 'Started', value: item.started },
+          ...(detailed ? [{ label: 'Work sessions', value: detailed.sessions }] : []),
           ...(item.ended === undefined ? [] : [{ label: status === 'completed' ? 'Completed' : 'Abandoned', value: item.ended }]),
           ...(item.quality === undefined ? [] : [{ label: 'Final quality', value: projectQuality(item.quality) }])]} />
-        <PageMeter label="Progress" value={item.progress} />
+        {detailed && <PageMeter label="Progress" value={detailed.progress} />}
       </div>
-      {!!actions.length && <Section title="Project Actions">
+      {detailed && !!actions.length && <Section title="Project Actions">
         {actions.map((choice) => {
-          const issue = projectManageIssue(life, item, choice);
+          const issue = projectManageIssue(life, detailed, choice);
           return <MenuRow key={choice} title={projectChoices[choice]} detail={issue ?? undefined}
-            disabled={busy || !!issue} onClick={() => send({ type: 'manage-project', id: item.id, choice, expected: status, sessions: item.sessions })} />;
+            disabled={busy || !!issue} onClick={() => send({ type: 'manage-project', id: item.id, choice, expected: status, sessions: detailed.sessions })} />;
         })}
       </Section>}
+      {status === 'completed' && <Section title="Sharing">
+        <MenuRow title="Share a Creative Project" icon="art" opensDialog onClick={() => { clearMessage(); setSharing(true); }} />
+        {presentations.map(({ guest, year, reaction }) => <MenuRow key={guest.id} title={guest.name} detail={`${year} · ${reaction}`} />)}
+      </Section>}
+      {sharing && <ProjectShareDialog life={life} project={item} onDismiss={() => setSharing(false)} />}
     </>;
   }
 

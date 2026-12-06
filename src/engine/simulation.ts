@@ -53,8 +53,10 @@ import { contactIssue, performRelationshipActivity, relationshipIssue } from './
 import { clamp, record } from './journal.ts';
 import { befriendLibraryGuest, visitLibrary } from './library.ts';
 import { doDayTrip } from './lifestyle.ts';
-import { closeLifestyleYear, elapsedLifestyleContext, longTermAgingOffset, noteLifestyle, noteLifestyleRest, performAdvancedLifestyle, useLeisureAllowance } from './lifestyleProgress.ts';
+import { closeLifestyleYear, elapsedLifestyleContext, longTermAgingOffset, noteLifestyle, noteLifestyleRest, optionalLeisureBenefit, performAdvancedLifestyle } from './lifestyleProgress.ts';
 import { advanceHobbyYear, noteHobbySelection, performPersonalHobby } from './personalHobbies.ts';
+import { discloseRecreationPreference } from './npcRecreation.ts';
+import { expireRecreationInvitation, offerRecreationInvitation, performSocialRecreation } from './socialRecreation.ts';
 import { cloneLifestyle } from './lifestyleState.ts';
 import { activityAgingOffset, doWellbeing, recoverAnnualStress, wellbeingIssue } from './wellbeing.ts';
 import { advanceClubMemberships, advanceNeighborhood, performLocalSocial } from './localSocial.ts';
@@ -293,6 +295,7 @@ function ageUp(life: Life) {
     livingLawState(life).lastYear = life.year;
   }
   recordValuation(life);
+  if (!incarceratedYear) offerRecreationInvitation(life);
   life.random = random.state;
 }
 
@@ -426,6 +429,11 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     }
     case 'entertainment': {
       const issue = performEntertainment(life, action);
+      if (issue) return { error: issue };
+      break;
+    }
+    case 'share-entertainment': case 'recreation-invitation': case 'share-project': {
+      const issue = performSocialRecreation(life, action);
       if (issue) return { error: issue };
       break;
     }
@@ -711,7 +719,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
         const count = life.usedActions.filter((key) => key === 'repeat:go-to-library').length;
         if (count >= 6) return { life: previous };
         life.usedActions.push('repeat:go-to-library');
-        const { benefit } = useLeisureAllowance(life);
+        const benefit = optionalLeisureBenefit(life);
         if (count < 4 && benefit > 0) incidentalPractice(life, 'writing', 1, 25);
         effects = { smarts: Math.ceil(Math.max(0, 2 - Math.floor(count / 2)) * benefit), happiness: count < 4 ? Math.ceil(benefit) : 0 };
       }
@@ -750,6 +758,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       if (reception <= -.60) openConcern(life, person.id, 'argument', 31);
       remember(life, person, story, reception <= -.60);
       if (!unavailable) recordSocialExperience(life, person, occasion.key, reception, story);
+      if (!unavailable && reception > 0) discloseRecreationPreference(life, person);
       friendshipExperience(life, person, reception);
       const notice = recordNotice(life, isWorkContact(person) ? 'career' : 'friend' in person ? 'community' : 'family',
         'A Conversation', story, { happiness: Math.round(3 * reception) });
@@ -835,14 +844,17 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
   accountForEnergyRecovery(previous, life);
   syncNpcs(life);
   syncPetOwners(life);
+  expireRecreationInvitation(life);
   noteHouseholdPetChanges(previous, life);
   return { life };
 }
 
 function structuredCloneLife(life: Life): Life {
   const personal = life.personalHobbies;
+  const recreation = life.socialRecreation;
   return {
     ...life,
+    ...(recreation && { socialRecreation: { ...recreation, known: { ...recreation.known }, presentations: [...recreation.presentations] } }),
     ...(personal && { personalHobbies: { ...personal, interests: { ...personal.interests }, hobbies: { ...personal.hobbies },
       projects: [...personal.projects], milestones: { ...personal.milestones }, categories: { ...personal.categories }, books: { ...personal.books } } }),
     ...(life.livingLaw ? { livingLaw: { ...life.livingLaw } } : {}),

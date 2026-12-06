@@ -1,5 +1,5 @@
 import { books, clubs } from '../data/localSocial.ts';
-import { countryCities, countryOf, isCity } from '../data/geography.ts';
+import { cityIdFor, cityIds, countryCities, countryOf, isCity, isCountryId } from '../data/geography.ts';
 import { membershipKey, neighborhoodLimit, neighborhoodSize, readingHistoryLimit } from '../engine/localSocial.ts';
 import { friendshipStages, socialEdgeStates, socialEdgeTypes } from '../engine/localSocialTypes.ts';
 import { countsTowardGraph, socialArchiveLimit, socialGraphLimit } from '../engine/socialGraph.ts';
@@ -13,22 +13,25 @@ export function validateLocalSocial(life: Life, ids: ReadonlySet<string>) {
   const date = (value: unknown) => integer(value, life.character.birthYear, life.year);
   const history = (items: unknown, limit: number) => Array.isArray(items) && items.length <= limit &&
     items.every((item) => record(item) && date(item.year) && typeof item.text === 'string');
+  const countries = new Set([countryOf(life.character.city), ...Object.keys(life.international?.archivedWorlds ?? {}).filter(isCountryId)]);
+  const cityLimit = [...countries].reduce((total, country) => total + countryCities(country).length, 0);
   if (local !== undefined) {
     if (!record(local) || !record(local.neighborhoods) || !record(local.memberships) || !Array.isArray(local.reading) ||
       Object.keys(local.neighborhoods).length > neighborhoodLimit ||
-      Object.keys(local.memberships).length > countryCities(countryOf(life.character.city)).length * Object.keys(clubs).length ||
+      Object.keys(local.memberships).length > cityLimit * Object.keys(clubs).length ||
       local.reading.length > readingHistoryLimit) return false;
     for (const [site, state] of Object.entries(local.neighborhoods)) {
-      if (!/^(?:alder-bay|northwick|bellmere)-[a-z0-9]{1,7}$/.test(site) || !record(state) || !record(state.rotations) ||
+      if (!cityIds.some((city) => site.startsWith(`${city}-`) && /^[a-z0-9]{1,7}$/.test(site.slice(city.length + 1))) ||
+        !record(state) || !record(state.rotations) ||
         !Object.entries(state.rotations).every(([slot, year]) => /^[0-9]$/.test(slot) && Number(slot) < neighborhoodSize && date(year))) return false;
     }
     for (const [key, member] of Object.entries(local.memberships)) {
-      if (!record(member) || !isCity(member.city) || countryOf(member.city) !== countryOf(life.character.city) ||
+      if (!record(member) || !isCity(member.city) || !countries.has(countryOf(member.city)) ||
         !Object.hasOwn(clubs, member.club) || key !== membershipKey(member.city, member.club) ||
         !date(member.joined) || typeof member.active !== 'boolean' || !integer(member.standing, 0, 100) || !history(member.history, 12) ||
         (member.attended !== undefined && member.attended !== true) ||
         !Array.isArray(member.members) || member.members.length !== 3 || new Set(member.members).size !== member.members.length) return false;
-      const city = member.city.toLowerCase().replaceAll(' ', '-');
+      const city = cityIdFor(member.city);
       if (!member.members.every((id, slot) => typeof id === 'string' && (ids.has(id) ||
         (id.startsWith(`npc-venue-club-${city}-${member.club}-${slot}-`) && date(Number(id.split('-').at(-1))))))) return false;
     }

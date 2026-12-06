@@ -19,7 +19,7 @@ import { medicalMobilityIssue } from './medicalFunction.ts';
 import { localExpense } from './pricing.ts';
 import { activePrison } from './prisonState.ts';
 import { openingIssue, skillRandom } from './skills.ts';
-import type { Life } from './types.ts';
+import type { Category, Effect, Life } from './types.ts';
 
 type HomeOption = readonly [id: string, title: string, minimumAge: number];
 type VenueOption = readonly [id: string, title: string, minimumAge: number, fee: number];
@@ -91,7 +91,7 @@ export function entertainmentOptions(life: Life, activity: EntertainmentActivity
   return rows.map(([ref, title, age]) => ({ ref, title, age, theme: title, city: entertainmentCity(life), price: 0 }));
 }
 
-export function entertainmentIssue(life: Life, activity: EntertainmentActivity, option: EntertainmentOption) {
+export function entertainmentIssue(life: Life, activity: EntertainmentActivity, option: EntertainmentOption, checkBalance = true) {
   const mobility = option.venue ? activity === 'concert' || activity === 'local-event' ? 12 : 5 : undefined;
   const issue = entertainmentLocationIssue(life, mobility) ?? leisureBudgetIssue(life);
   if (issue) return issue;
@@ -102,7 +102,7 @@ export function entertainmentIssue(life: Life, activity: EntertainmentActivity, 
     life.entertainment?.some((entry) => entry.year === life.year && entry.ref === option.ref))) {
     return 'You already attended this event.';
   }
-  if (life.character.bank < option.price) return `You need ${money(option.price)} for admission.`;
+  if (checkBalance && life.character.bank < option.price) return `You need ${money(option.price)} for admission.`;
   return null;
 }
 
@@ -118,6 +118,7 @@ const followups: Record<EntertainmentActivity, readonly [string, string, string,
   'local-event': ['I found a part of the program I was glad I stayed for.', 'I enjoyed spending time around the neighborhood.', 'I walked around briefly and took in the scene.', 'The outing felt busier than I was in the mood for.'],
 };
 const outcomeOrder = ['favorite', 'enjoyed', 'quiet', 'disappointed'] as const;
+export const recreationOutcome = (score: number): EntertainmentOutcome => score >= 72 ? 'favorite' : score >= 54 ? 'enjoyed' : score >= 33 ? 'quiet' : 'disappointed';
 
 const gameScenes: Readonly<Partial<Record<string, readonly [string, string, string, string]>>> = {
   puzzle: ['I solved a puzzle that had stumped me for a while.', 'I worked out a satisfying solution.', 'I worked through a few puzzles at my own pace.', 'After getting stuck again, I put the puzzle down.'],
@@ -148,6 +149,18 @@ export function rememberEntertainment(life: Life, detail: EntertainmentReceipt, 
   life.entertainment = [...(life.entertainment ?? []).slice(-(entertainmentHistoryLimit - 1)), experience];
 }
 
+export function recordEntertainment(life: Life, category: Category, title: string, story: string, detail: EntertainmentReceipt,
+  outcome: EntertainmentOutcome, cost: number, effects: Effect) {
+  const before = life.character.attributes.happiness;
+  if (Object.hasOwn(venueEntertainment, detail.activity)) life.usedActions.push(entertainmentAttendance + detail.ref);
+  record(life, category, story, { ...effects, bank: -cost }, 'leisure', undefined, cost > 0 ? detail : undefined);
+  const receipt = cost > 0 ? life.transactions.length - 1 : undefined;
+  rememberEntertainment(life, detail, outcome, receipt);
+  const notice = enqueueNotice(life, title, resultMeter('Happiness', before, life.character.attributes.happiness));
+  noteEntertainmentMilestones(life, detail.activity, receipt);
+  return notice;
+}
+
 export function performEntertainment(life: Life, action: EntertainmentAction) {
   const option = entertainmentOptions(life, action.activity).find(({ ref }) => ref === action.ref);
   if (!option) return 'Choose something from the current listings.';
@@ -156,7 +169,6 @@ export function performEntertainment(life: Life, action: EntertainmentAction) {
   if (action.expectedPrice !== option.price) return 'The quote has changed. Review the updated price.';
   if (action.sequence !== recreationSequence(life)) return 'Choose the activity again to start a new session.';
   const { sequence, benefit } = useLeisureAllowance(life, option.price);
-  if (option.venue) life.usedActions.push(entertainmentAttendance + option.ref);
   const { happiness, health, stress } = life.character.attributes;
   const random = skillRandom(life.seed, `leisure:${life.year}:${action.activity}:${option.ref}:${sequence}`);
   const interest = entertainmentInterest(action.activity, option.ref);
@@ -170,12 +182,8 @@ export function performEntertainment(life: Life, action: EntertainmentAction) {
   const story = action.activity === 'games' ? gameScenes[option.ref] ?? followups.games : followups[action.activity];
   const open = introduction(life, action.activity, option);
   const text = random.next() < .36 ? `${story[grade]} ${open}` : `${open} ${story[grade]}`;
-  record(life, 'life', text, { happiness: gain, stress: relief, smarts: Number(learning), bank: -option.price },
-    'leisure', undefined, option.price > 0 ? detail : undefined);
-  const receipt = option.price ? life.transactions.length - 1 : undefined;
-  rememberEntertainment(life, detail, outcomeOrder[grade], receipt);
-  enqueueNotice(life, entertainmentTitles[action.activity], resultMeter('Happiness', happiness, life.character.attributes.happiness));
-  noteEntertainmentMilestones(life, action.activity, receipt);
+  recordEntertainment(life, 'life', entertainmentTitles[action.activity], text, detail, outcomeOrder[grade], option.price,
+    { happiness: gain, stress: relief, smarts: Number(learning) });
   discoverInterest(life, interest, outcomeOrder[grade], option.ref);
   return null;
 }

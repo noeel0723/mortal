@@ -138,6 +138,6 @@ export function personalMilestoneTitle(life: Life, id: string, ref: string) {
     case 'exceptional-project': return 'Exceptional Personal Project';
   }
   if (id.startsWith('hobby-years:')) return `${id.split(':').at(-1)} Active Years · ${skills[ref as SkillId]?.name ?? 'Hobby'}`;
-  const project = life.personalHobbies?.projects.find((item) => item.id === ref);
+  const project = life.personalHobbies?.projects.find((item) => item.id === ref) ?? life.personalHobbies?.archive?.find((item) => item.id === ref);
   return project ? `First Completed ${projectCatalog[project.kind].name}` : 'Personal Milestone';
 }

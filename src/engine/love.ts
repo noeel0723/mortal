@@ -4,8 +4,15 @@ import { venueFor } from '../data/localVenues.ts';
 import { policyForCity } from '../data/nationalPolicies.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
 import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
-import { cinemaListing, screeningPrice } from './cinema.ts';
-import { useLeisureAllowance } from './lifestyleProgress.ts';
+import { cinemaInterests, cinemaListing, cinemaParticipationIssue, screeningPrice } from './cinema.ts';
+import { leisureBudgetIssue, useLeisureAllowance } from './lifestyleProgress.ts';
+import { entertainmentLocationIssue, recordEntertainment, recreationOutcome } from './entertainment.ts';
+import { unspecifiedScreening } from './entertainmentTypes.ts';
+import type { EntertainmentOutcome, EntertainmentReceipt } from './entertainmentTypes.ts';
+import { discoverInterest, interestModifier } from './interests.ts';
+import { learnNpcPreference, recreationGuest, sharedInterestFit } from './npcRecreation.ts';
+import { medicalMobilityIssue } from './medicalFunction.ts';
+import { availability } from './socialContext.ts';
 import { meetInLaws } from './familyNetwork.ts';
 import { householdFor, settleHousehold } from './household.ts';
 import { datingGoals, datingIntent, isDatingApp, validDatingPreferences } from './dating.ts';
@@ -91,7 +98,8 @@ export function partnerDateOutcome(life: Life, person: Contact, activity: PaidRo
   const concern = visibleConcerns(life, person.id)[0]?.severity ?? 0;
   const random = npcRandom(life, `outing:${person.id}:${activity}:${film ?? tier}:${life.journal.length}`, life.year);
   const quality = Math.max(4, Math.min(97, Math.round(35 + compatibility * .18 + trust * .07 + traits.empathy * .05 +
-    (health + person.health - 120) * .10 + (shared ? 24 : interest ? 17 : 0) - stress * .20 - resentment * .22 - concern * .15 -
+    (health + person.health - 120) * .10 + (shared ? 24 : interest ? 17 : 0) +
+    (listing ? sharedInterestFit(life, person, cinemaInterests(listing.id)) : 0) - stress * .20 - resentment * .22 - concern * .15 -
     Math.abs(traits.sociability - option.sociability) * .25 - recentConnections(life, person.id) + contextualStyle(life, 'date', person) + random.integer(-24, 24))));
   const reception: [string, string] = quality >= 80 ? ['We got so caught up in it that neither of us checked the time.', 'We kept talking about our favorite parts afterward.'] :
     quality >= 62 ? ['We enjoyed ourselves and said we’d do it again sometime.', 'It put us both in a good mood.'] :
@@ -231,6 +239,14 @@ export function loveIssue(life: Life, action: LoveAction, checkPartnerPrice = tr
   if ('tier' in action && action.tier !== undefined && !dateTiers.includes(action.tier)) return 'Choose a valid option.';
   const film = 'film' in action ? action.film : undefined;
   if (film !== undefined && (kind !== 'movie' || (cinemaListing(film)?.year ?? Infinity) > life.year)) return 'Choose a film from the current listings.';
+  if (kind === 'movie') {
+    const issue = entertainmentLocationIssue(life, 4) ?? leisureBudgetIssue(life) ??
+      cinemaParticipationIssue(life) ?? medicalMobilityIssue(life, 4, person.id);
+    if (issue) return issue;
+    if (life.usedActions.includes(`partner-screening:${person.id}:${film ?? unspecifiedScreening}`)) {
+      return 'You’ve already planned this screening together this year.';
+    }
+  }
   if (checkPartnerPrice && isPaidRomanticActivity(kind) &&
     life.character.bank < partnerDatePrice(life, person, kind, 'tier' in action ? action.tier : undefined, film)) {
     return 'Your balance does not cover this activity.';
@@ -261,6 +277,7 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
   let story: string;
   let effect: Effect = {};
   let experience: { label: string; quality: number } | undefined;
+  let movie: { receipt: EntertainmentReceipt; outcome: EntertainmentOutcome; topics: string[] } | undefined;
   if (action.type === 'wedding') {
     const plan = weddingPlans[action.plan];
     title = 'Wedding Day';
@@ -341,23 +358,42 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
     const { action: activity } = action;
     const tier = 'tier' in action ? action.tier : undefined;
     const film = 'film' in action ? action.film : undefined;
+    const socialKey = activity === 'movie' ? 'shared-recreation' : activity;
+    const unavailable = activity === 'movie' && availability(life, person, { key: socialKey, location: 'local', demanding: true });
+    if (activity === 'movie') life.usedActions.push(`partner-screening:${person.id}:${film ?? unspecifiedScreening}`);
+    if (unavailable) {
+      trackConnection(life, person.id, socialKey);
+      recordNotice(life, 'community', 'Plans Fell Through', `I invited ${person.name} to the cinema. ${unavailable.reason}`);
+      return null;
+    }
     const outing = partnerDateOutcome(life, person, activity, tier, film);
-    const returns = socialReturn(life, person.id, activity);
+    const returns = activity === 'movie' ? Math.min(socialReturn(life, person.id, socialKey), socialReturn(life, person.id, 'movie')) :
+      socialReturn(life, person.id, activity);
     const warmth = Math.round((outing.quality >= 80 ? 6 : outing.quality >= 62 ? 3 : outing.quality >= 42 ? 0 : -3) * returns);
     title = dateActivities[activity].label;
     story = outing.story;
     const label = { date: 'Date Enjoyment', dinner: 'Dinner Enjoyment', movie: 'Movie Enjoyment' }[activity];
     experience = { label, quality: outing.quality };
-    trackConnection(life, person.id, activity);
+    trackConnection(life, person.id, socialKey);
     successfulContact(life, person);
     person.bond.affection = clamp(previous + warmth);
     person.bond.trust = clamp(person.bond.trust + (warmth === 6 ? 2 : 0));
     if (outing.quality >= 70 && returns >= .6) meaningfulTime(life, person, 'time', 4, activity);
     if (activity === 'date') boundaryEvidence(life, [person.id], 'date');
-    romanceHistory(life, person.id, story);
     const cost = partnerDatePrice(life, person, activity, tier, film);
-    const scale = activity === 'movie' ? useLeisureAllowance(life, cost).benefit : 1;
-    effect = { bank: -cost, happiness: warmth > 0 ? 2 * scale : Math.sign(warmth) * 2 };
+    if (activity === 'movie') {
+      const { sequence, benefit } = useLeisureAllowance(life, cost);
+      const { health, happiness, stress } = life.character.attributes;
+      const topics = film ? cinemaInterests(film) : [];
+      const outcome = recreationOutcome(53 + interestModifier(life, topics) + (happiness - 50) / 8 -
+        (100 - health) / 15 - stress / 12 + npcRandom(life, `partner-film:${person.id}:${sequence}`, life.year).integer(-25, 28));
+      movie = { receipt: { kind: 'entertainment', activity: 'cinema', ref: film ?? unspecifiedScreening,
+        city: person.city, sequence, party: { mode: 'partner', guests: [recreationGuest(person)], cost } }, outcome, topics };
+      story += outcome === 'disappointed' ? 'The screening itself wasn’t to my taste.' :
+        outcome === 'favorite' ? 'I was still thinking about the film on the way home.' : '';
+      effect = { happiness: outcome === 'favorite' ? Math.ceil(3 * benefit) : outcome === 'enjoyed' ? 2 * benefit : outcome === 'disappointed' ? -1 : 0 };
+    } else effect = { bank: -cost, happiness: Math.sign(warmth) * 2 };
+    romanceHistory(life, person.id, story);
   } else {
     const item = dateActivities[action.action];
     title = item.label;
@@ -383,7 +419,12 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
     effect = { happiness: Math.round(3 * resistance) };
   }
   remember(life, person, story);
-  const notice = recordNotice(life, 'community', title, story, effect, 'relationships');
+  const notice = movie ? recordEntertainment(life, 'community', title, story, movie.receipt, movie.outcome, movie.receipt.party!.cost, effect) :
+    recordNotice(life, 'community', title, story, effect, 'relationships');
+  if (movie) {
+    for (const topic of movie.topics) discoverInterest(life, topic, movie.outcome, movie.receipt.ref);
+    learnNpcPreference(life, person, movie.topics, (experience?.quality ?? 50) / 50 - 1);
+  }
   if (action.type === 'wedding') notice.details = { kind: 'wedding-names', person: person.id };
   else if (experience) notice.meter = resultMeter(experience.label, experience.quality, experience.quality);
   else notice.meter = resultMeter('Affection', previous, person.bond.affection);

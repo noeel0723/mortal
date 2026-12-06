@@ -19,8 +19,15 @@ export const clubs = {
     session: 'worked through a coding puzzle in pairs', project: 'built a small calendar for community events' },
   art: { name: 'Art Community', icon: 'art', skill: 'drawing', fee: 300,
     session: 'tried drawing the same scene in different styles', project: 'worked on a collage for the community hall' },
+  gaming: { name: 'Gaming Circle', icon: 'chess', skill: 'chess', fee: 0,
+    session: 'compared approaches to a cooperative puzzle game', project: 'organized a cooperative game night' },
+  cooking: { name: 'Cooking Club', icon: 'cooking', skill: 'cooking', fee: 250,
+    session: 'tried the same recipe and compared notes', project: 'assembled a recipe booklet for the next meeting' },
 } as const satisfies Record<string, Club>;
 export type ClubId = keyof typeof clubs;
+export const clubTopics = { reading: 'reading:fiction', film: 'movie:drama', football: 'sports:football', chess: 'hobby:chess',
+  music: 'music:classical', photography: 'subject:photography', programming: 'hobby:programming', art: 'subject:art',
+  gaming: 'games:puzzle', cooking: 'hobby:cooking' } as const satisfies Record<ClubId, string>;
 
 type Book = { title: string; author: string; genre: string; experience: string; skill?: SkillId; mood?: 'happiness' | 'smarts' | 'creativity' };
 export const books: Record<string, Book> = {

@@ -25,6 +25,7 @@ import type { SocialAction, SocialPerson, SocialState } from './socialTypes.ts';
 import type { SkillAction, SkillState } from './skillTypes.ts';
 import type { LifestyleAction, LifestyleState } from './lifestyleState.ts';
 import type { EntertainmentAction, EntertainmentExperience } from './entertainmentTypes.ts';
+import type { SocialRecreationAction, SocialRecreationState } from './socialRecreationTypes.ts';
 import type { PersonalHobbies, PersonalHobbyAction } from './personalHobbyTypes.ts';
 import type { WorldState } from './worldTypes.ts';
 import type { WealthAction, WealthState } from './wealthTypes.ts';
@@ -171,6 +172,7 @@ export type Life = {
   skills: SkillState;
   lifestyle?: LifestyleState;
   entertainment?: EntertainmentExperience[];
+  socialRecreation?: SocialRecreationState;
   personalHobbies?: PersonalHobbies;
   world: WorldState;
   wealth: WealthState;
@@ -194,6 +196,7 @@ export type Life = {
 };
 
 export type Action =
+  | SocialRecreationAction
   | IdentityAction
   | NightlifeAction
   | TravelAction

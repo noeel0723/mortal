@@ -42,8 +42,9 @@ export const venueEntertainment = {
 export type HomeEntertainment = keyof typeof homeEntertainment;
 export type VenueEntertainment = keyof typeof venueEntertainment;
 export type EntertainmentActivity = HomeEntertainment | VenueEntertainment;
-export type EntertainmentCategory = EntertainmentActivity | 'cinema';
+export type EntertainmentCategory = EntertainmentActivity | 'cinema' | 'books' | 'shared-hobby';
 export const entertainmentTitles = {
   movie: 'Watch a Movie', series: 'Watch a TV Series', documentary: 'Watch a Documentary', sports: 'Watch a Sports Match',
   games: 'Video Games', music: 'Music', concert: 'Concerts', museum: 'Museum', 'local-event': 'Local Events', cinema: 'Cinema',
+  books: 'Discuss a Book', 'shared-hobby': 'Shared Hobby',
 } as const satisfies Record<EntertainmentCategory, string>;

@@ -1,9 +1,13 @@
 import { libraryHobbies } from '../data/libraryEvents.ts';
-import { isSkillId, skills } from '../data/skills.ts';
+import { isSkillId, physicalSkill, skills } from '../data/skills.ts';
 import type { SkillId } from '../data/skills.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
+import { entertainmentCity, entertainmentLocationIssue, recordEntertainment } from './entertainment.ts';
 import { discoverInterest } from './interests.ts';
-import { useLeisureAllowance } from './lifestyleProgress.ts';
+import { leisureBudgetIssue, useLeisureAllowance } from './lifestyleProgress.ts';
+import { medicalMobilityIssue } from './medicalFunction.ts';
+import { familyRecreationIssue, learnNpcPreference, recreationGuest, sharedInterestFit } from './npcRecreation.ts';
+import { hobbySessionLimit } from './personalHobbyTypes.ts';
 import { hobbyParticipationCount, noteHobbyParticipation } from './personalHobbies.ts';
 import { friendshipExperience } from './friendships.ts';
 import { contactIssue } from './interactions.ts';
@@ -55,15 +59,22 @@ export function hobbyGroupContact(life: Life) {
 export function canShareHobby(life: Life, person: Contact) {
   const friends = 'friend' in person && person.friend && !npcProfile(life, person).formerFriend;
   const partner = activeFor(life, person.id);
-  return friends || partner;
+  return friends || partner || isFamily(life, person.id);
 }
 
 export function sharedHobbyIssue(life: Life, person: Contact, id: SkillId) {
   const blocked = openingIssue(life) ?? contactIssue(life, person);
   if (blocked) return blocked;
   if (!isSkillId(id) || !canShareHobby(life, person) || !sharedHobbies(life, person).includes(id)) return 'Choose a hobby you share with a friend or partner.';
-  const meeting = inPersonIssue(life, person, 'local');
+  const effort = physicalSkill(id) || id === 'dance' ? 11 : undefined;
+  const meeting = inPersonIssue(life, person, 'local') ?? entertainmentLocationIssue(life, effort) ??
+    familyRecreationIssue(life, person) ?? (effort === undefined ? null : medicalMobilityIssue(life, effort, person.id)) ?? leisureBudgetIssue(life);
   if (meeting) return meeting;
+  if (person.city !== entertainmentCity(life) && !life.travel?.active?.companions.some(({ id }) => id === person.id)) {
+    return 'You need to be in the same city.';
+  }
+  if (life.usedActions.includes(`shared-hobby-attempt:${person.id}`)) return 'You’ve already invited them to practice this year.';
+  if (hobbyParticipationCount(life, id) >= hobbySessionLimit) return 'You’ve finished this hobby’s sessions for the year.';
   if (Math.min(person.age, life.character.age) < skills[id].age) return `Available from age ${skills[id].age}.`;
   return null;
 }
@@ -72,10 +83,13 @@ export function spendTimeOnHobby(life: Life, person: Contact, id: SkillId) {
   const issue = sharedHobbyIssue(life, person, id);
   if (issue) return issue;
   const name = skills[id].name;
-  const occasion = { key: `hobby:${id}`, location: 'local', demanding: true } as const;
+  const topic = `hobby:${id}`;
+  const occasion = { key: 'shared-recreation', location: 'local', demanding: physicalSkill(id) || id === 'dance',
+    affinity: sharedInterestFit(life, person, [topic]), topic } as const;
   const unavailable = availability(life, person, occasion);
   const outcome = contextualOutcome(life, person, occasion);
   trackConnection(life, person.id, occasion.key);
+  life.usedActions.push(`shared-hobby-attempt:${person.id}`);
   if (unavailable) {
     recordNotice(life, 'community', 'Maybe Another Time', `I invited ${person.name} to practice ${name}. ${unavailable.reason}`);
     return null;
@@ -86,19 +100,21 @@ export function spendTimeOnHobby(life: Life, person: Contact, id: SkillId) {
   const bond = person.bond;
   const before = bond.affection;
   bond.affection = clamp(before + Math.round(4 * outcome.weight));
-  bond.compatibility = clamp(bond.compatibility + Math.round(2 * outcome.weight));
   bond.familiarity = clamp(bond.familiarity + Math.round(3 * Math.max(0, outcome.weight)));
-  const { benefit } = useLeisureAllowance(life);
+  const { benefit, sequence } = useLeisureAllowance(life);
   if (benefit > 0 && outcome.weight >= .35 && hobbyParticipationCount(life, id) === 0) incidentalPractice(life, id, 1, 45);
   remember(life, person, story, outcome.weight <= -.60);
   recordSocialExperience(life, person, occasion.key, outcome.weight, story);
   friendshipExperience(life, person, outcome.weight);
   const moodScale = outcome.weight > 0 ? benefit : 1;
-  recordNotice(life, 'community', 'A Shared Interest', story, { happiness: Math.round(3 * outcome.weight * moodScale),
-    stress: Math.round(-2 * outcome.weight * moodScale) }).meter =
-    resultMeter('Affection', before, bond.affection);
+  const enjoyment = outcome.weight > .7 ? 'favorite' : outcome.weight >= .35 ? 'enjoyed' : outcome.weight <= -.35 ? 'disappointed' : 'quiet';
+  recordEntertainment(life, 'community', 'A Shared Interest', story, {
+    kind: 'entertainment', activity: 'shared-hobby', ref: id, city: entertainmentCity(life), sequence,
+    party: { mode: isFamily(life, person.id) ? 'family' : 'social', guests: [recreationGuest(person)], unitPrice: 0, cost: 0 },
+  }, enjoyment, 0, { happiness: Math.round(3 * outcome.weight * moodScale), stress: Math.round(-2 * outcome.weight * moodScale) })
+    .meter = resultMeter('Affection', before, bond.affection);
   noteHobbyParticipation(life, id);
-  discoverInterest(life, `hobby:${id}`, outcome.weight > .7 ? 'favorite' : outcome.weight >= .35 ? 'enjoyed' :
-    outcome.weight <= -.35 ? 'disappointed' : 'quiet', 'shared-hobby');
+  discoverInterest(life, topic, enjoyment, 'shared-hobby');
+  learnNpcPreference(life, person, [topic], outcome.weight);
   return null;
 }

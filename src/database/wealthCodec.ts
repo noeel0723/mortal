@@ -191,7 +191,8 @@ export function validateWealth(life: Life) {
           (category !== 'victim-loss' && category !== 'victim-compensation' && category !== 'civil-legal')) return false;
         break;
       case 'entertainment':
-        if (category !== 'leisure' || amount >= 0 || incomeSources !== undefined) return false;
+        if (category !== 'leisure' || amount >= 0 || incomeSources !== undefined ||
+          (detail.party !== undefined && (!detail.party || detail.party.cost !== -amount))) return false;
         break;
       case 'savings':
         if (!signed(detail.delta) || (category === 'savings-transfer' ? amount !== -detail.delta :

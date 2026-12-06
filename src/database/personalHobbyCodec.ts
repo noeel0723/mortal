@@ -49,10 +49,16 @@ export function validatePersonalHobbies(life: Life) {
   const starts = new Map<number, number>();
   let unfinished = 0;
   let currentSessions = 0;
+  const archive = state.archive === undefined ? [] : state.archive;
+  if (!Array.isArray(archive) || archive.length + state.projects.length > (year - born + 1) * projectStartsPerYear) return false;
+  const projects = [...archive, ...state.projects];
+  const byId = new Map(projects.map((item) => [item?.id, item]));
   let started = born;
-  for (const [index, item] of state.projects.entries()) {
+  for (let index = 0; index < projects.length; index++) {
+    const item = byId.get(`project-${index + 1}`);
+    if (!item) return false;
     if (!object(item) || !Object.hasOwn(projectCatalog, item.kind) || !isSkillId(item.skill) ||
-      !projectStatuses.includes(item.status) || item.id !== `project-${index + 1}` || !projectTitleValid(item.title)) return false;
+      !projectStatuses.includes(item.status) || !projectTitleValid(item.title)) return false;
     const definition = projectCatalog[item.kind];
     const skillStart = life.skills.entries[item.skill]?.firstYear;
     if (skillStart == null || !(definition.skills as readonly string[]).includes(item.skill) ||
@@ -61,6 +67,15 @@ export function validatePersonalHobbies(life: Life) {
     const count = (starts.get(started) ?? 0) + 1;
     if (count > projectStartsPerYear) return false;
     starts.set(started, count);
+  }
+  for (const archived of archive) {
+    if (!object(archived) || 'sessions' in archived || 'progress' in archived || !date(archived.ended, archived.started, year - 1) ||
+      (archived.status === 'completed' ? !integer(archived.quality, 0, 100) :
+        archived.status !== 'abandoned' || archived.quality !== undefined)) return false;
+  }
+  for (const item of state.projects) {
+    const definition = projectCatalog[item.kind];
+    const started = item.started;
     if (!integer(item.sessions, 0, (year - started + 1) * projectSessionsPerProject) ||
       !integer(item.craft, 0, item.sessions * 100) || !integer(item.progress, 0, Math.min(100, item.sessions * definition.ceiling))) return false;
     if (item.sessions === 0 ? item.lastWork !== undefined || item.sessionsThisYear !== 0 :
@@ -90,7 +105,6 @@ export function validatePersonalHobbies(life: Life) {
       (!experiences.some((item) => item.activity === category && item.year === first) &&
         !(experiences.length === entertainmentHistoryLimit && first <= experiences[0]!.year))) return false;
   }
-  const projects = state.projects;
   const firstOn = (dates: number[]) => dates.length ? Math.min(...dates) : undefined;
   for (const [id, item] of Object.entries(state.milestones)) {
     if (!object(item) || !date(item.year) || typeof item.ref !== 'string') return false;
@@ -102,7 +116,7 @@ export function validatePersonalHobbies(life: Life) {
       if (!isSkillId(item.ref) || state.hobbies[item.ref]?.firstStarted !== item.year ||
         firstOn(Object.values(state.hobbies).flatMap((record) => record?.firstStarted === undefined ? [] : [record.firstStarted])) !== item.year) return false;
     } else if (id === 'first-project') {
-      if (project !== projects[0] || project?.started !== item.year) return false;
+      if (project !== byId.get('project-1') || project?.started !== item.year) return false;
     } else if (id === 'first-completion' || id.startsWith('completed:') || id === 'exceptional-project') {
       if (project?.status !== 'completed' || project.ended !== item.year ||
         (id.startsWith('completed:') && id !== `completed:${project.kind}`) ||

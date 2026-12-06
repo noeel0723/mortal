@@ -35,11 +35,15 @@ export type HobbyRecord = { firstStarted?: number; activeSince?: number; lastPra
   years: number; streak: number; best: number; sessionsThisYear: number };
 export type CreativeProject = { id: string; kind: ProjectKind; skill: SkillId; title: string; started: number; status: ProjectStatus;
   progress: number; sessions: number; craft: number; lastWork?: number; sessionsThisYear: number; ended?: number; quality?: number };
+export type ArchivedProject = Pick<CreativeProject, 'id' | 'kind' | 'skill' | 'title' | 'started' | 'quality'> &
+  { status: 'completed' | 'abandoned'; ended: number };
+export type PersonalProject = CreativeProject | ArchivedProject;
 export type PersonalMilestone = { year: number; ref: string };
 export type PersonalHobbies = {
   interests: Record<string, InterestRecord>;
   hobbies: Partial<Record<SkillId, HobbyRecord>>;
   projects: CreativeProject[];
+  archive?: ArchivedProject[];
   milestones: Record<string, PersonalMilestone>;
   categories: Partial<Record<EntertainmentCategory, number>>;
   books: Record<string, number>;

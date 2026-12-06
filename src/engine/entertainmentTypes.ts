@@ -6,7 +6,10 @@ export const entertainmentOutcomes = ['favorite', 'enjoyed', 'quiet', 'disappoin
 export type EntertainmentOutcome = typeof entertainmentOutcomes[number];
 export const entertainmentHistoryLimit = 24;
 export const entertainmentAttendance = 'entertainment:attended:';
-export type EntertainmentReceipt = { kind: 'entertainment'; activity: EntertainmentCategory; ref: string; city: City; sequence: number };
+export type RecreationGuest = { id: string; name: string; age: number };
+export type RecreationParty = { mode: 'social' | 'family' | 'partner'; guests: RecreationGuest[]; cost: number; unitPrice?: number };
+export const unspecifiedScreening = 'legacy-screening';
+export type EntertainmentReceipt = { kind: 'entertainment'; activity: EntertainmentCategory; ref: string; city: City; sequence: number; party?: RecreationParty };
 export type EntertainmentExperience = Omit<EntertainmentReceipt, 'kind'> & {
   year: number;
   outcome: EntertainmentOutcome;

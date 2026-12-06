@@ -235,6 +235,9 @@ export function Play({ life, page, personId, go, home, newLife }: {
             onClick={() => void dispatch(action).then((saved) => { if (saved && destination) go(destination); })}>{label}</Button>)}
           {canOpenDoctors && <Button icon="medical" disabled={busy}
             onClick={() => void dispatch(dismiss).then((saved) => { if (saved) go('doctor', careOrigin); })}>Open Doctors</Button>}
+          {dismiss?.type === 'acknowledge-event' && life.socialRecreation?.invitation?.status === 'pending' &&
+            life.socialRecreation.invitation.entry === dismiss.entry && <Button disabled={busy}
+            onClick={() => void dispatch(dismiss).then((saved) => { if (saved) go('recreation-invitation'); })}>Review Invitation</Button>}
           {dismiss && incarcerated && popup.title === 'Prison Admission' && <Button icon="court" disabled={busy}
             onClick={() => void dispatch(dismiss).then((saved) => { if (saved) go('prison'); })}>Open Prison</Button>}
           {dismiss && (popup.title === 'Victim Incident' || popup.title === 'Civil Dispute') && <Button icon="court" disabled={busy}

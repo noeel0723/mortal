@@ -35,7 +35,7 @@ export function noteLifestyle(life: Life, habit: Habit, cost = 0) {
 }
 
 export function recreationUsed(life: Life) {
-  const loggedCinema = life.entertainment?.filter(({ year, activity }) => year === life.year && activity === 'cinema').length ?? 0;
+  const loggedCinema = life.entertainment?.filter(({ year, activity, party }) => year === life.year && activity === 'cinema' && !party).length ?? 0;
   // Old saves counted cinema separately. Include those screenings in the current
   // allowance without rewriting the saved counters or counting new tickets twice.
   const earlierCinema = Math.max(0, (life.skills.annual.lifestyle.movie ?? 0) - loggedCinema);
@@ -59,15 +59,17 @@ export function recreationBenefit(life: Life) {
 export function useLeisureAllowance(life: Life, cost = 0, habit: Habit = 'recreation') {
   const sequence = recreationSequence(life);
   const benefit = recreationBenefit(life);
-  if (sequence > recreationLimit) {
-    if (cost) noteLifestyle(life, habit, cost);
-    return { sequence: 0, benefit: 0 };
-  }
+  if (sequence > recreationLimit) throw new Error('Recreation must be eligible before settlement.');
   const current = ensured(life).current;
   current.recreation = sequence;
   if (benefit > 0) current.leisure++;
   noteLifestyle(life, habit, cost);
   return { sequence, benefit };
+}
+
+// Reading and supportive conversations have their own participation rules.
+export function optionalLeisureBenefit(life: Life, habit: Habit = 'recreation') {
+  return leisureBudgetIssue(life) ? 0 : useLeisureAllowance(life, 0, habit).benefit;
 }
 
 export function noteLifestyleRest(life: Life) {
@@ -156,7 +158,7 @@ export function lifestyleActionIssue(life: Life, action: LifestyleAction): strin
     const person = findContact(life, action.person);
     if (!Object.hasOwn(togetherLabels, action.activity) || age < 6 || !person || !eligibleCompanion(life, person)) return 'Choose an eligible family member, friend, or partner.';
     if (action.activity !== 'support') {
-      const location = inPersonIssue(life, person, 'local');
+      const location = inPersonIssue(life, person, 'local') ?? leisureBudgetIssue(life);
       if (location) return location;
     }
     if (action.activity === 'exercise' && (age < 8 || person.age < 8 || Math.min(attributes.health, person.health) < 43 || illness(life) === 'severe')) {
@@ -166,8 +168,6 @@ export function lifestyleActionIssue(life: Life, action: LifestyleAction): strin
       const medical = medicalMobilityIssue(life, 9) ?? medicalMobilityIssue(life, 9, person.id);
       if (medical) return medical;
     }
-    const limit = leisureBudgetIssue(life);
-    if (limit) return limit;
   }
   return null;
 }
@@ -269,7 +269,7 @@ export function performAdvancedLifestyle(life: Life, action: LifestyleAction) {
     const activity = { walk: 'took a gentle walk', exercise: 'exercised', meal: 'shared a meal', outing: 'went on a quiet outing', support: 'talked about what was on my mind' }[action.activity];
     const text = `${person.name} and I ${activity}. ${outcome.note}`;
     const habit = { walk: 'physical', exercise: 'physical', meal: 'nutrition', outing: 'recreation', support: 'coping' }[action.activity] as Habit;
-    const { benefit } = useLeisureAllowance(life, 0, habit);
+    const benefit = action.activity === 'support' ? optionalLeisureBenefit(life, habit) : useLeisureAllowance(life, 0, habit).benefit;
     const contact = state.contacts[person.id];
     if (contact && action.activity === 'exercise') state.contacts[person.id] = { ...contact,
       activity: clamp(contact.activity + Number(outcome.weight >= .35)), readiness: clamp(contact.readiness - 3) };

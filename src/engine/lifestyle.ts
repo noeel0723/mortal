@@ -1,6 +1,6 @@
 import { money } from '../i18n/en.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
-import { useLeisureAllowance } from './lifestyleProgress.ts';
+import { leisureBudgetIssue, useLeisureAllowance } from './lifestyleProgress.ts';
 import { openingIssue, skillRandom } from './skills.ts';
 import { skillLimits } from './skillTypes.ts';
 import type { Life } from './types.ts';
@@ -12,6 +12,8 @@ export function dayTripIssue(life: Life) {
   if (blocked) return blocked;
   if (life.character.age < dayTrip.age) return `Available from age ${dayTrip.age}.`;
   if ((life.skills.annual.lifestyle['day-trip'] ?? 0) >= skillLimits.lifestyleBenefits) return null;
+  const limit = leisureBudgetIssue(life);
+  if (limit) return limit;
   return life.character.bank < dayTrip.cost ? `You need ${money(dayTrip.cost)} for this activity.` : null;
 }
 
