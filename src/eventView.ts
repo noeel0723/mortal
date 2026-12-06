@@ -12,6 +12,9 @@ import { professionalChoices } from './data/professionalEvents.ts';
 import { professionalDecisionContext, professionalDecisionText } from './engine/professionalDecisions.ts';
 import { interviewQuestion } from './engine/interview.ts';
 import { eventTitle } from './engine/eventNotices.ts';
+import { caseId, playerPatient } from './engine/healthTypes.ts';
+import { recommendedCare } from './engine/medicalCare.ts';
+import { careCostRows, illnessName, illnessSeverity, illnessStatus } from './healthView.ts';
 import { drivingIssue } from './engine/familyDriving.ts';
 import { birthParents, surname } from './engine/familyNames.ts';
 import { eventStory, libraryGuest } from './engine/library.ts';
@@ -250,6 +253,34 @@ export function eventPopup(life: Life): EventPopup | undefined {
   const entry = life.journal[notice.entry]!;
   const dismiss = { type: 'acknowledge-event', entry: notice.entry } as const;
   const detail = notice.details;
+  if (detail?.kind === 'medical-care') {
+    const condition = life.illnesses.find((item) => item.patient === playerPatient && caseId(item) === detail.caseId);
+    const care = condition && !life.character.causeOfDeath ? recommendedCare(life, condition) : undefined;
+    const option = care?.option;
+    const alternative = care?.alternative;
+    const choice = option?.action.type === 'medical' && option.action.visit.service === 'plan' ? undefined : option;
+    const reply = (response: Extract<Action, { type: 'respond-medical' }>['response']): Action =>
+      ({ type: 'respond-medical', entry: notice.entry, response });
+    const profileRows = condition ? [
+      { label: condition.diagnosis === 'diagnosed' ? 'Diagnosis' : 'Symptoms', value: illnessName(condition) },
+      { label: 'Severity', value: illnessSeverity(condition) },
+      { label: 'Current status', value: illnessStatus(condition) },
+      ...(entry.changes.bank ? [{ label: 'Paid for this visit', value: money(-entry.changes.bank) }] : []),
+      ...(option ? careCostRows(option) : []),
+      ...(alternative ? careCostRows(alternative, 'Therapy · ') : []),
+    ] : undefined;
+    return {
+      key: `notice-${notice.entry}`, title: notice.title, category: categories.health, profileRows,
+      text: [entry.text, care?.summary, option?.issue, alternative?.issue && `Therapy: ${alternative.issue}`].filter(Boolean).join(' '),
+      ...(choice ? {} : { dismiss }),
+      actions: choice ? [
+        { label: choice.label, icon: 'medical', action: reply('accept'), disabled: !!choice.issue, tone: 'primary' },
+        ...(alternative ? [{ label: alternative.label, icon: 'thoughts' as const, action: reply('alternative'), disabled: !!alternative.issue }] : []),
+        { label: 'Decide Later', icon: 'calendar', action: reply('later'), tone: 'quiet' },
+        { label: 'Decline', icon: 'decline', action: reply('decline'), tone: 'quiet' },
+      ] : [{ label: 'Continue', icon: 'next', action: dismiss }],
+    };
+  }
   if (detail?.kind === 'casual-followup') {
     const person = findContact(life, detail.person);
     const answer = (response: CasualResponse): Action => ({ type: 'respond-casual', entry: notice.entry, response });

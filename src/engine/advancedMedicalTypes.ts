@@ -2,7 +2,7 @@ import type { Specialty } from '../data/medicalCatalog.ts';
 import type { CountryId } from '../data/geography.ts';
 import type { City } from './types.ts';
 
-export const medicalServices = ['specialist', 'therapy', 'medication', 'rehab', 'hospital', 'plan', 'caregiving',
+export const medicalServices = ['assessment', 'specialist', 'therapy', 'medication', 'rehab', 'hospital', 'plan', 'caregiving',
   'checkup', 'cardiometabolic', 'dental-exam', 'eye-exam', 'respiratory-vaccine', 'prenatal', 'coverage'] as const;
 export type MedicalService = typeof medicalServices[number];
 export const clinicScreenings = ['checkup', 'cardiometabolic', 'dental-exam', 'eye-exam', 'respiratory-vaccine', 'prenatal'] as const;
@@ -46,6 +46,7 @@ export type AdvancedMedical = {
   pressure?: { year: number; exposure: number };
 };
 export type MedicalVisit =
+  | { service: 'assessment'; caseId: string }
   | { service: 'specialist' | 'therapy' | 'medication' | 'rehab' | 'caregiving'; caseId: string }
   | { service: 'hospital'; caseId: string; step: 'admit' | 'treat' | 'monitor' | 'discharge' }
   | { service: 'plan'; caseId: string; change: 'review' | 'pause' | 'resume' }

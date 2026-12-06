@@ -32,6 +32,7 @@ import { postFreelanceAd } from './freelance.ts';
 import { enqueueNotice, eventTitle, recordNotice, resultMeter } from './eventNotices.ts';
 import { recordStudyPractice, studyPracticeBenefit } from './academicFeedback.ts';
 import { onMedicalLeave } from './medicalFunction.ts';
+import { respondToMedicalCare } from './medicalCare.ts';
 import { professionalEvent } from './careerTypes.ts';
 import { finishProfessionalTraining } from './professionalDevelopment.ts';
 import { answerProfessionalDecision, offerProfessionalDecision } from './professionalDecisions.ts';
@@ -124,7 +125,7 @@ export function isAcademicActivity(activity: Activity): activity is AcademicActi
 const importantYearlyNotices = new Set([
   'Graduation', 'Academic Dismissal', 'Enrollment Terminated', 'Scholarship Warning', 'Scholarship Ended',
   'Promotion', 'Demotion', 'Dismissal', 'Layoff', 'Conditional Job Offer', 'Admission Offer',
-  'Pregnancy', 'Pregnancy Loss', 'A New Sibling', 'Adoption Day', 'Serious Diagnosis', 'Serious Symptoms', 'Symptoms Worsened', 'Hospital Admission',
+  'Pregnancy', 'Pregnancy Loss', 'A New Sibling', 'Adoption Day', 'Serious Diagnosis', 'Serious Symptoms', 'Symptoms Worsened', 'Hospital Admission', 'Treatment Plan Paused',
   'Victim Incident', 'Civil Dispute', 'Prison Admission', 'Released on Parole', 'Sentence Completed',
   'Adoption Application Closed', 'A Friendship Ended', 'Conditional Immigration Approval', 'Immigration Application Approved',
 ]);
@@ -481,6 +482,11 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     }
     case 'respond-casual': {
       const issue = answerCasualFollowup(life, action.entry, action.response);
+      if (issue) return { error: issue };
+      break;
+    }
+    case 'respond-medical': {
+      const issue = respondToMedicalCare(life, action);
       if (issue) return { error: issue };
       break;
     }

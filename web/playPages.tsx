@@ -75,7 +75,7 @@ import type { FinanceControl } from '../src/wealthView';
 import { activeCoworkers, supervisorFor } from '../src/engine/workplace';
 import { caseId, playerPatient } from '../src/engine/healthTypes';
 import { reproductiveServices } from '../src/engine/reproductiveHealth';
-import { careSelection, careServices, illnessSummary, profileHealthRows } from '../src/healthView';
+import { careSelection, careServices, illnessName, illnessSeverity, illnessStatus, profileHealthRows } from '../src/healthView';
 import { clinicDetails, healthcareFacts, medicalMenus } from '../src/medicalView';
 import {
   academicActivities, academicControl, academicRecordGroups, availableProgramGroups, educationOverview, enrollmentControls,
@@ -664,6 +664,7 @@ function AppointmentDialog({ title, icon, appointments, close, children }: {
         {option.reputation !== undefined && <PageMeter label="Reputation" value={option.reputation} />}
         {option.payment?.gross ? <Rows items={medicalCostRows(option.payment)} /> :
           option.coverage && <p className="healthcare-hint">{option.coverage}</p>}
+        {option.annualFee && <Rows items={[{ label: 'Estimated cost per Age Up', value: option.annualFee }]} />}
         {option.asksParent && <p className="healthcare-hint">Booking this visit asks a parent to cover the fee.</p>}
         {option.issue && <p className="healthcare-hint">{option.issue}</p>}
       </div>)}
@@ -678,7 +679,7 @@ function DoctorsPage({ life, detail, go }: { life: Life; detail?: string; go: Na
     initialService ? { service: initialService } : undefined);
   const name = patient === playerPatient ? 'You' : doctorCases(life, patient).length ? findContact(life, patient)?.name : undefined;
   const view = selection && doctorAppointments(life, selection.service, patient, selection.caseId);
-  const info = selection && (selection.service === 'dental' ? medicalMenus.dental : doctorServices[selection.service]);
+  const info = selection && doctorServices[selection.service];
   return <>
     <FlatDirectory label="Doctor services">
       {doctorServiceIds.map((service) => <MenuRow key={service} {...doctorServices[service]} opensDialog
@@ -687,17 +688,20 @@ function DoctorsPage({ life, detail, go }: { life: Life; detail?: string; go: Na
     {selection && info && view && !life.pending && !life.notices.length &&
       <AppointmentDialog title={info.title} icon={info.icon} appointments={view.appointments} close={() => setSelection(undefined)}>
         {view.current && <div className="healthcare-patient">
-          <strong>{name}</strong>
-          {view.caseLabels.length > 1 ? <label>Medical Case
+          {patient !== playerPatient && <strong>{name}</strong>}
+          {view.caseLabels.length > 1 && <label>Condition
             <select value={caseId(view.current)} disabled={busy}
               onChange={(event) => setSelection({ service: selection.service, caseId: event.target.value })}>
               {view.caseLabels.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
             </select>
-          </label> : <p>{illnessSummary(view.current)}</p>}
-          {view.current.clinical?.hospital && <p>Hospital: {view.current.clinical.hospital.stage}</p>}
-          {view.current.clinical?.plan?.followUp && <p>Plan follow-up: {view.current.clinical.plan.followUp}</p>}
+          </label>}
+          <Rows items={[
+            { label: view.current.diagnosis === 'diagnosed' ? 'Diagnosis' : 'Symptoms', value: illnessName(view.current) },
+            { label: 'Severity', value: illnessSeverity(view.current) },
+            { label: 'Current status', value: illnessStatus(view.current) },
+          ]} />
         </div>}
-        {!view.appointments.length && <p>{view.empty}</p>}
+        {view.summary ? <p>{view.summary}</p> : !view.appointments.length && <p>There is no appointment available for this patient here.</p>}
         {view.prescription && <>
           <p>{view.prescription}</p>
           <Button icon="glasses" onClick={() => go('accessories', detail ? `doctor~${detail}` : 'doctor')}>Manage Prescription Frames</Button>
@@ -708,15 +712,19 @@ function DoctorsPage({ life, detail, go }: { life: Life; detail?: string; go: Na
 
 function MedicalRecordsPage({ life }: { life: Life }) {
   const { clearMessage } = useGame();
-  const [selection, setSelection] = useState<'history' | 'coverage'>();
-  const view = selection && clinicDetails(life, selection);
+  const [selection, setSelection] = useState<'history' | 'coverage' | 'preventive'>();
+  const view = selection === 'preventive' ? {
+    rows: [], options: (['screening', 'vaccinations'] as const).flatMap((menu) => clinicDetails(life, menu).options),
+  } : selection && clinicDetails(life, selection);
+  const sections = { history: medicalMenus.history, coverage: medicalMenus.coverage,
+    preventive: { title: 'Preventive Care', icon: 'syringe', detail: 'Optional screenings and vaccination.' } } as const;
   return <>
     <FlatDirectory label="Health records">
-      {(['history', 'coverage'] as const).map((item) => <MenuRow key={item} {...medicalMenus[item]} opensDialog
+      {(['history', 'coverage', 'preventive'] as const).map((item) => <MenuRow key={item} {...sections[item]} opensDialog
         onClick={() => { clearMessage(); setSelection(item); }} />)}
     </FlatDirectory>
     {selection && view && !life.pending && !life.notices.length &&
-      <AppointmentDialog {...medicalMenus[selection]} appointments={view.options.map(clinicalAppointment)} close={() => setSelection(undefined)}>
+      <AppointmentDialog {...sections[selection]} appointments={view.options.map(clinicalAppointment)} close={() => setSelection(undefined)}>
         <Rows items={view.rows} />
       </AppointmentDialog>}
   </>;

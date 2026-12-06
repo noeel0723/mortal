@@ -2,7 +2,7 @@ import { worldForCity } from './internationalWorld.ts';
 import { careRiskFactor } from './personalStyle.ts';
 import { clinicalDefinition, clinicalIds, specialties } from '../data/medicalCatalog.ts';
 import type { ClinicalDefinition, ClinicalId } from '../data/medicalCatalog.ts';
-import { advanceHospital, clinicalState, inpatient, localSpecialist } from './advancedMedical.ts';
+import { advanceHospital, annualCarePayment, clinicalState, hospitalProcedure, inpatient, leaveWithoutProcedure, localSpecialist } from './advancedMedical.ts';
 import type { MedicalEvent } from './advancedMedicalTypes.ts';
 import { recordNotice } from './eventNotices.ts';
 import { canAccompany, caseVisibleToPlayer, startIllness } from './health.ts';
@@ -34,8 +34,12 @@ function actor(life: Life, condition: IllnessCase, npc?: Contact) {
 function annualRecord(life: Life, condition: IllnessCase, event: MedicalEvent, detail: string, npc?: Contact) {
   medicalEntry(life, { patient: condition.patient, event, detail }, condition);
   if (caseVisibleToPlayer(life, condition, npc)) {
-    const seriousDiagnosis = event === 'diagnosis' && (condition.level === 'severe' || condition.urgent || condition.illness === 'cancer');
-    recordNotice(life, 'health', seriousDiagnosis ? 'Serious Diagnosis' : 'Medical Update', detail);
+    const serious = condition.level === 'severe' || condition.urgent || condition.illness === 'cancer';
+    if (serious && (event === 'diagnosis' || event === 'complication')) {
+      const notice = recordNotice(life, 'health', event === 'diagnosis' ? 'Serious Diagnosis' : 'Symptoms Worsened', detail,
+        npc ? undefined : { energy: -3, stress: 2 });
+      if (!npc) notice.details = { kind: 'medical-care', caseId: caseId(condition) };
+    } else record(life, 'health', detail);
   }
 }
 
@@ -51,17 +55,16 @@ function automaticFollowUp(life: Life, condition: IllnessCase, npc?: Contact) {
   if (plan?.status !== 'active' || plan.followUp > life.year || plan.last >= life.year) return;
   const city = npc?.city ?? life.character.city;
   const profile = npc && ensureNpc(life, npc);
-  const charge = medicalPayment(life, healthExpense(worldForCity(life, city), city, plan.annualBase), { city, insured: !npc, patient: npc,
-    service: plan.kind === 'therapy' ? 'mental' : plan.kind === 'medication' ? 'medication' : 'consultation',
-    noCharge: (npc?.age ?? life.character.age) < 18 && plan.kind === 'therapy' });
+  const charge = annualCarePayment(life, plan.kind, plan.annualBase, npc);
   if ((profile?.savings ?? life.character.bank) < charge.patient) {
     plan.status = 'paused';
     plan.adherence = Math.max(0, plan.adherence - 10);
-    if (!npc) recordNotice(life, 'health', 'Treatment Plan Paused', 'My treatment plan was paused because I could not cover this year’s follow-up.');
+    if (!npc) recordNotice(life, 'health', 'Treatment Plan Paused',
+      `Care for ${clinicalDefinition(condition.illness)!.name.toLowerCase()} paused because I could not cover the cost.`);
     return;
   }
   if (profile) profile.savings -= charge.patient;
-  const detail = 'The planned annual follow-up took place.';
+  const detail = `Ongoing care for ${clinicalDefinition(condition.illness)!.name.toLowerCase()} continued this year.`;
   medicalEntry(life, { patient: condition.patient, event: 'treatment', detail, expense: commitMedicalPayment(life, charge) }, condition, !npc);
   if (!npc) record(life, 'health', detail, { bank: -charge.patient }, 'medical');
   plan.last = life.year;
@@ -81,11 +84,24 @@ export function progressClinicalCase(life: Life, condition: IllnessCase, definit
   if (inpatient(condition)) {
     if (!npc) medicalState(life).leave = life.year;
     if (!npc && !renew) return false;
-    const city = state.hospital!.city;
-    const first = state.hospital?.stage === 'admitted' ? advanceHospital(life, condition, 'treat', city) :
-      state.hospital?.stage === 'treated' ? advanceHospital(life, condition, 'monitor', city) : advanceHospital(life, condition, 'discharge', city);
-    annualRecord(life, condition, first.event, first.detail, npc);
-    return false;
+    const episode = state.hospital!;
+    const { city } = episode;
+    if (!npc && episode.stage === 'admitted' && hospitalProcedure(condition)) {
+      leaveWithoutProcedure(life, condition, 'I left the hospital after stabilization. The recommended procedure was still pending.');
+    } else {
+      const step = episode.stage === 'admitted' ? 'treat' : episode.stage === 'treated' ? 'monitor' : 'discharge';
+      const first = advanceHospital(life, condition, step, city);
+      annualRecord(life, condition, first.event, first.detail, npc);
+      if (!npc && step !== 'discharge') {
+        if (step === 'treat') {
+          const monitoring = advanceHospital(life, condition, 'monitor', city);
+          annualRecord(life, condition, monitoring.event, monitoring.detail);
+        }
+        const discharge = advanceHospital(life, condition, 'discharge', city);
+        annualRecord(life, condition, discharge.event, discharge.detail);
+      }
+      return false;
+    }
   }
 
   if (npc && definition.hospital && condition.urgent && (state.hospital?.last ?? -1) < life.year) {

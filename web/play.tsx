@@ -153,7 +153,7 @@ export function Play({ life, page, personId, go, home, newLife }: {
     </div>
   )) : undefined;
   const dismiss = popup?.dismiss;
-  const medicalResult = dismiss?.type === 'acknowledge-event' ? medicalResultRows(life, dismiss.entry) : [];
+  const medicalResult = dismiss?.type === 'acknowledge-event' && life.notices[0]?.details?.kind !== 'medical-care' ? medicalResultRows(life, dismiss.entry) : [];
   const managePrescription = dismiss && popup?.title === 'Eye Care Visit' &&
     hasVisionPrescription(life) && !visionCorrected(life) && !incarcerated;
   const prenatalCare = dismiss && popup?.title === 'Pregnancy' && visiblePage !== 'reproductive-care' &&

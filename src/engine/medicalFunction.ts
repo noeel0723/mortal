@@ -3,8 +3,7 @@ import { visionCorrected } from './appearance.ts';
 import { inpatient } from './advancedMedical.ts';
 import { startIllness } from './health.ts';
 import { caseId, playerPatient } from './healthTypes.ts';
-import { recordNotice } from './eventNotices.ts';
-import { clamp } from './journal.ts';
+import { clamp, record } from './journal.ts';
 import { medicalEntry } from './medicalFinance.ts';
 import { archiveMedicalCase } from './medicalRecords.ts';
 import { npcRandom } from './npcs.ts';
@@ -51,7 +50,7 @@ export function restAnInjury(life: Life) {
     if (state.plan) state.plan.status = 'completed';
     medicalEntry(life, { patient: playerPatient, event: 'recovery', detail: 'The injury settled after a period of rest.' }, item);
     archiveMedicalCase(life, item);
-    recordNotice(life, 'health', 'Injury Recovery', 'The injury settled later that year after I rested.');
+    record(life, 'health', 'The injury settled later that year after I rested.');
   }
 }
 

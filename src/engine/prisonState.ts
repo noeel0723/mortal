@@ -16,7 +16,7 @@ export const prisonChildCare = (life: Life, child: string) => activePrison(life)
 export function incarcerationIssue(life: Life, action: Action) {
   if (!activePrison(life)) return;
   switch (action.type) {
-    case 'age': case 'choose': case 'acknowledge-event': case 'respond-death': case 'respond-family': case 'respond-casual':
+    case 'age': case 'choose': case 'acknowledge-event': case 'respond-death': case 'respond-family': case 'respond-casual': case 'respond-medical':
     case 'pay-legal-obligation': case 'savings-transfer': case 'repay-loan': case 'trade-fund':
     case 'victim-report': case 'civil-file': case 'civil-settlement': case 'civil-counsel': case 'civil-hearing':
     case 'civil-payment': case 'npc-legal-contact': case 'record-relief':
@@ -29,7 +29,7 @@ export function incarcerationIssue(life: Life, action: Action) {
       break;
     case 'medical': {
       const visit = action.visit;
-      if (visit.service === 'checkup' || visit.service === 'eye-exam' || visit.service === 'dental-exam') return;
+      if (visit.service === 'checkup' || visit.service === 'eye-exam' || visit.service === 'dental-exam' || visit.service === 'prenatal') return;
       if ('caseId' in visit && visit.service !== 'caregiving' &&
         life.illnesses.some((condition) => caseId(condition) === visit.caseId && condition.patient === playerPatient)) return;
       break;

@@ -125,6 +125,8 @@ export function healthcareQuote(life: Life, visit: HealthVisit): VisitQuote {
       (npc && !togetherInPerson(life, npc) ? 'You must be in the same city or have an active visit to accompany this patient.' : null) ??
       (refusal ? 'They prefer to arrange their own care.' : null) ??
       (service !== 'emergency' && waiting ? 'The next review is available after Age Up.' : null) ??
+      (self && service === 'doctor' && condition.history?.some(({ year, kind, outcome }) =>
+        year === life.year && kind === 'doctor' && outcome !== 'assessment') ? 'Treatment is already recorded for this year.' : null) ??
       (service === 'monitor' && condition.history?.some(({ kind, year }) => kind === 'monitor' && year === life.year) ?
         'You already monitored these symptoms this year. See a doctor if they continue.' : null) ??
       (service === 'optometrist' && condition.status === 'managed' &&
@@ -253,8 +255,9 @@ function runCaseVisit(life: Life, condition: IllnessCase, visit: { service: Pati
     service === 'monitor' ? 'Monitoring Symptoms' : 'Eye Care Visit';
   const text = payer === 'patient' ? `${npc?.name} told me about their visit to ${destination}.` : npc ? `I took ${npc.name} to ${destination}.` :
     service === 'monitor' ? 'I kept an eye on my symptoms.' : `I went to ${destination}.`;
-  recordNotice(life, 'health', title, `${text} ${result}${covered ? ' Health coverage reduced the bill.' : ''}${paymentStory}`,
+  const notice = recordNotice(life, 'health', title, `${text} ${result}${covered ? ' Health coverage reduced the bill.' : ''}${paymentStory}`,
     { health: npc ? 0 : relief, bank: payer === 'player' ? -fee : 0 }, 'medical');
+  if (!npc && (service === 'emergency' || condition.urgent)) notice.details = { kind: 'medical-care', caseId: caseId(condition) };
   medicalEntry(life, { patient: condition.patient, event: outcome === 'recovery' ? 'recovery' : 'treatment', detail: result,
     ...(payment && payment.gross ? { expense: commitMedicalPayment(life, { ...payment, patient: fee,
       ...(family ? { family } : {}) }) } : {}) }, condition, payer === 'player');
@@ -334,8 +337,12 @@ export function startIllness(life: Life, illness: IllnessId, npc?: Contact, sour
       `${source ? source + ' ' : ''}I noticed ${symptoms.toLowerCase()}.`;
     const title = condition.urgent || condition.level === 'severe' ? 'Serious Symptoms' :
       clinical?.kind === 'injury' ? 'Injury' : npc ? `${npc.name} Is Ill` : 'I Fell Ill';
-    recordNotice(life, 'health', title,
-      condition.urgent ? `${text} These symptoms need urgent care.` : text, npc ? undefined : { health: -loss });
+    const stamina = illness === 'vision-limitation' ? 0 : level === 'mild' ? -1 : level === 'moderate' ? -3 : -6;
+    const impact = npc ? {} : { health: -loss, energy: stamina, stress: level === 'severe' ? 3 : 0 };
+    if (condition.urgent || level === 'severe') {
+      const notice = recordNotice(life, 'health', title, condition.urgent ? `${text} These symptoms need urgent care.` : text, impact);
+      if (!npc) notice.details = { kind: 'medical-care', caseId: caseId(condition) };
+    } else record(life, 'health', text, impact);
   }
   return condition;
 }
@@ -381,8 +388,7 @@ function progressIllness(life: Life, condition: IllnessCase, npc: Contact | unde
     if (caseVisibleToPlayer(life, condition, npc)) {
       const name = condition.diagnosis === 'diagnosed' ? definition.name.toLowerCase() : 'the symptoms';
       medicalEntry(life, { patient: condition.patient, event: 'recovery', detail: `Recovered from ${name}.` }, condition);
-      recordNotice(life, 'health', 'Recovery', npc ? `${npc.name} recovered from ${name}.` : `I recovered from ${name}.`,
-        npc ? undefined : { health: 1 });
+      record(life, 'health', npc ? `${npc.name} recovered from ${name}.` : `I recovered from ${name}.`, npc ? undefined : { health: 1 });
     }
     return;
   }
@@ -393,7 +399,7 @@ function progressIllness(life: Life, condition: IllnessCase, npc: Contact | unde
     if (health < 58 || random.next() < .30) condition.urgent = true;
   }
   const annual = lossBudget.get(condition.patient) ?? 0;
-  const loss = Math.min(annualLossLimit - annual, effects[condition.level].health,
+  const loss = Math.min(annualLossLimit - annual, condition.level === 'mild' ? 1 : effects[condition.level].health,
     condition.level === 'severe' ? health : health - 1);
   lossBudget.set(condition.patient, annual + loss);
   if (npc) npc.health = clamp(health - loss);
@@ -402,7 +408,8 @@ function progressIllness(life: Life, condition: IllnessCase, npc: Contact | unde
   const text = `${npc ? `${npc.name}’s` : 'My'} ${name} ${worsening ? 'worsened' : 'persisted'}.` +
     (condition.urgent ? ' Emergency care is needed.' : '');
   if (!npc) {
-    if (worsening) recordNotice(life, 'health', 'Symptoms Worsened', text, { health: -loss });
+    if (worsening) recordNotice(life, 'health', 'Symptoms Worsened', text,
+      { health: -loss, energy: -4, stress: 2 }).details = { kind: 'medical-care', caseId: caseId(condition) };
     else record(life, 'health', text, { health: -loss });
   } else if (worsening && npc.health > 0 && caseVisibleToPlayer(life, condition, npc)) {
     recordNotice(life, 'health', 'Symptoms Worsened', text);

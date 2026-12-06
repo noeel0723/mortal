@@ -129,7 +129,7 @@ export type FamilyResponse = 'keep' | 'first' | 'second' | 'teach' | 'later';
 export type CasualResponse = 'keep-in-touch' | 'acquaintances' | 'romantic-interest' | 'end-contact';
 export type CasualDetails = { kind: 'casual-followup'; person: string; enjoyment: number };
 export type LifeNotice = { entry: number; title: string; meter?: ResultMeter; relationships?: RelationshipResult[];
-  details?: DeathDetails | EnjoymentDetails | FamilyDetails | CasualDetails };
+  details?: DeathDetails | EnjoymentDetails | FamilyDetails | CasualDetails | { kind: 'medical-care'; caseId: string } };
 export type DeathResponse = 'honor' | 'skip' | 'surprise';
 export type EventChoice = {
   id: string;
@@ -205,6 +205,7 @@ export type Action =
   | { type: 'relocate'; city: City }
   | { type: 'choose'; event: string; choice: string; stop?: string }
   | { type: 'acknowledge-event'; entry: number }
+  | { type: 'respond-medical'; entry: number; response: 'accept' | 'alternative' | 'later' | 'decline' }
   | { type: 'respond-death'; entry: number; response: DeathResponse }
   | { type: 'respond-family'; entry: number; response: FamilyResponse }
   | { type: 'respond-casual'; entry: number; response: CasualResponse }

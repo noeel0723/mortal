@@ -57,6 +57,68 @@ export function inpatient(condition: IllnessCase) {
   return stage === 'admitted' || stage === 'treated' || stage === 'monitoring';
 }
 
+export function hospitalProcedure(condition: IllnessCase) {
+  return condition.illness === 'cancer' || condition.illness === 'major-trauma' ||
+    condition.illness === 'fracture' && condition.level === 'severe';
+}
+
+export function leaveWithoutProcedure(life: Life, condition: IllnessCase, detail: string) {
+  const episode = condition.clinical?.hospital;
+  if (episode?.stage !== 'admitted') return;
+  episode.stage = 'closed';
+  episode.last = life.year;
+  condition.status = 'follow-up';
+  medicalEntry(life, { patient: condition.patient, event: 'discharge', detail }, condition);
+  record(life, 'health', detail);
+}
+
+function assessmentOffer(life: Life, condition: IllnessCase): MedicalQuote {
+  if (condition.patient !== playerPatient || condition.diagnosis === 'diagnosed' || condition.urgent || inpatient(condition)) {
+    return { fee: 0, issue: 'This case does not need this assessment.' };
+  }
+  const definition = clinicalDefinition(condition.illness);
+  const city = life.character.city;
+  const price = definition?.referral && condition.clinical?.referred !== undefined ?
+    Math.round(localSpecialist(life, city, definition.specialty).fee * .4) : 0;
+  const payment = medicalPayment(life, price, { city, service: 'consultation' });
+  return { fee: payment.patient, payment, ...familyMedicalOffer(life, payment.patient, true, null, 'Your balance does not cover this assessment.') };
+}
+
+type PlanKind = TreatmentPlan['kind'];
+
+function planProvider(definition: ClinicalDefinition, kind: PlanKind): Specialty {
+  return kind === 'rehabilitation' ? 'rehabilitation' : kind === 'medication' ? 'psychiatry' : definition.specialty;
+}
+
+function annualPlanBase(definition: ClinicalDefinition, kind: PlanKind) {
+  return Math.round(specialties[planProvider(definition, kind)][2] * .55);
+}
+
+export function annualCarePayment(life: Life, kind: PlanKind, base: number, npc?: Contact) {
+  const city = npc?.city ?? life.character.city;
+  return medicalPayment(life, healthExpense(worldForCity(life, city), city, base), { city, insured: !npc, patient: npc,
+    service: kind === 'therapy' ? 'mental' : kind === 'medication' ? 'medication' : 'consultation',
+    noCharge: (npc?.age ?? life.character.age) < 18 && kind === 'therapy' });
+}
+
+function treatmentPlanKind(condition: IllnessCase, definition: ClinicalDefinition, service: CaseVisit['service']): PlanKind | undefined {
+  if (condition.illness === 'cavity' || condition.illness === 'cataract' ||
+      (definition.kind === 'injury' && condition.level === 'mild' && definition.recovery >= .8)) return;
+  if (service === 'therapy' || service === 'medication') return service;
+  if (definition.kind === 'injury' && definition.function !== 'comfort') return 'rehabilitation';
+  return 'management';
+}
+
+export function recommendedAnnualFee(life: Life, condition: IllnessCase, visit: MedicalVisit) {
+  const definition = clinicalDefinition(condition.illness);
+  if (!definition || condition.patient !== playerPatient || !('caseId' in visit)) return;
+  const plan = condition.clinical?.plan;
+  if (visit.service === 'plan') return plan && annualCarePayment(life, plan.kind, plan.annualBase).patient;
+  const kind = visit.service === 'hospital' ? (definition.kind === 'injury' ? undefined : 'management') :
+    visit.service === 'assessment' || visit.service === 'caregiving' ? undefined : treatmentPlanKind(condition, definition, visit.service);
+  return kind && annualCarePayment(life, kind, annualPlanBase(definition, kind)).patient;
+}
+
 function hospitalIssue(life: Life, condition: IllnessCase, definition: ClinicalDefinition, step: Extract<MedicalVisit, { service: 'hospital' }>['step']) {
   const episode = condition.clinical?.hospital;
   if (!definition.hospital) return 'This case does not require hospital care.';
@@ -64,7 +126,7 @@ function hospitalIssue(life: Life, condition: IllnessCase, definition: ClinicalD
     if (inpatient(condition)) return 'This patient is already admitted.';
     if (episode && episode.last >= life.year) return 'A new admission needs a later clinical review.';
     if (condition.level !== 'severe' && condition.status !== 'stabilized' &&
-      !(condition.illness === 'cancer' && condition.diagnosis === 'diagnosed' && !episode && condition.status !== 'remission')) {
+      !(condition.illness === 'cancer' && condition.diagnosis === 'diagnosed' && (!episode || episode.stage === 'closed') && condition.status !== 'remission')) {
       return 'Admission requires a serious episode or an indicated procedure.';
     }
     return null;
@@ -98,8 +160,13 @@ function caseOffer(life: Life, visit: CaseVisit, condition: IllnessCase, definit
     if (!plan || plan.status === 'completed' || plan.status === 'discontinued') issue = 'This case has no ongoing care plan.';
     else if (visit.change === 'review' && plan.last >= life.year) issue = 'A treatment review is already recorded this year.';
     else if (visit.change === 'pause' && plan.status !== 'active') issue = 'This plan is already paused.';
-    else if (visit.change === 'resume' && (plan.status !== 'paused' || plan.last >= life.year)) issue = 'The paused plan can resume next year.';
-    if (plan && visit.change === 'review') price = healthExpense(worldForCity(life, providerCity), providerCity, plan.annualBase);
+    else if (visit.change === 'resume' && (plan.status !== 'paused' || !self && plan.last >= life.year)) {
+      issue = plan.status === 'paused' ? 'The paused plan can resume next year.' : 'Only a paused plan can resume.';
+    }
+    if (plan && visit.change === 'review') {
+      const payment = annualCarePayment(life, plan.kind, plan.annualBase, npc);
+      return { fee: payment.patient, payment, ...familyMedicalOffer(life, payment.patient, self, issue, 'Your balance does not cover this visit.') };
+    }
   } else if (label === 'caregiving') {
     if (!npc || !canAccompany(life, npc)) issue = 'Choose a case shared by a family member or friend.';
     else if (state?.support === life.year) issue = 'You already offered support for this case this year.';
@@ -121,10 +188,10 @@ function caseOffer(life: Life, visit: CaseVisit, condition: IllnessCase, definit
   } else {
     if (label !== 'specialist' || kind === 'mental') issue = 'Use Mental Healthcare for this case.';
     else if (definition.referral && state?.referred === undefined && !clinicallyKnown) issue = 'Visit a general doctor for a referral first.';
-    else if (plan?.last === life.year) issue = 'The specialist has already reviewed this case this year.';
+    else if (plan?.last === life.year || state?.lastDecision === life.year) issue = 'The specialist has already reviewed this case this year.';
     price = provider.fee;
   }
-  const procedure = condition.illness === 'cancer' || definition.kind === 'injury';
+  const procedure = hospitalProcedure(condition);
   const service = label === 'hospital' ? (emergency ? 'emergency' : procedure ? 'surgery' : 'hospital') : label === 'therapy' ? 'mental' :
     label === 'medication' ? 'medication' : definition.specialty === 'dental' ? 'dental' : definition.specialty === 'eye' ? 'optometry' : 'consultation';
   const payment = medicalPayment(life, price, { service, city: providerCity, publicCare: emergency, insured: self, patient: npc,
@@ -155,6 +222,7 @@ export function advancedOffer(life: Life, visit: MedicalVisit): MedicalQuote {
   }
   if (!('caseId' in visit)) return { fee: 0, issue: 'Choose an available service.' };
   const condition = findCase(life, visit.caseId);
+  if (condition && visit.service === 'assessment') return assessmentOffer(life, condition);
   const definition = condition && clinicalDefinition(condition.illness);
   if (!condition || !definition) return { fee: 0, issue: 'Choose an active case for this service.' };
   const npc = condition.patient === playerPatient ? undefined : findContact(life, condition.patient);
@@ -172,18 +240,26 @@ export function advancedOffer(life: Life, visit: MedicalVisit): MedicalQuote {
 export function noteClinical(life: Life, condition: IllnessCase, event: MedicalEvent, detail: string, payment?: ReturnType<typeof medicalPayment>, npc?: Contact) {
   medicalEntry(life, { patient: condition.patient, event, detail, ...(payment ? { expense: commitMedicalPayment(life, payment) } : {}) }, condition);
   if (!npc || caseVisibleToPlayer(life, condition, npc)) {
-    recordNotice(life, 'health', npc ? 'Family & Friends Healthcare' : 'Medical Update',
-      npc ? `${npc.name} shared a medical update. ${detail}` : detail, { bank: -(payment?.patient ?? 0) }, 'medical');
+    const title = npc ? 'Family & Friends Healthcare' : event === 'admission' ? 'Hospital Admission' : event === 'procedure' ? 'Procedure Result' :
+      event === 'recovery' ? 'Treatment Result' : 'Medical Update';
+    const effects = { bank: -(payment?.patient ?? 0), ...(!npc && event === 'admission' && { energy: -5, stress: 2 }),
+      ...(!npc && event === 'procedure' && { energy: -4 }) };
+    const text = npc ? `${npc.name} shared a medical update. ${detail}` : detail;
+    if (!npc && (event === 'monitoring' || event === 'discharge')) record(life, 'health', text, effects, 'medical');
+    else {
+      const notice = recordNotice(life, 'health', title, text, effects, 'medical');
+      if (!npc && event === 'admission' && hospitalProcedure(condition)) notice.details = { kind: 'medical-care', caseId: caseId(condition) };
+    }
   }
 }
 
 function makePlan(life: Life, condition: IllnessCase, definition: ClinicalDefinition, kind: TreatmentPlan['kind'], city: City) {
   const state = clinicalState(condition);
-  const provider = kind === 'rehabilitation' ? 'rehabilitation' : kind === 'medication' ? 'psychiatry' : definition.specialty;
+  const provider = planProvider(definition, kind);
   const last = state.plan;
   state.plan = { provider, city, kind, started: last?.kind === kind ? last.started : life.year, last: life.year, followUp: life.year + 1,
     adherence: Math.max(65, last?.adherence ?? 72), response: last?.response ?? 0, status: 'active',
-    annualBase: Math.round(specialties[provider][2] * .55) };
+    annualBase: annualPlanBase(definition, kind) };
   return state.plan;
 }
 
@@ -209,7 +285,9 @@ export function advanceHospital(life: Life, condition: IllnessCase, step: Extrac
     episode.stage = 'treated';
     const rng = npcRandom(life, `hospital-response:${caseId(condition)}:${episode.admitted}`, life.year);
     state.progress = clamp(state.progress + rng.integer(22, 43));
-    return { event: 'procedure', detail: `The hospital completed a procedure for ${name.toLowerCase()} and prepared a monitoring period.` } as const;
+    return hospitalProcedure(condition) ?
+      { event: 'procedure', detail: `The hospital completed a procedure for ${name.toLowerCase()} and began monitoring recovery.` } as const :
+      { event: 'treatment', detail: `The hospital treated ${name.toLowerCase()} and began monitoring recovery.` } as const;
   }
   if (step === 'monitor') {
     episode.stage = 'monitoring';
@@ -221,6 +299,24 @@ export function advanceHospital(life: Life, condition: IllnessCase, step: Extrac
   const definition = clinicalDefinition(condition.illness)!;
   if (definition.kind !== 'injury') makePlan(life, condition, definition, 'management', city);
   return { event: 'discharge', detail: 'The patient went home with a follow-up plan.' } as const;
+}
+
+function assessCondition(life: Life, condition: IllnessCase, payment: ReturnType<typeof medicalPayment> | undefined, paymentStory: string) {
+  const definition = clinicalDefinition(condition.illness);
+  const referral = definition?.referral && condition.clinical?.referred === undefined;
+  const name = illnesses[condition.illness].name;
+  const detail = referral && definition ? `The doctor reviewed my symptoms and referred me to ${specialties[definition.specialty][0]} for a diagnosis.` :
+    `The clinician diagnosed ${name.toLowerCase()}.`;
+  if (referral) {
+    clinicalState(condition).referred = life.year;
+    condition.diagnosis = 'under-review';
+    condition.status = 'follow-up';
+  } else condition.diagnosis = 'diagnosed';
+  const text = detail + paymentStory;
+  medicalEntry(life, { patient: playerPatient, event: referral ? 'treatment' : 'diagnosis', detail: text,
+    ...(payment?.gross ? { expense: commitMedicalPayment(life, payment) } : {}) }, condition);
+  recordNotice(life, 'health', referral ? 'Specialist Referral' : 'Diagnosis', text,
+    { bank: -(payment?.patient ?? 0) }, 'medical').details = { kind: 'medical-care', caseId: caseId(condition) };
 }
 
 function screen(life: Life, service: ClinicScreening, payment: ReturnType<typeof medicalPayment>, paymentStory: string) {
@@ -262,6 +358,10 @@ export function performMedical(life: Life, visit: MedicalVisit) {
   }
   if (!('caseId' in visit)) return 'Choose an available service.';
   const condition = findCase(life, visit.caseId)!;
+  if (visit.service === 'assessment') {
+    assessCondition(life, condition, payment, paymentStory);
+    return null;
+  }
   const definition = clinicalDefinition(condition.illness)!;
   const state = clinicalState(condition);
   const npc = condition.patient === playerPatient ? undefined : findContact(life, condition.patient);
@@ -273,7 +373,10 @@ export function performMedical(life: Life, visit: MedicalVisit) {
   } else if (visit.service === 'plan') {
     const plan = state.plan!;
     if (visit.change === 'pause') plan.status = 'paused';
-    if (visit.change === 'resume') plan.status = 'active';
+    if (visit.change === 'resume') {
+      plan.status = 'active';
+      plan.followUp = Math.max(life.year + 1, plan.followUp);
+    }
     if (visit.change === 'review') {
       plan.status = 'active';
       plan.last = life.year;
@@ -282,7 +385,7 @@ export function performMedical(life: Life, visit: MedicalVisit) {
       plan.city = city;
     }
     detail = visit.change === 'review' ? 'The clinician reviewed my response and scheduled the next follow-up.' :
-      visit.change === 'pause' ? 'I paused the care plan. No future fees will be charged while it is paused.' : 'I resumed the plan for the next follow-up.';
+      visit.change === 'pause' ? 'I paused the care plan. No future fees will be charged while it is paused.' : 'I resumed automatic care for the next Age Up.';
   } else if (visit.service === 'caregiving') {
     state.support = life.year;
     if (state.plan) state.plan.adherence = clamp(state.plan.adherence + 8);
@@ -299,22 +402,26 @@ export function performMedical(life: Life, visit: MedicalVisit) {
     const known = condition.diagnosis === 'diagnosed';
     condition.diagnosis = 'diagnosed';
     event = known ? 'treatment' : 'diagnosis';
-    const kind = visit.service === 'rehab' ? 'rehabilitation' : visit.service === 'therapy' ? 'therapy' :
-      visit.service === 'medication' ? 'medication' : definition.kind === 'injury' && definition.function !== 'comfort' ? 'rehabilitation' : 'management';
-    const plan = makePlan(life, condition, definition, kind, city);
+    const kind = npc ? (visit.service === 'rehab' ? 'rehabilitation' : visit.service === 'therapy' ? 'therapy' :
+      visit.service === 'medication' ? 'medication' : definition.kind === 'injury' && definition.function !== 'comfort' ? 'rehabilitation' : 'management') :
+      treatmentPlanKind(condition, definition, visit.service);
+    const plan = kind ? makePlan(life, condition, definition, kind, city) : undefined;
     state.lastDecision = life.year;
-    const competence = localSpecialist(life, city, plan.provider).rating;
-    const rng = npcRandom(life, `clinical-plan:${caseId(condition)}:${kind}`, life.year);
-    const response = rng.next() < definition.improvement + (competence - 75) / 140;
-    const change = response ? (kind === 'rehabilitation' ? 32 : 21) : 8;
-    plan.response = change;
+    const competence = localSpecialist(life, city, plan?.provider ?? definition.specialty).rating;
+    const rng = npcRandom(life, `clinical-plan:${caseId(condition)}:${kind ?? visit.service}`, life.year);
+    const response = condition.illness === 'cavity' || rng.next() < definition.improvement + (competence - 75) / 140;
+    const improvement = kind === 'rehabilitation' ? 32 : kind === 'medication' && !npc ? 28 : 21;
+    const change = response ? improvement : 8;
+    if (plan) plan.response = change;
     state.progress = clamp(state.progress + change);
-    condition.status = definition.kind === 'injury' ? 'recovering' : 'managed';
+    condition.status = definition.kind === 'injury' ? 'recovering' : plan ? 'managed' : 'follow-up';
     detail = `${known ? '' : `Assessment identified ${definition.name.toLowerCase()}. `}${response ?
-      'The case showed some early improvement.' : 'The team set up a plan to monitor the response.'} Follow-up is due after Age Up.`;
+      'The symptoms showed some early improvement.' : 'The symptoms have not improved yet.'}${plan ?
+      ' Ongoing care is scheduled automatically.' : condition.illness === 'cavity' || response && condition.illness === 'cataract' ? '' :
+      ' The next update will come after Age Up.'}`;
     if (condition.illness === 'cavity' || condition.illness === 'cataract' && response ||
       definition.kind === 'injury' && state.progress >= 85) {
-      plan.status = 'completed';
+      if (plan) plan.status = 'completed';
       event = 'recovery';
       detail += ' The course of treatment was completed.';
       if (!known) medicalEntry(life, { patient: condition.patient, event: 'diagnosis', detail: 'The condition was assessed before treatment.' }, condition);

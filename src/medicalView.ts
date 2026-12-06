@@ -8,7 +8,7 @@ import { coverageCountry } from './engine/medicalFinance.ts';
 import { currentResidency, residentMedicalShare } from './engine/residency.ts';
 import { caseVisibleToPlayer } from './engine/health.ts';
 import { caseId, illnesses, playerPatient } from './engine/healthTypes.ts';
-import type { HealthService, IllnessCase } from './engine/healthTypes.ts';
+import type { IllnessCase } from './engine/healthTypes.ts';
 import { findContact } from './engine/school.ts';
 import type { Life } from './engine/types.ts';
 import { illnessSummary } from './healthView.ts';
@@ -33,15 +33,6 @@ export const medicalMenus = {
 } as const satisfies Record<string, { title: string; icon: Emoji; detail: string }>;
 
 export type MedicalMenu = keyof typeof medicalMenus;
-export const isMedicalMenu = (id: string): id is MedicalMenu => Object.hasOwn(medicalMenus, id);
-export const doctorsSections: readonly { title: string; services: readonly (HealthService | MedicalMenu)[] }[] = [
-  { title: 'General Healthcare', services: ['doctor', 'emergency', 'hospital', 'specialists', 'monitor'] },
-  { title: 'Specialized Care', services: ['mental-clinic', 'psychiatrist', 'vision', 'optometrist', 'dental', 'rehab'] },
-  { title: 'Reproductive Health', services: ['prenatal', 'sti-screening', 'sti-treatment', 'sti-prevention', 'birth-control'] },
-  { title: 'Preventive Care', services: ['checkup', 'screening', 'vaccinations'] },
-  { title: 'Medical Management', services: ['conditions', 'plans', 'coverage', 'history'] },
-  { title: 'Donations', services: ['donate-blood', 'donate-plasma'] },
-];
 
 export type MedicalOption = { label: string; price: string; coverage: string; payment?: ReturnType<typeof advancedOffer>['payment'];
   issue: string | null; visit: MedicalVisit; asksParent?: true };

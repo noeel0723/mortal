@@ -5,6 +5,7 @@ import { hasVisionPrescription, visionCorrected } from './engine/appearance.ts';
 import { findContact } from './engine/school.ts';
 import { caseVisibleToPlayer, donationReward, healthcareQuote, matchesService } from './engine/health.ts';
 import { caseId, illnesses, playerPatient } from './engine/healthTypes.ts';
+import type { CareOption } from './engine/medicalCare.ts';
 import { isReproductiveService, reproductiveSummary } from './engine/reproductiveHealth.ts';
 import type { HealthService, HealthVisit, IllnessCase, PatientService } from './engine/healthTypes.ts';
 import type { Life } from './engine/types.ts';
@@ -40,15 +41,32 @@ export function isPatientService(service: HealthService): service is PatientServ
   return service === 'doctor' || service === 'emergency' || service === 'optometrist' || service === 'monitor';
 }
 
+export const illnessName = (condition: IllnessCase) => condition.diagnosis === 'diagnosed' ? illnesses[condition.illness].name : illnesses[condition.illness].symptoms;
+export const illnessSeverity = (condition: IllnessCase) => condition.level.charAt(0).toUpperCase() + condition.level.slice(1);
+
+export function illnessStatus(condition: IllnessCase) {
+  const hospital = condition.clinical?.hospital;
+  if (condition.urgent) return 'Urgent';
+  if (hospital?.stage === 'admitted' || hospital?.stage === 'treated' || hospital?.stage === 'monitoring') return 'In hospital';
+  if (condition.status === 'recovering') return 'Recovering';
+  if (condition.status === 'remission') return 'In remission';
+  if (condition.status === 'stabilized') return 'Stabilized';
+  if (condition.clinical?.plan?.status === 'paused') return 'Care paused';
+  if (condition.diagnosis !== 'diagnosed') return 'Awaiting diagnosis';
+  if (clinicalDefinition(condition.illness)?.kind === 'chronic') return 'Chronic';
+  if (condition.status === 'managed') return condition.illness === 'vision-limitation' ? 'Prescription on file' : 'Under care';
+  return 'Symptoms ongoing';
+}
+
 export function illnessSummary(condition: IllnessCase) {
-  const level = condition.level.charAt(0).toUpperCase() + condition.level.slice(1);
-  const definition = illnesses[condition.illness];
-  const status = condition.urgent ? 'Urgent' : condition.status === 'managed' ? clinicalDefinition(condition.illness) ? 'Managed' : 'Prescription on file' :
-    condition.status === 'remission' ? 'In remission' : condition.status === 'recurrent' ? 'Recurrent symptoms' :
-    condition.status === 'recovering' ? 'Recovering' :
-    condition.status === 'stabilized' ? 'Stabilized' : condition.diagnosis === 'under-review' ? 'Assessment pending' :
-      condition.status === 'follow-up' ? 'Follow-up' : level;
-  return `${condition.diagnosis === 'diagnosed' ? definition.name : definition.symptoms} · ${status}`;
+  return `${illnessName(condition)} · ${illnessSeverity(condition)}`;
+}
+
+export function careCostRows(option: CareOption, prefix = '') {
+  return [
+    { label: `${prefix}Cost now`, value: option.asksParent ? `${money(option.fee)} · ask a parent to pay` : money(option.fee) },
+    ...(option.annualFee === undefined ? [] : [{ label: `${prefix}Estimated cost per Age Up`, value: money(option.annualFee) }]),
+  ];
 }
 
 export function carePatients(life: Life, service: HealthService, patientId?: string) {

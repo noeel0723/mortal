@@ -8,7 +8,7 @@ import { academicLevels } from '../engine/academicTypes.ts';
 import { initialCareer } from '../engine/career.ts';
 import { initialFinance } from '../engine/finance.ts';
 import { transactionCategories } from '../engine/financeTypes.ts';
-import { playerPatient } from '../engine/healthTypes.ts';
+import { caseId, playerPatient } from '../engine/healthTypes.ts';
 import { repairPhase4MedicalSubsidies } from './advancedMedicalCodec.ts';
 import { validMedicalCases } from './medicalCodec.ts';
 import { validPersonalCare } from './personalCareCodec.ts';
@@ -105,9 +105,14 @@ function validHealthAndNotices(life: Life) {
         (infection === 'chlamydia' ? info.chronic === undefined && info.managed === undefined :
           infection === 'hepatitisB' && flag(info.chronic) && flag(info.managed) && (!info.managed || (info.chronic && info.diagnosed))));
   }))) return false;
-  function validDetails(details: unknown) {
+  function validDetails(details: unknown, entry: number) {
     if (details === undefined) return true;
     if (!record(details)) return false;
+    if (details.kind === 'medical-care') return typeof details.caseId === 'string' && life.journal[entry]?.category === 'health' &&
+      (life.illnesses.some((item) => item.patient === playerPatient && caseId(item) === details.caseId) ||
+       !!life.medical?.resolved?.some(({ id, case: item }) => item.patient === playerPatient && id === details.caseId) ||
+       [life.medical?.advanced?.recent, life.medical?.advanced?.milestones].some((records) =>
+         records?.some((item) => item.patient === playerPatient && item.caseId === details.caseId)));
     if (details.kind === 'casual-followup') return typeof details.person === 'string' && life.character.age >= 18 &&
       (contacts.get(details.person)?.age ?? 0) >= 18 && bounded(details.enjoyment);
     if (details.kind === 'death') {
@@ -139,13 +144,12 @@ function validHealthAndNotices(life: Life) {
     value.length <= contacts.size && new Set(value.map((item: unknown) => record(item) && item.person)).size === value.length &&
     value.every((item: unknown) => record(item) && typeof item.person === 'string' && contacts.has(item.person) && scorePair(item) &&
       record(item.bond) && Object.entries(item.bond).every(([key, pair]) => bondKeys.includes(key) && scorePair(pair))));
-  return Array.isArray(life.notices) && life.notices.every((notice, index) => record(notice) &&
+  return validMedicalCases(life, patients) && Array.isArray(life.notices) && life.notices.every((notice, index) => record(notice) &&
     integer(notice.entry, 0, life.journal.length - 1) && (index === 0 || notice.entry > life.notices[index - 1]!.entry) &&
-    typeof notice.title === 'string' && notice.title.trim().length > 0 && validDetails(notice.details) && validResults(notice.relationships) &&
+    typeof notice.title === 'string' && notice.title.trim().length > 0 && validDetails(notice.details, notice.entry) && validResults(notice.relationships) &&
     (notice.meter === undefined || (record(notice.meter) &&
       typeof notice.meter.label === 'string' && notice.meter.label.trim().length > 0 && bounded(notice.meter.value) &&
-      integer(notice.meter.change, notice.meter.value - 100, notice.meter.value)))) &&
-    validMedicalCases(life, patients);
+      integer(notice.meter.change, notice.meter.value - 100, notice.meter.value))));
 }
 
 function validAssetsAndFriends(life: Life, marketRecords: boolean, ownershipRecords: boolean) {
