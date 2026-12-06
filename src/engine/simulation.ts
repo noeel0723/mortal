@@ -14,6 +14,7 @@ import { activeCaseIssue, closeJusticeOnDeath, performJusticeAction } from './ju
 import { closePrisonBoundary, performPrisonAction, reconcilePrisonCare, settlePrisonYear } from './prison.ts';
 import { activePrison, incarcerationIssue } from './prisonState.ts';
 import { advanceCivilFinance, advanceVictimsAndCivil, closeUnavailableCivil } from './civilJustice.ts';
+import { entertainmentLocationIssue, performEntertainment } from './entertainment.ts';
 import { performLivingLaw, settleSupervision } from './livingLaw.ts';
 import { advanceNpcJustice, introduceReleasedInmates, livingLawState, reassessLegalCare, reconcileNpcPetCare } from './npcJustice.ts';
 import { advancePets } from './petProgress.ts';
@@ -301,6 +302,7 @@ export function activityIssue(life: Life, activity: Activity) {
   }
   const entry = activities[activity];
   if (life.character.age < entry.age) return `Available from age ${entry.age}.`;
+  if (activity === 'go-to-library') return entertainmentLocationIssue(life, 4);
   if (isAcademicActivity(activity) || activity === 'academic-talk') {
     const enrollment = life.academic.enrollment;
     if (!enrollment) return 'Only available while attending school or a program.';
@@ -420,6 +422,11 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       if (issue) return { error: issue };
       break;
     }
+    case 'entertainment': {
+      const issue = performEntertainment(life, action);
+      if (issue) return { error: issue };
+      break;
+    }
     case 'nightlife': {
       const issue = performNightlife(life, action);
       if (issue) return { error: issue };
@@ -500,10 +507,11 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     }
     case 'skill-showcase': case 'lifestyle': {
       const issue = action.type === 'skill-showcase' ? holdShowcase(life, action.skill) : action.activity === 'day-trip' ? doDayTrip(life) :
-        doWellbeing(life, action.activity, action.activity === 'movie' ? action.film : undefined);
+        doWellbeing(life, action.activity, action.activity === 'movie' ? action.film : undefined, undefined,
+          action.activity === 'movie' ? action.ticket : undefined, action.activity === 'movie' ? action.sequence : undefined);
       if (issue) return { error: issue };
       if (life.journal.length === previous.journal.length) return { life: previous };
-      if (action.type === 'lifestyle' && action.activity !== 'day-trip' && action.activity !== 'meditate') {
+      if (action.type === 'lifestyle' && action.activity !== 'day-trip' && action.activity !== 'meditate' && action.activity !== 'movie') {
         const habit = action.activity === 'exercise' ? 'physical' :
           action.activity === 'balanced-meal' ? 'nutrition' : 'recreation';
         noteLifestyle(life, habit, previous.character.bank - life.character.bank);

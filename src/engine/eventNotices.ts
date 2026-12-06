@@ -1,5 +1,5 @@
 import { record } from './journal.ts';
-import type { TransactionCategory } from './financeTypes.ts';
+import type { TransactionCategory, TransactionDetail } from './financeTypes.ts';
 import type { Category, Effect, Life, LifeNotice, ResultMeter } from './types.ts';
 
 export function eventTitle(id: string) {
@@ -7,8 +7,9 @@ export function eventTitle(id: string) {
   return words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
 }
 
-export function recordNotice(life: Life, category: Category, title: string, text: string, effects?: Effect, moneyCategory?: TransactionCategory) {
-  record(life, category, text, effects, moneyCategory);
+export function recordNotice(life: Life, category: Category, title: string, text: string, effects?: Effect, moneyCategory?: TransactionCategory,
+  detail?: TransactionDetail) {
+  record(life, category, text, effects, moneyCategory, undefined, detail);
   return enqueueNotice(life, title);
 }
 

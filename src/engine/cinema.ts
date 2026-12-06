@@ -15,6 +15,11 @@ export function cinemaListing(id: string) {
   return { ...film, showing: showing.label, price: showing.price };
 }
 
+export function cinemaReleaseLabel(year: number, release: number) {
+  const age = year - release;
+  return age <= 1 ? 'New release' : age >= 30 ? 'Classic screening' : 'Returning screening';
+}
+
 export function screeningPrice(life: Life, id: string, city: City = life.character.city, seats = 1) {
   const film = cinemaListing(id);
   return film ? localExpense(worldForCity(life, city), city, film.price * seats) : 0;

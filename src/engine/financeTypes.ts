@@ -4,6 +4,7 @@ import type { VeterinaryService } from './petTypes.ts';
 import type { LegalTransaction } from './crimeTypes.ts';
 import type { PrisonJobId } from './prisonTypes.ts';
 import type { LivingLawReceipt } from './livingLawTypes.ts';
+import type { EntertainmentReceipt } from './entertainmentTypes.ts';
 
 export const livingCategories = ['housing', 'food-utilities', 'transport', 'personal'] as const;
 export type LivingCategory = typeof livingCategories[number];
@@ -18,7 +19,7 @@ export type TransactionDetail = { kind: 'savings'; delta: number } | { kind: 'lo
   { kind: 'pet'; ref: string; purpose: 'veterinary'; service: VeterinaryService; visit: string } |
   { kind: 'pension'; employer: number } | { kind: 'fund'; ref: string; units: number; basis: number } |
   { kind: 'freelance'; gig: FreelanceGig['id']; hours: number; hourlyRate: number } |
-  { kind: 'prison-work'; sentence: string; assignment: PrisonJobId; elapsed: number } | LegalTransaction | LivingLawReceipt;
+  { kind: 'prison-work'; sentence: string; assignment: PrisonJobId; elapsed: number } | LegalTransaction | LivingLawReceipt | EntertainmentReceipt;
 export type IncomeSource = { country: CountryId; amount: number };
 export type Transaction = { year: number; label: string; amount: number; category?: TransactionCategory; detail?: TransactionDetail;
   incomeSources?: IncomeSource[] };

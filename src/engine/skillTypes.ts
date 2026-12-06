@@ -40,5 +40,5 @@ export type SkillAction =
   | { type: 'set-hobby'; skill: SkillId; enabled: boolean }
   | { type: 'skill-showcase'; skill: SkillId }
   | { type: 'lifestyle'; activity: Exclude<LifestyleId, 'movie'> }
-  | { type: 'lifestyle'; activity: 'movie'; film?: string }
+  | { type: 'lifestyle'; activity: 'movie'; film?: string; ticket?: number; sequence?: number }
   | { type: 'share-hobby'; person: string; skill: SkillId };

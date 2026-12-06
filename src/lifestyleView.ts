@@ -10,10 +10,10 @@ import type { Emoji } from './theme/tokens.ts';
 import { trainingMethods } from './data/skills.ts';
 
 export const lifestylePages = { fitness: 'Physical Fitness', nutrition: 'Nutrition', sleep: 'Sleep & Recovery', mental: 'Mental Wellbeing',
-  entertainment: 'Entertainment', leisure: 'Personal Leisure', 'my-lifestyle': 'My Lifestyle', 'wellbeing-history': 'Wellbeing History',
+  leisure: 'Personal Leisure', 'my-lifestyle': 'My Lifestyle', 'wellbeing-history': 'Wellbeing History',
   'shared-wellbeing': 'Shared Activities', gym: 'Gym Membership' } as const;
 export type LifestylePage = keyof typeof lifestylePages;
-export type LifestyleLink = { label: string; icon: Emoji; page: LifestylePage | 'doctor'; detail?: string };
+export type LifestyleLink = { label: string; icon: Emoji; page: LifestylePage | 'doctor' | 'entertainment' | 'entertainment-museum'; detail?: string };
 export type LifestyleGroup = { title: string; rows?: ActivityControl[]; links?: LifestyleLink[]; values?: { label: string; value: string }[] };
 
 const link = (page: LifestylePage, icon: Emoji, detail?: string): LifestyleLink => ({ page, icon, label: lifestylePages[page], detail });
@@ -27,7 +27,9 @@ export function mindAndBodyGroups(life: Life): LifestyleGroup[] {
   return [
     { title: 'Physical Health', rows: select('Take a Walk'), links: [link('fitness', 'fitness'), link('nutrition', 'food'), link('sleep', 'rest')] },
     { title: 'Mental Wellbeing', rows: select('Meditate', 'Rest'), links: [link('mental', 'meditation', wellbeingLabel(life))] },
-    { title: 'Recreation', rows: select('Relax in the Park'), links: [link('entertainment', 'cinema'), link('leisure', 'park'), link('shared-wellbeing', 'family')] },
+    { title: 'Recreation', rows: select('Relax in the Park'), links: [
+      { page: 'entertainment', label: 'Entertainment', icon: 'cinema' }, link('leisure', 'park'), link('shared-wellbeing', 'family'),
+    ] },
     { title: 'Lifestyle Management', links: [link('my-lifestyle', 'person'), link('wellbeing-history', 'history')] },
   ];
 }
@@ -91,8 +93,8 @@ export function lifestyleDetails(life: Life, page: LifestylePage): LifestyleGrou
       rows: [...rows.filter(({ label }) => label === 'Meditate'), ...leisureControls(life, ['journal', 'mindfulness', 'personal-day', 'hobby'])],
       links: [link('shared-wellbeing', 'support', 'Ask for emotional support'), { page: 'doctor', label: 'Seek Professional Help', icon: 'medical' }] },
       { title: 'Stress Management Routine', rows: routineControls(life, 'coping') }];
-    case 'entertainment': return [{ title: 'Entertainment', rows: [...rows.filter(({ label }) => label === 'Go to the Cinema'), ...leisureControls(life, ['music', 'games'])] }];
-    case 'leisure': return [{ title: 'Personal Leisure', rows: leisureControls(life, ['museum', 'nature', 'gardening', 'personal-day', 'spa', 'hobby']) },
+    case 'leisure': return [{ title: 'Personal Leisure', rows: leisureControls(life, ['nature', 'gardening', 'personal-day', 'spa', 'hobby']),
+      links: [{ page: 'entertainment-museum', label: 'Museum', icon: 'art' }] },
       { title: 'Recreation Routine', rows: routineControls(life, 'recreation') }];
     case 'my-lifestyle': return [{ title: 'Current Wellbeing', values: [...lifestyleFacts(life), { label: 'Emotional state', value: wellbeingLabel(life) }] },
       ...habitKeys.map((habit) => {

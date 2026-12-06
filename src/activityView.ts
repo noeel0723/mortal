@@ -1,7 +1,7 @@
 import { dayTrip, dayTripIssue } from './engine/lifestyle.ts';
 import { skillLimits } from './engine/skillTypes.ts';
 import { cinemaQuote, exerciseDetail, wellbeingActivities, wellbeingIssue } from './engine/wellbeing.ts';
-import { cinemaRotation } from './engine/cinema.ts';
+import { cinemaReleaseLabel, cinemaRotation } from './engine/cinema.ts';
 import type { WellbeingId } from './engine/wellbeing.ts';
 import type { Action, Life } from './engine/types.ts';
 import type { Emoji } from './theme/tokens.ts';
@@ -9,21 +9,20 @@ import { money } from './i18n/en.ts';
 
 export type ActivityControl = { label: string; icon: Emoji; detail?: string; issue: string | null; action: Action };
 
-export const opensCinema = (item: ActivityControl) => item.action.type === 'lifestyle' && item.action.activity === 'movie' && item.action.film === undefined;
-
 export function mindAndBodyActivities(life: Life): ActivityControl[] {
-  return (Object.keys(wellbeingActivities) as WellbeingId[]).map((id) => {
+  return (Object.keys(wellbeingActivities) as WellbeingId[]).filter((id) => id !== 'movie').map((id) => {
     const { label, icon, detail } = wellbeingActivities[id];
     return { label, icon, detail: id === 'exercise' ? exerciseDetail(life) : detail, issue: wellbeingIssue(life, id),
       action: id === 'walk' || id === 'rest' ? { type: 'activity', activity: id } : { type: 'lifestyle', activity: id } };
   });
 }
 
-export function cinemaOptions(life: Life, round = 0): ActivityControl[] {
+export function cinemaOptions(life: Life, round = 0): (ActivityControl & { id: string; price: number })[] {
   return cinemaRotation(life, round).map(({ id, title, year, showing }) => {
-    const price = money(cinemaQuote(life, id));
+    const price = cinemaQuote(life, id);
     const issue = wellbeingIssue(life, 'movie', id);
-    return { label: title, icon: 'cinema', detail: `${year} · ${showing} · ${price}`, issue, action: { type: 'lifestyle', activity: 'movie', film: id } };
+    return { id, price, label: title, icon: 'cinema', detail: `${year} · ${cinemaReleaseLabel(life.year, year)} · ${showing} · ${money(price)}`,
+      issue, action: { type: 'lifestyle', activity: 'movie', film: id, ticket: price, sequence: (life.lifestyle?.current.leisure ?? 0) + 1 } };
   });
 }
 

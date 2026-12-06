@@ -3,7 +3,7 @@ import type { HairPigmentCrop, HairPigmentPass } from './avatarHairPigmentation.
 import { matureAgingFrames } from './matureAgingFrames.ts';
 import { elderAgingFrames } from './elderAgingFrames.ts';
 import { elderHairPigmentFrames } from './elderHairPigmentFrames.ts';
-import { justiceUniformFrames } from './justiceUniformFrames.ts';
+import { justiceUniformFrames, justiceUniformNeckApertures } from './justiceUniformFrames.ts';
 import { matureHairPigmentFrames } from './matureHairPigmentFrames.ts';
 import { matureFemaleHeadwearRequiringHair, matureWardrobeChoices } from './matureWardrobe.ts';
 import type { Gender } from '../engine/types.ts';
@@ -848,6 +848,7 @@ for (const sex of ['male', 'female'] as const) {
   catalog[id] = reviewed;
 }
 
+const uniformNeckApertures: Partial<Record<keyof typeof justiceUniformFrames, readonly AvatarPoint[]>> = justiceUniformNeckApertures;
 for (const sex of ['male', 'female'] as const) {
   const ids = [`adult-${sex}`, `mature-${sex}`, `elder-${sex}`] as const;
   const contextualOutfits: Partial<Record<AvatarOutfitContext, AvatarSelection>> = {};
@@ -859,10 +860,12 @@ for (const sex of ['male', 'female'] as const) {
     const label = context === 'police-duty' ? 'Police Uniform' : context === 'judicial-duty' ? 'Judge Robe' : 'Prison Uniform';
     const source = `layers/outfits/${outfit}.png`;
     const frame = justiceUniformFrames[outfit];
-    layers[outfit] = { ...fittedLayer(ids[0], [outfit, frame, label, 'outfit', 'neck', source]), templates: ids };
+    const neckAperture = uniformNeckApertures[outfit];
+    layers[outfit] = { ...fittedLayer(ids[0], [outfit, frame, label, 'outfit', 'neck', source]), templates: ids,
+      ...(neckAperture && { neckAperture }) };
     layers[collar] = { ...fittedLayer(ids[0], [collar, frame, `${label} Collar`, 'collar', 'neck', source]), templates: ids };
     contextualOutfits[context] = { outfit, collar };
-    dependencies[outfit] = { collar };
+    dependencies[outfit] = { collar, ...(neckAperture && { neckAperture: true }) };
   }
   for (const id of ids) {
     const template = templates[id]!;

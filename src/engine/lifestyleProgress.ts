@@ -1,4 +1,5 @@
 import { recordNotice, resultMeter } from './eventNotices.ts';
+import { entertainmentIssue, entertainmentOptions, legacyEntertainmentAction, performEntertainment } from './entertainment.ts';
 import { clinicalDefinition } from '../data/medicalCatalog.ts';
 import { venueFor } from '../data/localVenues.ts';
 import { exertionInjury, medicalMobilityIssue } from './medicalFunction.ts';
@@ -11,7 +12,7 @@ import { activeFor, communicationEnded, inPersonIssue, recordSocialExperience, t
 import { findContact } from './school.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
 import { openingIssue, skillAt, skillRandom } from './skills.ts';
-import { conditioning, foodExpenseFactors, gyms, habitKeys, historyLimit, initialLifestyle, leisure, lifestyleContactLimit, lifestyleReadiness, routines, trainingActivities } from './lifestyleState.ts';
+import { conditioning, foodExpenseFactors, gyms, habitKeys, historyLimit, initialLifestyle, leisure, leisureLimit, lifestyleContactLimit, lifestyleReadiness, routines, trainingActivities } from './lifestyleState.ts';
 import type { GymId, Habit, LifestyleAction, TrainingActivity } from './lifestyleState.ts';
 import type { Contact, Life } from './types.ts';
 import type { WorldState } from './worldTypes.ts';
@@ -30,6 +31,24 @@ export function noteLifestyle(life: Life, habit: Habit, cost = 0) {
   state.current.participation[habit] = Math.min(16, (state.current.participation[habit] ?? 0) + 1);
   state.current.costs += cost;
   if (state.habits[habit]) state.habits[habit]!.last = life.year;
+}
+
+export function recreationUsed(life: Life) {
+  const loggedCinema = life.entertainment?.filter(({ year, activity }) => year === life.year && activity === 'cinema').length ?? 0;
+  // Old saves counted cinema separately. Include those screenings in the current
+  // allowance without rewriting the saved counters or counting new tickets twice.
+  const earlierCinema = Math.max(0, (life.skills.annual.lifestyle.movie ?? 0) - loggedCinema);
+  return (life.lifestyle?.current.leisure ?? 0) + earlierCinema;
+}
+
+export function leisureBudgetIssue(life: Life) {
+  return recreationUsed(life) >= leisureLimit ? 'You’ve used the recreation allowance for this year.' : null;
+}
+
+export function useLeisureAllowance(life: Life, cost: number) {
+  const sequence = ++ensured(life).current.leisure;
+  noteLifestyle(life, 'recreation', cost);
+  return sequence;
 }
 
 export function noteLifestyleRest(life: Life) {
@@ -103,10 +122,16 @@ export function lifestyleActionIssue(life: Life, action: LifestyleAction): strin
     if (bank < fitnessQuote(life, action.session)) return 'Your balance does not cover this session.';
   } else if (action.type === 'personal-leisure') {
     if (!Object.hasOwn(leisure, action.activity)) return 'Choose a leisure activity.';
+    if (action.activity === 'music' || action.activity === 'games' || action.activity === 'museum') {
+      const selection = legacyEntertainmentAction(life, action.activity);
+      const item = selection && entertainmentOptions(life, action.activity).find(({ ref }) => ref === selection.ref);
+      return item ? entertainmentIssue(life, action.activity, item) : 'This activity is unavailable.';
+    }
     const item = leisure[action.activity];
     if (age < item.age) return `Available from age ${item.age}.`;
     if (illness(life) === 'severe' && (item.outdoors || item.fee > 0)) return 'Choose something quiet at home while recovering.';
-    if ((life.lifestyle?.current.leisure ?? 0) >= 6) return 'Further leisure benefits have tapered this year.';
+    const limit = leisureBudgetIssue(life);
+    if (limit) return limit;
     if (bank < leisureQuote(life, action.activity)) return 'Your balance does not cover this outing.';
   } else {
     const person = findContact(life, action.person);
@@ -122,7 +147,8 @@ export function lifestyleActionIssue(life: Life, action: LifestyleAction): strin
       const medical = medicalMobilityIssue(life, 9) ?? medicalMobilityIssue(life, 9, person.id);
       if (medical) return medical;
     }
-    if ((life.lifestyle?.current.leisure ?? 0) >= 6) return 'Further leisure benefits have tapered this year.';
+    const limit = leisureBudgetIssue(life);
+    if (limit) return limit;
   }
   return null;
 }
@@ -167,6 +193,10 @@ function trainFitness(life: Life, session: TrainingActivity) {
 }
 
 export function performAdvancedLifestyle(life: Life, action: LifestyleAction) {
+  if (action.type === 'personal-leisure' && (action.activity === 'music' || action.activity === 'games' || action.activity === 'museum')) {
+    const selection = legacyEntertainmentAction(life, action.activity);
+    return selection ? performEntertainment(life, selection) : 'This activity is unavailable.';
+  }
   const issue = lifestyleActionIssue(life, action);
   if (issue) return issue;
   const state = ensured(life);
@@ -191,9 +221,9 @@ export function performAdvancedLifestyle(life: Life, action: LifestyleAction) {
     const { personality, attributes: { happiness, stress, health } } = life.character;
     const random = skillRandom(life.seed, `leisure:${life.year}:${action.activity}:${state.current.leisure}`).integer(-22, 22);
     const hobby = action.activity === 'hobby' ? life.skills.hobbies.length > 0 : hasHobbyFit(life, item.interests);
-    const fit = personality === 'curious' ? item.outdoors || action.activity === 'museum' : personality === 'thoughtful' ?
+    const fit = personality === 'curious' ? item.outdoors : personality === 'thoughtful' ?
       action.activity === 'journal' || action.activity === 'mindfulness' : personality === 'steady' ?
-        action.activity === 'gardening' || action.activity === 'music' : action.activity === 'games' || action.activity === 'hobby';
+        action.activity === 'gardening' : action.activity === 'hobby';
     const score = 48 + random + (hobby ? 16 : 0) + (fit ? 5 : 0) + (happiness - 50) / 5 - stress / 8 -
       Math.max(0, 55 - health) / 6 - state.current.leisure * 4 + lifestyleReadiness(life);
     const cost = leisureQuote(life, action.activity);
@@ -256,7 +286,11 @@ export function elapsedLifestyleContext(life: Life) {
 }
 
 export function closeLifestyleYear(life: Life, elapsedWorld: WorldState, physicalSessions: number, context: ReturnType<typeof elapsedLifestyleContext>) {
-  if (life.character.age < 9 || life.character.causeOfDeath) return;
+  if (life.character.causeOfDeath) return;
+  if (life.character.age < 9) {
+    if (life.lifestyle) life.lifestyle.current = { training: 0, leisure: 0, costs: 0, participation: {} };
+    return;
+  }
   const state = ensured(life);
   const elapsed = life.year - 1;
   if (state.history.at(-1)?.year === elapsed) return;

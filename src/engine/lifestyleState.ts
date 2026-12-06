@@ -40,6 +40,7 @@ export type LeisureId = keyof typeof leisure;
 export const habitKeys = Object.keys(routines) as Habit[];
 export const foodExpenseFactors: Readonly<Record<string, number>> = { 'home-cooked': .95, convenience: 1.08, protein: 1.04 };
 export const historyLimit = 32;
+export const leisureLimit = 6;
 export const lifestyleContactLimit = 16;
 export type HabitState = { choice: string; since: number; last?: number; consistency: number; streak: number; best: number; interruptions: number };
 export type LifestyleYear = { year: number; health: number; conditioning: number; stress: number; happiness: number; sleep: number; nutrition: number;

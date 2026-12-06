@@ -11,6 +11,7 @@ import { genders } from '../data/veyra.ts';
 import { cityIdFor, countryCities, countryOf, residenceLocation } from '../data/geography.ts';
 import { venueFor } from '../data/localVenues.ts';
 import { recordNotice } from './eventNotices.ts';
+import { entertainmentLocationIssue } from './entertainment.ts';
 import { friendshipExperience } from './friendships.ts';
 import { skillsForInterest } from './hobbies.ts';
 import { clamp } from './journal.ts';
@@ -226,6 +227,8 @@ export function localSocialIssue(life: Life, action: LocalSocialAction) {
       person.id === action.person && !communicationEnded(life, person.id))) return 'This member is unavailable.';
     if (action.activity === 'project' && !hasAttended(member)) return 'Attend a session before joining a project.';
   } else {
+    const location = entertainmentLocationIssue(life, 4);
+    if (location) return location;
     if (!libraryActivities.includes(action.activity)) return 'Choose a library activity.';
     if (action.activity === 'read' && (!action.book || !Object.hasOwn(books, action.book))) return 'Choose an available book.';
     return null;

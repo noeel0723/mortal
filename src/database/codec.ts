@@ -44,6 +44,7 @@ import { validatePets } from './petCodec.ts';
 import { validGeneticRecords } from './geneticCodec.ts';
 import { validateSkills } from './skillCodec.ts';
 import { validLifestyle } from './lifestyleCodec.ts';
+import { validateEntertainment } from './entertainmentCodec.ts';
 import { validWorld } from './worldCodec.ts';
 import { validateOwnership, validateWealth } from './wealthCodec.ts';
 
@@ -317,6 +318,7 @@ export function decodeLife(json: string): Life {
   if (!validatePrison(life, savedPerson)) throw new Error('This saved life has invalid custodial sentences, prison records, or work receipts.');
   if (!validateLivingLaw(life, contacts)) throw new Error('This saved life has invalid living-world justice records or receipts.');
   if (!validateTravel(life, contacts)) throw new Error('This saved life has invalid travel data.');
+  if (!validateEntertainment(life)) throw new Error('This saved life has invalid entertainment records or receipts.');
   const retired = life.career.retiredYear;
   if (retired !== null) {
     const sameYearMove = life.international?.moves.find(({ year }) => year === retired);

@@ -1,5 +1,5 @@
 import { isCity } from '../data/geography.ts';
-import { gyms, historyLimit, lifestyleContactLimit, routines } from '../engine/lifestyleState.ts';
+import { gyms, historyLimit, leisureLimit, lifestyleContactLimit, routines } from '../engine/lifestyleState.ts';
 import { allContacts } from '../engine/npcs.ts';
 import type { Life } from '../engine/types.ts';
 
@@ -20,7 +20,7 @@ export function validLifestyle(life: Life) {
     Object.hasOwn(routines[id as keyof typeof routines], habit.choice) && between(habit.since, born + 8, year) &&
     (habit.last === undefined || between(habit.last, habit.since, year)) && stat(habit.consistency) &&
     between(habit.streak, 0, year - habit.since) && between(habit.best, habit.streak, year - habit.since) && between(habit.interruptions, 0, year - habit.since))) return false;
-  if (!between(state.current.training, 0, 6) || !between(state.current.leisure, 0, 6) || !cents(state.current.costs) || !record(state.current.participation) ||
+  if (!between(state.current.training, 0, 6) || !between(state.current.leisure, 0, leisureLimit) || !cents(state.current.costs) || !record(state.current.participation) ||
     !Object.entries(state.current.participation).every(([id, count]) => Object.hasOwn(routines, id) && between(count, 0, 16))) return false;
   if (!state.history.every((item, index) => record(item) && between(item.year, born + 8, year - 1) &&
     (index === 0 || item.year > state.history[index - 1]!.year) && [item.health, item.conditioning, item.stress, item.happiness,
