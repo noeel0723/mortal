@@ -2,6 +2,7 @@ import { clubLeadershipTitle, clubOffered, isSchoolClubId, schoolClub } from '..
 import type { SchoolClubId } from '../data/schoolClubs.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
 import { skillsForInterest } from './hobbies.ts';
+import { discoverInterest } from './interests.ts';
 import { hasMetPlayer, recordFirstMeeting } from './introductions.ts';
 import { record } from './journal.ts';
 import { medicalMobilityIssue } from './medicalFunction.ts';
@@ -183,6 +184,7 @@ export function performSchoolClubAction(life: Life, { action, club }: ClubAction
       `I practiced ${item.name} again. Fatigue made it harder to improve this time.` : `I put in extra practice for ${item.name}.`,
     { stress: 2 + count, health: physical && count === 2 ? -1 : 0 });
     notice.meter = resultMeter('Performance', before, enrollment.clubPerformance);
+    discoverInterest(life, club === 'science' ? 'subject:science' : `hobby:${item.skill}`, gain >= 4 ? 'enjoyed' : 'quiet', club);
     return;
   }
   if (item.tryout !== undefined) {

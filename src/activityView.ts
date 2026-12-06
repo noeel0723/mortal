@@ -1,7 +1,8 @@
 import { dayTrip, dayTripIssue } from './engine/lifestyle.ts';
 import { skillLimits } from './engine/skillTypes.ts';
 import { cinemaQuote, exerciseDetail, wellbeingActivities, wellbeingIssue } from './engine/wellbeing.ts';
-import { cinemaReleaseLabel, cinemaRotation } from './engine/cinema.ts';
+import { cinemaGenreLabel, cinemaReleaseLabel, cinemaRotation } from './engine/cinema.ts';
+import { recreationSequence } from './engine/lifestyleProgress.ts';
 import type { WellbeingId } from './engine/wellbeing.ts';
 import type { Action, Life } from './engine/types.ts';
 import type { Emoji } from './theme/tokens.ts';
@@ -18,11 +19,12 @@ export function mindAndBodyActivities(life: Life): ActivityControl[] {
 }
 
 export function cinemaOptions(life: Life, round = 0): (ActivityControl & { id: string; price: number })[] {
-  return cinemaRotation(life, round).map(({ id, title, year, showing }) => {
+  return cinemaRotation(life, round).map(({ id, title, year, showing, genres }) => {
     const price = cinemaQuote(life, id);
     const issue = wellbeingIssue(life, 'movie', id);
-    return { id, price, label: title, icon: 'cinema', detail: `${year} · ${cinemaReleaseLabel(life.year, year)} · ${showing} · ${money(price)}`,
-      issue, action: { type: 'lifestyle', activity: 'movie', film: id, ticket: price, sequence: (life.lifestyle?.current.leisure ?? 0) + 1 } };
+    const detail = [year, genres?.map(cinemaGenreLabel).join(' / '), cinemaReleaseLabel(life.year, year), showing, money(price)].filter(Boolean).join(' · ');
+    return { id, price, label: title, icon: 'cinema', detail,
+      issue, action: { type: 'lifestyle', activity: 'movie', film: id, ticket: price, sequence: recreationSequence(life) } };
   });
 }
 

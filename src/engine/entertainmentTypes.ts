@@ -5,6 +5,7 @@ export type EntertainmentAction = { type: 'entertainment'; activity: Entertainme
 export const entertainmentOutcomes = ['favorite', 'enjoyed', 'quiet', 'disappointed'] as const;
 export type EntertainmentOutcome = typeof entertainmentOutcomes[number];
 export const entertainmentHistoryLimit = 24;
+export const entertainmentAttendance = 'entertainment:attended:';
 export type EntertainmentReceipt = { kind: 'entertainment'; activity: EntertainmentCategory; ref: string; city: City; sequence: number };
 export type EntertainmentExperience = Omit<EntertainmentReceipt, 'kind'> & {
   year: number;

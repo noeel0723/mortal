@@ -5,6 +5,7 @@ import { policyForCity } from '../data/nationalPolicies.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
 import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
 import { cinemaListing, screeningPrice } from './cinema.ts';
+import { useLeisureAllowance } from './lifestyleProgress.ts';
 import { meetInLaws } from './familyNetwork.ts';
 import { householdFor, settleHousehold } from './household.ts';
 import { datingGoals, datingIntent, isDatingApp, validDatingPreferences } from './dating.ts';
@@ -354,7 +355,9 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
     if (outing.quality >= 70 && returns >= .6) meaningfulTime(life, person, 'time', 4, activity);
     if (activity === 'date') boundaryEvidence(life, [person.id], 'date');
     romanceHistory(life, person.id, story);
-    effect = { bank: -partnerDatePrice(life, person, activity, tier, film), happiness: Math.sign(warmth) * 2 };
+    const cost = partnerDatePrice(life, person, activity, tier, film);
+    const scale = activity === 'movie' ? useLeisureAllowance(life, cost).benefit : 1;
+    effect = { bank: -cost, happiness: warmth > 0 ? 2 * scale : Math.sign(warmth) * 2 };
   } else {
     const item = dateActivities[action.action];
     title = item.label;

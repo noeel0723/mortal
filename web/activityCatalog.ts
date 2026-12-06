@@ -19,6 +19,7 @@ export const activityCatalog: readonly ActivityMenuEntry[] = [
   { id: 'emigrate', title: 'Emigrate', description: 'Apply to live in another country', icon: 'world', route: 'emigrate' },
   { id: 'entertainment', title: 'Entertainment', description: 'Enjoy movies, music, games, and local events', icon: 'cinema', route: 'entertainment' },
   { id: 'fertility', title: 'Fertility', description: 'Visit a fertility clinic', icon: 'dna', route: 'fertility' },
+  { id: 'hobbies', title: 'Hobbies', description: 'Explore interests and build creative projects', icon: 'art', route: 'hobbies' },
   { id: 'identity', title: 'Identity', description: 'Define your identity', icon: 'person', route: 'identity' },
   { id: 'love', title: 'Love', description: 'Find love and meet new people', icon: 'rose', route: 'love' },
   { id: 'mind-body', title: 'Mind & Body', description: 'Make time for your wellbeing', icon: 'meditation', route: 'mind-body' },

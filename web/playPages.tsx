@@ -109,6 +109,7 @@ import { isPrisonPage, prisonPages, PrisonPageView } from './prisonPages';
 import { isLivingLawPage, livingLawPages, LivingLawPageView, NpcLegalPanel } from './livingLawPages';
 import { knownNpcCustody } from '../src/engine/legalStatus';
 import { EntertainmentPageView, entertainmentPages, isEntertainmentPage } from './entertainmentPages';
+import { HobbyPageView, hobbyPages, hobbyPageTitle, isHobbyPage } from './hobbyPages';
 
 export const pageTitles = {
   journal: en.lifeJournal,
@@ -201,6 +202,7 @@ export const pageTitles = {
   'salon-spa': 'Salon & Spa',
   ...lifestylePages,
   ...entertainmentPages,
+  ...hobbyPages,
   doctor: 'Doctor',
   'medical-records': 'Health Records',
   'reproductive-care': 'Reproductive Care',
@@ -243,6 +245,14 @@ export function backgroundPage(page: GamePage): GamePage {
 }
 
 const parentPages: Partial<Record<DetailPage, GamePage>> = {
+  hobbies: 'activities',
+  'my-hobbies': 'hobbies',
+  'my-interests': 'hobbies',
+  'hobby-category': 'hobbies',
+  'hobby-profile': 'my-hobbies',
+  'creative-projects': 'hobbies',
+  'creative-project': 'creative-projects',
+  'personal-achievements': 'hobbies',
   pets: 'activities',
   'animal-shelter': 'pets',
   'shelter-pets': 'animal-shelter',
@@ -425,6 +435,21 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if (page === 'records' && detail === 'player-profile') parent = 'player-profile';
   if (page === 'reproductive-care' && (detail === 'journal' || detail === 'player-profile')) parent = detail;
   const [detailId, origin, subpage, clubOrigin] = detail?.split('~') ?? [];
+  let hobbyBackDetail: string | undefined;
+  if (page === 'hobby-profile' && origin && origin !== 'my') {
+    parent = 'hobby-category';
+    hobbyBackDetail = origin;
+  }
+  if (page === 'skill' && origin === 'hobby-profile') {
+    parent = 'hobby-profile';
+    hobbyBackDetail = `${detailId}~${subpage ?? 'my'}`;
+  }
+  if (page === 'skills' && detail === 'hobbies') parent = 'personal-achievements';
+  if (page === 'creative-project' && origin === 'achievements') parent = 'personal-achievements';
+  if (page === 'creative-project' && origin === 'hobby-profile') {
+    parent = 'hobby-profile';
+    hobbyBackDetail = [subpage, clubOrigin ?? 'my'].join('~');
+  }
   if (page === 'legal-case' && (origin === 'journal' || origin === 'crime' || origin === 'legal-fines' ||
     origin === 'criminal-record' || origin === 'legal-history' || origin === 'juvenile-history' || origin === 'incident-history' ||
     origin === 'prison-sentence')) parent = origin;
@@ -490,7 +515,7 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   }
   const trainingCategory = page === 'skill' ? skillCategory(detail?.split('~')[1]) : undefined;
   if (trainingCategory) parent = 'skill-training';
-  const parentDetail = petBackDetail ?? (page === 'pet-breed' ? petBreedFor(detail)?.species :
+  const parentDetail = hobbyBackDetail ?? petBackDetail ?? (page === 'pet-breed' ? petBreedFor(detail)?.species :
     vacationFromWorld ? 'world' : doctorBack ? doctorBack.returnDetail : accessoriesBack ? detail?.slice(7) :
     page === 'world-city' && origin === 'job' ? [subpage, clubOrigin].filter(Boolean).join('~') :
     clubMember ? `${subpage}~${clubOrigin}~members` : clubTab ? `${detailId}~${origin}` :
@@ -507,6 +532,7 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
     if (target === 'accessories' && prescriptionAccessoryRoute(value)) return 'Eyewear';
     if (target === 'style-care') return styleScreens[styleScreen(value)];
     if (isSocialPage(target)) return localSocialTitle(life, target, value);
+    if (isHobbyPage(target)) return hobbyPageTitle(life, target, value);
     const instrument = target === 'fund' ? findFund(value) : undefined;
     if (instrument) return investmentName(life, instrument);
     if (target === 'education' && schoolTitle) return schoolTitle;
@@ -1580,6 +1606,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       <Button icon="court" onClick={() => go('prison')}>Open Prison</Button></div>;
   }
   if (isEntertainmentPage(page)) return <EntertainmentPageView key={`${page}:${detail ?? ''}`} life={life} page={page} detail={detail} go={go} />;
+  if (isHobbyPage(page)) return <HobbyPageView key={`${page}:${detail ?? ''}`} life={life} page={page} detail={detail} go={go} />;
   if (isSocialPage(page)) return localSocialGroups(life, page, detail).map((group) =>
     <PageGroup key={group.title} title={group.title}>
       {group.rows.map(({ key, label, icon, detail: description, issue, person, route, action }) => <MenuRow

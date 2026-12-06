@@ -4,18 +4,19 @@ import { money } from '../i18n/en.ts';
 import type { Emoji } from '../theme/tokens.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
 import { cinemaVenue, entertainmentLocationIssue, rememberEntertainment } from './entertainment.ts';
+import { discoverInterest, interestModifier, noteEntertainmentMilestones } from './interests.ts';
 import type { EntertainmentOutcome, EntertainmentReceipt } from './entertainmentTypes.ts';
 import { eyeCase, playerPatient } from './healthTypes.ts';
 import { clinicalDefinition } from '../data/medicalCatalog.ts';
 import { medicalMobilityIssue, needsInjuryRest } from './medicalFunction.ts';
 import { clamp } from './journal.ts';
-import { leisureBudgetIssue, noteLifestyle, recreationUsed, useLeisureAllowance } from './lifestyleProgress.ts';
+import { leisureBudgetIssue, noteLifestyle, recreationBenefit, recreationSequence, useLeisureAllowance } from './lifestyleProgress.ts';
 import { nightlifeEnergyDebt, recoverNightlifeEnergy } from './nightlifeFatigue.ts';
 import { localExpense } from './pricing.ts';
 import { openingIssue, skillRandom } from './skills.ts';
 import { skillLimits } from './skillTypes.ts';
 import type { Effect, Life, Stat } from './types.ts';
-import { cinemaListing, screeningPrice } from './cinema.ts';
+import { cinemaInterests, cinemaListing, screeningPrice } from './cinema.ts';
 
 export const wellbeingActivities = {
   walk: { label: 'Take a Walk', title: 'A Walk Outside', detail: 'Get a little fresh air', icon: 'walk', age: 4, limit: 6 },
@@ -40,6 +41,7 @@ export const cinemaFilms = {
 } as const satisfies Record<string, { title: string; genre: string; showing: string; base: number; interests: readonly SkillId[]; personality: Life['character']['personality'] }>;
 export type CinemaFilm = keyof typeof cinemaFilms;
 export const defaultCinemaFilm: CinemaFilm = 'adventure';
+const filmInterests = (id: string) => Object.hasOwn(cinemaFilms, id) ? [`movie:${id}`] : cinemaInterests(id);
 
 const nutritionMarker = 'wellbeing:nutrition';
 const recoveryMarker = 'wellbeing:physical-rest';
@@ -210,10 +212,11 @@ function experience(life: Life, id: WellbeingId, film: string, repeat: number, w
       const choice = cinemaListing(film) ?? legacy!;
       const hobby = legacy?.interests.some((interest) => life.skills.hobbies.includes(interest)) ??
         life.skills.hobbies.some((interest) => interest === 'acting' || interest === 'writing' || interest === 'photography');
-      const recreation = recreationUsed(life);
-      const score = 49 + (hobby ? 12 : 0) + (legacy?.personality === personality ? 7 : 0) + (happiness - 50) * .12 -
+      const recreation = Math.min(recreationSequence(life) - 1, 6);
+      const benefit = recreationBenefit(life);
+      const score = 49 + interestModifier(life, filmInterests(film)) + (hobby ? 12 : 0) + (legacy?.personality === personality ? 7 : 0) + (happiness - 50) * .12 -
         stress * .16 - illness * 4 - pressure.grief * .05 - repeat * 4 - recreation * 3 + random.integer(-25, 25);
-      const outcome = score >= 68 ? 'favorite' : score >= 52 ? 'enjoyed' : score >= 31 ? 'quiet' : 'disappointed';
+      const outcome = random.next() < .05 ? 'disappointed' : score >= 68 ? 'favorite' : score >= 52 ? 'enjoyed' : score >= 31 ? 'quiet' : 'disappointed';
       const endings: Record<EntertainmentOutcome, readonly [string, string]> = {
         favorite: ['I left thinking about the ending.', 'One scene hit me harder than I expected.'],
         enjoyed: ['The story drew me in.', 'I enjoyed the screening more than I expected.'],
@@ -222,10 +225,11 @@ function experience(life: Life, id: WellbeingId, film: string, repeat: number, w
       };
       const gain = outcome === 'favorite' ? 3 : outcome === 'enjoyed' ? 2 : outcome === 'disappointed' ? -1 : 0;
       return { text: `I saw ${choice.title} at ${cinemaVenue(city)}. ${random.pick(endings[outcome])}`, outcome,
-        effects: { happiness: gain > 0 ? Math.ceil(gain / (1 + recreation * .3)) : gain,
-          stress: gain > 0 ? relieve(2) : 0, bank: -cinemaQuote(life, film) }, meter: 'happiness' };
+        effects: { happiness: gain > 0 ? Math.ceil(gain * benefit) : gain,
+          stress: gain > 0 ? relieve(2 * benefit) : 0, bank: -cinemaQuote(life, film) }, meter: 'happiness' };
     }
     case 'park': {
+      const benefit = recreationBenefit(life);
       const creative = life.skills.hobbies.some((skill) => skill === 'photography' || skill === 'drawing' || skill === 'painting');
       const comfortable = (personality === 'outgoing' && stress < 50) || (personality !== 'outgoing' && (stress >= 30 || creative));
       const text = health < 45 || illness >= 2 ? 'I sat near the park entrance and kept the outing short.' : age < 13 ?
@@ -233,8 +237,9 @@ function experience(life: Life, id: WellbeingId, film: string, repeat: number, w
           personality === 'outgoing' && stress < 50 ? 'I watched a pickup game and enjoyed the sound of people cheering.' :
             age >= 70 ? 'I picked a bench near the gardens and watched the afternoon go by.' :
               ['I found a quiet bench away from the busy paths.', 'I sat under the trees and watched the afternoon go by.'][random.integer(0, 1)]!;
-      return { text, effects: { happiness: comfortable && health >= 45 ? Math.floor(2 / (repeat + 1)) : Number(repeat === 0 && illness < 2),
-        stress: relieve(comfortable ? 3 : 1) }, meter: 'happiness' };
+      const happiness = comfortable && health >= 45 ? Math.floor(2 / (repeat + 1)) : Number(repeat === 0 && illness < 2);
+      return { text, effects: { happiness: Math.ceil(happiness * benefit),
+        stress: relieve(Math.ceil((comfortable ? 3 : 1) * benefit)) }, meter: 'happiness' };
     }
   }
 }
@@ -256,7 +261,7 @@ function wellbeingPlan(life: Life, id: WellbeingId, film?: string, walk?: WalkPl
   const changed = (Object.keys(result.effects) as (Stat | 'bank')[]).filter((key): key is Stat =>
     key !== 'bank' && attributes[key] !== clamp(attributes[key] + (result.effects[key] ?? 0)));
   if (id === 'rest' && attributes.energy < 100 && nightlifeEnergyDebt(life) > 0) changed.push('energy');
-  if (!changed.length && !result.marker && !result.effects.bank && id !== 'walk' && id !== 'meditate' && id !== 'exercise' &&
+  if (!changed.length && !result.marker && !result.effects.bank && id !== 'walk' && id !== 'meditate' && id !== 'exercise' && id !== 'park' &&
     (id !== 'rest' || !needsInjuryRest(life))) {
     return { issue: 'There is no further benefit right now.' };
   }
@@ -276,7 +281,9 @@ export function doWellbeing(life: Life, id: WellbeingId, film: string = defaultC
   if (!result) return issue;
   const price = -(result.effects.bank ?? 0);
   if (id === 'movie' && ticket !== undefined && ticket !== price) return 'The ticket price changed. Review the updated quote.';
-  if (id === 'movie' && sequence !== undefined && sequence !== (life.lifestyle?.current.leisure ?? 0) + 1) return 'Review the ticket for a new screening.';
+  if (id === 'movie' && sequence !== undefined && sequence !== recreationSequence(life)) return 'Review the ticket for a new screening.';
+  const leisure = id === 'movie' ? useLeisureAllowance(life, price) : undefined;
+  if (id === 'park' && !leisureBudgetIssue(life)) useLeisureAllowance(life);
   const attributes = life.character.attributes;
   const routine = id === 'walk' || id === 'meditate';
   if (!routine || repeat < wellbeingActivities[id].limit) {
@@ -288,10 +295,15 @@ export function doWellbeing(life: Life, id: WellbeingId, film: string = defaultC
   if (result.marker) life.usedActions.push(result.marker);
   const stat = changed.includes(result.meter) || !changed.length ? result.meter : changed[0]!;
   const before = attributes[stat];
-  const booking: EntertainmentReceipt | undefined = id === 'movie' ? { kind: 'entertainment', activity: 'cinema', ref: film,
-    city: life.character.city, sequence: useLeisureAllowance(life, price) } : undefined;
+  const booking: EntertainmentReceipt | undefined = leisure ? { kind: 'entertainment', activity: 'cinema', ref: film,
+    city: life.character.city, sequence: leisure.sequence } : undefined;
   const notice = recordNotice(life, 'life', wellbeingActivities[id].title, result.text, result.effects, 'leisure', price > 0 ? booking : undefined);
-  if (booking && result.outcome) rememberEntertainment(life, booking, result.outcome, price > 0 ? life.transactions.length - 1 : undefined);
+  if (booking && result.outcome) {
+    const receipt = price > 0 ? life.transactions.length - 1 : undefined;
+    rememberEntertainment(life, booking, result.outcome, receipt);
+    noteEntertainmentMilestones(life, 'cinema', receipt);
+    for (const interest of filmInterests(film)) discoverInterest(life, interest, result.outcome, film);
+  }
   if (id === 'rest') {
     const recovered = recoverNightlifeEnergy(life);
     if (recovered) life.journal[notice.entry]!.changes.energy = recovered;

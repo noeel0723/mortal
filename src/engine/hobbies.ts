@@ -2,6 +2,9 @@ import { libraryHobbies } from '../data/libraryEvents.ts';
 import { isSkillId, skills } from '../data/skills.ts';
 import type { SkillId } from '../data/skills.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
+import { discoverInterest } from './interests.ts';
+import { useLeisureAllowance } from './lifestyleProgress.ts';
+import { hobbyParticipationCount, noteHobbyParticipation } from './personalHobbies.ts';
 import { friendshipExperience } from './friendships.ts';
 import { contactIssue } from './interactions.ts';
 import { activeFor, inPersonIssue, recordSocialExperience, trackConnection } from './relationships.ts';
@@ -85,12 +88,17 @@ export function spendTimeOnHobby(life: Life, person: Contact, id: SkillId) {
   bond.affection = clamp(before + Math.round(4 * outcome.weight));
   bond.compatibility = clamp(bond.compatibility + Math.round(2 * outcome.weight));
   bond.familiarity = clamp(bond.familiarity + Math.round(3 * Math.max(0, outcome.weight)));
-  if (outcome.weight >= .35) incidentalPractice(life, id, 1, 45);
+  const { benefit } = useLeisureAllowance(life);
+  if (benefit > 0 && outcome.weight >= .35 && hobbyParticipationCount(life, id) === 0) incidentalPractice(life, id, 1, 45);
   remember(life, person, story, outcome.weight <= -.60);
   recordSocialExperience(life, person, occasion.key, outcome.weight, story);
   friendshipExperience(life, person, outcome.weight);
-  recordNotice(life, 'community', 'A Shared Interest', story, { happiness: Math.round(3 * outcome.weight),
-    stress: Math.round(-2 * outcome.weight) }).meter =
+  const moodScale = outcome.weight > 0 ? benefit : 1;
+  recordNotice(life, 'community', 'A Shared Interest', story, { happiness: Math.round(3 * outcome.weight * moodScale),
+    stress: Math.round(-2 * outcome.weight * moodScale) }).meter =
     resultMeter('Affection', before, bond.affection);
+  noteHobbyParticipation(life, id);
+  discoverInterest(life, `hobby:${id}`, outcome.weight > .7 ? 'favorite' : outcome.weight >= .35 ? 'enjoyed' :
+    outcome.weight <= -.35 ? 'disappointed' : 'quiet', 'shared-hobby');
   return null;
 }

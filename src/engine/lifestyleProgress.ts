@@ -4,6 +4,7 @@ import { clinicalDefinition } from '../data/medicalCatalog.ts';
 import { venueFor } from '../data/localVenues.ts';
 import { exertionInjury, medicalMobilityIssue } from './medicalFunction.ts';
 import { mostSevereIllness } from './healthTypes.ts';
+import { discoverInterest } from './interests.ts';
 import { clamp, postTransaction } from './journal.ts';
 import { dependentChildren } from './household.ts';
 import { isFamily } from './npcs.ts';
@@ -12,7 +13,7 @@ import { activeFor, communicationEnded, inPersonIssue, recordSocialExperience, t
 import { findContact } from './school.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
 import { openingIssue, skillAt, skillRandom } from './skills.ts';
-import { conditioning, foodExpenseFactors, gyms, habitKeys, historyLimit, initialLifestyle, leisure, leisureLimit, lifestyleContactLimit, lifestyleReadiness, routines, trainingActivities } from './lifestyleState.ts';
+import { conditioning, foodExpenseFactors, gyms, habitKeys, historyLimit, initialLifestyle, leisure, leisureLimit, lifestyleContactLimit, lifestyleReadiness, recreationLimit, routines, trainingActivities } from './lifestyleState.ts';
 import type { GymId, Habit, LifestyleAction, TrainingActivity } from './lifestyleState.ts';
 import type { Contact, Life } from './types.ts';
 import type { WorldState } from './worldTypes.ts';
@@ -42,13 +43,31 @@ export function recreationUsed(life: Life) {
 }
 
 export function leisureBudgetIssue(life: Life) {
-  return recreationUsed(life) >= leisureLimit ? 'You’ve used the recreation allowance for this year.' : null;
+  return recreationSequence(life) > recreationLimit ? 'You’ve used this year’s recreation sessions.' : null;
 }
 
-export function useLeisureAllowance(life: Life, cost: number) {
-  const sequence = ++ensured(life).current.leisure;
-  noteLifestyle(life, 'recreation', cost);
-  return sequence;
+export function recreationSequence(life: Life) {
+  const current = life.lifestyle?.current;
+  return (current?.recreation ?? current?.leisure ?? 0) + 1;
+}
+
+export function recreationBenefit(life: Life) {
+  const used = recreationUsed(life);
+  return used < 3 ? 1 : used < leisureLimit ? .5 : 0;
+}
+
+export function useLeisureAllowance(life: Life, cost = 0, habit: Habit = 'recreation') {
+  const sequence = recreationSequence(life);
+  const benefit = recreationBenefit(life);
+  if (sequence > recreationLimit) {
+    if (cost) noteLifestyle(life, habit, cost);
+    return { sequence: 0, benefit: 0 };
+  }
+  const current = ensured(life).current;
+  current.recreation = sequence;
+  if (benefit > 0) current.leisure++;
+  noteLifestyle(life, habit, cost);
+  return { sequence, benefit };
 }
 
 export function noteLifestyleRest(life: Life) {
@@ -219,7 +238,7 @@ export function performAdvancedLifestyle(life: Life, action: LifestyleAction) {
   else if (action.type === 'personal-leisure') {
     const item = leisure[action.activity];
     const { personality, attributes: { happiness, stress, health } } = life.character;
-    const random = skillRandom(life.seed, `leisure:${life.year}:${action.activity}:${state.current.leisure}`).integer(-22, 22);
+    const random = skillRandom(life.seed, `leisure:${life.year}:${action.activity}:${recreationSequence(life)}`).integer(-22, 22);
     const hobby = action.activity === 'hobby' ? life.skills.hobbies.length > 0 : hasHobbyFit(life, item.interests);
     const fit = personality === 'curious' ? item.outdoors : personality === 'thoughtful' ?
       action.activity === 'journal' || action.activity === 'mindfulness' : personality === 'steady' ?
@@ -228,11 +247,13 @@ export function performAdvancedLifestyle(life: Life, action: LifestyleAction) {
       Math.max(0, 55 - health) / 6 - state.current.leisure * 4 + lifestyleReadiness(life);
     const cost = leisureQuote(life, action.activity);
     const reflective = ['journal', 'mindfulness', 'personal-day'].includes(action.activity);
-    state.current.leisure++;
-    noteLifestyle(life, reflective ? 'coping' : 'recreation', cost);
+    const { benefit } = useLeisureAllowance(life, cost, reflective ? 'coping' : 'recreation');
     recordNotice(life, 'life', item.label, `I made time to ${item.label.toLowerCase()}. ${score >= 57 ? 'It helped me unwind.' : score >= 34 ?
-      'It was a quiet change of pace.' : 'I had trouble getting into it today.'}`, { bank: -cost, stress: score >= 45 ? -2 : 0,
-      happiness: !reflective && score >= 57 ? 2 : score < 30 ? -1 : 0 }, 'leisure');
+      'It was a quiet change of pace.' : 'I had trouble getting into it today.'}`, { bank: -cost, stress: score >= 45 ? -2 * benefit : 0,
+      happiness: !reflective && score >= 57 ? 2 * benefit : score < 30 ? -1 : 0 }, 'leisure');
+    if (action.activity === 'nature' || action.activity === 'gardening') {
+      discoverInterest(life, 'subject:nature', score >= 67 ? 'favorite' : score >= 52 ? 'enjoyed' : score >= 33 ? 'quiet' : 'disappointed', action.activity);
+    }
   } else {
     const person = findContact(life, action.person)!;
     const occasion = { key: `lifestyle-${action.activity}`, location: action.activity === 'support' ? 'remote' : 'local', demanding: action.activity === 'exercise' } as const;
@@ -248,13 +269,12 @@ export function performAdvancedLifestyle(life: Life, action: LifestyleAction) {
     const activity = { walk: 'took a gentle walk', exercise: 'exercised', meal: 'shared a meal', outing: 'went on a quiet outing', support: 'talked about what was on my mind' }[action.activity];
     const text = `${person.name} and I ${activity}. ${outcome.note}`;
     const habit = { walk: 'physical', exercise: 'physical', meal: 'nutrition', outing: 'recreation', support: 'coping' }[action.activity] as Habit;
-    state.current.leisure++;
-    noteLifestyle(life, habit);
+    const { benefit } = useLeisureAllowance(life, 0, habit);
     const contact = state.contacts[person.id];
     if (contact && action.activity === 'exercise') state.contacts[person.id] = { ...contact,
       activity: clamp(contact.activity + Number(outcome.weight >= .35)), readiness: clamp(contact.readiness - 3) };
     recordSocialExperience(life, person, occasion.key, outcome.weight, text, action.activity === 'support' ? 'support' : 'time');
-    recordNotice(life, 'community', outcome.title, text, { stress: outcome.weight > .35 ? -2 : 0 });
+    recordNotice(life, 'community', outcome.title, text, { stress: outcome.weight > .35 ? -2 * benefit : 0 });
   }
   return null;
 }

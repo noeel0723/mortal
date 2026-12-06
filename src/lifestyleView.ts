@@ -13,10 +13,11 @@ export const lifestylePages = { fitness: 'Physical Fitness', nutrition: 'Nutriti
   leisure: 'Personal Leisure', 'my-lifestyle': 'My Lifestyle', 'wellbeing-history': 'Wellbeing History',
   'shared-wellbeing': 'Shared Activities', gym: 'Gym Membership' } as const;
 export type LifestylePage = keyof typeof lifestylePages;
-export type LifestyleLink = { label: string; icon: Emoji; page: LifestylePage | 'doctor' | 'entertainment' | 'entertainment-museum'; detail?: string };
+export type LifestyleLink = { label: string; icon: Emoji; page: LifestylePage | 'doctor' | 'entertainment' | 'entertainment-museum' | 'hobbies'; detail?: string };
 export type LifestyleGroup = { title: string; rows?: ActivityControl[]; links?: LifestyleLink[]; values?: { label: string; value: string }[] };
 
 const link = (page: LifestylePage, icon: Emoji, detail?: string): LifestyleLink => ({ page, icon, label: lifestylePages[page], detail });
+const hobbiesLink: LifestyleLink = { label: 'Hobbies', icon: 'art', page: 'hobbies', detail: 'Make time for a personal hobby' };
 const control = (life: Life, action: LifestyleAction, label: string, icon: Emoji, detail?: string): ActivityControl =>
   ({ action, label, icon, detail, issue: lifestyleActionIssue(life, action) });
 const habitLabels: Record<Habit, string> = { physical: 'Physical activity', nutrition: 'Nutrition', sleep: 'Sleep', coping: 'Stress management', recreation: 'Recreation' };
@@ -90,11 +91,11 @@ export function lifestyleDetails(life: Life, page: LifestylePage): LifestyleGrou
     case 'sleep': return [{ title: 'Sleep & Recovery', values: [value('Sleep quality', state.sleep), value('Readiness', state.recovery), value('Accumulated exertion', state.strain)],
       rows: rows.filter(({ label }) => label === 'Rest') }, { title: 'Sleep Routine', rows: routineControls(life, 'sleep') }];
     case 'mental': return [{ title: wellbeingLabel(life), values: [value('Stress', life.character.attributes.stress), value('Happiness', life.character.attributes.happiness)],
-      rows: [...rows.filter(({ label }) => label === 'Meditate'), ...leisureControls(life, ['journal', 'mindfulness', 'personal-day', 'hobby'])],
-      links: [link('shared-wellbeing', 'support', 'Ask for emotional support'), { page: 'doctor', label: 'Seek Professional Help', icon: 'medical' }] },
+      rows: [...rows.filter(({ label }) => label === 'Meditate'), ...leisureControls(life, ['journal', 'mindfulness', 'personal-day'])],
+      links: [hobbiesLink, link('shared-wellbeing', 'support', 'Ask for emotional support'), { page: 'doctor', label: 'Seek Professional Help', icon: 'medical' }] },
       { title: 'Stress Management Routine', rows: routineControls(life, 'coping') }];
-    case 'leisure': return [{ title: 'Personal Leisure', rows: leisureControls(life, ['nature', 'gardening', 'personal-day', 'spa', 'hobby']),
-      links: [{ page: 'entertainment-museum', label: 'Museum', icon: 'art' }] },
+    case 'leisure': return [{ title: 'Personal Leisure', rows: leisureControls(life, ['nature', 'gardening', 'personal-day', 'spa']),
+      links: [hobbiesLink, { page: 'entertainment-museum', label: 'Museum', icon: 'art' }] },
       { title: 'Recreation Routine', rows: routineControls(life, 'recreation') }];
     case 'my-lifestyle': return [{ title: 'Current Wellbeing', values: [...lifestyleFacts(life), { label: 'Emotional state', value: wellbeingLabel(life) }] },
       ...habitKeys.map((habit) => {

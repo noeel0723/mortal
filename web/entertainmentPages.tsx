@@ -5,6 +5,7 @@ import type { EntertainmentActivity, HomeEntertainment } from '../src/data/enter
 import { cinemaCatalog, cinemaListing } from '../src/engine/cinema';
 import { cinemaVenue, entertainmentIssue, entertainmentItem, entertainmentOptions } from '../src/engine/entertainment';
 import { cinemaFilms } from '../src/engine/wellbeing';
+import { leisureBudgetIssue, recreationBenefit, recreationSequence } from '../src/engine/lifestyleProgress';
 import type { Action, Life } from '../src/engine/types';
 import { money } from '../src/i18n/en';
 import type { Emoji } from '../src/theme/tokens';
@@ -93,12 +94,14 @@ export function EntertainmentPageView({ life, page, detail, go }: { life: Life; 
       id: option.ref, title: option.title, icon: categoryIcon[activity], price: option.price,
       detail: option.venue ? `${option.venue} · ${option.city} · ${option.price ? money(option.price) : 'Free admission'}` : undefined,
       issue: entertainmentIssue(life, activity, option),
-      action: { type: 'entertainment', activity, ref: option.ref, expectedPrice: option.price, sequence: (life.lifestyle?.current.leisure ?? 0) + 1 },
+      action: { type: 'entertainment', activity, ref: option.ref, expectedPrice: option.price, sequence: recreationSequence(life) },
     })) : [];
   const currentSelection = selected && options.find(({ id }) => id === selected.id);
   const changedQuote = !!selected && currentSelection?.price !== selected.price;
 
   return <>
+    {options.length > 0 && !leisureBudgetIssue(life) && recreationBenefit(life) === 0 &&
+      <p className="play-empty">You can still take part. This year’s positive stat benefits are used up.</p>}
     <FlatDirectory label={cinema ? cinemaVenue(life.character.city) : entertainmentPages[page]}>
       {!options.length && <p className="play-empty">{cinema ? 'No films are screening this year.' : 'There are no listings available.'}</p>}
       {options.map((item) => <MenuRow key={item.id} title={item.title} icon={item.icon} opensDialog={item.price > 0}

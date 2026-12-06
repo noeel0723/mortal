@@ -2,10 +2,10 @@ import { homeEntertainment, venueEntertainment } from '../data/entertainment.ts'
 import { countryOf, isCity } from '../data/geography.ts';
 import { cinemaListing } from '../engine/cinema.ts';
 import { entertainmentItem } from '../engine/entertainment.ts';
-import { entertainmentHistoryLimit, entertainmentOutcomes } from '../engine/entertainmentTypes.ts';
+import { entertainmentAttendance, entertainmentHistoryLimit, entertainmentOutcomes } from '../engine/entertainmentTypes.ts';
 import type { EntertainmentReceipt } from '../engine/entertainmentTypes.ts';
 import { historicalCountry } from '../engine/internationalWorld.ts';
-import { leisureLimit } from '../engine/lifestyleState.ts';
+import { recreationLimit } from '../engine/lifestyleState.ts';
 import type { Life } from '../engine/types.ts';
 import { cinemaFilms, wellbeingActivities } from '../engine/wellbeing.ts';
 
@@ -27,7 +27,7 @@ export function validateEntertainment(life: Life) {
         .some((trip) => trip.year === year && trip.destination.city === detail.city);
   };
   function feeFor(year: number, detail: Omit<EntertainmentReceipt, 'kind'>) {
-    if (typeof detail.ref !== 'string' || typeof detail.activity !== 'string' || !integer(detail.sequence, 1, leisureLimit) ||
+    if (typeof detail.ref !== 'string' || typeof detail.activity !== 'string' || !integer(detail.sequence, 1, recreationLimit) ||
       !location(year, detail)) return undefined;
     const age = year - life.character.birthYear;
     if (detail.activity === 'cinema') {
@@ -49,6 +49,12 @@ export function validateEntertainment(life: Life) {
     receipts.set(key, { index, detail });
   }
 
+  const markers = life.usedActions.filter((entry) => entry.startsWith(entertainmentAttendance));
+  const current = life.lifestyle?.current;
+  const currentSequence = current?.recreation ?? current?.leisure ?? 0;
+  if (markers.length > currentSequence || new Set(markers).size !== markers.length ||
+    markers.some((marker) => !history.some(({ year, ref, activity }) => year === life.year &&
+      Object.hasOwn(venueEntertainment, activity) && marker === entertainmentAttendance + ref))) return false;
   let year = life.character.birthYear;
   let sequence = 0;
   const events = new Set<string>();
@@ -56,7 +62,7 @@ export function validateEntertainment(life: Life) {
     if (!entry || typeof entry !== 'object' || !integer(entry.year, year, life.year) ||
       (entry.year === year && entry.sequence <= sequence) || !entertainmentOutcomes.includes(entry.outcome)) return false;
     const fee = feeFor(entry.year, entry);
-    if (fee === undefined || (entry.year === life.year && entry.sequence > (life.lifestyle?.current.leisure ?? 0))) return false;
+    if (fee === undefined || (entry.year === life.year && entry.sequence > currentSequence)) return false;
     if (Object.hasOwn(venueEntertainment, entry.activity)) {
       if (events.has(entry.ref)) return false;
       events.add(entry.ref);

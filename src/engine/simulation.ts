@@ -53,7 +53,8 @@ import { contactIssue, performRelationshipActivity, relationshipIssue } from './
 import { clamp, record } from './journal.ts';
 import { befriendLibraryGuest, visitLibrary } from './library.ts';
 import { doDayTrip } from './lifestyle.ts';
-import { closeLifestyleYear, elapsedLifestyleContext, longTermAgingOffset, noteLifestyle, noteLifestyleRest, performAdvancedLifestyle } from './lifestyleProgress.ts';
+import { closeLifestyleYear, elapsedLifestyleContext, longTermAgingOffset, noteLifestyle, noteLifestyleRest, performAdvancedLifestyle, useLeisureAllowance } from './lifestyleProgress.ts';
+import { advanceHobbyYear, noteHobbySelection, performPersonalHobby } from './personalHobbies.ts';
 import { cloneLifestyle } from './lifestyleState.ts';
 import { activityAgingOffset, doWellbeing, recoverAnnualStress, wellbeingIssue } from './wellbeing.ts';
 import { advanceClubMemberships, advanceNeighborhood, performLocalSocial } from './localSocial.ts';
@@ -226,6 +227,7 @@ function ageUp(life: Life) {
     return;
   }
   closeLifestyleYear(life, elapsedWorld, physicalSessions, lifestyleContext);
+  advanceHobbyYear(life);
   advanceAppearance(life);
   advancePersonalStyle(life);
   if (!incarceratedYear) studyWorkload(life);
@@ -427,6 +429,11 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       if (issue) return { error: issue };
       break;
     }
+    case 'pin-interest': case 'hobby-time': case 'start-project': case 'manage-project': {
+      const issue = performPersonalHobby(life, action);
+      if (issue) return { error: issue };
+      break;
+    }
     case 'nightlife': {
       const issue = performNightlife(life, action);
       if (issue) return { error: issue };
@@ -497,6 +504,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     case 'train-skill': case 'set-hobby': {
       const issue = action.type === 'train-skill' ? trainSkill(life, action.skill, action.method) : setHobby(life, action.skill, action.enabled);
       if (issue) return { error: issue };
+      if (action.type === 'set-hobby') noteHobbySelection(life, action.skill, action.enabled);
       const gym = life.lifestyle?.gym;
       if (action.type === 'train-skill' && action.skill === 'fitness' && action.method === 'coaching' && gym?.id === 'premium' &&
         gym.status === 'active' && gym.city === life.character.city && gym.paid === life.year) {
@@ -511,7 +519,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
           action.activity === 'movie' ? action.ticket : undefined, action.activity === 'movie' ? action.sequence : undefined);
       if (issue) return { error: issue };
       if (life.journal.length === previous.journal.length) return { life: previous };
-      if (action.type === 'lifestyle' && action.activity !== 'day-trip' && action.activity !== 'meditate' && action.activity !== 'movie') {
+      if (action.type === 'lifestyle' && action.activity !== 'day-trip' && action.activity !== 'meditate' && action.activity !== 'movie' && action.activity !== 'park') {
         const habit = action.activity === 'exercise' ? 'physical' :
           action.activity === 'balanced-meal' ? 'nutrition' : 'recreation';
         noteLifestyle(life, habit, previous.character.bank - life.character.bank);
@@ -556,9 +564,6 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     case 'romance': case 'wedding': {
       const issue = applyLove(life, action);
       if (issue) return { error: issue };
-      if (action.type === 'romance' && action.action === 'movie' && 'film' in action && action.film) {
-        noteLifestyle(life, 'recreation', previous.character.bank - life.character.bank);
-      }
       break;
     }
     case 'intimacy': {
@@ -706,8 +711,9 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
         const count = life.usedActions.filter((key) => key === 'repeat:go-to-library').length;
         if (count >= 6) return { life: previous };
         life.usedActions.push('repeat:go-to-library');
-        if (count < 4) incidentalPractice(life, 'writing', 1, 25);
-        effects = { smarts: Math.max(0, 2 - Math.floor(count / 2)), happiness: count < 4 ? 1 : 0 };
+        const { benefit } = useLeisureAllowance(life);
+        if (count < 4 && benefit > 0) incidentalPractice(life, 'writing', 1, 25);
+        effects = { smarts: Math.ceil(Math.max(0, 2 - Math.floor(count / 2)) * benefit), happiness: count < 4 ? Math.ceil(benefit) : 0 };
       }
       const story = activityStory(life, activity);
       record(life, academic ? 'school' : 'life', activity === 'go-to-library' ? `${venueFor(life.character.city, 'library').name}: ${story}` : story, effects);
@@ -834,8 +840,11 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
 }
 
 function structuredCloneLife(life: Life): Life {
+  const personal = life.personalHobbies;
   return {
     ...life,
+    ...(personal && { personalHobbies: { ...personal, interests: { ...personal.interests }, hobbies: { ...personal.hobbies },
+      projects: [...personal.projects], milestones: { ...personal.milestones }, categories: { ...personal.categories }, books: { ...personal.books } } }),
     ...(life.livingLaw ? { livingLaw: { ...life.livingLaw } } : {}),
     ...(life.travel ? { travel: { ...life.travel, ...(life.travel.passports ? { passports: { ...life.travel.passports } } : {}), history: [...life.travel.history],
       ...(life.travel.passportHistory ? { passportHistory: [...life.travel.passportHistory] } : {}) } } : {}),

@@ -1,17 +1,19 @@
 import { entertainmentTitles, homeEntertainment, venueEntertainment } from '../data/entertainment.ts';
+import { entertainmentInterest } from '../data/interests.ts';
 import type { EntertainmentActivity, HomeEntertainment, VenueEntertainment } from '../data/entertainment.ts';
 import { cityIdFor, cityInfo, countryOf } from '../data/geography.ts';
 import type { City, CountryId } from '../data/geography.ts';
 import { venueFor } from '../data/localVenues.ts';
 import { money } from '../i18n/en.ts';
-import { entertainmentHistoryLimit } from './entertainmentTypes.ts';
+import { entertainmentAttendance, entertainmentHistoryLimit } from './entertainmentTypes.ts';
 import type { EntertainmentAction, EntertainmentExperience, EntertainmentOutcome, EntertainmentReceipt } from './entertainmentTypes.ts';
 import { enqueueNotice, resultMeter } from './eventNotices.ts';
 import { mostSevereIllness } from './healthTypes.ts';
 import { worldForCity } from './internationalWorld.ts';
+import { discoverInterest, interestModifier, noteEntertainmentMilestones } from './interests.ts';
 import { record } from './journal.ts';
 import { supervisedNightlifeIssue } from './legalStatus.ts';
-import { leisureBudgetIssue, recreationUsed, useLeisureAllowance } from './lifestyleProgress.ts';
+import { leisureBudgetIssue, recreationSequence, useLeisureAllowance } from './lifestyleProgress.ts';
 import { lifestyleReadiness } from './lifestyleState.ts';
 import { medicalMobilityIssue } from './medicalFunction.ts';
 import { localExpense } from './pricing.ts';
@@ -96,7 +98,8 @@ export function entertainmentIssue(life: Life, activity: EntertainmentActivity, 
   if (life.character.age < option.age) return `Available from age ${option.age}.`;
   const parole = option.late ? supervisedNightlifeIssue(life) : undefined;
   if (parole) return parole;
-  if (option.venue && life.entertainment?.some((entry) => entry.year === life.year && entry.ref === option.ref)) {
+  if (option.venue && (life.usedActions.includes(entertainmentAttendance + option.ref) ||
+    life.entertainment?.some((entry) => entry.year === life.year && entry.ref === option.ref))) {
     return 'You already attended this event.';
   }
   if (life.character.bank < option.price) return `You need ${money(option.price)} for admission.`;
@@ -151,25 +154,29 @@ export function performEntertainment(life: Life, action: EntertainmentAction) {
   const issue = entertainmentIssue(life, action.activity, option);
   if (issue) return issue;
   if (action.expectedPrice !== option.price) return 'The quote has changed. Review the updated price.';
-  if (action.sequence !== (life.lifestyle?.current.leisure ?? 0) + 1) return 'Choose the activity again to start a new session.';
-  const previous = recreationUsed(life);
-  const sequence = useLeisureAllowance(life, option.price);
+  if (action.sequence !== recreationSequence(life)) return 'Choose the activity again to start a new session.';
+  const { sequence, benefit } = useLeisureAllowance(life, option.price);
+  if (option.venue) life.usedActions.push(entertainmentAttendance + option.ref);
   const { happiness, health, stress } = life.character.attributes;
   const random = skillRandom(life.seed, `leisure:${life.year}:${action.activity}:${option.ref}:${sequence}`);
-  const score = 53 + (happiness - 50) / 8 - stress / (option.venue ? 10 : 15) - Math.max(0, 45 - health) / 6 +
-    lifestyleReadiness(life) - previous * 3 + random.integer(-26, 26);
-  const grade = score >= 69 ? 0 : score >= 51 ? 1 : score >= 32 ? 2 : 3;
-  const benefit = previous < 3 ? 1 : .5;
+  const interest = entertainmentInterest(action.activity, option.ref);
+  const score = 53 + interestModifier(life, [interest]) + (happiness - 50) / 8 - stress / (option.venue ? 10 : 15) - Math.max(0, 45 - health) / 6 +
+    lifestyleReadiness(life) - Math.min(sequence - 1, 6) * 3 + random.integer(-26, 26);
+  const grade = random.next() < .05 ? 3 : score >= 69 ? 0 : score >= 51 ? 1 : score >= 32 ? 2 : 3;
   const gain = grade === 0 ? Math.ceil(3 * benefit) : grade === 1 ? Math.ceil(2 * benefit) : grade === 3 ? -1 : 0;
   const relief = grade < 2 ? -Math.ceil((action.activity === 'music' ? 3 : 2) * benefit) : grade === 3 && !option.venue ? 1 : 0;
-  const learning = previous < 3 && grade === 0 && (action.activity === 'documentary' || action.activity === 'museum') && random.next() < .35;
+  const learning = benefit === 1 && grade === 0 && (action.activity === 'documentary' || action.activity === 'museum') && random.next() < .35;
   const detail: EntertainmentReceipt = { kind: 'entertainment', activity: action.activity, ref: option.ref, city: option.city, sequence };
   const story = action.activity === 'games' ? gameScenes[option.ref] ?? followups.games : followups[action.activity];
-  const text = `${introduction(life, action.activity, option)} ${story[grade]}`;
+  const open = introduction(life, action.activity, option);
+  const text = random.next() < .36 ? `${story[grade]} ${open}` : `${open} ${story[grade]}`;
   record(life, 'life', text, { happiness: gain, stress: relief, smarts: Number(learning), bank: -option.price },
     'leisure', undefined, option.price > 0 ? detail : undefined);
-  rememberEntertainment(life, detail, outcomeOrder[grade], option.price ? life.transactions.length - 1 : undefined);
+  const receipt = option.price ? life.transactions.length - 1 : undefined;
+  rememberEntertainment(life, detail, outcomeOrder[grade], receipt);
   enqueueNotice(life, entertainmentTitles[action.activity], resultMeter('Happiness', happiness, life.character.attributes.happiness));
+  noteEntertainmentMilestones(life, action.activity, receipt);
+  discoverInterest(life, interest, outcomeOrder[grade], option.ref);
   return null;
 }
 
@@ -178,5 +185,5 @@ export function legacyEntertainmentAction(life: Life, activity: 'music' | 'games
   const option = options.find(({ ref }) => ref === (activity === 'music' ? 'pop' : 'puzzle')) ??
     options.find((item) => !entertainmentIssue(life, activity, item)) ?? options[0];
   return option && { type: 'entertainment', activity, ref: option.ref, expectedPrice: option.price,
-    sequence: (life.lifestyle?.current.leisure ?? 0) + 1 };
+    sequence: recreationSequence(life) };
 }

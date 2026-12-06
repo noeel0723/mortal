@@ -1,0 +1,273 @@
+import { useState } from 'react';
+import type { ReactNode } from 'react';
+import { interestGroups, personalInterestCatalog } from '../src/data/interests';
+import { isSkillId, skillCategories, skillIds, skills } from '../src/data/skills';
+import type { SkillId } from '../src/data/skills';
+import { discoveredInterests, interestAffinity, interestLabel, personalMilestoneTitle, pinInterestIssue, suggestedHobbies } from '../src/engine/interests';
+import { hobbyParticipationCount, hobbyTimeIssue, projectManageIssue, projectQuality, projectStartIssue } from '../src/engine/personalHobbies';
+import { projectCatalog, projectStatuses } from '../src/engine/personalHobbyTypes';
+import type { CreativeProject, PersonalHobbyAction, ProjectKind, ProjectStatus } from '../src/engine/personalHobbyTypes';
+import { hobbyIssue, skillAt, skillTier } from '../src/engine/skills';
+import type { Action, Life } from '../src/engine/types';
+import type { Emoji } from '../src/theme/tokens';
+import { useGame } from './browserStore';
+import { DetailDialog } from './detailDialog';
+import { FlatDirectory, MenuRow, PageMeter } from './playDirectory';
+import type { Navigate } from './playPages';
+import { Button, Feedback, Rows } from './ui';
+
+export const hobbyPages = {
+  hobbies: 'Hobbies', 'my-hobbies': 'My Hobbies', 'my-interests': 'My Interests', 'hobby-category': 'Hobby Category',
+  'hobby-profile': 'Hobby Profile', 'creative-projects': 'Creative Projects', 'creative-project': 'Project Details',
+  'personal-achievements': 'Personal Achievements',
+} as const;
+type HobbyPage = keyof typeof hobbyPages;
+export const isHobbyPage = (page: string): page is HobbyPage => Object.hasOwn(hobbyPages, page);
+const categories = ['sports', 'music', 'creative', 'knowledge', 'practical'] as const;
+const categoryIcons = { sports: 'football', music: 'music', creative: 'art', knowledge: 'study', practical: 'cooking' } as const;
+const categoryTitles = { ...skillCategories, practical: 'Practical Hobbies' };
+const projectKinds = Object.keys(projectCatalog) as ProjectKind[];
+const statusTitles = { 'in-progress': 'In Progress', paused: 'Paused', completed: 'Completed', abandoned: 'Abandoned' } as const;
+
+export function hobbyPageTitle(life: Life, page: HobbyPage, detail?: string) {
+  const id = detail?.split('~')[0];
+  if (page === 'hobby-category') return categoryTitles[categories.find((category) => category === id) ?? 'creative'];
+  if (page === 'hobby-profile' && isSkillId(id)) return skills[id].name;
+  if (page === 'creative-project') return life.personalHobbies?.projects.find((project) => project.id === id)?.title ?? hobbyPages[page];
+  return hobbyPages[page];
+}
+
+const detailFor = (life: Life, skill: SkillId) => {
+  const hobby = life.personalHobbies?.hobbies[skill];
+  const tier = skillTier(skillAt(life, skill).proficiency);
+  return [life.skills.hobbies.includes(skill) ? 'Active' : undefined,
+    hobby?.years ? `${hobby.years} active ${hobby.years === 1 ? 'year' : 'years'}` : undefined, tier].filter(Boolean).join(' · ');
+};
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return <><h2 className="school-section-title">{title}</h2><FlatDirectory label={title}>{children}</FlatDirectory></>;
+}
+
+type ProjectDraft = { kind: ProjectKind; skill: SkillId; title: string };
+type ProjectChoice = Extract<PersonalHobbyAction, { type: 'manage-project' }>['choice'];
+const projectChoices = { work: 'Work on Project', pause: 'Pause Project', resume: 'Resume Project', abandon: 'Abandon Project' } as const;
+const achievementNotes: Readonly<Record<string, string>> = {
+  'first-interest': 'Discovered through an activity.',
+  'first-hobby': 'Added to the active hobby list.',
+  'first-project': 'Started a project using an existing skill.',
+  'first-completion': 'Finished a personal project.',
+  'first-concert': 'Attended a live concert with a recorded ticket.',
+  'reading-milestone': 'Finished five different library books.',
+  'recreation-variety': 'Took part in five distinct entertainment categories.',
+  'exceptional-project': 'Finished a project with exceptional quality.',
+};
+
+export function HobbyPageView({ life, page, detail, go }: { life: Life; page: HobbyPage; detail?: string; go: Navigate }) {
+  const { busy, dispatch, problem, clearMessage } = useGame();
+  const [interest, setInterest] = useState<string>();
+  const [draft, setDraft] = useState<ProjectDraft>();
+  const state = life.personalHobbies;
+  const projects = state?.projects ?? [];
+  const [id, origin] = detail?.split('~') ?? [];
+  const send = (action: Action) => void dispatch(action);
+  const linkHobby = (skill: SkillId, from: string) => <MenuRow key={skill} title={skills[skill].name} icon={skills[skill].icon}
+    detail={detailFor(life, skill)} chevron onClick={() => go('hobby-profile', `${skill}~${from}`)} />;
+  const openProject = (kind: ProjectKind, skill: SkillId) => {
+    clearMessage();
+    setDraft({ kind, skill, title: projectCatalog[kind].title });
+  };
+  const projectLink = (item: CreativeProject) => <MenuRow key={item.id} title={item.title} icon={skills[item.skill].icon}
+    detail={[`${projectCatalog[item.kind].name} · ${item.started}`, `${item.progress}%`, item.quality === undefined ? undefined : projectQuality(item.quality)]
+      .filter(Boolean).join(' · ')} chevron onClick={() => go('creative-project', item.id)} />;
+  const choicesForProject = (kind: ProjectKind): readonly SkillId[] => projectCatalog[kind].skills;
+  const draftIssue = draft && projectStartIssue(life, draft.kind, draft.skill, draft.title.trim());
+  const creation = draft && <DetailDialog title={projectCatalog[draft.kind].name} variant="activity" onDismiss={() => { if (!busy) setDraft(undefined); }}>
+    <form className="activity-form field-grid" onSubmit={(event) => {
+      event.preventDefault();
+      if (!busy && !draftIssue) void dispatch({ type: 'start-project', kind: draft.kind, skill: draft.skill, title: draft.title,
+        expected: projects.length }).then((saved) => {
+        if (saved) {
+          setDraft(undefined);
+          const projectId = `project-${projects.length + 1}`;
+          go('creative-project', page === 'hobby-profile' ? `${projectId}~hobby-profile~${id}~${origin ?? 'my'}` : projectId);
+        }
+      });
+    }}>
+      <label>Title<input value={draft.title} maxLength={48} onChange={(event) => setDraft({ ...draft, title: event.target.value })} /></label>
+      {choicesForProject(draft.kind).length > 1 && <label>Skill<select value={draft.skill} onChange={(event) => {
+        const skill = event.target.value;
+        if (isSkillId(skill)) setDraft({ ...draft, skill });
+      }}>{choicesForProject(draft.kind).map((skill) => <option key={skill} value={skill}>{skills[skill].name}</option>)}</select></label>}
+      <Feedback notice={draftIssue} error={problem} />
+      <Button type="submit" kind="primary" disabled={busy || !!draftIssue}>Start Project</Button>
+    </form>
+  </DetailDialog>;
+
+  if (page === 'hobbies') {
+    const directories: readonly [HobbyPage, string, Emoji][] = [
+      ['my-hobbies', 'See your active and previous hobbies', 'art'], ['my-interests', 'See what you enjoy and pin favorites', 'star'],
+    ];
+    return <FlatDirectory label="Hobbies">
+      {directories.map(([route, description, icon]) => <MenuRow key={route} title={hobbyPages[route]} detail={description} icon={icon}
+        chevron onClick={() => go(route)} />)}
+      {categories.map((category) => <MenuRow key={category} title={categoryTitles[category]} icon={categoryIcons[category]} chevron
+        onClick={() => go('hobby-category', category)} />)}
+      <MenuRow title="Creative Projects" detail="Start or continue a personal project" icon="custom" chevron onClick={() => go('creative-projects')} />
+      <MenuRow title="Achievements" detail="Review personal milestones" icon="history" chevron onClick={() => go('personal-achievements')} />
+    </FlatDirectory>;
+  }
+
+  if (page === 'my-interests') {
+    const interests = discoveredInterests(life);
+    const entry = interest ? state?.interests[interest] : undefined;
+    const definition = interest ? personalInterestCatalog[interest] : undefined;
+    const pinIssue = interest && entry ? pinInterestIssue(life, interest, !entry.pinned) : null;
+    return <>
+      {!interests.length && <p className="play-empty">Try an activity or read a book to discover what interests you.</p>}
+      {interestGroups.map((group) => {
+        const entries = interests.filter(([key]) => personalInterestCatalog[key]!.group === group);
+        return entries.length ? <Section key={group} title={group}>
+          {entries.map(([key, item]) => <MenuRow key={key} title={personalInterestCatalog[key]!.title} icon={item.pinned ? 'star' : undefined}
+            detail={`${interestLabel(item.affinity)}${item.pinned ? ' · Pinned' : ''}`} opensDialog onClick={() => setInterest(key)} />)}
+        </Section> : null;
+      })}
+      <FlatDirectory label="Explore interests">
+        <MenuRow title="Explore Entertainment" icon="cinema" chevron onClick={() => go('entertainment')} />
+        <MenuRow title="Visit the Library" icon="library" chevron onClick={() => go('local-library')} />
+      </FlatDirectory>
+      {interest && definition && entry && <DetailDialog title={definition.title} onDismiss={() => setInterest(undefined)}>
+        <Rows items={[{ label: 'Affinity', value: interestLabel(entry.affinity) }, { label: 'Discovered', value: entry.discovered ?? '—' },
+          { label: 'Last explored', value: entry.lastYear }, { label: 'Recorded experiences', value: entry.exposures }]} />
+        <Feedback notice={pinIssue} error={problem} />
+        <Button disabled={busy || !!pinIssue} onClick={() => void dispatch({ type: 'pin-interest', id: interest, pinned: !entry.pinned })
+          .then((saved) => { if (saved) setInterest(undefined); })}>{entry.pinned ? 'Unpin Favorite' : 'Pin Favorite'}</Button>
+      </DetailDialog>}
+    </>;
+  }
+
+  if (page === 'my-hobbies') {
+    const active = life.skills.hobbies;
+    const old = skillIds.filter((skill) => state?.hobbies[skill] && !active.includes(skill));
+    const suggestions = suggestedHobbies(life).filter((skill) => !old.includes(skill));
+    return <>
+      <Section title="Active Hobbies">
+        {active.map((skill) => linkHobby(skill, 'my'))}
+        {!active.length && <p className="play-empty">Try a hobby before adding it here.</p>}
+      </Section>
+      {!!suggestions.length && <Section title="Suggested by Your Interests">{suggestions.map((skill) => linkHobby(skill, 'my'))}</Section>}
+      {!!old.length && <Section title="Previous Hobbies">{old.map((skill) => linkHobby(skill, 'my'))}</Section>}
+    </>;
+  }
+
+  if (page === 'hobby-category') {
+    const category = categories.find((item) => item === id);
+    if (!category) return <p className="play-empty">Choose a hobby category.</p>;
+    return <FlatDirectory label={categoryTitles[category]}>
+      {skillIds.filter((skill) => skills[skill].category === category).map((skill) => linkHobby(skill, category))}
+    </FlatDirectory>;
+  }
+
+  if (page === 'hobby-profile' && isSkillId(id)) {
+    const active = life.skills.hobbies.includes(id);
+    const progress = skillAt(life, id);
+    const hobby = state?.hobbies[id];
+    const selectionIssue = hobbyIssue(life, id, !active);
+    const hobbyAction = (mode: 'try' | 'spend') => {
+      const issue = hobbyTimeIssue(life, id, mode);
+      return <MenuRow icon={skills[id].icon} title={mode === 'try' ? 'Try Hobby' : 'Spend Time on Hobby'} detail={issue ?? 'Free session'}
+        disabled={busy || !!issue} onClick={() => send({ type: 'hobby-time', skill: id, mode, expected: hobbyParticipationCount(life, id) })} />;
+    };
+    const linkedProjects = projects.filter((project) => project.skill === id && project.status === 'completed');
+    const achievements = Object.entries(state?.milestones ?? {}).filter(([key, item]) => item.ref === id && (key === 'first-hobby' || key.startsWith('hobby-years:')));
+    return <>
+      <div className="hobby-details"><Rows items={[
+        { label: 'Category', value: categoryTitles[skills[id].category] },
+        { label: 'Interest', value: interestLabel(interestAffinity(life, `hobby:${id}`)) },
+        { label: 'Skill', value: `${progress.proficiency}% · ${skillTier(progress.proficiency)}` },
+        { label: 'Status', value: active ? 'Active' : hobby ? 'Inactive' : 'Exploring' },
+        { label: 'First recorded start', value: hobby?.firstStarted ?? '—' },
+        ...(hobby?.activeSince ? [{ label: 'Active since', value: hobby.activeSince }] : []),
+        { label: 'Years pursued', value: hobby?.years ?? 0 },
+        { label: 'Lifetime sessions', value: hobby?.lifetime ?? 0 },
+        { label: 'Current streak', value: hobby?.streak ?? 0 },
+        { label: 'Best streak', value: hobby?.best ?? 0 },
+        ...(hobby?.lastPractice ? [{ label: 'Last session', value: hobby.lastPractice }] : []),
+      ]} /></div>
+      <Section title="Hobby Actions">
+        {progress.firstYear === null && hobbyAction('try')}
+        <MenuRow title={active ? 'Remove Hobby' : hobby ? 'Resume Hobby' : 'Add as Hobby'} icon={active ? 'close' : 'accept'}
+          detail={selectionIssue ?? undefined} disabled={busy || !!selectionIssue}
+          onClick={() => send({ type: 'set-hobby', skill: id, enabled: !active })} />
+        {active && hobbyAction('spend')}
+        <MenuRow title="Practice Skill" icon="study" chevron onClick={() => go('skill', `${id}~hobby-profile~${origin ?? 'my'}`)} />
+        {projectKinds.filter((kind) => choicesForProject(kind).includes(id)).map((kind) => {
+          const issue = projectStartIssue(life, kind, id);
+          return <MenuRow key={kind} title={`Start ${projectCatalog[kind].name}`} icon="custom" detail={issue ?? undefined} opensDialog
+            disabled={busy || !!issue} onClick={() => openProject(kind, id)} />;
+        })}
+      </Section>
+      {!!linkedProjects.length && <Section title="Completed Projects">{linkedProjects.map((project) => <MenuRow key={project.id}
+        title={project.title} icon="custom" chevron onClick={() => go('creative-project', `${project.id}~hobby-profile~${id}~${origin ?? 'my'}`)} />)}</Section>}
+      {!!achievements.length && <Section title="Hobby Achievements">{achievements.map(([key, item]) =>
+        <MenuRow key={key} title={personalMilestoneTitle(life, key, item.ref)} detail={String(item.year)} icon="star" />)}</Section>}
+      {creation}
+    </>;
+  }
+
+  if (page === 'creative-projects') return <>
+    {projectStatuses.map((status) => {
+      const items = projects.filter((item) => item.status === status);
+      return items.length ? <Section key={status} title={statusTitles[status]}>{items.map(projectLink)}</Section> : null;
+    })}
+    <Section title="Start a Project">
+      {projectKinds.map((kind) => {
+        const choices = choicesForProject(kind);
+        const skill = choices.find((item) => !projectStartIssue(life, kind, item)) ?? choices[0]!;
+        const issue = projectStartIssue(life, kind, skill);
+        return <MenuRow key={kind} title={projectCatalog[kind].name} icon={skills[skill].icon}
+          detail={issue ?? skills[skill].name} opensDialog disabled={busy || !!issue} onClick={() => openProject(kind, skill)} />;
+      })}
+    </Section>
+    {creation}
+  </>;
+
+  if (page === 'creative-project') {
+    const item = projects.find((project) => project.id === id);
+    if (!item) return <p className="play-empty">This project is unavailable.</p>;
+    const actions: ProjectChoice[] = item.status === 'in-progress' ? ['work', 'pause', 'abandon'] : item.status === 'paused' ? ['resume', 'abandon'] : [];
+    const status: ProjectStatus = item.status;
+    return <>
+      <div className="hobby-details">
+        <Rows items={[{ label: 'Project', value: projectCatalog[item.kind].name }, { label: 'Skill', value: skills[item.skill].name },
+          { label: 'Status', value: statusTitles[status] }, { label: 'Started', value: item.started }, { label: 'Work sessions', value: item.sessions },
+          ...(item.ended === undefined ? [] : [{ label: status === 'completed' ? 'Completed' : 'Abandoned', value: item.ended }]),
+          ...(item.quality === undefined ? [] : [{ label: 'Final quality', value: projectQuality(item.quality) }])]} />
+        <PageMeter label="Progress" value={item.progress} />
+      </div>
+      {!!actions.length && <Section title="Project Actions">
+        {actions.map((choice) => {
+          const issue = projectManageIssue(life, item, choice);
+          return <MenuRow key={choice} title={projectChoices[choice]} detail={issue ?? undefined}
+            disabled={busy || !!issue} onClick={() => send({ type: 'manage-project', id: item.id, choice, expected: status, sessions: item.sessions })} />;
+        })}
+      </Section>}
+    </>;
+  }
+
+  const achievements = Object.entries(state?.milestones ?? {}).sort((a, b) => b[1].year - a[1].year);
+  return <FlatDirectory label="Personal achievement history">
+    {!achievements.length && <p className="play-empty">Your personal milestones will appear here as you pursue interests and projects.</p>}
+    {achievements.map(([key, item]) => {
+      const ref = projects.find((project) => project.id === item.ref);
+      const context = ref?.title ?? personalInterestCatalog[item.ref]?.title ?? (isSkillId(item.ref) ? skills[item.ref].name : undefined);
+      const description = achievementNotes[key] ?? (key.startsWith('hobby-years:') ?
+        'Counted from years with recorded practice.' : 'First completed project of this type.');
+      return <MenuRow key={key} title={personalMilestoneTitle(life, key, item.ref)} detail={[item.year, context].filter(Boolean).join(' · ')}
+        icon="star" chevron={!!ref} onClick={ref ? () => go('creative-project', `${ref.id}~achievements`) : undefined}>
+        <span className="play-row-detail">{description}</span>
+      </MenuRow>;
+    })}
+    <MenuRow title="Skill Showcase Records" icon="study" detail="See existing skill awards through My Skills"
+      chevron onClick={() => go('skills', 'hobbies')} />
+  </FlatDirectory>;
+}

@@ -41,6 +41,7 @@ export const habitKeys = Object.keys(routines) as Habit[];
 export const foodExpenseFactors: Readonly<Record<string, number>> = { 'home-cooked': .95, convenience: 1.08, protein: 1.04 };
 export const historyLimit = 32;
 export const leisureLimit = 6;
+export const recreationLimit = 24;
 export const lifestyleContactLimit = 16;
 export type HabitState = { choice: string; since: number; last?: number; consistency: number; streak: number; best: number; interruptions: number };
 export type LifestyleYear = { year: number; health: number; conditioning: number; stress: number; happiness: number; sleep: number; nutrition: number;
@@ -50,7 +51,7 @@ export type LifestyleState = {
   habits: Partial<Record<Habit, HabitState>>; history: LifestyleYear[];
   achievements?: { id: string; year: number }[];
   gym?: { id: GymId; city: City; since: number; paid: number; paidFee: number; auto: boolean; status: 'active' | 'suspended' | 'cancelled' };
-  current: { training: number; leisure: number; costs: number; participation: Partial<Record<Habit, number>> };
+  current: { training: number; leisure: number; recreation?: number; costs: number; participation: Partial<Record<Habit, number>> };
   contacts: Record<string, { activity: number; readiness: number; year: number }>;
 };
 

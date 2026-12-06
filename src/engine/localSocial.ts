@@ -1,4 +1,5 @@
 import { books, clubs } from '../data/localSocial.ts';
+import { readingInterest } from '../data/interests.ts';
 import type { ClubId } from '../data/localSocial.ts';
 import { jobById } from '../data/jobs.ts';
 import { policyForCity, schoolGraduationAge } from '../data/nationalPolicies.ts';
@@ -12,6 +13,8 @@ import { cityIdFor, countryCities, countryOf, residenceLocation } from '../data/
 import { venueFor } from '../data/localVenues.ts';
 import { recordNotice } from './eventNotices.ts';
 import { entertainmentLocationIssue } from './entertainment.ts';
+import { discoverInterest, interestModifier, noteReadingMilestone } from './interests.ts';
+import { useLeisureAllowance } from './lifestyleProgress.ts';
 import { friendshipExperience } from './friendships.ts';
 import { skillsForInterest } from './hobbies.ts';
 import { clamp } from './journal.ts';
@@ -231,6 +234,9 @@ export function localSocialIssue(life: Life, action: LocalSocialAction) {
     if (location) return location;
     if (!libraryActivities.includes(action.activity)) return 'Choose a library activity.';
     if (action.activity === 'read' && (!action.book || !Object.hasOwn(books, action.book))) return 'Choose an available book.';
+    if (action.activity === 'read' && life.usedActions.filter((key) => key === 'reading:session' || key.startsWith('library:read:')).length >= 12) {
+      return 'You’ve used this year’s library reading sessions.';
+    }
     return null;
   }
   return null;
@@ -377,15 +383,22 @@ function performLibraryVisit(life: Life, action: Extract<LocalSocialAction, { ty
     const id = action.book!;
     const book = books[id]!;
     const story = `I read ${book.title} by ${book.author}. ${book.experience}`;
+    const interest = readingInterest(book.genre);
+    const mood = npcRandom(life, `reading-interest:${id}`, life.year).integer(26, 80) + interestModifier(life, [interest]);
+    const { benefit } = useLeisureAllowance(life);
     // Reading stays repeatable. Only the first few distinct books grant benefits each year.
     if (used === 0) {
       life.usedActions.push(key);
       const history = localState(life).reading;
       localState(life).reading = [...history.slice(-(readingHistoryLimit - 1)), { year: life.year, book: id, experience: book.experience }];
+    } else life.usedActions.push('reading:session');
+    const fresh = benefit > 0 && used === 0 && repeats < 4 && (repeats < 2 || npcRandom(life, key, life.year).next() < .55);
+    if (fresh && book.skill && life.character.age >= skills[book.skill].age) incidentalPractice(life, book.skill, 1, repeats < 2 ? 43 : 24);
+    recordNotice(life, 'life', 'Read a Book', story, fresh && book.mood ? { [book.mood]: Math.ceil((repeats < 2 ? 2 : 1) * benefit) } : undefined);
+    if (used === 0) {
+      noteReadingMilestone(life, id);
+      discoverInterest(life, interest, mood >= 67 ? 'favorite' : mood >= 48 ? 'enjoyed' : mood >= 33 ? 'quiet' : 'disappointed', id);
     }
-    const benefit = used === 0 && repeats < 4 && (repeats < 2 || npcRandom(life, key, life.year).next() < .55);
-    if (benefit && book.skill && life.character.age >= skills[book.skill].age) incidentalPractice(life, book.skill, 1, repeats < 2 ? 43 : 24);
-    recordNotice(life, 'life', 'Read a Book', story, benefit && book.mood ? { [book.mood]: repeats < 2 ? 2 : 1 } : undefined);
     return;
   }
   if (action.activity === 'research' && used < 2) life.usedActions.push(key);
