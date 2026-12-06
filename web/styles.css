@@ -238,6 +238,8 @@ p { color: var(--muted); line-height: 1.56; }
 .game-content:has(:is(.detail-dialog--healthcare, .detail-dialog--identity, .detail-dialog--accessories, .detail-dialog--activity)[open]) > .feedback { display: none; }
 .game-content--page { background: #f2f7fc; padding: .85rem 0 .55rem; }
 .game-content:is([data-play-page="activities"], [data-play-page="identity"], [data-play-page="doctor"], [data-play-page="medical-records"], [data-play-page="reproductive-care"],
+  [data-play-page="crime"], [data-play-page="justice"], [data-play-page="legal-fines"], [data-play-page="criminal-record"],
+  [data-play-page="legal-history"], [data-play-page="juvenile-history"], [data-play-page="incident-history"],
   [data-play-page="mind-body"], [data-play-page="salon-spa"], [data-play-page="fertility"], [data-play-page="nightlife"],
   [data-play-page="pets"], [data-play-page="animal-shelter"], [data-play-page="shelter-pets"], [data-play-page="pet-store"],
   [data-play-page="store-pets"], [data-play-page="my-pets"], [data-play-page="pet-breed"], [data-play-page="pet-profile"], [data-play-page="pet-history"],
@@ -438,6 +440,10 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
 .flat-directory .play-row-main > strong { font-size: 1.1rem; font-weight: 700; line-height: 1.3; }
 .flat-directory .play-row-detail { font-size: .875rem; line-height: 1.35; }
 .flat-directory .play-row-chevron { flex: none; color: var(--blue); font-size: 1.75rem; line-height: 1; }
+.active-legal-case { display: grid; padding: .4rem .8rem; border-top: 1px solid var(--line); background: var(--white); }
+.active-legal-case .button { min-height: 2.3rem; }
+.legal-case-profile { display: grid; gap: .85rem; }
+.legal-case-profile .data-row dd { overflow-wrap: anywhere; }
 .game-content:is([data-play-page="career"], [data-play-page="current-job"]) { background: var(--white); }
 .acquaintance-directory .directory-tools { background: var(--blue-soft); }
 .acquaintance-directory .directory-tools select { grid-column: 1 / -1; }

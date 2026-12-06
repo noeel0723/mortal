@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { eventPopup, resultChange } from '../src/eventView';
+import { activeCase, stageTitles } from '../src/engine/justice';
 import { educationStatus } from '../src/engine/academics';
 import { careerCard } from '../src/careerView';
 import { hasVisionPrescription, visionCorrected } from '../src/engine/appearance';
@@ -133,6 +134,7 @@ export function Play({ life, page, personId, go, home, newLife }: {
     }
   }
   const isJournal = page === 'journal';
+  const caseToResolve = activeCase(life);
   const schoolTitle = life.academic.enrollment ? educationTab(life) : undefined;
   const contactId = page === 'doctor' ? doctorRoute(personId).patient : personId?.split('~')[0];
   const person = contactId && hasMetPlayer(life, contactId) ? findContact(life, contactId) : undefined;
@@ -166,6 +168,11 @@ export function Play({ life, page, personId, go, home, newLife }: {
           <PlayPage life={life} page={page} person={person} detail={personId} go={go} home={home} newLife={newLife} />}
         {page !== 'settings' && !popup && <Feedback error={problem} notice={notice} />}
       </div>
+      {isJournal && caseToResolve && <div className="active-legal-case">
+        <Button icon="court" onClick={() => go('legal-case', `${caseToResolve.id}~journal`)}>
+          Active Case · {stageTitles[caseToResolve.stage]}
+        </Button>
+      </div>}
       {isJournal && !life.character.causeOfDeath && <nav className="bottom-nav" aria-label="Life actions">
         {navigation.map((item) => {
           if (item.page === 'age') return <Button key={item.page} icon={item.icon} kind="primary" className="age-button"

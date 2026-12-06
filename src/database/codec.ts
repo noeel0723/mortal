@@ -37,6 +37,7 @@ import { restoreLegacyNpcUnions } from '../engine/npcUnions.ts';
 import { validateSocial } from './socialCodec.ts';
 import { validateTravel } from './travelCodec.ts';
 import { historicalCountry, validateInternational } from './internationalCodec.ts';
+import { validateJustice } from './crimeCodec.ts';
 import { validatePets } from './petCodec.ts';
 import { validGeneticRecords } from './geneticCodec.ts';
 import { validateSkills } from './skillCodec.ts';
@@ -309,6 +310,7 @@ export function decodeLife(json: string): Life {
   const region = countryOf(life.character.city);
   const contacts = allContacts(life);
   if (!validateInternational(life, contacts)) throw new Error('This saved life has invalid immigration or residency data.');
+  if (!validateJustice(life, contacts)) throw new Error('This saved life has invalid incidents, legal cases or payments.');
   if (!validatePets(life, contacts)) throw new Error('This saved life has invalid pet ownership, care or acquisition data.');
   if (!validateTravel(life, contacts)) throw new Error('This saved life has invalid travel data.');
   const retired = life.career.retiredYear;

@@ -6,6 +6,7 @@ import { policyForCountry, schoolGraduationAge } from '../data/nationalPolicies.
 import { familyPets } from './petOwnership.ts';
 import { emigrationPetQuote, movePetsInternationally, recordPetsStaying } from './petRelocation.ts';
 import { vacationRoute } from '../data/travelRoutes.ts';
+import { activeCaseIssue } from './justice.ts';
 import { recordNotice } from './eventNotices.ts';
 import { hasMoveDecision, immigrationEvidenceIssue, immigrationJobOffer, immigrationPrograms, immigrationVacancies, requiresEvidence } from './immigrationEvidence.ts';
 import { introductionsList } from './introductions.ts';
@@ -199,7 +200,7 @@ export function emigrationQuote(life: Life, application: ImmigrationApplication,
     transport.options.includes('road'));
   const baseTotal = moving + rent + administration + imports;
   const total = baseTotal + pets.total;
-  const issue = unavailable(life) ?? (life.travel?.active ? 'Finish your vacation before moving.' :
+  const issue = unavailable(life) ?? activeCaseIssue(life) ?? (life.travel?.active ? 'Finish your vacation before moving.' :
     !hasMoveDecision(application) || life.year > (application.decisionYear ?? application.year) + 2 ||
     application.origin !== countryOf(current) || terms.country === countryOf(current) ? 'This approval is no longer valid.' :
     life.international?.moves.at(-1)?.year === life.year ? 'You already moved countries this year.' :

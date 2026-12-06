@@ -10,6 +10,7 @@ import { accessoryIssue, applyAccessories, appearanceChanged, appearanceIssue, m
 import { customizeBirthGenetics } from './geneticInheritance.ts';
 import { advanceCareer, answerRecruitment, applyCareerEffect, closeCareerYear, endEmployment, performCareerAction, studyWorkload } from './career.ts';
 import { performPetAction } from './pets.ts';
+import { activeCaseIssue, closeJusticeOnDeath, performJusticeAction } from './justice.ts';
 import { advancePets } from './petProgress.ts';
 import { advanceNpcPets } from './petHousehold.ts';
 import { noteHouseholdPetChanges, syncPetOwners } from './petOwnership.ts';
@@ -331,6 +332,12 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
   if (compatibilityIssue) return { error: compatibilityIssue };
   const life = structuredCloneLife(previous);
   switch (action.type) {
+    case 'commit-offense': case 'respond-police': case 'select-legal-representation': case 'respond-charge':
+    case 'attend-court': case 'pay-legal-obligation': case 'ask-legal-support': {
+      const issue = performJusticeAction(life, action);
+      if (issue) return { error: issue };
+      break;
+    }
     case 'acquire-pet': case 'rename-pet': case 'interact-pet': case 'rehome-pet': case 'ask-parent-pet':
     case 'meet-pet': case 'transfer-pet': case 'pet-vet': {
       const issue = performPetAction(life, action);
@@ -417,9 +424,12 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       if (issue) return { error: issue };
       break;
     }
-    case 'age':
+    case 'age': {
+      const issue = activeCaseIssue(life);
+      if (issue) return { error: issue };
       ageUp(life);
       break;
+    }
     case 'relocate': {
       const issue = relocate(life, action.city);
       if (issue) return { error: issue };
@@ -760,6 +770,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     }
   }
   if (action.type !== 'nightlife') expireAfterparty(life);
+  if (life.character.causeOfDeath) closeJusticeOnDeath(life);
   accountForEnergyRecovery(previous, life);
   syncNpcs(life);
   syncPetOwners(life);

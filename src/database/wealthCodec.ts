@@ -174,9 +174,13 @@ export function validateWealth(life: Life) {
     }
     if (['savings-interest', 'savings-transfer', 'loan-disbursement', 'loan-principal', 'loan-interest', 'pension-contribution', 'investment-trade'].includes(category ?? '') && !detail) return false;
     if (category === 'freelance-income' && detail?.kind !== 'freelance') return false;
+    if (category === 'legal' && detail?.kind !== 'legal') return false;
     if (detail === undefined) continue;
     if (!obj(detail)) return false;
     switch (detail.kind) {
+      case 'legal':
+        if (category !== 'legal' || amount >= 0 || incomeSources !== undefined) return false;
+        break;
       case 'savings':
         if (!signed(detail.delta) || (category === 'savings-transfer' ? amount !== -detail.delta :
           category !== 'savings-interest' || amount !== 0 || detail.delta < 1)) return false;

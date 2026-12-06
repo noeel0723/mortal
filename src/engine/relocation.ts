@@ -7,6 +7,7 @@ import { recordPetsStaying } from './petRelocation.ts';
 import { isHouse } from './property.ts';
 import { findContact } from './school.ts';
 import { record } from './journal.ts';
+import { activeCaseIssue } from './justice.ts';
 import type { City, Life } from './types.ts';
 
 export const relocationQuote = (life: Life, city: City) => localExpense(life.world, city, 6200, true);
@@ -15,6 +16,8 @@ export function relocationIssue(life: Life, city: City) {
   if (!isCity(city) || countryOf(city) !== countryOf(life.character.city)) return 'Choose a city in your current country.';
   if (life.character.causeOfDeath) return 'This life has ended.';
   if (life.pending) return 'Resolve the pending decision first.';
+  const legalIssue = activeCaseIssue(life);
+  if (legalIssue) return legalIssue;
   if (life.character.age < 18) return 'Relocation opens at age 18.';
   if (life.character.city === city) return 'You already live here.';
   if (life.academic.enrollment) return 'Finish or withdraw from your current program before moving.';

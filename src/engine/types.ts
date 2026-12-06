@@ -7,6 +7,7 @@ import type { RelationshipActivity } from './interactions.ts';
 import type { CareerAction, CareerEffect, CareerState, WorkContact } from './careerTypes.ts';
 import type { FreelanceAction } from './freelance.ts';
 import type { PetAction, PetsState } from './petTypes.ts';
+import type { JusticeAction, JusticeState } from './crimeTypes.ts';
 import type { FinanceState, Transaction } from './financeTypes.ts';
 import type { HealthVisit, IllnessCase, IllnessId, MedicalState } from './healthTypes.ts';
 import type { IdentityAction, IdentityGender, Sexuality } from './identity.ts';
@@ -168,6 +169,7 @@ export type Life = {
   world: WorldState;
   wealth: WealthState;
   pets?: PetsState;
+  justice?: JusticeState;
   journal: JournalEntry[];
   notices: LifeNotice[];
   illnesses: IllnessCase[];
@@ -223,4 +225,5 @@ export type Action =
   | WealthAction
   | CareerAction
   | FreelanceAction
-  | PetAction;
+  | PetAction
+  | JusticeAction;

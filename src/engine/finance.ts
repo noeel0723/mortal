@@ -25,7 +25,7 @@ export const financeLabels: Record<TransactionCategory, string> = {
   salary: 'Salary', 'employment-bonus': 'Employment bonus', 'freelance-income': 'Freelance income', tax: 'Income Tax',
   'family-support': 'Public family support', housing: 'Housing', 'food-utilities': 'Food & Utilities',
   transport: 'Transportation', personal: 'Personal Expenses', tuition: 'Tuition', scholarship: 'Scholarships', medical: 'Doctor Visits', shopping: 'Asset Purchases',
-  relationships: 'Relationships', training: 'Skill Training', leisure: 'Leisure', pets: 'Pets', other: 'Other',
+  relationships: 'Relationships', training: 'Skill Training', leisure: 'Leisure', pets: 'Pets', legal: 'Legal Expenses', other: 'Other',
   'savings-transfer': 'Savings transfers', 'savings-interest': 'Savings interest', 'loan-disbursement': 'Loan proceeds',
   'loan-principal': 'Loan principal', 'loan-interest': 'Loan interest', 'asset-sale': 'Asset sales', maintenance: 'Maintenance',
   renovation: 'Renovations', 'rental-income': 'Rental income', 'pension-contribution': 'Pension contributions', 'pension-income': 'Pension income',

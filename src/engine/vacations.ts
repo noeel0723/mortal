@@ -2,6 +2,7 @@ import { countryOf, isCity, isCountryId, residenceLocation } from '../data/geogr
 import type { CountryId } from '../data/geography.ts';
 import { policyForCity, policyForCountry } from '../data/nationalPolicies.ts';
 import { vacationRoute } from '../data/travelRoutes.ts';
+import { activeCaseIssue } from './justice.ts';
 import { communicationEnded, activeFor, takingSpace } from './relationships.ts';
 import { hasMetPlayer, introductionsList } from './introductions.ts';
 import { medicalMobilityIssue } from './medicalFunction.ts';
@@ -142,6 +143,8 @@ function companionDecision(life: Life, person: Contact, plan: VacationPlan, shar
 }
 
 export function vacationQuote(life: Life, plan: VacationPlan) {
+  const legalIssue = activeCaseIssue(life);
+  if (legalIssue) return { issue: legalIssue };
   if (!plan || !isCity(plan.destination) || !vacationDurations.includes(plan.days) || !accommodationTiers.includes(plan.accommodation) ||
     !companionGroups.includes(plan.group) || !Array.isArray(plan.companions) ||
     !['split', 'sponsor'].includes(plan.payment) ||

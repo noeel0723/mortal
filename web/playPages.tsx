@@ -103,6 +103,7 @@ import { activeCitizenships, currentResidency } from '../src/engine/residency';
 import { petBreedFor } from '../src/data/petBreeds';
 import { familyPets, knownNpcPets, ownedPets, petCanMeet, petHousingWarning, petOwner, petRecords } from '../src/engine/petOwnership';
 import { OwnedPetRows, petPages, petPageTitle, PetsPage } from './petPages';
+import { isJusticePage, justicePages, JusticePageView } from './justicePages';
 
 export const pageTitles = {
   journal: en.lifeJournal,
@@ -169,6 +170,7 @@ export const pageTitles = {
   transactions: 'Transaction History',
   activities: 'Activities',
   ...petPages,
+  ...justicePages,
   emigrate: 'Emigrate',
   'move-abroad': 'Move Abroad',
   'immigration-applications': 'Immigration Applications',
@@ -342,6 +344,14 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'policy-family': 'national-policies',
   'policy-legal': 'national-policies',
   vacation: 'activities',
+  crime: 'activities',
+  justice: 'crime',
+  'legal-case': 'justice',
+  'legal-fines': 'justice',
+  'criminal-record': 'justice',
+  'legal-history': 'justice',
+  'juvenile-history': 'justice',
+  'incident-history': 'justice',
   emigrate: 'activities',
   'move-abroad': 'emigrate',
   'immigration-applications': 'emigrate',
@@ -377,6 +387,8 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if (page === 'records' && detail === 'player-profile') parent = 'player-profile';
   if (page === 'reproductive-care' && (detail === 'journal' || detail === 'player-profile')) parent = detail;
   const [detailId, origin, subpage, clubOrigin] = detail?.split('~') ?? [];
+  if (page === 'legal-case' && (origin === 'journal' || origin === 'crime' || origin === 'legal-fines' ||
+    origin === 'criminal-record' || origin === 'legal-history' || origin === 'juvenile-history' || origin === 'incident-history')) parent = origin;
   const petRouteTail = detail?.split('~').slice(2).join('~');
   let petBackDetail: string | undefined;
   if (page === 'pet-profile' && (origin === 'relationships' || origin === 'pet-history' || origin === 'family-pets' || origin === 'npc-pets')) {
@@ -1502,6 +1514,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       void dispatch({ type: 'dating-match', source: datingApp, preferences });
     }} />;
 
+  if (isJusticePage(page)) return <JusticePageView life={life} page={page} detail={detail} go={go} />;
   if (isSocialPage(page)) return localSocialGroups(life, page, detail).map((group) =>
     <PageGroup key={group.title} title={group.title}>
       {group.rows.map(({ key, label, icon, detail: description, issue, person, route, action }) => <MenuRow
