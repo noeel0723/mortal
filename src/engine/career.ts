@@ -21,6 +21,7 @@ import { npcRandom } from './npcs.ts';
 import { marketSalaryFactor, salaryBand } from './pricing.ts';
 import { seededRandom } from './random.ts';
 import { currentResidency } from './residency.ts';
+import { pickStory } from './stories.ts';
 import { developJobSkills, jobSkillStrength } from './skillIntegration.ts';
 import { activeCoworkers, ensureWorkplace, leadershipAvailable, supervisorFor } from './workplace.ts';
 import { performWorkplaceInteraction, showWorkplaceOutcome, workplaceInteractionIssue, workplaceReception } from './workplaceInteractions.ts';
@@ -451,7 +452,11 @@ export function performCareerAction(life: Life, action: CareerAction) {
   if (action.type === 'resign') {
     const title = jobById.get(career.current!.jobId)!.title;
     endEmployment(life, 'resigned');
-    record(life, 'career', `I resigned from my job as ${title}.`);
+    record(life, 'career', pickStory(life, 'career-resign', [
+      `I resigned from my job as ${title}.`,
+      `I handed in my notice and stepped away from my role as ${title}.`,
+      `I decided it was time to move on and resigned as ${title}.`,
+    ]));
   } else if (action.type === 'retire') {
     endEmployment(life, 'retired');
     career.retiredYear = life.year;
@@ -498,7 +503,14 @@ export function performCareerAction(life: Life, action: CareerAction) {
       const gain = (current.performance < 75 ? 5 : current.performance < 90 ? 3 : 1) + skillBonus;
       applyCareerEffect(life, { performance: gain, stress: 4 });
       developJobSkills(life, job, 1);
-      record(life, 'career', 'I put in extra effort at work.', { stress: 3, energy: -5 });
+      const employer = employerById.get(current.employerId)?.name;
+      record(life, 'career', pickStory(life, 'work-harder', [
+        `I put in extra effort at ${employer ?? 'work'} and cleared a backlog of tasks.`,
+        `I stayed focused on my work as ${job.title.toLowerCase()} and took on a few extra responsibilities.`,
+        `I pushed harder at work this year and delivered ahead of schedule.`,
+        `I volunteered to help wrap up a busy stretch at ${employer ?? 'the workplace'}.`,
+        `I put in extra hours to sharpen my output as ${job.title.toLowerCase()}.`,
+      ]), { stress: 3, energy: -5 });
     }
   }
   return null;

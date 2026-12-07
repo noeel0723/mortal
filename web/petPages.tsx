@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { isPetSpecies, petBreedFor, petBreeds, petSpecies, petSpeciesIds } from '../src/data/petBreeds';
 import type { PetBreed } from '../src/data/petBreeds';
 import { petConditions } from '../src/data/petConditions';
-import { activePetConditions, petAge, petBond, petCareStatus, petConditionSeverity, petHealthStatus, petLifeStage, petSeverityLabels, preventiveUntil } from '../src/engine/petCare';
+import { petAge, petBond, petCareStatus, petConditionSeverity, petHealthStatus, petLifeStage, petSeverityLabels, preventiveUntil, prioritizedPetConditions } from '../src/engine/petCare';
 import { askParentPetIssue } from '../src/engine/petHousehold';
 import { petInteractionAge, petInteractionIssue } from '../src/engine/petInteractions';
 import { petAnnualCare, petMarket, suggestedPetName } from '../src/engine/petMarket';
@@ -301,7 +301,7 @@ function OwnedPetProfile({ life, pet, detail, go }: { life: Life; pet: Pet; deta
   const transfer = actionable && (owner === 'self' ? recipients.length > 0 : !petTransferIssue(life, pet));
   const veterinary = !history && veterinaryPayer(life, pet);
   const vaccinated = preventiveUntil(pet);
-  const conditions = activePetConditions(pet);
+  const conditions = prioritizedPetConditions(pet);
   const care = latestCare(life, pet);
   const periods = petOwnershipPeriods(pet);
   const playerPeriods = periods.filter(({ owner }) => owner === 'self');

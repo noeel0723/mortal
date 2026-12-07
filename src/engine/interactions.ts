@@ -173,8 +173,29 @@ export function performRelationshipActivity(life: Life, id: string, activity: Re
   remember(life, person, story, conflict || reception <= -.60);
   if (!conflict) friendshipExperience(life, person, reception);
   const effects = { ...rule.effects };
-  if (!conflict && effects.happiness !== undefined) effects.happiness = Math.round(effects.happiness * reception);
-  if (!conflict && effects.stress !== undefined) effects.stress = Math.round(effects.stress * reception);
+  if (!conflict) {
+    if (effects.discipline !== undefined && effects.discipline > 0) {
+      const disciplineCount = life.usedActions.filter((entry) => entry === 'social:discipline').length;
+      const disciplineScale = reception > 0 ? (disciplineCount === 0 ? 1 : disciplineCount === 1 ? .5 : 0) : 0;
+      const gain = Math.round(effects.discipline * disciplineScale);
+      if (gain > 0) {
+        effects.discipline = gain;
+        life.usedActions.push('social:discipline');
+      } else delete effects.discipline;
+    }
+    const moodCount = life.usedActions.filter((entry) => entry === 'social:mood').length;
+    const moodScale = reception > 0 ? (moodCount < 3 ? 1 : moodCount < 6 ? .5 : 0) : 1;
+    let gainedMood = false;
+    if (effects.happiness !== undefined) {
+      effects.happiness = Math.round(effects.happiness * reception * moodScale);
+      if (effects.happiness > 0) gainedMood = true;
+    }
+    if (effects.stress !== undefined) {
+      effects.stress = Math.round(effects.stress * reception * moodScale);
+      if (effects.stress < 0) gainedMood = true;
+    }
+    if (gainedMood) life.usedActions.push('social:mood');
+  }
   const notice = recordNotice(life, rule.academic ? 'school' : group === 'parent' ? 'family' : group === 'worker' ? 'career' : 'community',
     rule.title, story, {
     ...effects,

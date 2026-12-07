@@ -1,4 +1,5 @@
 import { petBreedFor, petSpecies } from '../data/petBreeds.ts';
+import { petConditions } from '../data/petConditions.ts';
 import type { PetCondition } from '../data/petConditions.ts';
 import { clamp } from './journal.ts';
 import { npcRandom } from './npcs.ts';
@@ -40,6 +41,16 @@ export function petBond(value: number) {
 export const petPronoun = (pet: Pet) => pet.sex === 'Female' ? 'she' : 'he';
 export const petKind = (pet: Pet) => petSpecies[pet.species].name.toLowerCase();
 export const activePetConditions = (pet: Pet) => pet.care.conditions.filter(({ status }) => status === 'active');
+
+export function prioritizedPetConditions(pet: Pet) {
+  return [...activePetConditions(pet)].sort((a, b) =>
+    petConditionSeverity(b) - petConditionSeverity(a) ||
+    petConditions[b.id].damage - petConditions[a.id].damage ||
+    a.recovery - b.recovery ||
+    a.onsetYear - b.onsetYear);
+}
+
+export const primaryPetCondition = (pet: Pet) => prioritizedPetConditions(pet)[0];
 export const petHealthLimits = { critical: 18, serious: 38, travel: 48, monitored: 60 } as const;
 export const petSeverityLabels = { 1: 'Mild', 2: 'Moderate', 3: 'Severe' } as const;
 export const petCareBalance = {
@@ -57,7 +68,7 @@ export function petCareStatus(pet: Pet): PetCareSummary {
   if (pet.care.shortfallYears >= petCareBalance.persistentShortfall || average < 45 || nutrition < 42 || lowest < 30) {
     return 'Neglected';
   }
-  if (pet.care.shortfallYears > 0 || average < 65 || lowest < 52 || activePetConditions(pet).length > 0 || pet.happiness < 50 || pet.health < petHealthLimits.serious) {
+  if (pet.care.shortfallYears > 0 || average < 65 || lowest < 52) {
     return 'Needs Attention';
   }
   return 'Well Cared For';
@@ -74,7 +85,7 @@ export function petConditionSeverity(condition: Pick<PetCondition, 'severity' | 
 export function petHealthStatus(pet: Pet) {
   if (pet.status === 'deceased' || pet.health === 0) return 'Deceased';
   if (pet.health <= petHealthLimits.critical) return 'Critical';
-  const condition = activePetConditions(pet)[0];
+  const condition = primaryPetCondition(pet);
   if (pet.health < petHealthLimits.serious || condition && petConditionSeverity(condition) === 3) return 'Serious';
   if (condition && condition.recovery >= 25) return 'Recovering';
   if (condition) return petConditionSeverity(condition) === 1 ? 'Minor condition' : 'Unwell';

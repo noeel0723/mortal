@@ -6,6 +6,7 @@ import { activePrison } from '../src/engine/prisonState';
 import { educationStatus } from '../src/engine/academics';
 import { careerCard } from '../src/careerView';
 import { hasVisionPrescription, visionCorrected } from '../src/engine/appearance';
+import { isHospitalized } from '../src/engine/medicalFunction';
 import { hasMetPlayer } from '../src/engine/introductions';
 import { caseVisibleToPlayer } from '../src/engine/health';
 import { playerPatient } from '../src/engine/healthTypes';
@@ -31,7 +32,8 @@ function Profile({ life, open }: { life: Life; open: () => void }) {
   const name = characterName(character);
   const education = educationStatus(life);
   const incarcerated = !!activePrison(life);
-  const status = incarcerated ? 'In custody' : life.career.current && !life.academic.enrollment ? careerCard(life).title :
+  const hospitalized = !incarcerated && isHospitalized(life);
+  const status = incarcerated ? 'In custody' : hospitalized ? 'Hospitalized' : life.career.current && !life.academic.enrollment ? careerCard(life).title :
     isSchoolStage(life.academic.enrollment?.level) ? `${education} student` : education;
   return (
     <section className="character" aria-label="Life overview">

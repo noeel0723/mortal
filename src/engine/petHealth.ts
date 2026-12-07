@@ -2,7 +2,7 @@ import { petBreedFor } from '../data/petBreeds.ts';
 import { petConditionHistoryLimit, petConditionIds, petConditions } from '../data/petConditions.ts';
 import { clamp, record } from './journal.ts';
 import { npcRandom } from './npcs.ts';
-import { activePetConditions, petAge, petCareBalance, petConditionProgress, petConditionSeverity, petLifeStage, preventiveUntil } from './petCare.ts';
+import { petAge, petCareBalance, petConditionProgress, petConditionSeverity, petLifeStage, preventiveUntil, primaryPetCondition } from './petCare.ts';
 import { petLocal } from './petOwnership.ts';
 import type { Pet } from './petTypes.ts';
 import type { Life } from './types.ts';
@@ -14,7 +14,7 @@ export function progressPetHealth(life: Life, pet: Pet, funded: number) {
   const breed = petBreedFor(pet.breedId)!;
   const senior = petLifeStage(life, pet) === 'Senior';
   const age = petAge(life, pet);
-  const existing = activePetConditions(pet)[0];
+  const existing = primaryPetCondition(pet);
   const vulnerable = (breed.tendencies.vulnerability - 40) / 800;
   const neglectYears = Math.max(0, pet.care.shortfallYears - petCareBalance.persistentShortfall + 1);
   const shortfall = Math.min(.11, neglectYears * .025);

@@ -31,7 +31,7 @@ import { annualFinance } from './finance.ts';
 import { postFreelanceAd } from './freelance.ts';
 import { enqueueNotice, eventTitle, recordNotice, resultMeter } from './eventNotices.ts';
 import { recordStudyPractice, studyPracticeBenefit } from './academicFeedback.ts';
-import { onMedicalLeave } from './medicalFunction.ts';
+import { hospitalizationIssue, onMedicalLeave } from './medicalFunction.ts';
 import { respondToMedicalCare } from './medicalCare.ts';
 import { professionalEvent } from './careerTypes.ts';
 import { finishProfessionalTraining } from './professionalDevelopment.ts';
@@ -288,8 +288,10 @@ function ageUp(life: Life) {
   const graduationDecision = graduated && !life.seen.includes('graduation-plan') ? eventById.get('graduation-plan') : undefined;
   const priority = graduationDecision ?? eligible.find((event) => event.probability === 1);
   if (!priority) {
-    if (!employmentLeave) offerProfessionalDecision(life);
-    offerWorkplaceDecision(life);
+    if (!employmentLeave) {
+      offerProfessionalDecision(life);
+      offerWorkplaceDecision(life);
+    }
   }
   const triggered = life.pending ? undefined : priority ??
     eligible.filter((event) => random.next() < event.probability * (event.modifier?.(life) ?? 1))
@@ -392,7 +394,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
   }
   if (previous.character.causeOfDeath) return { error: 'This life has already ended.' };
   if (previous.pending && action.type !== 'choose') return { error: 'Resolve the pending decision first.' };
-  const custodyIssue = incarcerationIssue(previous, action);
+  const custodyIssue = incarcerationIssue(previous, action) ?? hospitalizationIssue(previous, action);
   if (custodyIssue) return { error: custodyIssue };
   const compatibilityIssue = appearanceIssueFor?.(previous, action);
   if (compatibilityIssue) return { error: compatibilityIssue };
@@ -796,8 +798,12 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       if (!unavailable) recordSocialExperience(life, person, occasion.key, reception, story);
       if (!unavailable && reception > 0) discloseRecreationPreference(life, person);
       friendshipExperience(life, person, reception);
+      const moodCount = life.usedActions.filter((entry) => entry === 'social:mood').length;
+      const moodScale = reception > 0 ? (moodCount < 3 ? 1 : moodCount < 6 ? .5 : 0) : 1;
+      const happinessGain = Math.round(3 * reception * moodScale);
+      if (reception > 0 && happinessGain > 0) life.usedActions.push('social:mood');
       const notice = recordNotice(life, isWorkContact(person) ? 'career' : 'friend' in person ? 'community' : 'family',
-        'A Conversation', story, { happiness: Math.round(3 * reception) });
+        'A Conversation', story, happinessGain ? { happiness: happinessGain } : {});
       notice.meter = resultMeter('Affection', previousAffection, person.bond.affection);
       notice.relationships = [relationshipResult(life, person, before)];
       break;

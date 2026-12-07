@@ -699,8 +699,9 @@ export function offerRecreationInvitation(life: Life) {
   });
   if (!selected) return;
   const payment = sharedPaymentPreview(life, selected.plan, { initiated: true, payer: selected.payer })!;
+  const resolvedPayer = payment.payer;
   const verb = selected.plan.activity === 'books' ? 'discuss' : selected.plan.activity === 'games' ? 'play' : 'join them for';
-  const inviteText = selected.payer === 'host' ? random.pick([
+  const inviteText = resolvedPayer === 'host' ? random.pick([
     `${selected.person.name} invited me to ${verb} ${selected.option.title} and offered to cover the tickets.`,
     `${selected.person.name} asked if I wanted to ${verb} ${selected.option.title} — their treat.`,
   ]) : random.pick([
@@ -712,7 +713,7 @@ export function offerRecreationInvitation(life: Life) {
   recreationSocialState(life).invitation = {
     id: `recreation-${life.year}`, city: entertainmentCity(life), year: life.year,
     initiator: recreationGuest(selected.person), plan: selected.plan, title: selected.option.title,
-    quote: payment.playerCost, payer: selected.payer, status: 'pending', entry: notice.entry,
+    quote: payment.playerCost, payer: resolvedPayer, status: 'pending', entry: notice.entry,
   };
   learnNpcPreference(life, selected.person, selected.option.topics);
 }

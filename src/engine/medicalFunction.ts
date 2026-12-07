@@ -1,3 +1,4 @@
+import { venueEntertainment } from '../data/entertainment.ts';
 import { clinicalDefinition } from '../data/medicalCatalog.ts';
 import { visionCorrected } from './appearance.ts';
 import { inpatient } from './advancedMedical.ts';
@@ -8,7 +9,45 @@ import { medicalEntry } from './medicalFinance.ts';
 import { archiveMedicalCase } from './medicalRecords.ts';
 import { npcRandom } from './npcs.ts';
 import { styleRecoveryIssue } from './personalStyle.ts';
-import type { Life } from './types.ts';
+import type { Action, Life } from './types.ts';
+
+export function isHospitalized(life: Life) {
+  return life.illnesses.some((item) => item.patient === playerPatient && inpatient(item));
+}
+
+export function hospitalizationIssue(life: Life, action: Action) {
+  if (!isHospitalized(life)) return;
+  switch (action.type) {
+    case 'age': case 'choose': case 'acknowledge-event': case 'respond-death': case 'respond-family': case 'respond-casual': case 'respond-medical':
+    case 'savings-transfer': case 'repay-loan': case 'trade-fund':
+    case 'pay-legal-obligation': case 'victim-report': case 'civil-file': case 'civil-settlement': case 'civil-counsel':
+    case 'civil-hearing': case 'civil-payment': case 'npc-legal-contact': case 'record-relief':
+    case 'talk': case 'pin-interest': case 'resign': case 'retire':
+    case 'pet-vet': case 'rename-pet': case 'rehome-pet': case 'transfer-pet':
+    case 'set-gender-identity': case 'set-sexuality': case 'change-name': case 'manage-asset':
+    case 'cancel-cosmetic-consultation': case 'cosmetic-follow-up': case 'immigration-withdraw':
+      return;
+    case 'healthcare':
+      if (!('patient' in action.visit) || action.visit.patient === playerPatient) return;
+      break;
+    case 'medical':
+      if (action.visit.service !== 'caregiving') return;
+      break;
+    case 'activity':
+      if (action.activity === 'rest') return;
+      break;
+    case 'lifestyle':
+      if (action.activity === 'meditate') return;
+      break;
+    case 'entertainment':
+      if (!Object.hasOwn(venueEntertainment, action.activity)) return;
+      break;
+    case 'recreation-invitation':
+      if (!action.accept) return;
+      break;
+  }
+  return 'This activity is unavailable while hospitalized.';
+}
 
 export function medicalMobilityIssue(life: Life, effort: number, patient = playerPatient) {
   const cosmetic = patient === playerPatient ? styleRecoveryIssue(life, effort) : null;

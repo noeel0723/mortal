@@ -2388,7 +2388,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         </PageGroup>
         {canOpenLoveLife && <PageGroup title="Your Love Life">
           <MenuRow icon="loveLetter" title="My Love Life" detail="See your matches and partners" onClick={() => go('love-life', 'love')} />
-          <MenuRow icon="medical" title="Reproductive Care" detail="Review screening, treatment, and prevention."
+          <MenuRow icon="medical" title="Reproductive Care" detail="Review screening, treatment, and prevention"
             onClick={() => go('reproductive-care')} />
         </PageGroup>}
         {datingDialog}

@@ -8,7 +8,7 @@ import { activePrison, prisonPetCare } from './prisonState.ts';
 import { clamp, record } from './journal.ts';
 import { activeNpcCustody } from './legalStatus.ts';
 import { ensureNpc, npcProfile, npcRandom } from './npcs.ts';
-import { activePetConditions, petConditionChronic, petConditionProgress, petConditionSeverity, petHealthStatus, petLifeStage, petSeverityLabels, preventiveUntil } from './petCare.ts';
+import { petConditionChronic, petConditionProgress, petConditionSeverity, petHealthStatus, petLifeStage, petSeverityLabels, preventiveUntil, primaryPetCondition } from './petCare.ts';
 import { householdOwnerIds, petCity, petForId, petLocal, petOwner, replacePet } from './petOwnership.ts';
 import { veterinaryServices } from './petTypes.ts';
 import type { Pet, PetAction, VeterinaryRecord, VeterinaryService } from './petTypes.ts';
@@ -59,7 +59,7 @@ export function veterinaryQuote(life: Life, pet: Pet, providerId: string, servic
 function quoteVisit(life: Life, pet: Pet, providerId: string, service: VeterinaryService, payer: string | undefined) {
   const city = petCity(pet);
   const provider = veterinaryProviders(life, city).find(({ id }) => id === providerId);
-  const condition = activePetConditions(pet)[0];
+  const condition = primaryPetCondition(pet);
   const procedure = condition && petProcedures[condition.id];
   const medical = pet.ownership.medical;
   const sameCase = (visit: VeterinaryRecord) => condition && visit.condition?.id === condition.id && visit.condition.onsetYear === condition.onsetYear;
@@ -93,7 +93,7 @@ function quoteVisit(life: Life, pet: Pet, providerId: string, service: Veterinar
 }
 
 export function veterinaryRecommendation(life: Life, pet: Pet) {
-  const condition = activePetConditions(pet)[0];
+  const condition = primaryPetCondition(pet);
   const severity = condition ? petConditionSeverity(condition) : 0;
   const chronic = condition ? petConditionChronic(life, pet, condition) : false;
   const procedureAvailable = !!condition && !!petProcedures[condition.id] && severity >= 2 && life.character.age >= 18;
@@ -222,7 +222,7 @@ function completeVisit(life: Life, pet: Pet, quote: ReturnType<typeof quoteVisit
 
 export function autonomousPetCare(life: Life, pet: Pet, shared: boolean): Pet {
   const owner = findContact(life, petOwner(pet));
-  const condition = activePetConditions(pet)[0];
+  const condition = primaryPetCondition(pet);
   if (pet.status !== 'owned' || !owner?.alive || owner.age < 18 || owner.health < 25 || owner.city !== petCity(pet) || pet.health === 0 ||
     !condition || condition.recovery >= 90 || pet.ownership.medical.some((visit) => visit.year === life.year)) return pet;
   const severity = petConditionSeverity(condition);

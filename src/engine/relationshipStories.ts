@@ -24,7 +24,11 @@ export function connectionStory(life: Life, person: Contact, kind: ConnectionKin
     visit: [`${visit} We looked through old photos and talked about the people in them.`,
       `${visit} We shared a snack and they told me a story from when they were younger.`,
       `${visit} We spent part of the afternoon sorting through a box of old keepsakes.`],
-    invite: [`${name} came over. We shared a snack and took our time catching up.`],
+    invite: [
+      `${name} came over. We shared a snack and took our time catching up.`,
+      `I invited ${name} over for a quiet afternoon and put the kettle on while we talked.`,
+      `${name} stopped by for a visit, and we ended up chatting longer than either of us expected.`,
+    ],
     comfort: [`I told ${name} what had been upsetting me. They listened and helped me feel calmer.`,
       `I sat with ${name} while I tried to find the words. They stayed with me until I was ready to talk.`,
       `I asked ${name} to sit with me. The problem was still there, but it felt more manageable after we talked.`],
@@ -36,18 +40,50 @@ export function connectionStory(life: Life, person: Contact, kind: ConnectionKin
     'support-university': [`I contributed toward ${name}’s studies and asked how their program was going.`],
     stories: [`${name} told me a family story I’d never heard. I asked what happened next.`,
       `I listened while ${name} described a tradition they remembered from childhood.`],
-    birthday: [`I celebrated ${name}’s birthday with them and stayed to share a piece of cake.`],
-    care: [`I offered to help ${name} with a few things around their home. We picked what would make their week easier.`],
-    appointment: [`I went with ${name} to their appointment and helped them keep track of the questions they wanted to ask.`],
-    'basic-skills': [`I counted toys with ${name} as we put them away, taking turns to find the next one.`],
-    'school-event': [`I went to ${name}’s school event and asked them to show me what they had been working on.`],
-    'family-time': [`I set aside the afternoon for ${name}. We picked an activity and did it together.`],
+    birthday: [
+      `I celebrated ${name}’s birthday with them and stayed to share a piece of cake.`,
+      `I spent ${name}’s birthday with them and stayed after dinner to talk.`,
+      `I made sure to celebrate ${name}’s birthday properly and brought along something thoughtful.`,
+    ],
+    care: [
+      `I offered to help ${name} with a few things around their home. We picked what would make their week easier.`,
+      `I checked in on ${name} and took care of a few errands so they could rest.`,
+      `I spent part of the day helping ${name} get their home sorted and comfortable.`,
+    ],
+    appointment: [
+      `I went with ${name} to their appointment and helped them keep track of the questions they wanted to ask.`,
+      `I accompanied ${name} to their appointment and waited with them until everything was wrapped up.`,
+    ],
+    'basic-skills': [
+      `I counted toys with ${name} as we put them away, taking turns to find the next one.`,
+      `I practiced letters and simple words with ${name} while we looked through a picture book.`,
+      `I showed ${name} how to sort shapes and colors, celebrating each one they got right.`,
+    ],
+    'school-event': [
+      `I went to ${name}’s school event and asked them to show me what they had been working on.`,
+      `I sat in the audience for ${name}’s school event and stayed afterward to hear how it felt.`,
+    ],
+    'family-time': [
+      `I set aside the afternoon for ${name}. We picked an activity and did it together.`,
+      `I cleared my schedule to spend an unhurried afternoon with ${name}.`,
+      `${name} and I kept things simple and spent a relaxed day together.`,
+    ],
     wedding: [`I joined ${name} to celebrate their wedding and heard what they remembered most about the day.`],
     grandchildren: [`I spent time with ${name}’s children and let them choose what we did together.`],
     'help-housing': [`${name} and I compared housing options they could afford and talked about what they wanted nearby.`],
-    'child-comfort': [`I stayed with ${name} and listened until they felt ready to tell me what was wrong.`],
-    emotional: [`I gave ${name} time to talk about what had been weighing on them and listened to what they needed.`],
-    gather: [`${name} and I planned who to invite and what we could do at our next family gathering.`],
+    'child-comfort': [
+      `I stayed with ${name} and listened until they felt ready to tell me what was wrong.`,
+      `I sat beside ${name} and gave them a quiet moment before we talked through what had upset them.`,
+    ],
+    emotional: [
+      `I gave ${name} time to talk about what had been weighing on them and listened to what they needed.`,
+      `I checked in with ${name} and stayed while they talked through a difficult week.`,
+      `I sat down with ${name} so they had someone steady to confide in.`,
+    ],
+    gather: [
+      `${name} and I planned who to invite and what we could do at our next family gathering.`,
+      `I checked in with ${name} to coordinate a get-together for the family.`,
+    ],
   };
   const scene = scenes[kind];
   if (scene && weight >= 0) return pickStory(life, `connection:${id}:${kind}`, scene, true);
@@ -160,6 +196,7 @@ export function conversationStory(life: Life, person: Contact, remote = false) {
       'which songs we would put on a shared playlist',
       'what we would do with a whole weekend free',
       ...(life.academic.enrollment ? ['how we stay motivated during a week full of assignments'] : []),
+      ...(life.character.age >= 60 || life.career.retiredYear !== null ? ['how quickly the years seem to pass and what we are glad we made time for'] : []),
       ...('friend' in person && person.friend ? ['how much our lives have changed since we first met'] : []),
     ];
     stories = [...(byRole[context] ?? []), ...topics].map((topic) => `I talked with ${person.name} about ${topic}.`);
