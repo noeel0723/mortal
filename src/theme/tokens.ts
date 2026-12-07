@@ -24,7 +24,7 @@ export const emoji = {
   laptop: '💻', computer: '🖥️', medical: '🩺', blueprint: '📐', files: '🗃️', calculator: '🧮',
   ambulance: '🚑', eye: '👁️', thoughts: '🧠', blood: '🩸', syringe: '💉',
   hat: '🧢', glasses: '👓', adoption: '🧸', surgery: '✂️', nose: '👃',
-  dogWalk: '🐕', cat: '🐈', pet: '🐾',
+  dogWalk: '🐕', cat: '🐈', rabbit: '🐇', hamster: '🐹', bird: '🐦', guineaPig: '🐹', lion: '🦁', tiger: '🐯', pet: '🐾',
   dna: '🧬', specimen: '🥛', microscope: '🔬', clown: '🤡', lightning: '⚡', eggplant: '🍆',
   mirror: '🪞', ruler: '📏', bandage: '🩹', blouse: '👚', shirt: '👕',
   court: '⚖️', restaurant: '🍽️', cooking: '🍳', cart: '🛒', camera: '🎥',

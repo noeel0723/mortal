@@ -1,7 +1,9 @@
+import { isDomesticSpecies } from '../data/petBreeds.ts';
 import { clamp, record } from './journal.ts';
 import { npcRandom } from './npcs.ts';
 import { petHealthStatus, petLifeStage } from './petCare.ts';
 import { householdPets, introducePet, petCanMeet, petOwner, petOwnerName, petRecords, replacePet } from './petOwnership.ts';
+import { petInteractionAllowed } from './petTypes.ts';
 import type { Pet } from './petTypes.ts';
 import type { Life } from './types.ts';
 
@@ -10,7 +12,7 @@ const petEvents = [
     story: (pet: Pet) => `${pet.name} stayed beside me after a difficult day. I felt a little calmer.`, effects: { stress: -2 }, bond: 2 },
   { id: 'routine', test: (_: Life, pet: Pet) => pet.health >= 55 && pet.happiness >= 65,
     story: (pet: Pet) => `${pet.name} started waiting for me in the same spot each morning.`, effects: { happiness: 1 }, bond: 2 },
-  { id: 'extra-grooming', test: (_: Life, pet: Pet) => pet.care.needs.cleanliness < 62 && pet.health >= 35,
+  { id: 'extra-grooming', test: (_: Life, pet: Pet) => petInteractionAllowed(pet.species, 'groom') && pet.care.needs.cleanliness < 62 && pet.health >= 35,
     story: (pet: Pet) => `We noticed ${pet.name} needed extra grooming and spent some time on coat care.`, effects: {}, bond: 1 },
   { id: 'family-outing', test: (life: Life, pet: Pet) => life.character.age >= 6 && pet.health >= 70 && pet.species === 'dog',
     story: (pet: Pet) => `${pet.name} joined a family outing and spent most of it exploring new smells.`, effects: { happiness: 1 }, bond: 3 },
@@ -35,7 +37,7 @@ export function offerPetEvent(life: Life) {
   const random = npcRandom(life, 'pet-world-event', life.year);
   if (random.next() >= .30) return;
   const introductions = petRecords(life).filter((pet) => petCanMeet(life, pet));
-  const local = householdPets(life).filter((pet) => pet.ownership.known && !['Critical', 'Serious'].includes(petHealthStatus(pet)));
+  const local = householdPets(life).filter((pet) => isDomesticSpecies(pet.species) && pet.ownership.known && !['Critical', 'Serious'].includes(petHealthStatus(pet)));
   if (introductions.length && (!local.length || random.next() < .35)) {
     const pet = introductions[random.integer(0, introductions.length - 1)]!;
     replacePet(life, introducePet(life, pet, 20));

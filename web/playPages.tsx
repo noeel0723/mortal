@@ -267,6 +267,7 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'pet-store': 'pets',
   'store-pets': 'pet-store',
   'pet-breed': 'store-pets',
+  'exotic-animals': 'pets',
   'my-pets': 'pets',
   'pet-history': 'my-pets',
   'pet-profile': 'my-pets',
@@ -2065,7 +2066,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       </div>;
     }
     case 'pets': case 'animal-shelter': case 'shelter-pets': case 'pet-store':
-    case 'store-pets': case 'pet-breed': case 'my-pets': case 'pet-history': case 'pet-profile':
+    case 'store-pets': case 'pet-breed': case 'exotic-animals': case 'my-pets': case 'pet-history': case 'pet-profile':
     case 'family-pets': case 'ask-pet': case 'npc-pets': case 'veterinarian': case 'pet-medical':
       return <PetsPage key={`${life.seed}:${page}:${detail ?? ''}`} life={life} page={page} detail={detail} go={go} />;
     case 'acquaintances':

@@ -1,4 +1,4 @@
-import { petBreedFor } from '../data/petBreeds.ts';
+import { isExoticSpecies, petBreedFor, petSpecies } from '../data/petBreeds.ts';
 import { countryIdFor, countryOf } from '../data/geography.ts';
 import type { CountryId } from '../data/geography.ts';
 import { money } from '../i18n/en.ts';
@@ -8,6 +8,7 @@ import { activePetConditions, petAge, petCareBalance, petConditionSeverity, petH
 import { progressPetHealth } from './petHealth.ts';
 import { petAnnualCare } from './petMarket.ts';
 import { householdOwnerIds, petCity, petLocal, petOwner, petOwnerName, petRecords } from './petOwnership.ts';
+import { activePrison } from './prisonState.ts';
 import { autonomousPetCare } from './petVeterinary.ts';
 import { regionalSnapshot } from './internationalWorld.ts';
 import { caregiverAvailable } from './legalStatus.ts';
@@ -16,8 +17,12 @@ import type { Pet } from './petTypes.ts';
 import type { Life } from './types.ts';
 import type { WorldState } from './worldTypes.ts';
 
-function progressNeeds(life: Life, pet: Pet, funded: number, shared: boolean, temporaryCare?: 'family' | 'boarding') {
+function progressNeeds(
+  life: Life, pet: Pet, funded: number, shared: boolean, sameSpeciesCount: number, temporaryCare?: 'family' | 'boarding',
+) {
   const needs = pet.care.needs;
+  const spec = petSpecies[pet.species];
+  const exotic = isExoticSpecies(pet.species);
   const grooming = petBreedFor(pet.breedId)!.tendencies.grooming;
   const digestive = activePetConditions(pet).some(({ id }) => id === 'digestive-upset');
   const irritation = activePetConditions(pet).some(({ id }) => id === 'skin-irritation');
@@ -28,17 +33,27 @@ function progressNeeds(life: Life, pet: Pet, funded: number, shared: boolean, te
   function maintain(value: number, loss: number, floor: number) {
     return clamp(Math.round(Math.max(floor, value - loss)));
   }
-  needs.nutrition = maintain(needs.nutrition, 8 + 15 * uncovered + (digestive ? 5 : 0), fundedFloor.nutrition - 52 * uncovered - (digestive ? 4 : 0));
-  needs.cleanliness = maintain(needs.cleanliness, 7 + grooming / 9 + 12 * uncovered + (irritation ? 5 : 0),
-    fundedFloor.cleanliness - 44 * uncovered - grooming / 14);
-  const routine = temporaryCare === 'family' ? 7 : temporaryCare === 'boarding' ? -6 : 0;
-  needs.stimulation = maintain(needs.stimulation, 8 + (pet.energy + pet.intelligence) / 24,
-    fundedFloor.stimulation - 22 * uncovered - pet.energy / 30 + routine);
-  needs.attention = maintain(needs.attention, 10 - pet.independence / 16,
-    fundedFloor.attention - 14 * uncovered + pet.independence / 30 + routine);
-  if (temporaryCare === 'boarding') {
-    needs.nutrition = Math.max(needs.nutrition, Math.round(35 + funded * 23));
-    needs.cleanliness = Math.max(needs.cleanliness, Math.round(34 + funded * 21));
+  if (exotic) {
+    const facilityFunded = funded >= petCareBalance.shortfallThreshold;
+    needs.nutrition = maintain(needs.nutrition, facilityFunded ? 4 : 16, facilityFunded ? 84 : 45);
+    needs.cleanliness = maintain(needs.cleanliness, facilityFunded ? 4 : 16, facilityFunded ? 84 : 45);
+    needs.stimulation = maintain(needs.stimulation, facilityFunded ? 5 : 14, facilityFunded ? 78 : 48);
+    needs.attention = maintain(needs.attention, facilityFunded ? 5 : 12, facilityFunded ? 76 : 48);
+  } else {
+    const socialBonus = spec.socialNeed === 'social' ? (sameSpeciesCount > 1 ? 4 : -3) :
+      spec.socialNeed === 'solitary' && pet.breedId === 'syrian-hamster' ? 6 : 0;
+    needs.nutrition = maintain(needs.nutrition, 8 + 15 * uncovered + (digestive ? 5 : 0), fundedFloor.nutrition - 52 * uncovered - (digestive ? 4 : 0));
+    needs.cleanliness = maintain(needs.cleanliness, 7 + grooming / 9 + 12 * uncovered + (irritation ? 5 : 0),
+      fundedFloor.cleanliness - 44 * uncovered - grooming / 14);
+    const routine = temporaryCare === 'family' ? 7 : temporaryCare === 'boarding' ? -6 : 0;
+    needs.stimulation = maintain(needs.stimulation, 8 + (pet.energy + pet.intelligence) / 24,
+      fundedFloor.stimulation - 22 * uncovered - pet.energy / 30 + routine + (spec.socialNeed === 'social' && sameSpeciesCount > 1 ? 4 : 0));
+    needs.attention = maintain(needs.attention, 10 - pet.independence / 16,
+      fundedFloor.attention - 14 * uncovered + pet.independence / 30 + routine + socialBonus);
+    if (temporaryCare === 'boarding') {
+      needs.nutrition = Math.max(needs.nutrition, Math.round(35 + funded * 23));
+      needs.cleanliness = Math.max(needs.cleanliness, Math.round(34 + funded * 21));
+    }
   }
   const comfort = (needs.nutrition + needs.cleanliness + needs.stimulation + needs.attention) / 4;
   const ill = activePetConditions(pet).some((condition) => petConditionSeverity(condition) >= 2);
@@ -119,8 +134,14 @@ export function advancePets(life: Life, world: WorldState, archived: Partial<Rec
       else if (profile) profile.savings -= paid;
       charged += paid;
     }
+    const speciesCounts = new Map<string, number>();
+    for (const { pet, city } of charges) {
+      const key = `${pet.species}:${city}`;
+      speciesCounts.set(key, (speciesCounts.get(key) ?? 0) + 1);
+    }
     const caredFor = charges.map(({ pet, city, due, paid }) => {
       const funded = paid / due;
+      const exotic = isExoticSpecies(pet.species);
       const current: Pet = { ...pet, care: { ...pet.care, needs: { ...pet.care.needs }, lastYear: careYear,
         shortfallYears: funded < petCareBalance.shortfallThreshold ? pet.care.shortfallYears + 1 : Math.max(0, pet.care.shortfallYears - 1) },
       ownership: owner === 'self' ? pet.ownership : { ...pet.ownership,
@@ -131,17 +152,26 @@ export function advancePets(life: Life, world: WorldState, archived: Partial<Rec
         person === owner && custody && custody.admitted <= careYear && (!custody.exit || custody.exit.year > careYear))?.custody;
       const arrangement = playerCustody || npcCustody;
       const caregiver = arrangement ? findContact(life, arrangement.petCare?.[pet.id]) : undefined;
-      const temporaryCare = arrangement ? caregiverAvailable(life, caregiver) && caregiver.city === city ? 'family' : 'boarding' : undefined;
+      const temporaryCare = arrangement && !exotic ? (caregiverAvailable(life, caregiver) && caregiver.city === city ? 'family' : 'boarding') : undefined;
       const shared = members.has(owner) && petLocal(life, pet) && !temporaryCare;
+      const sameSpeciesCount = speciesCounts.get(`${pet.species}:${city}`) ?? 1;
       // Bonding reads last year's sessions. The new year starts with a fresh allowance.
-      progressNeeds(life, current, funded, shared, temporaryCare);
+      progressNeeds(life, current, funded, shared, sameSpeciesCount, temporaryCare);
       current.care.sessions = {};
       progressPetHealth(life, current, funded);
-      return { pet: current, shared };
+      return { pet: current, shared, funded };
     });
     if (owner !== 'self') caredFor.sort((a, b) => carePriority(b.pet) - carePriority(a.pet));
-    for (const { pet, shared } of caredFor) {
-      updated.set(pet.id, applyPetMortality(life, owner === 'self' ? pet : autonomousPetCare(life, pet, shared), shared));
+    for (const { pet, shared, funded } of caredFor) {
+      let next = applyPetMortality(life, owner === 'self' ? pet : autonomousPetCare(life, pet, shared), shared);
+      if (next.status === 'owned' && isExoticSpecies(next.species) &&
+        (funded < petCareBalance.shortfallThreshold || (owner === 'self' && activePrison(life)))) {
+        next = { ...next, status: 'rehomed', ending: { year: life.year, age: petAge(life, next), reason: 'Care ended' } };
+        record(life, 'family', activePrison(life)
+          ? `The wildlife sanctuary ended my sponsorship of ${next.name} due to my incarceration.`
+          : `I could no longer cover the annual sanctuary care for ${next.name}. The wildlife sanctuary assumed full responsibility and ended my sponsorship.`);
+      }
+      updated.set(pet.id, next);
     }
     if (members.has(owner) && BigInt(charged) * 100n < total * 85n) {
       const payer = owner === 'self' ? 'I could afford' : `${petOwnerName(life, charges[0]!.pet)} could afford`;

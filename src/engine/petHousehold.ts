@@ -1,5 +1,5 @@
 import { countryOf } from '../data/geography.ts';
-import { petBreedFor, petBreeds } from '../data/petBreeds.ts';
+import { isDomesticSpecies, petBreedFor, petBreeds } from '../data/petBreeds.ts';
 import { hasMetPlayer } from './introductions.ts';
 import { record } from './journal.ts';
 import { allContacts, ensureNpc, isFamily, npcProfile, npcRandom } from './npcs.ts';
@@ -37,11 +37,12 @@ export const generatedPetId = (owner: string, year: number, slot: number) => `pe
 function generatedListing(life: Life, owner: Contact, slot: number, existing: boolean) {
   const id = generatedPetId(owner.id, life.year, slot);
   const random = npcRandom(life, `pet-npc-breed:${id}`, life.year);
-  const pool = petBreeds.filter((breed) => breed.shelterWeight >= 4);
+  const pool = petBreeds.filter((breed) => isDomesticSpecies(breed.species) && breed.shelterWeight >= 4);
   const breed = pool[random.integer(0, pool.length - 1)]!;
   const price = existing ? 0 : Math.max(1, localExpense(worldForCity(life, owner.city), owner.city, breed.adoptionFee));
   const listing = buildPetListing(life, breed, 'shelter', id, price);
-  return existing ? { ...listing, birthYear: life.year - random.integer(1, Math.min(6, breed.lifespan[0] - 2)) } : listing;
+  const maxExistingAge = Math.max(1, Math.min(6, breed.lifespan[0] - 1));
+  return existing ? { ...listing, birthYear: life.year - random.integer(1, maxExistingAge) } : listing;
 }
 
 export function childhoodPetsAtBirth(life: Life) {
@@ -72,7 +73,7 @@ export function askParentForPet(life: Life, action: Extract<PetAction, { type: '
   if (issue) return issue;
   const parent = petCaregivers(life).find(({ id }) => id === action.parent);
   const name = normalizePetName(action.name);
-  if (!parent || !name || !petSources.includes(action.source)) return 'Choose a caregiver, an available pet and a valid name.';
+  if (!parent || !name || !petSources.includes(action.source) || action.source === 'sanctuary') return 'Choose a caregiver, an available pet and a valid name.';
   let listing = petMarket(life, action.source).find(({ id }) => id === action.listing);
   if (!listing || listing.price !== action.price) return 'The listing or price has changed.';
   const space = petPlacementIssue(life, listing, parent.id);
@@ -81,7 +82,7 @@ export function askParentForPet(life: Life, action: Extract<PetAction, { type: '
   const annual = (pet: PetListing) => petAnnualCare(life, petBreedFor(pet.breedId)!);
   const canAfford = (pet: PetListing) => profile.savings >= pet.price + annual(pet) + Math.round(profile.commitments / 2);
   const score = .34 * parent.bond.affection + .25 * parent.bond.trust + .26 * profile.traits.empathy +
-    Math.min(18, profile.savings / 2200) - householdPets(life).length * 9 - Math.min(15, profile.commitments / 1200);
+    Math.min(18, profile.savings / 2200) - householdPets(life).filter((pet) => isDomesticSpecies(pet.species)).length * 9 - Math.min(15, profile.commitments / 1200);
   const roll = npcRandom(life, `ask-for-pet:${parent.id}`, life.year).integer(0, 100);
   let source = action.source;
   let alternate = false;

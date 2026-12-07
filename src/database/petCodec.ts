@@ -1,13 +1,15 @@
 import { cityIdFor, countryOf, isCity } from '../data/geography.ts';
-import { petBreedFor } from '../data/petBreeds.ts';
+import { isExoticSpecies, petBreedFor } from '../data/petBreeds.ts';
+import type { PetSpecies } from '../data/petBreeds.ts';
 import { petConditionHistoryLimit, petConditionIds, petConditions } from '../data/petConditions.ts';
 import { historicalCountry } from '../engine/internationalWorld.ts';
 import { initialPetCare, petConditionSeverity, preventiveDuration } from '../engine/petCare.ts';
 import { generatedPetId } from '../engine/petHousehold.ts';
 import { initialPetOwnership, petCity, petOwner } from '../engine/petOwnership.ts';
 import { veterinaryProviders } from '../engine/petVeterinary.ts';
-import { canLearn, normalizePetName, petAcquisitionAge, petAttributes, petDeathCauses, petInteractionLimits, petOrigins, petTransferReasons,
-  petListingId, petMarketSlots, petNeeds, petOwnershipLimit, petSources, petTraits, veterinaryResults, veterinaryServices } from '../engine/petTypes.ts';
+import { canLearn, exoticAcquisitionAge, exoticOwnershipLimit, normalizePetName, petAcquisitionAge, petAttributes, petDeathCauses,
+  petInteractionAllowed, petInteractionLimits, petListingId, petMarketSlots, petNeeds, petOrigins, petOwnershipLimit, petSources,
+  petTraits, petTransferReasons, veterinaryResults, veterinaryServices } from '../engine/petTypes.ts';
 import type { Pet, PetIdentity, PetInteraction } from '../engine/petTypes.ts';
 import type { Contact, Life } from '../engine/types.ts';
 
@@ -22,6 +24,7 @@ function validIdentity(value: unknown, life: Life): value is PetIdentity & Recor
   const breed = petBreedFor(value.breedId);
   const acquisition = value.acquisition;
   if (!breed || breed.species !== value.species || !record(acquisition)) return false;
+  if (value.variant !== undefined && (value.species !== 'tiger' || (value.variant !== 'classic' && value.variant !== 'white'))) return false;
   const { year, city, price } = acquisition;
   if (!(petSources.some((source) => source === acquisition.source) || acquisition.source === 'existing') ||
     !isCity(city) || !integer(year, life.character.birthYear, life.year) ||
@@ -42,7 +45,8 @@ function validCare(value: PetIdentity & Record<string, unknown>, life: Life) {
     if (!record(ending) || !integer(ending.year, value.acquisition.year, life.year) ||
       ending.age !== ending.year - value.birthYear) return false;
     if (status === 'deceased' ? !petDeathCauses.some((cause) => cause === ending.cause) :
-      status !== 'rehomed' || ending.reason !== 'New home' && ending.reason !== 'No eligible caregiver') return false;
+      status !== 'rehomed' || (ending.reason !== 'New home' && ending.reason !== 'No eligible caregiver' &&
+        !(ending.reason === 'Care ended' && isExoticSpecies(value.species)))) return false;
     finalYear = ending.year;
   }
   const breed = petBreedFor(value.breedId)!;
@@ -53,12 +57,13 @@ function validCare(value: PetIdentity & Record<string, unknown>, life: Life) {
   if (!record(needs) || !Object.keys(petNeeds).every((key) => integer(needs[key], 0, 100)) ||
     !record(sessions) || !Object.entries(sessions).every(([key, count]) =>
       Object.hasOwn(petInteractionLimits, key) && integer(count, 1, petInteractionLimits[key as PetInteraction]) &&
-      (key !== 'walk' || value.species === 'dog') && (key !== 'enrichment' || value.species === 'cat')) ||
+      petInteractionAllowed(value.species, key as PetInteraction)) ||
     !record(training) || !Object.entries(training).every(([key, progress]) => canLearn(value.species, key) && integer(progress, 1, 100)) ||
     !Array.isArray(conditions) || conditions.length > petConditionHistoryLimit) return false;
   let lastResolved = startedYear;
   for (const [index, condition] of conditions.entries()) {
-    if (!record(condition) || !petConditionIds.some((id) => id === condition.id && petConditions[id].species.includes(value.species)) ||
+    if (!record(condition) || !petConditionIds.some((id) => id === condition.id &&
+      (petConditions[id].species as readonly PetSpecies[]).includes(value.species)) ||
       !integer(condition.severity, 1, 3) ||
       !integer(condition.onsetYear, lastResolved + 1, finalYear)) return false;
     if (condition.status === 'active') {
@@ -85,10 +90,16 @@ function validOwnership(value: PetIdentity & Record<string, unknown>, life: Life
     !Array.isArray(ownership.npcCare) || !Array.isArray(ownership.medical)) return false;
   const finalYear = record(value.ending) && typeof value.ending.year === 'number' ? value.ending.year : life.year;
   if (ownership.knownSince !== undefined && (!ownership.known || !integer(ownership.knownSince, acquisition.year, finalYear))) return false;
-  const adult = (id: string, year: number) => id === 'self' ? year - life.character.birthYear >= petAcquisitionAge :
+  const adult = (id: string, year: number, exotic = false) => id === 'self' ?
+    year - life.character.birthYear >= (exotic ? exoticAcquisitionAge : petAcquisitionAge) :
     people.has(id) && year - (life.social.profiles[id]?.born ?? life.year - people.get(id)!.age) >= 18;
-  const playerOrigin = ownership.origin === 'player-market';
-  if ((ownership.firstOwner === 'self') !== playerOrigin || !adult(ownership.firstOwner, acquisition.year)) return false;
+  const exoticOrigin = ownership.origin === 'exotic-sanctuary';
+  const playerOrigin = ownership.origin === 'player-market' || exoticOrigin;
+  if (isExoticSpecies(value.species) !== exoticOrigin) return false;
+  if ((ownership.firstOwner === 'self') !== playerOrigin || !adult(ownership.firstOwner, acquisition.year, exoticOrigin)) return false;
+  if (exoticOrigin && (acquisition.source !== 'sanctuary' || ownership.transfers.length > 0 || ownership.moves.length > 0 ||
+    ownership.medical.length > 0 || ownership.legacyResidenceYear !== undefined)) return false;
+  if (!exoticOrigin && acquisition.source === 'sanctuary') return false;
   if (playerOrigin || ownership.origin === 'parent-market') {
     if (!marketId(value) || !ownership.known) return false;
   } else if (![0, 1].some((slot) => generatedPetId(String(ownership.firstOwner), acquisition.year, slot) === value.id)) {
@@ -198,6 +209,7 @@ export function validatePets(life: Life, contacts: readonly Contact[]) {
   const people = new Map(contacts.map((person) => [person.id, person]));
   const legacy = new Set<string>();
   let active = 0;
+  let activeExotic = 0;
   let childhood = 0;
   for (const value of raw as unknown[]) {
     if (!validIdentity(value, life) || records.has(value.id)) return false;
@@ -217,7 +229,10 @@ export function validatePets(life: Life, contacts: readonly Contact[]) {
       normalized = { ...normalized, ownership };
     }
     if (!validCare(normalized, life) || !validOwnership(normalized, life, people) || !validMedical(normalized, life)) return false;
-    if (normalized.status === 'owned' && petOwner(normalized) === 'self' && ++active > petOwnershipLimit) return false;
+    if (normalized.status === 'owned' && petOwner(normalized) === 'self') {
+      if (++active > petOwnershipLimit) return false;
+      if (isExoticSpecies(normalized.species) && ++activeExotic > exoticOwnershipLimit) return false;
+    }
     if (normalized.ownership.origin === 'childhood' && ++childhood > 2) return false;
     let health = normalized.health;
     if (normalized.status === 'owned' && health === 0) {
@@ -254,8 +269,9 @@ export function validatePets(life: Life, contacts: readonly Contact[]) {
     const pet = records.get(detail.ref);
     if (!pet) return false;
     const country = historicalCountry(life, entry.year, index);
+    const playerPurchased = pet.ownership.origin === 'player-market' || pet.ownership.origin === 'exotic-sanctuary';
     if ((detail.purpose === 'annual-care' || detail.purpose === 'veterinary') &&
-      pet.ownership.origin === 'player-market' && !acquisitions.has(pet.id)) return false;
+      playerPurchased && !acquisitions.has(pet.id)) return false;
     if (detail.purpose === 'annual-care') {
       const years = careYears.get(pet.id) ?? new Set<number>();
       if (petOwner(pet, detail.careYear) !== 'self' || !integer(detail.careYear, pet.care.startedYear, pet.care.lastYear) ||
@@ -273,13 +289,14 @@ export function validatePets(life: Life, contacts: readonly Contact[]) {
       veterinaryReceipts.set(pet.id, receipts);
     } else {
       if ((detail.purpose !== undefined && (detail.purpose !== 'acquisition' || legacy.has(pet.id))) ||
-        pet.ownership.origin !== 'player-market' || acquisitions.has(pet.id) || entry.year !== pet.acquisition.year || entry.amount !== -pet.acquisition.price ||
+        !playerPurchased || acquisitions.has(pet.id) || entry.year !== pet.acquisition.year || entry.amount !== -pet.acquisition.price ||
         countryOf(pet.acquisition.city) !== country) return false;
       acquisitions.add(pet.id);
     }
   }
   for (const pet of records.values()) {
-    if (acquisitions.has(pet.id) !== (pet.ownership.origin === 'player-market') ||
+    const playerPurchased = pet.ownership.origin === 'player-market' || pet.ownership.origin === 'exotic-sanctuary';
+    if (acquisitions.has(pet.id) !== playerPurchased ||
       careYears.get(pet.id)?.size !== pet.care.lastYear - pet.care.startedYear + 1 ||
       pet.ownership.medical.some((visit) => visit.payer === 'self' && !veterinaryReceipts.get(pet.id)?.has(visit.id))) return false;
   }

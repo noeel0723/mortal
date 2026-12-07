@@ -1,7 +1,7 @@
 import { countryOf } from '../data/geography.ts';
 import type { City } from '../data/geography.ts';
 import { petImportPolicy } from '../data/nationalPolicies.ts';
-import { petBreedFor } from '../data/petBreeds.ts';
+import { isDomesticSpecies, petBreedFor, petSpecies } from '../data/petBreeds.ts';
 import { record } from './journal.ts';
 import { petHealthLimits, petHealthStatus, preventiveUntil } from './petCare.ts';
 import { familyPets, householdOwnerIds, movePet, petCity, petOwner, petRecords, petSpaceIssue, replacePet } from './petOwnership.ts';
@@ -12,7 +12,8 @@ import type { WorldState } from './worldTypes.ts';
 export function emigrationPetQuote(life: Life, city: City, world: WorldState, residence: string, members: string[], imports?: string[], road = false) {
   const household = householdOwnerIds(life);
   const movingOwners = new Set(['self', ...members]);
-  const candidates = petRecords(life).filter((pet) => pet.status === 'owned' && petCity(pet) === life.character.city && movingOwners.has(petOwner(pet)));
+  const candidates = petRecords(life).filter((pet) => pet.status === 'owned' && isDomesticSpecies(pet.species) &&
+    petCity(pet) === life.character.city && movingOwners.has(petOwner(pet)));
   const policy = petImportPolicy(countryOf(city));
   const items = candidates.map((pet) => {
     const breed = petBreedFor(pet.breedId)!;
@@ -22,7 +23,8 @@ export function emigrationPetQuote(life: Life, city: City, world: WorldState, re
     const cleared = pet.ownership.medical.some((visit) => visit.service === 'checkup' && visit.year >= life.year - 1 && visit.city === petCity(pet));
     const issue = pet.health < petHealthLimits.travel || petHealthStatus(pet) === 'Serious' ?
       `${pet.name} needs to recover before traveling internationally.` : localCare && !cleared ? `Get a recent checkup for ${pet.name} before moving.` :
-        localCare && policy.preventive && (preventiveUntil(pet) ?? 0) <= life.year ? `${pet.name} needs current preventive care for this destination.` : null;
+        localCare && petSpecies[pet.species].preventiveEligible && policy.preventive && (preventiveUntil(pet) ?? 0) <= life.year ?
+          `${pet.name} needs current preventive care for this destination.` : null;
     return { pet, owner: petOwner(pet), transport, documents, cost: transport + documents, issue };
   });
   const selection = imports ?? items.map(({ pet }) => pet.id);

@@ -395,7 +395,9 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
 }
 .pet-portrait--compact { --pet-portrait-size: 3rem; }
 .pet-portrait--large { --pet-portrait-size: min(100%, 10rem); block-size: auto; aspect-ratio: 1; }
-.pet-portrait > img { display: block; inline-size: 100%; block-size: 100%; min-block-size: 0; object-fit: contain; }
+.pet-portrait > img { display: block; inline-size: 100%; block-size: 100%; min-block-size: 0; object-fit: contain; object-position: center; }
+.pet-portrait--full-body > img { object-position: center 75%; padding: 4%; box-sizing: border-box; }
+.pet-portrait--large.pet-portrait--full-body > img { padding: 3%; }
 .pet-portrait-missing {
   color: var(--muted);
   background: #f1f4f7;

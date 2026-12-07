@@ -1,17 +1,17 @@
 import { useState } from 'react';
-import { isPetSpecies, petBreedFor, petBreeds, petSpecies, petSpeciesIds } from '../src/data/petBreeds';
+import { domesticPetSpeciesIds, isDomesticSpecies, isExoticSpecies, isPetSpecies, petBreedDisplayName, petBreedFor, petBreeds, petSpecies } from '../src/data/petBreeds';
 import type { PetBreed } from '../src/data/petBreeds';
 import { petConditions } from '../src/data/petConditions';
 import { petAge, petBond, petCareStatus, petConditionSeverity, petHealthStatus, petLifeStage, petSeverityLabels, preventiveUntil, prioritizedPetConditions } from '../src/engine/petCare';
 import { askParentPetIssue } from '../src/engine/petHousehold';
 import { petInteractionAge, petInteractionIssue } from '../src/engine/petInteractions';
 import { petAnnualCare, petMarket, suggestedPetName } from '../src/engine/petMarket';
-import { petAcquisitionIssue, petTransferIssue, petTransferRecipients } from '../src/engine/pets';
+import { exoticEligibilityIssue, petAcquisitionIssue, petTransferIssue, petTransferRecipients } from '../src/engine/pets';
 import { familyPets, householdOwnerIds, knownNpcPets, ownedPets, petCanMeet, petCaregivers, petCity, petForId, petHistory, petLocal,
   petOwner, petOwnerName, petOwnershipPeriods, petPlacementIssue, petRecords } from '../src/engine/petOwnership';
 import { veterinaryPayer } from '../src/engine/petVeterinary';
 import { findContact } from '../src/engine/school';
-import { normalizePetName, petBehaviors, petNameLimit, petNeeds, petSourceNames } from '../src/engine/petTypes';
+import { normalizePetName, petBehaviors, petInteractionAllowed, petNameLimit, petNeeds, petSourceNames, petSpeciesInteractions } from '../src/engine/petTypes';
 import type { Pet, PetBehavior, PetInteraction, PetListing, PetSource } from '../src/engine/petTypes';
 import type { Life } from '../src/engine/types';
 import { money } from '../src/i18n/en';
@@ -31,6 +31,7 @@ export const petPages = {
   'pet-store': 'Pet Store',
   'store-pets': 'Breed Catalog',
   'pet-breed': 'Breed Details',
+  'exotic-animals': 'Exotic Animals',
   'my-pets': 'My Pets',
   'pet-history': 'Pet History',
   'pet-profile': 'Pet Profile',
@@ -56,20 +57,27 @@ const ageLabel = (age: number) => age === 0 ? 'Under 1 year' : `${age} ${age ===
 const animalDetails = (life: Life, animal: Pet | PetListing) => `${animal.sex} · ${ageLabel(petAge(life, animal))}`;
 const periodLabel = (from: number, until?: number) => until === undefined ? `Since ${from}` :
   until === from ? String(from) : `${from}–${until}`;
+const breedTitle = (animal: Pick<Pet | PetListing, 'breedId' | 'variant'>) => {
+  const breed = petBreedFor(animal.breedId);
+  return breed ? petBreedDisplayName(breed, animal.variant) : '';
+};
 
 function petHistorySummary(pet: Pet) {
   const period = petOwnershipPeriods(pet).findLast(({ owner }) => owner === 'self');
   const status = pet.status === 'deceased' ? `Deceased in ${pet.ending.year}` : pet.status === 'rehomed' ?
-    `Rehomed in ${pet.ending.year}` : `Transferred in ${period?.until ?? pet.ownership.transfers.at(-1)?.year ?? pet.acquisition.year}`;
-  return period ? `${status} · Your ownership ${periodLabel(period.from, period.until)}` : status;
+    (pet.ending.reason === 'Care ended' ? `Care ended in ${pet.ending.year}` : `Rehomed in ${pet.ending.year}`) :
+    `Transferred in ${period?.until ?? pet.ownership.transfers.at(-1)?.year ?? pet.acquisition.year}`;
+  return period ? `${status} · ${isExoticSpecies(pet.species) ? 'Sanctuary sponsorship' : 'Your ownership'} ${periodLabel(period.from, period.until)}` : status;
 }
 
 export function OwnedPetRows({ life, open, pets = ownedPets(life), showOwner = false }: {
   life: Life; open: (id: string) => void; pets?: readonly Pet[]; showOwner?: boolean;
 }) {
   return pets.map((pet) =>
-    <MenuRow key={pet.id} title={pet.name} detail={`${petBreedFor(pet.breedId)?.name} · ${animalDetails(life, pet)}${showOwner ? ` · ${petOwnerName(life, pet)}` : ''}`}
-      avatar={<PetPortrait species={pet.species} breedId={pet.breedId} size="compact" />} chevron onClick={() => open(pet.id)}>
+    <MenuRow key={pet.id} title={pet.name}
+      detail={`${breedTitle(pet)} · ${animalDetails(life, pet)}${isExoticSpecies(pet.species) ? ' · Wildlife Sanctuary' : ''}${showOwner ? ` · ${petOwnerName(life, pet)}` : ''}`}
+      avatar={<PetPortrait species={pet.species} breedId={pet.breedId} sex={pet.sex} variant={pet.variant} size="compact" />}
+      chevron onClick={() => open(pet.id)}>
       <PageMeter label="Relationship" value={pet.relationship} />
     </MenuRow>);
 }
@@ -78,10 +86,12 @@ const groomingNeeds = (breed: PetBreed) =>
   breed.tendencies.grooming >= 65 ? 'Frequent' : breed.tendencies.grooming >= 40 ? 'Regular' : 'Basic';
 
 function CareDetails({ life, breed }: { life: Life; breed: PetBreed }) {
+  const spec = petSpecies[breed.species];
   return <Rows items={[
     { label: 'Size', value: breed.size },
     { label: 'Typical lifespan', value: `${breed.lifespan[0]}–${breed.lifespan[1]} years` },
-    { label: 'Grooming', value: groomingNeeds(breed) },
+    ...(petInteractionAllowed(breed.species, 'groom') ? [{ label: 'Grooming', value: groomingNeeds(breed) }] : []),
+    { label: 'Habitat', value: spec.habitatLabel },
     { label: 'Estimated yearly care', value: money(petAnnualCare(life, breed)) },
   ]} />;
 }
@@ -89,21 +99,27 @@ function CareDetails({ life, breed }: { life: Life; breed: PetBreed }) {
 function PetListings({ life, listings, source, open }: {
   life: Life; listings: PetListing[]; source: PetSource; open: (listing: PetListing) => void;
 }) {
-  return <FlatDirectory label={source === 'shelter' ? 'Pets available for adoption' : 'Pets available for purchase'}>
+  const directoryLabel = source === 'sanctuary' ? 'Exotic animals available for sanctuary sponsorship' :
+    source === 'shelter' ? 'Pets available for adoption' : 'Pets available for purchase';
+  const feeLabel = source === 'sanctuary' ? 'Sponsorship fee' : source === 'shelter' ? 'Adoption fee' : 'Purchase price';
+  return <FlatDirectory label={directoryLabel}>
     {listings.map((listing) => {
       const breed = petBreedFor(listing.breedId)!;
-      return <MenuRow key={listing.id} title={source === 'shelter' ? breed.name : 'Available pet'}
+      const displayName = petBreedDisplayName(breed, listing.variant);
+      const yearlyCare = source === 'sanctuary' ? ` · ${money(petAnnualCare(life, breed))}/yr care` : '';
+      return <MenuRow key={listing.id} title={source === 'store' ? 'Available pet' : displayName}
         detail={`${animalDetails(life, listing)} · ${listing.personality.join(', ')}`}
-        avatar={<PetPortrait species={listing.species} breedId={listing.breedId} />} opensDialog onClick={() => open(listing)}>
-        <span className="play-row-detail">{source === 'shelter' ? 'Adoption fee' : 'Purchase price'} {money(listing.price)}</span>
+        avatar={<PetPortrait species={listing.species} breedId={listing.breedId} sex={listing.sex} variant={listing.variant} />}
+        opensDialog onClick={() => open(listing)}>
+        <span className="play-row-detail">{feeLabel} {money(listing.price)}{yearlyCare}</span>
         <PageMeter label="Health" value={listing.health} />
       </MenuRow>;
     })}
   </FlatDirectory>;
 }
 
-function PetNameField({ value, change }: { value: string; change: (name: string) => void }) {
-  return <label>Pet name
+function PetNameField({ value, change, label = 'Pet name' }: { value: string; change: (name: string) => void; label?: string }) {
+  return <label>{label}
     <input value={value} onChange={(event) => change(event.target.value)} required autoComplete="off" />
     <small>Up to {petNameLimit} characters.</small>
   </label>;
@@ -113,7 +129,7 @@ function AskPetPage({ life, go }: { life: Life; go: Navigate }) {
   const parents = petCaregivers(life);
   const { dispatch, busy, problem } = useGame();
   const [parent, setParent] = useState(parents[0]?.id ?? '');
-  const [source, setSource] = useState<PetSource>('shelter');
+  const [source, setSource] = useState<'shelter' | 'store'>('shelter');
   const [id, setId] = useState('');
   const [name, setName] = useState<string>();
   const [answer, setAnswer] = useState<string>();
@@ -142,12 +158,12 @@ function AskPetPage({ life, go }: { life: Life; go: Navigate }) {
         <option value="shelter">Animal Shelter</option><option value="store">Pet Store</option>
       </select></label>
       <label>Pet<select value={selected?.id ?? ''} onChange={(event) => { setId(event.target.value); setName(undefined); }}>
-        {listings.map((listing) => <option key={listing.id} value={listing.id}>{petBreedFor(listing.breedId)?.name} · {animalDetails(life, listing)} · {money(listing.price)}</option>)}
+        {listings.map((listing) => <option key={listing.id} value={listing.id}>{breedTitle(listing)} · {animalDetails(life, listing)} · {money(listing.price)}</option>)}
       </select></label>
       {selected && <>
         <div className="pet-dialog-profile">
-          <PetPortrait species={selected.species} breedId={selected.breedId} size="large" />
-          <div><strong>{petBreedFor(selected.breedId)?.name}</strong><p>{animalDetails(life, selected)}</p></div>
+          <PetPortrait species={selected.species} breedId={selected.breedId} sex={selected.sex} variant={selected.variant} size="large" />
+          <div><strong>{breedTitle(selected)}</strong><p>{animalDetails(life, selected)}</p></div>
         </div>
         <PetNameField value={name ?? suggestedPetName(life, selected)} change={setName} />
       </>}
@@ -166,13 +182,15 @@ function AcquirePetDialog({ life, listing, source, current, close, go }: {
   const { dispatch, busy, problem } = useGame();
   const [name, setName] = useState(() => suggestedPetName(life, listing));
   const breed = petBreedFor(listing.breedId)!;
-  const action = source === 'shelter' ? 'Adopt' : 'Buy';
+  const sanctuary = source === 'sanctuary';
+  const displayName = petBreedDisplayName(breed, listing.variant);
+  const action = sanctuary ? 'Sponsor' : source === 'shelter' ? 'Adopt' : 'Buy';
   const issue = current?.price === listing.price ? petAcquisitionIssue(life, listing) : 'This listing or price has changed.';
   const validName = normalizePetName(name);
-  return <DetailDialog title={source === 'shelter' ? 'Adopt a Pet' : 'Buy a Pet'} variant="activity" onDismiss={close}>
+  return <DetailDialog title={sanctuary ? 'Sponsor Exotic Animal' : source === 'shelter' ? 'Adopt a Pet' : 'Buy a Pet'} variant="activity" onDismiss={close}>
     <div className="pet-dialog-profile">
-      <PetPortrait species={listing.species} breedId={listing.breedId} size="large" />
-      <div><strong>{breed.name}</strong><p>{animalDetails(life, listing)}</p><p>{listing.personality.join(' · ')}</p></div>
+      <PetPortrait species={listing.species} breedId={listing.breedId} sex={listing.sex} variant={listing.variant} size="large" />
+      <div><strong>{displayName}</strong><p>{animalDetails(life, listing)}</p><p>{listing.personality.join(' · ')}</p></div>
     </div>
     <div className="pet-meters">
       <PageMeter label="Health" value={listing.health} />
@@ -180,6 +198,7 @@ function AcquirePetDialog({ life, listing, source, current, close, go }: {
       <PageMeter label="Energy" value={listing.energy} />
       <PageMeter label="Friendliness" value={listing.friendliness} />
     </div>
+    {sanctuary && <p className="pet-hint">Food, habitat, and veterinary care are managed automatically by the licensed wildlife sanctuary in {life.character.city}.</p>}
     <form className="activity-form field-grid" onSubmit={(event) => {
       event.preventDefault();
       if (busy || issue || !validName) return;
@@ -187,10 +206,10 @@ function AcquirePetDialog({ life, listing, source, current, close, go }: {
         .then((saved) => { if (saved) { close(); go('pet-profile', listing.id); } });
     }}>
       <Rows items={[
-        { label: source === 'shelter' ? 'Adoption fee' : 'Purchase price', value: money(listing.price) },
-        { label: 'Estimated yearly care', value: money(petAnnualCare(life, breed)) },
+        { label: sanctuary ? 'Sponsorship fee' : source === 'shelter' ? 'Adoption fee' : 'Purchase price', value: money(listing.price) },
+        { label: sanctuary ? 'Annual sanctuary care' : 'Estimated yearly care', value: money(petAnnualCare(life, breed)) },
       ]} />
-      <PetNameField value={name} change={setName} />
+      <PetNameField value={name} change={setName} label={sanctuary ? 'Animal name' : 'Pet name'} />
       {name && !validName && <p role="status">Use up to {petNameLimit} characters, including at least one letter or number.</p>}
       {issue && <p role="status">{issue}</p>}
       <Feedback error={problem} />
@@ -204,12 +223,12 @@ function RenamePetDialog({ pet, close }: { pet: Pet; close: () => void }) {
   const [name, setName] = useState(pet.name);
   const newName = normalizePetName(name);
   const canRename = newName && newName !== pet.name;
-  return <DetailDialog title="Rename Pet" variant="activity" onDismiss={close}>
+  return <DetailDialog title={isExoticSpecies(pet.species) ? 'Rename Animal' : 'Rename Pet'} variant="activity" onDismiss={close}>
     <form className="activity-form field-grid" onSubmit={(event) => {
       event.preventDefault();
       if (!busy && canRename) void dispatch({ type: 'rename-pet', pet: pet.id, name: newName }).then((saved) => { if (saved) close(); });
     }}>
-      <PetNameField value={name} change={setName} />
+      <PetNameField value={name} change={setName} label={isExoticSpecies(pet.species) ? 'Animal name' : 'Pet name'} />
       {name && !newName && <p role="status">Use up to {petNameLimit} characters, including at least one letter or number.</p>}
       <Feedback error={problem} />
       <Button type="submit" kind="primary" disabled={busy || !canRename}>Save Name</Button>
@@ -217,24 +236,24 @@ function RenamePetDialog({ pet, close }: { pet: Pet; close: () => void }) {
   </DetailDialog>;
 }
 
-const visibleInteractions: readonly Exclude<PetInteraction, 'enrichment'>[] = [
-  'spend-time', 'play', 'feed', 'groom', 'walk', 'train',
-];
-
 const interactions = {
   'spend-time': { label: 'Spend Time Together', icon: 'together' },
   play: { label: 'Play', icon: 'pet' },
   feed: { label: 'Feed', icon: 'food' },
   groom: { label: 'Groom', icon: 'wash' },
+  'clean-habitat': { label: 'Clean Habitat', icon: 'home' },
   walk: { label: 'Walk', icon: 'dogWalk' },
   train: { label: 'Train', icon: 'guidance' },
+  visit: { label: 'Visit', icon: 'location' },
+  observe: { label: 'Observe', icon: 'eye' },
+  'support-care': { label: 'Support Care', icon: 'support' },
 } as const satisfies Record<Exclude<PetInteraction, 'enrichment'>, { label: string; icon: Emoji }>;
 
 function TrainPetDialog({ life, pet, close, act }: {
   life: Life; pet: Pet; close: () => void; act: (interaction: PetInteraction, behavior?: PetBehavior) => Promise<boolean>;
 }) {
   const { busy, problem } = useGame();
-  const choices = petBehaviors[pet.species].filter((behavior) => pet.care.training[behavior] !== 100);
+  const choices = (petBehaviors[pet.species] as readonly PetBehavior[]).filter((behavior) => pet.care.training[behavior] !== 100);
   const [behavior, choose] = useState<PetBehavior | undefined>(choices[0]);
   const issue = petInteractionIssue(life, pet, 'train');
   return <DetailDialog title={`Train ${pet.name}`} variant="activity" onDismiss={close}>
@@ -260,14 +279,17 @@ function TrainPetDialog({ life, pet, close, act }: {
 
 function RehomePetDialog({ pet, close }: { pet: Pet; close: () => void }) {
   const { dispatch, busy, problem } = useGame();
-  return <DetailDialog title={`Rehome ${pet.name}?`} variant="activity" onDismiss={close}>
-    <p>This will transfer {pet.name} to a new home and end your ownership. You can still revisit the profile in Pet History.</p>
+  const exotic = isExoticSpecies(pet.species);
+  return <DetailDialog title={exotic ? `End care for ${pet.name}?` : `Rehome ${pet.name}?`} variant="activity" onDismiss={close}>
+    <p>{exotic ?
+      `This will end your wildlife sanctuary sponsorship for ${pet.name}. The sanctuary will continue caring for them, and you can still revisit this profile in Pet History.` :
+      `This will transfer ${pet.name} to a new home and end your ownership. You can still revisit the profile in Pet History.`}</p>
     <Feedback error={problem} />
     <div className="pet-management">
-      <Button disabled={busy} onClick={close}>Keep Pet</Button>
+      <Button disabled={busy} onClick={close}>{exotic ? 'Keep Sponsorship' : 'Keep Pet'}</Button>
       <Button kind="danger" disabled={busy} onClick={() => {
         void dispatch({ type: 'rehome-pet', pet: pet.id, confirmed: true }).then((saved) => { if (saved) close(); });
-      }}>Confirm Rehoming</Button>
+      }}>{exotic ? 'End Care' : 'Confirm Rehoming'}</Button>
     </div>
   </DetailDialog>;
 }
@@ -290,6 +312,7 @@ function OwnedPetProfile({ life, pet, detail, go }: { life: Life; pet: Pet; deta
   const [recipient, setRecipient] = useState('self');
   const [result, setResult] = useState<string>();
   const breed = petBreedFor(pet.breedId)!;
+  const exotic = isExoticSpecies(pet.species);
   const owned = pet.status === 'owned';
   const history = detail.split('~')[1] === 'pet-history';
   const actionable = owned && !history && !life.character.causeOfDeath && !life.pending && life.notices.length === 0;
@@ -297,9 +320,9 @@ function OwnedPetProfile({ life, pet, detail, go }: { life: Life; pet: Pet; deta
   const owner = petOwner(pet);
   const inHousehold = householdOwnerIds(life).has(owner);
   const manage = actionable && owner === 'self' && local;
-  const recipients = manage ? petTransferRecipients(life, pet) : [];
-  const transfer = actionable && (owner === 'self' ? recipients.length > 0 : !petTransferIssue(life, pet));
-  const veterinary = !history && veterinaryPayer(life, pet);
+  const recipients = manage && !exotic ? petTransferRecipients(life, pet) : [];
+  const transfer = actionable && !exotic && (owner === 'self' ? recipients.length > 0 : !petTransferIssue(life, pet));
+  const veterinary = !history && !exotic && veterinaryPayer(life, pet);
   const vaccinated = preventiveUntil(pet);
   const conditions = prioritizedPetConditions(pet);
   const care = latestCare(life, pet);
@@ -313,7 +336,10 @@ function OwnedPetProfile({ life, pet, detail, go }: { life: Life; pet: Pet; deta
     const progress = pet.care.training[behavior] ?? 0;
     return progress > 0 && progress < 100;
   });
-  const status = pet.status === 'rehomed' ? 'Rehomed' : petHealthStatus(pet);
+  const status = pet.status === 'rehomed' ? (pet.ending.reason === 'Care ended' ? 'Care ended' : 'Rehomed') : petHealthStatus(pet);
+  const allowedActions = petSpeciesInteractions[pet.species].filter((interaction): interaction is keyof typeof interactions =>
+    interaction !== 'enrichment' && life.character.age >= petInteractionAge[interaction] &&
+    (exotic ? owner === 'self' : (inHousehold || interaction === 'play' || interaction === 'spend-time')));
   const act = async (interaction: PetInteraction, behavior?: PetBehavior) => {
     setResult(undefined);
     if (!await dispatch({ type: 'interact-pet', pet: pet.id, interaction, ...(behavior ? { behavior } : {}) })) return false;
@@ -322,11 +348,14 @@ function OwnedPetProfile({ life, pet, detail, go }: { life: Life; pet: Pet; deta
   };
   const close = () => setDialog(undefined);
   return <article className="pet-profile">
-    <div className="pet-profile-art"><PetPortrait species={pet.species} breedId={pet.breedId} size="large" label={`Portrait of ${pet.name}`} /></div>
+    <div className="pet-profile-art">
+      <PetPortrait species={pet.species} breedId={pet.breedId} sex={pet.sex} variant={pet.variant} size="large" label={`Portrait of ${pet.name}`} />
+    </div>
     <Rows items={[
-      { label: petSpecies[pet.species].name, value: breed.name },
+      { label: petSpecies[pet.species].name, value: breedTitle(pet) },
       { label: 'Sex and age', value: `${animalDetails(life, pet)} · ${petLifeStage(life, pet)}` },
       { label: 'Personality', value: pet.personality.join(' · ') },
+      ...(exotic ? [{ label: 'Facility', value: `Wildlife Sanctuary · ${petCity(pet)}` }] : []),
       ...(!owned || owner !== 'self' ? [{ label: owned ? 'Current owner' : 'Last owner', value: petOwnerName(life, pet) }] : []),
       ...(owned ? [{ label: 'Care status', value: petCareStatus(pet) }] : []),
       { label: owned ? 'Health status' : 'Final status', value: status },
@@ -335,7 +364,7 @@ function OwnedPetProfile({ life, pet, detail, go }: { life: Life; pet: Pet; deta
         { label: 'Died', value: `${pet.ending.year} · ${ageLabel(pet.ending.age)}` },
         { label: 'Cause', value: pet.ending.cause },
       ] : pet.status === 'rehomed' ? [
-        { label: 'Rehomed', value: `${pet.ending.year} · ${ageLabel(pet.ending.age)}` },
+        { label: pet.ending.reason === 'Care ended' ? 'Care ended' : 'Rehomed', value: `${pet.ending.year} · ${ageLabel(pet.ending.age)}` },
         ...(pet.ending.reason === 'No eligible caregiver' ? [{ label: 'Reason', value: pet.ending.reason }] : []),
       ] : []),
     ]} />
@@ -345,27 +374,32 @@ function OwnedPetProfile({ life, pet, detail, go }: { life: Life; pet: Pet; deta
       <PageMeter label={`Relationship · ${petBond(pet.relationship)}`} value={pet.relationship} />
     </div>
     {actionable && (status === 'Critical' || status === 'Serious') && <p className="pet-hint">
-      {status === 'Critical' ? `${pet.name} needs rest and veterinary care. Offer food or stay nearby.` :
-        `${pet.name} needs gentler care while recovering. Walks and training are paused.`}
+      {exotic ? `${pet.name} is receiving specialist veterinary care at the sanctuary.` :
+        status === 'Critical' ? `${pet.name} needs rest and veterinary care. Offer food or stay nearby.` :
+          `${pet.name} needs gentler care while recovering. Strenuous activities are paused.`}
     </p>}
-    {owned && actionable && local && life.character.age >= 3 && <section className="pet-profile-section">
-      <h2>Interactions</h2>
+    {owned && actionable && local && allowedActions.length > 0 && <section className="pet-profile-section">
+      <h2>{exotic ? 'Sanctuary Visits' : 'Interactions'}</h2>
       <div className="pet-interactions">
-        {visibleInteractions
-          .filter((interaction) => interaction !== 'walk' || pet.species === 'dog')
-          .filter((interaction) => life.character.age >= petInteractionAge[interaction] && (inHousehold || interaction === 'play' || interaction === 'spend-time'))
-          .map((interaction) => {
-            const { label, icon } = interactions[interaction];
-            const issue = petInteractionIssue(life, pet, interaction) ??
-              (interaction === 'train' && learned.length === behaviors.length ? 'All behaviors learned.' : null);
-            return <MenuRow key={interaction} title={label} icon={icon} disabled={!actionable || busy || !!issue}
-              detail={issue ?? undefined} opensDialog={interaction === 'train'}
-              onClick={() => { if (interaction === 'train') setDialog('train'); else void act(interaction); }} />;
-          })}
+        {allowedActions.map((interaction) => {
+          const { label, icon } = interactions[interaction];
+          const issue = petInteractionIssue(life, pet, interaction) ??
+            (interaction === 'train' && learned.length === behaviors.length ? 'All behaviors learned.' : null);
+          return <MenuRow key={interaction} title={label} icon={icon} disabled={!actionable || busy || !!issue}
+            detail={issue ?? undefined} opensDialog={interaction === 'train'}
+            onClick={() => { if (interaction === 'train') setDialog('train'); else void act(interaction); }} />;
+        })}
       </div>
       <Feedback notice={result} />
     </section>}
-    {(owned || conditions.length > 0 || pet.ownership.medical.length > 0) && <section className="pet-profile-section">
+    {exotic ? (owned || conditions.length > 0) && <section className="pet-profile-section">
+      <h2>Managed Sanctuary Care</h2>
+      <p className="pet-hint">Food, habitat maintenance, enrichment, and veterinary care are handled automatically by the licensed wildlife sanctuary.</p>
+      {conditions.map((condition) => <div className="pet-meters" key={condition.id}>
+        <span className="pet-hint">{petConditions[condition.id].label} · {petSeverityLabels[petConditionSeverity(condition)]} · Since {condition.onsetYear}</span>
+        <PageMeter label="Recovery" value={condition.recovery} />
+      </div>)}
+    </section> : (owned || conditions.length > 0 || pet.ownership.medical.length > 0) && <section className="pet-profile-section">
       <h2>Veterinary care</h2>
       {conditions.map((condition) => <div className="pet-meters" key={condition.id}>
         <span className="pet-hint">{petConditions[condition.id].label} · {petSeverityLabels[petConditionSeverity(condition)]} · Since {condition.onsetYear}</span>
@@ -376,12 +410,12 @@ function OwnedPetProfile({ life, pet, detail, go }: { life: Life; pet: Pet; deta
       </p>}
       <div className="pet-interactions">
         {veterinary && <MenuRow icon="medical" title="Veterinarian"
-          detail={conditions.length > 0 ? 'Get diagnosis and recommended treatment' : 'Checkup and preventive care'}
+          detail={conditions.length > 0 ? 'Get diagnosis and recommended treatment' : 'Checkup and routine care'}
           chevron onClick={() => go('veterinarian', `${pet.id}~profile~${detail}`)} />}
         <MenuRow icon="files" title="Medical Records" chevron onClick={() => go('pet-medical', detail)} />
       </div>
     </section>}
-    {(learned.length > 0 || training.length > 0 || owned && inHousehold) && <details className="pet-disclosure">
+    {behaviors.length > 0 && (learned.length > 0 || training.length > 0 || owned && inHousehold) && <details className="pet-disclosure">
       <summary>{learned.length === behaviors.length ? 'Training · All behaviors learned' : `Training · ${learned.length}/${behaviors.length} learned`}</summary>
       <Rows items={behaviors.map((behavior) => {
         const progress = pet.care.training[behavior] ?? 0;
@@ -395,23 +429,23 @@ function OwnedPetProfile({ life, pet, detail, go }: { life: Life; pet: Pet; deta
           <PageMeter key={need} label={petNeeds[need]} value={pet.care.needs[need]} />)}
       </div>}
       <Rows items={[
-        { label: 'Original acquisition', value: String(pet.acquisition.year) },
+        { label: exotic ? 'Sponsorship started' : 'Original acquisition', value: String(pet.acquisition.year) },
         { label: 'Source', value: `${pet.acquisition.source === 'existing' ? 'Family home' : petSourceNames[pet.acquisition.source]} · ${pet.acquisition.city}` },
         ...(knownSince === undefined ? [] : [{ label: 'First known', value: String(knownSince) }]),
         ...(earlyFamilyPet ? [{ label: 'Family companion', value: periodLabel(pet.acquisition.year, playerPeriods[0]?.from ?? pet.ending?.year) }] : []),
-        { label: owned ? 'Current residence' : 'Last residence', value: petCity(pet) },
-        { label: 'Acquisition price', value: money(pet.acquisition.price) },
-        ...(owned && !life.character.causeOfDeath ? [{ label: 'Estimated yearly care', value: money(petAnnualCare(life, breed, petCity(pet))) }] : []),
+        { label: exotic ? 'Sanctuary city' : owned ? 'Current residence' : 'Last residence', value: petCity(pet) },
+        { label: exotic ? 'Sponsorship fee' : 'Acquisition price', value: money(pet.acquisition.price) },
+        ...(owned && !life.character.causeOfDeath ? [{ label: exotic ? 'Annual sanctuary care' : 'Estimated yearly care', value: money(petAnnualCare(life, breed, petCity(pet))) }] : []),
         ...(care ? [{ label: `Care paid for ${care.year}`, value: `${money(care.paid)} of ${money(care.due)} · ${care.owner === 'self' ? 'You' : findContact(life, care.owner)?.name ?? 'Caregiver'}` }] : []),
       ]} />
       <Rows items={periods.map(({ from, until, owner: periodOwner }, index) => ({
-        key: String(index), label: periodOwner === 'self' ? 'Your ownership' : `${findContact(life, periodOwner)?.name ?? 'Caregiver'}’s ownership`,
+        key: String(index), label: periodOwner === 'self' ? (exotic ? 'Your sponsorship' : 'Your ownership') : `${findContact(life, periodOwner)?.name ?? 'Caregiver'}’s ownership`,
         value: periodLabel(from, until),
       }))} />
     </details>
     {manage && <div className="pet-management">
       <Button icon="custom" disabled={busy} onClick={() => setDialog('rename')}>Rename</Button>
-      <Button icon="home" disabled={busy} onClick={() => setDialog('rehome')}>Rehome</Button>
+      <Button icon="home" disabled={busy} onClick={() => setDialog('rehome')}>{exotic ? 'End Care' : 'Rehome'}</Button>
     </div>}
     {transfer && <Button icon="home" disabled={busy} onClick={() => {
       setRecipient(owner === 'self' ? recipients[0]!.id : 'self');
@@ -460,12 +494,27 @@ export function PetsPage({ life, page, detail, go }: { life: Life; page: keyof t
     return <FlatDirectory label="Previous companions">
       {!history.length && <p className="play-empty">No previous companions to show yet.</p>}
       {history.map((pet) => <MenuRow key={pet.id} title={pet.name} chevron
-        detail={`${petBreedFor(pet.breedId)?.name} · ${ageLabel(petAge(life, pet))}`}
-        avatar={<PetPortrait species={pet.species} breedId={pet.breedId} size="compact" />}
+        detail={`${breedTitle(pet)} · ${ageLabel(petAge(life, pet))}`}
+        avatar={<PetPortrait species={pet.species} breedId={pet.breedId} sex={pet.sex} variant={pet.variant} size="compact" />}
         onClick={() => go('pet-profile', `${pet.id}~pet-history`)}>
         <span className="play-row-detail">{petHistorySummary(pet)}</span>
       </MenuRow>)}
     </FlatDirectory>;
+  }
+  if (page === 'exotic-animals') {
+    const listings = petMarket(life, 'sanctuary');
+    const eligibility = exoticEligibilityIssue(life);
+    return <>
+      <section className="pet-profile">
+        <p>Sponsor a lion or tiger through a licensed wildlife sanctuary in {life.character.city}. Food, habitat, and veterinary care are managed automatically by wildlife specialists.</p>
+        {eligibility && <p role="status" className="pet-hint">{eligibility}</p>}
+      </section>
+      {listings.length ? <PetListings life={life} listings={listings} source="sanctuary" open={setSelected} /> :
+        <p className="play-empty">No exotic animals are currently open for sanctuary sponsorship here this year.</p>}
+      {selected && !life.pending && !life.notices.length && <AcquirePetDialog key={selected.id} life={life}
+        listing={selected} current={listings.find((item) => item.id === selected.id)} source="sanctuary"
+        close={() => setSelected(undefined)} go={go} />}
+    </>;
   }
   if (page === 'pets' || page === 'my-pets') {
     const myPets = page === 'my-pets';
@@ -478,8 +527,9 @@ export function PetsPage({ life, page, detail, go }: { life: Life; page: keyof t
         chevron onClick={() => go('pet-history')} />}
       {(!myPets || !hasPets) && <>
         <MenuRow icon="pet" title="Animal Shelter" detail="Meet local pets available for adoption." chevron onClick={() => go('animal-shelter')} />
-        <MenuRow icon="cart" title="Pet Store" detail="Browse dog and cat breeds." chevron onClick={() => go('pet-store')} />
+        <MenuRow icon="cart" title="Pet Store" detail="Browse dogs, cats, rabbits, hamsters, birds, and guinea pigs." chevron onClick={() => go('pet-store')} />
       </>}
+      {!myPets && <MenuRow icon="lion" title="Exotic Animals" detail="Licensed wildlife sanctuary sponsorship for lions and tigers." chevron onClick={() => go('exotic-animals')} />}
       {!myPets && <MenuRow icon="dogWalk" title="My Pets" detail="Care for your pets and revisit previous companions." chevron onClick={() => go('my-pets')} />}
       {!myPets && familyPets(life).length > 0 && <MenuRow icon="family" title="Family Pets" detail="Meet your household’s pets." chevron onClick={() => go('family-pets')} />}
       {!myPets && !askParentPetIssue(life) &&
@@ -497,7 +547,7 @@ export function PetsPage({ life, page, detail, go }: { life: Life; page: keyof t
     const shelter = page === 'animal-shelter';
     const listings = shelter ? petMarket(life, 'shelter') : [];
     return <FlatDirectory label={petPages[page]}>
-      {petSpeciesIds.map((id) => {
+      {domesticPetSpeciesIds.map((id) => {
         const species = petSpecies[id];
         const count = listings.filter((listing) => listing.species === id).length;
         return <MenuRow key={id} icon={species.icon} title={shelter ? `Available ${species.plural}` : species.plural}
@@ -508,15 +558,16 @@ export function PetsPage({ life, page, detail, go }: { life: Life; page: keyof t
   }
   const breed = page === 'pet-breed' ? petBreedFor(detail) : undefined;
   const species = breed?.species ?? (isPetSpecies(detail) ? detail : undefined);
-  if (!species || (page === 'pet-breed' && !breed)) return <p className="play-empty">Pet catalog unavailable.</p>;
+  if (!species || !isDomesticSpecies(species) || (page === 'pet-breed' && !breed)) return <p className="play-empty">Pet catalog unavailable.</p>;
   const source: PetSource = page === 'shelter-pets' ? 'shelter' : 'store';
   const listings = petMarket(life, source, species);
   if (page === 'store-pets') return <FlatDirectory label={`${petSpecies[species].name} breeds`}>
     {petBreeds.filter((item) => item.species === species).map((item) => {
       const listing = listings.find(({ breedId }) => breedId === item.id);
+      const groomingText = petInteractionAllowed(species, 'groom') ? ` · ${groomingNeeds(item)} grooming` : '';
       return <MenuRow key={item.id} title={item.name} detail={item.description}
         avatar={<PetPortrait species={species} breedId={item.id} />} chevron onClick={() => go('pet-breed', item.id)}>
-        <span className="play-row-detail">{listing ? money(listing.price) : 'Unavailable'} · {item.lifespan.join('–')} years · {groomingNeeds(item)} grooming</span>
+        <span className="play-row-detail">{listing ? money(listing.price) : 'Unavailable'} · {item.lifespan.join('–')} years{groomingText}</span>
       </MenuRow>;
     })}
   </FlatDirectory>;

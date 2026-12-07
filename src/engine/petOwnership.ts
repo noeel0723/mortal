@@ -1,4 +1,4 @@
-import { petBreedFor } from '../data/petBreeds.ts';
+import { isDomesticSpecies, isExoticSpecies, petBreedFor } from '../data/petBreeds.ts';
 import { assetById } from '../data/shops.ts';
 import type { City } from '../data/geography.ts';
 import { householdMembers, spouseJoinsHouseholdMove } from './household.ts';
@@ -17,6 +17,8 @@ export const petOwner = (pet: Pet, year = Infinity) =>
 export const petCity = (pet: Pet, year = Infinity) =>
   pet.ownership.moves.findLast((move) => move.year <= year)?.city ?? pet.acquisition.city;
 export const ownedPets = (life: Life) => petRecords(life).filter((pet) => pet.status === 'owned' && petOwner(pet) === 'self');
+export const ownedExoticPets = (life: Life) => ownedPets(life).filter((pet) => isExoticSpecies(pet.species));
+export const ownedDomesticPets = (life: Life) => ownedPets(life).filter((pet) => isDomesticSpecies(pet.species));
 export const petHistory = (life: Life) => petRecords(life).filter((pet) => pet.ownership.known &&
   (pet.status !== 'owned' || petOwner(pet) !== 'self' &&
     (pet.ownership.firstOwner === 'self' || pet.ownership.transfers.some(({ to }) => to === 'self'))));
@@ -103,9 +105,13 @@ function housingLimits(life: Life, residence: string, npc = false) {
 }
 
 export function petSpaceIssue(life: Life, animals: readonly Pick<PetListing, 'breedId'>[], residence = life.property.residence, npc = false) {
+  const domestic = animals.filter(({ breedId }) => {
+    const breed = petBreedFor(breedId);
+    return !!breed && isDomesticSpecies(breed.species);
+  });
   const limits = housingLimits(life, residence, npc);
-  if (animals.length > limits.capacity) return `This home has space for up to ${limits.capacity} pets.`;
-  if (animals.filter(({ breedId }) => petBreedFor(breedId)?.size === 'Large').length > limits.large) {
+  if (domestic.length > limits.capacity) return `This home has space for up to ${limits.capacity} pets.`;
+  if (domestic.filter(({ breedId }) => petBreedFor(breedId)?.size === 'Large').length > limits.large) {
     return 'This home has no more suitable space for large pets.';
   }
   return null;
@@ -114,6 +120,8 @@ export function petSpaceIssue(life: Life, animals: readonly Pick<PetListing, 'br
 export function petPlacementIssue(life: Life, animal: Pick<PetListing, 'breedId'>, owner: string, exclude?: string) {
   const companions = petRecords(life).filter((pet) => pet.status === 'owned' && pet.id !== exclude && petOwner(pet) === owner);
   if (owner === 'self' && companions.length >= petOwnershipLimit) return `You can own up to ${petOwnershipLimit} pets.`;
+  const breed = petBreedFor(animal.breedId);
+  if (breed && isExoticSpecies(breed.species)) return null;
   const members = householdOwnerIds(life);
   if (members.has(owner)) return petSpaceIssue(life, [...householdPets(life).filter(({ id }) => id !== exclude), animal]);
   return petSpaceIssue(life, [...companions, animal], life.property.residence, true);
@@ -170,6 +178,16 @@ export function syncPetOwners(life: Life) {
     const owner = petOwner(pet);
     const person = owner === 'self' ? undefined : findContact(life, owner);
     const stay = owner === 'self' ? !life.character.causeOfDeath : !!person?.alive;
+    if (isExoticSpecies(pet.species)) {
+      if (!stay) {
+        replacePet(life, { ...pet, status: 'rehomed', ending: { year: life.year, age: life.year - pet.birthYear, reason: 'Care ended' } });
+        if (pet.ownership.known) record(life, 'family', `The wildlife sanctuary assumed full responsibility for ${pet.name} after my death.`);
+      } else if (life.character.city !== petCity(pet)) {
+        replacePet(life, { ...pet, status: 'rehomed', ending: { year: life.year, age: life.year - pet.birthYear, reason: 'Care ended' } });
+        if (pet.ownership.known) record(life, 'family', `My wildlife sanctuary sponsorship for ${pet.name} ended when I moved to ${life.character.city}.`);
+      }
+      continue;
+    }
     if (stay) {
       const city = person?.city ?? life.character.city;
       let updated = pet;

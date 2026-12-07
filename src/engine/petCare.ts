@@ -23,11 +23,13 @@ export function petAge(life: Pick<Life, 'year'>, animal: Pet | Pick<PetListing, 
 export function petLifeStage(life: Life, pet: Pet) {
   const age = petAge(life, pet);
   const breed = petBreedFor(pet.breedId)!;
-  const seniorAge = pet.species === 'cat' ? Math.max(9, Math.round(breed.lifespan[0] * .78)) :
-    Math.max(6, Math.round(breed.lifespan[0] * (breed.size === 'Large' ? .68 : .74)));
+  const spec = petSpecies[pet.species];
+  const factor = breed.size === 'Large' ? spec.largeSeniorFactor : spec.seniorFactor;
+  const seniorAge = Math.max(spec.minSeniorAge, Math.round(breed.lifespan[0] * factor));
   if (age >= seniorAge) return 'Senior';
-  if (age === 0) return pet.species === 'dog' ? 'Puppy' : 'Kitten';
-  if (age < (pet.species === 'dog' && breed.size === 'Large' ? 3 : 2)) return 'Young';
+  if (age === 0) return spec.babyStage;
+  const youngUntil = breed.size === 'Large' ? spec.largeYoungUntil : spec.youngUntil;
+  if (age < youngUntil) return 'Young';
   return 'Adult';
 }
 

@@ -1,6 +1,6 @@
 import { cityIdFor, countryOf } from '../data/geography.ts';
 import type { City, CountryId } from '../data/geography.ts';
-import { petBreedFor } from '../data/petBreeds.ts';
+import { isExoticSpecies, petBreedFor, petSpecies } from '../data/petBreeds.ts';
 import { petConditions } from '../data/petConditions.ts';
 import { petProcedures, petTreatmentAdjustment, veterinaryCatalog } from '../data/veterinaryServices.ts';
 import { worldForCity } from './internationalWorld.ts';
@@ -41,6 +41,7 @@ export function veterinaryProviders(life: Pick<Life, 'seed'>, city: City) {
 }
 
 export function veterinaryPayer(life: Life, pet: Pet) {
+  if (isExoticSpecies(pet.species)) return undefined;
   if (pet.status !== 'owned' || !pet.ownership.known || !petLocal(life, pet) || life.character.age < 10 ||
     life.character.causeOfDeath || life.pending) return undefined;
   const owner = petOwner(pet);
@@ -61,10 +62,12 @@ function quoteVisit(life: Life, pet: Pet, providerId: string, service: Veterinar
   const provider = veterinaryProviders(life, city).find(({ id }) => id === providerId);
   const condition = primaryPetCondition(pet);
   const procedure = condition && petProcedures[condition.id];
+  const procedureEligible = !!procedure && procedure.species.includes(pet.species);
+  const preventiveEligible = petSpecies[pet.species].preventiveEligible;
   const medical = pet.ownership.medical;
   const sameCase = (visit: VeterinaryRecord) => condition && visit.condition?.id === condition.id && visit.condition.onsetYear === condition.onsetYear;
   const basic = veterinaryCatalog[service];
-  const base = service === 'procedure' && procedure ? procedure.price : basic.price;
+  const base = service === 'procedure' && procedureEligible ? procedure.price : basic.price;
   const size = petBreedFor(pet.breedId)!.size;
   const severity = condition ? petConditionSeverity(condition) : 1;
   const caseSurcharge = service === 'procedure' || service === 'treatment' ? 1 + (severity - 1) * .13 : 1;
@@ -74,31 +77,34 @@ function quoteVisit(life: Life, pet: Pet, providerId: string, service: Veterinar
   const funds = payer === 'self' ? life.character.bank : person ? npcProfile(life, person).savings : 0;
   const validThrough = preventiveUntil(pet);
   const status = petHealthStatus(pet);
-  const issue = !provider ? 'Choose a clinic in the pet’s city.' : !payer ? 'You need permission from an adult owner in this household.' :
+  const issue = isExoticSpecies(pet.species) ? 'Medical care for this animal is managed automatically by the wildlife sanctuary.' :
+    !provider ? 'Choose a clinic in the pet’s city.' : !payer ? 'You need permission from an adult owner in this household.' :
     pet.status !== 'owned' || status === 'Deceased' ? 'This pet is no longer available for treatment.' :
     service === 'procedure' && life.character.age < 18 ? 'Only adults can approve a procedure.' :
     service === 'checkup' && medical.some((visit) => visit.year === life.year && visit.service === service) ? 'This pet had a checkup this year.' :
+    service === 'preventive' && !preventiveEligible ? 'Vaccination is not offered for this species.' :
     service === 'preventive' && validThrough !== undefined && validThrough > life.year ? `Preventive care is valid until ${validThrough}.` :
     service === 'preventive' && (status === 'Critical' || status === 'Serious') ? 'Treat the current health problem before scheduling vaccination.' :
     service === 'treatment' && (!condition || medical.filter((visit) => visit.year === life.year && visit.service === service && sameCase(visit)).length >= 2) ?
       (condition ? 'This condition has already had two treatments this year.' : 'There is no active condition to treat.') :
     service === 'procedure' && status === 'Critical' ? 'Stabilize this pet with treatment before considering a procedure.' :
-    service === 'procedure' && (!condition || !procedure || severity < 2 || medical.some((visit) => visit.service === service && sameCase(visit))) ?
+    service === 'procedure' && (!condition || !procedureEligible || severity < 2 || medical.some((visit) => visit.service === service && sameCase(visit))) ?
       'No procedure is indicated for this condition.' :
     funds < price ? (person ? `${person.name} cannot cover this fee.` : 'Your balance does not cover this fee.') : null;
   const procedureRisk = provider && service === 'procedure' ?
     .07 + (100 - provider.quality) / 480 + (petLifeStage(life, pet) === 'Senior' ? .045 : 0) : 0;
-  return { price, payer, issue, provider, condition, procedure, severity, procedureRisk,
-    title: service === 'procedure' && procedure ? procedure.label : basic.label };
+  return { price, payer, issue, provider, condition, procedure: procedureEligible ? procedure : undefined, severity, procedureRisk,
+    title: service === 'procedure' && procedureEligible ? procedure.label : basic.label };
 }
 
 export function veterinaryRecommendation(life: Life, pet: Pet) {
   const condition = primaryPetCondition(pet);
   const severity = condition ? petConditionSeverity(condition) : 0;
   const chronic = condition ? petConditionChronic(life, pet, condition) : false;
-  const procedureAvailable = !!condition && !!petProcedures[condition.id] && severity >= 2 && life.character.age >= 18;
+  const procedure = condition ? petProcedures[condition.id] : undefined;
+  const procedureAvailable = !!condition && !!procedure && procedure.species.includes(pet.species) && severity >= 2 && life.character.age >= 18;
   const preventive = preventiveUntil(pet);
-  const preventiveDue = preventive === undefined || preventive <= life.year;
+  const preventiveDue = petSpecies[pet.species].preventiveEligible && (preventive === undefined || preventive <= life.year);
   const status = petHealthStatus(pet);
 
   if (!condition) {

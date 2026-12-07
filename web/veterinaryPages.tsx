@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { petSpecies } from '../src/data/petBreeds';
 import { petConditions } from '../src/data/petConditions';
 import { veterinaryCatalog } from '../src/data/veterinaryServices';
 import { petHealthStatus, petSeverityLabels, preventiveUntil } from '../src/engine/petCare';
@@ -98,7 +99,7 @@ export function VeterinaryPage({ life, detail, go }: { life: Life; detail?: stri
   const patients = petRecords(life).filter((candidate) => veterinaryPayer(life, candidate));
   if (!id) return <FlatDirectory label="Veterinary patients">
     {patients.map((candidate) => <MenuRow key={candidate.id} title={candidate.name} detail={`${petHealthStatus(candidate)} · ${petOwnerName(life, candidate)}`}
-      avatar={<PetPortrait species={candidate.species} breedId={candidate.breedId} size="compact" />}
+      avatar={<PetPortrait species={candidate.species} breedId={candidate.breedId} sex={candidate.sex} variant={candidate.variant} size="compact" />}
       chevron onClick={() => go('veterinarian', candidate.id)} />)}
     {!patients.length && <p className="play-empty">No pets are currently available for veterinary care.</p>}
   </FlatDirectory>;
@@ -111,7 +112,7 @@ export function VeterinaryPage({ life, detail, go }: { life: Life; detail?: stri
   const recordsBack = origin === 'treatment' ? [id, 'profile', ...(detail?.split('~').slice(2) ?? [])].join('~') : detail;
   return <div className="pet-profile">
     <div className="pet-dialog-profile">
-      <PetPortrait species={pet.species} breedId={pet.breedId} />
+      <PetPortrait species={pet.species} breedId={pet.breedId} sex={pet.sex} variant={pet.variant} />
       <div>
         <strong>{pet.name}</strong>
         <p>{petHealthStatus(pet)} · {petCity(pet)} · {payer === 'self' ? 'You pay' : `${findContact(life, payer)?.name ?? 'Caregiver'} pays`}</p>
@@ -121,7 +122,7 @@ export function VeterinaryPage({ life, detail, go }: { life: Life; detail?: stri
       <Rows items={[
         { label: 'Diagnosis', value: plan.diagnosis },
         ...(plan.condition ? [{ label: 'Severity', value: petSeverityLabels[plan.severity as 1 | 2 | 3] }] : []),
-        ...(!plan.condition && preventive !== undefined && preventive > life.year ? [{ label: 'Vaccination', value: `Valid until ${preventive}` }] : []),
+        ...(petSpecies[pet.species].preventiveEligible && !plan.condition && preventive !== undefined && preventive > life.year ? [{ label: 'Vaccination', value: `Valid until ${preventive}` }] : []),
       ]} />
       {plan.condition && <PageMeter label="Recovery" value={plan.condition.recovery} />}
       <p className="pet-hint">{plan.summary}</p>

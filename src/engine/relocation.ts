@@ -2,7 +2,7 @@ import { countryOf, isCity, residenceLocation } from '../data/geography.ts';
 import { recordNotice } from './eventNotices.ts';
 import { moveHousehold } from './household.ts';
 import { localExpense } from './pricing.ts';
-import { familyPets, ownedPets, petOwner, petSpaceIssue } from './petOwnership.ts';
+import { familyPets, ownedDomesticPets, petOwner, petSpaceIssue } from './petOwnership.ts';
 import { recordPetsStaying } from './petRelocation.ts';
 import { isHouse } from './property.ts';
 import { findContact } from './school.ts';
@@ -38,7 +38,7 @@ export function relocate(life: Life, city: City) {
   Object.assign(life.character, residenceLocation(city));
   const movingPets = petsAtHome.filter((pet) => findContact(life, petOwner(pet))?.city === city);
   recordPetsStaying(life, petsAtHome, movingPets.map((pet) => petOwner(pet)), from);
-  if (petSpaceIssue(life, [...ownedPets(life), ...movingPets], 'rent')) {
+  if (petSpaceIssue(life, [...ownedDomesticPets(life), ...movingPets], 'rent')) {
     record(life, 'family', 'Our pets came with us, but the rented home has no space for any more animals.');
   }
   if (life.lifestyle?.gym?.status === 'active') life.lifestyle.gym.status = 'suspended';

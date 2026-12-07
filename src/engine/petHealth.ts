@@ -1,4 +1,5 @@
-import { petBreedFor } from '../data/petBreeds.ts';
+import { isExoticSpecies, petBreedFor, petSpecies } from '../data/petBreeds.ts';
+import type { PetSpecies } from '../data/petBreeds.ts';
 import { petConditionHistoryLimit, petConditionIds, petConditions } from '../data/petConditions.ts';
 import { clamp, record } from './journal.ts';
 import { npcRandom } from './npcs.ts';
@@ -20,14 +21,16 @@ export function progressPetHealth(life: Life, pet: Pet, funded: number) {
   const shortfall = Math.min(.11, neglectYears * .025);
   const oldAge = Math.max(0, age - pet.care.lifespan + 2);
   const lowCare = Math.max(0, 57 - nutrition, 52 - cleanliness) / 450;
-  const risk = .035 + vulnerable + (senior ? .032 : 0) + Math.max(shortfall, lowCare) + Math.max(0, 55 - pet.health) / 840;
+  const exoticManaged = isExoticSpecies(pet.species) && funded >= petCareBalance.shortfallThreshold;
+  const risk = (.035 + vulnerable + (senior ? .032 : 0) + Math.max(shortfall, lowCare) + Math.max(0, 55 - pet.health) / 840) *
+    (exoticManaged ? .55 : 1);
   let conditionDamage = 0;
   const tell = pet.ownership.known && (petLocal(life, pet) || pet.relationship >= 45);
 
   if (existing) {
     const condition = petConditions[existing.id];
     const support = (nutrition + cleanliness + pet.health) / 3;
-    const progress = Math.round(condition.recovery + (support - 68) * .70 + 8 * funded - petConditionSeverity(existing) * 9);
+    const progress = Math.round(condition.recovery + (support - 68) * .70 + 8 * funded - petConditionSeverity(existing) * 9 + (exoticManaged ? 28 : 0));
     const updated = petConditionProgress(life, pet, existing, progress);
     pet.care.conditions = pet.care.conditions.map((item) => item === existing ? updated : item);
     if (updated.status === 'recovered') {
@@ -37,7 +40,7 @@ export function progressPetHealth(life: Life, pet: Pet, funded: number) {
     }
   } else if (random.next() < risk) {
     const candidates = petConditionIds.filter((id) =>
-      petConditions[id].species.includes(pet.species) && (petConditions[id].risk !== 'senior' || senior));
+      (petConditions[id].species as readonly PetSpecies[]).includes(pet.species) && (petConditions[id].risk !== 'senior' || senior));
     const weights = candidates.map((id) => {
       switch (petConditions[id].risk) {
         case 'nutrition': return 2 + Math.max(0, 68 - nutrition) / 7;
@@ -49,7 +52,8 @@ export function progressPetHealth(life: Life, pet: Pet, funded: number) {
     });
     let choice = random.next() * weights.reduce((total, weight) => total + weight, 0);
     const selected = candidates.find((_, index) => (choice -= weights[index]!) < 0) ?? candidates[0]!;
-    const prevented = selected === 'digestive-upset' && (preventiveUntil(pet) ?? 0) > life.year - 1 && random.next() < .55;
+    const prevented = petSpecies[pet.species].preventiveEligible && selected === 'digestive-upset' &&
+      (preventiveUntil(pet) ?? 0) > life.year - 1 && random.next() < .55;
     if (!prevented) {
       const roll = random.next();
       const severity = roll < (pet.health < 42 || oldAge > 3 ? .12 : .014) ? 3 : roll < .26 ? 2 : 1;

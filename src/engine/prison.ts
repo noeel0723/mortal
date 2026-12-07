@@ -12,7 +12,8 @@ import { allContacts, ensureNpc, isFamily, makeNpc, npcProfile, npcRandom, remem
 import { progressNpcAppearanceAtBoundary } from './npcAppearance.ts';
 import { activeNpcCustody } from './legalStatus.ts';
 import { retainReleasedCare } from './npcJustice.ts';
-import { ownedPets, petCaregivers, petCity } from './petOwnership.ts';
+import { isExoticSpecies } from '../data/petBreeds.ts';
+import { ownedPets, petCaregivers, petCity, replacePet } from './petOwnership.ts';
 import { localExpense } from './pricing.ts';
 import { inmateInteractions, prisonActivityGroup, visitMethods } from './prisonTypes.ts';
 import type { CustodialTerms, InmateInteraction, PrisonAction, PrisonActivityId, PrisonInmate, PrisonRecord, VisitMethod } from './prisonTypes.ts';
@@ -74,6 +75,11 @@ export function reconcilePrisonCare(life: Life, initial = false) {
   }
   const pets: PrisonRecord['petCare'] = {};
   for (const pet of ownedPets(life)) {
+    if (isExoticSpecies(pet.species)) {
+      replacePet(life, { ...pet, status: 'rehomed', ending: { year: life.year, age: life.year - pet.birthYear, reason: 'Care ended' } });
+      record(life, 'family', `The wildlife sanctuary ended my sponsorship of ${pet.name} following my incarceration.`);
+      continue;
+    }
     const previous = findContact(life, entry.petCare[pet.id]);
     const city = petCity(pet);
     const caregiver = localAdult(life, previous, city) ? previous :
