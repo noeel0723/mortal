@@ -1123,7 +1123,7 @@ function WealthPage({ life, page, detail, go }: { life: Life; page: 'banking' | 
     return <>
       <PageGroup title="Account"><Rows items={savingsRows(life)} /></PageGroup>
       <PageGroup title="Transfer">
-        <div className="play-group-inset field-grid"><label>Amount in dollars<input type="text" inputMode="decimal" maxLength={11} placeholder="0.00"
+        <div className="play-group-inset field-grid"><label>Amount in dollars<input type="text" inputMode="numeric" maxLength={11} placeholder="0"
           value={amount} disabled={busy} onChange={(event) => setAmount(event.target.value)} /></label></div>
         {rows(savingsControls(life, parseCashAmount(amount)))}
       </PageGroup>

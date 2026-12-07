@@ -21,8 +21,12 @@ export const statLabels: Record<Stat, string> = {
   creativity: 'Creativity', stress: 'Stress', energy: 'Energy', reputation: 'Reputation',
 };
 
-const currencyOptions = { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' } as const;
-const currency = new Intl.NumberFormat('en', currencyOptions);
-const wholeCurrency = new Intl.NumberFormat('en', { ...currencyOptions, maximumFractionDigits: 0 });
+const wholeCurrency = new Intl.NumberFormat('en', {
+  style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol',
+  minimumFractionDigits: 0, maximumFractionDigits: 0,
+});
 
-export const money = (amount: number) => (amount % 100 === 0 ? wholeCurrency : currency).format(amount / 100);
+export const money = (amount: number) => {
+  const dollars = Math.round(amount / 100);
+  return wholeCurrency.format(dollars === 0 ? 0 : dollars);
+};
