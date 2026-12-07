@@ -6,8 +6,8 @@ import { recreationSequence } from '../src/engine/lifestyleProgress';
 import { personalProjects } from '../src/engine/personalHobbies';
 import type { InteractionRow } from '../src/contactView';
 import type { PersonalProject } from '../src/engine/personalHobbyTypes';
-import { invitationIssue, projectSharingIssue, recreationContactIssue, recreationContacts, sharedCategories, sharedChoices, sharedPlanIssue,
-  sharedQuote } from '../src/engine/socialRecreation';
+import { invitationIssue, invitationPaymentPreview, projectSharingIssue, recreationContactIssue, recreationContacts, sharedCategories,
+  sharedChoices, sharedPaymentPreview, sharedPlanIssue } from '../src/engine/socialRecreation';
 import type { SharedContent, SharedPlan } from '../src/engine/socialRecreationTypes';
 import type { Contact, Life } from '../src/engine/types';
 import { useGame } from './browserStore';
@@ -41,7 +41,8 @@ export function SharedOutingForm({ life, onSaved, person, initialActivity, initi
   const contacts = recreationContacts(life, mode);
   const plan: SharedPlan = { activity, ref: option?.ref ?? '', guests: selected, mode };
   const issue = option ? sharedPlanIssue(life, plan) : 'No current listings are available.';
-  const quote = sharedQuote(life, plan);
+  const payment = option ? sharedPaymentPreview(life, plan) : undefined;
+  const quote = payment?.playerCost;
   const changeGroup = (value: GroupChoice) => {
     setGroup(value);
     setSelected(value === 'family' ? [] : value === 'single' ? selected.slice(0, 1) : selected);
@@ -79,8 +80,8 @@ export function SharedOutingForm({ life, onSaved, person, initialActivity, initi
     </fieldset>}
     {option && <Rows items={[
       ...(option.venue ? [{ label: 'Venue', value: option.venue }] : []),
-      { label: 'Maximum cost', value: quote ? money(quote) : 'Free' },
-      ...(quote ? [{ label: 'Funding', value: 'You pay only for the people who attend.' }] : []),
+      { label: 'Your cost', value: quote ? money(quote) : 'Free' },
+      ...(option.price > 0 && payment ? [{ label: 'Payment', value: payment.summary }] : []),
     ]} />}
     <Feedback error={problem} notice={issue} />
     <Button kind="primary" type="submit" disabled={busy || !!issue}>Send Invitation</Button>
@@ -93,10 +94,11 @@ export function RecreationInvitationView({ life }: { life: Life }) {
   if (!invitation) return <p className="play-empty">You haven’t received a recreation invitation yet.</p>;
   const { initiator, city, quote, status } = invitation;
   const issue = status === 'pending' ? invitationIssue(life, invitation) : null;
+  const payment = invitationPaymentPreview(life, invitation);
   return <div className="hobby-details">
     <Rows items={[{ label: 'From', value: initiator.name }, { label: 'Activity', value: invitation.title },
-      { label: 'Location', value: city }, { label: 'Proposed price', value: quote ? money(quote) : 'Free' },
-      ...(quote ? [{ label: 'Funding', value: 'You cover both tickets.' }] : []),
+      { label: 'Location', value: city }, { label: 'Your cost', value: quote ? money(quote) : 'Free' },
+      ...(payment && (payment.unitPrice > 0 || quote > 0) ? [{ label: 'Payment', value: payment.summary }] : []),
       { label: 'Status', value: invitationStatus[status] }]} />
     {status === 'pending' && <>
       <Feedback notice={issue} />

@@ -8,7 +8,7 @@ import { entertainmentHistoryLimit } from '../engine/entertainmentTypes.ts';
 import { recreationLimit } from '../engine/lifestyleState.ts';
 import { personalProjects } from '../engine/personalHobbies.ts';
 import { activePrison } from '../engine/prisonState.ts';
-import { invitationStatuses, knownPreferenceLimit, projectAudienceLimit, projectReactions } from '../engine/socialRecreationTypes.ts';
+import { invitationPayers, invitationStatuses, knownPreferenceLimit, projectAudienceLimit, projectReactions } from '../engine/socialRecreationTypes.ts';
 import type { Life } from '../engine/types.ts';
 import { validRecreationGuest } from './entertainmentCodec.ts';
 
@@ -55,6 +55,7 @@ export function validateSocialRecreation(life: Life) {
   if (invitation === undefined) return true;
   if (!object(invitation) || !date(invitation.year, born + 5) || invitation.id !== `recreation-${invitation.year}` ||
     !isCity(invitation.city) || !validRecreationGuest(invitation.initiator) || !invitationStatuses.includes(invitation.status) ||
+    (invitation.payer !== undefined && !invitationPayers.includes(invitation.payer)) ||
     !integer(invitation.quote, 0, Number.MAX_SAFE_INTEGER) || !integer(invitation.entry, 0, life.journal.length - 1) ||
     life.journal[invitation.entry]?.age !== invitation.year - born || life.journal[invitation.entry]?.category !== 'community' ||
     (invitation.status === 'pending' && (invitation.year !== life.year || life.character.causeOfDeath || activePrison(life) ||
@@ -63,15 +64,18 @@ export function validateSocialRecreation(life: Life) {
   if (!object(plan) || !Array.isArray(plan.guests) || plan.guests.length !== 1 || plan.guests[0] !== invitation.initiator.id ||
     (plan.mode !== 'social' && plan.mode !== 'family') || typeof plan.ref !== 'string') return false;
   const age = Math.min(invitation.year - born, invitation.initiator.age);
+  const coveredExternally = invitation.payer === 'host' || invitation.payer === 'parent';
   if (plan.activity === 'cinema') {
     const film = cinemaListing(plan.ref);
-    if (!film || film.title !== invitation.title || film.year > invitation.year || age < 8 || invitation.quote <= 0) return false;
+    if (!film || film.title !== invitation.title || film.year > invitation.year || age < 8 ||
+      (coveredExternally ? invitation.quote !== 0 : invitation.quote <= 0)) return false;
   } else if (plan.activity === 'books') {
     if (!Object.hasOwn(books, plan.ref) || books[plan.ref]?.title !== invitation.title || age < 5 || invitation.quote !== 0) return false;
   } else {
     if (!Object.hasOwn(homeEntertainment, plan.activity) && !Object.hasOwn(venueEntertainment, plan.activity)) return false;
     const option = entertainmentItem(life.seed, invitation.year, invitation.city, plan.activity, plan.ref);
-    if (!option || option.title !== invitation.title || age < option.age || (option.fee > 0) !== (invitation.quote > 0)) return false;
+    if (!option || option.title !== invitation.title || age < option.age ||
+      (option.fee === 0 ? invitation.quote !== 0 : coveredExternally ? invitation.quote !== 0 : invitation.quote <= 0)) return false;
   }
   if (invitation.status !== 'accepted') return invitation.sequence === undefined;
   if (!integer(invitation.sequence, 1, recreationLimit)) return false;

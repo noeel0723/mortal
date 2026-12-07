@@ -88,14 +88,24 @@ function spendHobbyTime(life: Life, action: Extract<PersonalHobbyAction, { type:
     count * 4 + random.integer(-25, 24);
   const outcome = score >= 68 ? 'favorite' : score >= 50 ? 'enjoyed' : score >= 30 ? 'quiet' : 'disappointed';
   const name = skills[skill].name.toLowerCase();
-  const opening = mode === 'try' ? `I tried ${name} for the first time.` : random.pick([
-    `I set aside some time for ${name}.`, `I went back to ${name} when I had some time to myself.`, `I spent a while on ${name} at my own pace.`,
+  const opening = mode === 'try' ? random.pick([
+    `I tried ${name} for the first time.`,
+    `I gave ${name} a first try to see how it felt.`,
+  ]) : random.pick([
+    `I set aside some time for ${name}.`,
+    `I went back to ${name} when I had some time to myself.`,
+    `I spent a while on ${name} at my own pace.`,
+    `I carved out a quiet hour to focus on ${name}.`,
   ]);
-  const endings = { favorite: 'I was still enjoying it when I had to stop.', enjoyed: 'It helped me clear my head.',
-    quiet: 'It made for a quiet change of pace.', disappointed: 'I found myself watching the clock and decided to stop.' };
+  const endings = {
+    favorite: ['I was still enjoying it when I had to stop.', 'I lost track of time and left feeling energized.', 'Everything clicked into place and I didn’t want to wrap up.'],
+    enjoyed: ['It helped me clear my head.', 'It felt good to stay immersed in something of my own.', 'I finished the session in a noticeably lighter mood.'],
+    quiet: ['It made for a quiet change of pace.', 'It was steady and low-pressure, nothing dramatic.', 'I kept it casual and wrapped up when I felt ready.'],
+    disappointed: ['I found myself watching the clock and decided to stop.', 'My focus kept drifting, so I packed it in early.', 'It wasn’t coming together today, so I set it aside.'],
+  };
   if (mode === 'try' || count === 0 && score >= 58 && benefit > 0) incidentalPractice(life, skill, 1, 48);
-  recordNotice(life, 'life', mode === 'try' ? 'Trying a Hobby' : 'Hobby Time', `${opening} ${endings[outcome]}`, {
-    happiness: score >= 50 ? Math.ceil((outcome === 'favorite' ? 3 : 2) * benefit) : score < 30 ? -1 : 0,
+  recordNotice(life, 'life', mode === 'try' ? 'Trying a Hobby' : 'Hobby Time', `${opening} ${random.pick(endings[outcome])}`, {
+    happiness: score >= 50 ? Math.ceil((outcome === 'favorite' ? 3 : 2) * benefit) : score < 30 && benefit > 0 ? -1 : 0,
     stress: score >= 50 ? -Math.ceil(2 * benefit) : 0,
   }).meter = resultMeter('Happiness', happiness, life.character.attributes.happiness);
   if (mode === 'spend') noteHobbyParticipation(life, skill);
@@ -186,12 +196,21 @@ function workOnProject(life: Life, item: CreativeProject): CreativeProject {
   const craft = item.craft + effort;
   const quality = progress === 100 ? clamp(Math.round(craft / sessions * .64 + proficiency * .20 + creativity * .16 + random.integer(-13, 17))) : undefined;
   const finished = quality !== undefined;
-  const text = finished ? `I finished “${item.title}”. The result felt ${projectQuality(quality).toLowerCase()}.` :
-    gain === 0 ? `I got stuck while working on “${item.title}” and left it for another day.` : random.pick([
-      `I went back to “${item.title}” and made progress on a section that needed work.`,
-      `“${item.title}” began to take shape after another session.`,
-      `I kept working on “${item.title}” and left myself a clear place to pick up next time.`,
-    ]);
+  const qualityLabel = finished ? projectQuality(quality).toLowerCase() : '';
+  const text = finished ? random.pick([
+    `I finished “${item.title}”. The result felt ${qualityLabel}.`,
+    `I put the final touches on “${item.title}” and stepped back—it turned out ${qualityLabel}.`,
+    `After all the time I put into “${item.title}”, it’s finally done and feels ${qualityLabel}.`,
+  ]) : gain === 0 ? random.pick([
+    `I got stuck while working on “${item.title}” and left it for another day.`,
+    `A tricky part of “${item.title}” slowed me down, so I stepped away to rethink it.`,
+    `Nothing quite came together on “${item.title}” today, so I set it aside for now.`,
+  ]) : random.pick([
+    `I went back to “${item.title}” and made progress on a section that needed work.`,
+    `“${item.title}” began to take shape after another session.`,
+    `I kept working on “${item.title}” and left myself a clear place to pick up next time.`,
+    `I worked steadily on “${item.title}” and resolved a detail that had been bothering me.`,
+  ]);
   recordNotice(life, 'life', finished ? 'Project Completed' : 'Creative Project', text,
     { happiness: finished ? Math.ceil(3 * benefit) : effort >= 56 ? Math.ceil(benefit) : 0, stress: gain === 0 ? 1 : 0 })
     .meter = resultMeter('Project Progress', item.progress, progress);

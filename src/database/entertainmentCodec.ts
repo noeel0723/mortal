@@ -71,11 +71,13 @@ export function validateEntertainment(life: Life) {
       new Set(party.guests.map((guest) => guest?.id)).size !== party.guests.length ||
       !party.guests.every((guest) => validRecreationGuest(guest) && guest.age >= minimum &&
         (year < life.year || Object.hasOwn(life.social.profiles, guest.id))) ||
-      !integer(party.cost, base > 0 ? 1 : 0, base > 0 ? Number.MAX_SAFE_INTEGER : 0)) return undefined;
+      !integer(party.cost, 0, base > 0 ? Number.MAX_SAFE_INTEGER : 0)) return undefined;
     if (party.mode === 'partner') return detail.activity === 'cinema' && party.guests.length === 1 &&
-      party.unitPrice === undefined && age >= 18 && party.guests[0]!.age >= 18 ? party.cost : undefined;
-    return (party.mode === 'social' || party.mode === 'family') && integer(party.unitPrice, base > 0 ? 1 : 0, party.cost) &&
-      party.cost === party.unitPrice * (party.guests.length + 1) ? party.cost : undefined;
+      party.unitPrice === undefined && age >= 18 && party.guests[0]!.age >= 18 && party.cost >= 1 ? party.cost : undefined;
+    if (party.mode !== 'social' && party.mode !== 'family') return undefined;
+    if (!integer(party.unitPrice, base > 0 ? 1 : 0, base > 0 ? Number.MAX_SAFE_INTEGER : 0)) return undefined;
+    if (party.unitPrice === 0) return party.cost === 0 ? 0 : undefined;
+    return party.cost <= party.unitPrice * (party.guests.length + 1) && party.cost % party.unitPrice === 0 ? party.cost : undefined;
   }
 
   for (const [index, transaction] of life.transactions.entries()) {

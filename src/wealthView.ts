@@ -10,8 +10,7 @@ import { annualChildcare } from './engine/familyLife.ts';
 import { livingBudget, nationalIncomeDeductions, outstanding, projectedSalary } from './engine/finance.ts';
 import { playerPatient } from './engine/healthTypes.ts';
 import { worldForCity } from './engine/internationalWorld.ts';
-import { legalObligations } from './engine/justice.ts';
-import { activeNpcCustody, caregiverAvailable, childPlacement, civilRemaining } from './engine/legalStatus.ts';
+import { activeNpcCustody, caregiverAvailable, childPlacement } from './engine/legalStatus.ts';
 import { gymAnnualPrice } from './engine/lifestyleProgress.ts';
 import { coverageCountry } from './engine/medicalFinance.ts';
 import { npcProfile } from './engine/npcs.ts';
@@ -24,7 +23,7 @@ import { policyForCity, policyForCountry } from './data/nationalPolicies.ts';
 import { petBreedFor } from './data/petBreeds.ts';
 import { childSupportDue, dependentChildren, householdContribution } from './engine/household.ts';
 import { healthExpense, indexedCents, localExpense } from './engine/pricing.ts';
-import { estate } from './engine/wealth.ts';
+import { estate, unpaidLegalDebt } from './engine/wealth.ts';
 import { instruments } from './engine/wealthTypes.ts';
 import type { InstrumentId, LoanTerm, WealthAction } from './engine/wealthTypes.ts';
 import type { Life } from './engine/types.ts';
@@ -45,7 +44,9 @@ export function estateRows(life: Life) {
     { label: 'Savings deposits', value: money(value.savings) }, { label: 'Investment value', value: money(value.portfolio) },
     { label: 'Total liquid wealth', value: money(value.liquid) }, { label: 'Property value', value: money(value.property) },
     { label: 'Vehicle value', value: money(value.vehicles) }, { label: 'Loan balances and interest', value: money(value.loans) },
-    { label: 'Unpaid living bills', value: money(value.arrears) }, { label: 'Total liabilities', value: money(value.liabilities) },
+    { label: 'Unpaid living bills', value: money(value.arrears) },
+    ...(value.legal ? [{ label: 'Unpaid legal obligations', value: money(value.legal) }] : []),
+    { label: 'Total liabilities', value: money(value.liabilities) },
   ];
 }
 
@@ -184,12 +185,13 @@ export function annualFinanceProjection(life: Life) {
     enrollment.funding !== 'parents' && enrollment.funding !== 'student-loan' ?
     Math.max(0, termCost(life, enrollment)) : 0;
 
-  const investment = savingsInterestAmount + bondIncomeAmount;
+  const taxableInvestment = savingsInterestAmount + bondIncomeAmount;
   const deductions = salary > 0 || adult ?
-    nationalIncomeDeductions(policy, { earnings: salary, rent, investment, pension }) :
+    nationalIncomeDeductions(policy, { earnings: salary, rent, investment: taxableInvestment, pension }) :
     { tax: 0, employee: 0 };
 
-  const annualIncome = salary + prisonWork + pension + rent + investment + childSupportReceived;
+  // Bank Balance cash income excludes savings interest, which is credited directly to Savings.
+  const annualIncome = salary + prisonWork + pension + rent + bondIncomeAmount + childSupportReceived;
   const householdNet = Math.max(0, housing + foodUtilities + transport + personal + netChildcare - sharedBillsOffset);
   const annualExpenses = householdNet + childSupportPaid + petCare + gym + healthCoverage + ongoingMedical +
     loanPayments + rentalTurnoverAmount + tuition + deductions.tax + deductions.employee + employeePension;
@@ -211,31 +213,34 @@ export function unpaidObligations(life: Life) {
   const defaultedLoans = life.wealth.loans.filter((loan) => loan.status === 'defaulted').reduce((sum, loan) => sum + loanBalance(loan), 0);
   const overdueLoans = life.wealth.loans.filter((loan) => loan.status === 'active' && (loan.overduePrincipal > 0 || loan.interestDue > 0))
     .reduce((sum, loan) => sum + loan.overduePrincipal + loan.interestDue, 0);
-  const legal = legalObligations(life).reduce((amount, entry) => amount + entry.remaining, 0) +
-    (life.livingLaw?.civil ?? []).reduce((amount, entry) => amount + (entry.direction === 'respondent' ? civilRemaining(entry) : 0), 0);
+  const legal = unpaidLegalDebt(life);
   const rows: { label: string; value: string }[] = [];
   if (livingBills > 0) rows.push({ label: 'Unpaid living bills', value: money(livingBills) });
   if (defaultedLoans > 0) rows.push({ label: 'Loans in default', value: money(defaultedLoans) });
-  else if (overdueLoans > 0) rows.push({ label: 'Overdue loan balance', value: money(overdueLoans) });
+  if (overdueLoans > 0) rows.push({ label: 'Overdue loan balance', value: money(overdueLoans) });
   if (legal > 0) rows.push({ label: 'Outstanding legal obligations', value: money(legal) });
-  return { livingBills, defaultedLoans, overdueLoans, legal, total: livingBills + legal + (defaultedLoans || overdueLoans), rows };
+  return { livingBills, defaultedLoans, overdueLoans, legal, total: livingBills + legal + defaultedLoans + overdueLoans, rows };
 }
 
 export function currentFinanceSummary(life: Life) {
   const value = estate(life);
   const assets = value.liquid + value.property + value.vehicles;
   const projection = annualFinanceProjection(life);
-  return { ...value, assets, annualIncome: projection.annualIncome, annualExpenses: projection.annualExpenses, annualSurplus: projection.annualSurplus };
+  return {
+    ...value, assets, annualIncome: projection.annualIncome, annualExpenses: projection.annualExpenses,
+    annualSurplus: projection.annualSurplus, savingsInterest: projection.savingsInterest,
+  };
 }
 
 export function financeSummaryRows(life: Life) {
-  const { cash, savings, annualIncome, annualExpenses, annualSurplus, assets, liabilities, total } = currentFinanceSummary(life);
+  const { cash, savings, annualIncome, annualExpenses, annualSurplus, savingsInterest: interestToSavings, assets, liabilities, total } = currentFinanceSummary(life);
   return [
     { label: 'Bank Balance', value: money(cash) },
     { label: 'Estimated Annual Income', value: money(annualIncome) },
     { label: 'Estimated Annual Expenses', value: money(annualExpenses) },
     { label: annualSurplus >= 0 ? 'Estimated Annual Surplus' : 'Estimated Annual Deficit', value: money(annualSurplus) },
     { label: 'Savings', value: money(savings) },
+    ...(interestToSavings > 0 ? [{ label: 'Estimated Savings Interest', value: `${money(interestToSavings)} (to Savings)` }] : []),
     { label: 'Total Assets', value: money(assets) },
     { label: 'Total Debt', value: money(liabilities) },
     { label: 'Net Worth', value: money(total) },
@@ -257,11 +262,11 @@ export function financeProjectionRows(life: Life) {
   }
   if (p.pension > 0) income.push({ label: 'Estimated retirement pension', value: money(p.pension) });
   if (p.rent > 0) income.push({ label: 'Estimated rental income', value: money(p.rent) });
-  if (p.savingsInterest > 0) income.push({ label: 'Estimated savings interest', value: money(p.savingsInterest) });
-  if (p.bondIncome > 0) income.push({ label: 'Estimated investment income', value: money(p.bondIncome) });
+  if (p.bondIncome > 0) income.push({ label: 'Estimated investment distributions', value: money(p.bondIncome) });
   if (p.prisonWork > 0) income.push({ label: 'Estimated prison work income', value: money(p.prisonWork) });
   if (p.childSupportReceived > 0) income.push({ label: 'Estimated child support received', value: money(p.childSupportReceived) });
-  income.push({ label: 'Estimated Annual Income', value: money(p.annualIncome) });
+  income.push({ label: 'Estimated Annual Income (Bank)', value: money(p.annualIncome) });
+  if (p.savingsInterest > 0) income.push({ label: 'Estimated savings interest (to Savings)', value: money(p.savingsInterest) });
 
   const expenses: { label: string; value: string }[] = [];
   if (p.housing > 0) expenses.push({ label: 'Housing', value: money(p.housing) });

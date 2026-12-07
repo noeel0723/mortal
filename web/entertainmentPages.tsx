@@ -75,11 +75,11 @@ export function EntertainmentPageView({ life, page, detail, go }: { life: Life; 
   if (page === 'recreation-invitation') return <RecreationInvitationView life={life} />;
 
   if (page === 'entertainment') return <FlatDirectory label="Entertainment categories">
-    <MenuRow title="Recreation Together" detail="Invite a contact, organize a family outing, or spend time with a small group"
-      icon="together" chevron onClick={() => go('shared-recreation')} />
-    {life.socialRecreation?.invitation && <MenuRow title="Recreation Invitation" icon="loveLetter" chevron
-      detail={life.socialRecreation.invitation.status === 'pending' ? `From ${life.socialRecreation.invitation.initiator.name}` : undefined}
+    {life.socialRecreation?.invitation?.status === 'pending' && <MenuRow title="Recreation Invitation" icon="loveLetter" chevron
+      detail={`From ${life.socialRecreation.invitation.initiator.name}`}
       onClick={() => go('recreation-invitation')} />}
+    <MenuRow title="Recreation Together" detail="Organize a family outing, group activity, or invite someone"
+      icon="together" chevron onClick={() => go('shared-recreation')} />
     {screens.map(([route, description, icon]) => <MenuRow key={route} icon={icon} title={entertainmentPages[route]} detail={description}
       chevron onClick={() => go(route)} />)}
     <MenuRow title="Reading" detail="Browse books or visit your public library" icon="library" chevron onClick={() => go('local-library', 'entertainment')} />
@@ -130,8 +130,6 @@ export function EntertainmentPageView({ life, page, detail, go }: { life: Life; 
           if (item.price > 0) setSelected(item);
           else void dispatch(item.action);
         }} />)}
-      {!!options.length && <MenuRow title="Invite Someone" icon="together" chevron
-        onClick={() => go('shared-recreation', cinema ? 'cinema' : activity)} />}
       {cinema && cinemaCatalog.filter(({ year }) => year <= life.year).length > 6 &&
         <MenuRow title="More Screenings" icon="cinema" disabled={busy} onClick={() => setRound((value) => value + 1)} />}
     </FlatDirectory>

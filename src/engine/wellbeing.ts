@@ -116,7 +116,7 @@ function eligibility(life: Life, id: WellbeingId, film?: string) {
   if (id === 'exercise' && illness === 3) return 'Exercise is unavailable during severe illness.';
   if ((id === 'exercise' || id === 'walk') && attributes.health < 24) return 'Your health is too low for this activity right now.';
   if (id === 'walk' && illness === 3) return 'A walk should wait until your illness improves.';
-  if (id !== 'walk' && id !== 'meditate' && count(life, id) >= item.limit) return 'No more benefits from this activity this year.';
+  if (id !== 'walk' && id !== 'meditate' && id !== 'movie' && id !== 'park' && count(life, id) >= item.limit) return 'No more benefits from this activity this year.';
   if (id === 'rest' && !needsInjuryRest(life) && attributes.stress === 0 && (physicalContext(life).effort < 3 || life.usedActions.includes(recoveryMarker)) &&
     ((life.lifestyle?.strain ?? 0) < 8 || life.usedActions.includes('lifestyle:rest-recovery')) &&
     attributes.energy >= 100) {
@@ -149,7 +149,8 @@ function experience(life: Life, id: WellbeingId, film: string, repeat: number, w
   const { age, city, personality, attributes: { athleticism, health, happiness, stress } } = life.character;
   const { illness, effort, fitness, training, light } = physicalContext(life);
   const pressure = personalPressure(life);
-  const random = skillRandom(life.seed, `wellbeing:${life.year}:${id}:${repeat}${id === 'movie' ? `:${film}` : ''}`);
+  const session = id === 'movie' || id === 'park' ? recreationSequence(life) : repeat;
+  const random = skillRandom(life.seed, `wellbeing:${life.year}:${id}:${session}${id === 'movie' ? `:${film}` : ''}`);
   const story = (options: readonly [string, string]) => options[(skillRandom(life.seed, `wellbeing-story:${life.year}:${id}`).integer(0, 1) + repeat) % options.length]!;
   const relieve = (base: number) => -Math.min(stress, Math.max(0, Math.ceil(base / (repeat + 1))));
   const mayImproveHealth = !illness && health >= 44 && health <= 86 && !life.usedActions.includes(physicalGainMarker);
@@ -219,19 +220,24 @@ function experience(life: Life, id: WellbeingId, film: string, repeat: number, w
       const score = 49 + interestModifier(life, filmInterests(film)) + (hobby ? 12 : 0) + (legacy?.personality === personality ? 7 : 0) + (happiness - 50) * .12 -
         stress * .16 - illness * 4 - pressure.grief * .05 - repeat * 4 - recreation * 3 + random.integer(-25, 25);
       const outcome = random.next() < .05 ? 'disappointed' : score >= 68 ? 'favorite' : score >= 52 ? 'enjoyed' : score >= 31 ? 'quiet' : 'disappointed';
-      const endings: Record<EntertainmentOutcome, readonly [string, string]> = {
-        favorite: ['I left thinking about the ending.', 'One scene hit me harder than I expected.'],
-        enjoyed: ['The story drew me in.', 'I enjoyed the screening more than I expected.'],
-        quiet: ['It was a pleasant change of pace.', 'I watched it all the way through and felt fairly indifferent.'],
-        disappointed: ['I struggled to get into the story.', 'By the credits, I wished I’d picked a different film.'],
+      const endings: Record<EntertainmentOutcome, readonly [string, string, string]> = {
+        favorite: ['I left thinking about the ending.', 'One scene hit me harder than I expected.', 'It stayed with me well after the lights came up.'],
+        enjoyed: ['The story drew me in.', 'I enjoyed the screening more than I expected.', 'It was an easy couple of hours to lose myself in.'],
+        quiet: ['It was a pleasant change of pace.', 'I watched it all the way through and felt fairly indifferent.', 'It passed the afternoon without leaving much of a mark.'],
+        disappointed: ['I struggled to get into the story.', 'By the credits, I wished I’d picked a different film.', 'The pacing dragged and my mind kept wandering.'],
       };
-      const gain = outcome === 'favorite' ? 3 : outcome === 'enjoyed' ? 2 : outcome === 'disappointed' ? -1 : 0;
-      return { text: `I saw ${choice.title} at ${cinemaVenue(city)}. ${random.pick(endings[outcome])}`, outcome,
+      const opening = random.pick([
+        `I saw ${choice.title} at ${cinemaVenue(city)}.`,
+        `I caught a screening of ${choice.title} at ${cinemaVenue(city)}.`,
+        `I went to ${cinemaVenue(city)} to watch ${choice.title}.`,
+      ]);
+      const gain = outcome === 'favorite' ? 3 : outcome === 'enjoyed' ? 2 : outcome === 'disappointed' ? (benefit > 0 ? -1 : 0) : 0;
+      return { text: `${opening} ${random.pick(endings[outcome])}`, outcome,
         effects: { happiness: gain > 0 ? Math.ceil(gain * benefit) : gain,
           stress: gain > 0 ? relieve(2 * benefit) : 0, bank: -cinemaQuote(life, film) }, meter: 'happiness' };
     }
     case 'park': {
-      const benefit = recreationBenefit(life);
+      const benefit = repeat < wellbeingActivities.park.limit ? recreationBenefit(life) : 0;
       const creative = life.skills.hobbies.some((skill) => skill === 'photography' || skill === 'drawing' || skill === 'painting');
       const comfortable = (personality === 'outgoing' && stress < 50) || (personality !== 'outgoing' && (stress >= 30 || creative));
       const text = health < 45 || illness >= 2 ? 'I sat near the park entrance and kept the outing short.' : age < 13 ?
@@ -262,7 +268,7 @@ function wellbeingPlan(life: Life, id: WellbeingId, film?: string, walk?: WalkPl
   const attributes = life.character.attributes;
   const changed = (Object.keys(result.effects) as (Stat | 'bank')[]).filter((key): key is Stat =>
     key !== 'bank' && attributes[key] !== clamp(attributes[key] + (result.effects[key] ?? 0)));
-  if (!changed.length && !result.marker && !result.effects.bank && id !== 'walk' && id !== 'meditate' && id !== 'exercise' && id !== 'park' &&
+  if (!changed.length && !result.marker && !result.effects.bank && id !== 'walk' && id !== 'meditate' && id !== 'exercise' && id !== 'park' && id !== 'movie' &&
     (id !== 'rest' || !needsInjuryRest(life))) {
     return { issue: 'There is no further benefit right now.' };
   }
@@ -287,7 +293,8 @@ export function doWellbeing(life: Life, id: WellbeingId, film: string = defaultC
   if (id === 'park') useLeisureAllowance(life);
   const attributes = life.character.attributes;
   const routine = id === 'walk' || id === 'meditate';
-  if (!routine || repeat < wellbeingActivities[id].limit) {
+  const repeatable = routine || id === 'movie' || id === 'park';
+  if (!repeatable || repeat < wellbeingActivities[id].limit) {
     if (id === 'walk' || id === 'rest') life.usedActions.push(`repeat:${id}`);
     else life.skills.annual.lifestyle[id] = repeat + 1;
     if (routine) noteLifestyle(life, id === 'walk' ? 'physical' : 'coping');
@@ -305,7 +312,7 @@ export function doWellbeing(life: Life, id: WellbeingId, film: string = defaultC
     noteEntertainmentMilestones(life, 'cinema', receipt);
     for (const interest of filmInterests(film)) discoverInterest(life, interest, result.outcome, film);
   }
-  if (!routine || changed.length) notice.meter = result.mealProgress ? resultMeter('Meal Routine', beforeMeal * 50, (beforeMeal + 1) * 50) :
+  if (!repeatable || changed.length) notice.meter = result.mealProgress ? resultMeter('Meal Routine', beforeMeal * 50, (beforeMeal + 1) * 50) :
     resultMeter(stat[0]!.toUpperCase() + stat.slice(1), before, attributes[stat]);
   return null;
 }

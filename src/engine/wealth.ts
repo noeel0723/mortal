@@ -1,5 +1,7 @@
 import { assetById } from '../data/shops.ts';
 import { livingCategories } from './financeTypes.ts';
+import { legalObligations } from './justice.ts';
+import { civilRemaining } from './legalStatus.ts';
 import { currentAssetValue, ownedAssets } from './property.ts';
 import { partnerAssetShare, playerJointSavings } from './household.ts';
 import { investmentPrice, tradeInvestment } from './investments.ts';
@@ -17,6 +19,16 @@ export function cloneWealth(state: WealthState): WealthState {
     pension: { ...state.pension, credits: [...state.pension.credits] }, portfolio: { ...state.portfolio }, snapshots: [...state.snapshots] };
 }
 
+export function unpaidLegalDebt(life: Life) {
+  const criminal = legalObligations(life).reduce((sum, entry) => sum + Math.max(0, entry.remaining), 0);
+  const civil = (life.livingLaw?.civil ?? []).reduce((sum, entry) => {
+    if (entry.direction !== 'respondent' || entry.stage !== 'closed' || entry.terminal || !entry.result ||
+      entry.result.outcome === 'dismissed' || entry.result.outcome === 'terminated') return sum;
+    return sum + Math.max(0, civilRemaining(entry));
+  }, 0);
+  return criminal + civil;
+}
+
 export function estate(life: Life): WealthValue {
   let property = 0;
   let vehicles = 0;
@@ -32,9 +44,10 @@ export function estate(life: Life): WealthValue {
     sum + holding.units * investmentPrice(life, id as InstrumentId), 0);
   const loans = life.wealth.loans.reduce((sum, loan) => sum + loan.balance + loan.interestDue, 0);
   const arrears = livingCategories.reduce((sum, category) => sum + life.finance.arrears[category], 0);
+  const legal = unpaidLegalDebt(life);
   const liquid = cash + savings + portfolio;
-  const liabilities = loans + arrears;
-  return { cash, savings, liquid, property, vehicles, portfolio, loans, arrears, liabilities,
+  const liabilities = loans + arrears + legal;
+  return { cash, savings, liquid, property, vehicles, portfolio, loans, arrears, ...(legal ? { legal } : {}), liabilities,
     total: liquid + property + vehicles - liabilities };
 }
 

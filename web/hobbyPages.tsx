@@ -9,7 +9,6 @@ import { projectCatalog, projectStatuses } from '../src/engine/personalHobbyType
 import type { PersonalProject, PersonalHobbyAction, ProjectKind, ProjectStatus } from '../src/engine/personalHobbyTypes';
 import { hobbyIssue, skillAt, skillTier } from '../src/engine/skills';
 import type { Action, Life } from '../src/engine/types';
-import type { Emoji } from '../src/theme/tokens';
 import { useGame } from './browserStore';
 import { DetailDialog } from './detailDialog';
 import { FlatDirectory, MenuRow, PageMeter } from './playDirectory';
@@ -107,18 +106,22 @@ export function HobbyPageView({ life, page, detail, go }: { life: Life; page: Ho
   </DetailDialog>;
 
   if (page === 'hobbies') {
-    const directories: readonly [HobbyPage, string, Emoji][] = [
-      ['my-hobbies', 'See your active and previous hobbies', 'art'], ['my-interests', 'See what you enjoy and pin favorites', 'star'],
-    ];
-    return <FlatDirectory label="Hobbies">
-      {directories.map(([route, description, icon]) => <MenuRow key={route} title={hobbyPages[route]} detail={description} icon={icon}
-        chevron onClick={() => go(route)} />)}
-      {categories.map((category) => <MenuRow key={category} title={categoryTitles[category]} icon={categoryIcons[category]} chevron
-        onClick={() => go('hobby-category', category)} />)}
-      <MenuRow title="Creative Projects" detail="Start or continue a personal project" icon="custom" chevron onClick={() => go('creative-projects')} />
-      <MenuRow title="Hobby Communities" detail="Find local clubs and meet other members" icon="together" chevron onClick={() => go('communities', 'hobbies')} />
-      <MenuRow title="Achievements" detail="Review personal milestones" icon="history" chevron onClick={() => go('personal-achievements')} />
-    </FlatDirectory>;
+    const activeCount = life.skills.hobbies.length;
+    const unfinishedCount = projects.filter((item) => item.status === 'in-progress' || item.status === 'paused').length;
+    return <>
+      <Section title="Personal">
+        <MenuRow title={hobbyPages['my-hobbies']} detail={`${activeCount} / 4 active`} icon="art" chevron onClick={() => go('my-hobbies')} />
+        <MenuRow title={hobbyPages['my-interests']} detail="See what you enjoy and pin favorites" icon="star" chevron onClick={() => go('my-interests')} />
+        <MenuRow title="Creative Projects" detail={unfinishedCount ? `${unfinishedCount} / 2 unfinished` : 'Start or continue a personal project'}
+          icon="custom" chevron onClick={() => go('creative-projects')} />
+        <MenuRow title="Achievements" detail="Review personal milestones" icon="history" chevron onClick={() => go('personal-achievements')} />
+      </Section>
+      <Section title="Browse Hobbies">
+        {categories.map((category) => <MenuRow key={category} title={categoryTitles[category]} icon={categoryIcons[category]} chevron
+          onClick={() => go('hobby-category', category)} />)}
+        <MenuRow title="Hobby Communities" detail="Find local clubs and meet other members" icon="together" chevron onClick={() => go('communities', 'hobbies')} />
+      </Section>
+    </>;
   }
 
   if (page === 'my-interests') {
@@ -135,10 +138,6 @@ export function HobbyPageView({ life, page, detail, go }: { life: Life; page: Ho
             detail={`${interestLabel(item.affinity)}${item.pinned ? ' · Pinned' : ''}`} opensDialog onClick={() => setInterest(key)} />)}
         </Section> : null;
       })}
-      <FlatDirectory label="Explore interests">
-        <MenuRow title="Explore Entertainment" icon="cinema" chevron onClick={() => go('entertainment')} />
-        <MenuRow title="Visit the Library" icon="library" chevron onClick={() => go('local-library')} />
-      </FlatDirectory>
       {interest && definition && entry && <DetailDialog title={definition.title} onDismiss={() => setInterest(undefined)}>
         <Rows items={[{ label: 'Affinity', value: interestLabel(entry.affinity) }, { label: 'Discovered', value: entry.discovered ?? '—' },
           { label: 'Last explored', value: entry.lastYear }, { label: 'Recorded experiences', value: entry.exposures }]} />
@@ -193,8 +192,8 @@ export function HobbyPageView({ life, page, detail, go }: { life: Life; page: Ho
         ...(hobby?.activeSince ? [{ label: 'Active since', value: hobby.activeSince }] : []),
         { label: 'Years pursued', value: hobby?.years ?? 0 },
         { label: 'Lifetime sessions', value: hobby?.lifetime ?? 0 },
-        { label: 'Current streak', value: hobby?.streak ?? 0 },
-        { label: 'Best streak', value: hobby?.best ?? 0 },
+        ...(hobby?.streak ? [{ label: 'Current streak', value: hobby.streak }] : []),
+        ...(hobby?.best ? [{ label: 'Best streak', value: hobby.best }] : []),
         ...(hobby?.lastPractice ? [{ label: 'Last session', value: hobby.lastPractice }] : []),
       ]} /></div>
       <Section title="Hobby Actions">

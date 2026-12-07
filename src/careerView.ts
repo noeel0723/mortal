@@ -358,7 +358,8 @@ export function financeOverview(life: Life, year: number) {
   let net = 0;
   let incomeTaxPaid = 0;
   let employeeContributions = 0;
-  let investmentAndSavingsIncome = 0;
+  let investmentDistributions = 0;
+  let savingsInterestCredited = 0;
   let petAcquisitionCosts = 0;
   let veterinaryCosts = 0;
   let petCareCosts = 0;
@@ -374,9 +375,9 @@ export function financeOverview(life: Life, year: number) {
     } else if (category === 'pension-contribution') {
       employeeContributions -= entry.amount;
     } else if (category === 'investment-income') {
-      investmentAndSavingsIncome += entry.amount;
+      investmentDistributions += entry.amount;
     } else if (category === 'savings-interest' && entry.detail?.kind === 'savings') {
-      investmentAndSavingsIncome += entry.detail.delta;
+      savingsInterestCredited += entry.detail.delta;
     }
     if (category === 'pets' && entry.detail?.kind === 'pet') {
       if (entry.detail.purpose === 'annual-care') {
@@ -388,7 +389,7 @@ export function financeOverview(life: Life, year: number) {
         petAcquisitionCosts -= entry.amount;
       }
     }
-    if (!capital.has(category)) net += category === 'savings-interest' && entry.detail?.kind === 'savings' ? entry.detail.delta : entry.amount;
+    if (!capital.has(category) && category !== 'savings-interest') net += entry.amount;
   }
   const settled = life.finance.lastSettledYear !== null && year <= life.finance.lastSettledYear;
   const livingPaid = Math.abs(livingCategories.reduce((sum, category) => sum + (totals.get(category) ?? 0), 0));
@@ -402,7 +403,8 @@ export function financeOverview(life: Life, year: number) {
     ...(totals.has('freelance-income') ? [{ label: 'Freelance income', value: money(totals.get('freelance-income')!) }] : []),
     ...(totals.has('pension-income') ? [{ label: 'Pension income', value: money(totals.get('pension-income')!) }] : []),
     ...(totals.has('rental-income') ? [{ label: 'Rental income', value: money(totals.get('rental-income')!) }] : []),
-    ...(investmentAndSavingsIncome ? [{ label: 'Investment & savings income', value: money(investmentAndSavingsIncome) }] : []),
+    ...(investmentDistributions ? [{ label: 'Investment distributions (Bank)', value: money(investmentDistributions) }] : []),
+    ...(savingsInterestCredited ? [{ label: 'Savings interest (to Savings)', value: money(savingsInterestCredited) }] : []),
     ...(totals.has('family-support') ? [{ label: 'Public family support', value: money(totals.get('family-support')!) }] : []),
     ...(totals.has('scholarship') ? [{ label: 'Scholarships', value: money(totals.get('scholarship')!) }] : []),
     ...(totals.has('prison-work') ? [{ label: 'Prison work income', value: money(totals.get('prison-work')!) }] : []),
@@ -422,7 +424,7 @@ export function financeOverview(life: Life, year: number) {
     ...(totals.has('victim-compensation') ? [{ label: 'Victim compensation received', value: money(totals.get('victim-compensation') ?? 0) }] : []),
     ...(totals.has('civil-legal') ? [{ label: 'Net civil payments', value: money(totals.get('civil-legal') ?? 0) }] : []),
     ...(totals.has('shopping') ? [{ label: 'Asset purchases', value: money(Math.abs(totals.get('shopping')!)) }] : []),
-    { label: 'Actual net cash flow', value: money(net) },
+    { label: 'Actual net cash flow (Bank)', value: money(net) },
   ];
 }
 

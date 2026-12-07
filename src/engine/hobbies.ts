@@ -62,6 +62,9 @@ export function canShareHobby(life: Life, person: Contact) {
   return friends || partner || isFamily(life, person.id);
 }
 
+const sharedHobbyLimit = (life: Life, person: Contact) =>
+  activeFor(life, person.id) || isFamily(life, person.id) || person.bond.affection >= 65 ? 2 : 1;
+
 export function sharedHobbyIssue(life: Life, person: Contact, id: SkillId) {
   const blocked = openingIssue(life) ?? contactIssue(life, person);
   if (blocked) return blocked;
@@ -73,7 +76,8 @@ export function sharedHobbyIssue(life: Life, person: Contact, id: SkillId) {
   if (person.city !== entertainmentCity(life) && !life.travel?.active?.companions.some(({ id }) => id === person.id)) {
     return 'You need to be in the same city.';
   }
-  if (life.usedActions.includes(`shared-hobby-attempt:${person.id}`)) return 'You’ve already invited them to practice this year.';
+  const attempts = life.usedActions.filter((entry) => entry === `shared-hobby-attempt:${person.id}`).length;
+  if (attempts >= sharedHobbyLimit(life, person)) return 'You’ve already invited them to practice enough times this year.';
   if (hobbyParticipationCount(life, id) >= hobbySessionLimit) return 'You’ve finished this hobby’s sessions for the year.';
   if (Math.min(person.age, life.character.age) < skills[id].age) return `Available from age ${skills[id].age}.`;
   return null;
@@ -84,6 +88,9 @@ export function spendTimeOnHobby(life: Life, person: Contact, id: SkillId) {
   if (issue) return issue;
   const name = skills[id].name;
   const topic = `hobby:${id}`;
+  const attempts = life.usedActions.filter((entry) => entry === `shared-hobby-attempt:${person.id}`).length;
+  const priorShared = life.entertainment?.filter(({ year, activity, party }) =>
+    year === life.year && activity === 'shared-hobby' && party?.guests.some((guest) => guest.id === person.id)).length ?? 0;
   const occasion = { key: 'shared-recreation', location: 'local', demanding: physicalSkill(id) || id === 'dance',
     affinity: sharedInterestFit(life, person, [topic]), topic } as const;
   const unavailable = availability(life, person, occasion);
@@ -94,19 +101,30 @@ export function spendTimeOnHobby(life: Life, person: Contact, id: SkillId) {
     recordNotice(life, 'community', 'Maybe Another Time', `I invited ${person.name} to practice ${name}. ${unavailable.reason}`);
     return null;
   }
-  const random = skillRandom(life.seed, `share:${person.id}:${id}:${life.year}`);
-  const story = `${random.pick([`I spent an afternoon practicing ${name} with ${person.name}.`,
-    `${person.name} and I set ourselves a small ${name} challenge and compared how we did.`])} ${outcome.note}`;
+  const random = skillRandom(life.seed, `share:${person.id}:${id}:${life.year}:${attempts}`);
+  const opening = random.pick([
+    `I spent an afternoon practicing ${name} with ${person.name}.`,
+    `${person.name} and I set ourselves a small ${name} challenge and compared how we did.`,
+    `${person.name} and I traded ideas while working on ${name} together.`,
+    `I met up with ${person.name} for an unhurried ${name} session.`,
+  ]);
+  const note = outcome.weight <= -.35 && random.next() < .5 ? random.pick([
+    `Even though we both like ${name}, our pace didn’t really match today.`,
+    `We share an interest in ${name}, but the session still felt a bit off.`,
+  ]) : outcome.note;
+  const story = `${opening} ${note}`;
   const bond = person.bond;
   const before = bond.affection;
-  bond.affection = clamp(before + Math.round(4 * outcome.weight));
-  bond.familiarity = clamp(bond.familiarity + Math.round(3 * Math.max(0, outcome.weight)));
+  const bondScale = priorShared === 0 ? 1 : .5;
+  const affectionDelta = outcome.weight > 0 ? Math.round(4 * outcome.weight * bondScale) : Math.round(4 * outcome.weight);
+  bond.affection = clamp(before + affectionDelta);
+  bond.familiarity = clamp(bond.familiarity + Math.round(3 * Math.max(0, outcome.weight) * bondScale));
   const { benefit, sequence } = useLeisureAllowance(life);
   if (benefit > 0 && outcome.weight >= .35 && hobbyParticipationCount(life, id) === 0) incidentalPractice(life, id, 1, 45);
   remember(life, person, story, outcome.weight <= -.60);
   recordSocialExperience(life, person, occasion.key, outcome.weight, story);
   friendshipExperience(life, person, outcome.weight);
-  const moodScale = outcome.weight > 0 ? benefit : 1;
+  const moodScale = outcome.weight > 0 ? benefit : benefit > 0 ? 1 : 0;
   const enjoyment = outcome.weight > .7 ? 'favorite' : outcome.weight >= .35 ? 'enjoyed' : outcome.weight <= -.35 ? 'disappointed' : 'quiet';
   recordEntertainment(life, 'community', 'A Shared Interest', story, {
     kind: 'entertainment', activity: 'shared-hobby', ref: id, city: entertainmentCity(life), sequence,

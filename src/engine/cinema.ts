@@ -4,7 +4,7 @@ import { localExpense } from './pricing.ts';
 import { skillRandom } from './skills.ts';
 import type { City, Life } from './types.ts';
 import { homeEntertainment } from '../data/entertainment.ts';
-import { skillLimits } from './skillTypes.ts';
+import { leisureBudgetIssue } from './lifestyleProgress.ts';
 
 export const cinemaCatalog = entries;
 const byId = new Map(entries.map((film) => [film.id, film]));
@@ -22,9 +22,7 @@ export const cinemaInterests = (id: string) => {
 const showings = [{ label: 'Matinee', price: 500 }, { label: 'Evening screening', price: 625 }, { label: 'Weekend screening', price: 750 }] as const;
 
 export function cinemaParticipationIssue(life: Life) {
-  const solo = life.skills.annual.lifestyle.movie ?? 0;
-  const shared = life.entertainment?.filter(({ year, activity, party }) => year === life.year && activity === 'cinema' && !!party).length ?? 0;
-  return solo + shared >= skillLimits.lifestyleBenefits ? 'You’ve used this year’s cinema visits.' : null;
+  return leisureBudgetIssue(life);
 }
 
 export function cinemaListing(id: string) {

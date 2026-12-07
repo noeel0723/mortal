@@ -176,9 +176,10 @@ export function ageSkills(life: Life) {
     if (!progress.proficiency || progress.lastYear == null) continue;
     const physical = physicalSkill(id);
     const inactivity = life.year - progress.lastYear;
-    if (inactivity < (physical ? 4 : 6)) continue;
-    const loss = physical && life.character.age >= 60 ? 2 : 1;
-    const retained = Math.round(progress.best * (physical ? .3 : .55));
+    const grace = physical ? 6 : 8;
+    if (inactivity < grace || (inactivity - grace) % 2 !== 0) continue;
+    const loss = physical && life.character.age >= 65 ? 2 : 1;
+    const retained = Math.round(progress.best * (physical ? .65 : .80));
     const proficiency = Math.max(retained, progress.proficiency - loss);
     if (proficiency !== progress.proficiency) {
       life.skills.entries[id] = { ...progress, proficiency, lastChange: proficiency - progress.proficiency };

@@ -15,7 +15,7 @@ export type PensionCredit = { year: number; salary: number; employee: number; em
 export type Retirement = { credits: PensionCredit[]; benefitsPaid: number; lastBenefit: number };
 export type Holding = { units: number; basis: number; realized: number };
 export type WealthValue = { cash: number; savings: number; liquid: number; property: number; vehicles: number; portfolio: number;
-  loans: number; arrears: number; liabilities: number; total: number };
+  loans: number; arrears: number; legal?: number; liabilities: number; total: number };
 export type EstateSnapshot = WealthValue & { year: number };
 export type WealthState = {
   savings: number; loanOffer: LoanQuote | null; lastApplication: number | null;

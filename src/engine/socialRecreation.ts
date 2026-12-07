@@ -1,6 +1,7 @@
 import { homeEntertainment, venueEntertainment } from '../data/entertainment.ts';
 import { entertainmentInterest, readingInterest } from '../data/interests.ts';
 import { books } from '../data/localSocial.ts';
+import { money } from '../i18n/en.ts';
 import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
 import { cinemaInterests, cinemaListing, cinemaParticipationIssue, cinemaRotation, screeningPrice } from './cinema.ts';
 import { cinemaVenue, entertainmentCity, entertainmentIssue, entertainmentLocationIssue, entertainmentOptions, recordEntertainment, recreationOutcome } from './entertainment.ts';
@@ -14,7 +15,7 @@ import { caregiverAvailable, legalCaregivers } from './legalStatus.ts';
 import { leisureBudgetIssue, recreationSequence, useLeisureAllowance } from './lifestyleProgress.ts';
 import { medicalMobilityIssue } from './medicalFunction.ts';
 import { familyRecreationIssue, learnNpcPreference, npcRecreationAffinity, recreationGuest, recreationSocialState, sharedInterestFit } from './npcRecreation.ts';
-import { allContacts, isFamily, npcRandom, npcTiers, remember } from './npcs.ts';
+import { allContacts, ensureNpc, isFamily, npcProfile, npcRandom, npcTiers, remember } from './npcs.ts';
 import { personalProjects } from './personalHobbies.ts';
 import type { PersonalProject } from './personalHobbyTypes.ts';
 import { activePrison } from './prisonState.ts';
@@ -23,7 +24,7 @@ import { findContact } from './school.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
 import { groupSocialLinks } from './socialGraph.ts';
 import { projectAudienceLimit } from './socialRecreationTypes.ts';
-import type { RecreationInvitation, SharedContent, SharedPlan, SocialRecreationAction } from './socialRecreationTypes.ts';
+import type { InvitationPayer, RecreationInvitation, SharedContent, SharedPlan, SocialRecreationAction } from './socialRecreationTypes.ts';
 import type { Contact, Life } from './types.ts';
 import { wellbeingActivities } from './wellbeing.ts';
 
@@ -32,6 +33,16 @@ const inviteKey = (id: string) => `recreation-invite:${id}`;
 const annualOpportunity = 'recreation-opportunity';
 const recreationKey = 'shared-recreation';
 type SharedChoice = { ref: string; title: string; age: number; price: number; topics: string[]; venue?: string; effort?: number; issue?: string | null };
+type NpcCharge = { person: Contact; amount: number; role: 'self' | 'host' | 'parent' };
+export type SharedPayment = {
+  unitPrice: number;
+  playerCost: number;
+  npcCharges: NpcCharge[];
+  payer: InvitationPayer;
+  summary: string;
+  issue: string | null;
+};
+
 const requiresTime = (activity: SharedContent, option: SharedChoice) => !!option.effort || activity === 'movie' || activity === 'series';
 
 const screeningChoice = (life: Life, film: NonNullable<ReturnType<typeof cinemaListing>>): SharedChoice => ({
@@ -64,6 +75,208 @@ function sharedChoice(life: Life, activity: SharedContent, ref: string) {
   return film && film.year <= life.year ? screeningChoice(life, film) : undefined;
 }
 
+export function yearlyInviteLimit(life: Life, person: Contact) {
+  if (activeFor(life, person.id) || isFamily(life, person.id)) return 4;
+  if ('friend' in person && person.friend) return person.bond.affection >= 65 ? 3 : 2;
+  return 1;
+}
+
+function inviteCount(life: Life, id: string) {
+  return life.usedActions.filter((key) => key === inviteKey(id)).length;
+}
+
+function sharedCountThisYear(life: Life, id: string) {
+  return (life.entertainment ?? []).filter((entry) =>
+    entry.year === life.year && entry.activity !== 'shared-hobby' && entry.party?.guests.some((guest) => guest.id === id)).length;
+}
+
+function npcCanAfford(life: Life, person: Contact, amount: number) {
+  if (amount <= 0) return true;
+  const { savings, income, expenses, commitments } = npcProfile(life, person);
+  const reserve = Math.round(Math.max(0, expenses + commitments - income) / 4);
+  return savings - reserve >= amount;
+}
+
+const needsCaregiver = (life: Life, option: SharedChoice) => !!option.venue && life.character.age < 12;
+const canAccompanyChild = (life: Life, person: Contact) =>
+  caregiverAvailable(life, person) && legalCaregivers(life).includes(person.id);
+
+function availableParentFunder(life: Life, amount: number, preferGuests: readonly Contact[] = []) {
+  if (amount <= 0) return undefined;
+  const inParty = preferGuests.find((guest) => canAccompanyChild(life, guest) && npcCanAfford(life, guest, amount));
+  if (inParty) return inParty;
+  if (life.character.age >= 18) return undefined;
+  const parents = legalCaregivers(life).flatMap((id) => {
+    const parent = findContact(life, id);
+    return caregiverAvailable(life, parent) && npcCanAfford(life, parent, amount) ? [parent] : [];
+  });
+  const ranked = parents.map((parent) => {
+    const { traits, savings } = npcProfile(life, parent);
+    const { trust, affection } = parent.bond;
+    const willingness = .55 * traits.empathy + .20 * traits.loyalty + .15 * trust + .10 * affection -
+      .20 * traits.materialism - 18 * amount / Math.max(1, savings);
+    return { parent, willingness };
+  }).sort((a, b) => b.willingness - a.willingness);
+  return ranked[0] && ranked[0].willingness >= 40 ? ranked[0].parent : undefined;
+}
+
+function resolvePayment(life: Life, guests: readonly Contact[], unitPrice: number, initiated: boolean, requestedPayer?: InvitationPayer,
+  oneOnOne = guests.length === 1): SharedPayment {
+  if (unitPrice <= 0) {
+    return { unitPrice: 0, playerCost: 0, npcCharges: [], payer: 'split', summary: 'Free', issue: null };
+  }
+
+  if (initiated && guests.length === 1) {
+    const host = guests[0]!;
+    if (requestedPayer === 'player') {
+      const playerCost = unitPrice * 2;
+      return {
+        unitPrice, playerCost, npcCharges: [], payer: 'player',
+        summary: 'You cover both tickets.',
+        issue: life.character.bank < playerCost ? `You need ${money(playerCost)} to cover both tickets.` : null,
+      };
+    }
+    if (requestedPayer === 'host') {
+      const affordable = npcCanAfford(life, host, unitPrice * 2);
+      return {
+        unitPrice, playerCost: 0, npcCharges: affordable ? [{ person: host, amount: unitPrice * 2, role: 'host' }] : [], payer: 'host',
+        summary: `${host.name} offered to treat you (${money(unitPrice * 2)}).`,
+        issue: affordable ? null : `${host.name} can no longer cover both tickets right now.`,
+      };
+    }
+    if (life.character.age < 18 && canAccompanyChild(life, host) && npcCanAfford(life, host, unitPrice * 2)) {
+      return {
+        unitPrice, playerCost: 0, npcCharges: [{ person: host, amount: unitPrice * 2, role: 'parent' }], payer: 'parent',
+        summary: `${host.name} will cover both tickets.`, issue: null,
+      };
+    }
+    const hostShare: NpcCharge[] = host.age >= 18 ? [{ person: host, amount: unitPrice, role: 'self' }] : [];
+    const hostAffords = host.age < 18 || npcCanAfford(life, host, unitPrice);
+    if (requestedPayer === 'parent' || (life.character.age < 18 && life.character.bank < unitPrice)) {
+      const parent = availableParentFunder(life, unitPrice, guests);
+      if (parent) {
+        const charges = parent.id === host.id ? [{ person: host, amount: unitPrice * 2, role: 'parent' as const }] :
+          [...hostShare, { person: parent, amount: unitPrice, role: 'parent' as const }];
+        const parentAffords = parent.id === host.id ? npcCanAfford(life, host, unitPrice * 2) : hostAffords;
+        return {
+          unitPrice, playerCost: 0, npcCharges: charges, payer: 'parent',
+          summary: parent.id === host.id ? `${host.name} will cover both tickets.` :
+            `${parent.name} will cover your ticket (${money(unitPrice)}); ${host.name} pays their own.`,
+          issue: parentAffords ? null : `${host.name} cannot fit the ticket into their budget right now.`,
+        };
+      }
+      if (requestedPayer === 'parent') {
+        return {
+          unitPrice, playerCost: 0, npcCharges: [], payer: 'parent',
+          summary: 'Requires parental funding for your ticket.',
+          issue: 'Your family cannot cover this ticket right now.',
+        };
+      }
+    }
+    return {
+      unitPrice, playerCost: unitPrice, npcCharges: hostShare, payer: 'split',
+      summary: host.age >= 18 ? 'Each person pays their own ticket.' : 'You pay for your own ticket.',
+      issue: !hostAffords ? `${host.name} cannot fit the ticket into their budget right now.` :
+        life.character.bank < unitPrice ? `You need ${money(unitPrice)} for your ticket.` : null,
+    };
+  }
+
+  // Player-initiated outing
+  if (life.character.age < 18) {
+    const parentInParty = guests.find((guest) => canAccompanyChild(life, guest));
+    if (parentInParty) {
+      const familyMinors = guests.filter((guest) => guest.id !== parentInParty.id && guest.age < 18 && isFamily(life, guest.id));
+      const parentSeats = 2 + familyMinors.length;
+      const parentAmount = unitPrice * parentSeats;
+      const otherAdults = guests.filter((guest) => guest.id !== parentInParty.id && guest.age >= 18);
+      if (npcCanAfford(life, parentInParty, parentAmount)) {
+        return {
+          unitPrice, playerCost: 0,
+          npcCharges: [{ person: parentInParty, amount: parentAmount, role: 'parent' }, ...otherAdults.map((person) => ({ person, amount: unitPrice, role: 'self' as const }))],
+          payer: 'parent',
+          summary: otherAdults.length ?
+            `${parentInParty.name} covers family tickets; other adults pay their own.` :
+            `${parentInParty.name} covers the tickets (${money(parentAmount)}).`,
+          issue: null,
+        };
+      }
+      if (life.character.bank < unitPrice) {
+        return {
+          unitPrice, playerCost: unitPrice, npcCharges: [], payer: 'split',
+          summary: `${parentInParty.name} cannot cover the tickets right now.`,
+          issue: `You need ${money(unitPrice)} for your ticket.`,
+        };
+      }
+    }
+    const adultGuests = guests.filter((guest) => guest.age >= 18);
+    if (life.character.bank >= unitPrice) {
+      return {
+        unitPrice, playerCost: unitPrice,
+        npcCharges: adultGuests.map((person) => ({ person, amount: unitPrice, role: 'self' as const })),
+        payer: 'split',
+        summary: 'Each person pays their own ticket.',
+        issue: null,
+      };
+    }
+    const parent = availableParentFunder(life, unitPrice);
+    if (parent) {
+      return {
+        unitPrice, playerCost: 0,
+        npcCharges: [{ person: parent, amount: unitPrice, role: 'parent' }, ...adultGuests.map((person) => ({ person, amount: unitPrice, role: 'self' as const }))],
+        payer: 'parent',
+        summary: `${parent.name} will cover your ticket (${money(unitPrice)}).`,
+        issue: null,
+      };
+    }
+    return {
+      unitPrice, playerCost: unitPrice, npcCharges: [], payer: 'split',
+      summary: 'Each person pays their own ticket.',
+      issue: `You need ${money(unitPrice)} for your ticket.`,
+    };
+  }
+
+  // Adult player-initiated outing
+  if (oneOnOne && guests.length === 1 && activeFor(life, guests[0]!.id)) {
+    const partner = guests[0]!;
+    if (partner.age < 18 || life.character.bank >= unitPrice * 2) {
+      const playerCost = unitPrice * 2;
+      return {
+        unitPrice, playerCost, npcCharges: [], payer: 'player',
+        summary: `You treat ${partner.name} to both tickets (${money(playerCost)}).`,
+        issue: life.character.bank < playerCost ? `You need ${money(playerCost)} to cover both tickets.` : null,
+      };
+    }
+    if (npcCanAfford(life, partner, unitPrice)) {
+      return {
+        unitPrice, playerCost: unitPrice, npcCharges: [{ person: partner, amount: unitPrice, role: 'self' }], payer: 'split',
+        summary: `You and ${partner.name} each pay your own ticket.`,
+        issue: life.character.bank < unitPrice ? `You need ${money(unitPrice)} for your ticket.` : null,
+      };
+    }
+    return {
+      unitPrice, playerCost: unitPrice * 2, npcCharges: [], payer: 'player',
+      summary: `${partner.name} can’t cover their ticket right now.`,
+      issue: `You need ${money(unitPrice * 2)} to cover both tickets.`,
+    };
+  }
+
+  const minorGuests = guests.filter((guest) => guest.age < 18);
+  const adultGuests = guests.filter((guest) => guest.age >= 18);
+  const playerCost = unitPrice * (1 + minorGuests.length);
+  const summary = minorGuests.length && adultGuests.length ?
+    'You cover yourself and minors; other adults pay their own ticket.' :
+    minorGuests.length ?
+      `You cover tickets for yourself and ${minorGuests.length === 1 ? minorGuests[0]!.name : `${minorGuests.length} minors`}.` :
+      'Each person pays their own ticket.';
+  return {
+    unitPrice, playerCost,
+    npcCharges: adultGuests.map((person) => ({ person, amount: unitPrice, role: 'self' as const })),
+    payer: minorGuests.length && !adultGuests.length ? 'player' : 'split',
+    summary,
+    issue: life.character.bank < playerCost ? `You need ${money(playerCost)} for your share of the tickets.` : null,
+  };
+}
+
 export function recreationContactIssue(life: Life, person: Contact, mode: SharedPlan['mode'] = 'social') {
   const blocked = entertainmentLocationIssue(life) ?? contactIssue(life, person) ?? inPersonIssue(life, person, 'local');
   if (blocked) return blocked;
@@ -83,23 +296,31 @@ export function recreationContacts(life: Life, mode: SharedPlan['mode'] = 'socia
     .sort((a, b) => b.bond.familiarity - a.bond.familiarity || a.name.localeCompare(b.name)).slice(0, 24);
 }
 
-export function sharedQuote(life: Life, plan: SharedPlan) {
+export function sharedPaymentPreview(life: Life, plan: SharedPlan, options?: { initiated?: boolean; payer?: InvitationPayer }): SharedPayment | undefined {
   const option = sharedChoice(life, plan.activity, plan.ref);
-  return option === undefined ? undefined : option.price * (plan.guests.length + 1);
+  if (!option) return undefined;
+  const guests = plan.guests.map((id) => typeof id === 'string' ? findContact(life, id) : undefined).filter((person): person is Contact => !!person);
+  if (!guests.length) return { unitPrice: option.price, playerCost: option.price, npcCharges: [], payer: 'split', summary: option.price ? 'Select guests to see your cost.' : 'Free', issue: null };
+  const eligible = guests.filter((person) => !guestIssue(life, person, plan.mode, option, !!options?.initiated));
+  return resolvePayment(life, eligible.length ? eligible : guests, option.price, !!options?.initiated, options?.payer, plan.guests.length === 1);
+}
+
+export function invitationPaymentPreview(life: Life, invitation: RecreationInvitation) {
+  return sharedPaymentPreview(life, invitation.plan, { initiated: true, payer: invitationPayerFor(life, invitation) });
+}
+
+export function sharedQuote(life: Life, plan: SharedPlan, options?: { initiated?: boolean; payer?: InvitationPayer }) {
+  return sharedPaymentPreview(life, plan, options)?.playerCost;
 }
 
 function guestIssue(life: Life, person: Contact, mode: SharedPlan['mode'], option: SharedChoice, initiated: boolean) {
   return recreationContactIssue(life, person, mode) ??
     (person.age < option.age ? `They must be at least ${option.age}.` : null) ??
     (option.effort === undefined ? null : medicalMobilityIssue(life, option.effort, person.id)) ??
-    (!initiated && life.usedActions.includes(inviteKey(person.id)) ? 'You’ve already invited them this year.' : null);
+    (!initiated && inviteCount(life, person.id) >= yearlyInviteLimit(life, person) ? 'You’ve invited them enough times this year.' : null);
 }
 
-const needsCaregiver = (life: Life, option: SharedChoice) => !!option.venue && life.character.age < 12;
-const canAccompanyChild = (life: Life, person: Contact) =>
-  caregiverAvailable(life, person) && legalCaregivers(life).includes(person.id);
-
-export function sharedPlanIssue(life: Life, plan: SharedPlan, initiated = false) {
+export function sharedPlanIssue(life: Life, plan: SharedPlan, initiated = false, payer?: InvitationPayer) {
   if (!plan || !sharedCategories.includes(plan.activity) || plan.mode !== 'social' && plan.mode !== 'family' ||
     !Array.isArray(plan.guests) || plan.guests.length < 1 || plan.guests.length > 3 || new Set(plan.guests).size !== plan.guests.length) {
     return 'Choose an activity and one to three different guests.';
@@ -117,12 +338,96 @@ export function sharedPlanIssue(life: Life, plan: SharedPlan, initiated = false)
   if (needsCaregiver(life, option) && !guests.some((person, i) => !eligibility[i] && canAccompanyChild(life, person!))) {
     return 'Bring an available caregiver on this outing.';
   }
-  if (life.character.bank < option.price * (plan.guests.length + 1)) return 'Your balance does not cover tickets for the group.';
-  return null;
+  const eligibleGuests = guests.filter((person, i): person is Contact => !!person && !eligibility[i]);
+  const payment = resolvePayment(life, eligibleGuests, option.price, initiated, payer, plan.guests.length === 1);
+  return payment.issue;
 }
 
-function settleShared(life: Life, plan: SharedPlan, initiated: boolean) {
+function sharedOpening(plan: SharedPlan, option: SharedChoice, names: string, random: ReturnType<typeof npcRandom>) {
+  const venue = option.venue ? ` at ${option.venue}` : '';
+  if (plan.activity === 'books') {
+    return random.pick([
+      `I discussed “${option.title}” with ${names}.`,
+      `${names} and I traded notes on “${option.title}.”`,
+      `I met up with ${names} to talk through “${option.title}.”`,
+    ]);
+  }
+  if (plan.activity === 'games') {
+    const title = option.title.toLowerCase();
+    return random.pick([
+      `I played ${title} games with ${names}.`,
+      `${names} and I spent a few rounds playing ${title} games.`,
+      `I set up a ${title} session with ${names}.`,
+    ]);
+  }
+  if (plan.activity === 'music') {
+    const title = option.title.toLowerCase();
+    return random.pick([
+      `I listened to ${title} with ${names}.`,
+      `${names} and I put on some ${title} and relaxed.`,
+      `I shared a few ${title} tracks with ${names}.`,
+    ]);
+  }
+  if (plan.activity === 'cinema' || plan.activity === 'movie' || plan.activity === 'series') {
+    return random.pick([
+      `I watched ${option.title} with ${names}${venue}.`,
+      `${names} and I caught ${option.title}${venue}.`,
+      `I spent time watching ${option.title} alongside ${names}${venue}.`,
+    ]);
+  }
+  return random.pick([
+    `I got together with ${names} for ${option.title}${venue}.`,
+    `${names} and I went to ${option.title}${venue}.`,
+    `I met up with ${names} to take in ${option.title}${venue}.`,
+  ]);
+}
+
+function guestReactionLine(person: Contact, weight: number, fit: number, random: ReturnType<typeof npcRandom>) {
+  if (weight >= .60) {
+    if (fit < -1) {
+      return random.pick([
+        `It wasn’t usually ${person.name}’s kind of thing, yet we still had a warm, easy time together.`,
+        `Even with different tastes, catching up with ${person.name} made the outing worthwhile.`,
+        `${person.name} came mainly for the company, and we got along smoothly.`,
+      ]);
+    }
+    return random.pick([
+      `${person.name} and I had a great time together.`,
+      `Conversation came easily with ${person.name} afterward.`,
+      `Spending time with ${person.name} made the outing feel memorable.`,
+    ]);
+  }
+  if (weight < 0) {
+    if (fit >= 2) {
+      return random.pick([
+        `Even though ${person.name} usually likes this sort of thing, the mood never quite clicked.`,
+        `${person.name} seemed distracted despite the shared interest, and things felt a bit off.`,
+      ]);
+    }
+    return random.pick([
+      `Things felt a little awkward with ${person.name}.`,
+      `The outing felt tense at points with ${person.name}.`,
+    ]);
+  }
+  if (fit >= 2) {
+    return random.pick([
+      `${person.name} and I both usually enjoy this, though today stayed fairly low-key.`,
+      `It was a calm visit with ${person.name}, even if neither of us got too swept up in it.`,
+    ]);
+  }
+  return random.pick([
+    `It was a low-key visit with ${person.name}.`,
+    `${person.name} and I kept things relaxed and unhurried.`,
+    `It was an easygoing way to catch up with ${person.name}.`,
+  ]);
+}
+
+function settleShared(life: Life, plan: SharedPlan, initiated: boolean, requestedPayer?: InvitationPayer) {
   const option = sharedChoice(life, plan.activity, plan.ref)!;
+  const preliminaryGuests = plan.guests.map((id) => findContact(life, id)).filter((person): person is Contact => !!person);
+  const previewPayment = resolvePayment(life, preliminaryGuests, option.price, initiated, requestedPayer);
+  const chargeByPerson = new Map(previewPayment.npcCharges.map((entry) => [entry.person.id, entry.amount]));
+
   const accepted: { person: Contact; quality: ReturnType<typeof contextualOutcome>; fit: number }[] = [];
   const declined: string[] = [];
   for (const id of plan.guests) {
@@ -132,72 +437,116 @@ function settleShared(life: Life, plan: SharedPlan, initiated: boolean) {
       declined.push(`${person.name} couldn’t join. ${disqualified}`);
       continue;
     }
-    const occasion = { key: recreationKey, location: 'local', demanding: requiresTime(plan.activity, option), group: plan.guests, topic: option.ref } as const;
-    const absent = availability(life, person, occasion);
+    const attempt = inviteCount(life, id);
+    const npcOwnCost = chargeByPerson.get(id) ?? 0;
+    const occasion = {
+      key: recreationKey, location: 'local', demanding: requiresTime(plan.activity, option),
+      group: plan.guests, topic: `${option.ref}:${attempt}`, cost: npcOwnCost,
+    } as const;
+    const absent = availability(life, person, occasion) ??
+      (npcOwnCost > 0 && !npcCanAfford(life, person, npcOwnCost) ? { reason: 'They couldn’t fit the ticket into their budget right now.' } : null);
     const fit = sharedInterestFit(life, person, option.topics);
-    const chance = 54 + person.bond.affection * .22 + person.bond.familiarity * .15 + fit * 2 - person.bond.resentment * .35;
-    const accepts = initiated || npcRandom(life, `recreation-response:${id}`, life.year).integer(1, 100) <= chance;
-    if (!life.usedActions.includes(inviteKey(id))) life.usedActions.push(inviteKey(id));
+    const profile = npcProfile(life, person);
+    const healthPenalty = person.health < 55 ? Math.round((55 - person.health) * .5) : 0;
+    const busyPenalty = requiresTime(plan.activity, option) && (profile.status === 'employed' || profile.status === 'student') ? 6 : 0;
+    const repeatPenalty = attempt * 11;
+    const chance = Math.max(12, Math.min(88,
+      56 + person.bond.affection * .20 + person.bond.familiarity * .14 + fit * 1.8 -
+      person.bond.resentment * .35 - healthPenalty - busyPenalty - repeatPenalty));
+    const accepts = initiated || npcRandom(life, `recreation-response:${id}:${option.ref}:${attempt}`, life.year).integer(1, 100) <= chance;
+    if (!initiated) life.usedActions.push(inviteKey(id));
     if (absent || !accepts) {
       trackConnection(life, id, recreationKey);
       declined.push(`${person.name} passed. ${absent?.reason ?? 'They weren’t up for it this time.'}`);
     } else accepted.push({ person, quality: contextualOutcome(life, person, { ...occasion, affinity: fit }), fit });
   }
+
   const missingCaregiver = needsCaregiver(life, option) && !accepted.some(({ person }) => canAccompanyChild(life, person));
   if (!accepted.length || missingCaregiver) {
     recordNotice(life, 'community', 'Plans Fell Through', [missingCaregiver ? 'I needed a caregiver to come along, so I called off the outing.' :
       'We didn’t end up getting together.', ...declined].join(' '));
     return undefined;
   }
-  const cost = option.price * (accepted.length + 1);
+
+  const acceptedPeople = accepted.map(({ person }) => person);
+  const finalPayment = resolvePayment(life, acceptedPeople, option.price, initiated, requestedPayer, plan.guests.length === 1);
+  if (finalPayment.issue || finalPayment.npcCharges.some(({ person, amount }) => !npcCanAfford(life, person, amount))) {
+    recordNotice(life, 'community', 'Plans Fell Through', [finalPayment.issue ?? 'We couldn’t work out the ticket costs in the end.', ...declined].join(' '));
+    return undefined;
+  }
+
+  // Deduct NPC ticket shares once for attendees/funders only; player share is deducted once inside recordEntertainment.
+  for (const { person, amount } of finalPayment.npcCharges) {
+    if (amount > 0) ensureNpc(life, person).savings = Math.max(0, ensureNpc(life, person).savings - amount);
+  }
+  const cost = finalPayment.playerCost;
   const { benefit, sequence } = useLeisureAllowance(life, cost);
   const city = entertainmentCity(life);
   const random = npcRandom(life, `shared-recreation:${option.ref}:${sequence}`, life.year);
   const { health, happiness, stress } = life.character.attributes;
   const outcome = recreationOutcome(51 + interestModifier(life, option.topics) + (happiness - 50) / 8 -
     (100 - health) / 13 - stress / 11 + random.integer(-26, 29));
-  const names = introductionsList(accepted.map(({ person }) => person));
-  const opening = plan.activity === 'books' ? `I discussed “${option.title}” with ${names}.` :
-    plan.activity === 'games' ? `I played ${option.title.toLowerCase()} games with ${names}.` :
-    plan.activity === 'music' ? `I listened to ${option.title.toLowerCase()} with ${names}.` :
-    plan.activity === 'cinema' || plan.activity === 'movie' || plan.activity === 'series' ? `I watched ${option.title} with ${names}${option.venue ? ` at ${option.venue}` : ''}.` :
-      `I got together with ${names} for ${option.title}${option.venue ? ` at ${option.venue}` : ''}.`;
-  const reaction = { favorite: 'I kept thinking about it afterward.', enjoyed: 'I enjoyed what we picked.',
-    quiet: 'It was an easy way to spend some time.', disappointed: 'I would have picked something different next time.' }[outcome];
-  const story = [opening, reaction, ...accepted.map(({ person, quality }) =>
-    quality.weight >= .60 ? `${person.name} and I had a good time together.` :
-      quality.weight < 0 ? `Things felt a little awkward with ${person.name}.` : `It was a low-key visit with ${person.name}.`), ...declined].join(' ');
+  const names = introductionsList(acceptedPeople);
+  const opening = sharedOpening(plan, option, names, random);
+  const reactions = {
+    favorite: ['I kept thinking about it afterward.', 'It turned out to be one of the highlights of my year.', 'I was glad we picked it.'],
+    enjoyed: ['I enjoyed what we picked.', 'It was a good choice for the day.', 'I came away in a lighter mood.'],
+    quiet: ['It was an easy way to spend some time.', 'Nothing stood out dramatically, yet it felt restful.', 'We kept the pace relaxed.'],
+    disappointed: ['I would have picked something different next time.', 'It didn’t quite live up to what I expected.', 'I found myself losing focus partway through.'],
+  }[outcome];
+  const reaction = random.pick(reactions);
+  const hostTreated = finalPayment.npcCharges.find(({ role }) => role === 'host');
+  const parentFunded = finalPayment.npcCharges.find(({ role }) => role === 'parent');
+  const paymentNote = hostTreated ? `${hostTreated.person.name} treated me to the tickets.` :
+    parentFunded ? `${parentFunded.person.name} covered the tickets.` : undefined;
+
+  const story = [opening, reaction, paymentNote, ...accepted.map(({ person, quality, fit }) =>
+    guestReactionLine(person, quality.weight, fit, random)), ...declined].filter(Boolean).join(' ');
+
   const relationships = accepted.map(({ person, quality, fit }) => {
     const before = relationshipSnapshot(life, person);
+    const prior = sharedCountThisYear(life, person.id);
+    const bondScale = prior === 0 ? 1 : prior === 1 ? .6 : prior === 2 ? .3 : 0;
+    const effective = quality.weight > 0 ? quality.weight * bondScale : quality.weight;
     trackConnection(life, person.id, recreationKey);
-    person.bond.affection = clamp(person.bond.affection + Math.round(3 * quality.weight));
-    person.bond.trust = clamp(person.bond.trust + Number(quality.weight >= .75));
-    person.bond.familiarity = clamp(person.bond.familiarity + Math.round(2 * Math.max(0, quality.weight)));
-    recordSocialExperience(life, person, recreationKey, quality.weight, story);
+    person.bond.affection = clamp(person.bond.affection + Math.round(3 * effective));
+    person.bond.trust = clamp(person.bond.trust + Number(effective >= .75));
+    person.bond.familiarity = clamp(person.bond.familiarity + Math.round(2 * Math.max(0, effective)));
+    recordSocialExperience(life, person, recreationKey, effective, story);
     remember(life, person, story);
-    friendshipExperience(life, person, quality.weight);
+    friendshipExperience(life, person, effective);
     learnNpcPreference(life, person, option.topics, quality.weight + fit / 20);
     return relationshipResult(life, person, before);
   });
-  const party = { mode: plan.mode, guests: accepted.map(({ person }) => recreationGuest(person)), cost, unitPrice: option.price };
-  groupSocialLinks(life, accepted.map(({ person }) => person), option.venue ? `at ${option.venue}` : 'during a shared activity');
+
+  const party = { mode: plan.mode, guests: acceptedPeople.map((person) => recreationGuest(person)), cost, unitPrice: option.price };
+  groupSocialLinks(life, acceptedPeople, option.venue ? `at ${option.venue}` : 'during a shared activity');
   const notice = recordEntertainment(life, 'community', plan.mode === 'family' ? 'Family Recreation' : 'Shared Entertainment', story,
     { kind: 'entertainment', activity: plan.activity, ref: plan.ref, city, sequence, party }, outcome, cost,
-    { happiness: outcome === 'favorite' ? Math.ceil(3 * benefit) : outcome === 'enjoyed' ? Math.ceil(2 * benefit) : outcome === 'disappointed' ? -1 : 0,
+    { happiness: outcome === 'favorite' ? Math.ceil(3 * benefit) : outcome === 'enjoyed' ? Math.ceil(2 * benefit) : outcome === 'disappointed' && benefit > 0 ? -1 : 0,
       stress: outcome === 'favorite' || outcome === 'enjoyed' ? -Math.ceil(2 * benefit) : 0 });
   notice.relationships = relationships;
   for (const topic of option.topics) discoverInterest(life, topic, outcome, option.ref);
   return sequence;
 }
 
+function invitationPayerFor(life: Life, invitation: RecreationInvitation): InvitationPayer {
+  if (invitation.payer) return invitation.payer;
+  const option = sharedChoice(life, invitation.plan.activity, invitation.plan.ref);
+  return option && option.price > 0 && invitation.quote === option.price * 2 ? 'player' : 'split';
+}
+
 export function invitationIssue(life: Life, invitation: RecreationInvitation) {
   if (invitation.status !== 'pending' || invitation.year !== life.year || invitation.city !== entertainmentCity(life)) return 'This invitation has expired.';
-  const issue = sharedPlanIssue(life, invitation.plan, true);
+  const payer = invitationPayerFor(life, invitation);
+  const issue = sharedPlanIssue(life, invitation.plan, true, payer);
   if (issue) return issue;
   const person = findContact(life, invitation.initiator.id)!;
   const option = sharedChoice(life, invitation.plan.activity, invitation.plan.ref)!;
-  if (sharedQuote(life, invitation.plan) !== invitation.quote) return 'The original price is no longer available.';
-  return availability(life, person, { key: recreationKey, location: 'local', demanding: requiresTime(invitation.plan.activity, option) })?.reason ?? null;
+  const payment = sharedPaymentPreview(life, invitation.plan, { initiated: true, payer });
+  if (!payment || payment.playerCost !== invitation.quote) return 'The original price is no longer available.';
+  const hostCharge = payment.npcCharges.find(({ person: charged }) => charged.id === person.id)?.amount ?? 0;
+  return availability(life, person, { key: recreationKey, location: 'local', demanding: requiresTime(invitation.plan.activity, option), cost: hostCharge })?.reason ?? null;
 }
 
 export function expireRecreationInvitation(life: Life) {
@@ -220,18 +569,45 @@ export function offerRecreationInvitation(life: Life) {
     .sort((a, b) => a.tier - b.tier || b.person.bond.familiarity - a.person.bond.familiarity).slice(0, 8);
   const options = (['cinema', 'movie', 'games', 'music', 'museum', 'books', 'concert'] as const)
     .flatMap((activity) => sharedChoices(life, activity).slice(0, 3).map((option) => ({ activity, option })));
-  const candidates = people.flatMap(({ person }) => options.map(({ activity, option }) => ({
-      person, option, weight: sharedInterestFit(life, person, option.topics) + random.integer(0, 15),
-      plan: { activity, ref: option.ref, guests: [person.id], mode: isFamily(life, person.id) ? 'family' : 'social' } satisfies SharedPlan,
-    })));
-  const selected = candidates.sort((a, b) => b.weight - a.weight).find(({ plan, person, option }) => !sharedPlanIssue(life, plan, true) &&
-    !availability(life, person, { key: recreationKey, location: 'local', demanding: requiresTime(plan.activity, option) }));
+  const candidates = people.flatMap(({ person }) => options.map(({ activity, option }) => {
+    const plan: SharedPlan = { activity, ref: option.ref, guests: [person.id], mode: isFamily(life, person.id) ? 'family' : 'social' };
+    let payer: InvitationPayer = 'split';
+    if (option.price > 0) {
+      if (life.character.age < 18 && canAccompanyChild(life, person) && npcCanAfford(life, person, option.price * 2)) {
+        payer = 'parent';
+      } else if (person.age >= 18 && npcCanAfford(life, person, option.price * 3)) {
+        const treatChance = activeFor(life, person.id) ? .35 : isFamily(life, person.id) ? .30 : .22;
+        if (npcRandom(life, `recreation-treat:${person.id}:${option.ref}`, life.year).next() < treatChance) payer = 'host';
+      }
+      if (payer === 'split' && life.character.age < 18 && life.character.bank < option.price && availableParentFunder(life, option.price, [person])) {
+        payer = 'parent';
+      }
+    }
+    return { person, option, payer, weight: sharedInterestFit(life, person, option.topics) + random.integer(0, 15), plan };
+  }));
+  const selected = candidates.sort((a, b) => b.weight - a.weight).find(({ plan, person, option, payer }) => {
+    if (sharedPlanIssue(life, plan, true, payer)) return false;
+    const payment = sharedPaymentPreview(life, plan, { initiated: true, payer });
+    const hostCost = payment?.npcCharges.find(({ person: charged }) => charged.id === person.id)?.amount ?? 0;
+    return !availability(life, person, { key: recreationKey, location: 'local', demanding: requiresTime(plan.activity, option), cost: hostCost });
+  });
   if (!selected) return;
-  const notice = recordNotice(life, 'community', 'Recreation Invitation',
-    `${selected.person.name} invited me to ${selected.plan.activity === 'books' ? 'discuss' : 'join them for'} ${selected.option.title}.`);
-  recreationSocialState(life).invitation = { id: `recreation-${life.year}`, city: entertainmentCity(life), year: life.year,
+  const payment = sharedPaymentPreview(life, selected.plan, { initiated: true, payer: selected.payer })!;
+  const verb = selected.plan.activity === 'books' ? 'discuss' : selected.plan.activity === 'games' ? 'play' : 'join them for';
+  const inviteText = selected.payer === 'host' ? random.pick([
+    `${selected.person.name} invited me to ${verb} ${selected.option.title} and offered to cover the tickets.`,
+    `${selected.person.name} asked if I wanted to ${verb} ${selected.option.title} — their treat.`,
+  ]) : random.pick([
+    `${selected.person.name} invited me to ${verb} ${selected.option.title}.`,
+    `${selected.person.name} reached out to see if I’d like to ${verb} ${selected.option.title}.`,
+    `${selected.person.name} suggested getting together to ${verb} ${selected.option.title}.`,
+  ]);
+  const notice = recordNotice(life, 'community', 'Recreation Invitation', inviteText);
+  recreationSocialState(life).invitation = {
+    id: `recreation-${life.year}`, city: entertainmentCity(life), year: life.year,
     initiator: recreationGuest(selected.person), plan: selected.plan, title: selected.option.title,
-    quote: selected.option.price * 2, status: 'pending', entry: notice.entry };
+    quote: payment.playerCost, payer: selected.payer, status: 'pending', entry: notice.entry,
+  };
   learnNpcPreference(life, selected.person, selected.option.topics);
 }
 
@@ -263,13 +639,18 @@ function shareProject(life: Life, projectId: string, personId: string) {
     recordNotice(life, 'community', 'Maybe Another Time', `I offered to show ${person.name} “${project.title}.” ${absent.reason}`);
     return null;
   }
+  const random = npcRandom(life, `project-audience:${project.id}:${person.id}`, life.year);
   const score = project.quality! * .56 + (npcRecreationAffinity(life, person, topic) ?? 50) * .18 + quality.weight * 14 +
-    npcRandom(life, `project-audience:${project.id}:${person.id}`, life.year).integer(-19, 24);
+    random.integer(-19, 24);
   const reaction = score >= 76 ? 'admired' : score >= 60 ? 'encouraging' : score >= 45 ? 'constructive' : score >= 30 ? 'polite' : 'limited';
-  const response = { admired: 'They wanted to hear how I had made it.', encouraging: 'They encouraged me to keep going.',
-    constructive: 'They offered a thoughtful suggestion.', polite: 'They thanked me for sharing it.',
-    limited: 'They took a quick look and changed the subject.' }[reaction];
-  const story = `I shared “${project.title}” with ${person.name}. ${response}`;
+  const responses = {
+    admired: ['They wanted to hear how I had made it.', 'They lingered over the details and asked about my process.', 'They seemed genuinely impressed by how it turned out.'],
+    encouraging: ['They encouraged me to keep going.', 'They pointed out a part they liked and urged me to make another.', 'They seemed glad I’d stuck with it.'],
+    constructive: ['They offered a thoughtful suggestion.', 'They shared a helpful idea for how I might build on it next time.', 'They gave candid, practical feedback.'],
+    polite: ['They thanked me for sharing it.', 'They smiled and asked how long it had taken me.', 'They gave it a friendly look before we moved on to other topics.'],
+    limited: ['They took a quick look and changed the subject.', 'It didn’t seem to catch their interest, and we talked about something else.', 'They nodded briefly without much to add.'],
+  }[reaction];
+  const story = `I shared “${project.title}” with ${person.name}. ${random.pick(responses)}`;
   const before = relationshipSnapshot(life, person);
   const change = Math.max(0, quality.weight) * (score >= 60 ? 1 : .35);
   person.bond.affection = clamp(person.bond.affection + Math.round(change * 2));
@@ -302,7 +683,7 @@ export function performSocialRecreation(life: Life, action: SocialRecreationActi
   const issue = invitationIssue(life, invitation);
   if (issue) return issue;
   if (action.quote !== invitation.quote || action.sequence !== recreationSequence(life)) return 'Review the invitation again.';
-  const sequence = settleShared(life, invitation.plan, true);
+  const sequence = settleShared(life, invitation.plan, true, invitationPayerFor(life, invitation));
   state.invitation = { ...invitation, status: sequence === undefined ? 'expired' : 'accepted', ...(sequence !== undefined && { sequence }) };
   return null;
 }
