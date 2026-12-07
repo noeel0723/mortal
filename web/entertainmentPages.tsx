@@ -69,7 +69,7 @@ export function EntertainmentPageView({ life, page, detail, go }: { life: Life; 
   if (page === 'shared-recreation') {
     const divider = detail?.indexOf('~') ?? -1;
     const kind = divider >= 0 ? detail?.slice(0, divider) : detail;
-    return <div className="hobby-details"><SharedOutingForm life={life} initialActivity={sharedContentFor(kind)}
+    return <div className="shared-outing-page"><SharedOutingForm life={life} initialActivity={sharedContentFor(kind)}
       initialRef={divider >= 0 ? detail?.slice(divider + 1) : undefined} onSaved={() => go('entertainment')} /></div>;
   }
   if (page === 'recreation-invitation') return <RecreationInvitationView life={life} />;

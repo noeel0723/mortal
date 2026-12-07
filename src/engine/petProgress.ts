@@ -23,19 +23,19 @@ function progressNeeds(life: Life, pet: Pet, funded: number, shared: boolean, te
   const irritation = activePetConditions(pet).some(({ id }) => id === 'skin-irritation');
   const { fundedFloor, persistentShortfall } = petCareBalance;
   const difficultYears = Math.max(0, pet.care.shortfallYears - persistentShortfall + 1);
-  const uncovered = (1 - funded) * (difficultYears > 0 ? 1 : .65);
-  // Funded routine care provides a floor. Manual sessions can leave a pet above it.
+  const uncovered = (1 - funded) * (difficultYears > 0 ? 1 : .55);
+  // Funded annual care automatically sustains baseline needs; manual sessions give extra bonding and polish.
   function maintain(value: number, loss: number, floor: number) {
     return clamp(Math.round(Math.max(floor, value - loss)));
   }
-  needs.nutrition = maintain(needs.nutrition, 9 + 15 * uncovered + (digestive ? 5 : 0), fundedFloor.nutrition - 53 * uncovered - (digestive ? 4 : 0));
-  needs.cleanliness = maintain(needs.cleanliness, 8 + grooming / 8 + 12 * uncovered + (irritation ? 5 : 0),
-    fundedFloor.cleanliness - 45 * uncovered - grooming / 10);
+  needs.nutrition = maintain(needs.nutrition, 8 + 15 * uncovered + (digestive ? 5 : 0), fundedFloor.nutrition - 52 * uncovered - (digestive ? 4 : 0));
+  needs.cleanliness = maintain(needs.cleanliness, 7 + grooming / 9 + 12 * uncovered + (irritation ? 5 : 0),
+    fundedFloor.cleanliness - 44 * uncovered - grooming / 14);
   const routine = temporaryCare === 'family' ? 7 : temporaryCare === 'boarding' ? -6 : 0;
-  needs.stimulation = maintain(needs.stimulation, 10 + (pet.energy + pet.intelligence) / 19,
-    fundedFloor.stimulation - 20 * uncovered - pet.energy / 20 + routine);
-  needs.attention = maintain(needs.attention, 15 - pet.independence / 14,
-    fundedFloor.attention - 12 * uncovered + pet.independence / 30 + routine);
+  needs.stimulation = maintain(needs.stimulation, 8 + (pet.energy + pet.intelligence) / 24,
+    fundedFloor.stimulation - 22 * uncovered - pet.energy / 30 + routine);
+  needs.attention = maintain(needs.attention, 10 - pet.independence / 16,
+    fundedFloor.attention - 14 * uncovered + pet.independence / 30 + routine);
   if (temporaryCare === 'boarding') {
     needs.nutrition = Math.max(needs.nutrition, Math.round(35 + funded * 23));
     needs.cleanliness = Math.max(needs.cleanliness, Math.round(34 + funded * 21));
@@ -54,9 +54,9 @@ function progressNeeds(life: Life, pet: Pet, funded: number, shared: boolean, te
   }
   const neglect = difficultYears > 0 && (comfort < 49 || needs.nutrition < 46);
   const consistent = comfort >= 59 && needs.attention >= 59;
-  const bondChange = neglect ? -Math.min(5, 1 + difficultYears) :
+  const bondChange = neglect ? -Math.min(4, 1 + difficultYears) :
     life.character.age <= 5 && pet.relationship < 55 ? 2 :
-      consistent && pet.relationship < 86 ? (pet.personality.includes('Affectionate') && needs.attention > 76 ? 3 : 1) : 0;
+      consistent && pet.relationship < 86 ? (pet.personality.includes('Affectionate') && needs.attention > 76 ? 2 : 1) : 0;
   pet.relationship = clamp(pet.relationship + bondChange);
 }
 

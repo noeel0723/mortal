@@ -58,19 +58,32 @@ function interactionResult(life: Life, pet: Pet, interaction: Exclude<PetInterac
         status === 'Critical' || status === 'Serious' ? `I brought food closer so ${name} didn’t have to leave the resting spot.` :
           `I made time for ${name}’s meal before getting back to my own routine.`] };
     case 'play': {
-      const game = pet.species === 'cat' ? 'a wand toy' : 'a favorite toy';
-      return { needs: { stimulation: gentle ? 11 : 15 + Math.round(energy / 14), attention: 7 },
-        happiness: 3 + Number(playful) + Math.round(social * 2), bond: 1 + Math.round(social * 2),
-        player: { happiness: 1 }, stories: gentle ? [
+      const cat = pet.species === 'cat';
+      const curious = personality.includes('Curious');
+      const stimulation = cat ?
+        (gentle ? 12 : 16 + Math.round((energy + pet.intelligence) / 24)) :
+        (gentle ? 11 : 15 + Math.round(energy / 14));
+      return {
+        needs: { stimulation, attention: 7 },
+        happiness: 3 + Number(playful || (cat && curious)) + Math.round(social * 2),
+        bond: 1 + Math.round(social * 2),
+        player: { happiness: 1 },
+        stories: gentle ? [
           stage === 'Senior' ? `I kept the game short so ${name} could rest whenever ${pronoun} wanted.` : `I played a quiet game with ${name} and took plenty of breaks.`,
-          `We played close to ${name}’s resting spot, where ${pronoun} could set the pace.`,
-          `I moved the toy slowly and ended the game while ${name} was still comfortable.`,
+          cat ? `I set up a quiet hiding spot and moved a soft wand toy slowly so ${name} could set the pace.` : `We played close to ${name}’s resting spot, where ${pronoun} could set the pace.`,
+          `I kept things gentle and ended the game while ${name} was still comfortable.`,
+        ] : cat ? [
+          `I played with ${name} using a wand toy and let ${pronoun} stalk it across the room.`,
+          curious ? `I set out a puzzle toy for ${name}, who spent a while figuring out how to get the treats inside.` :
+            `${name} watched from the edge of the room before darting in to join the game.`,
+          playful ? `${name} was still batting at the toy just as I put it away.` :
+            `I set up a cozy spot for ${name} to explore and let ${pronoun} decide when playtime was over.`,
         ] : [
-          `I played with ${name} using ${game}.`,
-          pet.species === 'cat' ? `${name} watched from the edge of the room before joining the game.` :
-            `${name} brought a toy over, and we spent a while playing together.`,
+          `I played with ${name} using a favorite toy.`,
+          `${name} brought a toy over, and we spent a while playing together.`,
           playful ? `${name} was ready to start another round just as I put the toy away.` : `I let ${name} choose when we were done playing.`,
-        ] };
+        ],
+      };
     }
     case 'spend-time': return {
       needs: { attention: 19 + Math.round(social * 8) + (affectionate ? 5 : 0) }, happiness: 3 + Number(affectionate),
@@ -133,7 +146,10 @@ export function runPetInteraction(life: Life, pet: Pet, interaction: PetInteract
   } else {
     result = interactionResult(life, pet, interaction);
   }
-  const scale = 1 - (session - 1) * .22;
+  const totalUsed = Object.values(pet.care.sessions).reduce((sum, count) => sum + (count ?? 0), 0);
+  const sessionScale = session === 1 ? 1 : session === 2 ? .55 : .25;
+  const totalScale = totalUsed < 3 ? 1 : totalUsed < 6 ? .6 : totalUsed < 9 ? .3 : .1;
+  const scale = sessionScale * totalScale;
   for (const need of Object.keys(result.needs ?? {}) as (keyof PetCare['needs'])[]) {
     pet.care.needs[need] = clamp(pet.care.needs[need] + Math.round((result.needs?.[need] ?? 0) * scale));
   }

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { entertainmentTitles } from '../src/data/entertainment';
 import { money } from '../src/i18n/en';
+import { entertainmentCity } from '../src/engine/entertainment';
 import { recreationSequence } from '../src/engine/lifestyleProgress';
 import { personalProjects } from '../src/engine/personalHobbies';
 import type { InteractionRow } from '../src/contactView';
@@ -10,14 +11,37 @@ import { invitationIssue, invitationPaymentPreview, projectSharingIssue, recreat
   sharedChoices, sharedPaymentPreview, sharedPlanIssue } from '../src/engine/socialRecreation';
 import type { SharedContent, SharedPlan } from '../src/engine/socialRecreationTypes';
 import type { Contact, Life } from '../src/engine/types';
+import type { Emoji } from '../src/theme/tokens';
 import { useGame } from './browserStore';
 import { DetailDialog } from './detailDialog';
 import { FlatDirectory, MenuRow } from './playDirectory';
-import { Button, Feedback, Rows } from './ui';
+import { Button, Feedback, Icon, Rows } from './ui';
 
 type GroupChoice = 'single' | 'family' | 'group';
 const invitationStatus = { pending: 'Waiting for your response', accepted: 'Accepted', declined: 'Declined', expired: 'Expired' } as const;
 export const sharedContentFor = (value?: string) => sharedCategories.find((item) => item === value);
+
+const activityIcon: Record<SharedContent, Emoji> = {
+  cinema: 'cinema', movie: 'cinema', series: 'camera', documentary: 'study', sports: 'football',
+  games: 'chess', music: 'music', concert: 'singing', museum: 'art', 'local-event': 'party', books: 'library',
+};
+
+const selectionLabels: Record<SharedContent, string> = {
+  cinema: 'Film', movie: 'Movie', series: 'Series', documentary: 'Documentary', sports: 'Broadcast',
+  games: 'Game', music: 'Music', concert: 'Concert', museum: 'Exhibition', 'local-event': 'Event', books: 'Book',
+};
+
+const groupLabels: Record<GroupChoice, string> = {
+  single: 'Invite Someone',
+  family: 'Family Outing',
+  group: 'Group Activity',
+};
+
+function pickDifferent<T>(items: readonly T[], current?: T) {
+  if (!items.length) return undefined;
+  const pool = items.length > 1 && current !== undefined ? items.filter((item) => item !== current) : items;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
 
 function canPlanContactOuting(life: Life, person: Contact, activity: SharedContent) {
   return sharedChoices(life, activity).some(({ ref }) =>
@@ -28,64 +52,159 @@ export function SharedOutingForm({ life, onSaved, person, initialActivity, initi
   life: Life; onSaved?: () => void; person?: Contact; initialActivity?: SharedContent; initialRef?: string;
 }) {
   const { busy, dispatch, problem } = useGame();
-  const [activity, setActivity] = useState<SharedContent>(initialActivity ?? 'movie');
+  const fieldId = useId();
+  const [activity, setActivity] = useState<SharedContent>(initialActivity ?? (life.character.age >= 8 ? 'cinema' : 'movie'));
   const [ref, setRef] = useState(initialRef ?? '');
   const [group, setGroup] = useState<GroupChoice>('single');
   const [selected, setSelected] = useState<string[]>(person ? [person.id] : []);
   const mode = group === 'family' ? 'family' : 'social';
   const maximum = group === 'single' ? 1 : 3;
   const categories = person ? sharedCategories.filter((category) => canPlanContactOuting(life, person, category)) : sharedCategories;
-  const choices = sharedChoices(life, activity, ref).filter((item) => !person ||
-    !sharedPlanIssue(life, { activity, ref: item.ref, guests: [person.id], mode: 'social' }));
+  const activeActivity = categories.includes(activity) ? activity : categories[0] ?? 'cinema';
+  const choices = sharedChoices(life, activeActivity, ref).filter((item) => !person ||
+    !sharedPlanIssue(life, { activity: activeActivity, ref: item.ref, guests: [person.id], mode: 'social' }));
   const option = choices.find((item) => item.ref === ref) ?? choices.find((item) => !item.issue && life.character.age >= item.age) ?? choices[0];
   const contacts = recreationContacts(life, mode);
-  const plan: SharedPlan = { activity, ref: option?.ref ?? '', guests: selected, mode };
+  const validSelected = person ? [person.id] : selected.filter((id) => contacts.some((guest) => guest.id === id));
+  const plan: SharedPlan = { activity: activeActivity, ref: option?.ref ?? '', guests: validSelected, mode };
   const issue = option ? sharedPlanIssue(life, plan) : 'No current listings are available.';
   const payment = option ? sharedPaymentPreview(life, plan) : undefined;
   const quote = payment?.playerCost;
+  const eligibleChoices = choices.filter((item) => !item.issue && life.character.age >= item.age);
+  const eligibleContacts = contacts.filter((guest) => !option || guest.age >= option.age);
+
   const changeGroup = (value: GroupChoice) => {
     setGroup(value);
-    setSelected(value === 'family' ? [] : value === 'single' ? selected.slice(0, 1) : selected);
+    const nextContacts = recreationContacts(life, value === 'family' ? 'family' : 'social');
+    const kept = selected.filter((id) => nextContacts.some((guest) => guest.id === id));
+    setSelected(value === 'single' ? kept.slice(0, 1) : kept);
   };
-  return <form className="activity-form field-grid shared-outing-form" onSubmit={(event) => {
+
+  const pickRandomActivity = () => {
+    const picked = pickDifferent(categories, activeActivity);
+    if (picked) { setActivity(picked); setRef(''); }
+  };
+
+  const pickRandomChoice = () => {
+    const picked = pickDifferent(eligibleChoices.length ? eligibleChoices : choices, option);
+    if (picked) setRef(picked.ref);
+  };
+
+  const pickRandomGuests = () => {
+    if (!eligibleContacts.length) return;
+    if (maximum === 1) {
+      const current = eligibleContacts.find((guest) => guest.id === validSelected[0]);
+      const picked = pickDifferent(eligibleContacts, current);
+      if (picked) setSelected([picked.id]);
+      return;
+    }
+    const shuffled = [...eligibleContacts].sort(() => Math.random() - .5);
+    const target = Math.min(maximum, shuffled.length);
+    const count = target <= 1 ? target : Math.max(2, Math.floor(Math.random() * target) + 1);
+    setSelected(shuffled.slice(0, count).map((guest) => guest.id));
+  };
+
+  const formContent = <form className="activity-form field-grid shared-outing-form" onSubmit={(event) => {
     event.preventDefault();
     if (!busy && !issue && quote !== undefined) {
       void dispatch({ type: 'share-entertainment', plan, quote, sequence: recreationSequence(life) }).then((saved) => { if (saved) onSaved?.(); });
     }
   }}>
-    {!person && <label>Plans<select value={group} onChange={(event) => {
-      const value = event.target.value;
-      if (value === 'single' || value === 'family' || value === 'group') changeGroup(value);
-    }}>
-      <option value="single">Invite Someone</option><option value="family">Family Outing</option><option value="group">Group Activity</option>
-    </select></label>}
-    <label>Activity<select value={activity} onChange={(event) => {
-      const next = sharedContentFor(event.target.value);
-      if (next) { setActivity(next); setRef(''); }
-    }}>{categories.map((id) => <option value={id} key={id}>{entertainmentTitles[id]}</option>)}</select></label>
-    <label>Selection<select value={option?.ref ?? ''} onChange={(event) => setRef(event.target.value)}>
-      {!choices.length && <option value="">No listings</option>}
-      {choices.map((item) => <option key={item.ref} value={item.ref}>{item.title}{item.price ? ` · ${money(item.price)}/person` : ''}</option>)}
-    </select></label>
-    {person ? <Rows items={[{ label: 'Guest', value: person.name }]} /> : <fieldset className="shared-outing-guests">
-      <legend>{maximum === 1 ? 'Guest' : 'Guests (up to 3)'}</legend>
-      {!contacts.length && <p>No eligible contacts are available here.</p>}
-      {contacts.map((guest) => <label key={guest.id}>
-        <input type={maximum === 1 ? 'radio' : 'checkbox'} name="guest" checked={selected.includes(guest.id)}
-          disabled={!selected.includes(guest.id) && (maximum > 1 && selected.length >= maximum)}
-          onChange={() => setSelected(maximum === 1 ? [guest.id] : selected.includes(guest.id) ?
-            selected.filter((id) => id !== guest.id) : [...selected, guest.id])} />{guest.name}
-        {option && guest.age < option.age && <small>Requires age {option.age}</small>}
-      </label>)}
-    </fieldset>}
-    {option && <Rows items={[
-      ...(option.venue ? [{ label: 'Venue', value: option.venue }] : []),
-      { label: 'Your cost', value: quote ? money(quote) : 'Free' },
-      ...(option.price > 0 && payment ? [{ label: 'Payment', value: payment.summary }] : []),
-    ]} />}
+    {!person && <div className="shared-outing-field">
+      <div className="shared-outing-head">
+        <label htmlFor={`${fieldId}-plan`}>Plans</label>
+      </div>
+      <select id={`${fieldId}-plan`} value={group} onChange={(event) => {
+        const value = event.target.value;
+        if (value === 'single' || value === 'family' || value === 'group') changeGroup(value);
+      }}>
+        {(['single', 'family', 'group'] as const).map((key) => (
+          <option key={key} value={key}>{groupLabels[key]}</option>
+        ))}
+      </select>
+    </div>}
+
+    <div className="shared-outing-field">
+      <div className="shared-outing-head">
+        <label htmlFor={`${fieldId}-activity`}>Activity</label>
+        {categories.length > 1 && <button type="button" className="shared-outing-link" disabled={busy} onClick={pickRandomActivity}>Random</button>}
+      </div>
+      <select id={`${fieldId}-activity`} value={activeActivity} onChange={(event) => {
+        const next = sharedContentFor(event.target.value);
+        if (next) { setActivity(next); setRef(''); }
+      }}>
+        {categories.map((id) => <option value={id} key={id}>{entertainmentTitles[id]}</option>)}
+      </select>
+    </div>
+
+    <div className="shared-outing-field">
+      <div className="shared-outing-head">
+        <label htmlFor={`${fieldId}-selection`}>{selectionLabels[activeActivity]}</label>
+        {choices.length > 1 && <button type="button" className="shared-outing-link" disabled={busy} onClick={pickRandomChoice}>Random</button>}
+      </div>
+      <select id={`${fieldId}-selection`} value={option?.ref ?? ''} onChange={(event) => setRef(event.target.value)}>
+        {!choices.length && <option value="">No listings</option>}
+        {choices.map((item) => <option key={item.ref} value={item.ref}>{item.title}{item.price ? ` · ${money(item.price)}/person` : ' · Free'}</option>)}
+      </select>
+    </div>
+
+    <div className="shared-outing-field">
+      {person ? <>
+        <div className="shared-outing-head"><span className="shared-outing-label">Guest</span></div>
+        <p className="shared-outing-guest-static">{person.name}</p>
+      </> : maximum === 1 ? <>
+        <div className="shared-outing-head">
+          <label htmlFor={`${fieldId}-guest`}>Guest</label>
+          {eligibleContacts.length > 0 && <button type="button" className="shared-outing-link" disabled={busy} onClick={pickRandomGuests}>Random</button>}
+        </div>
+        <select id={`${fieldId}-guest`} value={validSelected[0] ?? ''} onChange={(event) => setSelected(event.target.value ? [event.target.value] : [])}>
+          <option value="">{contacts.length ? 'Choose a guest…' : 'No eligible contacts'}</option>
+          {contacts.map((guest) => (
+            <option key={guest.id} value={guest.id}>{guest.name}{option && guest.age < option.age ? ` (Age ${option.age}+)` : ''}</option>
+          ))}
+        </select>
+      </> : <>
+        <div className="shared-outing-head">
+          <span className="shared-outing-label">Guests ({validSelected.length}/{maximum})</span>
+          {eligibleContacts.length > 0 && <span className="shared-outing-actions">
+            <button type="button" className="shared-outing-link" disabled={busy} onClick={pickRandomGuests}>Random</button>
+            {validSelected.length > 0 && <button type="button" className="shared-outing-link" disabled={busy} onClick={() => setSelected([])}>Clear</button>}
+          </span>}
+        </div>
+        <div className="shared-outing-guest-list" role="group" aria-label="Guests">
+          {!contacts.length && <p className="shared-outing-hint">No eligible contacts available.</p>}
+          {contacts.map((guest) => <label key={guest.id} className="shared-outing-guest-item">
+            <input type="checkbox" checked={validSelected.includes(guest.id)}
+              disabled={!validSelected.includes(guest.id) && validSelected.length >= maximum}
+              onChange={() => setSelected(validSelected.includes(guest.id) ?
+                validSelected.filter((id) => id !== guest.id) : [...validSelected, guest.id])} />
+            <span>{guest.name}</span>
+            {option && guest.age < option.age && <small>Age {option.age}+</small>}
+          </label>)}
+        </div>
+      </>}
+    </div>
+
+    {option && <div className="shared-outing-summary">
+      <Rows items={[
+        ...(option.venue ? [{ label: 'Venue', value: option.venue }] : []),
+        { label: 'Your cost', value: quote ? money(quote) : 'Free' },
+        ...(option.price > 0 && payment ? [{ label: 'Payment', value: payment.summary }] : []),
+      ]} />
+    </div>}
     <Feedback error={problem} notice={issue} />
-    <Button kind="primary" type="submit" disabled={busy || !!issue}>Send Invitation</Button>
+    <Button kind="primary" type="submit" className="shared-outing-submit" disabled={busy || !!issue}>Send Invitation</Button>
   </form>;
+
+  if (person) return formContent;
+
+  return <section className="shared-outing-card" aria-labelledby={`${fieldId}-heading`}>
+    <header className="shared-outing-intro">
+      <h2 id={`${fieldId}-heading`}><Icon name={activityIcon[activeActivity]} /><span>Plan an Outing</span></h2>
+      <p>Choose an activity and invite someone in {entertainmentCity(life)}.</p>
+    </header>
+    {formContent}
+  </section>;
 }
 
 export function RecreationInvitationView({ life }: { life: Life }) {

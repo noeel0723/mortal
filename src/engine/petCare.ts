@@ -45,8 +45,27 @@ export const petSeverityLabels = { 1: 'Mild', 2: 'Moderate', 3: 'Severe' } as co
 export const petCareBalance = {
   shortfallThreshold: .75,
   persistentShortfall: 2,
-  fundedFloor: { nutrition: 77, cleanliness: 72, stimulation: 60, attention: 62 },
+  fundedFloor: { nutrition: 78, cleanliness: 74, stimulation: 68, attention: 68 },
 } as const;
+
+export type PetCareSummary = 'Well Cared For' | 'Needs Attention' | 'Neglected';
+
+export function petCareStatus(pet: Pet): PetCareSummary {
+  const { nutrition, cleanliness, stimulation, attention } = pet.care.needs;
+  const average = (nutrition + cleanliness + stimulation + attention) / 4;
+  const lowest = Math.min(nutrition, cleanliness, stimulation, attention);
+  if (pet.care.shortfallYears >= petCareBalance.persistentShortfall || average < 45 || nutrition < 42 || lowest < 30) {
+    return 'Neglected';
+  }
+  if (pet.care.shortfallYears > 0 || average < 65 || lowest < 52 || activePetConditions(pet).length > 0 || pet.happiness < 50 || pet.health < petHealthLimits.serious) {
+    return 'Needs Attention';
+  }
+  return 'Well Cared For';
+}
+
+export function petConditionChronic(life: Life, pet: Pet, condition: Pick<PetCondition, 'id'>) {
+  return condition.id === 'age-related-decline' || condition.id === 'joint-problems' && petLifeStage(life, pet) === 'Senior';
+}
 
 export function petConditionSeverity(condition: Pick<PetCondition, 'severity' | 'recovery'>): PetCondition['severity'] {
   return condition.recovery >= 74 ? 1 : condition.recovery >= 44 && condition.severity === 3 ? 2 : condition.severity;
@@ -63,7 +82,7 @@ export function petHealthStatus(pet: Pet) {
 }
 
 export function petConditionProgress(life: Life, pet: Pet, condition: PetCondition, gain: number): PetCondition {
-  const chronic = condition.id === 'age-related-decline' || condition.id === 'joint-problems' && petLifeStage(life, pet) === 'Senior';
+  const chronic = petConditionChronic(life, pet, condition);
   const recovery = Math.max(condition.recovery, Math.min(chronic ? 94 : 100, clamp(condition.recovery + gain)));
   const severity = petConditionSeverity({ ...condition, recovery });
   return recovery === 100 ? { ...condition, recovery, severity, status: 'recovered', resolvedYear: life.year } :

@@ -427,6 +427,7 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
 .pet-profile-section { display: grid; gap: .45rem; min-width: 0; }
 .pet-disclosure { min-width: 0; }
 .pet-disclosure[open] > summary { margin-block-end: .55rem; }
+.pet-disclosure .pet-meters { margin-block-end: .55rem; }
 .pet-disclosure .rows + .rows { margin-block-start: .45rem; }
 .pet-interactions { border: 1px solid var(--line); border-radius: .65rem; overflow: hidden; }
 .pet-interactions .play-row { min-height: 3.35rem; padding-block: .45rem; }
@@ -480,10 +481,86 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
 .prison-detail .data-row dd { overflow-wrap: anywhere; }
 .hobby-details { display: grid; gap: .8rem; padding-inline: var(--gutter); }
 .hobby-details .data-row dd { overflow-wrap: anywhere; }
-.shared-outing-guests { min-width: 0; max-height: 12rem; overflow-y: auto; margin: 0; padding: .55rem .7rem; }
-.shared-outing-guests label { display: flex; align-items: center; gap: .5rem; min-width: 0; overflow-wrap: anywhere; }
-.shared-outing-guests input { width: auto; min-height: 0; flex: 0 0 auto; }
-.shared-outing-guests small { margin-inline-start: auto; }
+.shared-outing-page { padding: .15rem var(--gutter) .75rem; }
+.shared-outing-card {
+  width: min(100%, 25rem);
+  margin-inline: auto;
+  border: 1px solid var(--line);
+  border-radius: .85rem;
+  background: var(--white);
+  overflow: hidden;
+}
+.shared-outing-intro {
+  display: grid;
+  gap: .2rem;
+  padding: .85rem 1rem .55rem;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+}
+.shared-outing-intro h2 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .38rem;
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.04rem;
+  font-weight: 760;
+}
+.shared-outing-intro h2 .emoji { font-size: 1.12rem; }
+.shared-outing-intro p { margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.35; }
+.shared-outing-card .shared-outing-form { padding: .75rem .95rem .9rem; gap: .62rem; }
+.shared-outing-form select { min-height: 2.3rem; padding: .42rem 1.85rem .42rem .6rem; font-size: .9rem; }
+.shared-outing-field { display: grid; gap: .24rem; }
+.shared-outing-head { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
+.shared-outing-head label, .shared-outing-label {
+  display: inline;
+  color: var(--ink);
+  font-size: .82rem;
+  font-weight: 700;
+}
+.shared-outing-hint { margin: 0; color: var(--muted); font-size: .8rem; }
+.shared-outing-actions { display: inline-flex; align-items: center; gap: .65rem; }
+.shared-outing-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--blue-dark);
+  font-size: .78rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: .14rem;
+  cursor: pointer;
+}
+.shared-outing-link:hover:not(:disabled) { color: var(--masthead); }
+.shared-outing-link:disabled { opacity: .5; cursor: default; }
+.shared-outing-guest-static {
+  margin: 0;
+  padding: .46rem .6rem;
+  border: 1px solid #cddced;
+  border-radius: .6rem;
+  background: #f9fbfe;
+  color: var(--ink);
+  font-size: .9rem;
+  font-weight: 600;
+}
+.shared-outing-guest-list {
+  display: grid;
+  gap: .3rem;
+  max-height: 8.5rem;
+  overflow-y: auto;
+  padding: .45rem .6rem;
+  border: 1px solid #cddced;
+  border-radius: .6rem;
+  background: #f9fbfe;
+}
+.shared-outing-guest-item { display: flex !important; align-items: center; gap: .48rem; min-width: 0; font-weight: 550 !important; font-size: .88rem !important; overflow-wrap: anywhere; }
+.shared-outing-guest-item input { width: auto; min-height: 0; padding: 0; flex: 0 0 auto; accent-color: var(--blue); }
+.shared-outing-guest-item small { margin-inline-start: auto; color: var(--muted); font-size: .76rem; }
+.shared-outing-summary .rows { margin: 0; padding: .1rem .65rem; border-radius: .55rem; background: var(--blue-soft); }
+.shared-outing-summary .data-row { padding-block: .34rem; font-size: .82rem; border-bottom: 1px solid #d7e7f8; }
+.shared-outing-summary .data-row:last-child { border-bottom: 0; }
+.shared-outing-submit { width: 100%; min-height: 2.55rem; justify-content: center; font-weight: 720; font-size: .92rem; }
 .prison-meters { display: grid; gap: .35rem; }
 .game-content:is([data-play-page="career"], [data-play-page="current-job"]) { background: var(--white); }
 .acquaintance-directory .directory-tools { background: var(--blue-soft); }

@@ -101,12 +101,13 @@ const needsCaregiver = (life: Life, option: SharedChoice) => !!option.venue && l
 const canAccompanyChild = (life: Life, person: Contact) =>
   caregiverAvailable(life, person) && legalCaregivers(life).includes(person.id);
 
-function availableParentFunder(life: Life, amount: number, preferGuests: readonly Contact[] = []) {
+function availableParentFunder(life: Life, amount: number, preferGuests: readonly Contact[] = [], excludeIds?: ReadonlySet<string>) {
   if (amount <= 0) return undefined;
-  const inParty = preferGuests.find((guest) => canAccompanyChild(life, guest) && npcCanAfford(life, guest, amount));
+  const inParty = preferGuests.find((guest) => !excludeIds?.has(guest.id) && canAccompanyChild(life, guest) && npcCanAfford(life, guest, amount));
   if (inParty) return inParty;
   if (life.character.age >= 18) return undefined;
   const parents = legalCaregivers(life).flatMap((id) => {
+    if (excludeIds?.has(id)) return [];
     const parent = findContact(life, id);
     return caregiverAvailable(life, parent) && npcCanAfford(life, parent, amount) ? [parent] : [];
   });
@@ -120,6 +121,51 @@ function availableParentFunder(life: Life, amount: number, preferGuests: readonl
   return ranked[0] && ranked[0].willingness >= 40 ? ranked[0].parent : undefined;
 }
 
+const chargePriority: Record<NpcCharge['role'], number> = { host: 3, parent: 2, self: 1 };
+
+function aggregateNpcCharges(raw: readonly NpcCharge[]) {
+  const byId = new Map<string, NpcCharge>();
+  for (const entry of raw) {
+    if (entry.amount <= 0) continue;
+    const existing = byId.get(entry.person.id);
+    if (existing) {
+      existing.amount += entry.amount;
+      if (chargePriority[entry.role] > chargePriority[existing.role]) existing.role = entry.role;
+    } else {
+      byId.set(entry.person.id, { ...entry });
+    }
+  }
+  const charges = [...byId.values()];
+  const totalNpcCost = charges.reduce((sum, entry) => sum + entry.amount, 0);
+  return { charges, totalNpcCost };
+}
+
+function finalizePayment(
+  life: Life,
+  guests: readonly Contact[],
+  unitPrice: number,
+  playerCost: number,
+  rawCharges: readonly NpcCharge[],
+  payer: InvitationPayer,
+  summary: string,
+  existingIssue: string | null = null,
+): SharedPayment {
+  const { charges, totalNpcCost } = aggregateNpcCharges(rawCharges);
+  const expectedTotal = unitPrice * (1 + guests.length);
+  let issue = existingIssue;
+  if (!issue && playerCost + totalNpcCost !== expectedTotal) {
+    issue = 'Ticket costs could not be covered for everyone.';
+  }
+  if (!issue && playerCost > 0 && life.character.bank < playerCost) {
+    issue = `You need ${money(playerCost)} for your share of the tickets.`;
+  }
+  if (!issue) {
+    const unable = charges.find(({ person, amount }) => !npcCanAfford(life, person, amount));
+    if (unable) issue = `${unable.person.name} cannot fit the ticket cost into their budget right now.`;
+  }
+  return { unitPrice, playerCost, npcCharges: charges, payer, summary, issue };
+}
+
 function resolvePayment(life: Life, guests: readonly Contact[], unitPrice: number, initiated: boolean, requestedPayer?: InvitationPayer,
   oneOnOne = guests.length === 1): SharedPayment {
   if (unitPrice <= 0) {
@@ -130,109 +176,167 @@ function resolvePayment(life: Life, guests: readonly Contact[], unitPrice: numbe
     const host = guests[0]!;
     if (requestedPayer === 'player') {
       const playerCost = unitPrice * 2;
-      return {
-        unitPrice, playerCost, npcCharges: [], payer: 'player',
-        summary: 'You cover both tickets.',
-        issue: life.character.bank < playerCost ? `You need ${money(playerCost)} to cover both tickets.` : null,
-      };
+      return finalizePayment(life, guests, unitPrice, playerCost, [], 'player', 'You cover both tickets.',
+        life.character.bank < playerCost ? `You need ${money(playerCost)} to cover both tickets.` : null);
     }
     if (requestedPayer === 'host') {
-      const affordable = npcCanAfford(life, host, unitPrice * 2);
-      return {
-        unitPrice, playerCost: 0, npcCharges: affordable ? [{ person: host, amount: unitPrice * 2, role: 'host' }] : [], payer: 'host',
-        summary: `${host.name} offered to treat you (${money(unitPrice * 2)}).`,
-        issue: affordable ? null : `${host.name} can no longer cover both tickets right now.`,
-      };
+      const amount = unitPrice * 2;
+      return finalizePayment(life, guests, unitPrice, 0, [{ person: host, amount, role: 'host' }], 'host',
+        `${host.name} offered to treat you (${money(amount)}).`,
+        npcCanAfford(life, host, amount) ? null : `${host.name} can no longer cover both tickets right now.`);
+    }
+    if (life.character.age >= 18 && host.age < 18) {
+      const playerCost = unitPrice * 2;
+      return finalizePayment(life, guests, unitPrice, playerCost, [], 'player',
+        `You cover tickets for yourself and ${host.name} (${money(playerCost)}).`,
+        life.character.bank < playerCost ? `You need ${money(playerCost)} to cover both tickets.` : null);
     }
     if (life.character.age < 18 && canAccompanyChild(life, host) && npcCanAfford(life, host, unitPrice * 2)) {
-      return {
-        unitPrice, playerCost: 0, npcCharges: [{ person: host, amount: unitPrice * 2, role: 'parent' }], payer: 'parent',
-        summary: `${host.name} will cover both tickets.`, issue: null,
-      };
+      return finalizePayment(life, guests, unitPrice, 0, [{ person: host, amount: unitPrice * 2, role: 'parent' }], 'parent',
+        `${host.name} will cover both tickets (${money(unitPrice * 2)}).`);
     }
-    const hostShare: NpcCharge[] = host.age >= 18 ? [{ person: host, amount: unitPrice, role: 'self' }] : [];
-    const hostAffords = host.age < 18 || npcCanAfford(life, host, unitPrice);
+
+    // Both player and host are minors: check shared parent funding for family minor, host paying own, or player covering both.
+    if (host.age < 18) {
+      if (isFamily(life, host.id)) {
+        const sharedParent = availableParentFunder(life, unitPrice * 2, guests);
+        if (sharedParent) {
+          return finalizePayment(life, guests, unitPrice, 0, [{ person: sharedParent, amount: unitPrice * 2, role: 'parent' }], 'parent',
+            `${sharedParent.name} will cover both tickets (${money(unitPrice * 2)}).`);
+        }
+      }
+      if (!npcCanAfford(life, host, unitPrice)) {
+        if (requestedPayer !== 'parent' && life.character.bank >= unitPrice * 2) {
+          return finalizePayment(life, guests, unitPrice, unitPrice * 2, [], 'player',
+            `You cover tickets for yourself and ${host.name} (${money(unitPrice * 2)}).`);
+        }
+        return finalizePayment(life, guests, unitPrice, unitPrice, [], 'split',
+          `${host.name} cannot cover their ticket right now.`, `${host.name} cannot fit the ticket into their budget right now.`);
+      }
+    }
+
+    const hostCharge: NpcCharge = { person: host, amount: unitPrice, role: 'self' };
     if (requestedPayer === 'parent' || (life.character.age < 18 && life.character.bank < unitPrice)) {
       const parent = availableParentFunder(life, unitPrice, guests);
       if (parent) {
-        const charges = parent.id === host.id ? [{ person: host, amount: unitPrice * 2, role: 'parent' as const }] :
-          [...hostShare, { person: parent, amount: unitPrice, role: 'parent' as const }];
-        const parentAffords = parent.id === host.id ? npcCanAfford(life, host, unitPrice * 2) : hostAffords;
-        return {
-          unitPrice, playerCost: 0, npcCharges: charges, payer: 'parent',
-          summary: parent.id === host.id ? `${host.name} will cover both tickets.` :
-            `${parent.name} will cover your ticket (${money(unitPrice)}); ${host.name} pays their own.`,
-          issue: parentAffords ? null : `${host.name} cannot fit the ticket into their budget right now.`,
-        };
+        const charges = [hostCharge, { person: parent, amount: unitPrice, role: 'parent' as const }];
+        const samePerson = parent.id === host.id;
+        return finalizePayment(life, guests, unitPrice, 0, charges, 'parent',
+          samePerson ? `${host.name} will cover both tickets (${money(unitPrice * 2)}).` :
+            `${parent.name} will cover your ticket (${money(unitPrice)}); ${host.name} pays their own.`);
       }
       if (requestedPayer === 'parent') {
-        return {
-          unitPrice, playerCost: 0, npcCharges: [], payer: 'parent',
-          summary: 'Requires parental funding for your ticket.',
-          issue: 'Your family cannot cover this ticket right now.',
-        };
+        return finalizePayment(life, guests, unitPrice, 0, [hostCharge], 'parent',
+          'Requires parental funding for your ticket.', 'Your family cannot cover this ticket right now.');
       }
     }
-    return {
-      unitPrice, playerCost: unitPrice, npcCharges: hostShare, payer: 'split',
-      summary: host.age >= 18 ? 'Each person pays their own ticket.' : 'You pay for your own ticket.',
-      issue: !hostAffords ? `${host.name} cannot fit the ticket into their budget right now.` :
-        life.character.bank < unitPrice ? `You need ${money(unitPrice)} for your ticket.` : null,
-    };
+    return finalizePayment(life, guests, unitPrice, unitPrice, [hostCharge], 'split',
+      'Each person pays their own ticket.',
+      life.character.bank < unitPrice ? `You need ${money(unitPrice)} for your ticket.` : null);
   }
 
-  // Player-initiated outing
+  // Player-initiated outing for a minor player
   if (life.character.age < 18) {
     const parentInParty = guests.find((guest) => canAccompanyChild(life, guest));
+    const otherAdults = guests.filter((guest) => guest.id !== parentInParty?.id && guest.age >= 18);
+    const familyMinors = guests.filter((guest) => guest.id !== parentInParty?.id && guest.age < 18 && isFamily(life, guest.id));
+    const nonFamilyMinors = guests.filter((guest) => guest.id !== parentInParty?.id && guest.age < 18 && !isFamily(life, guest.id));
+    const adultCharges: NpcCharge[] = otherAdults.map((person) => ({ person, amount: unitPrice, role: 'self' }));
+    const selfPayingNonFamilyMinors: NpcCharge[] = [];
+    const uncoveredNonFamilyMinors: Contact[] = [];
+    for (const minor of nonFamilyMinors) {
+      if (npcCanAfford(life, minor, unitPrice)) selfPayingNonFamilyMinors.push({ person: minor, amount: unitPrice, role: 'self' });
+      else uncoveredNonFamilyMinors.push(minor);
+    }
+
     if (parentInParty) {
-      const familyMinors = guests.filter((guest) => guest.id !== parentInParty.id && guest.age < 18 && isFamily(life, guest.id));
-      const parentSeats = 2 + familyMinors.length;
-      const parentAmount = unitPrice * parentSeats;
-      const otherAdults = guests.filter((guest) => guest.id !== parentInParty.id && guest.age >= 18);
-      if (npcCanAfford(life, parentInParty, parentAmount)) {
-        return {
-          unitPrice, playerCost: 0,
-          npcCharges: [{ person: parentInParty, amount: parentAmount, role: 'parent' }, ...otherAdults.map((person) => ({ person, amount: unitPrice, role: 'self' as const }))],
-          payer: 'parent',
-          summary: otherAdults.length ?
-            `${parentInParty.name} covers family tickets; other adults pay their own.` :
-            `${parentInParty.name} covers the tickets (${money(parentAmount)}).`,
-          issue: null,
-        };
+      const familySeats = 2 + familyMinors.length;
+      const allMinorSeats = familySeats + uncoveredNonFamilyMinors.length;
+      if (npcCanAfford(life, parentInParty, unitPrice * allMinorSeats)) {
+        const charges: NpcCharge[] = [
+          { person: parentInParty, amount: unitPrice * allMinorSeats, role: 'parent' },
+          ...adultCharges,
+          ...selfPayingNonFamilyMinors,
+        ];
+        const summary = adultCharges.length || selfPayingNonFamilyMinors.length ?
+          `${parentInParty.name} covers your tickets (${money(unitPrice * allMinorSeats)}); others pay their own.` :
+          `${parentInParty.name} covers the tickets (${money(unitPrice * allMinorSeats)}).`;
+        return finalizePayment(life, guests, unitPrice, 0, charges, 'parent', summary);
       }
-      if (life.character.bank < unitPrice) {
-        return {
-          unitPrice, playerCost: unitPrice, npcCharges: [], payer: 'split',
-          summary: `${parentInParty.name} cannot cover the tickets right now.`,
-          issue: `You need ${money(unitPrice)} for your ticket.`,
-        };
+      if (uncoveredNonFamilyMinors.length > 0 && npcCanAfford(life, parentInParty, unitPrice * familySeats) &&
+        life.character.bank >= unitPrice * uncoveredNonFamilyMinors.length) {
+        const playerCost = unitPrice * uncoveredNonFamilyMinors.length;
+        const charges: NpcCharge[] = [
+          { person: parentInParty, amount: unitPrice * familySeats, role: 'parent' },
+          ...adultCharges,
+          ...selfPayingNonFamilyMinors,
+        ];
+        return finalizePayment(life, guests, unitPrice, playerCost, charges, 'parent',
+          `${parentInParty.name} covers family tickets; you cover ${uncoveredNonFamilyMinors.map(({ name }) => name).join(', ')}.`);
       }
     }
-    const adultGuests = guests.filter((guest) => guest.age >= 18);
-    if (life.character.bank >= unitPrice) {
-      return {
-        unitPrice, playerCost: unitPrice,
-        npcCharges: adultGuests.map((person) => ({ person, amount: unitPrice, role: 'self' as const })),
-        payer: 'split',
-        summary: 'Each person pays their own ticket.',
-        issue: null,
-      };
+
+    // No parent in party (or parent in party cannot cover family tickets): resolve each minor guest explicitly.
+    const selfPayingMinors: NpcCharge[] = [...selfPayingNonFamilyMinors];
+    const uncoveredFamilyMinors: Contact[] = [];
+    for (const minor of familyMinors) {
+      if (npcCanAfford(life, minor, unitPrice)) selfPayingMinors.push({ person: minor, amount: unitPrice, role: 'self' });
+      else uncoveredFamilyMinors.push(minor);
     }
-    const parent = availableParentFunder(life, unitPrice);
-    if (parent) {
-      return {
-        unitPrice, playerCost: 0,
-        npcCharges: [{ person: parent, amount: unitPrice, role: 'parent' }, ...adultGuests.map((person) => ({ person, amount: unitPrice, role: 'self' as const }))],
-        payer: 'parent',
-        summary: `${parent.name} will cover your ticket (${money(unitPrice)}).`,
-        issue: null,
-      };
+    const partyAdultCharges: NpcCharge[] = [
+      ...(parentInParty ? [{ person: parentInParty, amount: unitPrice, role: 'self' as const }] : []),
+      ...adultCharges,
+    ];
+    const totalUncoveredMinors = uncoveredFamilyMinors.length + uncoveredNonFamilyMinors.length;
+    const playerNeeded = unitPrice * (1 + totalUncoveredMinors);
+
+    if (life.character.bank >= playerNeeded) {
+      const summary = totalUncoveredMinors > 0 ?
+        `You cover tickets for yourself and ${totalUncoveredMinors === 1 ? (uncoveredFamilyMinors[0] ?? uncoveredNonFamilyMinors[0])!.name : `${totalUncoveredMinors} minors`}.` :
+        'Each person pays their own ticket.';
+      return finalizePayment(life, guests, unitPrice, playerNeeded, [...partyAdultCharges, ...selfPayingMinors],
+        totalUncoveredMinors > 0 && !partyAdultCharges.length && !selfPayingMinors.length ? 'player' : 'split', summary);
     }
-    return {
-      unitPrice, playerCost: unitPrice, npcCharges: [], payer: 'split',
-      summary: 'Each person pays their own ticket.',
-      issue: `You need ${money(unitPrice)} for your ticket.`,
-    };
+
+    // Try off-party parental funding for player + uncovered family minors (plus any uncovered non-family minors if affordable).
+    const excludePartyIds = new Set(guests.map(({ id }) => id));
+    const parentSeats = 1 + uncoveredFamilyMinors.length;
+    const offPartyParent = availableParentFunder(life, unitPrice * parentSeats, [], excludePartyIds);
+    if (offPartyParent) {
+      if (uncoveredNonFamilyMinors.length === 0) {
+        const charges: NpcCharge[] = [
+          { person: offPartyParent, amount: unitPrice * parentSeats, role: 'parent' },
+          ...partyAdultCharges,
+          ...selfPayingMinors,
+        ];
+        return finalizePayment(life, guests, unitPrice, 0, charges, 'parent',
+          `${offPartyParent.name} will cover ${parentSeats > 1 ? 'family tickets' : 'your ticket'} (${money(unitPrice * parentSeats)}).`);
+      }
+      if (npcCanAfford(life, offPartyParent, unitPrice * (parentSeats + uncoveredNonFamilyMinors.length))) {
+        const amount = unitPrice * (parentSeats + uncoveredNonFamilyMinors.length);
+        const charges: NpcCharge[] = [
+          { person: offPartyParent, amount, role: 'parent' },
+          ...partyAdultCharges,
+          ...selfPayingMinors,
+        ];
+        return finalizePayment(life, guests, unitPrice, 0, charges, 'parent',
+          `${offPartyParent.name} will cover the tickets (${money(amount)}).`);
+      }
+      if (life.character.bank >= unitPrice * uncoveredNonFamilyMinors.length) {
+        const playerCost = unitPrice * uncoveredNonFamilyMinors.length;
+        const charges: NpcCharge[] = [
+          { person: offPartyParent, amount: unitPrice * parentSeats, role: 'parent' },
+          ...partyAdultCharges,
+          ...selfPayingMinors,
+        ];
+        return finalizePayment(life, guests, unitPrice, playerCost, charges, 'parent',
+          `${offPartyParent.name} covers your ticket; you cover ${uncoveredNonFamilyMinors.map(({ name }) => name).join(', ')}.`);
+      }
+    }
+
+    return finalizePayment(life, guests, unitPrice, playerNeeded, [...partyAdultCharges, ...selfPayingMinors], 'split',
+      totalUncoveredMinors > 0 ? 'Some guests cannot cover their own tickets.' : 'Each person pays their own ticket.',
+      `You need ${money(playerNeeded)} for the uncovered tickets.`);
   }
 
   // Adult player-initiated outing
@@ -240,24 +344,18 @@ function resolvePayment(life: Life, guests: readonly Contact[], unitPrice: numbe
     const partner = guests[0]!;
     if (partner.age < 18 || life.character.bank >= unitPrice * 2) {
       const playerCost = unitPrice * 2;
-      return {
-        unitPrice, playerCost, npcCharges: [], payer: 'player',
-        summary: `You treat ${partner.name} to both tickets (${money(playerCost)}).`,
-        issue: life.character.bank < playerCost ? `You need ${money(playerCost)} to cover both tickets.` : null,
-      };
+      return finalizePayment(life, guests, unitPrice, playerCost, [], 'player',
+        `You treat ${partner.name} to both tickets (${money(playerCost)}).`,
+        life.character.bank < playerCost ? `You need ${money(playerCost)} to cover both tickets.` : null);
     }
     if (npcCanAfford(life, partner, unitPrice)) {
-      return {
-        unitPrice, playerCost: unitPrice, npcCharges: [{ person: partner, amount: unitPrice, role: 'self' }], payer: 'split',
-        summary: `You and ${partner.name} each pay your own ticket.`,
-        issue: life.character.bank < unitPrice ? `You need ${money(unitPrice)} for your ticket.` : null,
-      };
+      return finalizePayment(life, guests, unitPrice, unitPrice, [{ person: partner, amount: unitPrice, role: 'self' }], 'split',
+        `You and ${partner.name} each pay your own ticket.`,
+        life.character.bank < unitPrice ? `You need ${money(unitPrice)} for your ticket.` : null);
     }
-    return {
-      unitPrice, playerCost: unitPrice * 2, npcCharges: [], payer: 'player',
-      summary: `${partner.name} can’t cover their ticket right now.`,
-      issue: `You need ${money(unitPrice * 2)} to cover both tickets.`,
-    };
+    return finalizePayment(life, guests, unitPrice, unitPrice * 2, [], 'player',
+      `${partner.name} can’t cover their ticket right now.`,
+      `You need ${money(unitPrice * 2)} to cover both tickets.`);
   }
 
   const minorGuests = guests.filter((guest) => guest.age < 18);
@@ -268,13 +366,9 @@ function resolvePayment(life: Life, guests: readonly Contact[], unitPrice: numbe
     minorGuests.length ?
       `You cover tickets for yourself and ${minorGuests.length === 1 ? minorGuests[0]!.name : `${minorGuests.length} minors`}.` :
       'Each person pays their own ticket.';
-  return {
-    unitPrice, playerCost,
-    npcCharges: adultGuests.map((person) => ({ person, amount: unitPrice, role: 'self' as const })),
-    payer: minorGuests.length && !adultGuests.length ? 'player' : 'split',
-    summary,
-    issue: life.character.bank < playerCost ? `You need ${money(playerCost)} for your share of the tickets.` : null,
-  };
+  return finalizePayment(life, guests, unitPrice, playerCost,
+    adultGuests.map((person) => ({ person, amount: unitPrice, role: 'self' as const })),
+    minorGuests.length && !adultGuests.length ? 'player' : 'split', summary);
 }
 
 export function recreationContactIssue(life: Life, person: Contact, mode: SharedPlan['mode'] = 'social') {
@@ -422,10 +516,12 @@ function guestReactionLine(person: Contact, weight: number, fit: number, random:
   ]);
 }
 
-function settleShared(life: Life, plan: SharedPlan, initiated: boolean, requestedPayer?: InvitationPayer) {
+function settleShared(life: Life, plan: SharedPlan, initiated: boolean, approvedQuote: number, requestedPayer?: InvitationPayer) {
   const option = sharedChoice(life, plan.activity, plan.ref)!;
-  const preliminaryGuests = plan.guests.map((id) => findContact(life, id)).filter((person): person is Contact => !!person);
-  const previewPayment = resolvePayment(life, preliminaryGuests, option.price, initiated, requestedPayer);
+  const preliminaryGuests = plan.guests
+    .map((id) => findContact(life, id))
+    .filter((person): person is Contact => !!person && !guestIssue(life, person, plan.mode, option, initiated));
+  const previewPayment = resolvePayment(life, preliminaryGuests, option.price, initiated, requestedPayer, plan.guests.length === 1);
   const chargeByPerson = new Map(previewPayment.npcCharges.map((entry) => [entry.person.id, entry.amount]));
 
   const accepted: { person: Contact; quality: ReturnType<typeof contextualOutcome>; fit: number }[] = [];
@@ -470,12 +566,19 @@ function settleShared(life: Life, plan: SharedPlan, initiated: boolean, requeste
 
   const acceptedPeople = accepted.map(({ person }) => person);
   const finalPayment = resolvePayment(life, acceptedPeople, option.price, initiated, requestedPayer, plan.guests.length === 1);
-  if (finalPayment.issue || finalPayment.npcCharges.some(({ person, amount }) => !npcCanAfford(life, person, amount))) {
-    recordNotice(life, 'community', 'Plans Fell Through', [finalPayment.issue ?? 'We couldn’t work out the ticket costs in the end.', ...declined].join(' '));
+  if (finalPayment.playerCost > approvedQuote) {
+    recordNotice(life, 'community', 'Plans Fell Through', [
+      `With the change in attendance, your share would increase from ${money(approvedQuote)} to ${money(finalPayment.playerCost)}, so I held off on booking.`,
+      ...declined,
+    ].join(' '));
+    return undefined;
+  }
+  if (finalPayment.issue) {
+    recordNotice(life, 'community', 'Plans Fell Through', [finalPayment.issue, ...declined].join(' '));
     return undefined;
   }
 
-  // Deduct NPC ticket shares once for attendees/funders only; player share is deducted once inside recordEntertainment.
+  // Deduct each aggregated NPC charge once for actual attendees/funders only; player share is deducted once inside recordEntertainment.
   for (const { person, amount } of finalPayment.npcCharges) {
     if (amount > 0) ensureNpc(life, person).savings = Math.max(0, ensureNpc(life, person).savings - amount);
   }
@@ -573,7 +676,9 @@ export function offerRecreationInvitation(life: Life) {
     const plan: SharedPlan = { activity, ref: option.ref, guests: [person.id], mode: isFamily(life, person.id) ? 'family' : 'social' };
     let payer: InvitationPayer = 'split';
     if (option.price > 0) {
-      if (life.character.age < 18 && canAccompanyChild(life, person) && npcCanAfford(life, person, option.price * 2)) {
+      if (life.character.age >= 18 && person.age < 18) {
+        payer = 'player';
+      } else if (life.character.age < 18 && canAccompanyChild(life, person) && npcCanAfford(life, person, option.price * 2)) {
         payer = 'parent';
       } else if (person.age >= 18 && npcCanAfford(life, person, option.price * 3)) {
         const treatChance = activeFor(life, person.id) ? .35 : isFamily(life, person.id) ? .30 : .22;
@@ -588,7 +693,8 @@ export function offerRecreationInvitation(life: Life) {
   const selected = candidates.sort((a, b) => b.weight - a.weight).find(({ plan, person, option, payer }) => {
     if (sharedPlanIssue(life, plan, true, payer)) return false;
     const payment = sharedPaymentPreview(life, plan, { initiated: true, payer });
-    const hostCost = payment?.npcCharges.find(({ person: charged }) => charged.id === person.id)?.amount ?? 0;
+    if (!payment || payment.issue) return false;
+    const hostCost = payment.npcCharges.find(({ person: charged }) => charged.id === person.id)?.amount ?? 0;
     return !availability(life, person, { key: recreationKey, location: 'local', demanding: requiresTime(plan.activity, option), cost: hostCost });
   });
   if (!selected) return;
@@ -667,7 +773,7 @@ export function performSocialRecreation(life: Life, action: SocialRecreationActi
     const issue = sharedPlanIssue(life, action.plan);
     if (issue) return issue;
     if (action.quote !== sharedQuote(life, action.plan) || action.sequence !== recreationSequence(life)) return 'Review the outing and its price again.';
-    settleShared(life, action.plan, false);
+    settleShared(life, action.plan, false, action.quote);
     return null;
   }
   const state = life.socialRecreation;
@@ -683,7 +789,7 @@ export function performSocialRecreation(life: Life, action: SocialRecreationActi
   const issue = invitationIssue(life, invitation);
   if (issue) return issue;
   if (action.quote !== invitation.quote || action.sequence !== recreationSequence(life)) return 'Review the invitation again.';
-  const sequence = settleShared(life, invitation.plan, true, invitationPayerFor(life, invitation));
+  const sequence = settleShared(life, invitation.plan, true, invitation.quote, invitationPayerFor(life, invitation));
   state.invitation = { ...invitation, status: sequence === undefined ? 'expired' : 'accepted', ...(sequence !== undefined && { sequence }) };
   return null;
 }

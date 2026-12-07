@@ -8,7 +8,7 @@ import { activePrison, prisonPetCare } from './prisonState.ts';
 import { clamp, record } from './journal.ts';
 import { activeNpcCustody } from './legalStatus.ts';
 import { ensureNpc, npcProfile, npcRandom } from './npcs.ts';
-import { activePetConditions, petConditionProgress, petConditionSeverity, petHealthStatus, petLifeStage, preventiveUntil } from './petCare.ts';
+import { activePetConditions, petConditionChronic, petConditionProgress, petConditionSeverity, petHealthStatus, petLifeStage, petSeverityLabels, preventiveUntil } from './petCare.ts';
 import { householdOwnerIds, petCity, petForId, petLocal, petOwner, replacePet } from './petOwnership.ts';
 import { veterinaryServices } from './petTypes.ts';
 import type { Pet, PetAction, VeterinaryRecord, VeterinaryService } from './petTypes.ts';
@@ -92,6 +92,61 @@ function quoteVisit(life: Life, pet: Pet, providerId: string, service: Veterinar
     title: service === 'procedure' && procedure ? procedure.label : basic.label };
 }
 
+export function veterinaryRecommendation(life: Life, pet: Pet) {
+  const condition = activePetConditions(pet)[0];
+  const severity = condition ? petConditionSeverity(condition) : 0;
+  const chronic = condition ? petConditionChronic(life, pet, condition) : false;
+  const procedureAvailable = !!condition && !!petProcedures[condition.id] && severity >= 2 && life.character.age >= 18;
+  const preventive = preventiveUntil(pet);
+  const preventiveDue = preventive === undefined || preventive <= life.year;
+  const status = petHealthStatus(pet);
+
+  if (!condition) {
+    const recommended: VeterinaryService = preventiveDue && status !== 'Critical' && status !== 'Serious' ? 'preventive' : 'checkup';
+    const alternative: VeterinaryService | undefined = recommended === 'preventive' ? 'checkup' : undefined;
+    return {
+      diagnosis: status === 'Healthy' ? 'Healthy — no active illness' : `${status} — no specific illness diagnosed`,
+      summary: recommended === 'preventive' ?
+        `${pet.name} has no active illness. Preventive vaccination is recommended for ongoing protection.` :
+        `${pet.name} appears stable with no active illness. A routine checkup is available if you want an exam.`,
+      recommended,
+      alternative,
+      condition: undefined,
+      severity: 0 as const,
+      chronic: false,
+    };
+  }
+
+  const label = petConditions[condition.id].label;
+  const severityText = petSeverityLabels[severity as 1 | 2 | 3];
+  const diagnosis = `${label} (${severityText}${chronic ? ', chronic' : ''})`;
+  if (severity === 1 && !chronic) {
+    return {
+      diagnosis,
+      summary: `This is a mild case of ${label.toLowerCase()}. Simple outpatient treatment can help ${pet.name} recover faster, and routine recovery continues automatically each year.`,
+      recommended: 'treatment' as VeterinaryService,
+      alternative: undefined,
+      condition,
+      severity: severity as 1 | 2 | 3,
+      chronic,
+    };
+  }
+  const summary = procedureAvailable ?
+    `${pet.name} has ${severityText.toLowerCase()} ${label.toLowerCase()}. Ongoing treatment is recommended, or you can consider ${petProcedures[condition.id]!.label.toLowerCase()} for stronger recovery.` :
+    chronic ?
+      `${pet.name} has a chronic case of ${label.toLowerCase()}. Ongoing veterinary management helps keep symptoms under control alongside routine care.` :
+      `${pet.name} has ${severityText.toLowerCase()} ${label.toLowerCase()}. Veterinary treatment is recommended, and routine recovery continues automatically over time.`;
+  return {
+    diagnosis,
+    summary,
+    recommended: 'treatment' as VeterinaryService,
+    alternative: procedureAvailable ? ('procedure' as VeterinaryService) : undefined,
+    condition,
+    severity: severity as 1 | 2 | 3,
+    chronic,
+  };
+}
+
 export function performPetVeterinary(life: Life, action: Extract<PetAction, { type: 'pet-vet' }>) {
   const pet = petForId(life, action.pet);
   if (!pet || !veterinaryServices.includes(action.service) || action.confirmed !== true) return 'Choose a valid veterinary visit and confirm it.';
@@ -134,8 +189,9 @@ function completeVisit(life: Life, pet: Pet, quote: ReturnType<typeof quoteVisit
     const senior = petLifeStage(life, pet) === 'Senior';
     const procedure = service === 'procedure';
     const complication = procedure && random.next() < quote.procedureRisk;
+    const mildBoost = quote.severity === 1 && !procedure && !petConditionChronic(life, pet, condition) ? 10 : 0;
     const improvement = Math.round(15 + clinic.quality * .36 + pet.health / 9 - quote.severity * 7 - vulnerability / 15 -
-      (senior ? 7 : 0) + petTreatmentAdjustment[condition.id] + (procedure ? 23 : 0) + random.integer(-9, 13));
+      (senior ? 7 : 0) + petTreatmentAdjustment[condition.id] + mildBoost + (procedure ? 23 : 0) + random.integer(-9, 13));
     const next = petConditionProgress(life, pet, condition, complication ? 0 : Math.max(5, improvement));
     visit.condition = { id: condition.id, onsetYear: condition.onsetYear };
     visit.recoveryChange = next.recovery - condition.recovery;
@@ -167,7 +223,7 @@ function completeVisit(life: Life, pet: Pet, quote: ReturnType<typeof quoteVisit
 export function autonomousPetCare(life: Life, pet: Pet, shared: boolean): Pet {
   const owner = findContact(life, petOwner(pet));
   const condition = activePetConditions(pet)[0];
-  if (pet.status !== 'owned' || !owner?.alive || owner.age < 18 || owner.city !== petCity(pet) || pet.health === 0 ||
+  if (pet.status !== 'owned' || !owner?.alive || owner.age < 18 || owner.health < 25 || owner.city !== petCity(pet) || pet.health === 0 ||
     !condition || condition.recovery >= 90 || pet.ownership.medical.some((visit) => visit.year === life.year)) return pet;
   const severity = petConditionSeverity(condition);
   const status = petHealthStatus(pet);
@@ -182,7 +238,7 @@ export function autonomousPetCare(life: Life, pet: Pet, shared: boolean): Pet {
     .sort((a, b) => a.price - b.price);
   const preferred = clinics.length > 1 && profile.savings > clinics[1]!.price * 4 && profile.traits.empathy > 68 ? clinics[1] : clinics[0];
   if (!preferred) return pet;
-  const chance = (status === 'Critical' ? .52 : severity === 3 ? .32 : .10) + profile.traits.empathy / 250;
+  const chance = (status === 'Critical' ? .68 : severity === 3 ? .48 : .28) + profile.traits.empathy / 250;
   return npcRandom(life, `npc-pet-vet:${pet.id}:${owner.id}`, life.year).next() < chance ?
     completeVisit(life, pet, preferred, 'treatment', true, shared && pet.ownership.known) : pet;
 }
