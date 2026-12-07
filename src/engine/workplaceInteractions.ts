@@ -148,7 +148,7 @@ export function performWorkplaceInteraction(life: Life, id: string, activity: Wo
   const supportive = response === 'supportive';
   const negative = response === 'negative';
   const work = activity === 'discuss-work' || activity === 'help' || activity === 'feedback' || activity === 'advice';
-  const improve = supportive && work && before < 100 && life.usedActions.filter((key) => key === teamworkGain).length < 3;
+  const improve = supportive && work && before < 100 && life.usedActions.filter((key) => key === teamworkGain).length < 2;
   if (improve) life.usedActions.push(teamworkGain);
   const stories = {
     conversation: `I had a good conversation with ${name} between tasks.`, compliment: `${name} appreciated that I recognized their work.`,

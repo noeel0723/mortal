@@ -26,8 +26,9 @@ import { householdGroups } from '../src/householdView';
 import { communicationEnded, relationshipSatisfaction, relationshipStatus } from '../src/engine/relationships';
 import { knownRecreationPreferences } from '../src/engine/npcRecreation';
 import {
-  canShowRetirement, careerCard, careerControl, careerRows, careerSummary, careerTimeline, defaultJobFilters, employmentLabels,
-  financeEntries, financeOverview, financeYears, hiringOverview, jobIcon, jobListings, jobRatings, lifetimeEarnings, professionalCredentials, vacancyActions, vacancyRows,
+  canShowProfessionalDevelopment, canShowRetirement, canShowSpecialization, careerCard, careerControl, careerRows, careerSummary,
+  careerTimeline, defaultJobFilters, financeEntries, financeOverview, financeYears, jobIcon, jobListings, jobPrimaryRatings,
+  jobPrimaryRows, jobRatings, jobWarnings, lifetimeEarnings, listingSummaryDetail, professionalCredentials, vacancyActions, vacancyRows,
 } from '../src/careerView';
 import type { JobFilters } from '../src/careerView';
 import { jobById } from '../src/data/jobs';
@@ -70,7 +71,12 @@ import { propertyIssue, propertyQuote } from '../src/engine/property';
 import { assetArt } from '../src/portraits/assetArt';
 import { assetDetails, householdRows, housingControls, listingsFor, ownedListings, ownershipDetail, propertyCategories, residenceLabel, shoppingCategory } from '../src/propertyView';
 import { investmentName } from '../src/engine/investments';
-import { estateHistory, estateRows, familyMilestoneRows, finalAssetRows, finalSkillRows, financeSummaryRows, findFund, funds, fundView, loanView, parseCashAmount, retirementView, savingsControls, savingsHistory, savingsRows } from '../src/wealthView';
+import {
+  estateHistory, estateRows, familyMilestoneRows, finalAssetRows, finalSkillRows, financeProjectionRows, financeSummaryRows,
+  findFund, funds, fundView, investmentHoldingsRows, loanView, parseCashAmount, retirementView, savingsControls, savingsHistory,
+  savingsRows, unpaidObligations,
+} from '../src/wealthView';
+import { estate } from '../src/engine/wealth';
 import type { FinanceControl } from '../src/wealthView';
 import { activeCoworkers, supervisorFor } from '../src/engine/workplace';
 import { caseId, playerPatient } from '../src/engine/healthTypes';
@@ -170,7 +176,7 @@ export const pageTitles = {
   vehicles: 'Vehicles',
   'asset-records': 'Ownership History',
   'owned-detail': 'Asset Details',
-  finances: 'Finances',
+  finances: 'Financial Details',
   banking: 'Savings Account',
   loans: 'Loans & Debts',
   retirement: 'Retirement',
@@ -311,7 +317,7 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'local-library': 'activities',
   'library-books': 'local-library',
   'reading-history': 'local-library',
-  finances: 'transactions',
+  finances: 'assets',
   shopping: 'assets',
   'vehicle-shopping': 'shopping',
   'shop-category': 'shopping',
@@ -323,7 +329,7 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'asset-records': 'owned-assets',
   'owned-detail': 'owned-assets',
   banking: 'assets',
-  loans: 'activities',
+  loans: 'assets',
   retirement: 'assets',
   investments: 'assets',
   transactions: 'assets',
@@ -507,6 +513,7 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if (acquaintanceParent) parent = subpage ? 'acquaintance-group' : 'acquaintance-source';
   if (page === 'class-person' && origin === 'faculty') parent = 'faculty';
   if (page === 'love-life' && detail === 'love') parent = 'love';
+  if (page === 'finances' && detail === 'transactions') parent = 'transactions';
   if (page === 'loans' && detail === 'finances') parent = 'finances';
   if (page === 'shop-category' && (detail === 'cars' || detail === 'motorcycles')) parent = 'vehicle-shopping';
   if (page === 'asset-records' && (detail === 'housing' || detail === 'vehicles')) parent = detail;
@@ -949,29 +956,36 @@ function JobListings({ life, go, type, filters, setFilters }: {
   life: Life; go: Navigate; type: EmploymentType; filters: JobFilters; setFilters: (filters: JobFilters) => void;
 }) {
   const listings = jobListings(life, { ...filters, type });
+  const advancedCount = Number(!!filters.industry) + Number(!!filters.city) + Number(filters.minimumSalary > 0);
   return <>
     <PageGroup title={`Open positions · ${life.year}`}>
-      <Rows items={hiringOverview(life)} />
       <div className="play-group-inset field-grid job-filters">
-        <label>Search by job or employer<input type="search" value={filters.query} onChange={(event) => setFilters({ ...filters, query: event.target.value })} /></label>
-        <label>Industry<select value={filters.industry} onChange={(event) => setFilters({ ...filters, industry: event.target.value as JobFilters['industry'] })}>
-          <option value="">All industries</option>{industries.map((industry) => <option key={industry}>{industry}</option>)}
-        </select></label>
-        <label>Location<select value={filters.city} onChange={(event) => setFilters({ ...filters, city: event.target.value as JobFilters['city'] })}>
-          <option value="">All cities</option>{countryCities(countryOf(life.character.city)).map((city) => <option key={city}>{city}</option>)}
-        </select></label>
+        <label>Search by job or employer<input type="search" value={filters.query} placeholder="Title or company"
+          onChange={(event) => setFilters({ ...filters, query: event.target.value })} /></label>
         <label>Eligibility<select value={filters.eligible ? 'eligible' : 'all'} onChange={(event) => setFilters({ ...filters, eligible: event.target.value === 'eligible' })}>
           <option value="all">All jobs</option><option value="eligible">Eligible jobs only</option>
         </select></label>
-        <label>Minimum annual salary<select value={filters.minimumSalary} onChange={(event) => setFilters({ ...filters, minimumSalary: Number(event.target.value) })}>
-          <option value={0}>Any salary</option>{[25000, 40000, 60000, 90000, 120000, 160000].map((amount) =>
-            <option key={amount} value={amount}>{money(amount)}+</option>)}
-        </select></label>
       </div>
+      <details className="job-advanced-filters">
+        <summary>Advanced Filters{advancedCount ? ` (${advancedCount})` : ''}</summary>
+        <div className="play-group-inset field-grid">
+          <label>Industry<select value={filters.industry} onChange={(event) => setFilters({ ...filters, industry: event.target.value as JobFilters['industry'] })}>
+            <option value="">All industries</option>{industries.map((industry) => <option key={industry}>{industry}</option>)}
+          </select></label>
+          <label>Location<select value={filters.city} onChange={(event) => setFilters({ ...filters, city: event.target.value as JobFilters['city'] })}>
+            <option value="">All cities</option>{countryCities(countryOf(life.character.city)).map((city) => <option key={city}>{city}</option>)}
+          </select></label>
+          <label>Minimum annual salary<select value={filters.minimumSalary} onChange={(event) => setFilters({ ...filters, minimumSalary: Number(event.target.value) })}>
+            <option value={0}>Any salary</option>{[25000, 40000, 60000, 90000, 120000, 160000].map((amount) =>
+              <option key={amount} value={amount}>{money(amount)}+</option>)}
+          </select></label>
+          {advancedCount > 0 && <Button kind="plain" onClick={() => setFilters({ ...filters, industry: '', city: '', minimumSalary: 0 })}>Clear Filters</Button>}
+        </div>
+      </details>
     </PageGroup>
     <FlatDirectory label={`${listings.length} vacancies`}>
       {listings.length ? listings.map((listing) => <MenuRow key={listing.id} icon={jobIcon(listing.job)} title={listing.job.title}
-        detail={`${listing.employer.name} · ${listing.employer.city} · ${employmentLabels[listing.job.type]} · ${listing.status}`}
+        detail={listingSummaryDetail(listing)}
         value={money(listing.salary)} chevron onClick={() => go('job', type === 'part-time' ? `${listing.id}~part-time-jobs` : listing.id)} />) :
         <p className="play-empty">No jobs match these filters.</p>}
     </FlatDirectory>
@@ -979,17 +993,29 @@ function JobListings({ life, go, type, filters, setFilters }: {
 }
 
 function Finances({ life, historyOnly = false, go }: { life: Life; historyOnly?: boolean; go: Navigate }) {
-  const [year, setYear] = useState<number | null>(life.year);
+  const defaultYear = historyOnly ? life.year : (life.finance.lastSettledYear ?? life.year);
+  const [year, setYear] = useState<number | null>(defaultYear);
+  const selectedYear = year ?? defaultYear;
   const entries = financeEntries(life, year);
+  const projection = historyOnly ? undefined : financeProjectionRows(life);
+  const holdings = historyOnly ? [] : investmentHoldingsRows(life);
   return <>
-    {!historyOnly && <PageGroup title="Current Net Worth"><Rows items={estateRows(life)} /></PageGroup>}
-    <PageGroup title={historyOnly ? 'Filter' : `Financial overview · ${year ?? life.year}`}>
+    {!historyOnly && <>
+      <PageGroup title="Current Net Worth"><Rows items={estateRows(life)} /></PageGroup>
+      {holdings.length > 0 && <PageGroup title="Investment Portfolio"><Rows items={holdings} /></PageGroup>}
+      {projection && <>
+        <PageGroup title="Next Year Estimate · Income"><Rows items={projection.income} /></PageGroup>
+        <PageGroup title="Next Year Estimate · Expenses"><Rows items={projection.expenses} /></PageGroup>
+        {projection.obligations.length > 0 && <PageGroup title="Unpaid Obligations"><Rows items={projection.obligations} /></PageGroup>}
+      </>}
+    </>}
+    <PageGroup title={historyOnly ? 'Filter' : `Actual Yearly Summary · ${selectedYear}`}>
       <div className="play-group-inset field-grid">
         <label>Transaction year<select value={year ?? ''} onChange={(event) => setYear(event.target.value ? Number(event.target.value) : null)}>
           <option value="">All years</option>{financeYears(life).map((option) => <option key={option}>{option}</option>)}
         </select></label>
       </div>
-      {!historyOnly && <Rows items={financeOverview(life, year ?? life.year)} />}
+      {!historyOnly && <Rows items={financeOverview(life, selectedYear)} />}
     </PageGroup>
     <PageGroup title="Transactions">
       {entries.length ? entries.map((item, index) => <MenuRow key={index} title={item.label}
@@ -999,11 +1025,11 @@ function Finances({ life, historyOnly = false, go }: { life: Life; historyOnly?:
         <p className="play-empty">No transactions yet.</p>}
     </PageGroup>
     {!historyOnly && estateHistory(life).length > 0 && <PageGroup title="Annual Valuations"><Rows items={estateHistory(life)} /></PageGroup>}
-    {!historyOnly && <PageGroup title="Banking">
-      <MenuRow icon="bank" title="Loans & Debts" chevron onClick={() => go('loans', 'finances')} />
+    {!historyOnly && <PageGroup title="Debt & Credit">
+      <MenuRow icon="bank" title="Loans & Debts" detail="Review loans, balances, and repayments." chevron onClick={() => go('loans', 'finances')} />
     </PageGroup>}
     {historyOnly && <PageGroup title="Financial Records">
-      <MenuRow icon="bank" title="View Detailed Finances" detail="Yearly breakdown and annual valuations" chevron onClick={() => go('finances')} />
+      <MenuRow icon="bank" title="Financial Details" detail="Estimated next year, taxes, investments, and yearly actuals." chevron onClick={() => go('finances', 'transactions')} />
     </PageGroup>}
   </>;
 }
@@ -1012,19 +1038,21 @@ function AssetsPage({ life, go }: { life: Life; go: Navigate }) {
   const [finances, setFinances] = useState(false);
   const { appearance, age, gender } = life.character;
   const custody = !!activePrison(life);
+  const wealth = estate(life);
+  const obligations = unpaidObligations(life);
+  const ownedCount = ownedListings(life).length;
   return <>
-    <PageGroup title="Banking">
-      <MenuRow icon="bank" title="Finances" detail="View your finances" opensDialog onClick={() => setFinances(true)} />
-      <MenuRow icon="savings" title="Savings Account" value={money(life.wealth.savings)} onClick={() => go('banking')} />
-      <MenuRow icon="assets" title="Owned Assets" value={String(ownedListings(life).length)} onClick={() => go('owned-assets')} />
-      <MenuRow icon="history" title="Transaction History" onClick={() => go('transactions')} />
+    <PageGroup title="Finances">
+      <MenuRow icon="bank" title="Finances" detail="Annual summary and net worth." opensDialog onClick={() => setFinances(true)} />
+      <MenuRow icon="savings" title="Savings Account" value={money(life.wealth.savings)} chevron onClick={() => go('banking')} />
+      <MenuRow icon="work" title="Loans & Debts" detail={wealth.loans > 0 ? 'Manage active loans and repayments.' : 'Apply for or review loans.'}
+        value={wealth.loans > 0 ? money(wealth.loans) : undefined} chevron onClick={() => go('loans')} />
+      <MenuRow icon="history" title="Transaction History" detail="Review recorded income and expenses." chevron onClick={() => go('transactions')} />
     </PageGroup>
-    {!custody && <PageGroup title="Properties">
-      <MenuRow icon="home" title="Properties" detail="Manage your housing and vehicles" chevron onClick={() => go('properties')} />
-    </PageGroup>}
-    <PageGroup title="Long-Term Finances">
-      <MenuRow icon="retire" title="Retirement" onClick={() => go('retirement')} />
-      <MenuRow icon="harder" title="Investments" onClick={() => go('investments')} />
+    <PageGroup title="Assets & Long-Term Wealth">
+      <MenuRow icon="home" title="Properties" detail={ownedCount ? `${ownedCount} owned · ${residenceLabel(life)}` : residenceLabel(life)} chevron onClick={() => go('properties')} />
+      <MenuRow icon="harder" title="Investments" detail="Buy and sell funds." value={wealth.portfolio > 0 ? money(wealth.portfolio) : undefined} chevron onClick={() => go('investments')} />
+      <MenuRow icon="retire" title="Retirement" detail="Pension credits and retirement benefits." chevron onClick={() => go('retirement')} />
     </PageGroup>
     {!custody && <div className="assets-shopping">
       <Button icon="cart" kind="primary" onClick={() => go('shopping')}>Go Shopping...</Button>
@@ -1032,9 +1060,16 @@ function AssetsPage({ life, go }: { life: Life; go: Navigate }) {
     {finances && <DetailDialog title="Finances" variant="finances" titleIcon={<Icon name="bank" />} onDismiss={() => setFinances(false)}
       identity={<div className="finance-identity">
         <Portrait appearance={appearance} age={age} gender={gender} context={custody ? 'incarcerated' : undefined} />
-        <div><strong>{characterName(life.character)}</strong><span>You</span></div>
-      </div>}>
+        <div><strong>{characterName(life.character)}</strong><span>Annual Financial Summary</span></div>
+      </div>}
+      footer={<footer className="finance-popup-footer">
+        <Button icon="files" kind="plain" onClick={() => { setFinances(false); go('finances'); }}>Financial Details</Button>
+      </footer>}>
       <Rows items={financeSummaryRows(life)} />
+      {obligations.rows.length > 0 && <section className="finance-popup-obligations" aria-label="Unpaid obligations">
+        <h3>Unpaid obligations</h3>
+        <Rows items={obligations.rows} />
+      </section>}
     </DetailDialog>}
   </>;
 }
@@ -1607,6 +1642,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
   const [directorySort, setDirectorySort] = useState<DirectorySort>('closeness');
   const [expandedHousehold, setExpandedHousehold] = useState<{ person: string; title: string }>();
   const [jobFilters, setJobFilters] = useState<Record<EmploymentType, JobFilters>>({ 'full-time': defaultJobFilters, 'part-time': defaultJobFilters });
+  const [jobDetailsOpen, setJobDetailsOpen] = useState(false);
   const { character } = life;
   const canOpenLoveLife = character.age >= 18;
   const incarcerated = !!activePrison(life);
@@ -1631,10 +1667,10 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
   if (isJusticePage(page)) return <JusticePageView life={life} page={page} detail={detail} go={go} />;
   if (isPrisonPage(page)) return <PrisonPageView life={life} page={page} detail={detail} go={go} />;
   if (isLivingLawPage(page)) return <LivingLawPageView life={life} page={page} detail={detail} go={go} />;
-  if (incarcerated && !['activities', 'assets', 'finances', 'transactions', 'asset-records', 'career-history', 'records', 'player-profile',
-    'medical-records', 'doctor', 'family-tree', 'person-info', 'tree-person-info', 'relationship-history', 'settings', 'summary',
-    'veterinarian', 'pet-medical', 'stats', 'world', 'world-news', 'world-history', 'owned-assets', 'banking', 'loans', 'retirement',
-    'investments', 'fund'].includes(page)) {
+  if (incarcerated && !['activities', 'assets', 'finances', 'transactions', 'properties', 'housing', 'vehicles', 'owned-detail',
+    'asset-records', 'career-history', 'records', 'player-profile', 'medical-records', 'doctor', 'family-tree', 'person-info',
+    'tree-person-info', 'relationship-history', 'settings', 'summary', 'veterinarian', 'pet-medical', 'stats', 'world', 'world-news',
+    'world-history', 'owned-assets', 'banking', 'loans', 'retirement', 'investments', 'fund'].includes(page)) {
     return <div className="prison-detail"><p>This page is unavailable while you are in custody.</p>
       <Button icon="court" onClick={() => go('prison')}>Open Prison</Button></div>;
   }
@@ -1676,40 +1712,60 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       const career = careerCard(life);
       const supervisor = supervisorFor(life);
       const nextPosition = promotionPositions(job)[0];
-      const review = job.performanceReviews?.at(-1);
       const profession = professionForJob(job.jobId);
       const specialty = activeSpecialty(job);
+      const warnings = jobWarnings(life);
+      const showSpecialization = canShowSpecialization(life);
+      const showDevelopment = canShowProfessionalDevelopment(life);
       return <>
-        <div className="school-summary"><MenuRow icon={career.icon} title={career.title} detail={career.detail}>
-          <PageMeter label="Performance" value={job.performance} />
-          {review && <span className="play-row-detail">
-            Latest review · {review.rating}{review.score === undefined ? '' : ` · ${review.score}%`}
-          </span>}
-          {job.warnings === 3 && <span className="play-row-detail">Improvement plan · Aim for at least 53% in your next review.</span>}
-        </MenuRow></div>
+        <section className="job-summary-card" aria-label="Current job summary">
+          <div className="job-summary-header">
+            <span className="play-row-icon" aria-hidden="true"><Icon name={career.icon} /></span>
+            <div>
+              <strong>{career.title}</strong>
+              {career.detail && <p>{career.detail}</p>}
+            </div>
+          </div>
+          <Rows items={jobPrimaryRows(life)} />
+          <div className="job-summary-meters">
+            {jobPrimaryRatings(life).map((row) => <PageMeter key={row.label} {...row} />)}
+          </div>
+        </section>
+        {warnings.length > 0 && <section className="job-warnings" role="status" aria-label="Workplace warnings">
+          {warnings.map((item) => <p key={item.label}><strong>{item.label}:</strong> {item.detail}</p>)}
+        </section>}
         <FlatDirectory label="Job actions">
           <ControlRows go={go} controls={[
-            careerControl(life, { type: 'work-harder' }, 'Work Harder', 'harder', 'Put in extra effort to improve performance.'),
+            careerControl(life, { type: 'work-harder' }, 'Work Harder', 'harder', 'Put in extra effort this year.'),
             careerControl(life, { type: 'request-raise' }, 'Request a Raise', 'bank', 'Ask for a salary review.'),
             ...(nextPosition ? [careerControl(life, { type: 'request-promotion' },
               'Request a Promotion', 'harder', `Ask to be considered for ${nextPosition.title}.`)] : []),
           ]} />
-          {profession && <>
-            <MenuRow icon="guidance" title="Specialization" detail={specialty?.title ?? 'Choose an assignment in your field.'}
-              chevron onClick={() => go('professional-specialization')} />
-            <ControlRows go={go} controls={[careerControl(life, { type: 'professional-activity' }, 'Professional Activities',
-              'work', professionalScenarios[professions[profession].activity]!.title)]} />
-            <MenuRow icon="study" title="Professional Development" detail="Take continuing education courses and earn certificates."
-              chevron onClick={() => go('professional-development')} />
-          </>}
           <MenuRow icon="hours" title="Working Hours" detail={`${job.hours} hours per week`} chevron onClick={() => go('work-hours')} />
           <MenuRow icon="guidance" title={supervisor?.role ?? 'Supervisor'} detail={supervisor ? `${supervisor.name} · ${supervisor.occupation}` : 'No direct supervisor is available.'}
             avatar={supervisor && <Portrait appearance={supervisor.appearance} age={supervisor.age} gender={supervisor.gender} focusFace />}
             chevron disabled={!supervisor} onClick={() => { if (supervisor) go('work-person', `${supervisor.id}~supervisor`); }} />
           <MenuRow icon="relationships" title="Co-workers" detail="See your workplace contacts." chevron onClick={() => go('coworkers')} />
+          {showSpecialization && <MenuRow icon="guidance" title="Specialization" detail={specialty?.title ?? 'Choose an assignment in your field.'}
+            chevron onClick={() => go('professional-specialization')} />}
+          {profession && <ControlRows go={go} controls={[careerControl(life, { type: 'professional-activity' }, 'Professional Activities',
+            'work', professionalScenarios[professions[profession].activity]!.title)]} />}
+          {showDevelopment && <MenuRow icon="study" title="Professional Development" detail="Take continuing education courses and earn certificates."
+            chevron onClick={() => go('professional-development')} />}
+          <MenuRow icon="career" title="Career Details" detail="View reputation, stress, and full job stats." opensDialog onClick={() => setJobDetailsOpen(true)} />
           <MenuRow icon="exit" title="Resign" detail="End your current contract." chevron onClick={() => go('career-exit', 'resign')} />
           {canShowRetirement(life) && <MenuRow icon="retire" title="Retirement" detail="Leave the workforce." chevron onClick={() => go('career-exit', 'retire')} />}
         </FlatDirectory>
+        {jobDetailsOpen && <DetailDialog title="Career Details" onDismiss={() => setJobDetailsOpen(false)}>
+          <div className="detail-identity"><span className="play-row-icon"><Icon name={career.icon} /></span>
+            <div><strong>{career.title}</strong>{career.detail && <p>{career.detail}</p>}</div>
+          </div>
+          <Rows items={careerRows(life)} />
+          <section className="detail-bond"><h3>Work performance</h3>
+            {jobRatings(life).map((row) => <PageMeter key={row.label} {...row} />)}
+          </section>
+          <section className="detail-bond"><h3>Education</h3><Rows items={educationOverview(life)} /></section>
+        </DetailDialog>}
       </>;
     }
     case 'professional-specialization':

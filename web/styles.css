@@ -598,8 +598,25 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
 .detail-dialog--finances .rows { margin: 0; }
 .detail-dialog--finances .data-row { padding: .45rem .85rem; }
 .detail-dialog--finances .data-row:nth-child(even) { background: #f2f7fc; }
-.detail-dialog--finances .data-row:last-child { border-top: 1px solid var(--line); color: var(--blue-dark); font-weight: 800; }
-.detail-dialog--finances .data-row:last-child dt { color: inherit; }
+.detail-dialog--finances .detail-dialog-body > .rows .data-row:last-child { border-top: 1px solid var(--line); color: var(--blue-dark); font-weight: 800; }
+.detail-dialog--finances .detail-dialog-body > .rows .data-row:last-child dt { color: inherit; }
+.finance-popup-obligations { border-top: 1px solid var(--line); background: #fff7ed; }
+.finance-popup-obligations h3 { padding: .42rem .85rem .1rem; color: #9a3412; font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; }
+.finance-popup-obligations .data-row { background: transparent !important; color: #7c2d12; font-size: .84rem; }
+.finance-popup-footer { display: grid; padding: .55rem .85rem .7rem; border-top: 1px solid var(--line); background: var(--white); }
+.finance-popup-footer .button { width: 100%; justify-content: center; }
+.job-summary-card { margin: 0 var(--gutter) .85rem; padding: .75rem .85rem; border: 1px solid var(--line); border-radius: .8rem; background: var(--white); display: grid; gap: .55rem; }
+.job-summary-header { display: flex; align-items: center; gap: .65rem; }
+.job-summary-header strong { display: block; color: var(--blue-dark); font-size: 1rem; }
+.job-summary-header p { margin: .1rem 0 0; color: var(--muted); font-size: .84rem; }
+.job-summary-card .rows { margin: 0; }
+.job-summary-card .data-row { padding-block: .34rem; font-size: .88rem; }
+.job-summary-meters { display: grid; gap: .38rem; padding-top: .2rem; border-top: 1px solid var(--line); }
+.job-summary-meters .play-meter { grid-template-columns: minmax(5.6rem, 32%) minmax(0, 1fr) 2.2rem; width: 100%; max-width: 100%; }
+.job-warnings { margin: 0 var(--gutter) .85rem; padding: .6rem .8rem; border: 1px solid #f2c9a0; border-radius: .7rem; background: #fff7ed; color: #7c2d12; font-size: .84rem; display: grid; gap: .32rem; }
+.job-warnings p { margin: 0; }
+.job-advanced-filters { border-top: 1px solid var(--line); }
+.job-advanced-filters > summary { padding: .48rem .75rem; font-size: .84rem; font-weight: 700; color: var(--blue-dark); cursor: pointer; background: #f4f8fc; }
 .event-dialog {
   --event-accent: var(--masthead);
   border-top: 3px solid var(--event-accent);

@@ -61,17 +61,43 @@ export default function Property() {
   }
 
   const household = householdRows(life);
-  if (mode === 'housing') return <Page inGame>
-    <Heading title="Housing" back={assets} />
-    <DataRow label="Where you live" value={residenceLabel(life)} />
-    {household.length > 0 && <Section title="Household">
-      {household.map(({ key, ...row }) => <DataRow key={key} {...row} />)}
-    </Section>}
-    <Section title="Moving Out">
-      {housingControls(life).map((item) => <ActionButton key={item.label} label={item.label} icon={item.icon}
-        detail={item.issue ?? item.detail} disabled={busy || !!item.issue} onPress={() => void dispatch(item.action)} />)}
-    </Section>
-  </Page>;
+  if (mode === 'hub') {
+    const ownedHouses = ownedListings(life).filter(({ listing }) => listing.kind === 'houses').length;
+    const ownedVehicles = ownedListings(life).filter(({ listing }) => listing.kind !== 'houses').length;
+    return <Page inGame>
+      <Heading title="Properties" back={assets} />
+      <Section title="Manage">
+        <ActionButton icon="home" label="Housing" detail={ownedHouses ? `${ownedHouses} owned · ${residenceLabel(life)}` : residenceLabel(life)}
+          onPress={() => router.push({ pathname: '/game/property', params: { mode: 'housing' } })} />
+        <ActionButton icon="car" label="Vehicles" detail={ownedVehicles ? `${ownedVehicles} owned` : 'Manage your owned vehicles.'}
+          onPress={() => router.push({ pathname: '/game/property', params: { mode: 'vehicles' } })} />
+        <ActionButton icon="history" label="Ownership History" detail="Review current and past assets."
+          onPress={() => router.push({ pathname: '/game/property', params: { mode: 'history' } })} />
+      </Section>
+    </Page>;
+  }
+
+  if (mode === 'housing') {
+    const ownedHouses = ownedListings(life).filter(({ listing }) => listing.kind === 'houses');
+    return <Page inGame>
+      <Heading title="Housing" back={() => router.canGoBack() ? router.back() : assets()} />
+      <DataRow label="Where you live" value={residenceLabel(life)} />
+      {household.length > 0 && <Section title="Household">
+        {household.map(({ key, ...row }) => <DataRow key={key} {...row} />)}
+      </Section>}
+      <Section title="Moving Out">
+        {housingControls(life).map((item) => <ActionButton key={item.label} label={item.label} icon={item.icon}
+          detail={item.issue ?? item.detail} disabled={busy || !!item.issue} onPress={() => void dispatch(item.action)} />)}
+      </Section>
+      <Section title="Owned Houses">
+        {ownedHouses.length ? ownedHouses.map((item) =>
+          <ActionButton key={item.ownershipId} icon={propertyCategories.houses.icon} label={item.listing.name}
+            leading={<Artwork listing={item.listing} />} detail={ownershipDetail(item, life.property.residence)}
+            onPress={() => router.push({ pathname: '/game/property', params: { mode: 'housing', ownership: item.ownershipId } })} />) :
+          <Text style={shared.body}>No owned houses.</Text>}
+      </Section>
+    </Page>;
+  }
 
   if (mode === 'owned' || mode === 'properties' || mode === 'vehicles' || mode === 'history') {
     const owned = ownedListings(life, mode === 'history').filter(({ listing }) =>

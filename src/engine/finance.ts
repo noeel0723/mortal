@@ -148,29 +148,36 @@ export function livingBudget(life: Life): Record<LivingCategory, number> {
     personal: localExpense(world, city, 3200) };
 }
 
-export function annualFinance(life: Life, elapsedAge: number) {
+export function projectedSalary(life: Life, settlementYear = life.year + 1, age = life.character.age) {
   const job = life.career.current;
-  const paidWork = job && job.startedYear < life.year ? job : undefined;
+  const paidWork = job && job.startedYear < settlementYear ? job : undefined;
+  const departure = life.career.history.findLast(({ endedYear, finalPay }) =>
+    endedYear === settlementYear - 1 && finalPay !== undefined);
+  const departurePay = departure?.finalPay ?? 0;
+  const allowance = paidWork ? specialtyAllowance(paidWork) : 0;
+  const overtime = paidWork ? overtimePay(life, paidWork, age) : 0;
+  const currentPay = paidWork ? Math.round((paidWork.salary + allowance + overtime) * (departurePay > 0 ? .5 : 1)) : 0;
+  return { departure, departurePay, paidWork, currentPay, allowance, overtime, total: departurePay + currentPay };
+}
+
+export function annualFinance(life: Life, elapsedAge: number) {
   if ((life.finance.lastSettledYear ?? -Infinity) >= life.year) return;
-  const departure = life.career.history.findLast(({ endedYear, finalPay }) => endedYear === life.year - 1 && finalPay !== undefined);
+  const { departure, departurePay, paidWork, currentPay, allowance, overtime } = projectedSalary(life, life.year, elapsedAge);
   const priorReceipts = life.transactions.filter(({ year, category }) => year === life.year - 1 && carriedIncome(category));
   if (elapsedAge < 18 && !paidWork && !departure && !priorReceipts.some(({ category }) => category === 'freelance-income')) return;
   life.finance.lastSettledYear = life.year;
   const firstReceipt = life.transactions.length;
   const policy = policyForCity(life.character.city);
-  if (departure?.finalPay) {
+  if (departure && departurePay) {
     const employer = employerById.get(departure.employerId)!;
     record(life, 'finance', `I received my prorated final salary from ${employer.name}.`,
-      { bank: departure.finalPay }, 'salary', countryOf(employer.city));
+      { bank: departurePay }, 'salary', countryOf(employer.city));
   }
   if (paidWork) {
-    const allowance = specialtyAllowance(paidWork);
-    const overtime = overtimePay(life, paidWork);
-    const salary = Math.round((paidWork.salary + allowance + overtime) * (departure ? .5 : 1));
     const employer = employerById.get(paidWork.employerId)!;
-    record(life, 'finance', `I received my ${departure ? 'prorated' : 'annual'} ${jobById.get(paidWork.jobId)!.type} salary from ${employer.name}.` +
+    record(life, 'finance', `I received my ${departurePay > 0 ? 'prorated' : 'annual'} ${jobById.get(paidWork.jobId)!.type} salary from ${employer.name}.` +
       (allowance ? ' It included my specialty allowance.' : '') + (overtime ? ' I was paid for overtime.' : ''),
-    { bank: salary }, 'salary', countryOf(employer.city));
+    { bank: currentPay }, 'salary', countryOf(employer.city));
   }
   if (elapsedAge >= 18) {
     const pay = life.transactions.slice(firstReceipt).filter(({ category }) => category === 'salary');

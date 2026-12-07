@@ -1,22 +1,22 @@
 import { employerById } from './data/employers.ts';
 import { jobById } from './data/jobs.ts';
 import type { Job } from './data/jobs.ts';
-import { professionForJob, specialties } from './data/professions.ts';
+import { hasProfessionalCertificate, professionForJob, professions, specialties, workplaceSupportsSpecialty } from './data/professions.ts';
 import { professionalScenarios } from './data/professionalEvents.ts';
-import { jobCompetencies } from './data/skillLinks.ts';
 import { skills } from './data/skills.ts';
-import { activeJobOffer, careerActionIssue, contractedWorkHours, employmentStatus, jobMinimumAge, vacancyIssue, vacancies } from './engine/career.ts';
+import { activeJobOffer, careerActionIssue, contractedWorkHours, employmentStatus, jobMinimumAge, matchingQualifications, overtimePay, vacancyIssue, vacancies } from './engine/career.ts';
 import { policyForCity } from './data/nationalPolicies.ts';
 import { meetsJobQualification } from './engine/academicRequirements.ts';
 import type { CareerAction, EmploymentType, Industry, JobApplication } from './engine/careerTypes.ts';
-import { financeLabels, livingBudget, outstanding, transactionCategory } from './engine/finance.ts';
-import { legalObligations } from './engine/justice.ts';
-import { civilRemaining } from './engine/legalStatus.ts';
+import { financeLabels, transactionCategory } from './engine/finance.ts';
+import { careerLegalIssue } from './engine/legalStatus.ts';
 import { livingCategories } from './engine/financeTypes.ts';
-import { indexedCents } from './engine/pricing.ts';
 import { activeSpecialty, professionalYears, specialtyAllowance } from './engine/professionalDevelopment.ts';
+import { needsRecognition } from './engine/qualificationRecognition.ts';
+import { currentResidency } from './engine/residency.ts';
+import { leadershipAvailable } from './engine/workplace.ts';
+import { issueNames, workplaceIssueFor } from './engine/workplaceInteractions.ts';
 import { national } from './engine/world.ts';
-import { indexBase } from './engine/worldTypes.ts';
 import type { City, Life } from './engine/types.ts';
 import { money } from './i18n/en.ts';
 import type { Emoji } from './theme/tokens.ts';
@@ -60,16 +60,82 @@ export function careerControl(life: Life, action: CareerAction, label: string, i
   return { action, label, icon, detail, issue: careerActionIssue(life, action) };
 }
 
+export function jobAnnualSalary(life: Life) {
+  const job = life.career.current;
+  return job ? job.salary + specialtyAllowance(job) + overtimePay(life, job) : 0;
+}
+
+export function jobPrimaryRows(life: Life) {
+  const job = life.career.current;
+  if (!job) return [];
+  const years = Math.max(0, life.year - job.startedYear);
+  return [
+    { label: 'Annual salary', value: money(jobAnnualSalary(life)) },
+    { label: 'Time in role', value: years === 1 ? '1 year' : `${years} years` },
+  ];
+}
+
+export function jobPrimaryRatings(life: Life) {
+  const job = life.career.current;
+  return job ? [
+    { label: 'Performance', value: job.performance },
+    { label: 'Satisfaction', value: job.satisfaction },
+    { label: 'Job security', value: job.security },
+  ] : [];
+}
+
+export function jobWarnings(life: Life): { label: string; detail: string }[] {
+  const job = life.career.current;
+  if (!job) return [];
+  const items: { label: string; detail: string }[] = [];
+  if (job.warnings === 1) items.push({ label: 'Verbal warning', detail: 'Aim for at least 53% in your next review to clear it.' });
+  else if (job.warnings === 2) items.push({ label: 'Formal warning', detail: 'Aim for at least 53% in your next review to avoid an improvement plan.' });
+  else if (job.warnings >= 3) items.push({ label: 'Performance improvement plan', detail: 'Reach at least 53% in your next review to keep your role.' });
+  const incident = workplaceIssueFor(life);
+  if (incident) {
+    const subject = life.career.contacts.find(({ id }) => id === incident.person);
+    items.push({
+      label: incident.playerConduct ? 'Workplace conduct concern' : 'Unresolved workplace issue',
+      detail: `${issueNames[incident.kind]}${subject ? ` involving ${subject.name}` : ''}. Speak with your supervisor to address it.`,
+    });
+  }
+  return items;
+}
+
+export function canShowSpecialization(life: Life) {
+  const job = life.career.current;
+  const profession = job && professionForJob(job.jobId);
+  if (!job || !profession) return false;
+  const supported = professions[profession].specialties.filter((id) => workplaceSupportsSpecialty(specialties[id]!, job.employerId));
+  if (!supported.length) return false;
+  if (activeSpecialty(job)) return true;
+  const training = life.career.professionalTraining ?? [];
+  return supported.some((id) => training.some((course) => course.id === id && course.completedYear !== undefined));
+}
+
+export function canShowProfessionalDevelopment(life: Life) {
+  const job = life.career.current;
+  const profession = job && professionForJob(job.jobId);
+  if (!job || !profession) return false;
+  const supported = professions[profession].specialties.filter((id) => workplaceSupportsSpecialty(specialties[id]!, job.employerId));
+  if (!supported.length) return false;
+  const training = life.career.professionalTraining ?? [];
+  return supported.some((id) => !training.some((course) => course.id === id && course.completedYear !== undefined));
+}
+
 export function careerRows(life: Life) {
   const job = life.career.current;
   const rows: { label: string; value: string | number }[] = [];
   if (job) {
     const definition = jobById.get(job.jobId)!;
     const review = job.performanceReviews?.at(-1);
+    const overtime = overtimePay(life, job);
+    const allowance = specialtyAllowance(job);
     rows.push(
       { label: 'Employment', value: employmentStatus(life) },
       { label: 'Industry', value: definition.industry },
-      { label: 'Annual gross salary', value: money(job.salary + specialtyAllowance(job)) },
+      { label: 'Annual gross salary', value: money(job.salary + allowance + overtime) },
+      ...(overtime ? [{ label: 'Included overtime pay', value: money(overtime) }] : []),
       { label: 'Years in this job', value: life.year - job.startedYear },
       { label: 'Industry experience', value: `${life.career.industryExperience[definition.industry] ?? 0} years` },
       { label: 'Working week', value: `${job.hours} hrs` },
@@ -80,7 +146,7 @@ export function careerRows(life: Life) {
     if (review) rows.push({ label: 'Latest review', value: review.score === undefined ? review.rating : `${review.rating} · ${review.score}%` });
     const specialty = activeSpecialty(job);
     if (specialty) rows.push({ label: 'Specialization', value: specialty.title },
-      { label: 'Annual specialty allowance', value: money(specialtyAllowance(job)) });
+      { label: 'Annual specialty allowance', value: money(allowance) });
     const profession = professionForJob(job.jobId);
     if (profession) rows.push({ label: 'Years in this profession', value: professionalYears(life, profession) });
   } else if (life.career.experience > 0) rows.push({ label: 'Professional experience', value: `${life.career.experience} years` });
@@ -122,25 +188,90 @@ export function hiringOverview(life: Life) {
 
 export type Listing = ReturnType<typeof jobListings>[number];
 
+const qualificationLabels: Record<NonNullable<Job['qualification']>, string> = {
+  'high-school': 'High school',
+  vocational: 'Vocational',
+  undergraduate: 'Undergraduate',
+  postgraduate: 'Postgraduate',
+};
+
+export function jobQualificationLabel(job: Job, includeFields = false) {
+  const base = job.qualification ? qualificationLabels[job.qualification] : job.tags.length ? 'Relevant qualification' : 'No qualification required';
+  const fields = includeFields && job.tags.length ? ` (${job.tags.map((tag) => tag.replaceAll('-', ' ')).join(', ')})` : '';
+  const cert = job.certified ? ' · Certificate required' : '';
+  return `${base}${fields}${cert}`;
+}
+
+export function jobEligibilityReasons(life: Life, listing: Listing) {
+  const { job, employer } = listing;
+  const reasons: string[] = [];
+  if (life.career.current?.jobId === job.id && life.career.current.employerId === employer.id) return ['You already hold this job.'];
+  const legal = careerLegalIssue(life, job);
+  if (legal) reasons.push(legal);
+  const age = jobMinimumAge(job, life.character.city);
+  if (life.character.age < age) reasons.push(`Available from age ${age}.`);
+  if (life.career.retiredYear !== null) reasons.push('You have retired.');
+  if (currentResidency(life).type === 'Expired Residency') reasons.push('Renew your residence permit before taking up a new role.');
+  if (job.type === 'full-time' && life.academic.enrollment) reasons.push('Only part-time work fits your current enrollment.');
+  if ((job.qualification || job.tags.length) && !matchingQualifications(life, job).length) {
+    reasons.push(`Requires ${job.qualification ? `a ${qualificationLabels[job.qualification].toLowerCase()} qualification` : 'a relevant qualification'}${job.tags.length ? ` in ${job.tags.map((tag) => tag.replaceAll('-', ' ')).join(' or ')}` : ''}.`);
+  } else if (needsRecognition(life, job.id)) {
+    reasons.push('Request recognition of your foreign qualification under Emigrate → Residency.');
+  }
+  if ((life.career.industryExperience[job.industry] ?? 0) < job.experience) {
+    reasons.push(`Requires ${job.experience} years of ${job.industry} experience.`);
+  }
+  const profession = professionForJob(job.id);
+  if (job.certified && profession && professionalYears(life, profession) < job.experience) {
+    reasons.push(`Requires ${job.experience} years working in this profession.`);
+  }
+  if (job.certified && !hasProfessionalCertificate(job.id, life.career.professionalTraining)) {
+    reasons.push('Requires a professional certificate in this field.');
+  }
+  if (job.skill && (life.skills.entries[job.skill.id]?.proficiency ?? 0) < job.skill.minimum) {
+    reasons.push(`Requires ${job.skill.minimum}% ${skills[job.skill.id].name} proficiency.`);
+  }
+  if (!leadershipAvailable(life, employer.id, job)) reasons.push('That leadership position is filled.');
+  const adultAge = policyForCity(employer.city).legal.adulthood;
+  if (life.character.age < adultAge && employer.city !== life.character.city) {
+    reasons.push(`Workers under ${adultAge} must work in their home city.`);
+  }
+  return reasons;
+}
+
+export function listingSummaryDetail(listing: Listing, includeSchedule = false) {
+  const parts = [listing.employer.name, listing.employer.city];
+  if (includeSchedule) parts.push(employmentLabels[listing.job.type]);
+  if (listing.application) {
+    parts.push(listing.application.reason ? `${outcomeLabels[listing.application.result]} · ${listing.application.reason}` : outcomeLabels[listing.application.result]);
+  } else if (listing.issue) {
+    parts.push(listing.issue);
+  } else {
+    parts.push(jobQualificationLabel(listing.job));
+  }
+  return parts.join(' · ');
+}
+
 export function vacancyRows(listing: Listing, life: Life) {
   const { job, employer, salary, status, issue, application } = listing;
   const adultAge = policyForCity(employer.city).legal.adulthood;
+  const minAge = jobMinimumAge(job, employer.city);
+  const reasons = application?.reason ? [application.reason] : issue ? jobEligibilityReasons(life, listing) : [];
   return [
-    { label: 'Employer', value: employer.name }, { label: 'City', value: employer.city },
-    { label: 'Industry', value: job.industry }, { label: 'Employment type', value: employmentLabels[job.type] },
-    { label: 'Industry hiring demand', value: `${life.world.industries[job.industry].demand} / 100` },
-    { label: 'Annual gross salary', value: money(salary) }, { label: 'Working week', value: `${contractedWorkHours(life, job, employer.city)} hrs` },
-    { label: 'Typical work stress', value: `${job.stress}/100` },
-    ...(employer.city !== life.character.city ? [{ label: 'Work location', value: life.character.age < adultAge ? `Local jobs only for workers under ${adultAge}` :
-      `On-site in ${employer.city}. Commute from ${life.character.city} or relocate.` }] : []),
-    { label: 'Minimum age', value: jobMinimumAge(job, employer.city) }, { label: 'Qualification', value: job.qualification ?? 'None required' },
-    ...(job.tags.length ? [{ label: 'Relevant fields', value: job.tags.join(', ') }] : []),
-    { label: 'Preferred skills', value: jobCompetencies(job).map((id) => skills[id].name).join(', ') },
-    ...(job.skill ? [{ label: 'Required proficiency', value: `${skills[job.skill.id].name} · ${job.skill.minimum}%` }] : []),
-    { label: 'Industry experience', value: job.experience ? `${job.experience} years` : 'None required' },
-    { label: 'Application status', value: status },
+    { label: 'Employer', value: employer.name },
+    { label: 'Location', value: employer.city },
+    ...(employer.city !== life.character.city ? [{ label: 'Commute', value: life.character.age < adultAge ? `Local jobs only under age ${adultAge}` :
+      `On-site in ${employer.city} (commute from ${life.character.city} or relocate)` }] : []),
+    { label: 'Industry', value: job.industry },
+    { label: 'Annual salary', value: money(salary) },
+    { label: 'Schedule', value: `${employmentLabels[job.type]} · ${contractedWorkHours(life, job, employer.city)} hrs/week` },
+    { label: 'Qualification', value: jobQualificationLabel(job, true) },
+    ...(job.experience ? [{ label: 'Experience required', value: `${job.experience} ${job.experience === 1 ? 'year' : 'years'} in ${job.industry}` }] : []),
+    ...(job.skill ? [{ label: 'Required skill', value: `${skills[job.skill.id].name} · ${job.skill.minimum}%` }] : []),
+    ...(life.character.age < minAge ? [{ label: 'Minimum age', value: minAge }] : []),
+    { label: 'Status', value: status },
     ...(application?.validUntil !== undefined && application.result === 'offered' ? [{ label: 'Offer valid through', value: application.validUntil }] : []),
-    ...((application?.reason ?? issue) ? [{ label: 'Eligibility', value: (application?.reason ?? issue)! }] : []),
+    ...(reasons.length ? [{ label: 'Why you don’t qualify', value: reasons.join(' ') }] : []),
   ];
 }
 
@@ -224,12 +355,10 @@ export function financeYears(life: Life) {
 
 export function financeOverview(life: Life, year: number) {
   const totals = new Map<string, number>();
-  const country = national(life.world);
-  const baselineBalance = indexedCents(life.character.bank, indexBase * indexBase / country.priceIndex);
-  const projection = Object.values(livingBudget(life)).reduce((sum, cost) => sum + cost, 0);
-  const legalDue = year === life.year ? legalObligations(life).reduce((amount, entry) => amount + entry.remaining, 0) +
-    (life.livingLaw?.civil ?? []).reduce((amount, entry) => amount + (entry.direction === 'respondent' ? civilRemaining(entry) : 0), 0) : 0;
   let net = 0;
+  let incomeTaxPaid = 0;
+  let employeeContributions = 0;
+  let investmentAndSavingsIncome = 0;
   let petAcquisitionCosts = 0;
   let veterinaryCosts = 0;
   let petCareCosts = 0;
@@ -239,6 +368,16 @@ export function financeOverview(life: Life, year: number) {
     if (entry.year !== year) continue;
     const category = transactionCategory(entry);
     totals.set(category, (totals.get(category) ?? 0) + entry.amount);
+    if (category === 'tax') {
+      if (entry.label.startsWith('Employee social contribution')) employeeContributions -= entry.amount;
+      else incomeTaxPaid -= entry.amount;
+    } else if (category === 'pension-contribution') {
+      employeeContributions -= entry.amount;
+    } else if (category === 'investment-income') {
+      investmentAndSavingsIncome += entry.amount;
+    } else if (category === 'savings-interest' && entry.detail?.kind === 'savings') {
+      investmentAndSavingsIncome += entry.detail.delta;
+    }
     if (category === 'pets' && entry.detail?.kind === 'pet') {
       if (entry.detail.purpose === 'annual-care') {
         petCareCosts -= entry.amount;
@@ -251,30 +390,39 @@ export function financeOverview(life: Life, year: number) {
     }
     if (!capital.has(category)) net += category === 'savings-interest' && entry.detail?.kind === 'savings' ? entry.detail.delta : entry.amount;
   }
+  const settled = life.finance.lastSettledYear !== null && year <= life.finance.lastSettledYear;
+  const livingPaid = Math.abs(livingCategories.reduce((sum, category) => sum + (totals.get(category) ?? 0), 0));
+  const upkeepPaid = Math.abs((totals.get('maintenance') ?? 0) + (totals.get('renovation') ?? 0));
+  const loanInterestPaid = Math.abs(totals.get('loan-interest') ?? 0);
+  const leisurePaid = Math.abs(totals.get('leisure') ?? 0);
   return [
-    { label: 'Balance', value: money(life.character.bank) },
-    { label: 'Balance at baseline prices', value: money(baselineBalance) },
-    { label: 'Current inflation', value: ratioLabel(country.inflation) },
-    { label: 'Current annual essentials estimate', value: money(projection) },
-    { label: 'Gross salary', value: money(totals.get('salary') ?? 0) },
+    { label: 'Period status', value: settled ? 'Settled year (actual)' : year === life.year ? 'Current year (in progress)' : 'Historical year (actual)' },
+    { label: 'Gross salary received', value: money(totals.get('salary') ?? 0) },
+    ...(totals.has('employment-bonus') ? [{ label: 'Employment bonuses', value: money(totals.get('employment-bonus')!) }] : []),
     ...(totals.has('freelance-income') ? [{ label: 'Freelance income', value: money(totals.get('freelance-income')!) }] : []),
+    ...(totals.has('pension-income') ? [{ label: 'Pension income', value: money(totals.get('pension-income')!) }] : []),
+    ...(totals.has('rental-income') ? [{ label: 'Rental income', value: money(totals.get('rental-income')!) }] : []),
+    ...(investmentAndSavingsIncome ? [{ label: 'Investment & savings income', value: money(investmentAndSavingsIncome) }] : []),
+    ...(totals.has('family-support') ? [{ label: 'Public family support', value: money(totals.get('family-support')!) }] : []),
+    ...(totals.has('scholarship') ? [{ label: 'Scholarships', value: money(totals.get('scholarship')!) }] : []),
     ...(totals.has('prison-work') ? [{ label: 'Prison work income', value: money(totals.get('prison-work')!) }] : []),
-    { label: 'Income tax', value: money(Math.abs(totals.get('tax') ?? 0)) },
-    { label: 'Living expenses paid', value: money(Math.abs(livingCategories.reduce((sum, category) => sum + (totals.get(category) ?? 0), 0))) },
-    { label: 'Tuition paid', value: money(Math.abs(totals.get('tuition') ?? 0)) },
-    ...(totals.has('medical') ? [{ label: 'Doctor visits', value: money(Math.abs(totals.get('medical')!)) }] : []),
+    ...(incomeTaxPaid ? [{ label: 'Income tax paid', value: money(incomeTaxPaid) }] : []),
+    ...(employeeContributions ? [{ label: 'Employee contributions paid', value: money(employeeContributions) }] : []),
+    { label: 'Living expenses paid', value: money(livingPaid) },
+    ...(totals.has('tuition') ? [{ label: 'Tuition paid', value: money(Math.abs(totals.get('tuition')!)) }] : []),
+    ...(totals.has('medical') ? [{ label: 'Medical & health care', value: money(Math.abs(totals.get('medical')!)) }] : []),
+    ...(loanInterestPaid ? [{ label: 'Loan interest paid', value: money(loanInterestPaid) }] : []),
+    ...(upkeepPaid ? [{ label: 'Property & vehicle upkeep', value: money(upkeepPaid) }] : []),
+    ...(leisurePaid ? [{ label: 'Leisure & memberships', value: money(leisurePaid) }] : []),
+    ...(petCareDue ? [{ label: 'Annual pet care paid', value: `${money(petCareCosts)} of ${money(petCareDue)}` }] : []),
+    ...(veterinaryCosts ? [{ label: 'Veterinary fees', value: money(veterinaryCosts) }] : []),
+    ...(petAcquisitionCosts ? [{ label: 'Pet acquisitions', value: money(petAcquisitionCosts) }] : []),
     ...(totals.has('legal') ? [{ label: 'Legal expenses paid', value: money(-(totals.get('legal') ?? 0)) }] : []),
     ...(totals.has('victim-loss') ? [{ label: 'Documented victim losses', value: money(-(totals.get('victim-loss') ?? 0)) }] : []),
     ...(totals.has('victim-compensation') ? [{ label: 'Victim compensation received', value: money(totals.get('victim-compensation') ?? 0) }] : []),
     ...(totals.has('civil-legal') ? [{ label: 'Net civil payments', value: money(totals.get('civil-legal') ?? 0) }] : []),
-    ...(legalDue ? [{ label: 'Outstanding legal obligations', value: money(legalDue) }] : []),
     ...(totals.has('shopping') ? [{ label: 'Asset purchases', value: money(Math.abs(totals.get('shopping')!)) }] : []),
-    ...(petAcquisitionCosts ? [{ label: 'Pet acquisitions', value: money(petAcquisitionCosts) }] : []),
-    ...(veterinaryCosts ? [{ label: 'Veterinary fees', value: money(veterinaryCosts) }] : []),
-    ...(petCareDue ? [{ label: 'Annual pet care paid', value: `${money(petCareCosts)} of ${money(petCareDue)}` }] : []),
-    { label: 'Scholarships', value: money(totals.get('scholarship') ?? 0) },
-    { label: 'Net savings', value: money(net) },
-    { label: 'Outstanding living bills', value: money(outstanding(life)) },
+    { label: 'Actual net cash flow', value: money(net) },
   ];
 }
 

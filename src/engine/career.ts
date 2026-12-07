@@ -150,17 +150,17 @@ export function availableWorkHours(life: Life, job: Job, city = life.character.c
   return [...new Set([Math.min(low!, limit), contractedWorkHours(life, job, city), Math.min(high!, limit)])].sort((a, b) => a - b);
 }
 
-export function contractedWorkHours(life: Life, job: Job, city = life.character.city) {
+export function contractedWorkHours(life: Life, job: Job, city = life.character.city, age = life.character.age) {
   const standard = job.type === 'full-time' && countryOf(city) !== 'veyra' ? policyForCity(city).employment.standardHours : job.hours;
-  return Math.min(standard, job.hours, workHourLimit(job, city, life.character.age, !!life.academic.enrollment));
+  return Math.min(standard, job.hours, workHourLimit(job, city, age, !!life.academic.enrollment));
 }
 
-export function overtimePay(life: Life, contract: CurrentJob) {
+export function overtimePay(life: Life, contract: CurrentJob, age = life.character.age) {
   const employer = employerById.get(contract.employerId)!;
   const policy = policyForCity(employer.city).employment;
   const job = jobById.get(contract.jobId)!;
-  const ordinary = contractedWorkHours(life, job, employer.city);
-  const hours = Math.min(contract.hours, workHourLimit(job, employer.city, life.character.age, !!life.academic.enrollment));
+  const ordinary = contractedWorkHours(life, job, employer.city, age);
+  const hours = Math.min(contract.hours, workHourLimit(job, employer.city, age, !!life.academic.enrollment));
   const extra = Math.max(0, hours - ordinary);
   return Math.round(contract.salary * extra / ordinary * (job.type === 'full-time' && hours > policy.standardHours ? 1.25 : 1));
 }
@@ -197,7 +197,7 @@ export function careerActionIssue(life: Life, action: CareerAction) {
   if (action.type === 'work-harder') {
     if (onMedicalLeave(life)) return 'Extra duties are unavailable while on medical leave.';
     if (current.stress >= 88 || character.attributes.health < 30) return 'Rest before taking on extra duties.';
-    return extraEffortCount(life) >= 3 ? 'You have already taken on enough extra work this year.' : null;
+    return extraEffortCount(life) >= 1 ? 'You already put in extra effort at work this year.' : null;
   }
   if (action.type === 'resign') return null;
   if (action.type === 'request-promotion') {
@@ -302,8 +302,9 @@ export function endEmployment(life: Life, reason: EndReason, atAnnualReview = fa
   if (!job) return;
   const { jobId, initialJobId, employerId, startedYear, startingSalary, startingFactor, salary, salaryHistory,
     promotions, demotions, performanceReviews, achievements, specialties } = job;
-  // A departure during play closes half of the current annual period for an established job.
-  const finalPay = !atAnnualReview && reason !== 'died' && startedYear < life.year ?
+  // A departure during play closes half of the current annual period for an established job (at most once per year).
+  const alreadySettledDeparture = life.career.history.some((entry) => entry.endedYear === life.year && entry.finalPay !== undefined);
+  const finalPay = !atAnnualReview && !alreadySettledDeparture && reason !== 'died' && startedYear < life.year ?
     Math.round((salary + specialtyAllowance(job) + overtimePay(life, job)) / 2) : undefined;
   life.career.history.push({ jobId, initialJobId, employerId, startedYear, startingSalary, salary, salaryHistory, promotions,
     ...(startingFactor !== undefined ? { startingFactor } : {}),
@@ -488,15 +489,16 @@ export function performCareerAction(life: Life, action: CareerAction) {
     life.usedActions.push(action.type);
     tryPromotion(life, career.current!, true);
   } else if (action.type === 'work-harder' || action.type === 'request-raise') {
-    const count = action.type === 'work-harder' ? extraEffortCount(life) : 0;
     life.usedActions.push(action.type);
     if (action.type === 'request-raise') requestRaise(life, career.current!);
     else {
-      const job = jobById.get(career.current!.jobId)!;
-      applyCareerEffect(life, { performance: [8, 5, 2][count]! + (count === 0 ? Math.floor(jobSkillStrength(life, job) / 30) : 0), stress: 5 + count * 2 });
-      if (count < 2) developJobSkills(life, job, 1);
-      record(life, 'career', count ? 'I took on more work, but the extra effort was starting to wear me down.' : 'I put in extra effort at work.',
-        { stress: 3 + count, energy: -(4 + count) });
+      const current = career.current!;
+      const job = jobById.get(current.jobId)!;
+      const skillBonus = current.performance < 85 && jobSkillStrength(life, job) >= 50 ? 1 : 0;
+      const gain = (current.performance < 75 ? 5 : current.performance < 90 ? 3 : 1) + skillBonus;
+      applyCareerEffect(life, { performance: gain, stress: 4 });
+      developJobSkills(life, job, 1);
+      record(life, 'career', 'I put in extra effort at work.', { stress: 3, energy: -5 });
     }
   }
   return null;
@@ -621,22 +623,23 @@ export function advanceCareer(life: Life, random: ReturnType<typeof seededRandom
   const cooperation = peers.length ? peers.reduce((total, { bond }) => total + (bond.trust - bond.resentment * .5), 0) / peers.length : 40;
   const supervisorTrust = supervisor ? supervisor.bond.trust - supervisor.bond.resentment * .55 : 40;
   const trouble = recentConduct(life, current);
+  const stressDrag = Math.max(0, current.stress - 55) / 14 + Math.max(0, attributes.stress - 45) / 25;
   const performance = Math.round((capacity - current.performance) * .11 + (attributes.discipline - 45) / 15 +
     (attributes.smarts - 50) / 35 + (attributes.health - 75) / 23 + (cooperation - 40) / 22 +
-    Math.min(3, overtime / 2) - Math.max(0, overtime - 6) * .6 - (current.stress + attributes.stress * .35) / 25 +
+    Math.min(3, overtime / 2) - Math.max(0, overtime - 6) * .6 - stressDrag +
     random.integer(-3, 3) + skillStrength * .05 + lifestyleReadiness(life) * .35 +
     (supervisorTrust - 40) / 40 + (career.reputation - 35) / 42);
   applyCareerEffect(life, {
     performance, stress: workloadStress,
-    security: (current.performance >= 60 ? 3 + Math.max(0, Math.min(2, Math.round((supervisorTrust - 45) / 20))) : current.performance < 38 ? -12 : 0) +
+    security: (current.performance >= 58 ? 3 + Math.max(0, Math.min(2, Math.round((supervisorTrust - 45) / 20))) : current.performance < 38 ? -12 : 0) +
       Math.round(life.career.reputation / 40) - Math.min(9, trouble * 4) - (economicPressure ? Math.max(0, Math.round((47 - company.demand) / 5)) : 0),
-    satisfaction: Math.round((employer.culture - current.satisfaction) * .12 - overtime * .55 - current.stress / 25 + (cooperation - 40) / 24),
+    satisfaction: Math.round((employer.culture - current.satisfaction) * .12 - overtime * .55 - Math.max(0, current.stress - 40) / 22 + (cooperation - 40) / 24),
     reputation: current.performance >= 65 ? 3 : current.performance < 38 ? -2 : 0,
   });
   attributes.health = clamp(attributes.health - (overtime > 2 && current.stress >= 65 ? 2 : 0));
-  const score = clamp(Math.round(current.performance * .76 + skillStrength * .09 + attributes.discipline * .1 + attributes.health * .05 +
+  const score = clamp(Math.round(current.performance * .78 + skillStrength * .09 + attributes.discipline * .09 + attributes.health * .04 +
     (supervisorTrust - 40) / 15 + (cooperation - 40) / 15 - Math.max(0, overtime - 4) * .45 -
-    Math.max(0, current.stress - 45) * .16 - Math.min(16, trouble * 7)));
+    Math.max(0, current.stress - 55) * .16 - Math.min(16, trouble * 7)));
   const rating = ratingFor(score);
   current.performanceReviews = [...(current.performanceReviews ?? []), { year: life.year, jobId: job.id, rating, score }];
   current.review = rating === 'Excellent' || rating === 'Good' ? 'strong' : 'steady';

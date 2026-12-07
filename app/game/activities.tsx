@@ -160,10 +160,6 @@ export default function Activities() {
         {activitySkillCategories.map(({ category, label, icon }) => <ActionButton key={category} icon={icon} label={label}
           onPress={() => router.push({ pathname: '/game/skills', params: { category } })} />)}
       </Section>
-      <Section title="Finance">
-        <ActionButton icon="work" label="Loans & Debts" compactDetail detail="Review loans and repayments"
-          onPress={() => router.push({ pathname: '/game/wealth', params: { screen: 'loans' } })} />
-      </Section>
       <Section title="Travel">{travelActivities(life).map(action)}</Section>
     </Page>
   );
