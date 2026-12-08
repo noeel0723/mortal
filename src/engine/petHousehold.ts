@@ -68,6 +68,22 @@ export function askParentPetIssue(life: Life) {
   return null;
 }
 
+export function askParentApprovalChance(life: Life, parentId: string, listing: PetListing, allowAlternate = false) {
+  const parent = petCaregivers(life).find(({ id }) => id === parentId);
+  if (!parent) return 0;
+  const profile = npcProfile(life, parent);
+  const annual = (pet: PetListing) => petAnnualCare(life, petBreedFor(pet.breedId)!);
+  const canAfford = (pet: PetListing) => profile.savings >= pet.price + annual(pet) + Math.round(profile.commitments / 2);
+  const score = .34 * parent.bond.affection + .25 * parent.bond.trust + .26 * profile.traits.empathy +
+    Math.min(18, profile.savings / 2200) - householdPets(life).filter((pet) => isDomesticSpecies(pet.species)).length * 9 - Math.min(15, profile.commitments / 1200);
+  const direct = canAfford(listing) ? Math.max(0, Math.min(100, Math.round(score + 1))) : 0;
+  if (!allowAlternate) return direct;
+  const alternative = petMarket(life, 'shelter', listing.species).find((pet) =>
+    pet.price < listing.price && canAfford(pet) && !petPlacementIssue(life, pet, parent.id));
+  if (!alternative) return direct;
+  return Math.max(direct, Math.max(0, Math.min(100, Math.round(score + 18))));
+}
+
 export function askParentForPet(life: Life, action: Extract<PetAction, { type: 'ask-parent-pet' }>) {
   const issue = askParentPetIssue(life);
   if (issue) return issue;

@@ -5,6 +5,7 @@ import { money } from '../src/i18n/en';
 import { entertainmentCity } from '../src/engine/entertainment';
 import { recreationSequence } from '../src/engine/lifestyleProgress';
 import { personalProjects } from '../src/engine/personalHobbies';
+import { contactRole } from '../src/contactView';
 import type { InteractionRow } from '../src/contactView';
 import type { PersonalProject } from '../src/engine/personalHobbyTypes';
 import { invitationIssue, invitationPaymentPreview, projectSharingIssue, recreationContactIssue, recreationContacts, sharedCategories,
@@ -151,7 +152,7 @@ export function SharedOutingForm({ life, onSaved, person, initialActivity, initi
     <div className="shared-outing-field">
       {person ? <>
         <div className="shared-outing-head"><span className="shared-outing-label">Guest</span></div>
-        <p className="shared-outing-guest-static">{person.name}</p>
+        <p className="shared-outing-guest-static">{person.name} ({contactRole(person, life)})</p>
       </> : maximum === 1 ? <>
         <div className="shared-outing-head">
           <label htmlFor={`${fieldId}-guest`}>Guest</label>
@@ -160,7 +161,7 @@ export function SharedOutingForm({ life, onSaved, person, initialActivity, initi
         <select id={`${fieldId}-guest`} value={validSelected[0] ?? ''} onChange={(event) => setSelected(event.target.value ? [event.target.value] : [])}>
           <option value="">{contacts.length ? 'Choose a guest…' : 'No eligible contacts'}</option>
           {contacts.map((guest) => (
-            <option key={guest.id} value={guest.id}>{guest.name}{option && guest.age < option.age ? ` (Age ${option.age}+)` : ''}</option>
+            <option key={guest.id} value={guest.id}>{guest.name} ({contactRole(guest, life)}){option && guest.age < option.age ? ` · Age ${option.age}+` : ''}</option>
           ))}
         </select>
       </> : <>
@@ -178,7 +179,7 @@ export function SharedOutingForm({ life, onSaved, person, initialActivity, initi
               disabled={!validSelected.includes(guest.id) && validSelected.length >= maximum}
               onChange={() => setSelected(validSelected.includes(guest.id) ?
                 validSelected.filter((id) => id !== guest.id) : [...validSelected, guest.id])} />
-            <span>{guest.name}</span>
+            <span>{guest.name} ({contactRole(guest, life)})</span>
             {option && guest.age < option.age && <small>Age {option.age}+</small>}
           </label>)}
         </div>

@@ -6,7 +6,7 @@ import type { FertilityAction } from './fertility.ts';
 import type { RelationshipActivity } from './interactions.ts';
 import type { CareerAction, CareerEffect, CareerState, WorkContact } from './careerTypes.ts';
 import type { FreelanceAction } from './freelance.ts';
-import type { PetAction, PetsState } from './petTypes.ts';
+import type { PetAction, PetBehavior, PetInteraction, PetsState } from './petTypes.ts';
 import type { JusticeAction, JusticeState } from './crimeTypes.ts';
 import type { PrisonAction, PrisonState } from './prisonTypes.ts';
 import type { LivingLawAction, LivingLawState } from './livingLawTypes.ts';
@@ -129,8 +129,16 @@ export type FamilyDetails =
 export type FamilyResponse = 'keep' | 'first' | 'second' | 'teach' | 'later' | 'accept-car' | 'decline-car';
 export type CasualResponse = 'keep-in-touch' | 'acquaintances' | 'romantic-interest' | 'end-contact';
 export type CasualDetails = { kind: 'casual-followup'; person: string; enjoyment: number };
+export type PetInteractionDetails = {
+  kind: 'pet-interaction';
+  pet: string;
+  interaction: PetInteraction;
+  relationship: { before: number; after: number };
+  happiness?: { before: number; after: number };
+  training?: { behavior: PetBehavior; before: number; after: number };
+};
 export type LifeNotice = { entry: number; title: string; meter?: ResultMeter; relationships?: RelationshipResult[];
-  details?: DeathDetails | EnjoymentDetails | FamilyDetails | CasualDetails | { kind: 'medical-care'; caseId: string } };
+  details?: DeathDetails | EnjoymentDetails | FamilyDetails | CasualDetails | PetInteractionDetails | { kind: 'medical-care'; caseId: string } };
 export type DeathResponse = 'honor' | 'skip' | 'surprise';
 export type EventChoice = {
   id: string;

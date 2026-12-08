@@ -42,6 +42,7 @@ import { validateJustice } from './crimeCodec.ts';
 import { validatePrison } from './prisonCodec.ts';
 import { validateLivingLaw } from './livingLawCodec.ts';
 import { validatePets } from './petCodec.ts';
+import { petInteractionLimits } from '../engine/petTypes.ts';
 import { validGeneticRecords } from './geneticCodec.ts';
 import { validateSkills } from './skillCodec.ts';
 import { validLifestyle } from './lifestyleCodec.ts';
@@ -121,6 +122,15 @@ function validHealthAndNotices(life: Life) {
       if (details.person === 'self') return life.character.causeOfDeath === details.cause && details.age === life.character.age;
       const contact = contacts.get(details.person);
       return contact?.alive === false && contact.age === details.age;
+    }
+    if (details.kind === 'pet-interaction') {
+      const pair = (value: unknown) => record(value) && bounded(value.before) && bounded(value.after);
+      return typeof details.pet === 'string' && !!life.pets?.records.some(({ id }) => id === details.pet) &&
+        typeof details.interaction === 'string' && Object.hasOwn(petInteractionLimits, details.interaction) &&
+        pair(details.relationship) &&
+        (details.happiness === undefined || pair(details.happiness)) &&
+        (details.training === undefined || (record(details.training) && typeof details.training.behavior === 'string' &&
+          details.training.behavior.length > 0 && pair(details.training)));
     }
     if (details.kind === 'birth' || details.kind === 'wedding-names' || details.kind === 'driving-lesson' || details.kind === 'car-gift') {
       if (typeof details.person !== 'string' || !contacts.has(details.person)) return false;

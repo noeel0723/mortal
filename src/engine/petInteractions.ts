@@ -1,5 +1,7 @@
 import { isExoticSpecies, petBreedFor } from '../data/petBreeds.ts';
-import { clamp, record } from './journal.ts';
+import type { Emoji } from '../theme/tokens.ts';
+import { recordNotice } from './eventNotices.ts';
+import { clamp } from './journal.ts';
 import { npcRandom } from './npcs.ts';
 import { petHealthStatus, petLifeStage, petPronoun } from './petCare.ts';
 import { householdOwnerIds, petLocal, petOwner } from './petOwnership.ts';
@@ -11,6 +13,34 @@ export const petInteractionAge = {
   'spend-time': 3, play: 3, feed: 6, groom: 6, walk: 10, enrichment: 8, train: 10,
   'clean-habitat': 6, visit: exoticAcquisitionAge, observe: exoticAcquisitionAge, 'support-care': exoticAcquisitionAge,
 } satisfies Record<PetInteraction, number>;
+
+export const petInteractionTitles: Record<PetInteraction, string> = {
+  'spend-time': 'Spend Time Together',
+  play: 'Play',
+  feed: 'Feed',
+  groom: 'Groom',
+  'clean-habitat': 'Clean Habitat',
+  walk: 'Walk',
+  enrichment: 'Enrichment',
+  train: 'Train',
+  visit: 'Visit',
+  observe: 'Observe',
+  'support-care': 'Support Care',
+};
+
+export const petInteractionIcons: Record<PetInteraction, Emoji> = {
+  'spend-time': 'together',
+  play: 'pet',
+  feed: 'food',
+  groom: 'wash',
+  'clean-habitat': 'home',
+  walk: 'dogWalk',
+  enrichment: 'pet',
+  train: 'guidance',
+  visit: 'location',
+  observe: 'eye',
+  'support-care': 'support',
+};
 
 export function petInteractionIssue(life: Life, pet: Pet, interaction: PetInteraction) {
   if (life.character.causeOfDeath || life.pending) return 'Pet care is unavailable right now.';
@@ -241,6 +271,9 @@ export function runPetInteraction(life: Life, pet: Pet, interaction: PetInteract
   const issue = petInteractionIssue(life, pet, interaction);
   if (issue) return issue;
   const session = (pet.care.sessions[interaction] ?? 0) + 1;
+  const beforeRelationship = pet.relationship;
+  const beforeHappiness = pet.happiness;
+  const beforeTraining = interaction === 'train' && behavior ? (pet.care.training[behavior] ?? 0) : undefined;
   let result: InteractionResult;
   if (interaction === 'train') {
     if (!canLearn(pet.species, behavior) || pet.care.training[behavior] === 100) return 'Choose a behavior your pet can still learn.';
@@ -263,6 +296,17 @@ export function runPetInteraction(life: Life, pet: Pet, interaction: PetInteract
   const playerKey = `pet-player:${interaction}`;
   const effect = result.player && !life.usedActions.includes(playerKey) ? result.player : undefined;
   if (effect) life.usedActions.push(playerKey);
-  record(life, 'family', result.stories[(story + session - 1) % result.stories.length]!, effect);
+  const afterTraining = interaction === 'train' && behavior ? (pet.care.training[behavior] ?? 0) : undefined;
+  const notice = recordNotice(life, 'family', petInteractionTitles[interaction],
+    result.stories[(story + session - 1) % result.stories.length]!, effect);
+  notice.details = {
+    kind: 'pet-interaction',
+    pet: pet.id,
+    interaction,
+    relationship: { before: beforeRelationship, after: pet.relationship },
+    ...(pet.happiness !== beforeHappiness ? { happiness: { before: beforeHappiness, after: pet.happiness } } : {}),
+    ...(interaction === 'train' && behavior && beforeTraining !== undefined && afterTraining !== undefined && afterTraining !== beforeTraining
+      ? { training: { behavior, before: beforeTraining, after: afterTraining } } : {}),
+  };
   return null;
 }

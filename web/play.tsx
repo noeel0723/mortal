@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { assetById } from '../src/data/shops';
 import { eventPopup, resultChange } from '../src/eventView';
+import { PetPortrait } from './petPortrait';
 import { VehicleArtwork } from './vehicleArtwork';
 import { activeCase, stageTitles } from '../src/engine/justice';
 import { activeCivilCase } from '../src/engine/civilJustice';
@@ -204,6 +205,12 @@ export function Play({ life, page, personId, go, home, newLife }: {
         titleIcon={<Icon name={popup.titleIcon ?? popup.category.icon} />}
         onDismiss={dismiss ? () => { if (!busy) void dispatch(dismiss); } : undefined}>
         {eventIdentities}
+        {popup.petIdentity && <div className="event-identity">
+          <PetPortrait species={popup.petIdentity.species} breedId={popup.petIdentity.breedId}
+            sex={popup.petIdentity.sex} variant={popup.petIdentity.variant}
+            size="compact" label={`Portrait of ${popup.petIdentity.name}`} />
+          <div><strong>{popup.petIdentity.name}</strong><span>{popup.petIdentity.role}</span></div>
+        </div>}
         <p className="event-story">{popup.text}</p>
         {popup.vehicleGift && (() => {
           const listing = assetById.get(popup.vehicleGift.listingId);
@@ -236,6 +243,15 @@ export function Play({ life, page, personId, go, home, newLife }: {
           return popup.relationships!.length === 1 ? <div key={id} className="event-result-meter">{result}</div> :
             <details key={id} className="event-result-meter"><summary>{name} · {resultChange(after - before)}</summary>{result}</details>;
         })}
+        {popup.petResult && <div className="event-result-meter">
+          <PageMeter label="Relationship" value={popup.petResult.relationship.after} />
+          <p className="event-result-change">
+            {popup.petResult.relationship.after !== popup.petResult.relationship.before
+              ? `${popup.petResult.relationship.before}% → ${popup.petResult.relationship.after}% (${resultChange(popup.petResult.relationship.after - popup.petResult.relationship.before)})`
+              : `No change (${popup.petResult.relationship.after}%)`}
+          </p>
+          {popup.petResult.rows.length > 0 && <Rows items={popup.petResult.rows} />}
+        </div>}
         {!!popup.playerChanges?.length && <div className="event-result-meter"><Rows items={popup.playerChanges} /></div>}
         {!!medicalResult.length && <div className="event-result-meter"><Rows items={medicalResult} /></div>}
         {popup.meter && <div className="event-result-meter">

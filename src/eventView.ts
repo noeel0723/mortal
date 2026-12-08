@@ -1,4 +1,6 @@
 import { eventById } from './data/events.ts';
+import { petBreedDisplayName, petBreedFor } from './data/petBreeds.ts';
+import type { PetBreedId, PetCoatVariant, PetSpecies } from './data/petBreeds.ts';
 import { assetById } from './data/shops.ts';
 import { travelEvent, vacationStopId } from './engine/travelTypes.ts';
 import { vacationDecision } from './engine/vacationExperience.ts';
@@ -17,6 +19,9 @@ import { caseId, playerPatient } from './engine/healthTypes.ts';
 import { recommendedCare } from './engine/medicalCare.ts';
 import { careCostRows, illnessName, illnessSeverity, illnessStatus } from './healthView.ts';
 import { drivingIssue } from './engine/familyDriving.ts';
+import { petLifeStage } from './engine/petCare.ts';
+import { petInteractionIcons } from './engine/petInteractions.ts';
+import { petForId } from './engine/petOwnership.ts';
 import { birthParents, surname } from './engine/familyNames.ts';
 import { eventStory, libraryGuest } from './engine/library.ts';
 import { pendingMeeting } from './engine/meetings.ts';
@@ -65,6 +70,8 @@ type EventPopup = {
   profileMeters?: { label: string; value: number }[];
   profileRows?: { label: string; value: string }[];
   vehicleGift?: { listingId: string; name: string; value: string; condition: number; giver: string };
+  petIdentity?: { id: string; name: string; role: string; species: PetSpecies; breedId: PetBreedId; sex: 'Female' | 'Male'; variant?: PetCoatVariant };
+  petResult?: { relationship: { before: number; after: number }; rows: { label: string; value: string }[] };
 };
 
 function eventParticipants(life: Life, ...ids: (string | null | undefined)[]) {
@@ -328,6 +335,49 @@ export function eventPopup(life: Life): EventPopup | undefined {
       enjoyment: detail.scores.map(({ person, value }) => ({ key: person, value,
         label: person === 'self' ? 'Your Enjoyment' : `${findContact(life, person)?.name ?? 'Guest'}’s Enjoyment` })),
       dismiss, actions: [{ label: 'Continue', icon: 'next', tone: 'primary', action: dismiss }],
+    };
+  }
+  if (detail?.kind === 'pet-interaction') {
+    const pet = petForId(life, detail.pet);
+    const breed = pet ? petBreedFor(pet.breedId) : undefined;
+    const petIdentity = pet && breed ? {
+      id: pet.id,
+      name: pet.name,
+      role: `${petBreedDisplayName(breed, pet.variant)} · ${petLifeStage(life, pet)}`,
+      species: pet.species,
+      breedId: pet.breedId,
+      sex: pet.sex,
+      variant: pet.variant,
+    } : undefined;
+    const rows: { label: string; value: string }[] = [];
+    if (detail.happiness && detail.happiness.after !== detail.happiness.before) {
+      rows.push({
+        label: 'Happiness',
+        value: `${detail.happiness.before}% → ${detail.happiness.after}% (${resultChange(detail.happiness.after - detail.happiness.before)})`,
+      });
+    }
+    if (detail.training && detail.training.after !== detail.training.before) {
+      rows.push({
+        label: `Training · ${detail.training.behavior}`,
+        value: `${detail.training.before}% → ${detail.training.after}% (${resultChange(detail.training.after - detail.training.before)})`,
+      });
+    }
+    const playerChanges = Object.entries(entry.changes)
+      .filter(([, amount]) => amount !== 0)
+      .map(([key, amount]) => key === 'bank'
+        ? { label: 'Bank balance', value: `${amount > 0 ? '+' : ''}${money(amount)}` }
+        : { label: statLabels[key as Stat], value: resultChange(amount) });
+    return {
+      key: `notice-${notice.entry}`,
+      title: notice.title,
+      titleIcon: petInteractionIcons[detail.interaction],
+      text: entry.text,
+      category: { label: 'Pets', icon: 'pet' },
+      ...(petIdentity ? { petIdentity } : {}),
+      petResult: { relationship: detail.relationship, rows },
+      ...(playerChanges.length ? { playerChanges } : {}),
+      dismiss,
+      actions: [{ label: 'Continue', icon: 'next', tone: 'primary', action: dismiss }],
     };
   }
   if (detail?.kind === 'birth' || detail?.kind === 'wedding-names' || detail?.kind === 'driving-lesson' || detail?.kind === 'car-gift') {
