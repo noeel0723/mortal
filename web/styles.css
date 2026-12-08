@@ -384,7 +384,8 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
 .play-row-avatar:has(.portrait) { background: transparent; }
 .play-row-avatar .portrait { width: 100%; height: 100%; border-radius: inherit; }
 .play-row-avatar:has(.portrait--head) { flex-basis: 3rem; width: 3rem; height: 3rem; }
-.play-row-avatar:has(.asset-art) { flex-basis: 3rem; width: 3rem; height: 3rem; }
+.play-row-avatar:has(.asset-art),
+.play-row-avatar:has(.vehicle-art) { flex: 0 0 3.75rem; width: 3.75rem; height: 2.85rem; background: transparent; }
 .play-row-avatar:has(.pet-portrait) { flex: 0 0 auto; width: auto; height: auto; background: transparent; }
 .pet-portrait {
   --pet-portrait-size: 3.5rem;
@@ -438,7 +439,95 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
 .play-row-avatar:has(.pet-portrait) + .play-row-main .play-meter { max-width: 100%; }
 .asset-art { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
 .asset-art--large { display: block; width: min(100%, 12.5rem); height: auto; border-radius: .8rem; }
-.asset-preview { display: grid; justify-items: center; gap: .8rem; padding: .9rem; color: var(--muted); font-size: .89rem; text-align: center; }
+.vehicle-art {
+  display: grid;
+  place-items: center;
+  inline-size: 3.75rem;
+  block-size: 2.85rem;
+  background: transparent;
+}
+.vehicle-art--large {
+  inline-size: min(100%, 15rem);
+  block-size: auto;
+  aspect-ratio: 3 / 2;
+}
+.vehicle-art-img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  object-fit: contain;
+  object-position: center;
+}
+.vehicle-art-missing {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: 100%;
+  color: var(--muted);
+  background: #f1f4f7;
+  border-radius: .5rem;
+  font-size: .68rem;
+  text-align: center;
+}
+.vehicle-art-missing--large { font-size: .82rem; border-radius: .75rem; }
+.vehicle-condition { display: grid; gap: .3rem; width: 100%; }
+.vehicle-condition--compact { gap: .2rem; margin-top: .28rem; }
+.vehicle-condition-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .5rem;
+  font-size: .8rem;
+  color: var(--muted);
+}
+.vehicle-condition--compact .vehicle-condition-head { font-size: .74rem; }
+.vehicle-condition-head strong { color: var(--ink); font-weight: 700; }
+.vehicle-condition-track {
+  inline-size: 100%;
+  block-size: .5rem;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+.vehicle-condition--compact .vehicle-condition-track { block-size: .36rem; }
+.vehicle-condition-fill {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  transition: width 160ms ease;
+}
+.vehicle-condition--excellent { background: #2f9e66; }
+.vehicle-condition--good { background: #65b867; }
+.vehicle-condition--fair { background: #e0a83b; }
+.vehicle-condition--poor { background: #e0763b; }
+.vehicle-condition--critical { background: #d64545; }
+.vehicle-detail-condition { padding: .6rem var(--gutter) .75rem; border-top: 1px solid var(--line); }
+.vehicle-confirm-actions { display: flex; gap: .55rem; margin-top: .75rem; }
+.vehicle-confirm-actions > button { flex: 1 1 0; }
+.vehicle-history-disclosure { margin: 0; border-bottom: 1px solid var(--line); background: #fff; }
+.vehicle-history-disclosure > summary {
+  cursor: pointer;
+  padding: .34rem var(--gutter);
+  font-size: .78rem;
+  font-weight: 700;
+  color: var(--muted);
+  background: #eef2f6;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.event-vehicle-gift {
+  display: grid;
+  justify-items: center;
+  gap: .65rem;
+  margin-block: .65rem;
+  padding: .75rem;
+  background: #f2f7fc;
+  border-radius: .75rem;
+}
+.event-vehicle-gift .rows { width: 100%; }
+.asset-preview { display: grid; justify-items: center; gap: .6rem; padding: .85rem var(--gutter); color: var(--muted); font-size: .86rem; text-align: center; }
+.asset-preview > p { margin: 0; }
 .play-row-icon .emoji { font-size: 1.65rem; line-height: 1; }
 .play-row-main { display: grid; gap: .14rem; min-width: 0; flex: 1; }
 .play-row-main > strong { color: var(--blue-dark); font-size: .96rem; font-weight: 680; line-height: 1.25; overflow-wrap: anywhere; }

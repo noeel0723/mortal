@@ -6,6 +6,8 @@ import { ActionButton, DataRow, Feedback, Loading } from '../../src/components/u
 import { DetailMeter, DetailModal } from '../../src/components/detailModal';
 import { Portrait } from '../../src/components/portrait';
 import { educationTab } from '../../src/educationView';
+import { VehicleArtwork } from '../../src/components/vehicleArtwork';
+import { assetById } from '../../src/data/shops';
 import { eventPopup, resultChange } from '../../src/eventView';
 import { useGame } from '../../src/stores/game';
 import { colors, emoji, radius, space } from '../../src/theme/tokens';
@@ -76,6 +78,16 @@ export default function GameLayout() {
         {(!popup.special || (popup.special === 'family' && !popup.portrait)) &&
           <Text style={styles.eventCategory}>{emoji[popup.category.icon]} {popup.meter ? 'Activity result' : popup.category.label}</Text>}
         <Text style={[styles.eventStory, !!popup.special && styles.center]}>{popup.text}</Text>
+        {popup.vehicleGift && (() => {
+          const listing = assetById.get(popup.vehicleGift.listingId);
+          return <View style={styles.vehicleGift}>
+            {listing && <VehicleArtwork listing={listing} large />}
+            <DataRow label="Vehicle" value={popup.vehicleGift.name} />
+            <DataRow label="Estimated value" value={popup.vehicleGift.value} />
+            <DataRow label="Condition" value={`${popup.vehicleGift.condition}% · Excellent`} />
+            <DataRow label="From" value={popup.vehicleGift.giver} />
+          </View>;
+        })()}
         {popup.cause && <View style={styles.deathCause}><Text style={[styles.identityRole, styles.center]}>Cause of death</Text>
           <Text style={[styles.identityName, styles.center]}>{popup.cause}</Text></View>}
         {popup.match?.netWorth && <View style={styles.matchStat}><DataRow label="Net Worth" value={popup.match.netWorth} /></View>}
@@ -117,6 +129,7 @@ const styles = StyleSheet.create({
   matchStat: { paddingHorizontal: space.sm, backgroundColor: colors.softBlue, borderRadius: radius.sm },
   enjoyment: { backgroundColor: '#F4F9F8', gap: 6 },
   result: { padding: space.md, gap: space.xs, backgroundColor: colors.softBlue, borderRadius: radius.sm },
+  vehicleGift: { padding: space.md, gap: space.xs, backgroundColor: colors.softBlue, borderRadius: radius.sm },
   resultChange: { color: colors.action, fontSize: 12, fontWeight: '700', alignSelf: 'flex-end' },
   eventQuestion: { color: colors.ink, fontWeight: '700', fontSize: 14 },
   navigation: { flexDirection: 'row', gap: 2, borderTopWidth: 1, borderColor: colors.line,

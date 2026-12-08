@@ -124,8 +124,9 @@ export type EnjoymentDetails = { kind: 'enjoyment'; scores: { person: string; va
 export type FamilyDetails =
   | { kind: 'wedding-names'; person: string }
   | { kind: 'birth'; person: string }
-  | { kind: 'driving-lesson'; person: string; asset: string };
-export type FamilyResponse = 'keep' | 'first' | 'second' | 'teach' | 'later';
+  | { kind: 'driving-lesson'; person: string; asset: string }
+  | { kind: 'car-gift'; person: string; vehicle: string; price: number };
+export type FamilyResponse = 'keep' | 'first' | 'second' | 'teach' | 'later' | 'accept-car' | 'decline-car';
 export type CasualResponse = 'keep-in-touch' | 'acquaintances' | 'romantic-interest' | 'end-contact';
 export type CasualDetails = { kind: 'casual-followup'; person: string; enjoyment: number };
 export type LifeNotice = { entry: number; title: string; meter?: ResultMeter; relationships?: RelationshipResult[];

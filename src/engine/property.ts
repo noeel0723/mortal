@@ -1,3 +1,5 @@
+import { carById } from '../data/cars.ts';
+import { policyForCity } from '../data/nationalPolicies.ts';
 import { assetById, starterHome } from '../data/shops.ts';
 import type { AssetListing } from '../data/shops.ts';
 import { recordNotice } from './eventNotices.ts';
@@ -14,9 +16,10 @@ import type { City, Life } from './types.ts';
 
 export type OwnedAsset = { id: string; year: number; source: 'purchase' | 'gift'; city: City;
   acquisitionCountry?: CountryId;
+  giftedBy?: string;
   acquisition: { price: number; priceIndex: number; marketIndex: number } | null; ownershipId: string;
   condition: number; reliability: number | null; improvements: number;
-  history: { year: number; action: AssetOperation | 'wear' | 'borrow'; amount: number; condition: number }[];
+  history: { year: number; action: AssetOperation | 'wear' | 'borrow' | 'drive'; amount: number; condition: number }[];
   sale: { year: number; proceeds: number; fee: number } | null;
   rental: { offered: boolean; occupied: boolean; income: number; expenses: number; vacancies: number; lastYear: number | null; lastRent: number } | null };
 export type PropertyState = { residence: string; owned: OwnedAsset[] };
@@ -24,19 +27,51 @@ export const assetOperations = ['maintain', 'renovate', 'service', 'repair', 'se
 export type AssetOperation = typeof assetOperations[number];
 export type PropertyAction = { type: 'buy-asset'; id: string } | { type: 'rent-home' } |
   { type: 'ask-for-home'; parent: string } | { type: 'move-into-home'; id: string } |
-  { type: 'manage-asset'; id: string; operation: AssetOperation };
+  { type: 'manage-asset'; id: string; operation: AssetOperation } |
+  { type: 'drive-vehicle'; id: string } |
+  { type: 'ask-for-car'; parent: string };
 
 export const movingAge = 18;
+export const vehicleGiftAge = 15;
 export const movingFee = 3500;
 export const initialProperty = (): PropertyState => ({ residence: 'family', owned: [] });
 
 export const ownedAssets = (life: Life) => life.property.owned.filter((asset) => asset.sale === null);
 export const isHouse = (asset: OwnedAsset) => assetById.get(asset.id)?.kind === 'houses';
+export const isCar = (asset: OwnedAsset) => assetById.get(asset.id)?.kind === 'cars';
 
-export function makeOwnership(asset: Pick<OwnedAsset, 'id' | 'year' | 'source' | 'city' | 'acquisition'>, sequence: number): OwnedAsset {
+export type VehicleConditionTone = 'excellent' | 'good' | 'fair' | 'poor' | 'critical';
+export function vehicleConditionLabel(condition: number) {
+  if (condition >= 90) return 'Excellent';
+  if (condition >= 70) return 'Good';
+  if (condition >= 50) return 'Fair';
+  if (condition >= 30) return 'Poor';
+  return 'Critical';
+}
+export function vehicleConditionTone(condition: number): VehicleConditionTone {
+  if (condition >= 90) return 'excellent';
+  if (condition >= 70) return 'good';
+  if (condition >= 50) return 'fair';
+  if (condition >= 30) return 'poor';
+  return 'critical';
+}
+
+export function independentDrivingAge(life: Life, kind: 'cars' | 'motorcycles' = 'cars') {
+  const legal = policyForCity(life.character.city).legal;
+  return (kind === 'motorcycles' ? legal.motorcycle : legal.driving) ?? 18;
+}
+
+export function makeOwnership(
+  asset: Pick<OwnedAsset, 'id' | 'year' | 'source' | 'city' | 'acquisition' | 'giftedBy'>,
+  sequence: number,
+): OwnedAsset {
   const home = assetById.get(asset.id)?.kind === 'houses';
-  return { ...asset, acquisitionCountry: countryOf(asset.city), ownershipId: `owned-${asset.year}-${sequence}-${asset.id}`, condition: 100, reliability: home ? null : 95, improvements: 0,
-    history: [], sale: null, rental: home ? { offered: false, occupied: false, income: 0, expenses: 0, vacancies: 0, lastYear: null, lastRent: 0 } : null };
+  return {
+    id: asset.id, year: asset.year, source: asset.source, city: asset.city, acquisition: asset.acquisition,
+    ...(asset.giftedBy ? { giftedBy: asset.giftedBy } : {}),
+    acquisitionCountry: countryOf(asset.city), ownershipId: `owned-${asset.year}-${sequence}-${asset.id}`, condition: 100, reliability: home ? null : 95, improvements: 0,
+    history: [], sale: null, rental: home ? { offered: false, occupied: false, income: 0, expenses: 0, vacancies: 0, lastYear: null, lastRent: 0 } : null,
+  };
 }
 
 export function propertyQuote(life: Life, listing: AssetListing, city = life.character.city) {
@@ -69,13 +104,24 @@ export function rentalQuote(life: Life, asset: OwnedAsset) {
 
 export const rentalTurnover = (asset: OwnedAsset, rent: number) => indexedCents(rent, 1400 + (100 - asset.condition) * 13);
 
+const carUpkeepRates = {
+  economy: { service: 360, repair: 780 },
+  utility: { service: 410, repair: 840 },
+  luxury: { service: 520, repair: 1020 },
+  sports: { service: 580, repair: 1120 },
+} as const;
+
 export function upkeepQuote(life: Life, asset: OwnedAsset, operation: AssetOperation) {
-  const price = propertyQuote(life, assetById.get(asset.id)!, asset.city).price;
-  const rate = operation === 'maintain' ? 280 : operation === 'renovate' ? 1390 : operation === 'service' ? 390 : operation === 'repair' ? 820 : 0;
+  const listing = assetById.get(asset.id)!;
+  const price = propertyQuote(life, listing, asset.city).price;
+  const carClass = carById.get(asset.id)?.category;
+  const rate = operation === 'maintain' ? 280 : operation === 'renovate' ? 1390 :
+    operation === 'service' ? (carClass ? carUpkeepRates[carClass].service : 390) :
+      operation === 'repair' ? (carClass ? carUpkeepRates[carClass].repair : 820) : 0;
   return rate ? Math.max(150, indexedCents(price, rate)) : 0;
 }
 
-function activeAsset(life: Life, id: string) {
+export function activeAsset(life: Life, id: string) {
   const active = ownedAssets(life);
   return active.find((asset) => asset.ownershipId === id) ?? active.find((asset) => asset.id === id);
 }
@@ -84,6 +130,8 @@ function managementIssue(life: Life, id: string, operation: AssetOperation) {
   const asset = activeAsset(life, id);
   if (!asset || !assetOperations.includes(operation)) return 'This asset or action is unavailable.';
   const home = isHouse(asset);
+  if (home && life.character.age < movingAge) return `Available from age ${movingAge}.`;
+  if (!home && life.character.age < vehicleGiftAge) return `Available from age ${vehicleGiftAge}.`;
   if (operation === 'sell') {
     if (life.property.residence === asset.ownershipId) return 'Move into another home or rent a place before selling this residence.';
     return asset.rental?.offered ? 'End the rental listing before selling this property.' : null;
@@ -98,7 +146,9 @@ function managementIssue(life: Life, id: string, operation: AssetOperation) {
   }
   if (home !== (operation === 'maintain' || operation === 'renovate')) return 'This upkeep is for a different asset type.';
   if (operation === 'renovate' && asset.improvements >= 3) return 'This home already has three major improvements.';
-  if (operation !== 'renovate' && asset.condition >= 100 && (asset.reliability ?? 100) >= 100) return 'This asset is already in excellent condition.';
+  if (operation === 'service' && asset.condition >= 90) return 'This vehicle is already in excellent condition and does not need service.';
+  if (operation === 'repair' && asset.condition >= 90 && (asset.reliability ?? 100) >= 90) return 'This vehicle does not need repairs right now.';
+  if (operation === 'maintain' && asset.condition >= 100) return 'This property is already in excellent condition.';
   if (asset.history.some(({ year, action }) => action === operation && year === life.year)) return 'Already done this year.';
   return life.character.bank < upkeepQuote(life, asset, operation) ? 'Your balance does not cover this work.' : null;
 }
@@ -134,7 +184,7 @@ function manageAsset(life: Life, id: string, operation: AssetOperation) {
     default: {
       amount = -upkeepQuote(life, asset, operation);
       postTransaction(life, `${assetActionLabels[operation]} · ${listing.name}`, amount, operation === 'renovate' ? 'renovation' : 'maintenance', detail);
-      const conditionGain = { maintain: 15, renovate: 26, service: 14, repair: 30 }[operation];
+      const conditionGain = { maintain: 15, renovate: 26, service: 16, repair: 34 }[operation];
       asset.condition = clamp(asset.condition + conditionGain);
       const law = life.livingLaw;
       if (law && (operation === 'maintain' || operation === 'repair')) {
@@ -145,7 +195,9 @@ function manageAsset(life: Life, id: string, operation: AssetOperation) {
       }
       if (asset.reliability !== null) asset.reliability = clamp(asset.reliability + (operation === 'repair' ? 34 : 19));
       if (operation === 'renovate') asset.improvements++;
-      story = `I paid for ${operation === 'renovate' ? 'renovations' : 'upkeep'} on ${listing.name}.`;
+      story = operation === 'service' ? `I had my ${listing.name} serviced. It is running much better now.` :
+        operation === 'repair' ? `I had my ${listing.name} repaired. Its condition improved noticeably.` :
+          `I paid for ${operation === 'renovate' ? 'renovations' : 'upkeep'} on ${listing.name}.`;
     }
   }
   asset.history = [...asset.history, { year: life.year, action: operation, amount, condition: asset.condition }].slice(-40);
@@ -188,11 +240,13 @@ export const rentMovingFee = (life: Life) => localExpense(life.world, life.chara
 export function propertyIssue(life: Life, action: PropertyAction) {
   if (life.character.causeOfDeath) return 'This life has already ended.';
   if (life.pending) return 'Resolve the pending decision first.';
+  if (action.type === 'manage-asset') return managementIssue(life, action.id, action.operation);
+  if (action.type === 'drive-vehicle' || action.type === 'ask-for-car') return null;
   if (life.character.age < movingAge) return `Available from age ${movingAge}.`;
   switch (action.type) {
     case 'buy-asset': {
       const listing = assetById.get(action.id);
-      if (!listing) return 'This listing is unavailable.';
+      if (!listing || listing.legacy) return 'This listing is unavailable.';
       if (ownedAssets(life).some(({ id }) => id === listing.id)) return 'You already own this item.';
       return life.character.bank < propertyQuote(life, listing).price ? 'Your balance does not cover this purchase.' : null;
     }
@@ -214,7 +268,6 @@ export function propertyIssue(life: Life, action: PropertyAction) {
       if (npcProfile(life, parent).savings < propertyQuote(life, starterHome).price) return 'They cannot afford to buy a home right now.';
       return null;
     }
-    case 'manage-asset': return managementIssue(life, action.id, action.operation);
   }
 }
 
@@ -248,7 +301,7 @@ export function applyPropertyAction(life: Life, action: PropertyAction) {
       if (approved) {
         const acquisition = propertyQuote(life, starterHome);
         ensureNpc(life, parent).savings -= acquisition.price;
-        const asset = makeOwnership({ id: starterHome.id, year: life.year, source: 'gift', city: life.character.city, acquisition }, life.property.owned.length);
+        const asset = makeOwnership({ id: starterHome.id, year: life.year, source: 'gift', city: life.character.city, acquisition, giftedBy: parent.id }, life.property.owned.length);
         life.property.owned.push(asset);
         life.property.residence = asset.ownershipId;
       }
@@ -258,6 +311,7 @@ export function applyPropertyAction(life: Life, action: PropertyAction) {
       break;
     }
     case 'manage-asset': manageAsset(life, action.id, action.operation); break;
+    case 'drive-vehicle': case 'ask-for-car': return 'This action is handled separately.';
   }
   return null;
 }

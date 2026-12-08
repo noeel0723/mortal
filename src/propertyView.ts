@@ -1,11 +1,14 @@
+import { carCategories, carCategoryLabels, carsByCategory } from './data/cars.ts';
+import type { CarCategory } from './data/cars.ts';
 import { assetById, assetCatalog, assetKinds, starterHome } from './data/shops.ts';
+import type { AssetKind, AssetListing } from './data/shops.ts';
 import { countries, countryOf } from './data/geography.ts';
-import type { AssetKind } from './data/shops.ts';
 import { drivingIssue } from './engine/familyDriving.ts';
 import { householdMembers, jointTitle, partnerAssetShare } from './engine/household.ts';
 import { petHousingWarning } from './engine/petOwnership.ts';
-import { assetActionLabels, assetSaleQuote, currentAssetValue, isHouse, ownedAssets, propertyIssue, propertyQuote, rentalQuote, rentMovingFee, upkeepQuote } from './engine/property.ts';
-import type { AssetOperation, OwnedAsset, PropertyAction } from './engine/property.ts';
+import { assetActionLabels, assetSaleQuote, currentAssetValue, isCar, isHouse, ownedAssets, propertyIssue, propertyQuote, rentalQuote, rentMovingFee, upkeepQuote, vehicleConditionLabel, vehicleConditionTone } from './engine/property.ts';
+import type { AssetOperation, OwnedAsset, PropertyAction, VehicleConditionTone } from './engine/property.ts';
+import { driveVehicleIssue } from './engine/vehicles.ts';
 import type { Action, Life } from './engine/types.ts';
 import { findContact } from './engine/school.ts';
 import { money } from './i18n/en.ts';
@@ -21,7 +24,18 @@ export function shoppingCategory(value?: string) {
 }
 
 export function listingsFor(kind: AssetKind) {
-  return assetCatalog.filter((listing) => listing.kind === kind);
+  return assetCatalog.filter((listing) => listing.kind === kind && !listing.legacy);
+}
+
+export function carDealershipGroups(): { id: CarCategory; label: string; listings: AssetListing[] }[] {
+  return carCategories.map((id) => ({
+    id,
+    label: carCategoryLabels[id],
+    listings: carsByCategory(id).flatMap((car) => {
+      const listing = assetById.get(car.id);
+      return listing && !listing.legacy ? [listing] : [];
+    }),
+  }));
 }
 
 export function ownedListings(life: Life, includeSold = false) {
@@ -32,6 +46,12 @@ export function ownershipDetail(item: ReturnType<typeof ownedListings>[number], 
   const price = item.acquisition ? money(item.acquisition.price) : 'Price unknown';
   return `${item.source === 'gift' ? 'Gifted' : 'Purchased'} in ${item.year} · ${item.city} · ${price}` +
     (item.sale ? ` · Sold in ${item.sale.year}` : residence === item.ownershipId ? ' · Current home' : '');
+}
+
+export function vehicleRowSummary(life: Life, item: ReturnType<typeof ownedListings>[number]) {
+  if (item.sale) return `Sold in ${item.sale.year} · ${money(item.sale.proceeds)}`;
+  const value = money(currentAssetValue(life, item));
+  return `${value} · ${item.condition}% (${vehicleConditionLabel(item.condition)})`;
 }
 
 export function residenceLabel(life: Life) {
@@ -79,26 +99,57 @@ export function housingControls(life: Life) {
 const operationIcons: Record<AssetOperation, Emoji> = { maintain: 'vocational', renovate: 'build', service: 'vocational', repair: 'repair',
   sell: 'bank', 'offer-rental': 'key', 'end-rental': 'exit' };
 
+export type AssetControl = {
+  action: PropertyAction;
+  label: string;
+  icon: Emoji;
+  detail?: string;
+  issue: string | null;
+  confirm?: { title: string; summary: string; costLabel?: string; costValue?: string; conditionText?: string };
+};
+
 export function assetDetails(life: Life, asset: OwnedAsset) {
   const house = isHouse(asset);
+  const car = isCar(asset);
   const rental = asset.rental;
   const title = jointTitle(life, asset.ownershipId);
   const marketValue = currentAssetValue(life, asset);
   const localCountry = countryOf(asset.city);
   const overseas = localCountry !== countryOf(life.character.city);
   const ownership = life.property.residence === asset.ownershipId ? 'Current home' : asset.sale ? `Sold in ${asset.sale.year}` : 'Owned';
-  const displayRows = [
-    { label: 'Ownership', value: ownership }, { label: 'Location', value: `${asset.city}, ${countries[localCountry].name}${overseas ? ' · Overseas' : ''}` },
+  const yearsOwned = Math.max(0, (asset.sale?.year ?? life.year) - asset.year);
+  const yearsText = `${yearsOwned} ${yearsOwned === 1 ? 'year' : 'years'}`;
+  const giver = asset.giftedBy ? findContact(life, asset.giftedBy)?.name : undefined;
+  const sourceLabel = asset.source === 'gift' ? (giver ? `Gift from ${giver}` : 'Family gift') : 'Purchased';
+  const conditionInfo: { value: number; label: string; tone: VehicleConditionTone } = {
+    value: asset.condition,
+    label: vehicleConditionLabel(asset.condition),
+    tone: vehicleConditionTone(asset.condition),
+  };
+
+  const displayRows = house ? [
+    { label: 'Ownership', value: ownership },
+    { label: 'Location', value: `${asset.city}, ${countries[localCountry].name}${overseas ? ' · Overseas' : ''}` },
     { label: 'Acquisition year', value: asset.year },
     { label: 'Acquisition country', value: countries[asset.acquisitionCountry ?? countryOf(asset.city)].name },
-    { label: 'Acquisition price', value: asset.acquisition ? money(asset.acquisition.price) : 'Unknown' },
+    { label: asset.source === 'gift' ? 'Gift value' : 'Acquisition price', value: asset.acquisition ? money(asset.acquisition.price) : 'Unknown' },
     ...(asset.sale ? [{ label: 'Sale proceeds', value: money(asset.sale.proceeds) }, { label: 'Transaction fee', value: money(asset.sale.fee) }] :
       [{ label: 'Current market value', value: money(marketValue) }]),
     ...(title ? [{ label: 'Co-owner', value: findContact(life, title.partner)?.name ?? 'Joint title' },
       { label: 'Your share of value', value: money(marketValue - partnerAssetShare(life, asset.ownershipId, marketValue)) }] : []),
     { label: 'Condition', value: `${asset.condition}%` },
-    ...(house ? [{ label: 'Major improvements', value: asset.improvements }] : [{ label: 'Reliability', value: `${asset.reliability}%` }]),
+    { label: 'Major improvements', value: asset.improvements },
+  ] : [
+    { label: 'Acquisition source', value: sourceLabel },
+    { label: asset.source === 'gift' ? 'Gift value' : 'Purchase value', value: asset.acquisition ? money(asset.acquisition.price) : 'Unknown' },
+    ...(asset.sale ? [{ label: 'Sale proceeds', value: money(asset.sale.proceeds) }, { label: 'Transaction fee', value: money(asset.sale.fee) }] :
+      [{ label: 'Current market value', value: money(marketValue) }]),
+    { label: 'Years owned', value: yearsText },
+    ...(asset.city !== life.character.city || overseas ? [{ label: 'Location', value: `${asset.city}, ${countries[localCountry].name}${overseas ? ' · Overseas' : ''}` }] : []),
+    ...(title ? [{ label: 'Co-owner', value: findContact(life, title.partner)?.name ?? 'Joint title' },
+      { label: 'Your share of value', value: money(marketValue - partnerAssetShare(life, asset.ownershipId, marketValue)) }] : []),
   ];
+
   const rentalRows = rental ? [
     { label: 'Rental status', value: !rental.offered ? 'Off market' : rental.occupied ? 'Tenant occupied last year' : 'Listed for rent' },
     ...(!asset.sale ? [{ label: 'Estimated annual rent', value: money(rentalQuote(life, asset).rent) },
@@ -107,26 +158,58 @@ export function assetDetails(life: Life, asset: OwnedAsset) {
     ...(overseas && rental.offered ? [{ label: 'Rental income source', value: countries[localCountry].name }] : []),
     { label: 'Vacant years listed', value: rental.vacancies },
   ] : [];
+
   const sale = assetSaleQuote(life, asset);
   const operations: AssetOperation[] = house ? ['maintain', 'renovate', rental?.offered ? 'end-rental' : 'offer-rental', 'sell'] : ['service', 'repair', 'sell'];
-  const controls = asset.sale ? [] : operations.map((operation) => {
+  const controls: AssetControl[] = asset.sale ? [] : operations.map((operation) => {
     const action = { type: 'manage-asset', id: asset.ownershipId, operation } as const;
-    const label = operation === 'sell' ? house ? 'Sell Property' : 'Sell Vehicle' : assetActionLabels[operation];
+    const label = house
+      ? (operation === 'sell' ? 'Sell Property' : assetActionLabels[operation])
+      : ({ service: 'Service', repair: 'Repair', sell: 'Sell' }[operation as 'service' | 'repair' | 'sell'] ?? assetActionLabels[operation]);
     const upkeep = upkeepQuote(life, asset, operation);
     const proceeds = sale.proceeds - partnerAssetShare(life, asset.ownershipId, sale.proceeds);
     const detail = operation === 'sell' ? `${money(proceeds)} ${title ? 'your proceeds' : 'proceeds'} · ${money(sale.fee)} fee` : upkeep ? money(upkeep) :
       operation === 'offer-rental' ? `${money(rentalQuote(life, asset).rent)}/occupied year` : undefined;
-    return { action: action as PropertyAction, label, icon: operationIcons[operation], detail, issue: propertyIssue(life, action) };
+    const confirm = !house ? {
+      title: operation === 'service' ? 'Service Vehicle' : operation === 'repair' ? 'Repair Vehicle' : 'Sell Vehicle',
+      summary: operation === 'service' ? 'Routine maintenance restores moderate condition and helps prevent breakdowns.' :
+        operation === 'repair' ? 'Comprehensive repair restores major condition and resolves heavy wear.' :
+          'Sell this vehicle at its current market value after transaction fees.',
+      costLabel: operation === 'sell' ? 'Net proceeds' : operation === 'service' ? 'Service cost' : 'Repair cost',
+      costValue: operation === 'sell' ? money(proceeds) : money(upkeep),
+      conditionText: `${asset.condition}% (${conditionInfo.label})`,
+    } : undefined;
+    return { action, label, icon: operationIcons[operation], detail, issue: propertyIssue(life, action), confirm };
   });
+
+  if (!asset.sale && car) {
+    const action: PropertyAction = { type: 'drive-vehicle', id: asset.ownershipId };
+    controls.unshift({
+      action,
+      label: 'Drive',
+      icon: 'car',
+      detail: 'Take your car out for a drive.',
+      issue: driveVehicleIssue(life, asset.ownershipId),
+    });
+  }
   if (!asset.sale && house) {
     const action = { type: 'move-into-home', id: asset.ownershipId } as const;
     controls.unshift({ action, label: 'Move Into Property', icon: 'key',
       detail: [asset.city, petHousingWarning(life, asset.ownershipId)].filter(Boolean).join(' · '), issue: propertyIssue(life, action) });
   }
   const history = [...asset.history].reverse().map(({ year, action, amount, condition }, index) => ({
-    key: `${year}-${action}-${index}`, label: `${year} · ${action === 'wear' ? 'Unexpected wear' : action === 'borrow' ? 'Family loan' : assetActionLabels[action]}`,
+    key: `${year}-${action}-${index}`,
+    label: `${year} · ${action === 'wear' ? 'Unexpected wear' : action === 'borrow' ? 'Family loan' : action === 'drive' ? 'Drive' : assetActionLabels[action]}`,
     value: `${amount ? `${money(amount)} · ` : ''}${condition}% condition`,
   }));
-  return { displayRows, rentalRows, controls, history, driving: drivingControls(life, asset),
-    household: life.property.residence === asset.ownershipId ? householdRows(life) : [] };
+  return {
+    house,
+    conditionInfo,
+    displayRows,
+    rentalRows,
+    controls,
+    history,
+    driving: drivingControls(life, asset),
+    household: life.property.residence === asset.ownershipId ? householdRows(life) : [],
+  };
 }

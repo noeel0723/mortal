@@ -38,6 +38,7 @@ import { finishProfessionalTraining } from './professionalDevelopment.ts';
 import { answerProfessionalDecision, offerProfessionalDecision } from './professionalDecisions.ts';
 import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
 import { applyFamilyDriving, offerFirstDrivingLessons } from './familyDriving.ts';
+import { applyAskForCar, applyDriveVehicle, offerParentalCarGift, respondToCarGift } from './vehicles.ts';
 import { ageFamilyOpportunities, applyFamily, deliverPregnancies } from './familyLife.ts';
 import { lastNameOf, respondToSurname } from './familyNames.ts';
 import { applyFertility } from './fertility.ts';
@@ -263,6 +264,7 @@ function ageUp(life: Life) {
   if (!incarceratedYear) offerFirstDrivingLessons(life);
   if (!incarceratedYear) ageFamilyOpportunities(life);
   const graduated = !incarceratedYear && advanceAcademics(life, random, completedActions);
+  if (!incarceratedYear) offerParentalCarGift(life, graduated);
   if (!incarceratedYear) finishProfessionalTraining(life);
   advanceWorkplaceDepartures(life);
   advanceCareer(life, random, employmentLeave);
@@ -514,6 +516,9 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
           const issue = applyFamilyDriving(life, { type: 'family-driving', mode: 'teach', person: detail.person, asset: detail.asset }, true);
           if (issue) return { error: issue };
         } else if (action.response !== 'later') return { error: 'Choose whether to give a lesson.' };
+      } else if (detail.kind === 'car-gift') {
+        const issue = respondToCarGift(life, detail, action.response);
+        if (issue) return { error: issue };
       } else return { error: 'This family event is no longer available.' };
       life.notices.shift();
       break;
@@ -581,6 +586,16 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     }
     case 'buy-asset': case 'rent-home': case 'ask-for-home': case 'move-into-home': case 'manage-asset': {
       const issue = applyPropertyAction(life, action);
+      if (issue) return { error: issue };
+      break;
+    }
+    case 'drive-vehicle': {
+      const issue = applyDriveVehicle(life, action.id);
+      if (issue) return { error: issue };
+      break;
+    }
+    case 'ask-for-car': {
+      const issue = applyAskForCar(life, action.parent);
       if (issue) return { error: issue };
       break;
     }

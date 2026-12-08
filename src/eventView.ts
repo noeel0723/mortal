@@ -1,4 +1,5 @@
 import { eventById } from './data/events.ts';
+import { assetById } from './data/shops.ts';
 import { travelEvent, vacationStopId } from './engine/travelTypes.ts';
 import { vacationDecision } from './engine/vacationExperience.ts';
 import { characterName } from './engine/personNames.ts';
@@ -63,6 +64,7 @@ type EventPopup = {
   match?: { looks?: number; netWorth?: string };
   profileMeters?: { label: string; value: number }[];
   profileRows?: { label: string; value: string }[];
+  vehicleGift?: { listingId: string; name: string; value: string; condition: number; giver: string };
 };
 
 function eventParticipants(life: Life, ...ids: (string | null | undefined)[]) {
@@ -328,7 +330,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
       dismiss, actions: [{ label: 'Continue', icon: 'next', tone: 'primary', action: dismiss }],
     };
   }
-  if (detail?.kind === 'birth' || detail?.kind === 'wedding-names' || detail?.kind === 'driving-lesson') {
+  if (detail?.kind === 'birth' || detail?.kind === 'wedding-names' || detail?.kind === 'driving-lesson' || detail?.kind === 'car-gift') {
     const person = findContact(life, detail.person);
     if (person) {
       const select = (label: string, icon: Emoji, response: FamilyResponse, tone?: 'primary' | 'quiet') =>
@@ -337,7 +339,23 @@ export function eventPopup(life: Life): EventPopup | undefined {
       let text = entry.text;
       let role = en.age(person.age);
       let icon: Emoji = 'car';
-      if (detail.kind === 'birth') {
+      let vehicleGift: EventPopup['vehicleGift'];
+      if (detail.kind === 'car-gift') {
+        const listing = assetById.get(detail.vehicle);
+        icon = 'car';
+        role = person.role;
+        if (listing) {
+          vehicleGift = {
+            listingId: listing.id,
+            name: listing.name,
+            value: money(detail.price),
+            condition: 100,
+            giver: person.name,
+          };
+        }
+        actions.push(select('Accept the car', 'car', 'accept-car', 'primary'));
+        actions.push(select('Politely decline', 'decline', 'decline-car', 'quiet'));
+      } else if (detail.kind === 'birth') {
         icon = 'baby';
         role = `Newborn · ${genderLabels[person.gender]}`;
         const parents = birthParents(life, person.id);
@@ -370,6 +388,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
       }
       return { key: `notice-${notice.entry}`, title: notice.title, text, special: 'family', category: { label: 'Family', icon },
         portrait: { gender: person.gender, appearance: person.appearance, name: person.name, age: detail.kind === 'birth' ? 0 : person.age, role },
+        ...(vehicleGift ? { vehicleGift } : {}),
         actions: life.character.causeOfDeath ? [{ label: 'Continue', icon: 'next', action: dismiss, tone: 'primary' }] : actions };
     }
   }

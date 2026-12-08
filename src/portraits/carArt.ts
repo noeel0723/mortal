@@ -40,7 +40,8 @@ const bodies: readonly Body[] = [
     cabin: [[34, 45], [45, 35], [53, 35], [62, 38], [69, 43]], pillars: [52], wheels: [20, 75], radius: 10, handle: 46, trim: 0x3c3740 },
 ];
 
-export function drawCar(canvas: AssetCanvas, design: number, paint: number) {
+export function drawCar(canvas: AssetCanvas, rawDesign: number, paint: number) {
+  const design = Math.abs(rawDesign) % bodies.length;
   const { shape, cabin, pillars, wheels, radius, handle, trim = darken(paint, .48) } = bodies[design]!;
   const [rear, front] = wheels;
   const highlight = lighten(paint, .54);

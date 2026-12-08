@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
+import { assetById } from '../src/data/shops';
 import { eventPopup, resultChange } from '../src/eventView';
+import { VehicleArtwork } from './vehicleArtwork';
 import { activeCase, stageTitles } from '../src/engine/justice';
 import { activeCivilCase } from '../src/engine/civilJustice';
 import { activePrison } from '../src/engine/prisonState';
@@ -203,6 +205,18 @@ export function Play({ life, page, personId, go, home, newLife }: {
         onDismiss={dismiss ? () => { if (!busy) void dispatch(dismiss); } : undefined}>
         {eventIdentities}
         <p className="event-story">{popup.text}</p>
+        {popup.vehicleGift && (() => {
+          const listing = assetById.get(popup.vehicleGift.listingId);
+          return <div className="event-vehicle-gift">
+            {listing && <VehicleArtwork listing={listing} large />}
+            <Rows items={[
+              { label: 'Vehicle', value: popup.vehicleGift.name },
+              { label: 'Estimated value', value: popup.vehicleGift.value },
+              { label: 'Condition', value: `${popup.vehicleGift.condition}% · Excellent` },
+              { label: 'From', value: popup.vehicleGift.giver },
+            ]} />
+          </div>;
+        })()}
         {popup.cause && <p className="event-death-cause"><span>Cause of death</span><strong>{popup.cause}</strong></p>}
         {popup.match?.netWorth && <div className="event-match-stat">
           <Rows items={[{ label: 'Net Worth', value: popup.match.netWorth }]} />

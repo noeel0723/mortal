@@ -17,7 +17,7 @@ import { validateProfile } from '../engine/create.ts';
 import { repairLegacyGrandparentSurnames, validBirthSurname } from '../engine/familyNames.ts';
 import { advanceContactOccupation, createSchoolClass, isSchoolStage } from '../engine/school.ts';
 import { maxAge } from '../engine/simulation.ts';
-import { initialProperty, makeOwnership, movingAge } from '../engine/property.ts';
+import { initialProperty, makeOwnership, movingAge, vehicleGiftAge } from '../engine/property.ts';
 import { initialWealth } from '../engine/wealth.ts';
 import { indexedCents } from '../engine/pricing.ts';
 import { worldBounds } from '../engine/worldTypes.ts';
@@ -31,7 +31,7 @@ import { policyForCountry } from '../data/nationalPolicies.ts';
 import { identityGenders, sexualities } from '../engine/identity.ts';
 import { validAcademicDecision, validAcademicState, validSchoolClubHistory } from './academicCodec.ts';
 import { validateCareer, validateFinance, validateProfessionalDecision, validateRecruitment, validateWorkplaceDecision, validateWorkplaceEmployment } from './careerCodec.ts';
-import { allContacts, newSocial, syncNpcs } from '../engine/npcs.ts';
+import { allContacts, isParent, newSocial, syncNpcs } from '../engine/npcs.ts';
 import { refreshLegacyNpcOutfit } from '../engine/npcAppearance.ts';
 import { reconcileLegacyWorkplace } from '../engine/workplace.ts';
 import { restoreLegacyNpcUnions } from '../engine/npcUnions.ts';
@@ -122,9 +122,13 @@ function validHealthAndNotices(life: Life) {
       const contact = contacts.get(details.person);
       return contact?.alive === false && contact.age === details.age;
     }
-    if (details.kind === 'birth' || details.kind === 'wedding-names' || details.kind === 'driving-lesson') {
+    if (details.kind === 'birth' || details.kind === 'wedding-names' || details.kind === 'driving-lesson' || details.kind === 'car-gift') {
       if (typeof details.person !== 'string' || !contacts.has(details.person)) return false;
       if (details.kind === 'wedding-names') return life.social.romances.some(({ person, wedding }) => person === details.person && wedding !== null);
+      if (details.kind === 'car-gift') {
+        return isParent(life, details.person) && typeof details.vehicle === 'string' &&
+          assetById.get(details.vehicle)?.kind === 'cars' && integer(details.price, 1, Number.MAX_SAFE_INTEGER);
+      }
       const child = life.social.children[details.person];
       if (details.kind === 'birth') return !!child && !child.adopted;
       return !!child && typeof details.asset === 'string' && life.property.owned.some(({ ownershipId, reliability }) =>
@@ -157,13 +161,17 @@ function validAssetsAndFriends(life: Life, marketRecords: boolean, ownershipReco
   if (!record(property) || typeof property.residence !== 'string' || !Array.isArray(property.owned)) return false;
   const owned = new Set<string>();
   for (const item of property.owned) {
-    if (!record(item) || typeof item.id !== 'string' || !assetById.has(item.id) || (!ownershipRecords && owned.has(item.id)) ||
-      !integer(item.year, life.character.birthYear + movingAge, life.year) ||
-      (item.source !== 'purchase' && (item.source !== 'gift' || item.id !== starterHome.id))) return false;
+    const listing = record(item) && typeof item.id === 'string' ? assetById.get(item.id) : undefined;
+    const validGiftCar = record(item) && item.source === 'gift' && listing?.kind === 'cars';
+    const minYear = life.character.birthYear + (validGiftCar ? vehicleGiftAge : movingAge);
+    if (!record(item) || typeof item.id !== 'string' || !listing || (!ownershipRecords && owned.has(item.id)) ||
+      !integer(item.year, minYear, life.year) ||
+      (item.source !== 'purchase' && (item.source !== 'gift' || (item.id !== starterHome.id && listing.kind !== 'cars'))) ||
+      (item.giftedBy !== undefined && (item.source !== 'gift' || typeof item.giftedBy !== 'string' || !item.giftedBy))) return false;
     const { acquisition } = item;
     if (marketRecords && (!isCity(item.city) || (acquisition !== null && (!record(acquisition) ||
       !integer(acquisition.priceIndex, ...worldBounds.priceIndex) || !integer(acquisition.marketIndex, ...worldBounds.localIndex) ||
-      acquisition.price !== indexedCents(assetById.get(item.id)!.price, acquisition.priceIndex, acquisition.marketIndex))))) return false;
+      acquisition.price !== indexedCents(listing.price, acquisition.priceIndex, acquisition.marketIndex))))) return false;
     owned.add(item.id);
   }
   if (property.residence !== 'family' && (life.character.age < movingAge || (!ownershipRecords && property.residence !== 'rent' &&
