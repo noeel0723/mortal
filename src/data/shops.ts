@@ -1,15 +1,18 @@
 import { carRegistry } from './cars.ts';
 import type { CarCategory } from './cars.ts';
+import { motorcycleRegistry } from './motorcycles.ts';
+import type { MotorcycleCategory } from './motorcycles.ts';
 
 export const assetKinds = ['houses', 'cars', 'motorcycles'] as const;
 export type AssetKind = typeof assetKinds[number];
+export type VehicleKind = 'cars' | 'motorcycles';
 type Listing = {
   id: string;
   name: string;
   detail: string;
   price: number;
   color: number;
-  category?: CarCategory;
+  category?: CarCategory | MotorcycleCategory;
   assetPath?: string;
   description?: string;
   legacy?: true;
@@ -27,6 +30,16 @@ const legacyCars: readonly Listing[] = [
   { id: 'lamborghini-revuelto', name: 'Lamborghini Revuelto', detail: 'Flagship supercar', price: 435000, color: 0xedc053, legacy: true, fallbackDesign: 9 },
 ];
 
+const legacyMotorcycles: readonly Listing[] = [
+  { id: 'honda-super-cub', name: 'Honda Super Cub', detail: 'Step-through commuter', price: 6500, color: 0x78b9ae, legacy: true, fallbackDesign: 0 },
+  { id: 'ninja-400', name: 'Kawasaki Ninja 400', detail: 'Lightweight sportbike', price: 17600, color: 0x8fc86a, legacy: true, fallbackDesign: 3 },
+  { id: 'enfield-classic', name: 'Royal Enfield Classic 350', detail: 'Retro roadster', price: 20900, color: 0xab886d, legacy: true, fallbackDesign: 4 },
+  { id: 'ktm-duke', name: 'KTM 390 Duke', detail: 'Street naked', price: 26800, color: 0xf39558, legacy: true, fallbackDesign: 5 },
+  { id: 'yamaha-mt07', name: 'Yamaha MT-07', detail: 'Middleweight naked', price: 39000, color: 0x659bc7, legacy: true, fallbackDesign: 6 },
+  { id: 'triumph-street', name: 'Triumph Street Triple', detail: 'Performance naked', price: 58500, color: 0xe4c866, legacy: true, fallbackDesign: 7 },
+  { id: 'bmw-m1000rr', name: 'BMW M 1000 RR', detail: 'Track superbike', price: 149000, color: 0xacc8f0, legacy: true, fallbackDesign: 9 },
+];
+
 const activeCars: readonly Listing[] = carRegistry.map((car) => ({
   id: car.id,
   name: car.name,
@@ -37,6 +50,18 @@ const activeCars: readonly Listing[] = carRegistry.map((car) => ({
   assetPath: car.assetPath,
   description: car.description,
   fallbackDesign: car.fallbackDesign,
+}));
+
+const activeMotorcycles: readonly Listing[] = motorcycleRegistry.map((bike) => ({
+  id: bike.id,
+  name: bike.name,
+  detail: bike.vehicleType,
+  price: bike.price,
+  color: bike.color,
+  category: bike.category,
+  assetPath: bike.assetPath,
+  description: bike.description,
+  fallbackDesign: bike.fallbackDesign,
 }));
 
 export const shops = {
@@ -53,26 +78,16 @@ export const shops = {
     { id: 'skyline-penthouse', name: 'Skyline Penthouse', detail: 'A top-floor residence with a wraparound terrace.', price: 680000, color: 0x80a4be },
   ],
   cars: activeCars,
-  motorcycles: [
-    { id: 'honda-super-cub', name: 'Honda Super Cub', detail: 'Step-through commuter', price: 6500, color: 0x78b9ae },
-    { id: 'yamaha-nmax', name: 'Yamaha NMAX', detail: 'City scooter', price: 9200, color: 0x8996b7 },
-    { id: 'vespa-primavera', name: 'Vespa Primavera', detail: 'Classic scooter', price: 12500, color: 0xffcf91 },
-    { id: 'ninja-400', name: 'Kawasaki Ninja 400', detail: 'Lightweight sportbike', price: 17600, color: 0x8fc86a },
-    { id: 'enfield-classic', name: 'Royal Enfield Classic 350', detail: 'Retro roadster', price: 20900, color: 0xab886d },
-    { id: 'ktm-duke', name: 'KTM 390 Duke', detail: 'Street naked', price: 26800, color: 0xf39558 },
-    { id: 'yamaha-mt07', name: 'Yamaha MT-07', detail: 'Middleweight naked', price: 39000, color: 0x659bc7 },
-    { id: 'triumph-street', name: 'Triumph Street Triple', detail: 'Performance naked', price: 58500, color: 0xe4c866 },
-    { id: 'ducati-panigale', name: 'Ducati Panigale V4', detail: 'Italian superbike', price: 104000, color: 0xe75961 },
-    { id: 'bmw-m1000rr', name: 'BMW M 1000 RR', detail: 'Track superbike', price: 149000, color: 0xacc8f0 },
-  ],
+  motorcycles: activeMotorcycles,
 } as const satisfies Record<AssetKind, readonly Listing[]>;
 
 export type AssetListing = Listing & { kind: AssetKind; design: number };
 export const assetCatalog: readonly AssetListing[] = assetKinds.flatMap((kind) =>
   shops[kind].map((listing, design) => ({ ...listing, kind, design: listing.fallbackDesign ?? design })));
-const legacyCatalog: readonly AssetListing[] = legacyCars.map((listing, index) => ({
-  ...listing, kind: 'cars', design: listing.fallbackDesign ?? index,
-}));
+const legacyCatalog: readonly AssetListing[] = [
+  ...legacyCars.map((listing, index) => ({ ...listing, kind: 'cars' as const, design: listing.fallbackDesign ?? index })),
+  ...legacyMotorcycles.map((listing, index) => ({ ...listing, kind: 'motorcycles' as const, design: listing.fallbackDesign ?? index })),
+];
 export const allAssets: readonly AssetListing[] = [...assetCatalog, ...legacyCatalog];
 export const assetById = new Map(allAssets.map((listing) => [listing.id, listing]));
 export const starterHome = assetById.get(shops.houses[0].id)!;

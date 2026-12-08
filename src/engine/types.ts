@@ -125,8 +125,9 @@ export type FamilyDetails =
   | { kind: 'wedding-names'; person: string }
   | { kind: 'birth'; person: string }
   | { kind: 'driving-lesson'; person: string; asset: string }
-  | { kind: 'car-gift'; person: string; vehicle: string; price: number };
-export type FamilyResponse = 'keep' | 'first' | 'second' | 'teach' | 'later' | 'accept-car' | 'decline-car';
+  | { kind: 'car-gift'; person: string; vehicle: string; price: number }
+  | { kind: 'motorcycle-gift'; person: string; vehicle: string; price: number };
+export type FamilyResponse = 'keep' | 'first' | 'second' | 'teach' | 'later' | 'accept-car' | 'decline-car' | 'accept-motorcycle' | 'decline-motorcycle';
 export type CasualResponse = 'keep-in-touch' | 'acquaintances' | 'romantic-interest' | 'end-contact';
 export type CasualDetails = { kind: 'casual-followup'; person: string; enjoyment: number };
 export type PetInteractionDetails = {

@@ -2,10 +2,10 @@ import { useState } from 'react';
 import type { AssetListing } from '../src/data/shops';
 import { assetArt } from '../src/portraits/assetArt';
 
-const originals = import.meta.glob<string>('../assets/vehicles/{economy,utility,luxury,sports}/*.png', {
+const originals = import.meta.glob<string>('../assets/vehicles/{economy,utility,luxury,sports,motorcycles}/*.png', {
   eager: true, import: 'default', query: '?url&no-inline',
 });
-const optimized = import.meta.glob<string>('../assets/vehicles/web/{economy,utility,luxury,sports}/*.png', {
+const optimized = import.meta.glob<string>('../assets/vehicles/web/{economy,utility,luxury,sports,motorcycles}/*.png', {
   eager: true, import: 'default', query: '?url&no-inline',
 });
 

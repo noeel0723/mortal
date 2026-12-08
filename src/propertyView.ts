@@ -1,12 +1,14 @@
 import { carCategories, carCategoryLabels, carsByCategory } from './data/cars.ts';
 import type { CarCategory } from './data/cars.ts';
+import { motorcycleCategories, motorcycleCategoryLabels, motorcyclesByCategory } from './data/motorcycles.ts';
+import type { MotorcycleCategory } from './data/motorcycles.ts';
 import { assetById, assetCatalog, assetKinds, starterHome } from './data/shops.ts';
 import type { AssetKind, AssetListing } from './data/shops.ts';
 import { countries, countryOf } from './data/geography.ts';
 import { drivingIssue } from './engine/familyDriving.ts';
 import { householdMembers, jointTitle, partnerAssetShare } from './engine/household.ts';
 import { petHousingWarning } from './engine/petOwnership.ts';
-import { assetActionLabels, assetSaleQuote, currentAssetValue, isCar, isHouse, ownedAssets, propertyIssue, propertyQuote, rentalQuote, rentMovingFee, upkeepQuote, vehicleConditionLabel, vehicleConditionTone } from './engine/property.ts';
+import { assetActionLabels, assetSaleQuote, currentAssetValue, isCar, isHouse, isMotorcycle, ownedAssets, propertyIssue, propertyQuote, rentalQuote, rentMovingFee, upkeepQuote, vehicleConditionLabel, vehicleConditionTone } from './engine/property.ts';
 import type { AssetOperation, OwnedAsset, PropertyAction, VehicleConditionTone } from './engine/property.ts';
 import { driveVehicleIssue } from './engine/vehicles.ts';
 import type { Action, Life } from './engine/types.ts';
@@ -33,6 +35,17 @@ export function carDealershipGroups(): { id: CarCategory; label: string; listing
     label: carCategoryLabels[id],
     listings: carsByCategory(id).flatMap((car) => {
       const listing = assetById.get(car.id);
+      return listing && !listing.legacy ? [listing] : [];
+    }),
+  }));
+}
+
+export function motorcycleDealershipGroups(): { id: MotorcycleCategory; label: string; listings: AssetListing[] }[] {
+  return motorcycleCategories.map((id) => ({
+    id,
+    label: motorcycleCategoryLabels[id],
+    listings: motorcyclesByCategory(id).flatMap((bike) => {
+      const listing = assetById.get(bike.id);
       return listing && !listing.legacy ? [listing] : [];
     }),
   }));
@@ -74,10 +87,15 @@ function drivingControls(life: Life, asset: OwnedAsset) {
   if (asset.sale || kind === undefined || kind === 'houses') return [];
   return life.social.people.filter((person) => person.alive && person.age >= 15 && life.social.children[person.id]).map((person) => {
     const trained = life.social.children[person.id]!.driving?.includes(kind);
+    const motorcycle = kind === 'motorcycles';
     const action: DrivingAction = { type: 'family-driving', person: person.id, asset: asset.ownershipId, mode: trained ? 'lend' : 'teach' };
-    return { action, icon: kind === 'cars' ? 'car' as const : 'motorcycle' as const,
-      label: trained ? `Lend to ${person.name}` : `Teach ${person.name} to Drive`,
-      detail: trained ? 'Lend the vehicle for a short outing.' : `Age ${person.age} · Practice together before lending.`,
+    return { action, icon: motorcycle ? 'motorcycle' as const : 'car' as const,
+      label: trained
+        ? (motorcycle ? `Lend Motorcycle to ${person.name}` : `Lend to ${person.name}`)
+        : (motorcycle ? `Teach ${person.name} to Ride` : `Teach ${person.name} to Drive`),
+      detail: trained
+        ? (motorcycle ? 'Lend your motorcycle for a short ride.' : 'Lend the vehicle for a short outing.')
+        : (motorcycle ? `Age ${person.age} · Practice riding together before lending.` : `Age ${person.age} · Practice together before lending.`),
       issue: drivingIssue(life, action) };
   });
 }
@@ -112,6 +130,7 @@ export type AssetControl = {
 export function assetDetails(life: Life, asset: OwnedAsset) {
   const house = isHouse(asset);
   const car = isCar(asset);
+  const motorcycle = isMotorcycle(asset);
   const rental = asset.rental;
   const title = jointTitle(life, asset.ownershipId);
   const marketValue = currentAssetValue(life, asset);
@@ -170,16 +189,17 @@ export function assetDetails(life: Life, asset: OwnedAsset) {
     const upkeep = upkeepQuote(life, asset, operation);
     const proceeds = sale.proceeds - partnerAssetShare(life, asset.ownershipId, sale.proceeds);
     const detail = operation === 'sell' ? `${money(proceeds)} ${title ? 'your proceeds' : 'proceeds'} · ${money(sale.fee)} fee` :
-      operation === 'repair' && asset.needsRepair && upkeep ? `${money(upkeep)} · Required before driving` :
+      operation === 'repair' && asset.needsRepair && upkeep ? `${money(upkeep)} · ${motorcycle ? 'Required before riding' : 'Required before driving'}` :
         upkeep ? money(upkeep) :
           operation === 'offer-rental' ? `${money(rentalQuote(life, asset).rent)}/occupied year` : undefined;
+    const vehicleNoun = motorcycle ? 'Motorcycle' : 'Vehicle';
     const confirm = !house ? {
-      title: operation === 'service' ? 'Service Vehicle' : operation === 'repair' ? 'Repair Vehicle' : 'Sell Vehicle',
+      title: operation === 'service' ? `Service ${vehicleNoun}` : operation === 'repair' ? `Repair ${vehicleNoun}` : `Sell ${vehicleNoun}`,
       summary: operation === 'service' ? 'Routine maintenance restores moderate condition and helps prevent breakdowns.' :
         operation === 'repair' ? (asset.needsRepair ?
-          'Repair the breakdown damage so this vehicle can be driven again.' :
+          (motorcycle ? 'Repair the breakdown damage so this motorcycle can be ridden again.' : 'Repair the breakdown damage so this vehicle can be driven again.') :
           'Comprehensive repair restores major condition and resolves heavy wear.') :
-          'Sell this vehicle at its current market value after transaction fees.',
+          (motorcycle ? 'Sell this motorcycle at its current market value after transaction fees.' : 'Sell this vehicle at its current market value after transaction fees.'),
       costLabel: operation === 'sell' ? 'Net proceeds' : operation === 'service' ? 'Service cost' : 'Repair cost',
       costValue: operation === 'sell' ? money(proceeds) : money(upkeep),
       conditionText: `${asset.condition}% (${conditionInfo.label})`,
@@ -187,13 +207,13 @@ export function assetDetails(life: Life, asset: OwnedAsset) {
     return { action, label, icon: operationIcons[operation], detail, issue: propertyIssue(life, action), confirm };
   });
 
-  if (!asset.sale && car) {
+  if (!asset.sale && (car || motorcycle)) {
     const action: PropertyAction = { type: 'drive-vehicle', id: asset.ownershipId };
     controls.unshift({
       action,
-      label: 'Drive',
-      icon: 'car',
-      detail: 'Take your car out for a drive.',
+      label: motorcycle ? 'Ride' : 'Drive',
+      icon: motorcycle ? 'motorcycle' : 'car',
+      detail: motorcycle ? 'Take your motorcycle out for a ride.' : 'Take your car out for a drive.',
       issue: driveVehicleIssue(life, asset.ownershipId),
     });
   }
@@ -204,7 +224,7 @@ export function assetDetails(life: Life, asset: OwnedAsset) {
   }
   const history = [...asset.history].reverse().map(({ year, action, amount, condition }, index) => ({
     key: `${year}-${action}-${index}`,
-    label: `${year} · ${action === 'wear' ? 'Unexpected wear' : action === 'borrow' ? 'Family loan' : action === 'drive' ? 'Drive' : assetActionLabels[action]}`,
+    label: `${year} · ${action === 'wear' ? 'Unexpected wear' : action === 'borrow' ? 'Family loan' : action === 'drive' ? (motorcycle ? 'Ride' : 'Drive') : assetActionLabels[action]}`,
     value: `${amount ? `${money(amount)} · ` : ''}${condition}% condition`,
   }));
   return {

@@ -13,7 +13,8 @@ import { walkIssue, walkMinutes, walkPaces, wellbeingIssue } from '../src/engine
 import type { WalkPlan } from '../src/engine/wellbeing';
 import { dietControls, gymControls, lifestyleFacts, lifestylePages, mindAndBodyQuickActions } from '../src/lifestyleView';
 import { isSocialPage, localSocialGroups, localSocialTitle, socialPages } from '../src/localSocialView';
-import { carCategoryLabels } from '../src/data/cars';
+import { carCategoryLabels, isCarCategory } from '../src/data/cars';
+import { isMotorcycleCategory, motorcycleCategoryLabels } from '../src/data/motorcycles';
 import { assetById, assetKinds } from '../src/data/shops';
 import { institutions, programById, schoolCampuses } from '../src/data/academics';
 import { clubLeadershipTitle, clubOffered, isSchoolClubId, schoolClub, schoolClubIds } from '../src/data/schoolClubs';
@@ -69,7 +70,7 @@ import { findProcedure, procedures, surgeryIssue } from '../src/engine/plasticSu
 import { accessoryFields, adoptionMetrics, adoptionProfile, cosmeticDetails, cosmeticProgress, eyewearField, newCosmeticSelection, prescriptionDetail } from '../src/personalCareView';
 import type { AccessoryField, CosmeticSelection } from '../src/personalCareView';
 import { currentAssetValue, propertyIssue, propertyQuote, vehicleConditionLabel, vehicleConditionTone } from '../src/engine/property';
-import { assetDetails, carDealershipGroups, householdRows, housingControls, listingsFor, ownedListings, ownershipDetail, propertyCategories, residenceLabel, shoppingCategory, vehicleRowSummary } from '../src/propertyView';
+import { assetDetails, carDealershipGroups, householdRows, housingControls, listingsFor, motorcycleDealershipGroups, ownedListings, ownershipDetail, propertyCategories, residenceLabel, shoppingCategory, vehicleRowSummary } from '../src/propertyView';
 import type { AssetControl } from '../src/propertyView';
 import { VehicleArtwork } from './vehicleArtwork';
 import { investmentName } from '../src/engine/investments';
@@ -570,7 +571,7 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
     if (isCountryId(country)) return countries[country].name;
     if (target === 'shop-category') {
       const kind = shoppingCategory(value);
-      return kind === 'cars' ? 'Car Dealership' : kind ? propertyCategories[kind].label : pageTitles[target];
+      return kind === 'cars' ? 'Car Dealership' : kind === 'motorcycles' ? 'Motorcycle Dealership' : kind ? propertyCategories[kind].label : pageTitles[target];
     }
     const category = target === 'skill-training' ? skillCategory(value) : undefined;
     if (category) return skillCategories[category];
@@ -1624,7 +1625,7 @@ function OwnedDetail({ life, id }: { life: Life; id?: string }) {
       })}
       {result && <div className="vehicle-action-feedback"><Feedback notice={result} /></div>}
     </PageGroup>}
-    {!!details.driving.length && <PageGroup title="Family Drivers">{details.driving.map((control) => <MenuRow key={control.action.person}
+    {!!details.driving.length && <PageGroup title={item.listing.kind === 'motorcycles' ? 'Family Riders' : 'Family Drivers'}>{details.driving.map((control) => <MenuRow key={control.action.person}
       title={control.label} icon={control.icon} detail={control.issue ?? control.detail} disabled={busy || !!control.issue}
       opensDialog onClick={() => control.action.mode === 'teach' ? void dispatch(control.action) : select(control)} />)}</PageGroup>}
     {!!details.rentalRows.length && <PageGroup title="Rental"><Rows items={details.rentalRows} /></PageGroup>}
@@ -2768,8 +2769,9 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'shop-category': {
       const kind = shoppingCategory(detail);
       if (!kind) return <p className="play-empty">This catalog is unavailable.</p>;
-      if (kind === 'cars') {
-        return <>{carDealershipGroups().map((group) => <PageGroup key={group.id} title={group.label}>
+      if (kind === 'cars' || kind === 'motorcycles') {
+        const groups = kind === 'cars' ? carDealershipGroups() : motorcycleDealershipGroups();
+        return <>{groups.map((group) => <PageGroup key={group.id} title={group.label}>
           {group.listings.map((listing) => <MenuRow key={listing.id}
             avatar={<AssetImage listing={listing} />} title={listing.name} detail={listing.detail}
             value={money(propertyQuote(life, listing).price)} chevron onClick={() => go('shop-item', listing.id)} />)}
@@ -2785,13 +2787,18 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       const action = { type: 'buy-asset', id: listing.id } as const;
       const issue = propertyIssue(life, action);
       const price = propertyQuote(life, listing).price;
+      const categoryLabel = listing.kind === 'cars' && isCarCategory(listing.category)
+        ? carCategoryLabels[listing.category]
+        : listing.kind === 'motorcycles' && isMotorcycleCategory(listing.category)
+          ? motorcycleCategoryLabels[listing.category]
+          : undefined;
       return <PageGroup title={listing.name}>
         <div className="asset-preview">
           <AssetImage listing={listing} large />
           <p>{listing.description ?? listing.detail}</p>
         </div>
-        {listing.kind === 'cars' && <Rows items={[
-          ...(listing.category ? [{ label: 'Category', value: carCategoryLabels[listing.category] }] : []),
+        {(listing.kind === 'cars' || listing.kind === 'motorcycles') && <Rows items={[
+          ...(categoryLabel ? [{ label: 'Category', value: categoryLabel }] : []),
           { label: 'Type', value: listing.detail },
           { label: 'Condition', value: '100% · Excellent' },
           { label: 'Purchase price', value: money(price) },

@@ -380,7 +380,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
       actions: [{ label: 'Continue', icon: 'next', tone: 'primary', action: dismiss }],
     };
   }
-  if (detail?.kind === 'birth' || detail?.kind === 'wedding-names' || detail?.kind === 'driving-lesson' || detail?.kind === 'car-gift') {
+  if (detail?.kind === 'birth' || detail?.kind === 'wedding-names' || detail?.kind === 'driving-lesson' || detail?.kind === 'car-gift' || detail?.kind === 'motorcycle-gift') {
     const person = findContact(life, detail.person);
     if (person) {
       const select = (label: string, icon: Emoji, response: FamilyResponse, tone?: 'primary' | 'quiet') =>
@@ -390,9 +390,10 @@ export function eventPopup(life: Life): EventPopup | undefined {
       let role = en.age(person.age);
       let icon: Emoji = 'car';
       let vehicleGift: EventPopup['vehicleGift'];
-      if (detail.kind === 'car-gift') {
+      if (detail.kind === 'car-gift' || detail.kind === 'motorcycle-gift') {
+        const motorcycle = detail.kind === 'motorcycle-gift';
         const listing = assetById.get(detail.vehicle);
-        icon = 'car';
+        icon = motorcycle ? 'motorcycle' : 'car';
         role = person.role;
         if (listing) {
           vehicleGift = {
@@ -403,8 +404,8 @@ export function eventPopup(life: Life): EventPopup | undefined {
             giver: person.name,
           };
         }
-        actions.push(select('Accept the car', 'car', 'accept-car', 'primary'));
-        actions.push(select('Politely decline', 'decline', 'decline-car', 'quiet'));
+        actions.push(select(motorcycle ? 'Accept the motorcycle' : 'Accept the car', icon, motorcycle ? 'accept-motorcycle' : 'accept-car', 'primary'));
+        actions.push(select('Politely decline', 'decline', motorcycle ? 'decline-motorcycle' : 'decline-car', 'quiet'));
       } else if (detail.kind === 'birth') {
         icon = 'baby';
         role = `Newborn · ${genderLabels[person.gender]}`;
@@ -431,9 +432,12 @@ export function eventPopup(life: Life): EventPopup | undefined {
         }
         actions.push(select('Keep Our Names', 'accept', 'keep', actions.length ? 'quiet' : 'primary'));
       } else {
+        const lessonAsset = life.property.owned.find(({ ownershipId }) => ownershipId === detail.asset);
+        const lessonMotorcycle = lessonAsset ? assetById.get(lessonAsset.id)?.kind === 'motorcycles' : false;
+        icon = lessonMotorcycle ? 'motorcycle' : 'car';
         const issue = drivingIssue(life, { type: 'family-driving', mode: 'teach', person: person.id, asset: detail.asset }, true);
         if (issue) text += ` ${issue}`;
-        else actions.push(select('Teach Them', 'car', 'teach', 'primary'));
+        else actions.push(select(lessonMotorcycle ? 'Teach to Ride' : 'Teach Them', icon, 'teach', 'primary'));
         actions.push(select('Maybe Later', 'decline', 'later', 'quiet'));
       }
       return { key: `notice-${notice.entry}`, title: notice.title, text, special: 'family', category: { label: 'Family', icon },

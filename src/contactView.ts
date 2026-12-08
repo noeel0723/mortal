@@ -18,7 +18,7 @@ import type { Action, Contact, Life } from './engine/types.ts';
 import { profileHealthRows } from './healthView.ts';
 import { isParent, npcProfile } from './engine/npcs.ts';
 import { vehicleGiftAge } from './engine/property.ts';
-import { askForCarIssue, ownedCars } from './engine/vehicles.ts';
+import { askForCarIssue, askForMotorcycleIssue, ownedCars, ownedMotorcycles } from './engine/vehicles.ts';
 import { introductionIssue, possibleIntroduction, socialCircle } from './engine/socialGraph.ts';
 import { romanceFor } from './engine/love.ts';
 import { activeFor, casualConnection, communicationEnded, earlyConnection, relationshipCondition, relationshipSatisfaction, relationshipState, sharedMeetingPlace, togetherInPerson } from './engine/relationships.ts';
@@ -221,16 +221,27 @@ export function contactInteractions(life: Life, person: Contact) {
       rows.push({ ...workInteractionRows[activity], issue: workplaceInteractionIssue(life, person, activity),
         action: { type: 'workplace-interact', person: person.id, activity } });
     }
-    if (isParent(life, person.id) && person.alive && life.character.age >= vehicleGiftAge && ownedCars(life).length === 0) {
-    rows.push({
-      label: 'Ask for a Car',
-      icon: 'car',
-      detail: 'Ask if they are willing to help buy you a car.',
-      issue: blocked ?? askForCarIssue(life, person.id),
-      action: { type: 'ask-for-car', parent: person.id },
-    });
-  }
-  return rows;
+    if (isParent(life, person.id) && person.alive && life.character.age >= vehicleGiftAge) {
+      if (ownedCars(life).length === 0) {
+        rows.push({
+          label: 'Ask for a Car',
+          icon: 'car',
+          detail: 'Ask if they are willing to help buy you a car.',
+          issue: blocked ?? askForCarIssue(life, person.id),
+          action: { type: 'ask-for-car', parent: person.id },
+        });
+      }
+      if (ownedMotorcycles(life).length === 0) {
+        rows.push({
+          label: 'Ask for a Motorcycle',
+          icon: 'motorcycle',
+          detail: 'Ask if they are willing to help buy you a motorcycle.',
+          issue: blocked ?? askForMotorcycleIssue(life, person.id),
+          action: { type: 'ask-for-motorcycle', parent: person.id },
+        });
+      }
+    }
+    return rows;
   }
   if (possibleIntroduction(life, person)) rows.push({ label: 'Ask for an Introduction', icon: 'relationships',
     detail: 'Meet someone from their social circle.', issue: introductionIssue(life, person),
@@ -259,14 +270,25 @@ export function contactInteractions(life: Life, person: Contact) {
     rows.push({ ...item, label,
       issue: blocked ?? relationshipIssue(life, person, activity), action: { type: 'interact', person: person.id, activity } });
   }
-  if (isParent(life, person.id) && person.alive && life.character.age >= vehicleGiftAge && ownedCars(life).length === 0) {
-    rows.push({
-      label: 'Ask for a Car',
-      icon: 'car',
-      detail: 'Ask if they are willing to help buy you a car.',
-      issue: blocked ?? askForCarIssue(life, person.id),
-      action: { type: 'ask-for-car', parent: person.id },
-    });
+  if (isParent(life, person.id) && person.alive && life.character.age >= vehicleGiftAge) {
+    if (ownedCars(life).length === 0) {
+      rows.push({
+        label: 'Ask for a Car',
+        icon: 'car',
+        detail: 'Ask if they are willing to help buy you a car.',
+        issue: blocked ?? askForCarIssue(life, person.id),
+        action: { type: 'ask-for-car', parent: person.id },
+      });
+    }
+    if (ownedMotorcycles(life).length === 0) {
+      rows.push({
+        label: 'Ask for a Motorcycle',
+        icon: 'motorcycle',
+        detail: 'Ask if they are willing to help buy you a motorcycle.',
+        issue: blocked ?? askForMotorcycleIssue(life, person.id),
+        action: { type: 'ask-for-motorcycle', parent: person.id },
+      });
+    }
   }
   return rows;
 }

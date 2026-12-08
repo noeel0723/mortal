@@ -38,7 +38,10 @@ import { finishProfessionalTraining } from './professionalDevelopment.ts';
 import { answerProfessionalDecision, offerProfessionalDecision } from './professionalDecisions.ts';
 import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
 import { applyFamilyDriving, offerFirstDrivingLessons } from './familyDriving.ts';
-import { applyAskForCar, applyDriveVehicle, offerParentalCarGift, processDeferredParentalCarGift, respondToCarGift } from './vehicles.ts';
+import {
+  applyAskForCar, applyAskForMotorcycle, applyDriveVehicle, offerParentalVehicleGift, processDeferredParentalVehicleGift,
+  respondToVehicleGift,
+} from './vehicles.ts';
 import { ageFamilyOpportunities, applyFamily, deliverPregnancies } from './familyLife.ts';
 import { lastNameOf, respondToSurname } from './familyNames.ts';
 import { applyFertility } from './fertility.ts';
@@ -311,7 +314,7 @@ function ageUp(life: Life) {
   advanceFriendships(life);
   advanceEarlyConnections(life);
   if (!incarceratedYear) offerSocialEvent(life);
-  if (!incarceratedYear) offerParentalCarGift(life, graduated);
+  if (!incarceratedYear) offerParentalVehicleGift(life, graduated);
   syncPetOwners(life);
   advanceNpcPets(life);
   if (!incarceratedYear) offerPetEvent(life);
@@ -516,8 +519,8 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
           const issue = applyFamilyDriving(life, { type: 'family-driving', mode: 'teach', person: detail.person, asset: detail.asset }, true);
           if (issue) return { error: issue };
         } else if (action.response !== 'later') return { error: 'Choose whether to give a lesson.' };
-      } else if (detail.kind === 'car-gift') {
-        const issue = respondToCarGift(life, detail, action.response);
+      } else if (detail.kind === 'car-gift' || detail.kind === 'motorcycle-gift') {
+        const issue = respondToVehicleGift(life, detail, action.response);
         if (issue) return { error: issue };
       } else return { error: 'This family event is no longer available.' };
       life.notices.shift();
@@ -596,6 +599,11 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     }
     case 'ask-for-car': {
       const issue = applyAskForCar(life, action.parent);
+      if (issue) return { error: issue };
+      break;
+    }
+    case 'ask-for-motorcycle': {
+      const issue = applyAskForMotorcycle(life, action.parent);
       if (issue) return { error: issue };
       break;
     }
@@ -891,7 +899,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       if (issue) return { error: issue };
     }
   }
-  if (action.type === 'choose' && !life.pending) processDeferredParentalCarGift(life);
+  if (action.type === 'choose' && !life.pending) processDeferredParentalVehicleGift(life);
   if (action.type !== 'nightlife') expireAfterparty(life);
   if (life.character.causeOfDeath) {
     closeJusticeOnDeath(life);

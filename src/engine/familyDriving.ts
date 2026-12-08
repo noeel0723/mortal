@@ -1,8 +1,10 @@
+import { countries, countryOf } from '../data/geography.ts';
 import { assetById } from '../data/shops.ts';
 import { recordNotice } from './eventNotices.ts';
 import { clamp } from './journal.ts';
+import { activeNpcCustody } from './legalStatus.ts';
 import { remember } from './npcs.ts';
-import { ownedAssets } from './property.ts';
+import { independentDrivingAge, ownedAssets } from './property.ts';
 import { findContact } from './school.ts';
 import { pickStory } from './stories.ts';
 import type { Action, Life } from './types.ts';
@@ -20,25 +22,43 @@ export function drivingIssue(life: Life, action: DrivingAction, fromNotice = fal
   if (life.character.causeOfDeath || life.pending) return 'Resolve the current life event first.';
   const { asset, listing, child, record } = drivingContext(life, action);
   if (!child?.alive || !record || child.age < 15) return 'Available to your children from age 15.';
+  if (activeNpcCustody(life, child.id)) return 'They are currently unavailable.';
   if (!asset || !listing || listing.kind === 'houses') return 'Choose an owned vehicle.';
   if (asset.city !== life.character.city || child.city !== life.character.city) return 'You, your child, and the vehicle need to be in the same city.';
   if (asset.needsRepair) return 'Repair the vehicle first.';
   if (asset.condition < 35 || (asset.reliability ?? 0) < 35) return 'Service or repair the vehicle first.';
+  const motorcycle = listing.kind === 'motorcycles';
   const trained = record.driving?.includes(listing.kind);
   if (action.mode === 'teach') {
-    if (trained) return 'They already learned to drive this type of vehicle.';
+    if (trained) return motorcycle ? 'They already learned to ride a motorcycle.' : 'They already learned to drive this type of vehicle.';
     if (!fromNotice && life.notices.some(({ details }) => details?.kind === 'driving-lesson' && details.person === action.person)) {
-      return 'A driving lesson is already waiting for your answer.';
+      return motorcycle ? 'A riding lesson is already waiting for your answer.' : 'A driving lesson is already waiting for your answer.';
     }
-  } else if (!trained) return 'Teach them to drive this type of vehicle first.';
+  } else {
+    if (!trained) return motorcycle ? 'Teach them to ride a motorcycle first.' : 'Teach them to drive this type of vehicle first.';
+    const minAge = independentDrivingAge(life, listing.kind);
+    if (child.age < minAge) {
+      const country = countries[countryOf(life.character.city)].name;
+      return motorcycle
+        ? `Independent motorcycle riding is available from age ${minAge} in ${country}.`
+        : `Independent driving is available from age ${minAge} in ${country}.`;
+    }
+  }
   return null;
 }
 
 function offerLesson(life: Life, action: DrivingAction) {
   const child = findContact(life, action.person)!;
   const { listing } = drivingContext(life, action);
-  const notice = recordNotice(life, 'family', 'Driving Lesson',
-    `${child.name} asked if I could teach them how to drive my ${listing!.name}.`);
+  const motorcycle = listing?.kind === 'motorcycles';
+  const notice = recordNotice(
+    life,
+    'family',
+    motorcycle ? 'Riding Lesson' : 'Driving Lesson',
+    motorcycle
+      ? `${child.name} asked if I could teach them how to ride my ${listing!.name}.`
+      : `${child.name} asked if I could teach them how to drive my ${listing!.name}.`,
+  );
   notice.details = { kind: 'driving-lesson', person: action.person, asset: action.asset };
 }
 
@@ -57,6 +77,7 @@ export function applyFamilyDriving(life: Life, action: DrivingAction, fromNotice
   if (issue) return issue;
   const { asset, listing, child, record } = drivingContext(life, action);
   if (!asset || !listing || listing.kind === 'houses' || !child || !record) return 'This vehicle or driver is unavailable.';
+  const motorcycle = listing.kind === 'motorcycles';
   if (action.mode === 'teach' && !fromNotice) {
     offerLesson(life, action);
     return null;
@@ -64,7 +85,9 @@ export function applyFamilyDriving(life: Life, action: DrivingAction, fromNotice
   if (action.mode === 'teach') {
     record.driving = [...(record.driving ?? []), listing.kind];
     child.bond.trust = clamp(child.bond.trust + 4);
-    const story = `I took ${child.name} to a practice area in my ${listing.name}. By the end of the lesson, they felt confident driving it.`;
+    const story = motorcycle
+      ? `I took ${child.name} to a quiet practice area on my ${listing.name}. By the end of the lesson, they felt confident riding it.`
+      : `I took ${child.name} to a practice area in my ${listing.name}. By the end of the lesson, they felt confident driving it.`;
     remember(life, child, story);
     recordNotice(life, 'family', 'Lesson Complete', story);
   } else {
@@ -72,13 +95,19 @@ export function applyFamilyDriving(life: Life, action: DrivingAction, fromNotice
     const history = [...asset.history, { year: life.year, action: 'borrow' as const, amount: 0, condition }].slice(-40);
     life.property.owned = life.property.owned.map((item) => item === asset ? { ...item, condition,
       reliability: clamp((asset.reliability ?? 0) - 1), history } : item);
-    const story = pickStory(life, `borrow:${child.id}`, [
-      `${child.name} borrowed my ${listing.name} to visit a friend and brought it back before dinner.`,
-      `I lent ${child.name} my ${listing.name} for an afternoon outing. They returned it that evening.`,
-      `${child.name} took my ${listing.name} to pick up a few things and handed me the keys when they got home.`,
-    ]);
+    const story = motorcycle
+      ? pickStory(life, `borrow:${child.id}`, [
+        `${child.name} borrowed my ${listing.name} for an afternoon ride to visit a friend and brought it back before dinner.`,
+        `I lent ${child.name} my ${listing.name} for a short ride across town. They returned it safely that evening.`,
+        `${child.name} rode my ${listing.name} to run a few errands and handed me the keys when they got home.`,
+      ])
+      : pickStory(life, `borrow:${child.id}`, [
+        `${child.name} borrowed my ${listing.name} to visit a friend and brought it back before dinner.`,
+        `I lent ${child.name} my ${listing.name} for an afternoon outing. They returned it that evening.`,
+        `${child.name} took my ${listing.name} to pick up a few things and handed me the keys when they got home.`,
+      ]);
     remember(life, child, story);
-    recordNotice(life, 'family', 'Vehicle Returned', story);
+    recordNotice(life, 'family', motorcycle ? 'Motorcycle Returned' : 'Vehicle Returned', story);
   }
   return null;
 }

@@ -1,4 +1,5 @@
 import { carById } from '../data/cars.ts';
+import { motorcycleById } from '../data/motorcycles.ts';
 import { policyForCity } from '../data/nationalPolicies.ts';
 import { assetById, starterHome } from '../data/shops.ts';
 import type { AssetListing } from '../data/shops.ts';
@@ -30,7 +31,8 @@ export type PropertyAction = { type: 'buy-asset'; id: string } | { type: 'rent-h
   { type: 'ask-for-home'; parent: string } | { type: 'move-into-home'; id: string } |
   { type: 'manage-asset'; id: string; operation: AssetOperation } |
   { type: 'drive-vehicle'; id: string } |
-  { type: 'ask-for-car'; parent: string };
+  { type: 'ask-for-car'; parent: string } |
+  { type: 'ask-for-motorcycle'; parent: string };
 
 export const movingAge = 18;
 export const vehicleGiftAge = 15;
@@ -40,6 +42,8 @@ export const initialProperty = (): PropertyState => ({ residence: 'family', owne
 export const ownedAssets = (life: Life) => life.property.owned.filter((asset) => asset.sale === null);
 export const isHouse = (asset: OwnedAsset) => assetById.get(asset.id)?.kind === 'houses';
 export const isCar = (asset: OwnedAsset) => assetById.get(asset.id)?.kind === 'cars';
+export const isMotorcycle = (asset: OwnedAsset) => assetById.get(asset.id)?.kind === 'motorcycles';
+export const isVehicle = (asset: OwnedAsset) => isCar(asset) || isMotorcycle(asset);
 
 export type VehicleConditionTone = 'excellent' | 'good' | 'fair' | 'poor' | 'critical';
 export function vehicleConditionLabel(condition: number) {
@@ -112,16 +116,26 @@ const carUpkeepRates = {
   sports: { service: 300, repair: 1000 },
 } as const;
 
+const motorcycleUpkeepRates = {
+  economy: { service: 150, repair: 500 },
+  lifestyle: { service: 200, repair: 600 },
+  sports: { service: 300, repair: 1000 },
+} as const;
+
+const yearlyAssetOpKey = (ownershipId: string, operation: AssetOperation) => `asset-op:${ownershipId}:${operation}`;
+
 export function upkeepQuote(life: Life, asset: OwnedAsset, operation: AssetOperation) {
   const listing = assetById.get(asset.id)!;
   const price = propertyQuote(life, listing, asset.city).price;
   const carClass = carById.get(asset.id)?.category;
-  const isLegacyCar = listing.kind === 'cars' && !carClass;
+  const motorcycleClass = motorcycleById.get(asset.id)?.category;
+  const isLegacyVehicle = listing.kind !== 'houses' && !carClass && !motorcycleClass;
   const rate = operation === 'maintain' ? 280 : operation === 'renovate' ? 1390 :
-    operation === 'service' ? (carClass ? carUpkeepRates[carClass].service : isLegacyCar ? 200 : 390) :
-      operation === 'repair' ? (carClass ? carUpkeepRates[carClass].repair : isLegacyCar ? 600 : 820) : 0;
+    operation === 'service' ? (carClass ? carUpkeepRates[carClass].service : motorcycleClass ? motorcycleUpkeepRates[motorcycleClass].service : isLegacyVehicle ? 200 : 280) :
+      operation === 'repair' ? (carClass ? carUpkeepRates[carClass].repair : motorcycleClass ? motorcycleUpkeepRates[motorcycleClass].repair : isLegacyVehicle ? 600 : 600) : 0;
   if (!rate) return 0;
-  const floor = operation === 'service' ? 100 : operation === 'repair' ? 250 : 150;
+  const motorcycle = listing.kind === 'motorcycles';
+  const floor = operation === 'service' ? (motorcycle ? 50 : 100) : operation === 'repair' ? (motorcycle ? 150 : 250) : 150;
   return Math.max(floor, indexedCents(price, rate));
 }
 
@@ -157,7 +171,9 @@ function managementIssue(life: Life, id: string, operation: AssetOperation) {
   }
   if (operation === 'maintain' && asset.condition >= 100) return 'This property is already in excellent condition.';
   const urgentRepair = operation === 'repair' && (Boolean(asset.needsRepair) || asset.condition < 30);
-  if (!urgentRepair && asset.history.some(({ year, action }) => action === operation && year === life.year)) return 'Already done this year.';
+  const doneThisYear = life.usedActions.includes(yearlyAssetOpKey(asset.ownershipId, operation)) ||
+    asset.history.some(({ year, action }) => action === operation && year === life.year);
+  if (!urgentRepair && doneThisYear) return 'Already done this year.';
   return life.character.bank < upkeepQuote(life, asset, operation) ? 'Your balance does not cover this work.' : null;
 }
 
@@ -205,7 +221,9 @@ function manageAsset(life: Life, id: string, operation: AssetOperation) {
       if (asset.reliability !== null) asset.reliability = clamp(asset.reliability + (operation === 'repair' ? 34 : 19));
       if (operation === 'repair' && asset.needsRepair) delete asset.needsRepair;
       if (operation === 'renovate') asset.improvements++;
-      story = operation === 'service' ? `I had my ${listing.name} serviced. It is running much better now.` :
+      const opKey = yearlyAssetOpKey(asset.ownershipId, operation);
+      if (!life.usedActions.includes(opKey)) life.usedActions.push(opKey);
+      story = operation === 'service' ? `I had my ${listing.name} serviced. It is running smoothly again.` :
         operation === 'repair' ? (wasBroken ?
           `I had my ${listing.name} repaired after breaking down. It is back on the road now.` :
           `I had my ${listing.name} repaired. Its condition improved noticeably.`) :
@@ -257,7 +275,7 @@ export function propertyIssue(life: Life, action: PropertyAction) {
   if (life.character.causeOfDeath) return 'This life has already ended.';
   if (life.pending) return 'Resolve the pending decision first.';
   if (action.type === 'manage-asset') return managementIssue(life, action.id, action.operation);
-  if (action.type === 'drive-vehicle' || action.type === 'ask-for-car') return null;
+  if (action.type === 'drive-vehicle' || action.type === 'ask-for-car' || action.type === 'ask-for-motorcycle') return null;
   if (life.character.age < movingAge) return `Available from age ${movingAge}.`;
   switch (action.type) {
     case 'buy-asset': {
@@ -327,7 +345,7 @@ export function applyPropertyAction(life: Life, action: PropertyAction) {
       break;
     }
     case 'manage-asset': manageAsset(life, action.id, action.operation); break;
-    case 'drive-vehicle': case 'ask-for-car': return 'This action is handled separately.';
+    case 'drive-vehicle': case 'ask-for-car': case 'ask-for-motorcycle': return 'This action is handled separately.';
   }
   return null;
 }

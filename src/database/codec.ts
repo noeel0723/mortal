@@ -132,12 +132,13 @@ function validHealthAndNotices(life: Life) {
         (details.training === undefined || (record(details.training) && typeof details.training.behavior === 'string' &&
           details.training.behavior.length > 0 && pair(details.training)));
     }
-    if (details.kind === 'birth' || details.kind === 'wedding-names' || details.kind === 'driving-lesson' || details.kind === 'car-gift') {
+    if (details.kind === 'birth' || details.kind === 'wedding-names' || details.kind === 'driving-lesson' || details.kind === 'car-gift' || details.kind === 'motorcycle-gift') {
       if (typeof details.person !== 'string' || !contacts.has(details.person)) return false;
       if (details.kind === 'wedding-names') return life.social.romances.some(({ person, wedding }) => person === details.person && wedding !== null);
-      if (details.kind === 'car-gift') {
+      if (details.kind === 'car-gift' || details.kind === 'motorcycle-gift') {
+        const expectedKind = details.kind === 'motorcycle-gift' ? 'motorcycles' : 'cars';
         return isParent(life, details.person) && typeof details.vehicle === 'string' &&
-          assetById.get(details.vehicle)?.kind === 'cars' && integer(details.price, 1, Number.MAX_SAFE_INTEGER);
+          assetById.get(details.vehicle)?.kind === expectedKind && integer(details.price, 1, Number.MAX_SAFE_INTEGER);
       }
       const child = life.social.children[details.person];
       if (details.kind === 'birth') return !!child && !child.adopted;
@@ -172,11 +173,11 @@ function validAssetsAndFriends(life: Life, marketRecords: boolean, ownershipReco
   const owned = new Set<string>();
   for (const item of property.owned) {
     const listing = record(item) && typeof item.id === 'string' ? assetById.get(item.id) : undefined;
-    const validGiftCar = record(item) && item.source === 'gift' && listing?.kind === 'cars';
-    const minYear = life.character.birthYear + (validGiftCar ? vehicleGiftAge : movingAge);
+    const validGiftVehicle = record(item) && item.source === 'gift' && (listing?.kind === 'cars' || listing?.kind === 'motorcycles');
+    const minYear = life.character.birthYear + (validGiftVehicle ? vehicleGiftAge : movingAge);
     if (!record(item) || typeof item.id !== 'string' || !listing || (!ownershipRecords && owned.has(item.id)) ||
       !integer(item.year, minYear, life.year) ||
-      (item.source !== 'purchase' && (item.source !== 'gift' || (item.id !== starterHome.id && listing.kind !== 'cars'))) ||
+      (item.source !== 'purchase' && (item.source !== 'gift' || (item.id !== starterHome.id && listing.kind !== 'cars' && listing.kind !== 'motorcycles'))) ||
       (item.giftedBy !== undefined && (item.source !== 'gift' || typeof item.giftedBy !== 'string' || !item.giftedBy))) return false;
     const { acquisition } = item;
     if (marketRecords && (!isCity(item.city) || (acquisition !== null && (!record(acquisition) ||
