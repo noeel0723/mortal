@@ -72,12 +72,11 @@ function petHistorySummary(pet: Pet) {
   return period ? `${status} · ${isExoticSpecies(pet.species) ? 'Sanctuary sponsorship' : 'Your ownership'} ${periodLabel(period.from, period.until)}` : status;
 }
 
-export function OwnedPetRows({ life, open, pets = ownedPets(life), showOwner = false }: {
+export function OwnedPetRows({ life, open, pets = ownedPets(life) }: {
   life: Life; open: (id: string) => void; pets?: readonly Pet[]; showOwner?: boolean;
 }) {
   return pets.map((pet) =>
     <MenuRow key={pet.id} title={pet.name}
-      detail={`${breedTitle(pet)} · ${animalDetails(life, pet)}${isExoticSpecies(pet.species) ? ' · Wildlife Sanctuary' : ''}${showOwner ? ` · ${petOwnerName(life, pet)}` : ''}`}
       avatar={<PetPortrait species={pet.species} breedId={pet.breedId} sex={pet.sex} variant={pet.variant} size="compact" />}
       chevron onClick={() => open(pet.id)}>
       <PageMeter label="Relationship" value={pet.relationship} />

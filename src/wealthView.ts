@@ -307,6 +307,192 @@ export function estateHistory(life: Life) {
   return [...life.wealth.snapshots.slice(-8)].reverse().map(({ year, total }) => ({ label: String(year), value: money(total) }));
 }
 
+export type FinancialBreakdownRow = {
+  key: 'properties' | 'vehicles' | 'investments' | 'savings' | 'debts';
+  icon: Emoji;
+  label: string;
+  detail?: string;
+  value: string;
+  tone?: 'negative' | 'neutral';
+  action?: 'loans';
+};
+
+export type FinancialHoldingRow = {
+  key: InstrumentId;
+  name: string;
+  units: number;
+  value: string;
+  gain: string;
+  tone: 'positive' | 'negative' | 'neutral';
+};
+
+export type FinancialValuationRow = {
+  year: number;
+  value: string;
+  delta?: string;
+  tone: 'positive' | 'negative' | 'neutral';
+};
+
+export type FinancialDetailsView = {
+  netWorth: string;
+  netWorthTone: 'positive' | 'negative' | 'neutral';
+  netWorthChange?: { label: string; tone: 'positive' | 'negative' | 'neutral' };
+  bankBalance: string;
+  bankTone: 'negative' | 'neutral';
+  totalAssets: string;
+  annual: {
+    income: string;
+    expenses: string;
+    net: string;
+    netLabel: string;
+    netTone: 'positive' | 'negative' | 'neutral';
+    incomeShare: number;
+    expenseShare: number;
+    savingsInterestNote?: string;
+    incomeBreakdown: { label: string; value: string }[];
+    expenseBreakdown: { label: string; value: string }[];
+  };
+  obligations: { label: string; value: string }[];
+  breakdown: FinancialBreakdownRow[];
+  holdings: FinancialHoldingRow[];
+  valuations: FinancialValuationRow[];
+};
+
+function signedMoney(amount: number) {
+  const dollars = Math.round(amount / 100);
+  return dollars > 0 ? `+${money(amount)}` : money(amount);
+}
+
+function amountTone(amount: number): 'positive' | 'negative' | 'neutral' {
+  const dollars = Math.round(amount / 100);
+  return dollars > 0 ? 'positive' : dollars < 0 ? 'negative' : 'neutral';
+}
+
+export function financialDetailsView(life: Life): FinancialDetailsView {
+  const summary = currentFinanceSummary(life);
+  const projection = financeProjectionRows(life);
+  const snapshots = life.wealth.snapshots ?? [];
+  const prior = snapshots.findLast((item) => item.year < life.year);
+  const delta = prior ? summary.total - prior.total : null;
+  const deltaTone = delta === null ? null : amountTone(delta);
+  const netWorthChange = delta === null || deltaTone === null ? undefined : {
+    label: deltaTone === 'neutral' ? `No change since ${prior!.year}` : `${signedMoney(delta)} since ${prior!.year}`,
+    tone: deltaTone,
+  };
+
+  const peakAnnual = Math.max(summary.annualIncome, summary.annualExpenses);
+  const incomeShare = peakAnnual > 0 ? Math.round((summary.annualIncome / peakAnnual) * 100) : 0;
+  const expenseShare = peakAnnual > 0 ? Math.round((summary.annualExpenses / peakAnnual) * 100) : 0;
+
+  const incomeBreakdown = projection.income.filter(({ label }) =>
+    label !== 'Estimated Annual Income (Bank)' && label !== 'Estimated savings interest (to Savings)');
+  const expenseBreakdown = projection.expenses.filter(({ label }) =>
+    label !== 'Estimated Annual Expenses' && label !== 'Estimated Annual Surplus' && label !== 'Estimated Annual Deficit');
+
+  const owned = ownedAssets(life);
+  const propertyCount = owned.filter((item) => assetById.get(item.id)?.kind === 'houses').length;
+  const vehicleCount = owned.length - propertyCount;
+
+  const holdings: FinancialHoldingRow[] = instruments.flatMap((id) => {
+    const holding = life.wealth.portfolio[id];
+    if (!holding?.units) return [];
+    const current = holding.units * investmentPrice(life, id);
+    const gain = current - holding.basis;
+    return [{
+      key: id,
+      name: investmentName(life, id),
+      units: holding.units,
+      value: money(current),
+      gain: signedMoney(gain),
+      tone: amountTone(gain),
+    }];
+  });
+
+  const breakdown: FinancialBreakdownRow[] = [];
+  if (summary.property > 0 || propertyCount > 0) {
+    breakdown.push({
+      key: 'properties', icon: 'home', label: 'Properties',
+      detail: propertyCount > 0 ? `${propertyCount} ${propertyCount === 1 ? 'property' : 'properties'}` : undefined,
+      value: money(summary.property),
+    });
+  }
+  if (summary.vehicles > 0 || vehicleCount > 0) {
+    breakdown.push({
+      key: 'vehicles', icon: 'car', label: 'Vehicles',
+      detail: vehicleCount > 0 ? `${vehicleCount} ${vehicleCount === 1 ? 'vehicle' : 'vehicles'}` : undefined,
+      value: money(summary.vehicles),
+    });
+  }
+  if (summary.portfolio > 0 || holdings.length > 0) {
+    breakdown.push({
+      key: 'investments', icon: 'harder', label: 'Investments',
+      detail: holdings.length > 0 ? `${holdings.length} ${holdings.length === 1 ? 'holding' : 'holdings'}` : undefined,
+      value: money(summary.portfolio),
+    });
+  }
+  if (summary.savings > 0 || summary.savingsInterest > 0 || life.character.age >= 18) {
+    breakdown.push({
+      key: 'savings', icon: 'savings', label: 'Savings',
+      detail: summary.savingsInterest > 0 ? `+${money(summary.savingsInterest)}/yr est. interest` : undefined,
+      value: money(summary.savings),
+    });
+  }
+  const activeLoans = life.wealth.loans.filter((loan) => loan.status !== 'paid').length;
+  if (summary.liabilities > 0 || life.wealth.loans.length > 0 || life.character.age >= 18) {
+    const debtParts: string[] = [];
+    if (activeLoans > 0) debtParts.push(`${activeLoans} active ${activeLoans === 1 ? 'loan' : 'loans'}`);
+    if (summary.arrears > 0) debtParts.push(`bills ${money(summary.arrears)}`);
+    if (summary.legal) debtParts.push(`legal ${money(summary.legal)}`);
+    breakdown.push({
+      key: 'debts', icon: 'bank', label: 'Loans & Debts',
+      detail: debtParts.length ? debtParts.join(' · ') : 'Manage loans and credit',
+      value: money(summary.liabilities),
+      tone: amountTone(summary.liabilities) === 'positive' ? 'negative' : 'neutral',
+      action: 'loans',
+    });
+  }
+
+  const recentSnapshots = snapshots.slice(-8);
+  const valuations: FinancialValuationRow[] = [...recentSnapshots].reverse().map((snap, revIndex) => {
+    const origIndex = recentSnapshots.length - 1 - revIndex;
+    const prev = origIndex > 0 ? recentSnapshots[origIndex - 1] : undefined;
+    const diff = prev ? snap.total - prev.total : null;
+    const tone = diff === null ? 'neutral' : amountTone(diff);
+    return {
+      year: snap.year,
+      value: money(snap.total),
+      delta: diff === null || tone === 'neutral' ? undefined : signedMoney(diff),
+      tone,
+    };
+  });
+
+  const netTone = amountTone(summary.annualSurplus);
+  return {
+    netWorth: money(summary.total),
+    netWorthTone: amountTone(summary.total),
+    netWorthChange,
+    bankBalance: money(summary.cash),
+    bankTone: amountTone(summary.cash) === 'negative' ? 'negative' : 'neutral',
+    totalAssets: money(summary.assets),
+    annual: {
+      income: money(summary.annualIncome),
+      expenses: money(summary.annualExpenses),
+      net: signedMoney(summary.annualSurplus),
+      netLabel: netTone === 'negative' ? 'Net Annual Deficit' : 'Net Annual Income',
+      netTone,
+      incomeShare,
+      expenseShare,
+      savingsInterestNote: summary.savingsInterest > 0 ? `Plus ${money(summary.savingsInterest)}/yr estimated savings interest (to Savings).` : undefined,
+      incomeBreakdown,
+      expenseBreakdown,
+    },
+    obligations: projection.obligations,
+    breakdown,
+    holdings,
+    valuations,
+  };
+}
+
 export function parseCashAmount(value: string) {
   const normalized = value.trim().replace(',', '.');
   if (!/^\d{1,8}(?:\.\d{0,2})?$/.test(normalized)) return 0;

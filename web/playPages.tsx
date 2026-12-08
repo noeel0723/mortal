@@ -74,19 +74,20 @@ import type { AssetControl } from '../src/propertyView';
 import { VehicleArtwork } from './vehicleArtwork';
 import { investmentName } from '../src/engine/investments';
 import {
-  estateHistory, estateRows, familyMilestoneRows, finalAssetRows, finalSkillRows, financeProjectionRows, financeSummaryRows,
-  findFund, funds, fundView, investmentHoldingsRows, loanView, parseCashAmount, retirementView, savingsControls, savingsHistory,
+  estateRows, familyMilestoneRows, finalAssetRows, finalSkillRows, financialDetailsView, financeSummaryRows,
+  findFund, funds, fundView, loanView, parseCashAmount, retirementView, savingsControls, savingsHistory,
   savingsRows, unpaidObligations,
 } from '../src/wealthView';
 import { estate } from '../src/engine/wealth';
 import type { FinanceControl } from '../src/wealthView';
 import { activeCoworkers, supervisorFor } from '../src/engine/workplace';
 import { caseId, playerPatient } from '../src/engine/healthTypes';
+import { isHospitalized } from '../src/engine/medicalFunction';
 import { reproductiveServices } from '../src/engine/reproductiveHealth';
 import { careSelection, careServices, illnessName, illnessSeverity, illnessStatus, profileHealthRows } from '../src/healthView';
 import { clinicDetails, healthcareFacts, medicalMenus } from '../src/medicalView';
 import {
-  academicActivities, academicControl, academicRecordGroups, availableProgramGroups, educationOverview, enrollmentControls,
+  academicActivities, academicControl, academicRecordsView, availableProgramGroups, educationOverview, enrollmentControls,
   enrollmentRows, gradeLabel, institutionCard, programControls, programRows,
 } from '../src/educationView';
 import type { EducationControl } from '../src/educationView';
@@ -893,6 +894,240 @@ function AcademicActivityRows({ life }: { life: Life }) {
       onClick={() => void dispatch(action)} />);
 }
 
+const profileAttributes: readonly { id: 'health' | 'happiness' | 'smarts' | 'looks' | 'athleticism' | 'discipline'; icon: Emoji }[] = [
+  { id: 'health', icon: 'health' },
+  { id: 'happiness', icon: 'thanks' },
+  { id: 'smarts', icon: 'thoughts' },
+  { id: 'looks', icon: 'mirror' },
+  { id: 'athleticism', icon: 'running' },
+  { id: 'discipline', icon: 'study' },
+];
+
+function PlayerProfilePage({ life, go }: { life: Life; go: Navigate }) {
+  const { character } = life;
+  const incarcerated = !!activePrison(life);
+  const hospitalized = !incarcerated && isHospitalized(life);
+  const education = educationStatus(life);
+  const roleShowsEducation = !incarcerated && !hospitalized && !(life.career.current && !life.academic.enrollment);
+  const roleLabel = incarcerated ? 'In custody'
+    : hospitalized ? 'Hospitalized'
+    : life.career.current && !life.academic.enrollment ? careerCard(life).title
+    : isSchoolStage(life.academic.enrollment?.level) ? `${education} student` : education;
+  const birthCountry = character.birthCountry ?? countries[countryOf(character.birthCity)].name;
+  const nationality = countries[character.nationality ?? countryOf(character.birthCity)].name;
+  const residency = currentResidency(life);
+  const residencyYears = residency.years === 1 ? '1 yr' : `${residency.years} yrs`;
+  const citizenshipNames = activeCitizenships(life).map(({ country }) => countries[country].name);
+  const showCitizenship = citizenshipNames.length > 1 || citizenshipNames[0] !== nationality || residency.type !== 'Citizen';
+  const healthRows = profileHealthRows(life);
+  const ageLabel = character.causeOfDeath ? `Age ${character.age} · Deceased` : `Age ${character.age}`;
+  const genderLabel = genderLabels[playerGender(character)];
+  const hasActiveIllness = !character.causeOfDeath && life.illnesses.some(({ patient }) => patient === playerPatient);
+  const isPregnant = !incarcerated && life.social.pregnancies?.some(({ mother }) => mother === playerPatient);
+  const visibleAttributes = profileAttributes.filter(({ id }) => typeof character.attributes[id] === 'number');
+
+  return <div className="prof-page">
+    <section className="prof-hero" aria-label="Character overview">
+      <div className="prof-avatar">
+        <Portrait appearance={character.appearance} age={character.age} gender={character.gender} focusFace
+          label="Your portrait" context={incarcerated ? 'incarcerated' : undefined} />
+      </div>
+      <div className="prof-identity">
+        <h2 className="prof-name">{characterName(character)}</h2>
+        <p className="prof-role">{roleLabel}</p>
+        <p className="prof-meta">
+          <span className="prof-meta-icon" aria-hidden="true"><Icon name="world" /></span>
+          <span>{ageLabel} · {genderLabel} · {nationality}</span>
+        </p>
+      </div>
+    </section>
+
+    {visibleAttributes.length > 0 && <PageGroup title="Attributes">
+      <div className="prof-attrs">
+        {visibleAttributes.map(({ id, icon }) => {
+          const value = Math.max(0, Math.min(100, character.attributes[id]));
+          return <div className={`prof-attr-row prof-attr--${id}`} key={id}>
+            <span className="prof-attr-icon" aria-hidden="true"><Icon name={icon} /></span>
+            <span className="prof-attr-name">{statLabels[id]}</span>
+            <progress aria-label={statLabels[id]} max={100} value={value} />
+            <span className="prof-attr-val">{value}%</span>
+          </div>;
+        })}
+      </div>
+    </PageGroup>}
+
+    <PageGroup title="Personal Information">
+      <ul className="prof-info-list">
+        <li className="prof-info-row">
+          <span className="prof-info-label">Birthplace</span>
+          <div className="prof-info-body">
+            <span className="prof-info-primary">{character.birthCity}, {birthCountry}</span>
+            <span className="prof-info-secondary">Born {character.birthYear}</span>
+          </div>
+        </li>
+        <li className="prof-info-row">
+          <span className="prof-info-label">Residence</span>
+          <div className="prof-info-body">
+            <span className="prof-info-primary">{character.city}, {character.country}</span>
+            <span className="prof-info-secondary">{residency.type} · {residencyYears} · Year {life.year}</span>
+          </div>
+        </li>
+        {showCitizenship && <li className="prof-info-row">
+          <span className="prof-info-label">Citizenship</span>
+          <div className="prof-info-body">
+            <span className="prof-info-primary">{citizenshipNames.join(', ')}</span>
+            {citizenshipNames.length > 1 && <span className="prof-info-secondary">Active citizenships</span>}
+          </div>
+        </li>}
+        {!roleShowsEducation && <li className="prof-info-row">
+          <span className="prof-info-label">Education</span>
+          <div className="prof-info-body">
+            <span className="prof-info-primary">{education}</span>
+          </div>
+        </li>}
+      </ul>
+    </PageGroup>
+
+    {healthRows.length > 0 && <PageGroup title="Health Status">
+      <ul className="prof-info-list">
+        {healthRows.map((item) => (
+          <li className="prof-info-row" key={item.label}>
+            <span className="prof-info-label">{item.label}</span>
+            <div className="prof-info-body">
+              <span className="prof-info-primary">{item.value}</span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </PageGroup>}
+
+    <PageGroup title="Life Records">
+      {hasActiveIllness && <MenuRow icon="medical" title="Open Doctors" detail="Review active conditions." chevron onClick={() => go('doctor', 'player-profile')} />}
+      <MenuRow icon="university" title="Academic Records" detail="Grades, education history, and achievements." chevron onClick={() => go('records', 'player-profile')} />
+      <MenuRow icon="history" title="Health Records" detail="Medical history and coverage." chevron onClick={() => go('medical-records')} />
+      {isPregnant && <MenuRow icon="medical" title="Reproductive Care" detail="Review prenatal care." chevron onClick={() => go('reproductive-care', 'player-profile')} />}
+      <MenuRow icon="tree" title="Family Tree" chevron onClick={() => go('family-tree')} />
+      <MenuRow icon="world" title="World" detail="News, cities, and relocation." chevron onClick={() => go('world')} />
+    </PageGroup>
+  </div>;
+}
+
+function AcademicRecordsPage({ life }: { life: Life }) {
+  const { current, history, qualifications, achievementGroups, clubHistory, scholarships } = academicRecordsView(life);
+  const empty = !current && !history.length && !qualifications.length && !achievementGroups.length && !clubHistory.length && !scholarships.length;
+  if (empty) return <p className="play-empty">No academic records yet.</p>;
+  return <div className="acad-records">
+    {current && <PageGroup title="Current Enrollment">
+      <div className="acad-current">
+        <div className="acad-current-head">
+          <span className="acad-edu-icon" aria-hidden="true"><Icon name={current.icon} /></span>
+          <div className="acad-current-copy">
+            <strong className="acad-primary">{current.institution}</strong>
+            <span className="acad-secondary">{[current.level, current.program, current.yearLabel].filter(Boolean).join(' · ')}</span>
+          </div>
+        </div>
+        <div className="acad-stats-row">
+          {current.stats.map((stat) => (
+            <div className="acad-stat" key={stat.key}>
+              <span className="acad-stat-label">{stat.label}</span>
+              <span className="acad-stat-value">{stat.display}</span>
+              <span className="acad-stat-track" aria-hidden="true">
+                <span className={`acad-stat-fill acad-stat-fill--${stat.tone}`} style={{ width: `${Math.max(0, Math.min(100, stat.value ?? 0))}%` }} />
+              </span>
+            </div>
+          ))}
+        </div>
+        {current.notes.length > 0 && <div className="acad-notes">
+          {current.notes.map((note) => <span key={note}>{note}</span>)}
+        </div>}
+      </div>
+    </PageGroup>}
+    {history.length > 0 && <PageGroup title="Education History">
+      <ul className="acad-timeline">
+        {history.map((entry) => (
+          <li className="acad-timeline-item" key={entry.key}>
+            <span className={`acad-timeline-dot acad-timeline-dot--${entry.statusTone}`} aria-hidden="true" />
+            <div className="acad-row-main">
+              <strong className="acad-primary">{entry.institution}</strong>
+              <span className="acad-secondary">{[entry.level, entry.program, entry.period].filter(Boolean).join(' · ')}</span>
+            </div>
+            <div className="acad-row-aside">
+              <span className={`acad-status acad-status--${entry.statusTone}`}>{entry.statusLabel}</span>
+              {entry.grade && <span className="acad-grade">{entry.grade}</span>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </PageGroup>}
+    {qualifications.length > 0 && <PageGroup title="Qualifications">
+      <ul className="acad-list">
+        {qualifications.map((item) => (
+          <li className="acad-item" key={item.key}>
+            <span className="acad-item-icon" aria-hidden="true"><Icon name="university" /></span>
+            <div className="acad-row-main">
+              <strong className="acad-primary">{item.title}</strong>
+              <span className="acad-secondary">{item.institution} · {item.year}</span>
+            </div>
+            {item.grade && <div className="acad-row-aside"><span className="acad-grade">{item.grade}</span></div>}
+          </li>
+        ))}
+      </ul>
+    </PageGroup>}
+    {achievementGroups.length > 0 && <PageGroup title="Achievements">
+      <div className="acad-ach-groups">
+        {achievementGroups.map((group) => (
+          <section className="acad-ach-group" key={group.key}>
+            <header className="acad-ach-header">
+              <span className="acad-ach-year">{group.year}</span>
+              <span className="acad-ach-context">{group.institution} · {group.level}</span>
+            </header>
+            <ul className="acad-ach-list">
+              {group.items.map((item) => (
+                <li className="acad-ach-item" key={item.key}>
+                  <span className="acad-ach-emoji" aria-hidden="true"><Icon name={item.icon} /></span>
+                  <span className="acad-ach-title">{item.title}</span>
+                  <span className="acad-ach-cat">{item.category}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </PageGroup>}
+    {clubHistory.length > 0 && <PageGroup title="Extracurricular History">
+      <ul className="acad-list">
+        {clubHistory.map((entry) => (
+          <li className="acad-item" key={entry.key}>
+            <span className="acad-item-icon" aria-hidden="true"><Icon name={entry.icon} /></span>
+            <div className="acad-row-main">
+              <strong className="acad-primary">{entry.club}</strong>
+              <span className="acad-secondary">{entry.institution} · {entry.period}</span>
+            </div>
+            <div className="acad-row-aside">
+              <span className="acad-meta">{entry.role}</span>
+              <span className="acad-grade">{entry.summary}</span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </PageGroup>}
+    {scholarships.length > 0 && <PageGroup title="Scholarships">
+      <ul className="acad-list">
+        {scholarships.map((item) => (
+          <li className="acad-item" key={item.key}>
+            <span className="acad-item-icon" aria-hidden="true"><Icon name="history" /></span>
+            <div className="acad-row-main">
+              <strong className="acad-primary">{item.title}</strong>
+              <span className="acad-secondary">{item.program} · {item.year}</span>
+              <span className="acad-secondary">{item.summary}</span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </PageGroup>}
+  </div>;
+}
+
 function EducationPrograms({ life, go }: { life: Life; go: Navigate }) {
   const [institution, setInstitution] = useState(() => {
     if (life.academic.qualifications.some(({ level }) => level === 'undergraduate')) return '';
@@ -1008,45 +1243,185 @@ function JobListings({ life, go, type, filters, setFilters }: {
 }
 
 function Finances({ life, historyOnly = false, go }: { life: Life; historyOnly?: boolean; go: Navigate }) {
+  const yearFieldId = useId();
   const defaultYear = historyOnly ? life.year : (life.finance.lastSettledYear ?? life.year);
   const [year, setYear] = useState<number | null>(defaultYear);
   const selectedYear = year ?? defaultYear;
   const entries = financeEntries(life, year);
-  const projection = historyOnly ? undefined : financeProjectionRows(life);
-  const holdings = historyOnly ? [] : investmentHoldingsRows(life);
-  return <>
-    {!historyOnly && <>
-      <PageGroup title="Current Net Worth"><Rows items={estateRows(life)} /></PageGroup>
-      {holdings.length > 0 && <PageGroup title="Investment Portfolio"><Rows items={holdings} /></PageGroup>}
-      {projection && <>
-        <PageGroup title="Next Year Estimate · Income"><Rows items={projection.income} /></PageGroup>
-        <PageGroup title="Next Year Estimate · Expenses"><Rows items={projection.expenses} /></PageGroup>
-        {projection.obligations.length > 0 && <PageGroup title="Unpaid Obligations"><Rows items={projection.obligations} /></PageGroup>}
-      </>}
+  const details = historyOnly ? undefined : financialDetailsView(life);
+  const hasAnnualBars = !!details && (details.annual.incomeShare > 0 || details.annual.expenseShare > 0);
+  const hasProjectionBreakdown = !!details && (details.annual.incomeBreakdown.length > 0 || details.annual.expenseBreakdown.length > 0);
+  return <div className="fin-page">
+    {details && <>
+      <section className="fin-overview" aria-label="Financial overview">
+        <div className="fin-net-worth">
+          <span className="fin-hero-icon" aria-hidden="true"><Icon name="assets" /></span>
+          <div className="fin-net-copy">
+            <span className="fin-kicker">Net Worth</span>
+            <strong className={`fin-net-amount${details.netWorthTone === 'negative' ? ' fin-val--neg' : ''}`}>{details.netWorth}</strong>
+            {details.netWorthChange && <span className={`fin-delta fin-delta--${details.netWorthChange.tone}`}>{details.netWorthChange.label}</span>}
+          </div>
+        </div>
+        <div className="fin-summary-pair">
+          <div className="fin-stat-tile">
+            <span className="fin-stat-label">Bank Balance</span>
+            <strong className={`fin-stat-amount${details.bankTone === 'negative' ? ' fin-val--neg' : ''}`}>{details.bankBalance}</strong>
+          </div>
+          <div className="fin-stat-tile">
+            <span className="fin-stat-label">Total Assets</span>
+            <strong className="fin-stat-amount">{details.totalAssets}</strong>
+          </div>
+        </div>
+      </section>
+
+      <PageGroup title="Annual Finances">
+        <div className="fin-annual">
+          <div className="fin-flow-row">
+            <div className="fin-flow-head">
+              <span className="fin-flow-label"><Icon name="harder" /><span>Annual Income</span></span>
+              <span className={`fin-flow-amount${details.annual.incomeShare > 0 ? ' fin-val--pos' : ''}`}>{details.annual.income}</span>
+            </div>
+            {hasAnnualBars && <span className="fin-bar-track" aria-hidden="true">
+              <span className="fin-bar-fill fin-bar-fill--pos" style={{ width: `${details.annual.incomeShare}%` }} />
+            </span>}
+          </div>
+          <div className="fin-flow-row">
+            <div className="fin-flow-head">
+              <span className="fin-flow-label"><Icon name="receipt" /><span>Annual Expenses</span></span>
+              <span className={`fin-flow-amount${details.annual.expenseShare > 0 ? ' fin-val--neg' : ''}`}>{details.annual.expenses}</span>
+            </div>
+            {hasAnnualBars && <span className="fin-bar-track" aria-hidden="true">
+              <span className="fin-bar-fill fin-bar-fill--neg" style={{ width: `${details.annual.expenseShare}%` }} />
+            </span>}
+          </div>
+          <div className="fin-annual-net">
+            <span>{details.annual.netLabel}</span>
+            <strong className={details.annual.netTone === 'positive' ? 'fin-val--pos' : details.annual.netTone === 'negative' ? 'fin-val--neg' : undefined}>
+              {details.annual.net}
+            </strong>
+          </div>
+          {details.annual.savingsInterestNote && <p className="fin-note">{details.annual.savingsInterestNote}</p>}
+        </div>
+        {hasProjectionBreakdown && <details className="fin-disclosure">
+          <summary>Estimated income &amp; expense breakdown</summary>
+          <div className="fin-disclosure-body">
+            {details.annual.incomeBreakdown.length > 0 && <>
+              <h3 className="fin-subhead">Income sources</h3>
+              <Rows items={details.annual.incomeBreakdown} />
+            </>}
+            {details.annual.expenseBreakdown.length > 0 && <>
+              <h3 className="fin-subhead">Scheduled expenses</h3>
+              <Rows items={details.annual.expenseBreakdown} />
+            </>}
+          </div>
+        </details>}
+      </PageGroup>
+
+      {details.obligations.length > 0 && <PageGroup title="Unpaid Obligations">
+        <ul className="fin-list">
+          {details.obligations.map((item) => (
+            <li className="fin-row" key={item.label}>
+              <span className="fin-row-copy"><span className="fin-row-primary">{item.label}</span></span>
+              <span className="fin-row-value fin-val--neg">{item.value}</span>
+            </li>
+          ))}
+        </ul>
+      </PageGroup>}
+
+      {details.breakdown.length > 0 && <PageGroup title="Financial Breakdown">
+        <ul className="fin-list">
+          {details.breakdown.map((item) => (
+            <li key={item.key} className="fin-breakdown-item">
+              {item.action === 'loans' ? (
+                <button type="button" className="fin-row fin-row--action" onClick={() => go('loans', 'finances')}>
+                  <span className="fin-row-icon" aria-hidden="true"><Icon name={item.icon} /></span>
+                  <span className="fin-row-copy">
+                    <span className="fin-row-primary">{item.label}</span>
+                    {item.detail && <span className="fin-row-secondary">{item.detail}</span>}
+                  </span>
+                  <span className={`fin-row-value${item.tone === 'negative' ? ' fin-val--neg' : ''}`}>{item.value}</span>
+                  <span className="fin-row-chevron" aria-hidden="true">›</span>
+                </button>
+              ) : (
+                <div className="fin-row">
+                  <span className="fin-row-icon" aria-hidden="true"><Icon name={item.icon} /></span>
+                  <span className="fin-row-copy">
+                    <span className="fin-row-primary">{item.label}</span>
+                    {item.detail && <span className="fin-row-secondary">{item.detail}</span>}
+                  </span>
+                  <span className={`fin-row-value${item.tone === 'negative' ? ' fin-val--neg' : ''}`}>{item.value}</span>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      </PageGroup>}
+
+      {details.holdings.length > 0 && <PageGroup title="Investment Portfolio">
+        <ul className="fin-list">
+          {details.holdings.map((holding) => (
+            <li className="fin-row" key={holding.key}>
+              <span className="fin-row-copy">
+                <span className="fin-row-primary">{holding.name}</span>
+                <span className="fin-row-secondary">{holding.units} {holding.units === 1 ? 'unit' : 'units'}</span>
+              </span>
+              <span className="fin-row-aside">
+                <span className="fin-row-value">{holding.value}</span>
+                <span className={`fin-row-sub fin-delta--${holding.tone}`}>{holding.gain}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </PageGroup>}
+
+      {details.valuations.length > 0 && <PageGroup title="Annual Valuations">
+        <ul className="fin-list">
+          {details.valuations.map((snap) => (
+            <li className="fin-row fin-row--compact" key={snap.year}>
+              <span className="fin-row-primary fin-num">{snap.year}</span>
+              <span className="fin-row-aside fin-row-aside--inline">
+                {snap.delta && <span className={`fin-row-sub fin-delta--${snap.tone}`}>{snap.delta}</span>}
+                <span className="fin-row-value">{snap.value}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </PageGroup>}
     </>}
-    <PageGroup title={historyOnly ? 'Filter' : `Actual Yearly Summary · ${selectedYear}`}>
-      <div className="play-group-inset field-grid">
-        <label>Transaction year<select value={year ?? ''} onChange={(event) => setYear(event.target.value ? Number(event.target.value) : null)}>
-          <option value="">All years</option>{financeYears(life).map((option) => <option key={option}>{option}</option>)}
-        </select></label>
+
+    <PageGroup title={historyOnly ? 'Transactions' : 'Transaction History'}>
+      <div className="fin-filter-bar">
+        <label className="fin-filter-label" htmlFor={yearFieldId}>Year</label>
+        <select id={yearFieldId} className="fin-filter-select" value={year ?? ''} onChange={(event) => setYear(event.target.value ? Number(event.target.value) : null)}>
+          <option value="">All years</option>
+          {financeYears(life).map((option) => <option key={option} value={option}>{option}</option>)}
+        </select>
       </div>
-      {!historyOnly && <Rows items={financeOverview(life, selectedYear)} />}
+      {!historyOnly && <details className="fin-disclosure">
+        <summary>Actual yearly summary · {selectedYear}</summary>
+        <div className="fin-disclosure-body"><Rows items={financeOverview(life, selectedYear)} /></div>
+      </details>}
+      {entries.length ? <ul className="fin-list">
+        {entries.map((item, index) => {
+          const sources = item.incomeSources?.map(({ country, amount }, _, list) =>
+            `${countries[country].name}${list.length > 1 ? ` ${money(amount)}` : ''}`).join(' · ');
+          const whole = Math.round(item.displayAmount / 100);
+          const tone = whole > 0 ? ' fin-val--pos' : whole < 0 ? ' fin-val--neg' : '';
+          return <li className="fin-row" key={index}>
+            <span className="fin-row-copy">
+              <span className="fin-row-primary">{item.label}</span>
+              <span className="fin-row-secondary">{[`${item.year} · ${item.group}`, sources].filter(Boolean).join(' · ')}</span>
+            </span>
+            <span className={`fin-row-value${tone}`}>{whole > 0 ? `+${money(item.displayAmount)}` : money(item.displayAmount)}</span>
+          </li>;
+        })}
+      </ul> : <p className="play-empty">No transactions yet.</p>}
     </PageGroup>
-    <PageGroup title="Transactions">
-      {entries.length ? entries.map((item, index) => <MenuRow key={index} title={item.label}
-        detail={[`${item.year} · ${item.group}`, item.incomeSources?.map(({ country, amount }, _, sources) =>
-          `${countries[country].name}${sources.length > 1 ? ` ${money(amount)}` : ''}`).join(' · ')].filter(Boolean).join(' · ')}
-        value={money(item.displayAmount)} />) :
-        <p className="play-empty">No transactions yet.</p>}
-    </PageGroup>
-    {!historyOnly && estateHistory(life).length > 0 && <PageGroup title="Annual Valuations"><Rows items={estateHistory(life)} /></PageGroup>}
-    {!historyOnly && <PageGroup title="Debt & Credit">
-      <MenuRow icon="bank" title="Loans & Debts" detail="Review loans, balances, and repayments." chevron onClick={() => go('loans', 'finances')} />
-    </PageGroup>}
+
     {historyOnly && <PageGroup title="Financial Records">
-      <MenuRow icon="bank" title="Financial Details" detail="Estimated next year, taxes, investments, and yearly actuals." chevron onClick={() => go('finances', 'transactions')} />
+      <MenuRow icon="bank" title="Financial Details" detail="Net worth, annual finances, investments, and yearly actuals." chevron onClick={() => go('finances', 'transactions')} />
     </PageGroup>}
-  </>;
+  </div>;
 }
 
 function AssetsPage({ life, go }: { life: Life; go: Navigate }) {
@@ -1993,11 +2368,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       </>;
     }
     case 'records':
-      return academicRecordGroups(life).map(({ title, rows }) => (
-        <PageGroup key={title} title={title}>
-          {rows.length ? <Rows items={rows} /> : <p className="play-empty">No records yet.</p>}
-        </PageGroup>
-      ));
+      return <AcademicRecordsPage life={life} />;
     case 'change-schools': {
       const enrollment = life.academic.enrollment;
       if (!enrollment || !isSchoolStage(enrollment.level)) return <p className="play-empty">You are not enrolled in school.</p>;
@@ -2114,21 +2485,30 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       const issue = spendTimeAllIssue(life);
       const sections = relationshipSections(life, '', 'All', 'closeness', true);
       const [archived] = relationshipSections(life, '', 'Archived');
+      const myAnimals = ownedPets(life);
       const familyAnimals = familyPets(life);
+      const petGroups = <>
+        {myAnimals.length > 0 && <PageGroup title="My Pets">
+          <OwnedPetRows life={life} open={(id) => go('pet-profile', `${id}~relationships`)} />
+        </PageGroup>}
+        {familyAnimals.length > 0 && <PageGroup title="Family Pets">
+          <OwnedPetRows life={life} pets={familyAnimals} open={(id) => go('pet-profile', `${id}~relationships`)} />
+        </PageGroup>}
+      </>;
+      const insertAt = sections.findIndex(({ title }) => title !== 'Parents' && title !== 'Siblings');
+      const beforePets = insertAt === -1 ? sections : sections.slice(0, insertAt);
+      const afterPets = insertAt === -1 ? [] : sections.slice(insertAt);
+      const renderSection = ({ title, people, loveLife }: (typeof sections)[number]) => <PageGroup key={title} title={title}>
+        {title === 'Acquaintances' ? <MenuRow icon="relationships" title="Acquaintances" detail="Browse contacts by where you met."
+          value={String(people.length)} chevron onClick={() => go('acquaintances')} /> :
+          people.map((person) => <RelationshipRow key={person.id} life={life} person={person} onClick={() => go('person', person.id)} />)}
+        {loveLife && <MenuRow icon="rose" title="Open Love Life" detail="Dating, connections, and relationship history." onClick={() => go('love-life')} />}
+      </PageGroup>;
       return <div className="relationship-list">
         <div className="relationship-directory">
-          {sections.map(({ title, people, loveLife }) => <PageGroup key={title} title={title}>
-            {title === 'Acquaintances' ? <MenuRow icon="relationships" title="Acquaintances" detail="Browse contacts by where you met."
-              value={String(people.length)} chevron onClick={() => go('acquaintances')} /> :
-              people.map((person) => <RelationshipRow key={person.id} life={life} person={person} onClick={() => go('person', person.id)} />)}
-            {loveLife && <MenuRow icon="rose" title="Open Love Life" detail="Dating, connections, and relationship history." onClick={() => go('love-life')} />}
-          </PageGroup>)}
-          {ownedPets(life).length > 0 && <PageGroup title="My Pets">
-            <OwnedPetRows life={life} open={(id) => go('pet-profile', `${id}~relationships`)} />
-          </PageGroup>}
-          {familyAnimals.length > 0 && <PageGroup title="Family Pets">
-            <OwnedPetRows life={life} pets={familyAnimals} showOwner open={(id) => go('pet-profile', `${id}~relationships`)} />
-          </PageGroup>}
+          {beforePets.map(renderSection)}
+          {petGroups}
+          {afterPets.map(renderSection)}
           {archived && <details className="relationship-archive">
             <summary>{archived.title}</summary>
             {archived.people.map((person) => <RelationshipRow key={person.id} life={life} person={person}
@@ -2240,34 +2620,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         </PageGroup>;
       }) : <p className="play-empty">Your relationship history is empty.</p>;
     case 'player-profile':
-      return <PageGroup title={characterName(character)}>
-        <div className="profile-art"><Portrait appearance={character.appearance} age={character.age} gender={character.gender}
-          label="Your portrait" context={incarcerated ? 'incarcerated' : undefined} large /></div>
-        <Rows items={[
-          { label: character.causeOfDeath ? 'Age at death' : 'Age', value: character.age },
-          { label: 'Gender identity', value: genderLabels[playerGender(character)] },
-          { label: 'Birth city', value: character.birthCity },
-          { label: 'Birth country', value: character.birthCountry ?? countries[countryOf(character.birthCity)].name },
-          { label: 'Nationality', value: countries[character.nationality ?? countryOf(character.birthCity)].name },
-          { label: 'Active citizenships', value: activeCitizenships(life).map(({ country }) => countries[country].name).join(', ') },
-          { label: 'Current city', value: character.city },
-          { label: 'Current country', value: character.country },
-          { label: 'Residency status', value: currentResidency(life).type },
-          { label: 'Years in current country', value: currentResidency(life).years },
-          { label: 'Year', value: life.year },
-          { label: 'Education', value: educationStatus(life) },
-          ...profileHealthRows(life),
-        ]} />
-        {!character.causeOfDeath && life.illnesses.some(({ patient }) => patient === playerPatient) &&
-          <MenuRow icon="medical" title="Open Doctors" detail="Review your active conditions" onClick={() => go('doctor', 'player-profile')} />}
-        <MenuRow icon="history" title="Health Records" detail="Review medical history and coverage." onClick={() => go('medical-records')} />
-        <MenuRow icon="university" title="Education History" detail="Review your Grades, qualifications and achievements."
-          chevron onClick={() => go('records', 'player-profile')} />
-        {!incarcerated && life.social.pregnancies?.some(({ mother }) => mother === playerPatient) &&
-          <MenuRow icon="medical" title="Reproductive Care" detail="Review prenatal care." onClick={() => go('reproductive-care', 'player-profile')} />}
-        <MenuRow icon="tree" title="Family Tree" onClick={() => go('family-tree')} />
-        <MenuRow icon="world" title="World" detail="News, cities, and relocation" onClick={() => go('world')} />
-      </PageGroup>;
+      return <PlayerProfilePage life={life} go={go} />;
     case 'person':
     case 'person-info':
     case 'tree-person':

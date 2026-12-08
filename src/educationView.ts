@@ -14,7 +14,10 @@ import { quoteStudentLoan } from './engine/banking.ts';
 import { activityIssue } from './engine/simulation.ts';
 import { scholarshipKinds } from './engine/academicTypes.ts';
 import { scholarshipLabels } from './engine/scholarships.ts';
-import type { AcademicAction, EducationPath, Enrollment, ProgramLevel, Scholarship, TuitionFunding } from './engine/academicTypes.ts';
+import type {
+  AcademicAchievement, AcademicAction, AcademicRecord, EducationPath, Enrollment, ProgramLevel, Scholarship, SchoolClubMembership,
+  TuitionFunding,
+} from './engine/academicTypes.ts';
 import type { Action, Life } from './engine/types.ts';
 import { money } from './i18n/en.ts';
 import type { Emoji } from './theme/tokens.ts';
@@ -245,4 +248,267 @@ export function academicRecordGroups(life: Life) {
         programById.get(item.programId)!.tuition)} · ${money(item.receivedTotal)} received`,
     })) },
   ];
+}
+
+export type AcademicStatTone = 'good' | 'mid' | 'low' | 'muted';
+export type AcademicStatusTone = 'positive' | 'negative' | 'neutral';
+
+export type AcademicCurrentView = {
+  institution: string;
+  level: string;
+  program?: string;
+  yearLabel: string;
+  icon: Emoji;
+  stats: {
+    key: 'grades' | 'attendance' | 'stress';
+    label: string;
+    value: number | null;
+    display: string;
+    tone: AcademicStatTone;
+  }[];
+  notes: string[];
+};
+
+export type AcademicHistoryEntry = {
+  key: string;
+  institution: string;
+  level: string;
+  program?: string;
+  period: string;
+  statusLabel: string;
+  statusTone: AcademicStatusTone;
+  grade?: string;
+};
+
+export type AcademicQualificationEntry = {
+  key: string;
+  title: string;
+  institution: string;
+  year: number;
+  grade?: string;
+};
+
+export type AcademicAchievementItem = {
+  key: string;
+  title: string;
+  category: string;
+  kind: AcademicAchievement['kind'];
+  icon: Emoji;
+};
+
+export type AcademicAchievementGroup = {
+  key: string;
+  year: number;
+  institution: string;
+  level: string;
+  items: AcademicAchievementItem[];
+};
+
+export type AcademicClubHistoryEntry = {
+  key: string;
+  club: string;
+  icon: Emoji;
+  institution: string;
+  period: string;
+  role: string;
+  summary: string;
+};
+
+export type AcademicScholarshipEntry = {
+  key: string;
+  title: string;
+  program: string;
+  year: number;
+  summary: string;
+};
+
+export type AcademicRecordsView = {
+  current: AcademicCurrentView | null;
+  history: AcademicHistoryEntry[];
+  qualifications: AcademicQualificationEntry[];
+  achievementGroups: AcademicAchievementGroup[];
+  clubHistory: AcademicClubHistoryEntry[];
+  scholarships: AcademicScholarshipEntry[];
+};
+
+function academicStatTone(value: number | null, inverted = false): AcademicStatTone {
+  if (value === null) return 'muted';
+  if (inverted) return value <= 35 ? 'good' : value <= 65 ? 'mid' : 'low';
+  return value >= 75 ? 'good' : value >= 50 ? 'mid' : 'low';
+}
+
+const historyOutcomeLabels: Record<AcademicRecord['outcome'], { label: string; tone: AcademicStatusTone }> = {
+  graduated: { label: 'Graduated', tone: 'positive' },
+  completed: { label: 'Completed', tone: 'positive' },
+  withdrawn: { label: 'Dropped Out', tone: 'negative' },
+  failed: { label: 'Failed', tone: 'negative' },
+  transferred: { label: 'Transferred', tone: 'neutral' },
+};
+
+function distinctProgramTitle(level: Enrollment['level'], programId: string) {
+  if (isSchoolStage(level)) return undefined;
+  const program = academicProgramName(programId);
+  return program.toLowerCase() === educationLevel(level, programId).toLowerCase() ? undefined : program;
+}
+
+function formatYearRange(startedYear: number | undefined, endedYear: number) {
+  return startedYear === undefined || startedYear === endedYear ? String(endedYear) : `${startedYear}–${endedYear}`;
+}
+
+function achievementLevel(life: Life, item: AcademicAchievement) {
+  const program = programById.get(item.programId);
+  if (program) return educationLevel(program.level, program.id);
+  const stage = item.programId.slice(7);
+  if (isSchoolStage(stage)) return educationLevel(stage, item.programId);
+  const current = life.academic.enrollment;
+  if (current?.programId === item.programId) return educationLevel(current.level, current.programId);
+  const recorded = life.academic.history.find((entry) => entry.programId === item.programId && entry.institutionId === item.institutionId)
+    ?? life.academic.history.find((entry) => entry.programId === item.programId);
+  return recorded ? educationLevel(recorded.level, recorded.programId) : academicProgramName(item.programId);
+}
+
+function achievementCategory(item: AcademicAchievement) {
+  if (item.club) {
+    const clubName = schoolClub(item.club).name;
+    return item.title.toLowerCase().includes(clubName.toLowerCase()) ? 'Extracurricular' : clubName;
+  }
+  return item.kind === 'academic' ? 'Academic' : 'Extracurricular';
+}
+
+function enrollmentIcon(level: Enrollment['level']): Emoji {
+  if (isSchoolStage(level)) return 'school';
+  return level === 'vocational' ? 'vocational' : 'university';
+}
+
+function achievementIcon(item: AcademicAchievement): Emoji {
+  if (item.kind === 'academic') {
+    return /award|competition|excellence/i.test(item.title) ? 'trophy' : 'extracurricular';
+  }
+  if (/president|captain|leader/i.test(item.title)) return 'trophy';
+  return item.club ? schoolClub(item.club).icon : 'extracurricular';
+}
+
+export function academicRecordsView(life: Life): AcademicRecordsView {
+  const { enrollment, history = [], qualifications = [], applications = [], scholarships = [], achievements = [], clubHistory = [] } = life.academic;
+
+  let current: AcademicCurrentView | null = null;
+  if (enrollment) {
+    const award = scholarships.find((item) => item.applicationId === enrollment.id);
+    const notes: string[] = [];
+    if (isTuitionDue(enrollment)) notes.push('Enrollment on hold · tuition due');
+    if (enrollment.probation) notes.push('On academic probation');
+    if (enrollment.repeatedYear) notes.push('Repeated school year');
+    if (award) notes.push(scholarshipSummary(award, enrollment.tuition));
+    if (enrollment.tuition > 0) {
+      const net = termCost(life, enrollment);
+      notes.push(award ? `Tuition after aid: ${money(net)}/year` : `Tuition: ${money(net)}/year`);
+    }
+    const grade = enrollment.performanceRecorded ? enrollment.performance : null;
+    current = {
+      institution: institutionName(enrollment.institutionId),
+      level: educationLevel(enrollment.level, enrollment.programId),
+      program: distinctProgramTitle(enrollment.level, enrollment.programId),
+      yearLabel: `Year ${enrollment.yearsCompleted + 1} of ${enrollment.duration}`,
+      icon: enrollmentIcon(enrollment.level),
+      stats: [
+        { key: 'grades', label: 'Grades', value: grade, display: grade === null ? '—' : `${grade}%`, tone: academicStatTone(grade) },
+        { key: 'attendance', label: 'Attendance', value: enrollment.attendance, display: `${enrollment.attendance}%`, tone: academicStatTone(enrollment.attendance) },
+        { key: 'stress', label: 'Academic Stress', value: enrollment.stress, display: `${enrollment.stress}%`, tone: academicStatTone(enrollment.stress, true) },
+      ],
+      notes,
+    };
+  }
+
+  const sortedHistory: AcademicHistoryEntry[] = history
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => b.item.endedYear - a.item.endedYear || b.item.startedYear - a.item.startedYear || b.index - a.index)
+    .map(({ item, index }) => {
+      const status = historyOutcomeLabels[item.outcome];
+      return {
+        key: `${item.institutionId}-${item.programId}-${item.startedYear}-${item.endedYear}-${index}`,
+        institution: institutionName(item.institutionId),
+        level: educationLevel(item.level, item.programId),
+        program: distinctProgramTitle(item.level, item.programId),
+        period: formatYearRange(item.startedYear, item.endedYear),
+        statusLabel: status.label,
+        statusTone: status.tone,
+        grade: item.performance !== null ? `${item.performance}%` : undefined,
+      };
+    });
+
+  const sortedQualifications: AcademicQualificationEntry[] = qualifications
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => b.item.year - a.item.year || b.index - a.index)
+    .map(({ item, index }) => ({
+      key: `${item.programId}-${item.year}-${index}`,
+      title: item.title,
+      institution: institutionName(item.institutionId),
+      year: item.year,
+      grade: item.performance !== null ? `${item.performance}%` : undefined,
+    }));
+
+  const groupedAchievements = new Map<string, AcademicAchievementGroup>();
+  achievements
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => b.item.year - a.item.year || b.index - a.index)
+    .forEach(({ item, index }) => {
+      const institution = institutionName(item.institutionId);
+      const level = achievementLevel(life, item);
+      const groupKey = `${item.year}::${item.institutionId}::${level}`;
+      let group = groupedAchievements.get(groupKey);
+      if (!group) {
+        group = { key: groupKey, year: item.year, institution, level, items: [] };
+        groupedAchievements.set(groupKey, group);
+      }
+      group.items.push({
+        key: `${groupKey}-${index}`,
+        title: item.title,
+        category: achievementCategory(item),
+        kind: item.kind,
+        icon: achievementIcon(item),
+      });
+    });
+
+  const sortedClubHistory: AcademicClubHistoryEntry[] = clubHistory
+    .map((item, index) => ({ item, index }))
+    .filter((entry): entry is { item: SchoolClubMembership & { ended: NonNullable<SchoolClubMembership['ended']> }; index: number } => Boolean(entry.item.ended))
+    .sort((a, b) => b.item.ended.year - a.item.ended.year || b.index - a.index)
+    .map(({ item, index }) => {
+      const { year, activeYears, leader, performance } = item.ended;
+      return {
+        key: `${item.enrollmentId}-${item.club}-${index}`,
+        club: schoolClub(item.club).name,
+        icon: schoolClub(item.club).icon,
+        institution: institutionName(item.institutionId),
+        period: formatYearRange(item.startedYear, year),
+        role: leader ? clubLeadershipTitle(item.club) : 'Member',
+        summary: `${activeYears} ${activeYears === 1 ? 'yr' : 'yrs'} · ${performance}%`,
+      };
+    });
+
+  const sortedScholarships: AcademicScholarshipEntry[] = scholarships
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => b.item.awardedYear - a.item.awardedYear || b.index - a.index)
+    .map(({ item, index }) => {
+      const tuition = applications.find(({ id }) => id === item.applicationId)?.tuition
+        ?? programById.get(item.programId)?.tuition ?? item.annualAmount;
+      const coverage = item.annualAmount === tuition ? 'Full' : 'Partial';
+      const status = item.endedYear !== undefined ? ` · Ended ${item.endedYear}` : item.warningYear !== undefined ? ' · Renewal warning' : '';
+      return {
+        key: `${item.applicationId}-${index}`,
+        title: scholarshipLabels[item.kind ?? 'academic'],
+        program: academicProgramName(item.programId),
+        year: item.awardedYear,
+        summary: `${coverage} · ${money(item.annualAmount)}/yr · ${money(item.receivedTotal)} received${status}`,
+      };
+    });
+
+  return {
+    current,
+    history: sortedHistory,
+    qualifications: sortedQualifications,
+    achievementGroups: [...groupedAchievements.values()],
+    clubHistory: sortedClubHistory,
+    scholarships: sortedScholarships,
+  };
 }
