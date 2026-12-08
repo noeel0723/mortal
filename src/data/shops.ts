@@ -17,6 +17,7 @@ type Listing = {
   description?: string;
   legacy?: true;
   fallbackDesign?: number;
+  trackOnly?: true;
 };
 
 // Retained solely for loading existing saved lives with historical ownership, transaction, and valuation records.
@@ -62,6 +63,7 @@ const activeMotorcycles: readonly Listing[] = motorcycleRegistry.map((bike) => (
   assetPath: bike.assetPath,
   description: bike.description,
   fallbackDesign: bike.fallbackDesign,
+  ...(bike.trackOnly ? { trackOnly: true as const } : {}),
 }));
 
 export const shops = {

@@ -36,7 +36,7 @@ export function carDealershipGroups(): { id: CarCategory; label: string; listing
     listings: carsByCategory(id).flatMap((car) => {
       const listing = assetById.get(car.id);
       return listing && !listing.legacy ? [listing] : [];
-    }),
+    }).sort((a, b) => a.price - b.price),
   }));
 }
 
@@ -47,7 +47,7 @@ export function motorcycleDealershipGroups(): { id: MotorcycleCategory; label: s
     listings: motorcyclesByCategory(id).flatMap((bike) => {
       const listing = assetById.get(bike.id);
       return listing && !listing.legacy ? [listing] : [];
-    }),
+    }).sort((a, b) => a.price - b.price),
   }));
 }
 
@@ -83,8 +83,9 @@ export function householdRows(life: Life) {
 
 type DrivingAction = Extract<Action, { type: 'family-driving' }>;
 function drivingControls(life: Life, asset: OwnedAsset) {
-  const kind = assetById.get(asset.id)?.kind;
-  if (asset.sale || kind === undefined || kind === 'houses') return [];
+  const listing = assetById.get(asset.id);
+  const kind = listing?.kind;
+  if (asset.sale || kind === undefined || kind === 'houses' || listing?.trackOnly) return [];
   return life.social.people.filter((person) => person.alive && person.age >= 15 && life.social.children[person.id]).map((person) => {
     const trained = life.social.children[person.id]!.driving?.includes(kind);
     const motorcycle = kind === 'motorcycles';
@@ -208,12 +209,17 @@ export function assetDetails(life: Life, asset: OwnedAsset) {
   });
 
   if (!asset.sale && (car || motorcycle)) {
+    const listing = assetById.get(asset.id);
     const action: PropertyAction = { type: 'drive-vehicle', id: asset.ownershipId };
     controls.unshift({
       action,
       label: motorcycle ? 'Ride' : 'Drive',
       icon: motorcycle ? 'motorcycle' : 'car',
-      detail: motorcycle ? 'Take your motorcycle out for a ride.' : 'Take your car out for a drive.',
+      detail: listing?.trackOnly
+        ? 'Take your motorcycle out for a private track session.'
+        : motorcycle
+          ? 'Take your motorcycle out for a ride.'
+          : 'Take your car out for a drive.',
       issue: driveVehicleIssue(life, asset.ownershipId),
     });
   }

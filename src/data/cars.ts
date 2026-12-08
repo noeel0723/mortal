@@ -20,7 +20,7 @@ export type CarDefinition = {
   fallbackDesign: number;
 };
 
-// Centralized registry of the 21 active car models backed by PNG assets.
+// Centralized registry of the 27 active car models backed by PNG assets.
 // Stable IDs and base prices are preserved for matching existing models (`toyota-yaris`, `honda-civic`, `mazda-mx5`, `bmw-m3`).
 export const carRegistry: readonly CarDefinition[] = [
   // Economy
@@ -113,10 +113,22 @@ export const carRegistry: readonly CarDefinition[] = [
     color: 0x4b5561, fallbackDesign: 6,
   },
   {
+    id: 'porsche-panamera', name: 'Porsche Panamera', category: 'luxury', vehicleType: 'Luxury sport fastback',
+    price: 115000, assetPath: 'luxury/porsche-panamera.png',
+    description: 'Sleek four-door luxury fastback uniting grand-touring polish with sports-car composure.',
+    color: 0x5a6573, fallbackDesign: 6,
+  },
+  {
     id: 'mercedes-benz-s-class', name: 'Mercedes-Benz S-Class', category: 'luxury', vehicleType: 'Flagship luxury sedan',
     price: 122000, assetPath: 'luxury/mercedes-benz-s-class.png',
     description: 'Prestigious flagship saloon renowned for effortless ride quality.',
     color: 0x2f3742, fallbackDesign: 6,
+  },
+  {
+    id: 'bmw-i7', name: 'BMW i7', category: 'luxury', vehicleType: 'Electric flagship sedan',
+    price: 135000, assetPath: 'luxury/bmw-i7.png',
+    description: 'Whisper-quiet all-electric flagship saloon built for serene executive comfort.',
+    color: 0x465264, fallbackDesign: 6,
   },
   {
     id: 'bentley-continental-gt', name: 'Bentley Continental GT', category: 'luxury', vehicleType: 'Luxury grand tourer',
@@ -139,10 +151,34 @@ export const carRegistry: readonly CarDefinition[] = [
     color: 0xe4a759, fallbackDesign: 5,
   },
   {
+    id: 'toyota-gr-supra-a90', name: 'Toyota GR Supra A90', category: 'sports', vehicleType: 'Sports coupe',
+    price: 62000, assetPath: 'sports/toyota-supra-a90.png',
+    description: 'Focused rear-wheel-drive coupe delivering sharp turn-in and strong turbo pull.',
+    color: 0xd94848, fallbackDesign: 5,
+  },
+  {
     id: 'nissan-gt-r', name: 'Nissan GT-R', category: 'sports', vehicleType: 'Performance coupe',
     price: 118000, assetPath: 'sports/nissan-gt-r.png',
     description: 'All-wheel-drive performance icon engineered for blistering grip and speed.',
     color: 0x707b8a, fallbackDesign: 7,
+  },
+  {
+    id: 'chevrolet-corvette-z06', name: 'Chevrolet Corvette Z06', category: 'sports', vehicleType: 'Mid-engine sports car',
+    price: 125000, assetPath: 'sports/corvette-z06.png',
+    description: 'High-revving mid-engine American sports car built for ferocious pace.',
+    color: 0xc9424b, fallbackDesign: 7,
+  },
+  {
+    id: 'nissan-skyline-gt-r-r34', name: 'Nissan Skyline GT-R R34', category: 'sports', vehicleType: 'Collector sports coupe',
+    price: 145000, assetPath: 'sports/skyline-r34.png',
+    description: 'Legendary Japanese performance coupe prized by enthusiasts and collectors alike.',
+    color: 0x3b6cb5, fallbackDesign: 7,
+  },
+  {
+    id: 'porsche-911-gt3-rs', name: 'Porsche 911 GT3 RS', category: 'sports', vehicleType: 'Track-bred sports car',
+    price: 260000, assetPath: 'sports/porsche-gt3rs.png',
+    description: 'Aerodynamic, motorsport-derived coupe engineered for razor-sharp precision.',
+    color: 0x8ea3b5, fallbackDesign: 8,
   },
   {
     id: 'ferrari-488', name: 'Ferrari 488', category: 'sports', vehicleType: 'Mid-engine supercar',

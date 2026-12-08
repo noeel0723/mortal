@@ -24,8 +24,6 @@ const parentalMotorcycleGiftSeenKey = 'parental-motorcycle-gift';
 const vehicleGiftCheckedKey = 'car-gift-checked';
 const deferredBirthdayGiftKey = 'deferred-car-gift:birthday';
 const deferredGraduationGiftKey = 'deferred-car-gift:graduation';
-const supercarIds = new Set(['ferrari-488', 'lamborghini-aventador']);
-const superbikeIds = new Set(['ducati-panigale']);
 
 function annualDriveBenefitsUsed(life: Life) {
   return life.usedActions.filter((key) => key.startsWith(driveBenefitPrefix)).length;
@@ -86,6 +84,13 @@ export function driveVehicleIssue(life: Life, id: string) {
 }
 
 function routineRideStories(listing: AssetListing, city: string) {
+  if (listing.trackOnly) {
+    return [
+      `I took my ${listing.name} out for a private track session on a closed course.`,
+      `I spent the afternoon running clean laps on my ${listing.name} at a private circuit.`,
+      `I booked closed-course track time and pushed my ${listing.name} through sweeping corners.`,
+    ];
+  }
   const category = motorcycleById.get(listing.id)?.category;
   if (category === 'sports') {
     return [
@@ -148,7 +153,15 @@ export function applyDriveVehicle(life: Life, id: string) {
     const fine = Math.min(life.character.bank, Math.max(0, Math.round(propertyQuote(life, listing, original.city).price * .03)));
     expense = fine;
     const healthDrop = Math.min(Math.max(0, life.character.attributes.health - 15), random.integer(2, motorcycle ? 5 : 4));
-    if (motorcycle) {
+    if (listing.trackOnly) {
+      story = severeDamage
+        ? (fine > 0
+          ? `I had a minor low-side slide on the closed course while riding my ${listing.name}. Nobody was seriously hurt, and I paid for paddock recovery, but the motorcycle needs repairs before I can ride it again.`
+          : `I had a minor low-side slide on the closed course while riding my ${listing.name}. Nobody was seriously hurt, though the motorcycle needs repairs before I can ride it again.`)
+        : (fine > 0
+          ? `I ran wide and had a minor spill during a private track session on my ${listing.name}. Nobody was seriously hurt, and I covered the recovery costs, though the motorcycle took visible wear.`
+          : `I ran wide and had a minor spill during a private track session on my ${listing.name}. Nobody was seriously hurt, though the motorcycle will need attention soon.`);
+    } else if (motorcycle) {
       story = severeDamage
         ? (fine > 0
           ? `I was involved in a minor traffic accident in ${life.character.city} while riding my ${listing.name}. Nobody was seriously hurt, and I paid for roadside recovery, but the motorcycle needs repairs before I can ride it again.`
@@ -173,7 +186,11 @@ export function applyDriveVehicle(life: Life, id: string) {
     needsRepair = true;
     const tow = Math.min(life.character.bank, Math.max(0, Math.round(propertyQuote(life, listing, original.city).price * .02)));
     expense = tow;
-    if (motorcycle) {
+    if (listing.trackOnly) {
+      story = tow > 0
+        ? `My ${listing.name} broke down during a private track session. I paid for paddock recovery, and it will need repairs before I can ride it again.`
+        : `My ${listing.name} stalled and broke down during a closed-course session. It will need repairs before I can take it back on track.`;
+    } else if (motorcycle) {
       story = tow > 0
         ? `My ${listing.name} broke down during a ride around ${life.character.city}. I paid for roadside recovery, and it will need repairs before I can ride it again.`
         : `My ${listing.name} stalled and broke down during a ride around ${life.character.city}. It will need repairs before I can take it back on the road.`;
@@ -187,15 +204,20 @@ export function applyDriveVehicle(life: Life, id: string) {
     const wear = random.integer(5, 8);
     nextCondition = clamp(condition - wear);
     nextReliability = clamp(reliability - 3);
-    story = motorcycle
+    story = listing.trackOnly
       ? random.pick([
-        `My ${listing.name} felt rough and sputtered during a ride around ${life.character.city}. I made it back safely, though it could use a service soon.`,
-        `I noticed an unusual rattling noise while riding my ${listing.name} home. It should be serviced before the issue gets worse.`,
+        `My ${listing.name} felt rough during a private track session. I pitted in safely, though it could use a service soon.`,
+        `I noticed an unusual mechanical rattle while running my ${listing.name} on the closed course. It should be serviced before my next track day.`,
       ])
-      : random.pick([
-        `A dashboard warning light came on while driving my ${listing.name} around ${life.character.city}. I made it back safely, though it could use a service soon.`,
-        `My ${listing.name} started making an unusual rattling noise on the way home. It should be serviced before the issue gets worse.`,
-      ]);
+      : motorcycle
+        ? random.pick([
+          `My ${listing.name} felt rough and sputtered during a ride around ${life.character.city}. I made it back safely, though it could use a service soon.`,
+          `I noticed an unusual rattling noise while riding my ${listing.name} home. It should be serviced before the issue gets worse.`,
+        ])
+        : random.pick([
+          `A dashboard warning light came on while driving my ${listing.name} around ${life.character.city}. I made it back safely, though it could use a service soon.`,
+          `My ${listing.name} started making an unusual rattling noise on the way home. It should be serviced before the issue gets worse.`,
+        ]);
     effects = { happiness: -1, stress: 1 };
   } else {
     story = motorcycle
@@ -256,20 +278,30 @@ export function canParentAffordCarGift(life: Life, parent: Contact, price: numbe
   return canParentAffordVehicleGift(life, parent, price, 'cars');
 }
 
-type CarGiftTier = 'car-economy' | 'car-utility' | 'car-luxury' | 'car-sports' | 'car-supercar';
-type MotorcycleGiftTier = 'moto-economy' | 'moto-lifestyle' | 'moto-lifestyle-cruiser' | 'moto-sports' | 'moto-superbike';
+type CarGiftTier = 'car-economy' | 'car-utility' | 'car-luxury' | 'car-luxury-flagship' | 'car-sports' | 'car-sports-high' | 'car-supercar';
+type MotorcycleGiftTier = 'moto-economy' | 'moto-lifestyle' | 'moto-lifestyle-cruiser' | 'moto-sports' | 'moto-supersport' | 'moto-superbike';
 type GiftTier = CarGiftTier | MotorcycleGiftTier;
 
 function giftTierForVehicle(listing: AssetListing): GiftTier {
   if (listing.kind === 'motorcycles') {
     const category = motorcycleById.get(listing.id)?.category ?? 'economy';
-    if (category === 'sports' && (superbikeIds.has(listing.id) || listing.price > 80000)) return 'moto-superbike';
-    if (category === 'sports') return 'moto-sports';
-    if (category === 'lifestyle') return listing.price > 20000 ? 'moto-lifestyle-cruiser' : 'moto-lifestyle';
+    if (category === 'sports') {
+      if (listing.price >= 70000) return 'moto-superbike';
+      if (listing.price >= 30000) return 'moto-supersport';
+      return 'moto-sports';
+    }
+    if (category === 'lifestyle') return listing.price >= 20000 ? 'moto-lifestyle-cruiser' : 'moto-lifestyle';
     return 'moto-economy';
   }
-  if (listing.category === 'sports' && (supercarIds.has(listing.id) || listing.price > 150000)) return 'car-supercar';
-  return `car-${listing.category ?? 'economy'}` as Exclude<CarGiftTier, 'car-supercar'>;
+  if (listing.category === 'sports') {
+    if (listing.price >= 200000) return 'car-supercar';
+    if (listing.price >= 110000) return 'car-sports-high';
+    return 'car-sports';
+  }
+  if (listing.category === 'luxury') {
+    return listing.price >= 200000 ? 'car-luxury-flagship' : 'car-luxury';
+  }
+  return listing.category === 'utility' ? 'car-utility' : 'car-economy';
 }
 
 function tierAllowedForParent(tier: GiftTier, savings: number, income: number, reserve: number, price: number) {
@@ -278,13 +310,16 @@ function tierAllowedForParent(tier: GiftTier, savings: number, income: number, r
     case 'car-economy': return true;
     case 'car-utility': return savings >= 60000 && income >= 45000;
     case 'car-luxury': return savings >= 240000 && income >= 100000;
-    case 'car-sports': return savings >= 280000 && income >= 110000;
+    case 'car-luxury-flagship': return savings >= 550000 && income >= 165000 && savings >= price + Math.max(reserve, 180000);
+    case 'car-sports': return savings >= 200000 && income >= 95000;
+    case 'car-sports-high': return savings >= 360000 && income >= 130000;
     case 'car-supercar': return savings >= 650000 && income >= 180000 && savings >= price + Math.max(reserve, 220000);
     case 'moto-economy': return true;
     case 'moto-lifestyle': return savings >= 30000 && income >= 35000;
     case 'moto-lifestyle-cruiser': return savings >= 55000 && income >= 50000;
     case 'moto-sports': return savings >= 75000 && income >= 60000;
-    case 'moto-superbike': return savings >= 350000 && income >= 130000 && savings >= price + Math.max(reserve, 140000);
+    case 'moto-supersport': return savings >= 115000 && income >= 75000;
+    case 'moto-superbike': return savings >= 320000 && income >= 125000 && savings >= price + Math.max(reserve, 130000);
   }
 }
 
@@ -294,20 +329,23 @@ function tierWeightForParent(tier: GiftTier, savings: number, income: number) {
   const comfortable = savings >= 55000 && income >= 50000;
   switch (tier) {
     case 'car-economy': return ultraWealthy ? 34 : wealthy ? 50 : 68;
-    case 'car-utility': return ultraWealthy ? 34 : wealthy ? 34 : 32;
-    case 'car-luxury': return ultraWealthy ? 22 : 12;
-    case 'car-sports': return ultraWealthy ? 9 : 4;
+    case 'car-utility': return ultraWealthy ? 32 : wealthy ? 34 : 32;
+    case 'car-luxury': return ultraWealthy ? 20 : 12;
+    case 'car-luxury-flagship': return 2;
+    case 'car-sports': return ultraWealthy ? 7 : 4;
+    case 'car-sports-high': return ultraWealthy ? 4 : 2;
     case 'car-supercar': return 1;
     case 'moto-economy': return wealthy ? 44 : comfortable ? 60 : 78;
-    case 'moto-lifestyle': return wealthy ? 30 : comfortable ? 26 : 22;
-    case 'moto-lifestyle-cruiser': return wealthy ? 16 : 10;
-    case 'moto-sports': return wealthy ? 9 : 4;
+    case 'moto-lifestyle': return wealthy ? 28 : comfortable ? 26 : 22;
+    case 'moto-lifestyle-cruiser': return wealthy ? 14 : 10;
+    case 'moto-sports': return wealthy ? 8 : 4;
+    case 'moto-supersport': return wealthy ? 5 : 2;
     case 'moto-superbike': return 1;
   }
 }
 
 export function canParentGiftVehicle(life: Life, parent: Contact, listing: AssetListing, price: number) {
-  if (listing.kind !== 'cars' && listing.kind !== 'motorcycles') return false;
+  if ((listing.kind !== 'cars' && listing.kind !== 'motorcycles') || listing.legacy || listing.trackOnly) return false;
   const profile = npcProfile(life, parent);
   const reserve = parentalVehicleReserve(life, parent, listing.kind);
   const tier = giftTierForVehicle(listing);
@@ -323,7 +361,7 @@ export function selectParentalVehicle(life: Life, parent: Contact, kind: Vehicle
 
   const eligible = registry
     .map((entry) => assetById.get(entry.id))
-    .filter((listing): listing is AssetListing => !!listing && !listing.legacy && !activeIds.has(listing.id))
+    .filter((listing): listing is AssetListing => !!listing && !listing.legacy && !listing.trackOnly && !activeIds.has(listing.id))
     .map((listing) => {
       const quote = propertyQuote(life, listing, life.character.city);
       const tier = giftTierForVehicle(listing);
