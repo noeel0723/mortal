@@ -197,7 +197,7 @@ export default function Property() {
   return <Page inGame>
     <Heading title="Shopping" back={assets} />
     <Section title="Browse">
-      <ActionButton icon="car" label="Cars" detail="Car Dealership · Economy, Utility, Luxury, and Sports." onPress={() => setCategory('cars')} />
+      <ActionButton icon="car" label="Cars" detail="Browse cars for sale." onPress={() => setCategory('cars')} />
       <ActionButton icon="motorcycle" label="Motorcycles" detail={`${listingsFor('motorcycles').length} listings`} onPress={() => setCategory('motorcycles')} />
       <ActionButton icon="home" label="Real Estate" detail={`${listingsFor('houses').length} listings`} onPress={() => setCategory('houses')} />
     </Section>

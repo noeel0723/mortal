@@ -1105,7 +1105,7 @@ function OwnedInventory({ life, page, origin, go }: {
         {entries.map((item) => {
           const vehicle = item.listing.kind !== 'houses';
           return <MenuRow key={item.ownershipId} avatar={<AssetImage listing={item.listing} />} title={item.listing.name}
-            detail={vehicle ? (item.sale ? vehicleRowSummary(life, item) : undefined) : ownershipDetail(item, life.property.residence)}
+            detail={vehicle ? (item.sale ? vehicleRowSummary(life, item) : item.needsRepair ? 'Needs repair' : undefined) : ownershipDetail(item, life.property.residence)}
             value={vehicle && !item.sale ? money(currentAssetValue(life, item)) : undefined}
             chevron onClick={() => go('owned-detail', `${item.ownershipId}~${destination}`)}>
             {vehicle && !item.sale && <VehicleConditionBar value={item.condition} compact />}
@@ -1133,8 +1133,10 @@ function FinanceConfirm({ selection, close }: { selection: { label: string; deta
   </DetailDialog>;
 }
 
-function VehicleConfirmDialog({ vehicleName, control, close }: { vehicleName: string; control: AssetControl; close: () => void }) {
-  const { busy, dispatch } = useGame();
+function VehicleConfirmDialog({ vehicleName, control, close, onConfirm }: {
+  vehicleName: string; control: AssetControl; close: () => void; onConfirm: (action: Action) => void;
+}) {
+  const { busy } = useGame();
   const info = control.confirm!;
   return <DetailDialog title={info.title} onDismiss={close}>
     <Rows items={[
@@ -1147,7 +1149,7 @@ function VehicleConfirmDialog({ vehicleName, control, close }: { vehicleName: st
       <Button kind="plain" disabled={busy} onClick={close}>Cancel</Button>
       <Button icon="accept" kind="primary" disabled={busy} onClick={() => {
         close();
-        void dispatch(control.action);
+        onConfirm(control.action);
       }}>Confirm</Button>
     </div>
   </DetailDialog>;
@@ -1214,10 +1216,21 @@ function WealthPage({ life, page, detail, go }: { life: Life; page: 'banking' | 
 
 function OwnedDetail({ life, id }: { life: Life; id?: string }) {
   const [selected, select] = useState<AssetControl | { label: string; detail?: string; action: Action } | null>(null);
+  const [result, setResult] = useState<string>();
   const { busy, dispatch } = useGame();
   const item = ownedListings(life, true).find(({ ownershipId }) => ownershipId === id);
   if (!item) return <p className="play-empty">This ownership record is unavailable.</p>;
   const details = assetDetails(life, item);
+  const runAction = (action: Action) => {
+    setResult(undefined);
+    void dispatch(action).then((ok) => {
+      if (!ok) return;
+      const current = useGame.getState().slot?.life;
+      if (current && current.notices.length === 0) {
+        setResult(current.journal.at(-1)?.text);
+      }
+    });
+  };
   return <>
     <PageGroup title={item.listing.name}>
       <div className="asset-preview"><AssetImage listing={item.listing} large /></div>
@@ -1227,12 +1240,15 @@ function OwnedDetail({ life, id }: { life: Life; id?: string }) {
       </div>}
     </PageGroup>
     {!!details.household.length && <PageGroup title="Household"><Rows items={details.household} /></PageGroup>}
-    {!!details.controls.length && <PageGroup title={details.house ? 'Manage' : 'Actions'}>{details.controls.map((control) => {
-      const immediate = control.action.type === 'drive-vehicle';
-      return <MenuRow key={control.label} title={control.label} icon={control.icon}
-        detail={control.issue ?? control.detail} disabled={busy || !!control.issue} opensDialog={!immediate}
-        onClick={() => immediate ? void dispatch(control.action) : select(control)} />;
-    })}</PageGroup>}
+    {!!details.controls.length && <PageGroup title={details.house ? 'Manage' : 'Actions'}>
+      {details.controls.map((control) => {
+        const immediate = control.action.type === 'drive-vehicle';
+        return <MenuRow key={control.label} title={control.label} icon={control.icon}
+          detail={control.issue ?? control.detail} disabled={busy || !!control.issue} opensDialog={!immediate}
+          onClick={() => immediate ? runAction(control.action) : select(control)} />;
+      })}
+      {result && <div className="vehicle-action-feedback"><Feedback notice={result} /></div>}
+    </PageGroup>}
     {!!details.driving.length && <PageGroup title="Family Drivers">{details.driving.map((control) => <MenuRow key={control.action.person}
       title={control.label} icon={control.icon} detail={control.issue ?? control.detail} disabled={busy || !!control.issue}
       opensDialog onClick={() => control.action.mode === 'teach' ? void dispatch(control.action) : select(control)} />)}</PageGroup>}
@@ -1244,7 +1260,7 @@ function OwnedDetail({ life, id }: { life: Life; id?: string }) {
         <Rows items={details.history} />
       </details>)}
     {selected && ('confirm' in selected && selected.confirm ?
-      <VehicleConfirmDialog vehicleName={item.listing.name} control={selected} close={() => select(null)} /> :
+      <VehicleConfirmDialog vehicleName={item.listing.name} control={selected} close={() => select(null)} onConfirm={runAction} /> :
       <FinanceConfirm selection={selected} close={() => select(null)} />)}
   </>;
 }
@@ -2387,13 +2403,13 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     }
     case 'shopping':
       return <FlatDirectory label="Shopping menu">
-        <MenuRow icon="car" title="Cars" detail="Car Dealership · Economy, Utility, Luxury, and Sports." chevron onClick={() => go('shop-category', 'cars')} />
+        <MenuRow icon="car" title="Cars" detail="Browse cars for sale." chevron onClick={() => go('shop-category', 'cars')} />
         <MenuRow icon="motorcycle" title="Motorcycles" detail="Browse motorcycles for sale." chevron onClick={() => go('shop-category', 'motorcycles')} />
         <MenuRow icon="home" title="Real Estate" detail="Shop for houses and properties." chevron onClick={() => go('shop-category', 'houses')} />
       </FlatDirectory>;
     case 'vehicle-shopping':
       return <FlatDirectory label="Vehicle shopping menu">
-        <MenuRow icon="car" title="Car Dealership" detail="Browse Economy, Utility, Luxury, and Sports cars." chevron onClick={() => go('shop-category', 'cars')} />
+        <MenuRow icon="car" title="Car Dealership" detail="Browse cars for sale." chevron onClick={() => go('shop-category', 'cars')} />
         <MenuRow icon="motorcycle" title="Motorcycles" detail="Browse motorcycles for sale." chevron onClick={() => go('shop-category', 'motorcycles')} />
       </FlatDirectory>;
     case 'shop-category': {

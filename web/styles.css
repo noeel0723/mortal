@@ -503,6 +503,8 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
 .vehicle-condition--poor { background: #e0763b; }
 .vehicle-condition--critical { background: #d64545; }
 .vehicle-detail-condition { padding: .6rem var(--gutter) .75rem; border-top: 1px solid var(--line); }
+.vehicle-action-feedback { padding: .5rem var(--gutter) .65rem; border-top: 1px solid var(--line); }
+.vehicle-action-feedback > .feedback { margin: 0; }
 .vehicle-confirm-actions { display: flex; gap: .55rem; margin-top: .75rem; }
 .vehicle-confirm-actions > button { flex: 1 1 0; }
 .vehicle-history-disclosure { margin: 0; border-bottom: 1px solid var(--line); background: #fff; }

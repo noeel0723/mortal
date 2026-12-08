@@ -4,7 +4,7 @@ import { assetById, starterHome } from '../data/shops.ts';
 import type { AssetListing } from '../data/shops.ts';
 import { recordNotice } from './eventNotices.ts';
 import { jointTitle, moveHousehold, settleJointAsset } from './household.ts';
-import { clamp, postTransaction } from './journal.ts';
+import { clamp, postTransaction, record } from './journal.ts';
 import { ensureNpc, isParent, npcProfile, npcRandom } from './npcs.ts';
 import { indexedCents, localExpense } from './pricing.ts';
 import { national } from './world.ts';
@@ -17,6 +17,7 @@ import type { City, Life } from './types.ts';
 export type OwnedAsset = { id: string; year: number; source: 'purchase' | 'gift'; city: City;
   acquisitionCountry?: CountryId;
   giftedBy?: string;
+  needsRepair?: boolean;
   acquisition: { price: number; priceIndex: number; marketIndex: number } | null; ownershipId: string;
   condition: number; reliability: number | null; improvements: number;
   history: { year: number; action: AssetOperation | 'wear' | 'borrow' | 'drive'; amount: number; condition: number }[];
@@ -105,20 +106,23 @@ export function rentalQuote(life: Life, asset: OwnedAsset) {
 export const rentalTurnover = (asset: OwnedAsset, rent: number) => indexedCents(rent, 1400 + (100 - asset.condition) * 13);
 
 const carUpkeepRates = {
-  economy: { service: 360, repair: 780 },
-  utility: { service: 410, repair: 840 },
-  luxury: { service: 520, repair: 1020 },
-  sports: { service: 580, repair: 1120 },
+  economy: { service: 150, repair: 500 },
+  utility: { service: 200, repair: 600 },
+  luxury: { service: 250, repair: 800 },
+  sports: { service: 300, repair: 1000 },
 } as const;
 
 export function upkeepQuote(life: Life, asset: OwnedAsset, operation: AssetOperation) {
   const listing = assetById.get(asset.id)!;
   const price = propertyQuote(life, listing, asset.city).price;
   const carClass = carById.get(asset.id)?.category;
+  const isLegacyCar = listing.kind === 'cars' && !carClass;
   const rate = operation === 'maintain' ? 280 : operation === 'renovate' ? 1390 :
-    operation === 'service' ? (carClass ? carUpkeepRates[carClass].service : 390) :
-      operation === 'repair' ? (carClass ? carUpkeepRates[carClass].repair : 820) : 0;
-  return rate ? Math.max(150, indexedCents(price, rate)) : 0;
+    operation === 'service' ? (carClass ? carUpkeepRates[carClass].service : isLegacyCar ? 200 : 390) :
+      operation === 'repair' ? (carClass ? carUpkeepRates[carClass].repair : isLegacyCar ? 600 : 820) : 0;
+  if (!rate) return 0;
+  const floor = operation === 'service' ? 100 : operation === 'repair' ? 250 : 150;
+  return Math.max(floor, indexedCents(price, rate));
 }
 
 export function activeAsset(life: Life, id: string) {
@@ -146,10 +150,14 @@ function managementIssue(life: Life, id: string, operation: AssetOperation) {
   }
   if (home !== (operation === 'maintain' || operation === 'renovate')) return 'This upkeep is for a different asset type.';
   if (operation === 'renovate' && asset.improvements >= 3) return 'This home already has three major improvements.';
+  if (operation === 'service' && asset.needsRepair) return 'This vehicle requires repairs before regular service can be performed.';
   if (operation === 'service' && asset.condition >= 90) return 'This vehicle is already in excellent condition and does not need service.';
-  if (operation === 'repair' && asset.condition >= 90 && (asset.reliability ?? 100) >= 90) return 'This vehicle does not need repairs right now.';
+  if (operation === 'repair' && !asset.needsRepair && asset.condition >= 90 && (asset.reliability ?? 100) >= 90) {
+    return 'This vehicle does not need repairs right now.';
+  }
   if (operation === 'maintain' && asset.condition >= 100) return 'This property is already in excellent condition.';
-  if (asset.history.some(({ year, action }) => action === operation && year === life.year)) return 'Already done this year.';
+  const urgentRepair = operation === 'repair' && (Boolean(asset.needsRepair) || asset.condition < 30);
+  if (!urgentRepair && asset.history.some(({ year, action }) => action === operation && year === life.year)) return 'Already done this year.';
   return life.character.bank < upkeepQuote(life, asset, operation) ? 'Your balance does not cover this work.' : null;
 }
 
@@ -185,6 +193,7 @@ function manageAsset(life: Life, id: string, operation: AssetOperation) {
       amount = -upkeepQuote(life, asset, operation);
       postTransaction(life, `${assetActionLabels[operation]} · ${listing.name}`, amount, operation === 'renovate' ? 'renovation' : 'maintenance', detail);
       const conditionGain = { maintain: 15, renovate: 26, service: 16, repair: 34 }[operation];
+      const wasBroken = Boolean(asset.needsRepair);
       asset.condition = clamp(asset.condition + conditionGain);
       const law = life.livingLaw;
       if (law && (operation === 'maintain' || operation === 'repair')) {
@@ -194,15 +203,22 @@ function manageAsset(life: Life, id: string, operation: AssetOperation) {
         }
       }
       if (asset.reliability !== null) asset.reliability = clamp(asset.reliability + (operation === 'repair' ? 34 : 19));
+      if (operation === 'repair' && asset.needsRepair) delete asset.needsRepair;
       if (operation === 'renovate') asset.improvements++;
       story = operation === 'service' ? `I had my ${listing.name} serviced. It is running much better now.` :
-        operation === 'repair' ? `I had my ${listing.name} repaired. Its condition improved noticeably.` :
+        operation === 'repair' ? (wasBroken ?
+          `I had my ${listing.name} repaired after breaking down. It is back on the road now.` :
+          `I had my ${listing.name} repaired. Its condition improved noticeably.`) :
           `I paid for ${operation === 'renovate' ? 'renovations' : 'upkeep'} on ${listing.name}.`;
     }
   }
   asset.history = [...asset.history, { year: life.year, action: operation, amount, condition: asset.condition }].slice(-40);
   life.property.owned = life.property.owned.map((entry) => entry.ownershipId === asset.ownershipId ? asset : entry);
-  recordNotice(life, 'finance', operation === 'sell' ? 'Asset Sold' : assetActionLabels[operation], story);
+  if (operation === 'service' || operation === 'repair') {
+    record(life, 'finance', story);
+  } else {
+    recordNotice(life, 'finance', operation === 'sell' ? 'Asset Sold' : assetActionLabels[operation], story);
+  }
 }
 
 export function settleAssets(life: Life, elapsedYear: number) {

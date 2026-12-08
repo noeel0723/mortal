@@ -42,11 +42,12 @@ export function validateOwnership(life: Life) {
     }
     if (home) {
       const rental = asset.rental;
-      if (asset.reliability !== null || !obj(rental) || typeof rental.offered !== 'boolean' || typeof rental.occupied !== 'boolean' ||
+      if (asset.reliability !== null || asset.needsRepair !== undefined || !obj(rental) || typeof rental.offered !== 'boolean' || typeof rental.occupied !== 'boolean' ||
         (rental.occupied && !rental.offered) || (asset.sale && rental.offered) || !cents(rental.income) || !cents(rental.expenses) ||
         !cents(rental.lastRent) || rental.lastRent > rental.income || rental.expenses > rental.income || !integer(rental.vacancies, 0, life.character.age) ||
         (rental.lastYear !== null && !integer(rental.lastYear, asset.year, life.year - 1))) return false;
-    } else if (!score(asset.reliability) || asset.rental !== null || asset.improvements !== 0) return false;
+    } else if (!score(asset.reliability) || asset.rental !== null || asset.improvements !== 0 ||
+      (asset.needsRepair !== undefined && asset.needsRepair !== true)) return false;
   }
   const { residence } = life.property;
   if (residence === 'family' || residence === 'rent') return true;

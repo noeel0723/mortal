@@ -51,7 +51,8 @@ export function ownershipDetail(item: ReturnType<typeof ownedListings>[number], 
 export function vehicleRowSummary(life: Life, item: ReturnType<typeof ownedListings>[number]) {
   if (item.sale) return `Sold in ${item.sale.year} · ${money(item.sale.proceeds)}`;
   const value = money(currentAssetValue(life, item));
-  return `${value} · ${item.condition}% (${vehicleConditionLabel(item.condition)})`;
+  const status = item.needsRepair ? 'Needs repair' : `${item.condition}% (${vehicleConditionLabel(item.condition)})`;
+  return `${value} · ${status}`;
 }
 
 export function residenceLabel(life: Life) {
@@ -168,12 +169,16 @@ export function assetDetails(life: Life, asset: OwnedAsset) {
       : ({ service: 'Service', repair: 'Repair', sell: 'Sell' }[operation as 'service' | 'repair' | 'sell'] ?? assetActionLabels[operation]);
     const upkeep = upkeepQuote(life, asset, operation);
     const proceeds = sale.proceeds - partnerAssetShare(life, asset.ownershipId, sale.proceeds);
-    const detail = operation === 'sell' ? `${money(proceeds)} ${title ? 'your proceeds' : 'proceeds'} · ${money(sale.fee)} fee` : upkeep ? money(upkeep) :
-      operation === 'offer-rental' ? `${money(rentalQuote(life, asset).rent)}/occupied year` : undefined;
+    const detail = operation === 'sell' ? `${money(proceeds)} ${title ? 'your proceeds' : 'proceeds'} · ${money(sale.fee)} fee` :
+      operation === 'repair' && asset.needsRepair && upkeep ? `${money(upkeep)} · Required before driving` :
+        upkeep ? money(upkeep) :
+          operation === 'offer-rental' ? `${money(rentalQuote(life, asset).rent)}/occupied year` : undefined;
     const confirm = !house ? {
       title: operation === 'service' ? 'Service Vehicle' : operation === 'repair' ? 'Repair Vehicle' : 'Sell Vehicle',
       summary: operation === 'service' ? 'Routine maintenance restores moderate condition and helps prevent breakdowns.' :
-        operation === 'repair' ? 'Comprehensive repair restores major condition and resolves heavy wear.' :
+        operation === 'repair' ? (asset.needsRepair ?
+          'Repair the breakdown damage so this vehicle can be driven again.' :
+          'Comprehensive repair restores major condition and resolves heavy wear.') :
           'Sell this vehicle at its current market value after transaction fees.',
       costLabel: operation === 'sell' ? 'Net proceeds' : operation === 'service' ? 'Service cost' : 'Repair cost',
       costValue: operation === 'sell' ? money(proceeds) : money(upkeep),

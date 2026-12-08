@@ -22,6 +22,7 @@ export function drivingIssue(life: Life, action: DrivingAction, fromNotice = fal
   if (!child?.alive || !record || child.age < 15) return 'Available to your children from age 15.';
   if (!asset || !listing || listing.kind === 'houses') return 'Choose an owned vehicle.';
   if (asset.city !== life.character.city || child.city !== life.character.city) return 'You, your child, and the vehicle need to be in the same city.';
+  if (asset.needsRepair) return 'Repair the vehicle first.';
   if (asset.condition < 35 || (asset.reliability ?? 0) < 35) return 'Service or repair the vehicle first.';
   const trained = record.driving?.includes(listing.kind);
   if (action.mode === 'teach') {

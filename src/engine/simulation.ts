@@ -38,7 +38,7 @@ import { finishProfessionalTraining } from './professionalDevelopment.ts';
 import { answerProfessionalDecision, offerProfessionalDecision } from './professionalDecisions.ts';
 import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
 import { applyFamilyDriving, offerFirstDrivingLessons } from './familyDriving.ts';
-import { applyAskForCar, applyDriveVehicle, offerParentalCarGift, respondToCarGift } from './vehicles.ts';
+import { applyAskForCar, applyDriveVehicle, offerParentalCarGift, processDeferredParentalCarGift, respondToCarGift } from './vehicles.ts';
 import { ageFamilyOpportunities, applyFamily, deliverPregnancies } from './familyLife.ts';
 import { lastNameOf, respondToSurname } from './familyNames.ts';
 import { applyFertility } from './fertility.ts';
@@ -264,7 +264,6 @@ function ageUp(life: Life) {
   if (!incarceratedYear) offerFirstDrivingLessons(life);
   if (!incarceratedYear) ageFamilyOpportunities(life);
   const graduated = !incarceratedYear && advanceAcademics(life, random, completedActions);
-  if (!incarceratedYear) offerParentalCarGift(life, graduated);
   if (!incarceratedYear) finishProfessionalTraining(life);
   advanceWorkplaceDepartures(life);
   advanceCareer(life, random, employmentLeave);
@@ -312,6 +311,7 @@ function ageUp(life: Life) {
   advanceFriendships(life);
   advanceEarlyConnections(life);
   if (!incarceratedYear) offerSocialEvent(life);
+  if (!incarceratedYear) offerParentalCarGift(life, graduated);
   syncPetOwners(life);
   advanceNpcPets(life);
   if (!incarceratedYear) offerPetEvent(life);
@@ -891,6 +891,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       if (issue) return { error: issue };
     }
   }
+  if (action.type === 'choose' && !life.pending) processDeferredParentalCarGift(life);
   if (action.type !== 'nightlife') expireAfterparty(life);
   if (life.character.causeOfDeath) {
     closeJusticeOnDeath(life);
