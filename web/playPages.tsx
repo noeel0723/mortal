@@ -17,7 +17,7 @@ import { carCategoryLabels, isCarCategory } from '../src/data/cars';
 import { isMotorcycleCategory, motorcycleCategoryLabels } from '../src/data/motorcycles';
 import { assetById, assetKinds } from '../src/data/shops';
 import { institutions, programById, schoolCampuses } from '../src/data/academics';
-import { clubLeadershipTitle, clubOffered, isSchoolClubId, schoolClub, schoolClubIds } from '../src/data/schoolClubs';
+import { clubDescription, clubEntryMode, clubLeadershipTitle, clubOffered, isSchoolClubId, schoolClub, schoolClubIds } from '../src/data/schoolClubs';
 import type { SchoolClubId } from '../src/data/schoolClubs';
 import type { AssetListing } from '../src/data/shops';
 import { backgroundLabels, genderLabels, talentLabels } from '../src/data/veyra';
@@ -854,21 +854,26 @@ function ExtracurricularsCatalog({ life, enrollment, initialClub, go }: {
   const institutionNoun = isSchool ? 'school' : 'university';
   const clubJoinDescription = (id: SchoolClubId) => {
     const club = schoolClub(id);
-    if (club.category === 'Sports' && club.tryout) return `Try out for your ${institutionNoun}’s ${club.name.toLowerCase()} team.`;
-    if (id === 'band') return `Audition to perform at ${institutionNoun} concerts.`;
-    if (id === 'council') return `Apply to represent students and plan ${institutionNoun} events.`;
-    if (id === 'swimming') return `Practice technique with your ${institutionNoun}’s swim group.`;
-    return club.description;
+    const mode = clubEntryMode(id);
+    if (mode === 'tryout') return `Try out for your ${institutionNoun}’s ${club.name.toLowerCase()} team.`;
+    if (mode === 'application') return `Submit an application to join ${club.name} and help plan ${institutionNoun} events.`;
+    if (mode === 'audition') return `Audition for ${club.name} to perform at ${institutionNoun} concerts.`;
+    return clubDescription(id, !isSchool);
   };
   const clubJoinLabel = (id: SchoolClubId) => {
     const club = schoolClub(id);
-    if (club.tryout) return club.category === 'Sports' ? 'Try Out' : id === 'band' ? 'Audition' : 'Apply to Join';
+    const mode = clubEntryMode(id);
+    if (mode === 'tryout') return 'Try Out';
+    if (mode === 'application') return 'Submit Application';
+    if (mode === 'audition') return 'Audition';
     return club.category === 'Sports' ? 'Join Activity' : 'Join Club';
   };
   const clubSelectionNote = (id: SchoolClubId) => {
-    const club = schoolClub(id);
-    if (!club.tryout) return undefined;
-    return club.category === 'Sports' ? 'Requires tryout selection' : id === 'band' ? 'Requires audition' : 'Requires selection';
+    const mode = clubEntryMode(id);
+    if (mode === 'tryout') return 'Requires tryout';
+    if (mode === 'application') return 'Requires application';
+    if (mode === 'audition') return 'Requires audition';
+    return undefined;
   };
   const closeClubDialog = () => {
     setPendingClub(undefined);
@@ -880,11 +885,11 @@ function ExtracurricularsCatalog({ life, enrollment, initialClub, go }: {
   const selectionNote = activeDialogClub && dialogClub ? clubSelectionNote(activeDialogClub) : undefined;
   const joinedRow = (id: SchoolClubId) => {
     const club = schoolClub(id);
-    return <MenuRow key={id} icon={club.icon} title={club.name} detail={club.description} chevron onClick={() => go('school-club', id)} />;
+    return <MenuRow key={id} icon={club.icon} title={club.name} detail={clubDescription(id, !isSchool)} chevron onClick={() => go('school-club', id)} />;
   };
   const availableRow = (id: SchoolClubId) => {
     const club = schoolClub(id);
-    return <MenuRow key={id} icon={club.icon} title={club.name} detail={club.description} opensDialog
+    return <MenuRow key={id} icon={club.icon} title={club.name} detail={clubDescription(id, !isSchool)} opensDialog
       onClick={() => { clearMessage(); setPendingClub(id); }} />;
   };
   return <>
@@ -2492,9 +2497,12 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       if (!enrollment || enrollment.level === 'equivalency') return <p className="play-empty">Activities require an eligible enrollment.</p>;
       if (page === 'school-club') {
         const [id, origin = 'extracurriculars', section] = detail?.split('~') ?? [];
-        if (!isSchoolClubId(id) || !clubOffered(enrollment.level, id)) return <p className="play-empty">This activity is not offered at your school stage.</p>;
+        if (!isSchoolClubId(id) || !clubOffered(enrollment.level, id)) {
+          return <p className="play-empty">{isSchoolStage(enrollment.level) ? 'This activity is not offered at your school stage.' : 'This activity is not offered at your university.'}</p>;
+        }
         const club = schoolClub(id);
         const joined = enrollment.extracurricular === id;
+        const university = !isSchoolStage(enrollment.level);
         if (section === 'members') {
           if (!joined) return <p className="play-empty">Join this activity to meet its members.</p>;
           const { adviser, peers } = schoolClubRoster(life, enrollment);
@@ -2515,14 +2523,18 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
           </FlatDirectory>;
         }
         if (joined) {
-          const item = academicControl(life, { type: 'school-club', action: 'leave', club: id }, 'Leave Activity', club.icon);
-          const practice = academicControl(life, { type: 'school-club', action: 'practice', club: id }, 'Practice Harder', 'study');
+          const mode = clubEntryMode(id);
+          const leaveLabel = mode === 'tryout' ? 'Leave Team' : mode === 'application' ? 'Leave Council' :
+            mode === 'audition' ? 'Leave Band' : club.category === 'Sports' ? 'Leave Activity' : 'Leave Club';
+          const item = academicControl(life, { type: 'school-club', action: 'leave', club: id }, leaveLabel, club.icon);
+          const practice = academicControl(life, { type: 'school-club', action: 'practice', club: id },
+            id === 'council' ? 'Put In Extra Work' : 'Practice Harder', 'study');
           const clubDetail = `${id}~${origin}`;
           return <><PageGroup title="Your membership">
             <div className="school-club-overview">
               <Icon name={club.icon} />
               <div>
-                <p>{club.description}</p>
+                <p>{clubDescription(id, university)}</p>
                 <PageMeter label="Performance" value={schoolClubPerformance(life, enrollment)} />
               </div>
             </div>
@@ -2532,7 +2544,8 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
               { label: 'Active Years', value: enrollment.clubYears ?? 0 },
             ]} />
           </PageGroup><FlatDirectory label="Activity options">
-            <MenuRow icon={practice.icon} title={practice.label} detail={practice.issue ?? 'Improve by putting in extra time.'}
+            <MenuRow icon={practice.icon} title={practice.label}
+              detail={practice.issue ?? (id === 'council' ? 'Take on extra council responsibilities.' : 'Improve by putting in extra time.')}
               disabled={busy || !!practice.issue} onClick={() => void dispatch(practice.action)} />
             <MenuRow icon="classroom" title="Members" chevron onClick={() => go('school-club', `${clubDetail}~members`)} />
             <MenuRow icon="trophy" title="Achievements" chevron onClick={() => go('school-club', `${clubDetail}~achievements`)} />

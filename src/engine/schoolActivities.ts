@@ -1,4 +1,4 @@
-import { clubLeadershipTitle, clubOffered, isSchoolClubId, schoolClub } from '../data/schoolClubs.ts';
+import { clubEntryMode, clubLeadershipTitle, clubOffered, isSchoolClubId, schoolClub } from '../data/schoolClubs.ts';
 import type { SchoolClubId } from '../data/schoolClubs.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
 import { skillsForInterest } from './hobbies.ts';
@@ -24,7 +24,9 @@ export function schoolClubIssue(life: Life, action: ClubAction) {
   if (!enrollment) return 'Activities require an active enrollment.';
   if (!isSchoolClubId(action.club)) return 'This activity is unavailable.';
   if (action.action === 'leave') return enrollment.extracurricular === action.club ? null : 'You are not a member.';
-  if (!clubOffered(enrollment.level, action.club)) return 'This activity is not offered at your school stage.';
+  if (!clubOffered(enrollment.level, action.club)) {
+    return isSchoolStage(enrollment.level) ? 'This activity is not offered at your school stage.' : 'This activity is not offered at your university.';
+  }
   if (enrollment.yearsFunded <= enrollment.yearsCompleted) return 'Pay this year’s tuition to attend.';
   if (action.action === 'practice') {
     if (enrollment.extracurricular !== action.club) return 'You are not a member.';
@@ -40,7 +42,14 @@ export function schoolClubIssue(life: Life, action: ClubAction) {
   }
   if (enrollment.extracurricular === action.club) return 'You have already joined this activity.';
   if (enrollment.extracurricular) return 'Leave your current activity before joining another.';
-  if (life.usedActions.includes(`school-tryout:${action.club}`)) return 'You can try out again next school year.';
+  if (life.usedActions.includes(`school-tryout:${action.club}`)) {
+    const yearLabel = isSchoolStage(enrollment.level) ? 'school year' : 'academic year';
+    const mode = clubEntryMode(action.club);
+    if (mode === 'application') return `You can apply again next ${yearLabel}.`;
+    if (mode === 'audition') return `You can audition again next ${yearLabel}.`;
+    if (mode === 'tryout') return `You can try out again next ${yearLabel}.`;
+    return `You can enroll again next ${yearLabel}.`;
+  }
   return null;
 }
 
@@ -161,13 +170,18 @@ export function schoolClubPerformance(life: Life, enrollment: Enrollment) {
 export function performSchoolClubAction(life: Life, { action, club }: ClubAction) {
   const enrollment = life.academic.enrollment!;
   const item = schoolClub(club);
+  const mode = clubEntryMode(club);
+  const institution = isSchoolStage(enrollment.level) ? 'school' : 'university';
   if (action === 'leave') {
     closeSchoolClubMembership(life, enrollment, 'left');
     delete enrollment.extracurricular;
     delete enrollment.clubYears;
     delete enrollment.clubLeader;
     delete enrollment.clubPerformance;
-    recordNotice(life, 'school', 'Activity Left', `I left ${item.name}.`);
+    const leaveTitle = mode === 'tryout' ? 'Left Team' : mode === 'application' ? 'Left Council' :
+      mode === 'audition' ? 'Left Band' : item.category === 'Sports' ? 'Activity Left' : 'Club Left';
+    const leaveStory = mode === 'tryout' ? `I left the ${institution} ${item.name.toLowerCase()} team.` : `I left ${item.name}.`;
+    recordNotice(life, 'school', leaveTitle, leaveStory);
     return;
   }
   if (action === 'practice') {
@@ -180,9 +194,14 @@ export function performSchoolClubAction(life: Life, { action, club }: ClubAction
     enrollment.stress = Math.min(100, enrollment.stress + count + 1);
     incidentalPractice(life, item.skill, 3 - count, 60);
     populateClub(life, enrollment, club);
-    const notice = recordNotice(life, 'school', 'Extra Practice', count ?
-      `I practiced ${item.name} again. Fatigue made it harder to improve this time.` : `I put in extra practice for ${item.name}.`,
-    { stress: 2 + count, health: physical && count === 2 ? -1 : 0 });
+    const title = club === 'council' ? 'Extra Council Work' : 'Extra Practice';
+    const story = club === 'council'
+      ? (count ? `I put in extra work for ${item.name} again. Fatigue made it harder to stay sharp this time.`
+        : `I put in extra work for ${item.name}.`)
+      : (count ? `I practiced ${item.name} again. Fatigue made it harder to improve this time.`
+        : `I put in extra practice for ${item.name}.`);
+    const notice = recordNotice(life, 'school', title, story,
+      { stress: 2 + count, health: physical && count === 2 ? -1 : 0 });
     notice.meter = resultMeter('Performance', before, enrollment.clubPerformance);
     discoverInterest(life, club === 'science' ? 'subject:science' : `hobby:${item.skill}`, gain >= 4 ? 'enjoyed' : 'quiet', club);
     return;
@@ -191,28 +210,46 @@ export function performSchoolClubAction(life: Life, { action, club }: ClubAction
     life.usedActions.push(`school-tryout:${club}`);
     const readiness = activityReadiness(life, club) + npcRandom(life, `school-tryout:${club}`, life.year).integer(-8, 8);
     if (readiness < item.tryout) {
-      recordNotice(life, 'school', 'Tryout Result', `I tried out for ${item.name}, but didn’t make the team this year.`);
+      if (mode === 'application') {
+        recordNotice(life, 'school', 'Application Result', `I applied for ${item.name} at my ${institution}, but my application wasn’t selected this year.`);
+      } else if (mode === 'audition') {
+        recordNotice(life, 'school', 'Audition Result', `I auditioned for ${item.name}, but wasn’t selected for a spot this year.`);
+      } else {
+        recordNotice(life, 'school', 'Tryout Result', `I tried out for the ${institution} ${item.name.toLowerCase()} team, but didn’t make the roster this year.`);
+      }
       return;
     }
   }
   enrollment.extracurricular = club;
   enrollment.clubPerformance = schoolClubPerformance(life, enrollment);
   const peer = populateClub(life, enrollment, club, true);
-  const intro = item.tryout === undefined ? `I joined ${item.name}.` : `I made the ${item.name} team after tryouts.`;
-  recordNotice(life, 'school', 'Activity Joined', `${intro}${peer ? ` I met ${peer.name} at our first session.` : ''}`);
+  if (mode === 'application') {
+    recordNotice(life, 'school', 'Application Accepted',
+      `My application for ${item.name} at my ${institution} was accepted.${peer ? ` I met ${peer.name} at our first meeting.` : ''}`);
+  } else if (mode === 'audition') {
+    recordNotice(life, 'school', 'Audition Accepted',
+      `I passed my audition and joined ${item.name}.${peer ? ` I met ${peer.name} at our first rehearsal.` : ''}`);
+  } else if (mode === 'tryout') {
+    recordNotice(life, 'school', 'Made the Team',
+      `I made the ${institution} ${item.name.toLowerCase()} team after tryouts.${peer ? ` I met ${peer.name} at our first practice.` : ''}`);
+  } else {
+    recordNotice(life, 'school', item.category === 'Sports' ? 'Activity Joined' : 'Club Joined',
+      `I joined ${item.name} at my ${institution}.${peer ? ` I met ${peer.name} at our first session.` : ''}`);
+  }
 }
 
 export function settleSchoolClub(life: Life, enrollment: Enrollment, completedActions: readonly string[] = life.usedActions) {
   const club = enrollment.extracurricular;
   if (!club) return;
   const activity = schoolClub(club);
+  const isSchool = isSchoolStage(enrollment.level);
   const consistent = enrollment.attendance >= 68 && life.character.attributes.health >= 45 &&
     (activity.category !== 'Sports' || !medicalMobilityIssue(life, 9));
   const practice = practiceCount(completedActions, enrollment, club);
   const before = schoolClubPerformance(life, enrollment);
   enrollment.clubPerformance = Math.max(0, Math.min(100, before + (consistent ? 2 + practice : -4)));
   populateClub(life, enrollment, club);
-  record(life, 'school', consistent ? `I kept up with ${activity.name} this school year and made progress.` :
+  record(life, 'school', consistent ? `I kept up with ${activity.name} this ${isSchool ? 'school' : 'academic'} year and made progress.` :
     `I stayed in ${activity.name}, though I struggled to attend regularly this year.`,
   consistent ? { [activity.benefit]: 1, happiness: activity.benefit === 'happiness' ? 2 : 1 } : undefined);
   if (!consistent) return;
@@ -226,7 +263,13 @@ export function settleSchoolClub(life: Life, enrollment: Enrollment, completedAc
   }
   const quality = enrollment.clubPerformance * .65 + activityReadiness(life, club) * .35 +
     npcRandom(life, `activity-result:${club}`, life.year).integer(-9, 9);
-  const event = activity.category === 'Sports' ? 'season match' : activity.category === 'Academic Clubs' ? 'interschool competition' : 'school showcase';
+  const event = club === 'council' ? `${isSchool ? 'school' : 'university'} student assembly` :
+    club === 'track' ? 'track meet' :
+    club === 'swimming' ? 'swim meet' :
+    activity.category === 'Sports' ? 'season match' :
+    activity.category === 'Academic Clubs' ? `${isSchool ? 'interschool' : 'intercollegiate'} competition` :
+    club === 'band' || club === 'music' ? `${isSchool ? 'school' : 'university'} concert` :
+    `${isSchool ? 'school' : 'university'} showcase`;
   const award = (title: string, message: string) => {
     (life.academic.achievements ??= []).push({ kind: 'extracurricular', title, year: life.year,
       institutionId: enrollment.institutionId, programId: enrollment.programId, club });

@@ -30,10 +30,25 @@ export const schoolClubs = {
 } as const satisfies Record<string, SchoolClub>;
 
 export type SchoolClubId = keyof typeof schoolClubs;
+export type ClubEntryMode = 'tryout' | 'application' | 'audition' | 'join';
 export const schoolClubIds = Object.keys(schoolClubs) as SchoolClubId[];
 export const isSchoolClubId = (id: unknown): id is SchoolClubId => typeof id === 'string' && Object.hasOwn(schoolClubs, id);
 const level: Record<AcademicLevel, number> = { primary: 0, secondary: 1, high: 2, equivalency: -1, vocational: 2, undergraduate: 2, postgraduate: 2 };
 export const clubOffered = (stage: AcademicLevel, id: SchoolClubId) => level[stage] >= level[schoolClubs[id].from];
 export const schoolClub = (id: SchoolClubId): SchoolClub => schoolClubs[id];
+export function clubEntryMode(id: SchoolClubId): ClubEntryMode {
+  if (schoolClubs[id].tryout === undefined) return 'join';
+  if (id === 'council') return 'application';
+  if (id === 'band') return 'audition';
+  return 'tryout';
+}
+export function clubDescription(id: SchoolClubId, university = false) {
+  const club = schoolClubs[id];
+  if (!university) return club.description;
+  if (id === 'council') return 'Represent students and plan university events.';
+  if (id === 'band') return 'Audition to perform at university concerts.';
+  if (id === 'swimming') return 'Practice technique in the university swim group.';
+  return club.description;
+}
 export const clubLeadershipTitle = (id: SchoolClubId) => schoolClubs[id].category === 'Sports' ? 'Captain' :
   id === 'band' ? 'Band Leader' : id === 'dance' ? 'Dance Captain' : 'Club President';
