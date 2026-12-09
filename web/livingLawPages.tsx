@@ -15,7 +15,7 @@ import { useGame } from './browserStore';
 import { DetailDialog } from './detailDialog';
 import { FlatDirectory, MenuRow } from './playDirectory';
 import type { Navigate } from './playPages';
-import { Button, Feedback, Rows } from './ui';
+import { Button, Feedback, Icon, Rows } from './ui';
 
 export const livingLawPages = { 'victim-history': 'Victim Incident History', 'crime-report': 'Crime Report',
   'civil-disputes': 'Civil Disputes', 'civil-case': 'Civil Case', 'parole-supervision': 'Parole Supervision', 'record-relief': 'Record Relief' } as const;
@@ -51,7 +51,7 @@ export function LivingLawDirectory({ life, go, records = false }: { life: Life; 
 }
 
 function VictimPage({ life, entry, go }: { life: Life; entry: VictimIncident; go: Navigate }) {
-  const { dispatch, busy, problem } = useGame();
+  const { clearMessage, dispatch, busy, problem } = useGame();
   const [confirm, setConfirm] = useState(false);
   const report = entry.report;
   const offender = report?.status === 'identified' ? findContact(life, report.offender) : undefined;
@@ -80,21 +80,35 @@ function VictimPage({ life, entry, go }: { life: Life; entry: VictimIncident; go
     </FlatDirectory>}
     {claim ? <Button onClick={() => go('civil-case', `${claim.id}~${entry.id}`)}>Open Civil Case</Button> :
       offender && civilClaimAmount(entry) > 0 && <Button kind="primary" disabled={busy || blocked(life) || !!issue}
-        onClick={() => setConfirm(true)}>File a Civil Claim</Button>}
+        onClick={() => { clearMessage(); setConfirm(true); }}>File a Civil Claim</Button>}
     {offender && !claim && issue && <Feedback notice={issue} />}
-    {confirm && <DetailDialog title="File a Civil Claim" onDismiss={() => { if (!busy) setConfirm(false); }}>
-      <p>File a claim for the outstanding documented loss of {money(civilClaimAmount(entry))}.</p>
-      <Button kind="primary" disabled={busy || blocked(life) || !!issue} onClick={() =>
-        void dispatch({ type: 'civil-file', origin: entry.id, confirmed: true }).then((saved) => {
-          if (saved) go('civil-case', `civil-${entry.id}~${entry.id}`);
-        })}>Confirm Claim</Button>
-      <Feedback error={problem} />
+    {confirm && <DetailDialog title="File a Civil Claim" titleIcon={<Icon name="court" />}
+      eventCategory="Justice" variant="crime" onDismiss={() => { if (!busy) setConfirm(false); }}>
+      <div className="crime-confirm">
+        <p className="crime-description">File a civil claim for the outstanding documented loss from this incident.</p>
+        <div className="recreation-cost-box">
+          <p className="recreation-cost-main">
+            <span className="recreation-cost-label">Claim amount: </span>
+            <strong className="recreation-cost-value">{money(civilClaimAmount(entry))}</strong>
+          </p>
+        </div>
+        {(problem || issue) && <p className={`recreation-notice${problem ? ' recreation-notice--error' : ''}`} role={problem ? 'alert' : 'status'}>
+          {problem ?? issue}
+        </p>}
+        <div className="ent-confirm-actions">
+          <Button kind="primary" className="crime-submit" disabled={busy || blocked(life) || !!issue} onClick={() =>
+            void dispatch({ type: 'civil-file', origin: entry.id, confirmed: true }).then((saved) => {
+              if (saved) go('civil-case', `civil-${entry.id}~${entry.id}`);
+            })}>Confirm Claim</Button>
+          <Button className="crime-secondary" disabled={busy} onClick={() => setConfirm(false)}>Cancel</Button>
+        </div>
+      </div>
     </DetailDialog>}
   </div>;
 }
 
 function CivilPage({ life, entry }: { life: Life; entry: CivilCase }) {
-  const { busy, problem, dispatch } = useGame();
+  const { busy, clearMessage, problem, dispatch } = useGame();
   const remaining = civilRemaining(entry);
   const counselFee = civilCounselFee(entry);
   const person = findContact(life, entry.person);
@@ -117,17 +131,18 @@ function CivilPage({ life, entry }: { life: Life; entry: CivilCase }) {
         { label: 'Paid', value: money(entry.result.award - remaining) },
         ...(remaining > 0 ? [{ label: entry.terminal ? 'Uncollected' : 'Outstanding', value: money(remaining) }] : [])] : [])]} />
     {entry.stage === 'settlement' && <FlatDirectory label="Settlement options">
-      <MenuRow title="Accept Settlement" detail={money(entry.proposal)} opensDialog disabled={disabled} onClick={() => setDialog('settlement')} />
+      <MenuRow title="Accept Settlement" detail={money(entry.proposal)} opensDialog disabled={disabled} onClick={() => { clearMessage(); setDialog('settlement'); }} />
       <MenuRow title="Decline Settlement" detail="Continue to a civil hearing." disabled={disabled}
         onClick={() => send({ type: 'civil-settlement', id: entry.id, choice: 'decline', confirmed: true })} />
     </FlatDirectory>}
     {entry.stage === 'hearing' && <FlatDirectory label="Hearing options">
       {!entry.counsel && <MenuRow title="Hire Civil Representative" detail={money(counselFee)} opensDialog
-        disabled={disabled || life.character.bank < counselFee} onClick={() => setDialog('counsel')} />}
+        disabled={disabled || life.character.bank < counselFee} onClick={() => { clearMessage(); setDialog('counsel'); }} />}
       <MenuRow title="Attend Hearing" detail={entry.counsel ? 'Appear with your representative.' : 'Represent yourself.'}
         disabled={disabled} onClick={() => send({ type: 'civil-hearing', id: entry.id })} />
     </FlatDirectory>}
     {entry.direction === 'respondent' && !entry.terminal && remaining > 0 && <Button icon="bank" disabled={disabled || life.character.bank < 1} onClick={() => {
+      clearMessage();
       setDraft((Math.min(remaining, life.character.bank) / 100).toFixed(2));
       setExpected(entry.payments.length);
       setDialog('payment');
@@ -136,18 +151,49 @@ function CivilPage({ life, entry }: { life: Life; entry: CivilCase }) {
       key: String(index), label: `Payment · ${year}`, value: money(amount),
     }))} />}
     {dialog && <DetailDialog title={dialog === 'payment' ? 'Pay Civil Award' : dialog === 'counsel' ? 'Confirm Representation' : 'Confirm Settlement'}
-      variant="activity" onDismiss={close}>
-      {dialog === 'payment' ? <div className="event-options">
-        <label>Payment amount<input value={draft} inputMode="decimal" onChange={(event) => setDraft(event.target.value)} /></label>
-        <Button kind="primary" disabled={disabled || amount < 1 || amount > Math.min(remaining, life.character.bank)}
-          onClick={() => send({ type: 'civil-payment', id: entry.id, amount, expected })}>Confirm Payment</Button>
-      </div> : <>
-        <p>{dialog === 'counsel' ? `This costs ${money(counselFee)}.` : `The agreement sets a civil award of ${money(entry.proposal)}.`}</p>
-        <Button kind="primary" disabled={disabled} onClick={() => send(dialog === 'counsel' ?
-          { type: 'civil-counsel', id: entry.id, confirmed: true } :
-          { type: 'civil-settlement', id: entry.id, choice: 'accept', confirmed: true })}>Confirm</Button>
-      </>}
-      <Feedback error={problem} />
+      titleIcon={<Icon name={dialog === 'payment' ? 'bank' : dialog === 'counsel' ? 'support' : 'court'} />}
+      eventCategory="Justice" variant="crime" onDismiss={close}>
+      <div className="crime-confirm">
+        {dialog === 'payment' ? <>
+          <div className="recreation-cost-box">
+            <p className="recreation-cost-main">
+              <span className="recreation-cost-label">Outstanding: </span>
+              <strong className="recreation-cost-value">{money(remaining)}</strong>
+            </p>
+            <p className="recreation-cost-meta">Available balance: {money(life.character.bank)}</p>
+          </div>
+          <div className="recreation-field">
+            <div className="recreation-field-head">
+              <label htmlFor="civil-payment">Payment amount</label>
+            </div>
+            <input id="civil-payment" value={draft} inputMode="decimal" onChange={(event) => setDraft(event.target.value)} />
+          </div>
+          {problem && <p className="recreation-notice recreation-notice--error" role="alert">{problem}</p>}
+          <div className="ent-confirm-actions">
+            <Button kind="primary" className="crime-submit" disabled={disabled || amount < 1 || amount > Math.min(remaining, life.character.bank)}
+              onClick={() => send({ type: 'civil-payment', id: entry.id, amount, expected })}>Confirm Payment</Button>
+            <Button className="crime-secondary" disabled={busy} onClick={close}>Cancel</Button>
+          </div>
+        </> : <>
+          <p className="crime-description">
+            {dialog === 'counsel' ? 'Hire a civil representative to appear with you at the hearing.' : 'Accept the proposed civil settlement to resolve this dispute.'}
+          </p>
+          <div className="recreation-cost-box">
+            <p className="recreation-cost-main">
+              <span className="recreation-cost-label">{dialog === 'counsel' ? 'Representation fee: ' : 'Settlement award: '}</span>
+              <strong className="recreation-cost-value">{money(dialog === 'counsel' ? counselFee : entry.proposal)}</strong>
+            </p>
+            {dialog === 'counsel' && <p className="recreation-cost-meta">Available balance: {money(life.character.bank)}</p>}
+          </div>
+          {problem && <p className="recreation-notice recreation-notice--error" role="alert">{problem}</p>}
+          <div className="ent-confirm-actions">
+            <Button kind="primary" className="crime-submit" disabled={disabled} onClick={() => send(dialog === 'counsel' ?
+              { type: 'civil-counsel', id: entry.id, confirmed: true } :
+              { type: 'civil-settlement', id: entry.id, choice: 'accept', confirmed: true })}>Confirm</Button>
+            <Button className="crime-secondary" disabled={busy} onClick={close}>Cancel</Button>
+          </div>
+        </>}
+      </div>
     </DetailDialog>}
   </div>;
 }

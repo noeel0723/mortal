@@ -3,7 +3,7 @@ import { motorcycleById } from '../data/motorcycles.ts';
 import { policyForCity } from '../data/nationalPolicies.ts';
 import { assetById, starterHome } from '../data/shops.ts';
 import type { AssetListing } from '../data/shops.ts';
-import { recordNotice } from './eventNotices.ts';
+import { recordNotice, resultMeter } from './eventNotices.ts';
 import { jointTitle, moveHousehold, settleJointAsset } from './household.ts';
 import { clamp, postTransaction, record } from './journal.ts';
 import { ensureNpc, isParent, npcProfile, npcRandom } from './npcs.ts';
@@ -185,7 +185,9 @@ function manageAsset(life: Life, id: string, operation: AssetOperation) {
   const asset = { ...original, rental: original.rental ? { ...original.rental } : null, history: [...original.history] };
   const listing = assetById.get(asset.id)!;
   const detail = { kind: 'asset', ref: asset.ownershipId } as const;
+  const beforeCondition = asset.condition;
   let amount = 0;
+  let bankDelta = 0;
   let story: string;
   switch (operation) {
     case 'sell': {
@@ -193,7 +195,7 @@ function manageAsset(life: Life, id: string, operation: AssetOperation) {
       asset.sale = { year: life.year, fee, proceeds };
       amount = proceeds;
       const shared = settleJointAsset(life, asset.ownershipId, proceeds);
-      postTransaction(life, `Sold ${listing.name} after transaction costs`, proceeds - shared, 'asset-sale', detail);
+      bankDelta = postTransaction(life, `Sold ${listing.name} after transaction costs`, proceeds - shared, 'asset-sale', detail);
       const description = countryOf(asset.city) === countryOf(life.character.city) ? listing.name : `${listing.name} in ${asset.city}`;
       story = shared ? `I sold ${description} and the proceeds after fees were split according to its joint title.` :
         `I sold ${description} and received the proceeds after fees.`;
@@ -207,7 +209,7 @@ function manageAsset(life: Life, id: string, operation: AssetOperation) {
     }
     default: {
       amount = -upkeepQuote(life, asset, operation);
-      postTransaction(life, `${assetActionLabels[operation]} · ${listing.name}`, amount, operation === 'renovate' ? 'renovation' : 'maintenance', detail);
+      bankDelta = postTransaction(life, `${assetActionLabels[operation]} · ${listing.name}`, amount, operation === 'renovate' ? 'renovation' : 'maintenance', detail);
       const conditionGain = { maintain: 15, renovate: 26, service: 16, repair: 34 }[operation];
       const wasBroken = Boolean(asset.needsRepair);
       asset.condition = clamp(asset.condition + conditionGain);
@@ -235,7 +237,14 @@ function manageAsset(life: Life, id: string, operation: AssetOperation) {
   if (operation === 'service' || operation === 'repair') {
     record(life, 'finance', story);
   } else {
-    recordNotice(life, 'finance', operation === 'sell' ? 'Asset Sold' : assetActionLabels[operation], story);
+    const notice = recordNotice(life, 'finance', operation === 'sell' ? 'Asset Sold' : assetActionLabels[operation], story);
+    if (operation === 'maintain' || operation === 'renovate') {
+      notice.meter = resultMeter('Condition', beforeCondition, asset.condition);
+    }
+    if (bankDelta !== 0) {
+      const label = operation === 'sell' ? 'Sale proceeds' : operation === 'renovate' ? 'Renovation cost' : 'Maintenance cost';
+      notice.context = { money: { amount: bankDelta, label } };
+    }
   }
 }
 
@@ -339,9 +348,13 @@ export function applyPropertyAction(life: Life, action: PropertyAction) {
         life.property.owned.push(asset);
         life.property.residence = asset.ownershipId;
       }
-      recordNotice(life, 'family', approved ? 'A Home from Family' : 'Housing Request Declined', approved ?
+      const notice = recordNotice(life, 'family', approved ? 'A Home from Family' : 'Housing Request Declined', approved ?
         `${parent.name} agreed to buy me ${starterHome.name}, and I moved in.${familyMove()}` : `${parent.name} was able to afford a home but decided against buying me one.`,
       { happiness: approved ? 6 : -2 });
+      if (approved) {
+        const label = parent.role === 'Mother' || parent.role === 'Father' ? parent.role : parent.name;
+        notice.context = { coveredBy: `Paid by ${label}` };
+      }
       break;
     }
     case 'manage-asset': manageAsset(life, action.id, action.operation); break;

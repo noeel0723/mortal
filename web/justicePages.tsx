@@ -12,15 +12,17 @@ import { activePrison, prisonForCase } from '../src/engine/prisonState';
 import { civilRemaining } from '../src/engine/legalStatus';
 import type { Life } from '../src/engine/types';
 import { money } from '../src/i18n/en';
+import { statResultBars } from '../src/eventView';
+import type { ActivityResultBar } from '../src/eventView';
 import type { Emoji } from '../src/theme/tokens';
 import { useGame } from './browserStore';
-import { DetailDialog } from './detailDialog';
+import { DetailDialog, ResultDialogBars } from './detailDialog';
 import { FlatDirectory, MenuRow } from './playDirectory';
 import { Portrait } from './portraits';
 import { prisonSentenceRows } from './prisonPages';
 import { LivingLawDirectory } from './livingLawPages';
 import type { Navigate } from './playPages';
-import { Button, Feedback, Icon, Rows } from './ui';
+import { Button, Icon, Rows } from './ui';
 
 export const justicePages = {
   crime: 'Crime', justice: 'Justice', 'legal-case': 'Legal Case', 'legal-fines': 'Outstanding Obligations',
@@ -50,9 +52,9 @@ const crimeIcons: Record<CrimeId, Emoji> = {
 };
 
 function CrimePage({ life, go }: { life: Life; go: Navigate }) {
-  const { busy, dispatch, problem } = useGame();
+  const { busy, clearMessage, dispatch, problem } = useGame();
   const [selection, setSelection] = useState<{ offense: CrimeId; attempt: string }>();
-  const [outcome, setOutcome] = useState<Incident>();
+  const [outcome, setOutcome] = useState<{ incident: Incident; bars: ActivityResultBar[] }>();
   const offense = offenseFor(selection?.offense);
   const issue = selection && offenseIssue(life, selection.offense);
   const acting = activeCase(life);
@@ -64,7 +66,7 @@ function CrimePage({ life, go }: { life: Life; go: Navigate }) {
     const result = updated && incidentFor(updated, attempt);
     setSelection(undefined);
     if (result?.outcome === 'police') go('legal-case', `${legalCaseId(result.id)}~crime`);
-    else setOutcome(result);
+    else if (result && updated) setOutcome({ incident: result, bars: statResultBars(updated, updated.journal.at(-1)?.changes, 2) });
   }
   return <>
     <FlatDirectory label="Offense catalog">
@@ -73,26 +75,32 @@ function CrimePage({ life, go }: { life: Life; go: Navigate }) {
         return <MenuRow key={item.id} icon={crimeIcons[item.id]}
           title={item.title} detail={restriction ?? (custodialRange(item) ?
             `${offenseSeverity[item.severity]} adult offense · Prison sentence possible` : item.description)} opensDialog
-          disabled={busy || !!restriction} onClick={() => setSelection({ offense: item.id, attempt: nextAttempt(life) })} />;
+          disabled={busy || !!restriction} onClick={() => { clearMessage(); setSelection({ offense: item.id, attempt: nextAttempt(life) }); }} />;
       })}
       <MenuRow icon="court" title="Justice" detail={acting ? 'Review your active case and records' : 'Review legal obligations and records'}
         onClick={() => go('justice')} chevron />
     </FlatDirectory>
     {selection && offense && <DetailDialog title={offense.title} titleIcon={<Icon name={crimeIcons[offense.id]} />}
-      variant="activity" onDismiss={() => { if (!busy) setSelection(undefined); }}>
-      <p>{offense.description}</p>
-      <p>Police involvement and legal costs are possible. The response depends on your age and jurisdiction.</p>
-      {custodialRange(offense) && <p>An adult conviction can lead to a prison sentence.</p>}
-      <Feedback error={problem} notice={issue} />
-      <div className="event-options">
-        <Button kind="primary" disabled={busy || !!issue || selection.attempt !== nextAttempt(life)} onClick={() => void confirm()}>Confirm Attempt</Button>
-        <Button disabled={busy} onClick={() => setSelection(undefined)}>Cancel</Button>
+      eventCategory="Crime" variant="crime" onDismiss={() => { if (!busy) setSelection(undefined); }}>
+      <div className="crime-confirm">
+        <p className="crime-description">{offense.description}</p>
+        <div className="crime-consequence-box">
+          <p>Police involvement and legal costs are possible depending on your age and jurisdiction.</p>
+          {custodialRange(offense) && <p className="crime-consequence-alert">An adult conviction can lead to a prison sentence.</p>}
+        </div>
+        {(problem || issue) && <p className={`recreation-notice${problem ? ' recreation-notice--error' : ''}`} role={problem ? 'alert' : 'status'}>
+          {problem ?? issue}
+        </p>}
+        <div className="ent-confirm-actions">
+          <Button kind="primary" className="crime-submit" disabled={busy || !!issue || selection.attempt !== nextAttempt(life)} onClick={() => void confirm()}>Confirm Attempt</Button>
+          <Button className="crime-secondary" disabled={busy} onClick={() => setSelection(undefined)}>Cancel</Button>
+        </div>
       </div>
     </DetailDialog>}
-    {outcome && <DetailDialog title={outcome.outcome === 'failed' ? 'Attempt Unsuccessful' : 'Incident Recorded'} variant="activity"
+    {outcome && <DetailDialog title={outcome.incident.outcome === 'failed' ? 'Attempt Unsuccessful' : 'Incident Recorded'} variant="result"
       onDismiss={() => setOutcome(undefined)}>
-      <p>{incidentStory(outcome)}</p>
-      <Button kind="primary" onClick={() => setOutcome(undefined)}>Continue</Button>
+      <p className="result-dialog-story">{incidentStory(outcome.incident)}</p>
+      <ResultDialogBars bars={outcome.bars} />
     </DetailDialog>}
   </>;
 }
@@ -125,35 +133,48 @@ function LegalPayment({ life, legalCase, obligation, close }: {
     }
     setSupportStory(next?.journal.at(life.journal.length)?.text);
   }
-  return <>
-    <Rows items={[{ label: 'Original amount', value: money(obligation.amount) }, { label: 'Outstanding', value: money(remaining) },
-      ...(remaining && !life.character.causeOfDeath ? [{ label: 'Available balance', value: money(life.character.bank) }] : [])]} />
-    {history.length > 0 && <section aria-label="Payment history">
+  return <div className="crime-confirm">
+    <div className="recreation-cost-box">
+      <p className="recreation-cost-main">
+        <span className="recreation-cost-label">Outstanding: </span>
+        <strong className="recreation-cost-value">{money(remaining)}</strong>
+      </p>
+      <p className="recreation-cost-meta">
+        Original: {money(obligation.amount)}{remaining && !life.character.causeOfDeath ? ` · Balance: ${money(life.character.bank)}` : ''}
+      </p>
+    </div>
+    {history.length > 0 && <section className="crime-payment-history" aria-label="Payment history">
       <h3>Payment History</h3>
       <Rows items={history} />
     </section>}
-    {canSettle && maximum > 0 && !supportStory && <form className="event-options" onSubmit={(event) => {
+    {canSettle && maximum > 0 && !supportStory && <form className="crime-payment-form" onSubmit={(event) => {
       event.preventDefault();
       if (busy || amount < 1 || amount > maximum) return;
       void dispatch({ type: 'pay-legal-obligation', caseId: legalCase.id, obligation: obligation.id, expectedPayments, amount })
         .then((saved) => { if (saved) close(); });
     }}>
-      <label htmlFor="legal-payment">Payment amount</label>
-      <input id="legal-payment" type="text" inputMode="decimal" value={entry} onChange={(event) => setEntry(event.target.value)} />
-      <Button type="submit" kind="primary" disabled={busy || amount < 1 || amount > maximum}>Pay {amount > 0 && amount <= maximum ? money(amount) : ''}</Button>
+      <div className="recreation-field">
+        <div className="recreation-field-head">
+          <label htmlFor="legal-payment">Payment amount</label>
+        </div>
+        <input id="legal-payment" type="text" inputMode="decimal" value={entry} onChange={(event) => setEntry(event.target.value)} />
+      </div>
+      <Button type="submit" kind="primary" className="crime-submit" disabled={busy || amount < 1 || amount > maximum}>Pay {amount > 0 && amount <= maximum ? money(amount) : ''}</Button>
     </form>}
-    {canSettle && maximum === 0 && <p>Your available balance is too low to make a payment now.</p>}
-    {canAsk && <div className="event-options">
-      {legalCaregivers(life).map((parent) => <Button key={parent.id} icon="support" disabled={busy}
+    {canSettle && maximum === 0 && <p className="crime-description">Your available balance is too low to make a payment now.</p>}
+    {canAsk && <div className="ent-confirm-actions">
+      {legalCaregivers(life).map((parent) => <Button key={parent.id} className="crime-secondary" disabled={busy}
         onClick={() => void ask(parent.id)}>Ask {parent.name} for Help</Button>)}
     </div>}
-    <Feedback error={problem} notice={supportStory} />
-    {supportStory && <Button onClick={close}>Done</Button>}
-  </>;
+    {(problem || supportStory) && <p className={`recreation-notice${problem ? ' recreation-notice--error' : ''}`} role={problem ? 'alert' : 'status'}>
+      {problem ?? supportStory}
+    </p>}
+    <Button className="crime-secondary" disabled={busy} onClick={close}>{supportStory || !canSettle ? 'Done' : 'Cancel'}</Button>
+  </div>;
 }
 
 function CasePage({ life, legalCase, incident, go }: { life: Life; legalCase: LegalCase; incident: Incident; go: Navigate }) {
-  const { busy, dispatch, problem } = useGame();
+  const { busy, clearMessage, dispatch, problem } = useGame();
   const [selection, setSelection] = useState<CaseSelection>();
   const { stage, result, counsel, plea, police } = legalCase;
   const obligations = result?.obligations ?? [];
@@ -208,7 +229,7 @@ function CasePage({ life, legalCase, incident, go }: { life: Life; legalCase: Le
     </FlatDirectory>}
     {stage === 'charged' && <FlatDirectory label="Respond to the charge">
       {!counsel && <MenuRow title="Choose Legal Representation" detail={mustChooseCounsel ? 'Required before responding to the charge.' : 'Review your representation options.'}
-        icon="support" opensDialog disabled={blocked} onClick={() => setSelection({ kind: 'representation' })} />}
+        icon="support" opensDialog disabled={blocked} onClick={() => { clearMessage(); setSelection({ kind: 'representation' }); }} />}
       {!mustChooseCounsel && <MenuRow title="Accept the Charge" disabled={blocked}
         onClick={() => send({ type: 'respond-charge', caseId: legalCase.id, plea: 'accept' })} />}
       {!mustChooseCounsel && <MenuRow title="Contest the Charge" disabled={blocked}
@@ -216,7 +237,7 @@ function CasePage({ life, legalCase, incident, go }: { life: Life; legalCase: Le
     </FlatDirectory>}
     {stage === 'court' && <FlatDirectory label="Court hearing">
       <MenuRow title="Attend Court" detail={legalInstitution(incident.city, 'court')} icon="court" disabled={blocked}
-        opensDialog onClick={() => setSelection({ kind: 'hearing' })} />
+        opensDialog onClick={() => { clearMessage(); setSelection({ kind: 'hearing' }); }} />
     </FlatDirectory>}
     {obligations.length > 0 && <FlatDirectory label="Financial obligations">
       {obligations.map((obligation) => {
@@ -226,30 +247,52 @@ function CasePage({ life, legalCase, incident, go }: { life: Life; legalCase: Le
         return <MenuRow key={obligation.id} title={penaltyTitle[obligation.kind]} icon="bank"
           detail={remaining ? `${money(remaining)} outstanding · ${money(obligation.amount - remaining)} paid` : `Paid in full · ${money(obligation.amount)}`}
           disabled={busy || !!life.pending} opensDialog={canReview}
-          onClick={canReview ? () => setSelection({ kind: 'payment', obligation: obligation.id }) : undefined} />;
+          onClick={canReview ? () => { clearMessage(); setSelection({ kind: 'payment', obligation: obligation.id }); } : undefined} />;
       })}
     </FlatDirectory>}
-    {selection?.kind === 'representation' && <DetailDialog title="Legal Representation" variant="activity" onDismiss={dismiss}>
-      <p>{legalInstitution(incident.city, 'aid')}</p>
-      <FlatDirectory label="Representation options">
-        {counselTiers.map((tier) => {
-          const fee = legalCase.terms.fees[tier];
-          return fee === undefined ? null : <MenuRow key={tier} title={counselTitles[tier]}
-            detail={fee > life.character.bank ? `${money(fee)} · Balance too low` : fee ? money(fee) : 'No legal fee'}
-            disabled={blocked || fee > life.character.bank} onClick={() => send({
-              type: 'select-legal-representation', caseId: legalCase.id, tier, fee,
-            })} />;
-        })}
-      </FlatDirectory>
-      <Feedback error={problem} />
+    {selection?.kind === 'representation' && <DetailDialog title="Legal Representation" titleIcon={<Icon name="support" />}
+      eventCategory="Justice" variant="crime" onDismiss={dismiss}>
+      <div className="crime-confirm">
+        <p className="crime-description">{legalInstitution(incident.city, 'aid')}</p>
+        <div className="recreation-cost-box">
+          <p className="recreation-cost-main">
+            <span className="recreation-cost-label">Available balance: </span>
+            <strong className="recreation-cost-value">{money(life.character.bank)}</strong>
+          </p>
+        </div>
+        <div className="crime-option-list">
+          <FlatDirectory label="Representation options">
+            {counselTiers.map((tier) => {
+              const fee = legalCase.terms.fees[tier];
+              return fee === undefined ? null : <MenuRow key={tier} title={counselTitles[tier]}
+                detail={fee > life.character.bank ? `${money(fee)} · Balance too low` : fee ? money(fee) : 'No legal fee'}
+                disabled={blocked || fee > life.character.bank} onClick={() => send({
+                  type: 'select-legal-representation', caseId: legalCase.id, tier, fee,
+                })} />;
+            })}
+          </FlatDirectory>
+        </div>
+        {problem && <p className="recreation-notice recreation-notice--error" role="alert">{problem}</p>}
+        <Button className="crime-secondary" disabled={busy} onClick={dismiss}>Cancel</Button>
+      </div>
     </DetailDialog>}
-    {selection?.kind === 'hearing' && <DetailDialog title="Court Hearing" variant="activity" titleIcon={<Icon name="court" />} onDismiss={dismiss}>
-      <p>The court will review the charge and issue its decision.</p>
-      <Button kind="primary" icon="court" disabled={blocked} onClick={() => send({ type: 'attend-court', caseId: legalCase.id })}>Attend Hearing</Button>
-      <Feedback error={problem} />
+    {selection?.kind === 'hearing' && <DetailDialog title="Court Hearing" eventCategory="Justice" variant="crime"
+      titleIcon={<Icon name="court" />} onDismiss={dismiss}>
+      <div className="crime-confirm">
+        <p className="crime-description">The court will review the charge and issue its decision.</p>
+        <div className="crime-consequence-box">
+          <p>{legalInstitution(incident.city, 'court')}</p>
+          <p className="crime-consequence-meta">Charge: {offense.title}</p>
+        </div>
+        {problem && <p className="recreation-notice recreation-notice--error" role="alert">{problem}</p>}
+        <div className="ent-confirm-actions">
+          <Button kind="primary" className="crime-submit" disabled={blocked} onClick={() => send({ type: 'attend-court', caseId: legalCase.id })}>Attend Hearing</Button>
+          <Button className="crime-secondary" disabled={busy} onClick={dismiss}>Cancel</Button>
+        </div>
+      </div>
     </DetailDialog>}
     {payment && <DetailDialog title={`${obligationRemaining(payment) > 0 && !life.character.causeOfDeath ? 'Pay ' : ''}${penaltyTitle[payment.kind]}`}
-      variant="activity" onDismiss={dismiss}>
+      titleIcon={<Icon name="bank" />} eventCategory="Justice" variant="crime" onDismiss={dismiss}>
       <LegalPayment life={life} legalCase={legalCase} obligation={payment} close={dismiss} />
     </DetailDialog>}
   </section>;

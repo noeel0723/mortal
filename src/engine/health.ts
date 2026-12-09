@@ -257,6 +257,10 @@ function runCaseVisit(life: Life, condition: IllnessCase, visit: { service: Pati
     service === 'monitor' ? 'I kept an eye on my symptoms.' : `I went to ${destination}.`;
   const notice = recordNotice(life, 'health', title, `${text} ${result}${covered ? ' Health coverage reduced the bill.' : ''}${paymentStory}`,
     { health: npc ? 0 : relief, bank: payer === 'player' ? -fee : 0 }, 'medical');
+  if (payer === 'player' && fee === 0 && family) {
+    const label = family.parent.role === 'Mother' || family.parent.role === 'Father' ? family.parent.role : family.parent.name;
+    notice.context = { coveredBy: `Paid by ${label}` };
+  }
   if (!npc && (service === 'emergency' || condition.urgent)) notice.details = { kind: 'medical-care', caseId: caseId(condition) };
   medicalEntry(life, { patient: condition.patient, event: outcome === 'recovery' ? 'recovery' : 'treatment', detail: result,
     ...(payment && payment.gross ? { expense: commitMedicalPayment(life, { ...payment, patient: fee,

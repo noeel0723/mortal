@@ -138,7 +138,12 @@ export type PetInteractionDetails = {
   happiness?: { before: number; after: number };
   training?: { behavior: PetBehavior; before: number; after: number };
 };
+export type NoticeContext = {
+  money?: { amount: number; label: string };
+  coveredBy?: string;
+};
 export type LifeNotice = { entry: number; title: string; meter?: ResultMeter; relationships?: RelationshipResult[];
+  context?: NoticeContext;
   details?: DeathDetails | EnjoymentDetails | FamilyDetails | CasualDetails | PetInteractionDetails | { kind: 'medical-care'; caseId: string } };
 export type DeathResponse = 'honor' | 'skip' | 'surprise';
 export type EventChoice = {

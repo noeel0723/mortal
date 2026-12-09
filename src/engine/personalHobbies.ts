@@ -103,11 +103,16 @@ function spendHobbyTime(life: Life, action: Extract<PersonalHobbyAction, { type:
     quiet: ['It made for a quiet change of pace.', 'It was steady and low-pressure, nothing dramatic.', 'I kept it casual and wrapped up when I felt ready.'],
     disappointed: ['I found myself watching the clock and decided to stop.', 'My focus kept drifting, so I packed it in early.', 'It wasn’t coming together today, so I set it aside.'],
   };
+  const beforeSkill = skillAt(life, skill).proficiency;
   if (mode === 'try' || count === 0 && score >= 58 && benefit > 0) incidentalPractice(life, skill, 1, 48);
-  recordNotice(life, 'life', mode === 'try' ? 'Trying a Hobby' : 'Hobby Time', `${opening} ${random.pick(endings[outcome])}`, {
+  const afterSkill = skillAt(life, skill).proficiency;
+  const notice = recordNotice(life, 'life', mode === 'try' ? 'Trying a Hobby' : 'Hobby Time', `${opening} ${random.pick(endings[outcome])}`, {
     happiness: score >= 50 ? Math.ceil((outcome === 'favorite' ? 3 : 2) * benefit) : score < 30 && benefit > 0 ? -1 : 0,
     stress: score >= 50 ? -Math.ceil(2 * benefit) : 0,
-  }).meter = resultMeter('Happiness', happiness, life.character.attributes.happiness);
+  });
+  notice.meter = afterSkill > beforeSkill
+    ? resultMeter(skills[skill].name, beforeSkill, afterSkill)
+    : resultMeter('Happiness', happiness, life.character.attributes.happiness);
   if (mode === 'spend') noteHobbyParticipation(life, skill);
   discoverInterest(life, interest, outcome, mode);
   return null;

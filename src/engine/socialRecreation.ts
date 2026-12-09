@@ -629,6 +629,13 @@ function settleShared(life: Life, plan: SharedPlan, initiated: boolean, approved
     { happiness: outcome === 'favorite' ? Math.ceil(3 * benefit) : outcome === 'enjoyed' ? Math.ceil(2 * benefit) : outcome === 'disappointed' && benefit > 0 ? -1 : 0,
       stress: outcome === 'favorite' || outcome === 'enjoyed' ? -Math.ceil(2 * benefit) : 0 });
   notice.relationships = relationships;
+  if (cost === 0) {
+    const sponsor = hostTreated ?? parentFunded;
+    if (sponsor) {
+      const label = sponsor.person.role === 'Mother' || sponsor.person.role === 'Father' ? sponsor.person.role : sponsor.person.name;
+      notice.context = { coveredBy: `${hostTreated ? 'Paid by' : 'Covered by'} ${label}` };
+    }
+  }
   for (const topic of option.topics) discoverInterest(life, topic, outcome, option.ref);
   return sequence;
 }

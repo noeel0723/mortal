@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { assetById } from '../src/data/shops';
 import { eventPopup, resultChange } from '../src/eventView';
 import { PetPortrait } from './petPortrait';
@@ -25,8 +25,9 @@ import { PlayPage, PlayPageHeader, backgroundPage } from './playPages';
 import { PageMeter } from './playDirectory';
 import type { GamePage, Navigate } from './playPages';
 import { Button, Feedback, Icon, Rows } from './ui';
-import { DetailDialog } from './detailDialog';
+import { DetailDialog, ResultDialogBars } from './detailDialog';
 import { Portrait } from './portraits';
+import { RecreationInvitationDialog } from './socialRecreation';
 
 const primaryStats = ['happiness', 'health', 'smarts', 'looks'] as const;
 
@@ -114,7 +115,8 @@ const navigation = [
 export function Play({ life, page, personId, go, home, newLife }: {
   life: Life; page: GamePage; personId?: string; go: Navigate; home: () => void; newLife: () => void;
 }) {
-  const { busy, problem, notice, haptics, dispatch } = useGame();
+  const { busy, problem, notice, haptics, dispatch, clearMessage } = useGame();
+  const [reviewingInvitationId, setReviewingInvitationId] = useState<string>();
   const viewport = useRef<HTMLDivElement>(null);
   const lastJournalAge = useRef<number>(undefined);
   const visiblePage = backgroundPage(page);
@@ -167,6 +169,16 @@ export function Play({ life, page, personId, go, home, newLife }: {
     life.journal[dismiss.entry]?.category === 'health' &&
     life.illnesses.some((item) => (item.patient === playerPatient || hasMetPlayer(life, item.patient)) &&
       caseVisibleToPlayer(life, item, findContact(life, item.patient)));
+  const hasPendingRecreationInvite = dismiss?.type === 'acknowledge-event' &&
+    life.socialRecreation?.invitation?.status === 'pending' &&
+    life.socialRecreation.invitation.entry === dismiss.entry;
+  const isPrisonAdmission = Boolean(dismiss && incarcerated && popup?.title === 'Prison Admission');
+  const isJusticeNotice = Boolean(dismiss && (popup?.title === 'Victim Incident' || popup?.title === 'Civil Dispute'));
+  const isSimpleResult = Boolean(
+    popup?.simpleResult && dismiss &&
+    !medicalResult.length && !canOpenDoctors && !hasPendingRecreationInvite &&
+    !isPrisonAdmission && !isJusticeNotice && !managePrescription && !prenatalCare
+  );
   const careOrigin = incarcerated ? 'prison' : visiblePage === 'school-nurse' || visiblePage === 'player-profile' ||
     visiblePage === 'plastic-surgery' || visiblePage === 'style-care' ? [visiblePage, personId].filter(Boolean).join('~') : 'journal';
   return (
@@ -201,7 +213,18 @@ export function Play({ life, page, personId, go, home, newLife }: {
         })}
       </nav>}
       {isJournal && <LifeStats character={life.character} go={go} />}
-      {popup && <DetailDialog key={popup.key} eventKey={popup.key} eventCategory={popup.category.label} title={popup.title} special={popup.special}
+      {popup && isSimpleResult && dismiss && <DetailDialog key={popup.key} eventKey={popup.key} title={popup.title} variant="result"
+        onDismiss={() => { if (!busy) void dispatch(dismiss); }}>
+        <p className="result-dialog-story">{popup.text}</p>
+        {popup.resultContext?.kind === 'money' && <div className={`result-dialog-money result-dialog-money--${popup.resultContext.tone}`}>
+          <strong className="result-dialog-money-amount">{popup.resultContext.amount}</strong>
+          <span className="result-dialog-money-label">{popup.resultContext.label}</span>
+        </div>}
+        {popup.resultContext?.kind === 'note' && <p className="result-dialog-context-note">{popup.resultContext.text}</p>}
+        <ResultDialogBars bars={popup.resultBars} />
+        <Feedback error={problem} />
+      </DetailDialog>}
+      {popup && !isSimpleResult && <DetailDialog key={popup.key} eventKey={popup.key} eventCategory={popup.category.label} title={popup.title} special={popup.special}
         titleIcon={<Icon name={popup.titleIcon ?? popup.category.icon} />}
         onDismiss={dismiss ? () => { if (!busy) void dispatch(dismiss); } : undefined}>
         {eventIdentities}
@@ -266,7 +289,15 @@ export function Play({ life, page, personId, go, home, newLife }: {
             onClick={() => void dispatch(dismiss).then((saved) => { if (saved) go('doctor', careOrigin); })}>Open Doctors</Button>}
           {dismiss?.type === 'acknowledge-event' && life.socialRecreation?.invitation?.status === 'pending' &&
             life.socialRecreation.invitation.entry === dismiss.entry && <Button disabled={busy}
-            onClick={() => void dispatch(dismiss).then((saved) => { if (saved) go('recreation-invitation'); })}>Review Invitation</Button>}
+            onClick={() => {
+              const inviteId = life.socialRecreation?.invitation?.id;
+              void dispatch(dismiss).then((saved) => {
+                if (saved && inviteId) {
+                  clearMessage();
+                  setReviewingInvitationId(inviteId);
+                }
+              });
+            }}>Review Invitation</Button>}
           {dismiss && incarcerated && popup.title === 'Prison Admission' && <Button icon="court" disabled={busy}
             onClick={() => void dispatch(dismiss).then((saved) => { if (saved) go('prison'); })}>Open Prison</Button>}
           {dismiss && (popup.title === 'Victim Incident' || popup.title === 'Civil Dispute') && <Button icon="court" disabled={busy}
@@ -281,6 +312,9 @@ export function Play({ life, page, personId, go, home, newLife }: {
         </div>
         <Feedback error={problem} />
       </DetailDialog>}
+      {reviewingInvitationId && life.socialRecreation?.invitation?.id === reviewingInvitationId &&
+        life.socialRecreation.invitation.status === 'pending' &&
+        <RecreationInvitationDialog life={life} onDismiss={() => setReviewingInvitationId(undefined)} />}
     </main>
   );
 }

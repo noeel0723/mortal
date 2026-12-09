@@ -31,13 +31,14 @@ export const Portrait = memo(function Portrait({ appearance, age, gender, label 
 }) {
   const avatar = resolveWebPortrait(appearance, age, gender, webAvatarSource, context);
   const closeUp = focusFace || headOnly;
+  const smoothRendering = smooth ?? true;
   const className = `portrait${large ? ' portrait--large' : ''}${closeUp ? ' portrait--face' : ''}${headOnly ? ' portrait--head' : ''}`;
   const template = avatarManifest.templates[avatar.templateId];
   const framing = headOnly ? 'head' : 'face';
   const recoveryViewport = closeUp && template ? faceViewport({ template, layers: [] }, framing) : undefined;
   const recovery = <img className="portrait-recovery" src={recoverySources[`./portrait-recovery/${avatar.templateId}.png`]}
     style={{
-      imageRendering: smooth === false ? 'pixelated' : undefined,
+      imageRendering: smoothRendering ? 'auto' : 'pixelated',
       ...(recoveryViewport && template && { position: 'absolute' as const, ...frameWithinViewport({
         x: 0, y: 0, width: template.size[0], height: template.size[1],
       }, recoveryViewport) }),
@@ -52,7 +53,7 @@ export const Portrait = memo(function Portrait({ appearance, age, gender, label 
     slot !== 'upperBody' && slot !== 'outfit' && slot !== 'collar' && slot !== 'neckAccessory') } : avatar.scene;
   return <WebAvatarPng scene={scene} templateId={avatar.templateId} label={label} className={className}
     viewport={closeUp ? faceViewport(scene, framing) : undefined} recovery={recovery}
-    adapted={avatar.adapted} transparent smooth={smooth ?? closeUp} />;
+    adapted={avatar.adapted} transparent smooth={smoothRendering} />;
 });
 
 export function PortraitEditor({ appearance, age, gender, hairOnly, onChange }: {

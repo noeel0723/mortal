@@ -48,7 +48,6 @@ import { industries } from '../src/engine/careerTypes';
 import type { EmploymentType } from '../src/engine/careerTypes';
 import { currentClass, findContact, isPeer, isSchoolStage } from '../src/engine/school';
 import { schoolClubPerformance, schoolClubRoster } from '../src/engine/schoolActivities';
-import { familyRelation } from '../src/engine/kinship';
 import { spendTimeAllIssue } from '../src/engine/relationshipTime';
 import { giftIssue } from '../src/engine/gifts';
 import { intimacyGuests, intimacyIssue } from '../src/engine/intimacy';
@@ -827,7 +826,6 @@ function RelationshipRow({ life, person, roster, rosterRole, originDetail, onCli
   return <button type="button" className={`relationship-entry${roster ? ' relationship-entry--roster' : ''}`}
     aria-label={person.name} aria-describedby={id} onClick={onClick}>
     <span className="relationship-avatar" aria-hidden="true"><Portrait appearance={person.appearance} age={person.age} gender={person.gender} focusFace
-      smooth={familyRelation(life, person.id) !== 'grandparent'}
       context={knownNpcCustody(life, person.id) ? 'incarcerated' : undefined} /></span>
     <span className="relationship-copy">
       <span className="relationship-name"><strong>{person.name}</strong> <span id={id}>{label}</span></span>
