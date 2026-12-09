@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { interestGroups, personalInterestCatalog } from '../src/data/interests';
+import { interestGroups, interestIcon, personalInterestCatalog } from '../src/data/interests';
 import { isSkillId, skillCategories, skillIds, skills } from '../src/data/skills';
 import type { SkillId } from '../src/data/skills';
 import { discoveredInterests, interestAffinity, interestLabel, personalMilestoneTitle, pinInterestIssue, suggestedHobbies } from '../src/engine/interests';
@@ -13,7 +13,7 @@ import { useGame } from './browserStore';
 import { DetailDialog } from './detailDialog';
 import { FlatDirectory, MenuRow, PageMeter } from './playDirectory';
 import type { Navigate } from './playPages';
-import { Button, Feedback, Rows } from './ui';
+import { Button, Feedback, Icon, Rows } from './ui';
 import { ProjectShareDialog } from './socialRecreation';
 
 export const hobbyPages = {
@@ -129,16 +129,22 @@ export function HobbyPageView({ life, page, detail, go }: { life: Life; page: Ho
     const entry = interest ? state?.interests[interest] : undefined;
     const definition = interest ? personalInterestCatalog[interest] : undefined;
     const pinIssue = interest && entry ? pinInterestIssue(life, interest, !entry.pinned) : null;
+    const statusTone = (affinity: number) => affinity >= 60 ? ' interest-status--high' : affinity < 25 ? ' interest-status--low' : '';
     return <>
       {!interests.length && <p className="play-empty">Try an activity or read a book to discover what interests you.</p>}
       {interestGroups.map((group) => {
         const entries = interests.filter(([key]) => personalInterestCatalog[key]!.group === group);
         return entries.length ? <Section key={group} title={group}>
-          {entries.map(([key, item]) => <MenuRow key={key} title={personalInterestCatalog[key]!.title} icon={item.pinned ? 'star' : undefined}
-            detail={`${interestLabel(item.affinity)}${item.pinned ? ' · Pinned' : ''}`} opensDialog onClick={() => setInterest(key)} />)}
+          {entries.map(([key, item]) => <MenuRow key={key} title={personalInterestCatalog[key]!.title} icon={interestIcon(key)}
+            opensDialog onClick={() => setInterest(key)}>
+            <span className={`play-row-detail interest-status${statusTone(item.affinity)}`}>
+              {interestLabel(item.affinity)}{item.pinned ? ' · Pinned' : ''}
+            </span>
+          </MenuRow>)}
         </Section> : null;
       })}
-      {interest && definition && entry && <DetailDialog title={definition.title} onDismiss={() => setInterest(undefined)}>
+      {interest && definition && entry && <DetailDialog title={definition.title} titleIcon={<Icon name={interestIcon(interest)} />}
+        onDismiss={() => setInterest(undefined)}>
         <Rows items={[{ label: 'Affinity', value: interestLabel(entry.affinity) }, { label: 'Discovered', value: entry.discovered ?? '—' },
           { label: 'Last explored', value: entry.lastYear }, { label: 'Recorded experiences', value: entry.exposures }]} />
         <Feedback notice={pinIssue} error={problem} />

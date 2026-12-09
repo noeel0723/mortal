@@ -12,7 +12,7 @@ const sport = (name: string, icon: Emoji, skill: SkillId, tryout?: number): Scho
 });
 
 export const schoolClubs = {
-  science: { name: 'Science Club', description: 'Run experiments together.', icon: 'study', from: 'primary', benefit: 'smarts', category: 'Academic Clubs', skill: 'mathematics', aptitude: 'smarts' },
+  science: { name: 'Science Club', description: 'Run experiments together.', icon: 'microscope', from: 'primary', benefit: 'smarts', category: 'Academic Clubs', skill: 'mathematics', aptitude: 'smarts' },
   mathematics: { name: 'Mathematics Club', description: 'Solve problems and join math contests.', icon: 'math', from: 'primary', benefit: 'smarts', category: 'Academic Clubs', skill: 'mathematics', aptitude: 'smarts' },
   debate: { name: 'Debate Club', description: 'Build a case and hear the other side.', icon: 'talk', from: 'secondary', benefit: 'smarts', category: 'Academic Clubs', skill: 'public-speaking', aptitude: 'charisma' },
   computer: { name: 'Computer Club', description: 'Work on software projects.', icon: 'computer', from: 'secondary', benefit: 'discipline', category: 'Academic Clubs', skill: 'programming', aptitude: 'smarts' },

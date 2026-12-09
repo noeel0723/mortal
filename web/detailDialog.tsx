@@ -24,12 +24,12 @@ export function ResultDialogBars({ bars }: { bars?: readonly ActivityResultBar[]
 export function DetailDialog({ title, onDismiss, children, eventKey, eventCategory, special, identity, variant, titleIcon, heroIcon, footer }: {
   title: string; onDismiss?: () => void; children: ReactNode; eventKey?: string; special?: 'enjoyment' | 'death' | 'match' | 'family' | 'friendship'; identity?: ReactNode;
   eventCategory?: string;
-  variant?: 'finances' | 'healthcare' | 'identity' | 'accessories' | 'activity' | 'recreation' | 'crime' | 'result'; titleIcon?: ReactNode; heroIcon?: ReactNode; footer?: ReactNode;
+  variant?: 'finances' | 'healthcare' | 'identity' | 'accessories' | 'activity' | 'recreation' | 'crime' | 'school' | 'result'; titleIcon?: ReactNode; heroIcon?: ReactNode; footer?: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const id = useId();
-  const isOptionDialog = variant === 'recreation' || variant === 'crime';
+  const isOptionDialog = variant === 'recreation' || variant === 'crime' || variant === 'school';
   const isResult = variant === 'result';
 
   useEffect(() => {

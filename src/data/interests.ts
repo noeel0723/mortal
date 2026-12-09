@@ -1,7 +1,8 @@
 import { homeEntertainment } from './entertainment.ts';
 import { books } from './localSocial.ts';
-import { skillIds, skills } from './skills.ts';
+import { isSkillId, skillIds, skills } from './skills.ts';
 import type { SkillId } from './skills.ts';
+import type { Emoji } from '../theme/tokens.ts';
 
 export const interestGroups = ['Movies', 'Television', 'Music', 'Video Games', 'Reading', 'Sports', 'Arts & Culture', 'Learning & Nature', 'Activities'] as const;
 type Group = typeof interestGroups[number];
@@ -42,6 +43,90 @@ const venueInterests: Readonly<Record<string, string>> = {
   'local-event:culture': 'subject:culture', 'local-event:food': 'subject:food', 'local-event:market': 'subject:food',
   'local-event:art': 'subject:art', 'local-event:sports': 'subject:sport-events', 'local-event:performance': 'subject:performance',
 };
+
+const interestGroupIcons: Record<Group, Emoji> = {
+  Movies: 'cinema',
+  Television: 'camera',
+  Music: 'music',
+  'Video Games': 'activities',
+  Reading: 'library',
+  Sports: 'football',
+  'Arts & Culture': 'art',
+  'Learning & Nature': 'study',
+  Activities: 'star',
+};
+
+const interestIcons: Readonly<Record<string, Emoji>> = {
+  'movie:animation': 'cinema',
+  'movie:adventure': 'guidance',
+  'movie:comedy': 'acting',
+  'movie:action': 'fire',
+  'movie:drama': 'cinema',
+  'movie:mystery': 'search',
+  'movie:romance': 'rose',
+  'movie:science-fiction': 'microscope',
+  'movie:horror': 'nightlife',
+  'movie:documentary': 'camera',
+  'series:animation': 'camera',
+  'series:comedy': 'acting',
+  'series:drama': 'camera',
+  'series:mystery': 'search',
+  'series:reality': 'megaphone',
+  'music:pop': 'singing',
+  'music:rock': 'guitar',
+  'music:hip-hop': 'singing',
+  'music:classical': 'violin',
+  'music:jazz': 'piano',
+  'music:electronic': 'lightning',
+  'music:r-and-b': 'music',
+  'music:indie': 'guitar',
+  'music:country': 'guitar',
+  'music:traditional': 'drums',
+  'music:folk': 'guitar',
+  'games:puzzle': 'chess',
+  'games:adventure': 'guidance',
+  'games:racing': 'car',
+  'games:sports': 'football',
+  'games:simulation': 'computer',
+  'games:sandbox': 'build',
+  'games:role-playing': 'activities',
+  'games:strategy': 'chess',
+  'games:action': 'fire',
+  'games:horror': 'nightlife',
+  'sports:football': 'football',
+  'sports:basketball': 'basketball',
+  'sports:tennis': 'tennis',
+  'sports:motorsport': 'car',
+  'subject:sport-events': 'trophy',
+  'reading:fiction': 'library',
+  'reading:philosophy': 'thoughts',
+  'reading:science': 'microscope',
+  'reading:history': 'history',
+  'reading:psychology': 'thoughts',
+  'reading:business': 'career',
+  'reading:technology': 'laptop',
+  'reading:biography': 'person',
+  'reading:comics': 'art',
+  'subject:nature': 'tree',
+  'subject:history': 'history',
+  'subject:science': 'microscope',
+  'subject:art': 'paintbrush',
+  'subject:photography': 'photography',
+  'subject:culture': 'world',
+  'subject:food': 'restaurant',
+  'subject:performance': 'acting',
+};
+
+export function interestIcon(id: string): Emoji {
+  const mapped = interestIcons[id];
+  if (mapped) return mapped;
+  if (id.startsWith('hobby:')) {
+    const skill = id.slice(6);
+    if (isSkillId(skill)) return skills[skill].icon;
+  }
+  const definition = personalInterestCatalog[id];
+  return definition ? interestGroupIcons[definition.group] : 'star';
+}
 
 export function entertainmentInterest(activity: string, ref: string) {
   const id = activity === 'documentary' ? `subject:${ref}` :

@@ -2100,6 +2100,95 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
   color: #67212a;
 }
 
+/* My Interests Selective Status Coloring */
+.interest-status--high { color: var(--green-text); }
+.interest-status--low { color: #9c3a44; }
+
+/* School & University Extracurricular Option Popup */
+.detail-dialog--school {
+  border-color: #2364a1;
+  font-family: "Nunito Sans", "DM Sans Variable", "Segoe UI", system-ui, sans-serif;
+}
+.detail-dialog--school .recreation-dialog-close {
+  border-color: #2364a1;
+  color: #1d5287;
+}
+.detail-dialog--school .recreation-dialog-close:hover { background: #eaf4ff; }
+.detail-dialog--school .recreation-category-ribbon {
+  background: linear-gradient(100deg, #ddeaf7 0%, #2b6fb0 48%, #1d5287 100%);
+}
+.detail-dialog--school .detail-dialog-header h2 {
+  font-size: clamp(1.125rem, 4.6cqi, 1.25rem);
+  font-weight: 800;
+  line-height: 1.22;
+}
+.school-confirm {
+  display: grid;
+  gap: .58rem;
+}
+.school-confirm-description {
+  margin: 0 auto;
+  max-width: 19rem;
+  color: var(--ink);
+  font-size: clamp(.8125rem, 3.4cqi, .875rem);
+  font-weight: 460;
+  line-height: 1.4;
+  text-align: center;
+}
+.school-club-info-box {
+  display: grid;
+  gap: .14rem;
+  padding: .46rem .68rem;
+  border-radius: .52rem;
+  background: #eef4fa;
+  text-align: center;
+}
+.school-club-info-main {
+  margin: 0;
+  font-size: .78rem;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.school-club-info-label {
+  font-weight: 600;
+  color: var(--muted);
+}
+.school-club-info-value {
+  font-weight: 740;
+  color: var(--ink);
+}
+.school-club-info-meta {
+  margin: 0;
+  font-size: .72rem;
+  font-weight: 560;
+  line-height: 1.3;
+  color: var(--muted);
+}
+.school-submit {
+  width: 100%;
+  min-height: 2.55rem;
+  justify-content: center;
+  font-size: clamp(.8125rem, 3.4cqi, .875rem);
+  font-weight: 700;
+  text-align: center;
+}
+.school-secondary {
+  width: 100%;
+  min-height: 2.55rem;
+  justify-content: center;
+  border: 1px solid #c3d7eb;
+  background: var(--white);
+  color: var(--ink);
+  font-size: clamp(.8125rem, 3.4cqi, .875rem);
+  font-weight: 660;
+  text-align: center;
+}
+.school-secondary:not(:disabled):hover {
+  background: #eff6fd;
+  border-color: #93b8de;
+  color: #1d5287;
+}
+
 /* Simple Activity Result Popup (BitLife-inspired) */
 .detail-dialog--result {
   width: min(calc(100vw - 2.4rem), 20.5rem);
