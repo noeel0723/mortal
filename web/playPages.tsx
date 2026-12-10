@@ -54,6 +54,7 @@ import { spendTimeAllIssue } from '../src/engine/relationshipTime';
 import { giftIssue } from '../src/engine/gifts';
 import { intimacyGuests, intimacyIssue } from '../src/engine/intimacy';
 import { romanceFor, weddingCost, weddingPlans } from '../src/engine/love';
+import { annualLoveSearches, loveSearchCount } from '../src/engine/loveSearch';
 import { nameChangeIssue, playerGender } from '../src/engine/identity';
 import { isDatingApp } from '../src/engine/dating';
 import type { DatingAppSource } from '../src/engine/dating';
@@ -1261,6 +1262,91 @@ function EducationPrograms({ life, go }: { life: Life; go: Navigate }) {
   </>;
 }
 
+function ThreesomeDialog({ life, onClose }: { life: Life; onClose: () => void }) {
+  const { busy, problem, dispatch } = useGame();
+  const candidates = intimacyGuests(life);
+  const [firstId, setFirstId] = useState<string>(() => candidates[0]?.id ?? '');
+  const first = candidates.find(({ id }) => id === firstId) ?? candidates[0];
+  const secondCandidates = first ? intimacyGuests(life, first) : [];
+  const [secondId, setSecondId] = useState<string>(() => (candidates[0] ? intimacyGuests(life, candidates[0])[0]?.id ?? '' : ''));
+  const second = secondCandidates.find(({ id }) => id === secondId) ?? secondCandidates[0];
+  const action = first && second ? { type: 'intimacy', encounter: 'threesome', first: first.id, second: second.id } as const : undefined;
+  const issue = action ? intimacyIssue(life, action) : intimacyIssue(life, { encounter: 'threesome' });
+
+  return <DetailDialog title="Threesome" eventCategory="Love" variant="activity"
+    titleIcon={<Icon name="blackHeart" />} onDismiss={() => { if (!busy) onClose(); }}>
+    <form className="activity-form field-grid" onSubmit={(event) => {
+      event.preventDefault();
+      if (!busy && action && !issue) {
+        onClose();
+        void dispatch(action);
+      }
+    }}>
+      <p>Choose two eligible adults in your city to invite for a private evening together. Everyone must agree before continuing.</p>
+      {first && <div className="event-identity">
+        <Portrait appearance={first.appearance} age={first.age} gender={first.gender} focusFace label={`Portrait of ${first.name}`} />
+        <div><strong>{first.name}</strong><span>{en.age(first.age)} · {contactRole(first, life)}</span></div>
+      </div>}
+      {second && <div className="event-identity">
+        <Portrait appearance={second.appearance} age={second.age} gender={second.gender} focusFace label={`Portrait of ${second.name}`} />
+        <div><strong>{second.name}</strong><span>{en.age(second.age)} · {contactRole(second, life)}</span></div>
+      </div>}
+      {candidates.length > 0 && <label>First Guest
+        <select value={first?.id ?? ''} disabled={busy} onChange={(event) => {
+          const nextFirst = candidates.find(({ id }) => id === event.target.value);
+          setFirstId(event.target.value);
+          if (nextFirst) {
+            const nextSeconds = intimacyGuests(life, nextFirst);
+            if (!nextSeconds.some(({ id }) => id === secondId)) setSecondId(nextSeconds[0]?.id ?? '');
+          }
+        }}>
+          {candidates.map((person) => <option key={person.id} value={person.id}>{person.name} ({contactRole(person, life)})</option>)}
+        </select>
+      </label>}
+      {secondCandidates.length > 0 && <label>Second Guest
+        <select value={second?.id ?? ''} disabled={busy} onChange={(event) => setSecondId(event.target.value)}>
+          {secondCandidates.map((person) => <option key={person.id} value={person.id}>{person.name} ({contactRole(person, life)})</option>)}
+        </select>
+      </label>}
+      {issue && <p className="healthcare-hint" role="status">{issue}</p>}
+      <Feedback error={problem} />
+      <Button type="submit" icon="blackHeart" kind="primary" disabled={busy || !action || !!issue}>Continue</Button>
+    </form>
+  </DetailDialog>;
+}
+
+function LoveSearchDialog({ kind, life, onClose }: { kind: 'date' | 'hookup'; life: Life; onClose: () => void }) {
+  const { busy, problem, dispatch } = useGame();
+  const isDate = kind === 'date';
+  const action: Action = isDate ? { type: 'dating-match', source: 'date' } : { type: 'intimacy', encounter: 'hookup' };
+  const control = isDate ? datingControls(life).find((item) => item.action.type === 'dating-match' && item.action.source === 'date') : hookupControl(life);
+  const issue = control?.issue ?? null;
+  const remaining = Math.max(0, annualLoveSearches - loveSearchCount(life, kind));
+
+  return <DetailDialog title={isDate ? 'Find a Date' : 'Hook Up'} eventCategory="Love" variant="activity"
+    titleIcon={<Icon name={isDate ? 'rose' : 'blackHeart'} />} onDismiss={() => { if (!busy) onClose(); }}>
+    <form className="activity-form field-grid" onSubmit={(event) => {
+      event.preventDefault();
+      if (!busy && !issue) {
+        onClose();
+        void dispatch(action);
+      }
+    }}>
+      <p>{isDate ? 'Attend a local singles event to meet someone new.' : 'Look for a consenting adult interested in a casual one-night encounter.'}</p>
+      <Rows items={[
+        { label: 'Location', value: life.character.city },
+        { label: 'Dating interest', value: loveInterestLabel(life) },
+        { label: 'Searches left this year', value: `${remaining} of ${annualLoveSearches}` },
+      ]} />
+      {issue && <p className="healthcare-hint" role="status">{issue}</p>}
+      <Feedback error={problem} />
+      <Button type="submit" icon={isDate ? 'rose' : 'blackHeart'} kind="primary" disabled={busy || !!issue}>
+        {isDate ? 'Find a Date' : 'Find a Match'}
+      </Button>
+    </form>
+  </DetailDialog>;
+}
+
 function GroupEncounter({ life }: { life: Life }) {
   const { busy, dispatch } = useGame();
   const [selected, select] = useState<string>();
@@ -2194,6 +2280,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
 }) {
   const { busy, dispatch, save } = useGame();
   const [datingApp, setDatingApp] = useState<DatingAppSource>();
+  const [lovePopup, setLovePopup] = useState<'date' | 'hookup' | 'threesome'>();
   const partnerCinemaRound = useRef(0);
   const [relationshipSelection, setRelationshipSelection] = useState<{ person: string; kind: RelationshipDialogKind; round: number }>();
   const [loveConfirm, setLoveConfirm] = useState<{ person: string; item: InteractionRow }>();
@@ -2217,9 +2304,11 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     opensDialog={item.action.type === 'dating-match' || item.action.type === 'intimacy' || item.action.type === 'meet'}
     onClick={() => {
       if (item.action.type === 'dating-match' && isDatingApp(item.action.source)) setDatingApp(item.action.source);
+      else if (item.action.type === 'dating-match' && item.action.source === 'date') setLovePopup('date');
+      else if (item.action.type === 'intimacy' && item.action.encounter === 'hookup') setLovePopup('hookup');
       else void dispatch(item.action);
     }} />;
-  const datingDialog = datingApp && <DatingDialog key={datingApp} source={datingApp} life={life} busy={busy}
+  const datingDialog = datingApp && !life.pending && !life.notices.length && <DatingDialog key={datingApp} source={datingApp} life={life} busy={busy}
     onClose={() => setDatingApp(undefined)} search={(preferences) => {
       setDatingApp(undefined);
       void dispatch({ type: 'dating-match', source: datingApp, preferences });
@@ -3032,7 +3121,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         <PageGroup title="Discover">{datingControls(life).map(activityRow)}</PageGroup>
         <PageGroup title="Casual Encounters">{activityRow(hookupControl(life))}
           <MenuRow icon="classroom" title="Threesome" detail={issue ?? 'Invite two adults'}
-            disabled={busy || !!issue} chevron onClick={() => go('threesome')} />
+            disabled={busy || !!issue} opensDialog onClick={() => setLovePopup('threesome')} />
         </PageGroup>
         <PageGroup title="Your Love Life">
           <MenuRow icon="loveLetter" title="My Love Life" detail="See your matches and partners" chevron onClick={() => go('love-life', 'love')} />
@@ -3041,6 +3130,10 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
             chevron onClick={() => go('reproductive-care')} />
         </PageGroup>
         {datingDialog}
+        {lovePopup === 'threesome' && !life.pending && !life.notices.length &&
+          <ThreesomeDialog life={life} onClose={() => setLovePopup(undefined)} />}
+        {(lovePopup === 'date' || lovePopup === 'hookup') && !life.pending && !life.notices.length &&
+          <LoveSearchDialog key={lovePopup} kind={lovePopup} life={life} onClose={() => setLovePopup(undefined)} />}
       </>;
     }
     case 'threesome':

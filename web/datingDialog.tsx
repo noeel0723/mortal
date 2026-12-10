@@ -13,16 +13,15 @@ export function DatingDialog({ source, life, busy, onClose, search }: {
   source: DatingAppSource; life: Life; busy: boolean; onClose: () => void; search: (preferences: DatingPreferences) => void;
 }) {
   const [preferences, setPreferences] = useState<DatingPreferences>(defaultDatingPreferences);
-  return <DetailDialog title={datingApps[source].label} eventCategory="Love" titleIcon={<Icon name={datingApps[source].icon} />} onDismiss={onClose}>
-    <form className="field-grid dating-filters" onSubmit={(event) => {
+  return <DetailDialog title={datingApps[source].label} eventCategory="Love" variant="activity"
+    titleIcon={<Icon name={datingApps[source].icon} />} onDismiss={onClose}>
+    <form className="activity-form field-grid" onSubmit={(event) => {
       event.preventDefault();
       if (!busy) search(preferences);
     }}>
-      <p className="dating-dialog-prompt">What kind of person are you looking for?</p>
-      <div className="dating-dialog-summary">
-        <Rows items={[{ label: 'Dating interest', value: loveInterestLabel(life) },
-          { label: 'Your Net Worth', value: money(estate(life).total) }]} />
-      </div>
+      <p>What kind of person are you looking for?</p>
+      <Rows items={[{ label: 'Dating interest', value: loveInterestLabel(life) },
+        { label: 'Your Net Worth', value: money(estate(life).total) }]} />
       <label>Preferred Age
         <select value={preferences.age} onChange={(event) => setPreferences({ ...preferences, age: event.target.value as DatingPreferences['age'] })}>
           {Object.entries(datingAgeOptions).map(([id, { label }]) => <option key={id} value={id}>{label}</option>)}

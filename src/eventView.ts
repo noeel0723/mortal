@@ -302,14 +302,15 @@ export function eventPopup(life: Life): EventPopup | undefined {
         `I’m open to ${guest.name}’s invitation. We still have to agree on protection before anything happens. ` :
         `I’m ready to ask ${guest.name} about going further. We both have to agree, including on protection. `) : '';
       return {
-        key: `decision-${event.id}`, title: 'Choose Protection', category: categories.health,
+        key: `decision-${event.id}`, title: 'Choose Protection', titleIcon: 'medical', category: loveCategory,
+        dismiss: { type: 'choose', event: protectionEvent, choice: 'pass' },
         ...eventParticipants(life, life.social.pendingPerson, life.social.pendingGuest),
         text: afterpartyContext + (guest ? '' : 'Everyone must agree before continuing. ') + 'Barrier protection reduces STI and pregnancy risk.' +
           (birthControlActive(life) ? ' My birth control plan reduces pregnancy risk only.' : '') +
           (canPay ? '' : ' My balance does not cover barrier protection.'),
         actions: event.choices.map(({ id, label, emoji }) => ({
           label: id === 'barrier' ? `${label} · ${money(quote)}` : label, icon: emoji,
-          tone: id === 'barrier' ? 'primary' : 'quiet', disabled: id === 'barrier' && !canPay,
+          tone: id === 'barrier' ? 'primary' : undefined, disabled: id === 'barrier' && !canPay,
           action: { type: 'choose', event: protectionEvent, choice: id },
         })),
       };
@@ -321,6 +322,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
       return {
         key: `decision-${event.id}-${person.id}`, title: 'A Potential Date', titleIcon: 'rose', text: intro, special: 'match',
         category: loveCategory,
+        dismiss: { type: 'choose', event: event.id, choice: 'pass' },
         portrait: { gender: person.gender, appearance: person.appearance, name: person.name, age: person.age,
           role: `${en.age(person.age)} · ${genderLabels[person.gender]} · ${person.occupation}` },
         profileRows: [
@@ -337,7 +339,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
         actions: event.choices.map((choice) => ({
           label: choice.id === 'like' ? `Ask ${objectPronoun} Out` : 'Not Interested',
           icon: choice.id === 'like' ? 'rose' : 'decline',
-          tone: choice.id === 'like' ? 'primary' : 'quiet',
+          tone: choice.id === 'like' ? 'primary' : undefined,
           action: { type: 'choose', event: event.id, choice: choice.id },
         })),
       };
@@ -378,6 +380,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
       hookup || event.id === 'social-threesome' ? 'blackHeart' :
       event.id === 'social-space' ? 'walk' :
       isLoveEvent ? 'rose' : undefined;
+    const cancellableLoveEvent = isLoveEvent && event.choices.some(({ id }) => id === 'pass');
     return {
       key: `decision-${event.id}`, title: meeting?.title ?? (event.id === 'social-affair' ? 'Caught Dating' :
         event.id === 'social-dating-match' ? 'A Potential Date' :
@@ -388,6 +391,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
         event.id === 'social-expectations' ? 'Relationship Expectations' : event.id === 'social-friend-aid' ? 'A Friend Offers Help' :
           event.id === 'social-celebrate-promotion' ? 'An Invitation to Celebrate' : hookup ? 'Hook Up' : eventTitle(event.id.replace(/^social-/, ''))),
       ...(loveTitleIcon ? { titleIcon: loveTitleIcon } : {}),
+      ...(cancellableLoveEvent ? { dismiss: { type: 'choose' as const, event: event.id, choice: 'pass' } } : {}),
       text: meeting?.intro ?? (person && !contactHookup && !(isIntimacyEvent(event.id) && life.usedActions.includes(afterpartyInvitation)) ?
         `${person.name} ${event.text}` : social ? socialEventText(life, event) : eventStory(life, event)),
       category: isLoveEvent ? loveCategory : categories[event.category],
@@ -471,7 +475,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
         { label: 'Remain Acquaintances', icon: 'person', action: answer('acquaintances') },
         { label: 'Express Romantic Interest', icon: 'rose', action: answer('romantic-interest'),
           disabled: !matchesDeclaredLoveInterest(life, person.gender) },
-        { label: 'End Communication', icon: 'exit', action: answer('end-contact'), tone: 'quiet' },
+        { label: 'End Communication', icon: 'exit', action: answer('end-contact') },
       ],
     };
   }
