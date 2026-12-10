@@ -4,7 +4,7 @@ import { policyForCity, policyForCountry, schoolStartAges } from '../data/nation
 import { localExpense, programTuition } from './pricing.ts';
 import { currentResidency } from './residency.ts';
 import { worldForCity } from './internationalWorld.ts';
-import { schoolClub } from '../data/schoolClubs.ts';
+import { clubDisplayName, schoolClub } from '../data/schoolClubs.ts';
 import { offerAcademicDecision } from './academicDecisions.ts';
 import { meetsProgramPrerequisite, qualificationRank } from './academicRequirements.ts';
 import { jobById } from '../data/jobs.ts';
@@ -447,7 +447,7 @@ export function performAcademicAction(life: Life, action: AcademicAction, immigr
   } else if (action.type === 'drop-out') {
     const enrollment = life.academic.enrollment!;
     const label = isSchoolStage(enrollment.level) ? institutionName(enrollment.institutionId) : academicProgramName(enrollment.programId);
-    const hadClub = enrollment.extracurricular ? schoolClub(enrollment.extracurricular).name : undefined;
+    const hadClub = enrollment.extracurricular ? clubDisplayName(enrollment.extracurricular, enrollment.level) : undefined;
     const hadAid = !!scholarshipFor(life, enrollment.id);
     if (isSchoolStage(enrollment.level)) life.academic.leftSchool = true;
     recordCompletion(life, enrollment, 'withdrawn');

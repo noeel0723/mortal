@@ -1,5 +1,5 @@
 import { institutionById, programById, schoolCampusById, schoolCohortId } from '../data/academics.ts';
-import { clubOffered, isSchoolClubId } from '../data/schoolClubs.ts';
+import { clubValidForStage, isSchoolClubId } from '../data/schoolClubs.ts';
 import { academicDecisionIds, academicLevels, educationPaths, scholarshipKinds, tuitionFunding } from '../engine/academicTypes.ts';
 import { currentClass, findContact, isPeer, isSchoolStage } from '../engine/school.ts';
 import { isParent } from '../engine/npcs.ts';
@@ -102,7 +102,7 @@ export function validAcademicState(value: unknown, birthYear: number, year: numb
     (enrollment.improvementPlan !== undefined && enrollment.improvementPlan !== true) ||
     (enrollment.clubPerformance !== undefined && (!enrollment.extracurricular || !stat(enrollment.clubPerformance))) ||
     (enrollment.extracurricular !== undefined &&
-      (!isSchoolClubId(enrollment.extracurricular) || !clubOffered(enrollment.level as typeof academicLevels[number], enrollment.extracurricular))) ||
+      (!isSchoolClubId(enrollment.extracurricular) || !clubValidForStage(enrollment.level as typeof academicLevels[number], enrollment.extracurricular))) ||
     (enrollment.clubYears !== undefined && (!enrollment.extracurricular || !int(enrollment.clubYears, 1, 115))) ||
     (enrollment.clubLeader !== undefined && (enrollment.clubLeader !== true || !int(enrollment.clubYears, 2, 115)))) return false;
   if (isSchoolStage(enrollment.level)) {
