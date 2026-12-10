@@ -4,10 +4,12 @@ import { annualCarePayment } from './engine/advancedMedical.ts';
 import { coverageCatalog } from './engine/advancedMedicalTypes.ts';
 import { bankAvailability, creditScore, lendingIssue, loanApplicationIssue, loanBalance, loanFirstDue, loanName, quoteLoan, repaymentIssue, savingsInterest, savingsIssue, savingsRate } from './engine/banking.ts';
 import { bondIncome, investmentName, investmentIssue, investmentPrice, saleInvestmentQuote } from './engine/investments.ts';
-import { employeePensionContribution, pensionClaimAge, pensionEntitlement, pensionMinimumYears } from './engine/pension.ts';
+import { employeePensionContribution, multiCountryPensionRates, pensionClaimAge, pensionEntitlement, pensionMinimumYears } from './engine/pension.ts';
+import type { PensionEarningsSlice } from './engine/pension.ts';
 import { ownedAssets, rentalQuote, rentalTurnover } from './engine/property.ts';
 import { annualChildcare } from './engine/familyLife.ts';
-import { livingBudget, nationalIncomeDeductions, outstanding, projectedSalary } from './engine/finance.ts';
+import { carriedIncome, estimateIncomeTaxes, livingBudget, outstandingLiving, projectedSalary } from './engine/finance.ts';
+import type { Transaction } from './engine/financeTypes.ts';
 import { playerPatient } from './engine/healthTypes.ts';
 import { worldForCity } from './engine/internationalWorld.ts';
 import { activeNpcCustody, caregiverAvailable, childPlacement } from './engine/legalStatus.ts';
@@ -19,7 +21,7 @@ import { petCity, petOwner, petRecords } from './engine/petOwnership.ts';
 import { activePrison } from './engine/prisonState.ts';
 import { employerById } from './data/employers.ts';
 import { countryOf } from './data/geography.ts';
-import { policyForCity, policyForCountry } from './data/nationalPolicies.ts';
+import { policyForCity } from './data/nationalPolicies.ts';
 import { petBreedFor } from './data/petBreeds.ts';
 import { childSupportDue, dependentChildren, householdContribution } from './engine/household.ts';
 import { healthExpense, indexedCents, localExpense } from './engine/pricing.ts';
@@ -44,7 +46,7 @@ export function estateRows(life: Life) {
     { label: 'Savings deposits', value: money(value.savings) }, { label: 'Investment value', value: money(value.portfolio) },
     { label: 'Total liquid wealth', value: money(value.liquid) }, { label: 'Property value', value: money(value.property) },
     { label: 'Vehicle value', value: money(value.vehicles) }, { label: 'Loan balances and interest', value: money(value.loans) },
-    { label: 'Unpaid living bills', value: money(value.arrears) },
+    { label: 'Unpaid bills & arrears', value: money(value.arrears) },
     ...(value.legal ? [{ label: 'Unpaid legal obligations', value: money(value.legal) }] : []),
     { label: 'Total liabilities', value: money(value.liabilities) },
   ];
@@ -85,14 +87,27 @@ export function annualFinanceProjection(life: Life) {
   let loanPayments = 0;
   let employeePension = 0;
 
+  const rentalReceipts: Transaction[] = [];
+
   if (adult) {
     pension = !salary && life.career.retiredYear !== null && life.character.age >= pensionClaimAge(life) ?
       pensionEntitlement(life, life.character.age) : 0;
     for (const asset of ownedAssets(life)) {
-      if (!asset.rental?.offered || !asset.rental.occupied) continue;
+      if (!asset.rental?.offered) continue;
       const quote = rentalQuote(life, asset);
-      rent += quote.rent;
-      rentalTurnoverAmount += Math.min(rentalTurnover(asset, quote.rent), quote.rent);
+      const occProb = Math.max(.18, Math.min(.92, (quote.demand + (asset.rental.occupied ? 10 : 0)) / 100));
+      const expectedRent = Math.round(quote.rent * occProb);
+      if (expectedRent > 0) {
+        rent += expectedRent;
+        rentalReceipts.push({
+          year: life.year + 1,
+          label: 'Estimated rental income',
+          amount: expectedRent,
+          category: 'rental-income',
+          incomeSources: [{ country: countryOf(asset.city), amount: expectedRent }],
+        });
+      }
+      rentalTurnoverAmount += Math.min(Math.round(rentalTurnover(asset, quote.rent) * occProb), expectedRent);
     }
     savingsInterestAmount = savingsInterest(life);
     bondIncomeAmount = bondIncome(life);
@@ -107,7 +122,7 @@ export function annualFinanceProjection(life: Life) {
     const childcareSupport = childcareGross && policy.family.childcareSupport ?
       Math.round(childcareGross * policy.family.childcareSupport / 100) : 0;
     netChildcare = childcareGross - childcareSupport;
-    sharedBillsOffset = householdContribution(life, housing, foodUtilities, childcareGross, salary || pension)?.amount ?? 0;
+    sharedBillsOffset = householdContribution(life, housing, foodUtilities, netChildcare, salary || pension)?.amount ?? 0;
 
     for (const child of dependentChildren(life)) {
       const placement = childPlacement(life, child.id);
@@ -128,7 +143,8 @@ export function annualFinanceProjection(life: Life) {
       } else {
         const profile = npcProfile(life, other);
         const factor = custody.residence === 'shared' ? .045 : .09;
-        childSupportReceived += Math.min(profile.savings, 3600, Math.round(profile.income * factor));
+        const spare = Math.max(0, profile.savings - Math.floor(profile.commitments * .5));
+        childSupportReceived += Math.min(spare, 3600, Math.round(profile.income * factor));
       }
     }
 
@@ -145,10 +161,19 @@ export function annualFinanceProjection(life: Life) {
     }
 
     if (salary > 0) {
-      const primaryEmployer = salaryPlan.paidWork && (!salaryPlan.departure || salaryPlan.currentPay >= salaryPlan.departurePay) ?
-        salaryPlan.paidWork.employerId : salaryPlan.departure?.employerId;
-      const employerCountry = primaryEmployer ? countryOf(employerById.get(primaryEmployer)!.city) : countryOf(life.character.city);
-      employeePension = employeePensionContribution(salary, policyForCountry(employerCountry).pension);
+      const slices: PensionEarningsSlice[] = [];
+      if (salaryPlan.departure && salaryPlan.departurePay > 0) {
+        slices.push({ country: countryOf(employerById.get(salaryPlan.departure.employerId)!.city), amount: salaryPlan.departurePay });
+      }
+      if (salaryPlan.paidWork && salaryPlan.currentPay > 0) {
+        slices.push({ country: countryOf(employerById.get(salaryPlan.paidWork.employerId)!.city), amount: salaryPlan.currentPay });
+      }
+      if (slices.length > 0) {
+        const resolved = multiCountryPensionRates(slices, countryOf(life.character.city));
+        employeePension = indexedCents(resolved.gross, resolved.employeeRate);
+      } else {
+        employeePension = employeePensionContribution(salary, policy.pension);
+      }
     }
   }
 
@@ -185,10 +210,45 @@ export function annualFinanceProjection(life: Life) {
     enrollment.funding !== 'parents' && enrollment.funding !== 'student-loan' ?
     Math.max(0, termCost(life, enrollment)) : 0;
 
-  const taxableInvestment = savingsInterestAmount + bondIncomeAmount;
-  const deductions = salary > 0 || adult ?
-    nationalIncomeDeductions(policy, { earnings: salary, rent, investment: taxableInvestment, pension }) :
-    { tax: 0, employee: 0 };
+  const projectedReceipts: Transaction[] = [
+    ...life.transactions.filter((item) => item.year === life.year && carriedIncome(item.category)),
+    ...rentalReceipts,
+  ];
+  if (salaryPlan.departure && salaryPlan.departurePay > 0) {
+    projectedReceipts.push({
+      year: life.year + 1,
+      label: 'Estimated final salary',
+      amount: salaryPlan.departurePay,
+      category: 'salary',
+      incomeSources: [{ country: countryOf(employerById.get(salaryPlan.departure.employerId)!.city), amount: salaryPlan.departurePay }],
+    });
+  }
+  if (salaryPlan.paidWork && salaryPlan.currentPay > 0) {
+    projectedReceipts.push({
+      year: life.year + 1,
+      label: 'Estimated salary',
+      amount: salaryPlan.currentPay,
+      category: 'salary',
+      incomeSources: [{ country: countryOf(employerById.get(salaryPlan.paidWork.employerId)!.city), amount: salaryPlan.currentPay }],
+    });
+  }
+  if (bondIncomeAmount > 0) {
+    projectedReceipts.push({ year: life.year + 1, label: 'Estimated bond income', amount: bondIncomeAmount, category: 'investment-income' });
+  }
+  if (savingsInterestAmount > 0) {
+    projectedReceipts.push({
+      year: life.year + 1,
+      label: 'Estimated savings interest',
+      amount: 0,
+      category: 'savings-interest',
+      detail: { kind: 'savings', delta: savingsInterestAmount },
+    });
+  }
+  if (pension > 0) {
+    projectedReceipts.push({ year: life.year + 1, label: 'Estimated pension', amount: pension, category: 'pension-income' });
+  }
+  const taxBreakdown = salary > 0 || adult || projectedReceipts.length > 0 ? estimateIncomeTaxes(life, projectedReceipts) : null;
+  const deductions = { tax: taxBreakdown?.totalTax ?? 0, employee: taxBreakdown?.totalEmployeeSocial ?? 0 };
 
   // Bank Balance cash income excludes savings interest, which is credited directly to Savings.
   const annualIncome = salary + prisonWork + pension + rent + bondIncomeAmount + childSupportReceived;
@@ -209,17 +269,28 @@ export function annualFinanceProjection(life: Life) {
 }
 
 export function unpaidObligations(life: Life) {
-  const livingBills = outstanding(life);
+  const livingBills = outstandingLiving(life);
+  const taxArrears = life.finance.taxArrears ?? 0;
+  const supportArrears = life.finance.supportArrears ?? 0;
+  const enrollment = life.academic.enrollment;
+  const tuitionDue = enrollment && isTuitionDue(enrollment) ? Math.max(0, termCost(life, enrollment)) : 0;
   const defaultedLoans = life.wealth.loans.filter((loan) => loan.status === 'defaulted').reduce((sum, loan) => sum + loanBalance(loan), 0);
   const overdueLoans = life.wealth.loans.filter((loan) => loan.status === 'active' && (loan.overduePrincipal > 0 || loan.interestDue > 0))
     .reduce((sum, loan) => sum + loan.overduePrincipal + loan.interestDue, 0);
   const legal = unpaidLegalDebt(life);
   const rows: { label: string; value: string }[] = [];
   if (livingBills > 0) rows.push({ label: 'Unpaid living bills', value: money(livingBills) });
+  if (taxArrears > 0) rows.push({ label: 'Unpaid taxes & contributions', value: money(taxArrears) });
+  if (supportArrears > 0) rows.push({ label: 'Child support arrears', value: money(supportArrears) });
+  if (tuitionDue > 0) rows.push({ label: 'Current tuition due', value: money(tuitionDue) });
   if (defaultedLoans > 0) rows.push({ label: 'Loans in default', value: money(defaultedLoans) });
   if (overdueLoans > 0) rows.push({ label: 'Overdue loan balance', value: money(overdueLoans) });
   if (legal > 0) rows.push({ label: 'Outstanding legal obligations', value: money(legal) });
-  return { livingBills, defaultedLoans, overdueLoans, legal, total: livingBills + legal + defaultedLoans + overdueLoans, rows };
+  return {
+    livingBills, taxArrears, supportArrears, tuitionDue, defaultedLoans, overdueLoans, legal,
+    total: livingBills + taxArrears + supportArrears + tuitionDue + legal + defaultedLoans + overdueLoans,
+    rows,
+  };
 }
 
 export function currentFinanceSummary(life: Life) {
@@ -359,13 +430,11 @@ export type FinancialDetailsView = {
 };
 
 function signedMoney(amount: number) {
-  const dollars = Math.round(amount / 100);
-  return dollars > 0 ? `+${money(amount)}` : money(amount);
+  return amount > 0 ? `+${money(amount)}` : money(amount);
 }
 
 function amountTone(amount: number): 'positive' | 'negative' | 'neutral' {
-  const dollars = Math.round(amount / 100);
-  return dollars > 0 ? 'positive' : dollars < 0 ? 'negative' : 'neutral';
+  return amount > 0 ? 'positive' : amount < 0 ? 'negative' : 'neutral';
 }
 
 export function financialDetailsView(life: Life): FinancialDetailsView {
@@ -441,7 +510,7 @@ export function financialDetailsView(life: Life): FinancialDetailsView {
   if (summary.liabilities > 0 || life.wealth.loans.length > 0 || life.character.age >= 18) {
     const debtParts: string[] = [];
     if (activeLoans > 0) debtParts.push(`${activeLoans} active ${activeLoans === 1 ? 'loan' : 'loans'}`);
-    if (summary.arrears > 0) debtParts.push(`bills ${money(summary.arrears)}`);
+    if (summary.arrears > 0) debtParts.push(`arrears ${money(summary.arrears)}`);
     if (summary.legal) debtParts.push(`legal ${money(summary.legal)}`);
     breakdown.push({
       key: 'debts', icon: 'bank', label: 'Loans & Debts',
@@ -531,7 +600,7 @@ export function loanView(life: Life) {
   });
   const full = (amount: number) => money(amount);
   return {
-    credit: [{ label: 'Creditworthiness', value: `${creditScore(life)}/100` }, { label: 'Essential bills owed', value: money(estate(life).arrears) }],
+    credit: [{ label: 'Creditworthiness', value: `${creditScore(life)}/100` }, { label: 'Unpaid bills & arrears', value: money(estate(life).arrears) }],
     offer: offer ? { rows: [{ label: 'Principal', value: money(offer.principal) }, { label: 'Fixed annual interest', value: rate(offer.rate) },
       { label: 'Annual installment', value: money(offer.installment) }, { label: 'Term', value: `${offer.term} years` }, { label: 'Expires', value: 'Next Age Up' }],
     controls: [encodedControl(life, { label: 'Accept Loan Offer', icon: 'accept', detail: `${money(offer.principal)} now · ${money(offer.installment)} per year`,

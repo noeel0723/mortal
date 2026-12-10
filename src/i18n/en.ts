@@ -25,8 +25,16 @@ const wholeCurrency = new Intl.NumberFormat('en', {
   style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol',
   minimumFractionDigits: 0, maximumFractionDigits: 0,
 });
+const exactCurrency = new Intl.NumberFormat('en', {
+  style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol',
+  minimumFractionDigits: 2, maximumFractionDigits: 2,
+});
 
 export const money = (amount: number) => {
-  const dollars = Math.round(amount / 100);
-  return wholeCurrency.format(dollars === 0 ? 0 : dollars);
+  if (!Number.isFinite(amount)) return '$0';
+  const cents = Math.round(amount);
+  if (cents === 0) return wholeCurrency.format(0);
+  return Math.abs(cents) % 100 === 0
+    ? wholeCurrency.format(cents / 100)
+    : exactCurrency.format(cents / 100);
 };

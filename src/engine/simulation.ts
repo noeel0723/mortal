@@ -27,7 +27,7 @@ import { advanceConnections, applyConnection } from './connectionActions.ts';
 import { discoveryEvent, searchDatingPool, updateDatingProfile } from './datingDiscovery.ts';
 import { answerCasualFollowup } from './casualConnections.ts';
 import { recordContactDeath, recordPlayerDeath, respondToDeath } from './death.ts';
-import { annualFinance } from './finance.ts';
+import { settleAnnualCore, settleAnnualObligations } from './finance.ts';
 import { postFreelanceAd } from './freelance.ts';
 import { enqueueNotice, eventTitle, recordNotice, resultMeter } from './eventNotices.ts';
 import { recordStudyPractice, studyPracticeBenefit } from './academicFeedback.ts';
@@ -219,19 +219,24 @@ function ageUp(life: Life) {
     settlePrisonYear(life);
   }
   reconcileCustody(life);
-  annualFinance(life, elapsedAge);
-  closeCareerYear(life);
   const elapsedWorld = life.world;
   const elapsedCountries = { ...life.international?.archivedWorlds };
   progressWorlds(life);
-  const medicalCause = advanceIllnesses(life, age < maxAge);
-  advanceReproductiveHealth(life);
+  // Settle NPC finances first so household contributions and child support reflect the elapsed period's actual balances.
   advanceNpcLives(life, elapsedWorld, elapsedCountries);
   advanceNpcJustice(life, false);
   reassessLegalCare(life);
   if (incarceratedYear) reconcilePrisonCare(life);
+  // Annual Financial Settlement — Tiers 1–3: Income → Mandatory Deductions → Essential Expenses.
+  const annualSettlement = settleAnnualCore(life, elapsedAge, incarceratedYear);
+  closeCareerYear(life);
+  // Tier 4 — Essential Care (medical treatment plans/coverage & pet care) before non-essential obligations.
+  const medicalCause = advanceIllnesses(life, age < maxAge);
+  advanceReproductiveHealth(life);
   reconcileNpcPetCare(life);
   advancePets(life, elapsedWorld, elapsedCountries);
+  // Tier 5 — Financial Obligations (unpaid taxes, living arrears, child support, loans).
+  settleAnnualObligations(life, annualSettlement);
   reconcileCustody(life);
   advanceNeighborhood(life);
   advanceClubMemberships(life);

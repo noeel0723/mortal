@@ -85,19 +85,79 @@ export function pensionClaimAge(life: Life) {
   return eligible.length ? Math.min(...eligible) : policyForCity(life.character.city).pension.eligibilityAge;
 }
 
-export function settlePension(life: Life, gross: number, elapsedAge: number, country = countryOf(life.character.city)) {
+export type PensionEarningsSlice = { country: CountryId; amount: number };
+
+export function multiCountryPensionRates(slices: readonly PensionEarningsSlice[], fallbackCountry: CountryId) {
+  const valid = slices.filter(({ amount }) => amount > 0);
+  const gross = valid.reduce((sum, { amount }) => sum + amount, 0);
+  if (gross <= 0) {
+    const policy = policyForCountry(fallbackCountry).pension;
+    return { gross: 0, country: fallbackCountry, employeeRate: Math.round(policy.employee * 100), employerRate: Math.round(policy.employer * 100) };
+  }
+  const byCountry = new Map<CountryId, number>();
+  for (const { country, amount } of valid) byCountry.set(country, (byCountry.get(country) ?? 0) + amount);
+  let primaryCountry = fallbackCountry;
+  let largest = -1;
+  let weightedEmployee = 0;
+  let weightedEmployer = 0;
+  for (const [country, amount] of byCountry) {
+    if (amount > largest) {
+      largest = amount;
+      primaryCountry = country;
+    }
+    const policy = policyForCountry(country).pension;
+    weightedEmployee += amount * Math.round(policy.employee * 100);
+    weightedEmployer += amount * Math.round(policy.employer * 100);
+  }
+  return {
+    gross,
+    country: primaryCountry,
+    employeeRate: Math.round(weightedEmployee / gross),
+    employerRate: Math.round(weightedEmployer / gross),
+  };
+}
+
+export function settlePensionIncome(life: Life, hasWorkEarnings: boolean, elapsedAge: number) {
   const pension = life.wealth.pension;
-  const policy = policyForCountry(country).pension;
   pension.lastBenefit = 0;
-  if (gross > 0) {
-    const rates = { employee: Math.round(policy.employee * 100), employer: Math.round(policy.employer * 100) };
-    const employer = indexedCents(gross, rates.employer);
-    const employee = -postTransaction(life, 'Employee pension contribution', -employeePensionContribution(gross, policy), 'pension-contribution', { kind: 'pension', employer });
-    pension.credits.push({ year: life.year, salary: gross, employee, employer, country, rates });
-  } else if (elapsedAge >= pensionClaimAge(life) && life.career.retiredYear !== null && life.career.retiredYear < life.year) {
+  if (hasWorkEarnings || life.character.causeOfDeath) return 0;
+  if (elapsedAge >= pensionClaimAge(life) && life.career.retiredYear !== null && life.career.retiredYear < life.year) {
     const sources = regionalPensionBenefits(life, elapsedAge);
     const payment = sources.reduce((sum, { amount }) => sum + amount, 0);
-    pension.lastBenefit = postTransaction(life, 'Annual retirement pension', payment, 'pension-income', undefined, sources);
-    pension.benefitsPaid += pension.lastBenefit;
+    if (payment > 0) {
+      pension.lastBenefit = postTransaction(life, 'Annual retirement pension', payment, 'pension-income', undefined, sources);
+      pension.benefitsPaid += pension.lastBenefit;
+    }
+  }
+  return pension.lastBenefit;
+}
+
+export function settlePensionContribution(
+  life: Life, gross: number, country = countryOf(life.character.city), slices?: readonly PensionEarningsSlice[],
+) {
+  const pension = life.wealth.pension;
+  if (gross <= 0 || pension.credits.some((entry) => entry.year === life.year)) return { due: 0, paid: 0 };
+  const resolved = slices?.length
+    ? multiCountryPensionRates(slices, country)
+    : (() => {
+      const policy = policyForCountry(country).pension;
+      return { gross, country, employeeRate: Math.round(policy.employee * 100), employerRate: Math.round(policy.employer * 100) };
+    })();
+  if (resolved.gross <= 0) return { due: 0, paid: 0 };
+  const rates = { employee: resolved.employeeRate, employer: resolved.employerRate };
+  const employer = indexedCents(resolved.gross, rates.employer);
+  const employeeDue = indexedCents(resolved.gross, rates.employee);
+  if (life.character.bank < employeeDue) return { due: employeeDue, paid: 0 };
+  const paid = -postTransaction(life, 'Employee pension contribution', -employeeDue, 'pension-contribution', { kind: 'pension', employer });
+  pension.credits.push({ year: life.year, salary: resolved.gross, employee: paid, employer, country: resolved.country, rates });
+  return { due: employeeDue, paid };
+}
+
+export function settlePension(life: Life, gross: number, elapsedAge: number, country = countryOf(life.character.city), slices?: readonly PensionEarningsSlice[]) {
+  if (gross > 0) {
+    life.wealth.pension.lastBenefit = 0;
+    settlePensionContribution(life, gross, country, slices);
+  } else {
+    settlePensionIncome(life, false, elapsedAge);
   }
 }

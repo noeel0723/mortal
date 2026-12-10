@@ -135,7 +135,7 @@ export function hasSharedEssentials(life: Life, id: string) {
     !!spouse?.alive && !activeNpcCustody(life, spouse.id) && spouse.city === life.character.city;
 }
 
-export function householdContribution(life: Life, housing: number, food: number, childcare: number,
+export function householdContribution(life: Life, housing: number, food: number, netChildcare: number,
   income = life.career.current?.salary ?? life.wealth.pension.lastBenefit) {
   const shared = life.social.household;
   if (!shared || !hasSharedEssentials(life, shared.spouse)) return;
@@ -143,18 +143,28 @@ export function householdContribution(life: Life, housing: number, food: number,
   const profile = npcProfile(life, spouse);
   const fraction = shared.contribution === 'proportional' ? profile.income / Math.max(1, profile.income + income) :
     shared.contribution === 'primary' ? (profile.income > income ? .8 : .2) : .5;
-  const total = housing + food + (shared.contribution === 'essentials' ? 0 : childcare);
-  return { spouse, amount: Math.min(profile.savings, Math.round(total * fraction)) };
+  const total = housing + food + (shared.contribution === 'essentials' ? 0 : netChildcare);
+  const expected = Math.round(total * fraction);
+  const disposableSavings = Math.max(0, profile.savings - profile.commitments);
+  const unemployed = profile.status !== 'employed' && profile.income <= 0;
+  const capacity = unemployed ? Math.floor(disposableSavings * .5) : disposableSavings;
+  return { spouse, expected, amount: Math.min(capacity, expected) };
 }
 
-export function householdCosts(life: Life, housing: number, food: number, childcare: number) {
-  const contribution = householdContribution(life, housing, food, childcare);
-  if (!contribution) return 0;
-  const { spouse, amount } = contribution;
+export function householdCosts(life: Life, housing: number, food: number, netChildcare: number,
+  actualIncome?: number) {
+  const contribution = householdContribution(life, housing, food, netChildcare, actualIncome);
+  if (!contribution) return { paid: 0, expected: 0, spouse: undefined };
+  const { spouse, expected, amount } = contribution;
   const profile = ensureNpc(life, spouse);
-  const paid = postTransaction(life, `${spouse.name} contributed to shared household bills`, amount, 'relationships');
+  const paid = amount > 0 ? postTransaction(life, `${spouse.name} contributed to shared household bills`, amount, 'relationships') : 0;
   profile.savings -= paid;
-  return paid;
+  if (expected > 0 && paid === 0) {
+    record(life, 'finance', `${spouse.name} could not contribute to shared household bills this year.`);
+  } else if (expected > 0 && paid < expected) {
+    record(life, 'finance', `${spouse.name} could only cover part of their agreed share of household bills this year.`);
+  }
+  return { paid, expected, spouse };
 }
 
 export const childStaysWithPlayer = (life: Life, id: string) => !childPlacement(life, id) && life.social.custody?.[id]?.residence !== 'other';
@@ -172,7 +182,28 @@ export function childSupportDue(life: Life, income: number, id: string) {
     Math.min(3600, Math.round(income * .09)) : 0;
 }
 
-export function settleChildSupport(life: Life) {
+export function settleIncomingChildSupport(life: Life) {
+  let received = 0;
+  for (const child of dependentChildren(life)) {
+    if (childPlacement(life, child.id)) continue;
+    const custody = life.social.custody?.[child.id];
+    const other = findContact(life, custody?.other);
+    if (!custody || custody.residence === 'other' || !other?.alive || activeNpcCustody(life, other.id)) continue;
+    const profile = ensureNpc(life, other);
+    const factor = custody.residence === 'shared' ? .045 : .09;
+    const spare = Math.max(0, profile.savings - Math.floor(profile.commitments * .5));
+    const support = Math.min(spare, 3600, Math.round(profile.income * factor));
+    if (support <= 0) continue;
+    const paid = postTransaction(life, `Child support for ${child.name} from ${other.name}`, support, 'relationships');
+    profile.savings -= paid;
+    received += paid;
+  }
+  return received;
+}
+
+export function settleOutgoingChildSupport(life: Life, actualIncome?: number) {
+  let totalDue = 0;
+  let totalPaid = 0;
   for (const child of dependentChildren(life)) {
     const placement = childPlacement(life, child.id);
     if (placement) {
@@ -180,28 +211,37 @@ export function settleChildSupport(life: Life) {
       if (placement !== 'family-services' && !caregiverAvailable(life, caregiver)) continue;
       const earned = life.transactions.filter((transaction) => transaction.year === life.year && transaction.category === 'prison-work')
         .reduce((sum, item) => sum + item.amount, 0);
-      const income = life.career.current?.salary ?? (life.wealth.pension.lastBenefit + earned);
+      const income = actualIncome ?? (life.career.current?.salary ?? (life.wealth.pension.lastBenefit + earned));
       const amount = Math.max(0, Math.min(3600, Math.round(income * .09)));
+      if (!amount) continue;
       const profile = caregiver && ensureNpc(life, caregiver);
       const due = profile ? Math.min(amount, Number.MAX_SAFE_INTEGER - profile.savings) : amount;
       const paid = -postTransaction(life, `Child support for ${child.name}`, -due, 'relationships');
       if (profile) profile.savings += paid;
+      totalDue += due;
+      totalPaid += paid;
+      if (due > paid) life.finance.supportArrears = (life.finance.supportArrears ?? 0) + (due - paid);
       continue;
     }
     const custody = life.social.custody?.[child.id];
     const other = findContact(life, custody?.other);
-    if (!custody || !other?.alive || activeNpcCustody(life, other.id)) continue;
+    if (!custody || custody.residence !== 'other' || !other?.alive || activeNpcCustody(life, other.id)) continue;
     const profile = ensureNpc(life, other);
-    const factor = custody.residence === 'shared' ? .045 : .09;
-    if (custody.residence === 'other') {
-      const income = life.career.current?.salary ?? life.wealth.pension.lastBenefit;
-      const due = childSupportDue(life, income, child.id);
-      profile.savings += -postTransaction(life, `Child support for ${child.name}`, -due, 'relationships');
-    } else {
-      const support = Math.min(profile.savings, 3600, Math.round(profile.income * factor));
-      profile.savings -= postTransaction(life, `Child support for ${child.name} from ${other.name}`, support, 'relationships');
-    }
+    const income = actualIncome ?? (life.career.current?.salary ?? life.wealth.pension.lastBenefit);
+    const due = childSupportDue(life, income, child.id);
+    if (!due) continue;
+    const paid = -postTransaction(life, `Child support for ${child.name}`, -due, 'relationships');
+    profile.savings += paid;
+    totalDue += due;
+    totalPaid += paid;
+    if (due > paid) life.finance.supportArrears = (life.finance.supportArrears ?? 0) + (due - paid);
   }
+  return { due: totalDue, paid: totalPaid };
+}
+
+export function settleChildSupport(life: Life, actualIncome?: number) {
+  settleIncomingChildSupport(life);
+  return settleOutgoingChildSupport(life, actualIncome);
 }
 
 export function familyPlanningWillingness(life: Life, person: Contact) {
@@ -311,11 +351,13 @@ export function applyHousehold(life: Life, action: HouseholdAction) {
     reconcileCustody(life);
     if (action.action === 'separate') relationshipEpisode(life, person.id, 'separation', -6, story);
   } else if (action.action === 'deposit') {
-    const partner = Math.min(profile.savings, action.amount);
+    const partner = Math.min(Math.max(0, profile.savings - profile.commitments), action.amount);
     household.savings.player += -postTransaction(life, 'My contribution to joint savings', -action.amount, 'relationships');
     household.savings.partner += partner;
     profile.savings -= partner;
-    story = `${person.name} and I deposited what we could and recorded our separate contributions.`;
+    story = partner === action.amount
+      ? `${person.name} and I deposited equal shares into joint savings and recorded our separate contributions.`
+      : `${person.name} and I deposited what we could and recorded our separate contributions.`;
   } else if (action.action === 'withdraw') {
     household.savings.player -= postTransaction(life, 'Withdrawal of my joint savings contributions', action.amount, 'relationships');
     story = `I withdrew part of my contributions to joint savings and told ${person.name}.`;

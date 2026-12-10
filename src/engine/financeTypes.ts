@@ -23,4 +23,9 @@ export type TransactionDetail = { kind: 'savings'; delta: number } | { kind: 'lo
 export type IncomeSource = { country: CountryId; amount: number };
 export type Transaction = { year: number; label: string; amount: number; category?: TransactionCategory; detail?: TransactionDetail;
   incomeSources?: IncomeSource[] };
-export type FinanceState = { lastSettledYear: number | null; arrears: Record<LivingCategory, number> };
+export type FinanceState = {
+  lastSettledYear: number | null;
+  arrears: Record<LivingCategory, number>;
+  taxArrears?: number;
+  supportArrears?: number;
+};

@@ -26,7 +26,7 @@ export function validWorld(value: unknown, year: number, birthYear: number) {
       !int(snapshot.output, ...worldBounds.output) || !int(snapshot.growth, ...worldBounds.growth) ||
       !int(snapshot.inflation, ...worldBounds.inflation) || !int(snapshot.priceIndex, ...worldBounds.priceIndex) ||
       !int(snapshot.unemployment, ...worldBounds.unemployment) || !int(snapshot.interest, ...worldBounds.interest) ||
-      (snapshot.wages !== undefined && !int(snapshot.wages, 8000, 15000)) ||
+      (snapshot.wages !== undefined && !int(snapshot.wages, 8000, 21000)) ||
       (snapshot.costOfLiving !== undefined && !int(snapshot.costOfLiving, ...worldBounds.localIndex)) ||
       (snapshot.medicalCost !== undefined && !int(snapshot.medicalCost, 8900, 12600)) ||
       ![snapshot.labor, snapshot.stability, snapshot.qualityOfLife, snapshot.education, snapshot.healthcare].every(score)) return false;

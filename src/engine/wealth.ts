@@ -1,5 +1,5 @@
 import { assetById } from '../data/shops.ts';
-import { livingCategories } from './financeTypes.ts';
+import { outstanding } from './finance.ts';
 import { legalObligations } from './justice.ts';
 import { civilRemaining } from './legalStatus.ts';
 import { currentAssetValue, ownedAssets } from './property.ts';
@@ -43,7 +43,7 @@ export function estate(life: Life): WealthValue {
   const portfolio = Object.entries(life.wealth.portfolio).reduce((sum, [id, holding]) =>
     sum + holding.units * investmentPrice(life, id as InstrumentId), 0);
   const loans = life.wealth.loans.reduce((sum, loan) => sum + loan.balance + loan.interestDue, 0);
-  const arrears = livingCategories.reduce((sum, category) => sum + life.finance.arrears[category], 0);
+  const arrears = outstanding(life);
   const legal = unpaidLegalDebt(life);
   const liquid = cash + savings + portfolio;
   const liabilities = loans + arrears + legal;

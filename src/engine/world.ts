@@ -154,8 +154,8 @@ export function advanceWorld(world: WorldState, year: number): WorldState {
     (change.healthcare - baseline.healthcare) * .2 + (baseline.unemployment - change.unemployment) / 105, .35));
   change.priceIndex = bounded(before.priceIndex * (1 + change.inflation / indexBase), worldBounds.priceIndex);
   change.output = bounded(before.output * (1 + change.growth / indexBase), worldBounds.output);
-  change.wages = bounded(move(before.wages ?? baseline.wages, baseline.wages + (change.priceIndex - indexBase) * .54 +
-    (change.labor - baseline.labor) * 14, .48), [8000, 15000]);
+  change.wages = bounded(move(before.wages ?? baseline.wages, baseline.wages + (change.priceIndex - indexBase) * .84 +
+    (change.labor - baseline.labor) * 14, .48), [8000, 21000]);
   change.medicalCost = bounded(move(before.medicalCost ?? indexBase, indexBase + (baseline.healthcare - before.healthcare) * 23 +
     sum('medicalCosts'), .44), [8900, 12600]);
 

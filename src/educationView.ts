@@ -223,7 +223,7 @@ function fundingControls(life: Life, cost: number, action: (funding: TuitionFund
   return ([
     { id: 'cash', label: 'Pay with Cash', icon: 'bank', detail: money(cost) },
     { id: 'parents', label: 'Ask Parents to Pay', icon: 'family', detail: 'Request help with this year’s tuition.' },
-    { id: 'student-loan', label: 'Student Loan', icon: 'bank', detail: `${money(cost)} · ${loan.rate / 100}% fixed · ${money(loan.installment)}/year for ${loan.term} years after leaving.` },
+    { id: 'student-loan', label: 'Student Loan', icon: 'bank', detail: `${money(cost)} · ${(loan.rate / 100).toFixed(2)}% fixed · ${money(loan.installment)}/year for ${loan.term} years after studies end.` },
   ] as const).map(({ id, label, icon, detail }) =>
     ({ ...academicControl(life, action(id), label, icon), detail }));
 }

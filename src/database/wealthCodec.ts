@@ -79,10 +79,12 @@ function validLoan(loan: PersonalLoan, minYear: number, life: Life) {
   let interestDue = 0;
   let overduePrincipal = 0;
   let missed = 0;
+  let legacyMissed = 0;
   let missedLifetime = 0;
   let principalPaid = 0;
   let interestPaid = 0;
   let defaulted = false;
+  let everDefaulted = false;
   let previousYear = loan.year;
   let annualYear = firstDue === null ? year : firstDue - 1;
   let earlyYear = -1;
@@ -113,14 +115,23 @@ function validLoan(loan: PersonalLoan, minYear: number, life: Life) {
     interestPaid += payment.interest;
     if (payment.kind === 'annual') {
       missed = payment.shortfall ? missed + 1 : 0;
+      legacyMissed = payment.shortfall ? legacyMissed + 1 : 0;
       if (payment.shortfall) missedLifetime++;
-      defaulted ||= missed >= 2;
+      if (missed >= 2) { defaulted = true; everDefaulted = true; }
+      else if (defaulted && payment.shortfall === 0 && overduePrincipal === 0 && interestDue === 0) defaulted = false;
+    } else if (defaulted && overduePrincipal === 0 && interestDue === 0) {
+      missed = 0;
+      defaulted = false;
     }
   }
   const paid = balance + interestDue === 0;
+  const expectedStatus = paid ? 'paid' : defaulted ? 'defaulted' : 'active';
+  const legacyDefaulted = !paid && everDefaulted && loan.status === 'defaulted';
+  const validMissed = loan.missed === (paid ? 0 : missed) || (legacyDefaulted && loan.missed === legacyMissed);
+  const validStatus = loan.status === expectedStatus || legacyDefaulted;
   return balance === loan.balance && interestDue === loan.interestDue && overduePrincipal === loan.overduePrincipal &&
-    loan.missed === (paid ? 0 : missed) && loan.missedLifetime === missedLifetime && loan.principalPaid === principalPaid &&
-    loan.interestPaid === interestPaid && loan.status === (paid ? 'paid' : defaulted ? 'defaulted' : 'active');
+    validMissed && loan.missedLifetime === missedLifetime && loan.principalPaid === principalPaid &&
+    loan.interestPaid === interestPaid && validStatus;
 }
 
 export function validateWealth(life: Life) {

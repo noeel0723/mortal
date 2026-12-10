@@ -27,15 +27,15 @@ type NightlifeOption = { title: string; description: string; icon: Emoji; age: n
   happiness: number; stress: number; meeting: number; drinks: number; risk: number; energy: number };
 
 export const nightlife = {
-  bar: { title: 'Go to a Bar', description: 'Unwind at a local bar', icon: 'beer', age: 18, fee: 1800,
+  bar: { title: 'Go to a Bar', description: 'Unwind at a local bar', icon: 'beer', age: 18, fee: 750,
     happiness: 4, stress: -4, meeting: .22, drinks: .23, risk: .07, energy: 10 },
-  club: { title: 'Club Night', description: 'Dance and meet new people', icon: 'dance', age: 18, fee: 4800,
+  club: { title: 'Club Night', description: 'Dance and meet new people', icon: 'dance', age: 18, fee: 1450,
     happiness: 7, stress: -3, meeting: .66, drinks: .43, risk: .18, energy: 16 },
-  'house-party': { title: 'House Party', description: 'Join a local party and bring something to share', icon: 'party', age: 18, fee: 2600,
+  'house-party': { title: 'House Party', description: 'Join a local party and bring something to share', icon: 'party', age: 18, fee: 650,
     happiness: 5, stress: -2, meeting: .38, drinks: 0, risk: .18, energy: 0 },
-  hangout: { title: 'Late Night Hangout', description: 'Catch up at a late-night café', icon: 'coffee', age: 13, fee: 900,
+  hangout: { title: 'Late Night Hangout', description: 'Catch up at a late-night café', icon: 'coffee', age: 13, fee: 350,
     happiness: 4, stress: -3, meeting: 0, drinks: 0, risk: .04, energy: 0 },
-  afterparty: { title: 'Afterparty', description: 'Keep the night going with someone', icon: 'fire', age: 18, fee: 2200,
+  afterparty: { title: 'Afterparty', description: 'Keep the night going with someone', icon: 'fire', age: 18, fee: 850,
     happiness: 3, stress: -1, meeting: 0, drinks: 0, risk: 0, energy: 0 },
 } as const satisfies Record<string, NightlifeOption>;
 export type NightlifeId = keyof typeof nightlife;

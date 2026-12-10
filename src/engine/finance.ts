@@ -1,5 +1,7 @@
+import { carById } from '../data/cars.ts';
 import { employerById } from '../data/employers.ts';
 import { jobById } from '../data/jobs.ts';
+import { motorcycleById } from '../data/motorcycles.ts';
 import { countries, countryOf } from '../data/geography.ts';
 import type { CountryId } from '../data/geography.ts';
 import { policyForCity, policyForCountry } from '../data/nationalPolicies.ts';
@@ -10,10 +12,13 @@ import { specialtyAllowance } from './professionalDevelopment.ts';
 import { overtimePay } from './career.ts';
 import { annualChildcare } from './familyLife.ts';
 import { activePrison } from './prisonState.ts';
-import { householdCosts, settleChildSupport } from './household.ts';
+import { householdCosts, householdMembers, settleIncomingChildSupport, settleOutgoingChildSupport } from './household.ts';
+import { caregiverAvailable } from './legalStatus.ts';
+import { ensureNpc, isParent, npcProfile } from './npcs.ts';
 import { settleAssets, ownedAssets } from './property.ts';
 import { settleLoans, settleSavings } from './banking.ts';
-import { settlePension } from './pension.ts';
+import { settlePensionContribution, settlePensionIncome } from './pension.ts';
+import type { PensionEarningsSlice } from './pension.ts';
 import { settleBondIncome } from './investments.ts';
 import { assetById } from '../data/shops.ts';
 import { localExpense, residentialRent } from './pricing.ts';
@@ -68,11 +73,23 @@ export function periodIncome(transactions: readonly Transaction[]): Record<Incom
 export const carriedIncome = (category: TransactionCategory | undefined) =>
   category === 'employment-bonus' || category === 'freelance-income' || category === 'investment-trade';
 
-function settleIncomeTax(life: Life, receipts: Transaction[]) {
+export type IncomeTaxBreakdown = {
+  residence: CountryId;
+  income: Record<IncomeKind, number>;
+  foreign: { country: CountryId; rent: number; earnings: number; payroll: number; taxDue: number; employeeDue: number; rate: number }[];
+  residentTaxBeforeCredit: number;
+  maxForeignCredit: number;
+  residentTaxDue: number;
+  residentEmployeeDue: number;
+  totalTax: number;
+  totalEmployeeSocial: number;
+};
+
+export function estimateIncomeTaxes(life: Life, receipts: readonly Transaction[]): IncomeTaxBreakdown {
   const residence = countryOf(life.character.city);
   const policy = policyForCountry(residence);
   const income = periodIncome(receipts);
-  const foreign = new Map<CountryId, { rent: number; earnings: number; payroll: number }>();
+  const foreignMap = new Map<CountryId, { rent: number; earnings: number; payroll: number }>();
   let residentPayroll = income.earnings;
   for (const item of receipts) {
     const category = item.category;
@@ -82,44 +99,105 @@ function settleIncomeTax(life: Life, receipts: Transaction[]) {
     if (freelance) residentPayroll -= item.amount;
     for (const source of item.incomeSources ?? []) {
       if (source.country === residence) continue;
-      const total = foreign.get(source.country) ?? { rent: 0, earnings: 0, payroll: 0 };
+      const total = foreignMap.get(source.country) ?? { rent: 0, earnings: 0, payroll: 0 };
       total[kind] += source.amount;
       if (kind === 'earnings' && !freelance) total.payroll += source.amount;
-      foreign.set(source.country, total);
+      foreignMap.set(source.country, total);
     }
   }
-  let remainingTax = nationalIncomeDeductions(policy, income).tax;
-  let foreignCredit = 0;
+  const residentTaxBeforeCredit = nationalIncomeDeductions(policy, income).tax;
+  let potentialCredit = 0;
   const withoutCreditableIncome = { ...income };
-  for (const [source, amounts] of foreign) {
-    const rules = policyForCountry(source).tax;
+  const foreign: IncomeTaxBreakdown['foreign'] = [];
+  for (const [country, amounts] of foreignMap) {
+    const rules = policyForCountry(country).tax;
     const rent = rules.taxable.includes('rent') ? amounts.rent : 0;
     const earnings = rules.taxable.includes('earnings') ? amounts.earnings : 0;
     const rate = rules.brackets.find(([, value]) => value > 0)?.[1] ?? 0;
-    const due = Math.round((rent + earnings) * rate / 100);
-    const paid = due ? -postTransaction(life, `Source income tax · ${countries[source].name}`, -due, 'tax') : 0;
-    if (paid) {
+    const taxDue = Math.round((rent + earnings) * rate / 100);
+    const employeeDue = Math.round(amounts.payroll * rules.employee / 100);
+    residentPayroll -= amounts.payroll;
+    if (taxDue > 0) {
       const taxableInBoth = (policy.tax.taxable.includes('rent') ? rent : 0) + (policy.tax.taxable.includes('earnings') ? earnings : 0);
-      foreignCredit += Math.min(paid, Math.round(taxableInBoth * rate / 100));
+      potentialCredit += Math.min(taxDue, Math.round(taxableInBoth * rate / 100));
       withoutCreditableIncome.rent -= rent;
       withoutCreditableIncome.earnings -= earnings;
-      record(life, 'finance', `I paid tax in ${countries[source].name} on ${rent && earnings ? 'rent and employment income' : rent ? 'overseas rent' : 'employment income'} earned there.`);
     }
-    residentPayroll -= amounts.payroll;
-    const employee = Math.round(amounts.payroll * rules.employee / 100);
-    if (employee) postTransaction(life, `Employee social contribution · ${countries[source].name}`, -employee, 'tax');
+    foreign.push({ country, rent, earnings, payroll: amounts.payroll, taxDue, employeeDue, rate });
   }
-  const credit = Math.min(foreignCredit, remainingTax - nationalIncomeDeductions(policy, withoutCreditableIncome).tax);
-  remainingTax -= credit;
-  if (remainingTax) record(life, 'finance', `I paid income tax for the year.${credit ? ' Foreign tax credits reduced my resident bill.' : ''}`,
-    { bank: -remainingTax }, 'tax');
-  else if (credit) record(life, 'finance', 'Foreign tax credits covered my remaining resident income tax.');
-  const employee = Math.round(residentPayroll * policy.tax.employee / 100);
-  if (employee) postTransaction(life, 'Employee social contribution', -employee, 'tax');
+  residentPayroll = Math.max(0, residentPayroll);
+  const maxForeignCredit = Math.max(0, Math.min(potentialCredit, residentTaxBeforeCredit - nationalIncomeDeductions(policy, withoutCreditableIncome).tax));
+  const residentTaxDue = Math.max(0, residentTaxBeforeCredit - maxForeignCredit);
+  const residentEmployeeDue = Math.round(residentPayroll * policy.tax.employee / 100);
+  const foreignTaxTotal = foreign.reduce((sum, entry) => sum + entry.taxDue, 0);
+  const foreignEmployeeTotal = foreign.reduce((sum, entry) => sum + entry.employeeDue, 0);
+  return {
+    residence, income, foreign, residentTaxBeforeCredit, maxForeignCredit, residentTaxDue, residentEmployeeDue,
+    totalTax: foreignTaxTotal + residentTaxDue,
+    totalEmployeeSocial: foreignEmployeeTotal + residentEmployeeDue,
+  };
+}
+
+function addTaxArrears(life: Life, unpaid: number) {
+  if (unpaid > 0) life.finance.taxArrears = (life.finance.taxArrears ?? 0) + unpaid;
+}
+
+function settleIncomeTax(life: Life, receipts: readonly Transaction[]) {
+  const breakdown = estimateIncomeTaxes(life, receipts);
+  const policy = policyForCountry(breakdown.residence);
+  const withoutCreditableIncome = { ...breakdown.income };
+  let paidForeignCredit = 0;
+
+  for (const entry of breakdown.foreign) {
+    const paidTax = entry.taxDue ? -postTransaction(life, `Source income tax · ${countries[entry.country].name}`, -entry.taxDue, 'tax') : 0;
+    if (entry.taxDue > paidTax) addTaxArrears(life, entry.taxDue - paidTax);
+    if (paidTax > 0) {
+      const taxableInBoth = (policy.tax.taxable.includes('rent') ? entry.rent : 0) + (policy.tax.taxable.includes('earnings') ? entry.earnings : 0);
+      paidForeignCredit += Math.min(paidTax, Math.round(taxableInBoth * entry.rate / 100));
+      withoutCreditableIncome.rent -= entry.rent;
+      withoutCreditableIncome.earnings -= entry.earnings;
+      const scope = entry.rent && entry.earnings ? 'rent and employment income' : entry.rent ? 'overseas rent' : 'employment income';
+      record(life, 'finance', paidTax < entry.taxDue
+        ? `I paid part of my tax in ${countries[entry.country].name} on ${scope}; the unpaid balance carried forward.`
+        : `I paid tax in ${countries[entry.country].name} on ${scope} earned there.`);
+    } else if (entry.taxDue > 0) {
+      record(life, 'finance', `I could not pay source income tax owed to ${countries[entry.country].name}; it carried forward as unpaid tax.`);
+    }
+    if (entry.employeeDue > 0) {
+      const paidSocial = -postTransaction(life, `Employee social contribution · ${countries[entry.country].name}`, -entry.employeeDue, 'tax');
+      if (entry.employeeDue > paidSocial) addTaxArrears(life, entry.employeeDue - paidSocial);
+    }
+  }
+
+  const credit = Math.max(0, Math.min(paidForeignCredit, breakdown.residentTaxBeforeCredit - nationalIncomeDeductions(policy, withoutCreditableIncome).tax));
+  const remainingTax = Math.max(0, breakdown.residentTaxBeforeCredit - credit);
+  if (remainingTax > 0) {
+    const paid = -postTransaction(life, 'Income tax', -remainingTax, 'tax');
+    const unpaid = remainingTax - paid;
+    if (unpaid > 0) {
+      addTaxArrears(life, unpaid);
+      record(life, 'finance', paid > 0
+        ? 'I could only pay part of my income tax for the year. The unpaid balance carried forward.'
+        : 'I could not cover my income tax for the year. The unpaid balance carried forward.');
+    } else {
+      record(life, 'finance', `I paid income tax for the year.${credit ? ' Foreign tax credits reduced my resident bill.' : ''}`);
+    }
+  } else if (credit > 0) {
+    record(life, 'finance', 'Foreign tax credits covered my remaining resident income tax.');
+  }
+
+  if (breakdown.residentEmployeeDue > 0) {
+    const paidSocial = -postTransaction(life, 'Employee social contribution', -breakdown.residentEmployeeDue, 'tax');
+    if (breakdown.residentEmployeeDue > paidSocial) addTaxArrears(life, breakdown.residentEmployeeDue - paidSocial);
+  }
+}
+
+export function outstandingLiving(life: Life) {
+  return livingCategories.reduce((sum, key) => sum + life.finance.arrears[key], 0);
 }
 
 export function outstanding(life: Life) {
-  return livingCategories.reduce((sum, key) => sum + life.finance.arrears[key], 0);
+  return outstandingLiving(life) + (life.finance.taxArrears ?? 0) + (life.finance.supportArrears ?? 0);
 }
 
 export function transactionCategory(item: Transaction): TransactionCategory {
@@ -129,23 +207,83 @@ export function transactionCategory(item: Transaction): TransactionCategory {
   return 'other';
 }
 
-export function annualFoodUtilities(life: Life, factor = foodLifestyleFactor(life)) {
-  return localExpense(life.world, life.character.city, activePrison(life) ? 2100 : Math.round(9600 * factor));
+function localSupportiveParents(life: Life) {
+  const city = life.character.city;
+  return life.family.filter((person) => person.alive && isParent(life, person.id) &&
+    person.city === city && caregiverAvailable(life, person));
 }
 
-export function livingBudget(life: Life): Record<LivingCategory, number> {
+function familyHousingContributionRate(life: Life, rent: number, incarcerated: boolean) {
+  if (incarcerated) return 0;
+  const job = life.career.current;
+  const jobType = job ? jobById.get(job.jobId)?.type : undefined;
+  const hasDependentsOrPartner = householdMembers(life).length > 0;
+  const parents = localSupportiveParents(life);
+  const familyStrained = !parents.length || parents.every((person) => {
+    const profile = npcProfile(life, person);
+    return Math.max(0, profile.savings - profile.commitments) < rent;
+  });
+  if (jobType === 'full-time') return hasDependentsOrPartner ? .36 : familyStrained ? .32 : .26;
+  if (jobType === 'part-time') return hasDependentsOrPartner ? .22 : familyStrained ? .20 : .15;
+  if (life.career.retiredYear !== null) return life.wealth.pension.lastBenefit > 0 || life.wealth.savings > rent * 2 ? .15 : .10;
+  // Adult student or unemployed living with family
+  if (hasDependentsOrPartner) return .15;
+  return familyStrained ? .10 : 0;
+}
+
+function vehicleTransportAdjustment(life: Life, commute: boolean) {
+  const city = life.character.city;
+  const roadworthy = ownedAssets(life).filter((asset) =>
+    asset.city === city && assetById.get(asset.id)?.kind !== 'houses' && !asset.needsRepair && asset.condition >= 30);
+  if (!roadworthy.length) return 0;
+  const primary = roadworthy.reduce((best, current) =>
+    (current.condition + (current.reliability ?? 0)) > (best.condition + (best.reliability ?? 0)) ? current : best);
+  const carClass = carById.get(primary.id)?.category;
+  const motoClass = motorcycleById.get(primary.id)?.category;
+  const operating = carClass
+    ? { economy: 500, utility: 650, luxury: 1150, sports: 1500 }[carClass]
+    : motoClass
+      ? { economy: 250, lifestyle: 350, sports: 550 }[motoClass]
+      : 600;
+  const wearPenalty = primary.condition < 60 || (primary.reliability ?? 100) < 60 ? 450 : 0;
+  const commuteEfficiency = commute && primary.condition >= 60 && (primary.reliability ?? 0) >= 60 ? -450 : 0;
+  return operating + wearPenalty + commuteEfficiency;
+}
+
+export function annualFoodUtilities(life: Life, factor = foodLifestyleFactor(life), incarcerated = !!activePrison(life)) {
+  if (life.character.age < 18) return 0;
+  if (incarcerated) return localExpense(life.world, life.character.city, 1800);
+  const base = localExpense(life.world, life.character.city, Math.round(9600 * factor));
+  const livingWithFamilyDependent = life.property.residence === 'family' && !life.career.current &&
+    householdMembers(life).length === 0 && localSupportiveParents(life).length > 0;
+  return livingWithFamilyDependent ? Math.round(base * .72) : base;
+}
+
+export function livingBudget(life: Life, incarcerated = !!activePrison(life)): Record<LivingCategory, number> {
   const { world, property, career, character } = life;
+  if (character.age < 18) return { housing: 0, 'food-utilities': 0, transport: 0, personal: 0 };
   const city = character.city;
   const job = career.current;
-  const commute = job && employerById.get(job.employerId)?.city !== city;
-  const vehicle = ownedAssets(life).find((asset) => asset.city === city && assetById.get(asset.id)?.kind !== 'houses' && (asset.reliability ?? 0) >= 50);
-  const housing = Math.round(residentialRent(world, city) * (property.residence === 'family' ? .65 : property.residence === 'rent' ? 1 : .25));
-  const food = annualFoodUtilities(life);
-  if (activePrison(life)) return { housing, 'food-utilities': food, transport: 0,
-    personal: localExpense(world, city, 900) };
-  return { housing, 'food-utilities': food,
-    transport: localExpense(world, city, (job ? commute ? 4600 : 4000 : 2800) - (vehicle && !commute ? 450 : 0)),
-    personal: localExpense(world, city, 3200) };
+  const rent = residentialRent(world, city);
+  const ownsResidence = property.residence !== 'family' && property.residence !== 'rent' &&
+    ownedAssets(life).some((asset) => asset.ownershipId === property.residence);
+  const housing = property.residence === 'family'
+    ? Math.round(rent * familyHousingContributionRate(life, rent, incarcerated))
+    : ownsResidence
+      ? Math.round(rent * .22)
+      : property.residence === 'rent'
+        ? rent
+        : Math.round(rent * familyHousingContributionRate(life, rent, incarcerated));
+  const food = annualFoodUtilities(life, undefined, incarcerated);
+  if (incarcerated) {
+    return { housing, 'food-utilities': food, transport: 0, personal: localExpense(world, city, 600) };
+  }
+  const commute = !!job && employerById.get(job.employerId)?.city !== city;
+  const baseTransport = job ? (commute ? 4200 : 3400) : 1800;
+  const transport = localExpense(world, city, Math.max(900, baseTransport + vehicleTransportAdjustment(life, commute)));
+  const dependentAtHome = property.residence === 'family' && !job && householdMembers(life).length === 0;
+  const personal = localExpense(world, city, dependentAtHome ? 1600 : 2800);
+  return { housing, 'food-utilities': food, transport, personal };
 }
 
 export function projectedSalary(life: Life, settlementYear = life.year + 1, age = life.character.age) {
@@ -160,14 +298,46 @@ export function projectedSalary(life: Life, settlementYear = life.year + 1, age 
   return { departure, departurePay, paidWork, currentPay, allowance, overtime, total: departurePay + currentPay };
 }
 
-export function annualFinance(life: Life, elapsedAge: number) {
-  if ((life.finance.lastSettledYear ?? -Infinity) >= life.year) return;
+function settleParentHomeSupport(life: Life, rent: number, paidHousing: number) {
+  if (life.property.residence !== 'family' || life.career.current || householdMembers(life).length > 0) return;
+  const parents = localSupportiveParents(life);
+  if (!parents.length) return;
+  const absorbed = Math.max(0, Math.round(rent * .15) - paidHousing);
+  if (!absorbed) return;
+  const perParent = Math.round(absorbed / parents.length);
+  for (const parent of parents) {
+    const profile = ensureNpc(life, parent);
+    const spare = Math.max(0, profile.savings - profile.commitments);
+    profile.savings -= Math.min(spare, perParent);
+  }
+}
+
+export type AnnualSettlementContext = {
+  settled: boolean;
+  adult: boolean;
+  actualIncome: number;
+};
+
+/**
+ * Tiers 1–3 of Annual Financial Settlement:
+ * 1. Income Settlement (salary, rental, pension, savings interest, bond income, public & family support)
+ * 2. Mandatory Deductions (employee pension contribution, foreign & resident income tax, employee social)
+ * 3. Essential Expenses (current-year housing, food & utilities, transport, personal, childcare)
+ */
+export function settleAnnualCore(life: Life, elapsedAge: number, incarcerated = !!activePrison(life)): AnnualSettlementContext {
+  if ((life.finance.lastSettledYear ?? -Infinity) >= life.year) {
+    return { settled: false, adult: elapsedAge >= 18, actualIncome: 0 };
+  }
   const { departure, departurePay, paidWork, currentPay, allowance, overtime } = projectedSalary(life, life.year, elapsedAge);
   const priorReceipts = life.transactions.filter(({ year, category }) => year === life.year - 1 && carriedIncome(category));
-  if (elapsedAge < 18 && !paidWork && !departure && !priorReceipts.some(({ category }) => category === 'freelance-income')) return;
+  if (elapsedAge < 18 && !paidWork && !departure && !priorReceipts.some(({ category }) => category === 'freelance-income')) {
+    return { settled: false, adult: false, actualIncome: 0 };
+  }
   life.finance.lastSettledYear = life.year;
   const firstReceipt = life.transactions.length;
   const policy = policyForCity(life.character.city);
+
+  // Tier 1 — Income Settlement
   if (departure && departurePay) {
     const employer = employerById.get(departure.employerId)!;
     record(life, 'finance', `I received my prorated final salary from ${employer.name}.`,
@@ -179,34 +349,127 @@ export function annualFinance(life: Life, elapsedAge: number) {
       (allowance ? ' It included my specialty allowance.' : '') + (overtime ? ' I was paid for overtime.' : ''),
     { bank: currentPay }, 'salary', countryOf(employer.city));
   }
+
+  let pensionBenefit = 0;
+  let salaryGross = 0;
+  let primaryCountry = countryOf(life.character.city);
+  const salarySlices: PensionEarningsSlice[] = [];
+
   if (elapsedAge >= 18) {
     const pay = life.transactions.slice(firstReceipt).filter(({ category }) => category === 'salary');
     const primaryPay = pay.reduce<Transaction | undefined>((largest, receipt) => !largest || receipt.amount > largest.amount ? receipt : largest, undefined);
-    const gross = periodIncome(pay).earnings;
-    settleAssets(life, life.year - 1);
-    settlePension(life, gross, elapsedAge, primaryPay?.incomeSources?.[0]?.country);
+    salaryGross = periodIncome(pay).earnings;
+    primaryCountry = primaryPay?.incomeSources?.[0]?.country ?? countryOf(life.character.city);
+    for (const receipt of pay) {
+      for (const source of receipt.incomeSources ?? [{ country: countryOf(life.character.city), amount: receipt.amount }]) {
+        salarySlices.push({ country: source.country, amount: source.amount });
+      }
+    }
+    const rentalSummary = settleAssets(life, life.year - 1);
+    if (rentalSummary.rentedCount > 0 && rentalSummary.vacantCount > 0) {
+      record(life, 'finance', `My rental properties brought in income this year, though ${rentalSummary.vacantCount === 1 ? 'one property sat' : `${rentalSummary.vacantCount} properties sat`} vacant.`);
+    } else if (rentalSummary.vacantCount > 0) {
+      record(life, 'finance', rentalSummary.vacantCount === 1
+        ? 'My rental property stayed vacant this year and brought in no rent.'
+        : 'My rental properties stayed vacant this year and brought in no rent.');
+    }
+    pensionBenefit = settlePensionIncome(life, salaryGross > 0, elapsedAge);
     settleSavings(life);
     settleBondIncome(life);
   }
-  settleIncomeTax(life, [...priorReceipts, ...life.transactions.slice(firstReceipt)]);
-  if (elapsedAge < 18) return;
-  const bills = livingBudget(life);
+
+  const prisonWork = life.transactions
+    .filter((item) => item.year === life.year && item.category === 'prison-work')
+    .reduce((sum, item) => sum + item.amount, 0);
+  const actualIncome = salaryGross + pensionBenefit + prisonWork;
+
+  // Tier 2 — Mandatory Deductions (pension contribution + foreign/resident income tax + employee social)
+  if (elapsedAge >= 18 && salaryGross > 0) {
+    const pensionDeduction = settlePensionContribution(life, salaryGross, primaryCountry, salarySlices);
+    if (pensionDeduction.due > pensionDeduction.paid) {
+      addTaxArrears(life, pensionDeduction.due - pensionDeduction.paid);
+    }
+  }
+  const taxableReceipts = [...priorReceipts, ...life.transactions.slice(firstReceipt)];
+  settleIncomeTax(life, taxableReceipts);
+
+  if (elapsedAge < 18) return { settled: true, adult: false, actualIncome };
+
+  // Public support & household contributions before charging essential living costs
+  const bills = livingBudget(life, incarcerated);
   const childcare = localExpense(life.world, life.character.city, annualChildcare(life));
-  if (childcare && policy.family.childcareSupport) {
-    postTransaction(life, 'Public childcare support', Math.round(childcare * policy.family.childcareSupport / 100), 'family-support');
-  }
-  householdCosts(life, bills.housing, bills['food-utilities'], childcare);
-  settleChildSupport(life);
+  const childcareSupport = childcare && policy.family.childcareSupport
+    ? postTransaction(life, 'Public childcare support', Math.round(childcare * policy.family.childcareSupport / 100), 'family-support')
+    : 0;
+  const netChildcare = Math.max(0, childcare - childcareSupport);
+  householdCosts(life, bills.housing, bills['food-utilities'], netChildcare, actualIncome);
+  settleIncomingChildSupport(life);
+  if (!incarcerated) settleParentHomeSupport(life, residentialRent(life.world, life.character.city), bills.housing);
+
+  // Tier 3 — Essential Expenses (current year)
   for (const category of livingCategories) {
-    const debt = life.finance.arrears[category];
-    if (debt) life.finance.arrears[category] += postTransaction(life, `${financeLabels[category]} arrears`, -debt, category);
-  }
-  for (const category of livingCategories) {
+    if (!bills[category]) continue;
     const paid = -postTransaction(life, financeLabels[category], -bills[category], category);
     life.finance.arrears[category] += bills[category] - paid;
   }
-  if (childcare) life.finance.arrears.personal += childcare + postTransaction(life, 'Childcare', -childcare, 'personal');
+  if (childcare) {
+    const paidChildcare = -postTransaction(life, 'Childcare', -childcare, 'personal');
+    life.finance.arrears.personal += childcare - paidChildcare;
+  }
+
+  return { settled: true, adult: true, actualIncome };
+}
+
+/**
+ * Tier 5 of Annual Financial Settlement (runs AFTER Tier 4 Essential Care: medical & pets):
+ * 5. Financial Obligations (unpaid taxes, living arrears, child support arrears, child support, loans)
+ */
+export function settleAnnualObligations(life: Life, context: AnnualSettlementContext) {
+  if (!context.settled || !context.adult) return;
+
+  // Pay down unpaid tax/contribution obligations
+  const unpaidTax = life.finance.taxArrears ?? 0;
+  if (unpaidTax > 0) {
+    const paid = -postTransaction(life, 'Unpaid tax & contribution arrears', -unpaidTax, 'tax');
+    const remaining = unpaidTax - paid;
+    if (remaining > 0) life.finance.taxArrears = remaining;
+    else delete life.finance.taxArrears;
+  }
+
+  // Pay down carried living arrears
+  for (const category of livingCategories) {
+    const debt = life.finance.arrears[category];
+    if (debt > 0) life.finance.arrears[category] += postTransaction(life, `${financeLabels[category]} arrears`, -debt, category);
+  }
+
+  // Pay down prior child support arrears
+  const unpaidSupport = life.finance.supportArrears ?? 0;
+  if (unpaidSupport > 0) {
+    const paid = -postTransaction(life, 'Child support arrears', -unpaidSupport, 'relationships');
+    const remaining = unpaidSupport - paid;
+    if (remaining > 0) life.finance.supportArrears = remaining;
+    else delete life.finance.supportArrears;
+  }
+
+  // Current year outgoing child support
+  const support = settleOutgoingChildSupport(life, context.actualIncome);
+  if (support.due > support.paid) {
+    record(life, 'finance', support.paid > 0
+      ? 'I could only cover part of my child support this year; the remaining balance carried forward.'
+      : 'I could not cover my child support this year; the unpaid amount carried forward.');
+  }
+
+  // Scheduled loan installments
   settleLoans(life);
-  if (outstanding(life)) record(life, 'finance', 'I could not cover all my living costs. The unpaid bills carried forward.', { stress: 3 });
-  else record(life, 'finance', 'I covered my living costs for the year.');
+
+  if (outstanding(life) > 0) {
+    record(life, 'finance', 'I could not cover all my bills and obligations this year. The unpaid balance carried forward.', { stress: 3 });
+  } else {
+    record(life, 'finance', 'I covered my living costs and annual obligations for the year.');
+  }
+}
+
+export function annualFinance(life: Life, elapsedAge: number, incarcerated = !!activePrison(life)) {
+  const context = settleAnnualCore(life, elapsedAge, incarcerated);
+  settleAnnualObligations(life, context);
 }

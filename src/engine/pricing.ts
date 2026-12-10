@@ -10,7 +10,7 @@ import { indexBase, worldBounds } from './worldTypes.ts';
 import type { WorldState } from './worldTypes.ts';
 import { destinationEconomy } from './travelEconomy.ts';
 
-export const salaryFactorBounds = [8000, 18500] as const;
+export const salaryFactorBounds = [8000, 23000] as const;
 
 export function indexedCents(base: number, ...factors: number[]) {
   const nominal = factors.reduce((amount, factor) => amount * (factor / indexBase), base);
@@ -72,7 +72,7 @@ export function marketSalaryFactor(world: WorldState, job: Job, employerId: stri
   const sector = world.industries[job.industry];
   const employer = world.employers[employerId];
   const market = national(world);
-  const wages = market.wages ?? indexBase + (market.priceIndex - indexBase) * .54;
+  const wages = market.wages ?? indexBase + (market.priceIndex - indexBase) * .84;
   const regional = local?.salaryIndex === undefined ? ((local?.jobs ?? 55) - 55) * 8 : local.salaryIndex - indexBase;
   const pressure = (sector.wages - indexBase) * .62 + regional + ((employer?.flexibility ?? 55) - 55) * 7;
   return Math.round(Math.max(salaryFactorBounds[0], Math.min(salaryFactorBounds[1], wages + pressure)));

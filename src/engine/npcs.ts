@@ -354,8 +354,8 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
           const hours = Math.min(shift.hours, workHourLimit(shift, person.city, person.age, true));
           const wages = indexedCents(shift.salary[0] * hours / shift.hours, residentEarningsFactor(previousLocalWorld, person.city));
           const { tax, employee } = nationalIncomeDeductions(policy, { earnings: wages, rent: 0, investment: 0, pension: 0 });
-          const contribution = employeePensionContribution(wages, policy.pension);
-          creditNpcPension(profile, region, wages, contribution, 1);
+          const contribution = person.age >= 18 ? employeePensionContribution(wages, policy.pension) : 0;
+          if (person.age >= 18) creditNpcPension(profile, region, wages, contribution, 1);
           profile.savings = Math.min(20000000, Math.max(0, profile.savings + wages - tax - employee - contribution));
           remember(life, person, `Worked part-time as ${shift.title} alongside school.`);
         }

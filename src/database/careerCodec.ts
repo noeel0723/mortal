@@ -311,5 +311,7 @@ export function validateFinance(value: unknown, year: number, birthYear: number,
   return (settled === null || int(settled, birthYear + freelanceMinimumAge + 1, year) &&
     (settled >= birthYear + partTimeWorkAge + 1 ||
       transactions.some((item) => item.year === settled - 1 && item.category === 'freelance-income' && item.detail?.kind === 'freelance'))) &&
-    livingCategories.every((key) => int(arrears[key], 0, Number.MAX_SAFE_INTEGER));
+    livingCategories.every((key) => int(arrears[key], 0, Number.MAX_SAFE_INTEGER)) &&
+    (value.taxArrears === undefined || int(value.taxArrears, 0, Number.MAX_SAFE_INTEGER)) &&
+    (value.supportArrears === undefined || int(value.supportArrears, 0, Number.MAX_SAFE_INTEGER));
 }

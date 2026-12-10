@@ -249,6 +249,9 @@ function manageAsset(life: Life, id: string, operation: AssetOperation) {
 }
 
 export function settleAssets(life: Life, elapsedYear: number) {
+  let rentCollected = 0;
+  let rentedCount = 0;
+  let vacantCount = 0;
   life.property.owned = life.property.owned.map((asset) => {
     if (asset.sale) return asset;
     const home = isHouse(asset);
@@ -268,14 +271,20 @@ export function settleAssets(life: Life, elapsedYear: number) {
         rental.lastRent = postTransaction(life, `Rent from ${assetById.get(asset.id)!.name} in ${asset.city}`, quote.rent,
           'rental-income', detail, countryOf(asset.city));
         rental.income += rental.lastRent;
+        rentCollected += rental.lastRent;
+        rentedCount++;
         rental.expenses += -postTransaction(life, `Rental turnover at ${assetById.get(asset.id)!.name}`, -Math.min(cost, rental.lastRent), 'maintenance', detail);
-      } else rental.vacancies++;
+      } else {
+        rental.vacancies++;
+        vacantCount++;
+      }
     }
     const condition = clamp(asset.condition - (home ? 2 + Number(age > 18) + Number(!!rental?.occupied) : 4 + Number(age > 10)) - accident);
     const history = accident ? [...asset.history, { year: life.year, action: 'wear' as const, amount: 0, condition }].slice(-40) : asset.history;
     const reliability = asset.reliability === null ? null : clamp(asset.reliability - 3 - Number(local.cost > 11000) - Math.ceil(accident / 2));
     return { ...asset, condition, reliability, history, rental };
   });
+  return { rentCollected, rentedCount, vacantCount };
 }
 
 export const rentMovingFee = (life: Life) => localExpense(life.world, life.character.city, movingFee, true);

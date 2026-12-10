@@ -1,9 +1,22 @@
 import { recordNotice } from './eventNotices.ts';
-import { policyForCity } from '../data/nationalPolicies.ts';
+import { employerById } from '../data/employers.ts';
+import { countryOf } from '../data/geography.ts';
+import { policyForCity, policyForCountry } from '../data/nationalPolicies.ts';
+import { petBreedFor } from '../data/petBreeds.ts';
+import { isTuitionDue, termCost } from './academics.ts';
 import { annualChildcare } from './familyLife.ts';
-import { incomeTax, livingBudget, outstanding } from './finance.ts';
+import { incomeTax, livingBudget, nationalIncomeDeductions, outstanding } from './finance.ts';
+import { childSupportDue, dependentChildren, householdContribution } from './household.ts';
+import { worldForCity } from './internationalWorld.ts';
 import { clamp, postTransaction, record } from './journal.ts';
+import { legalObligations } from './justice.ts';
+import { activeNpcCustody, caregiverAvailable, childPlacement, civilRemaining } from './legalStatus.ts';
+import { employeePensionContribution } from './pension.ts';
+import { petAnnualCare } from './petMarket.ts';
+import { petCity, petOwner, petRecords } from './petOwnership.ts';
 import { indexedCents, localExpense } from './pricing.ts';
+import { activePrison } from './prisonState.ts';
+import { findContact } from './school.ts';
 import { national } from './world.ts';
 import { loanTerms } from './wealthTypes.ts';
 import type { LoanQuote, LoanTerm, PersonalLoan, WealthAction } from './wealthTypes.ts';
@@ -49,16 +62,31 @@ export function settleSavings(life: Life) {
   postTransaction(life, 'Annual savings interest', 0, 'savings-interest', { kind: 'savings', delta: increment });
 }
 
+function unpaidLegalAmount(life: Life) {
+  const criminal = legalObligations(life).reduce((sum, entry) => sum + Math.max(0, entry.remaining), 0);
+  const civil = (life.livingLaw?.civil ?? []).reduce((sum, entry) => {
+    if (entry.direction !== 'respondent' || entry.stage !== 'closed' || entry.terminal || !entry.result ||
+      entry.result.outcome === 'dismissed' || entry.result.outcome === 'terminated') return sum;
+    return sum + Math.max(0, civilRemaining(entry));
+  }, 0);
+  return criminal + civil;
+}
+
 export function creditScore(life: Life) {
   const job = life.career.current;
-  const late = life.wealth.loans.reduce((sum, loan) => sum + loan.missedLifetime, 0);
+  const activeLate = life.wealth.loans.reduce((sum, loan) => sum + (loan.status === 'paid' ? 0 : loan.missedLifetime), 0);
+  const resolvedLate = life.wealth.loans.reduce((sum, loan) => sum + (loan.status === 'paid' ? loan.missedLifetime : 0), 0);
+  const defaultedCount = life.wealth.loans.filter((loan) => loan.status === 'defaulted').length;
+  const onTimeYears = life.wealth.loans.reduce((sum, loan) => sum + loan.history.filter((entry) => entry.kind === 'annual' && entry.shortfall === 0).length, 0);
   const cleared = life.wealth.loans.filter((loan) => loan.status === 'paid').length;
   const liabilities = life.wealth.loans.reduce((sum, loan) => sum + loan.balance + loan.interestDue, 0);
+  const unpaid = outstanding(life) + unpaidLegalAmount(life);
   const jobYears = job ? life.year - job.startedYear : 0;
   const recent = life.wealth.lastApplication !== null && life.year - life.wealth.lastApplication <= 1;
+  const latePenalty = Math.min(26, Math.round(activeLate * 3 + resolvedLate * 1.2));
   return clamp(Math.round(38 + (job ? 12 + job.security * .13 + Math.min(14, (job.salary - incomeTax(job.salary, policyForCity(life.character.city).tax)) / 5200) : 0) +
-    Math.min(10, jobYears * 2) + Math.min(9, (life.character.bank + life.wealth.savings) / 12000) + Math.min(10, cleared * 3) -
-    Math.min(34, outstanding(life) / 1200) - Math.min(24, liabilities / 3500) - Math.min(26, late * 3) - Number(recent) * 5));
+    Math.min(10, jobYears * 2) + Math.min(9, (life.character.bank + life.wealth.savings) / 12000) + Math.min(10, cleared * 3) + Math.min(6, onTimeYears) -
+    Math.min(34, unpaid / 1200) - Math.min(24, liabilities / 3500) - latePenalty - Math.min(18, defaultedCount * 12) - Number(recent) * 5));
 }
 
 export function loanBalance(loan: PersonalLoan) {
@@ -89,12 +117,68 @@ export function lendingIssue(life: Life, quote: LoanQuote, reviewingOffer = fals
   const job = life.career.current;
   if (!job || life.career.experience < 1) return 'You need a current job and at least one paid work year.';
   if (job.security < 40) return 'Your employment needs to be more stable.';
-  if (outstanding(life) > Math.floor(job.salary * .12)) return 'Your unpaid living bills are too high.';
+  if (life.wealth.loans.some((loan) => loan.status === 'defaulted')) return 'Resolve your defaulted loan before borrowing again.';
+  if (outstanding(life) + unpaidLegalAmount(life) > Math.floor(job.salary * .12)) return 'Your unpaid bills and obligations are too high.';
   if (!reviewingOffer && creditScore(life) < 50) return 'Your creditworthiness is below 50.';
-  const childcare = localExpense(life.world, life.character.city, annualChildcare(life));
-  const cost = Object.values(livingBudget(life)).reduce((total, value) => total + value, childcare);
-  const surplus = job.salary - incomeTax(job.salary, policyForCity(life.character.city).tax) - cost;
-  return quote.principal > Math.round(job.salary * .63) || quote.installment > surplus * .65 ? 'Your income does not cover this installment after essential bills.' : null;
+
+  const policy = policyForCity(life.character.city);
+  const employerCity = employerById.get(job.employerId)?.city ?? life.character.city;
+  const deductions = nationalIncomeDeductions(policy, { earnings: job.salary, rent: 0, investment: 0, pension: 0 });
+  const pensionDue = employeePensionContribution(job.salary, policyForCountry(countryOf(employerCity)).pension);
+  const budget = livingBudget(life);
+  const childcareGross = localExpense(life.world, life.character.city, annualChildcare(life));
+  const childcareSupport = childcareGross && policy.family.childcareSupport ?
+    Math.round(childcareGross * policy.family.childcareSupport / 100) : 0;
+  const netChildcare = childcareGross - childcareSupport;
+  const sharedOffset = householdContribution(life, budget.housing, budget['food-utilities'], netChildcare, job.salary)?.amount ?? 0;
+  const livingNet = Math.max(0, budget.housing + budget['food-utilities'] + budget.transport + budget.personal + netChildcare - sharedOffset);
+
+  let childSupportPaid = 0;
+  for (const child of dependentChildren(life)) {
+    const placement = childPlacement(life, child.id);
+    if (placement) {
+      const caregiver = findContact(life, placement);
+      if (placement === 'family-services' || caregiverAvailable(life, caregiver)) {
+        childSupportPaid += Math.max(0, Math.min(3600, Math.round(job.salary * .09)));
+      }
+      continue;
+    }
+    const custody = life.social.custody?.[child.id];
+    const other = findContact(life, custody?.other);
+    if (custody?.residence === 'other' && other?.alive && !activeNpcCustody(life, other.id)) {
+      childSupportPaid += childSupportDue(life, job.salary, child.id);
+    }
+  }
+
+  let existingLoans = 0;
+  const nextYear = life.year + 1;
+  for (const loan of life.wealth.loans) {
+    const firstDue = loanFirstDue(loan);
+    if (loan.status === 'paid' || firstDue === null || firstDue > nextYear) continue;
+    const interest = indexedCents(loan.balance, loan.rate);
+    const matured = nextYear >= firstDue + loan.term - 1;
+    const principalDue = matured ? loan.balance : Math.min(loan.balance, loan.overduePrincipal + Math.max(0, loan.installment - interest));
+    existingLoans += principalDue + loan.interestDue + interest;
+  }
+
+  let petCare = 0;
+  for (const pet of petRecords(life)) {
+    if (pet.status !== 'owned' || pet.care.startedYear > life.year || pet.care.lastYear >= life.year) continue;
+    if (petOwner(pet, life.year) !== 'self') continue;
+    const city = petCity(pet, life.year);
+    const breed = petBreedFor(pet.breedId);
+    if (breed) petCare += petAnnualCare(life, breed, city, worldForCity(life, city));
+  }
+
+  const enrollment = life.academic.enrollment;
+  const tuition = !activePrison(life) && enrollment && enrollment.tuition > 0 && !isTuitionDue(enrollment) &&
+    enrollment.yearsCompleted + 1 < enrollment.duration &&
+    enrollment.funding !== 'parents' && enrollment.funding !== 'student-loan' ?
+    Math.max(0, termCost(life, enrollment)) : 0;
+
+  const surplus = job.salary - deductions.tax - deductions.employee - pensionDue - livingNet - childSupportPaid - existingLoans - petCare - tuition;
+  return quote.principal > Math.round(job.salary * .63) || quote.installment > surplus * .65 ?
+    'Your disposable income does not cover this installment after taxes and recurring obligations.' : null;
 }
 
 export function applyForLoan(life: Life, principal: number, term: LoanTerm) {
@@ -180,15 +264,15 @@ function payLoan(life: Life, loan: PersonalLoan, amount: number, kind: 'early' |
   const principal = Math.min(amount - interest, loan.balance);
   const detail = { kind: 'loan', ref: loan.id } as const;
   const label = loan.student ? 'Student loan' : 'Personal loan';
-  if (interest) postTransaction(life, `${label} interest paid`, -interest, 'loan-interest', detail);
-  if (principal) postTransaction(life, `${label} principal repaid`, -principal, 'loan-principal', detail);
-  loan.interestPaid += interest;
-  loan.principalPaid += principal;
-  loan.interestDue -= interest;
-  loan.balance -= principal;
-  loan.overduePrincipal = Math.max(0, loan.overduePrincipal - principal);
-  const shortfall = Math.max(0, due - amount);
-  loan.history.push({ year: life.year, kind, principal, interest, shortfall });
+  const paidInterest = interest ? -postTransaction(life, `${label} interest paid`, -interest, 'loan-interest', detail) : 0;
+  const paidPrincipal = principal ? -postTransaction(life, `${label} principal repaid`, -principal, 'loan-principal', detail) : 0;
+  loan.interestPaid += paidInterest;
+  loan.principalPaid += paidPrincipal;
+  loan.interestDue -= paidInterest;
+  loan.balance -= paidPrincipal;
+  loan.overduePrincipal = Math.max(0, loan.overduePrincipal - paidPrincipal);
+  const shortfall = Math.max(0, due - (paidInterest + paidPrincipal));
+  loan.history.push({ year: life.year, kind, principal: paidPrincipal, interest: paidInterest, shortfall });
   if (loanBalance(loan) === 0) { loan.status = 'paid'; loan.missed = 0; }
   return shortfall;
 }
@@ -197,7 +281,11 @@ export function repaymentIssue(life: Life, id: string, amount: number) {
   const loan = life.wealth.loans.find((entry) => entry.id === id && entry.status !== 'paid');
   if (!loan) return 'This loan has already been settled.';
   if (!Number.isSafeInteger(amount) || amount < 1 || amount > loanBalance(loan)) return 'Choose a payment up to the outstanding balance.';
-  if (amount > life.character.bank) return 'Your cash does not cover this payment.';
+  if (amount > life.character.bank) {
+    return life.wealth.savings > 0
+      ? 'Your cash does not cover this payment. Transfer funds from Savings first.'
+      : 'Your cash does not cover this payment.';
+  }
   return life.usedActions.includes(`repay:${id}`) ? 'An early payment has already been made this year.' : null;
 }
 
@@ -205,10 +293,24 @@ export function repayLoan(life: Life, id: string, amount: number) {
   const issue = repaymentIssue(life, id, amount);
   if (issue) return issue;
   const loan = life.wealth.loans.find((entry) => entry.id === id)!;
+  const wasDefaulted = loan.status === 'defaulted';
   payLoan(life, loan, amount, 'early', 0);
+  const recovered = wasDefaulted && loan.status === 'defaulted' && loan.overduePrincipal === 0 && loan.interestDue === 0;
+  if (recovered) {
+    loan.status = 'active';
+    loan.missed = 0;
+  }
   life.usedActions.push(`repay:${id}`);
-  recordNotice(life, 'finance', loan.status === 'paid' ? `${loanName(loan)} Repaid` : 'Early Loan Payment',
-    loan.student ? 'I made an early payment on my student loan.' : 'I made an early payment on my personal loan.');
+  recordNotice(
+    life,
+    'finance',
+    loan.status === 'paid' ? `${loanName(loan)} Repaid` : recovered ? 'Loan Returned to Good Standing' : 'Early Loan Payment',
+    loan.status === 'paid'
+      ? `I repaid my ${loanName(loan).toLowerCase()} in full.`
+      : recovered
+        ? `I cleared all overdue principal and interest on my ${loanName(loan).toLowerCase()}.`
+        : loan.student ? 'I made an early payment on my student loan.' : 'I made an early payment on my personal loan.',
+  );
   return null;
 }
 
@@ -230,6 +332,12 @@ export function settleLoans(life: Life) {
         loan.status = 'defaulted';
         recordNotice(life, 'finance', 'Loan in Default', 'I missed two installments in a row. The unpaid principal and interest are still due.');
       }
-    } else loan.missed = 0;
+    } else {
+      loan.missed = 0;
+      if (loan.status === 'defaulted') {
+        loan.status = 'active';
+        recordNotice(life, 'finance', 'Loan Returned to Good Standing', `I cleared all overdue principal and interest on my ${loanName(loan).toLowerCase()}.`);
+      }
+    }
   }
 }

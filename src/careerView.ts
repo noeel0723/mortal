@@ -360,6 +360,8 @@ export function financeOverview(life: Life, year: number) {
   let employeeContributions = 0;
   let investmentDistributions = 0;
   let savingsInterestCredited = 0;
+  let jointSavingsTransfers = 0;
+  let householdTransfers = 0;
   let petAcquisitionCosts = 0;
   let veterinaryCosts = 0;
   let petCareCosts = 0;
@@ -368,6 +370,7 @@ export function financeOverview(life: Life, year: number) {
   for (const entry of life.transactions) {
     if (entry.year !== year) continue;
     const category = transactionCategory(entry);
+    const isJointSavings = category === 'relationships' && /joint savings/i.test(entry.label);
     totals.set(category, (totals.get(category) ?? 0) + entry.amount);
     if (category === 'tax') {
       if (entry.label.startsWith('Employee social contribution')) employeeContributions -= entry.amount;
@@ -378,6 +381,10 @@ export function financeOverview(life: Life, year: number) {
       investmentDistributions += entry.amount;
     } else if (category === 'savings-interest' && entry.detail?.kind === 'savings') {
       savingsInterestCredited += entry.detail.delta;
+    } else if (isJointSavings) {
+      jointSavingsTransfers += entry.amount;
+    } else if (category === 'relationships') {
+      householdTransfers += entry.amount;
     }
     if (category === 'pets' && entry.detail?.kind === 'pet') {
       if (entry.detail.purpose === 'annual-care') {
@@ -389,7 +396,7 @@ export function financeOverview(life: Life, year: number) {
         petAcquisitionCosts -= entry.amount;
       }
     }
-    if (!capital.has(category) && category !== 'savings-interest') net += entry.amount;
+    if (!capital.has(category) && category !== 'savings-interest' && !isJointSavings) net += entry.amount;
   }
   const settled = life.finance.lastSettledYear !== null && year <= life.finance.lastSettledYear;
   const livingPaid = Math.abs(livingCategories.reduce((sum, category) => sum + (totals.get(category) ?? 0), 0));
@@ -411,6 +418,8 @@ export function financeOverview(life: Life, year: number) {
     ...(incomeTaxPaid ? [{ label: 'Income tax paid', value: money(incomeTaxPaid) }] : []),
     ...(employeeContributions ? [{ label: 'Employee contributions paid', value: money(employeeContributions) }] : []),
     { label: 'Living expenses paid', value: money(livingPaid) },
+    ...(householdTransfers ? [{ label: 'Household & family transfers', value: money(householdTransfers) }] : []),
+    ...(jointSavingsTransfers ? [{ label: 'Joint savings transfers', value: money(jointSavingsTransfers) }] : []),
     ...(totals.has('tuition') ? [{ label: 'Tuition paid', value: money(Math.abs(totals.get('tuition')!)) }] : []),
     ...(totals.has('medical') ? [{ label: 'Medical & health care', value: money(Math.abs(totals.get('medical')!)) }] : []),
     ...(loanInterestPaid ? [{ label: 'Loan interest paid', value: money(loanInterestPaid) }] : []),
