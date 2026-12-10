@@ -32,6 +32,7 @@ import { teenOutfitFrames } from './teenOutfitFrames.ts';
 import { childOutfitFrames } from './childOutfitFrames.ts';
 import { teenOutfitReviews } from './teenOutfitReviews.ts';
 import { childOutfitReviews } from './childOutfitReviews.ts';
+import { bakedBasicOutfitLabels, bakedGameplayOutfits, bakedNeckExtensionAssets } from './bakedGameplayOutfits.ts';
 
 export type AvatarPoint = readonly [x: number, y: number];
 export type HairBand = readonly [left: number, right: number, firstVisibleRow: number];
@@ -105,7 +106,7 @@ export type AvatarLayerAsset = {
   hairOffsets?: Readonly<Partial<Record<string, AvatarPoint>>>;
   necklaceOverCollar?: boolean;
   tuckedFile?: string;
-  upperBody?: { asset: string; exposedSkin: readonly AvatarPoint[]; neckJoin: number };
+  upperBody?: { asset: string; exposedSkin: readonly AvatarPoint[]; neckJoin?: number };
   neckAperture?: readonly AvatarPoint[];
 };
 
@@ -233,8 +234,16 @@ function preparedMaleLayer(id: keyof typeof preparedMaleFrames, label: string, s
 const maleHairPack = Object.fromEntries(Object.entries(maleHairstyles).flatMap(([label, group]) =>
   (Object.entries(group) as ['frontHair' | 'backHair', keyof typeof malePackFrames][]).map(([slot, id]) =>
     [id, preparedMaleLayer(id, slot === 'backHair' ? `${label} rear hair` : label, slot, 'crown', `layers/hair/${id}.png`, hairPalette)])));
-const blueLayersSource = 'layers/outfits/outfit_male_basic_blue_layers.png';
-const formalSuitSource = 'layers/outfits/outfit_male_basic_formal_suit.png';
+const blueLayersSource = 'layers/outfits/basic/adult/male/basic_blue_layers.png';
+const formalSuitSource = 'layers/outfits/basic/adult/male/basic_formal_suit.png';
+const maleOutfitSources: Partial<Record<keyof typeof maleWardrobeFrames, string>> = {
+  basic_hoodie: 'layers/outfits/basic/adult/male/basic_hoodie.png',
+  wardrobe_ferrari_jacket: 'layers/outfits/wardrobe/adult/male/ferrari_jacket.png',
+  wardrobe_itadori_hoodie: 'layers/outfits/wardrobe/adult/male/hoodie_itadori.png',
+  wardrobe_manchester_united: 'layers/outfits/wardrobe/adult/male/manchester_united_jersey.png',
+  wardrobe_spidey_hoodie: 'layers/outfits/wardrobe/adult/male/hoodie_spiderman.png',
+  wardrobe_spidey_shirt: 'layers/outfits/wardrobe/adult/male/spider_shirt.png',
+};
 
 const maleWardrobeArtwork = {
   'casual-tee': 'wardrobe_casual_tee', 'ferrari-jacket': 'wardrobe_ferrari_jacket', 'itadori-hoodie': 'wardrobe_itadori_hoodie',
@@ -252,7 +261,7 @@ const outfitLayers = Object.fromEntries(fittedOutfits.flatMap(([choice, name, ar
   (['outfit', 'collar'] as const).map((slot) => {
     const id = `${slot}_male_${art}`;
     const layer = fittedMaleLayer(id, maleWardrobeFrames[art], slot === 'collar' ? `${name} collar` : name,
-      slot, 'neck', `layers/outfits/outfit_male_${art}.png`);
+      slot, 'neck', maleOutfitSources[art] ?? `layers/outfits/outfit_male_${art}.png`);
     if (slot === 'outfit' && exposedNecklaces.has(choice)) layer.necklaceOverCollar = true;
     return [id, layer];
   })));
@@ -394,11 +403,11 @@ function fittedFemaleLayer(id: keyof typeof femaleAvatarFrames, label: string, s
   return fittedLayer('adult-female', [id, femaleAvatarFrames[id], label, slot, anchor, `layers/${sourceFile}.png`, palette]);
 }
 
-const femaleSuitSource = 'outfits/outfit_female_basic_formal_suit';
+const femaleSuitSource = 'outfits/basic/adult/female/closed/basic_formal_suit';
 const upperBodyId = 'body_female_adult_upper';
 const femaleLayers = {
   [upperBodyId]: fittedLayer('adult-female', [upperBodyId, femaleUpperBodyFrame, 'Upper body skin', 'upperBody',
-    'neck', `layers/body/${upperBodyId}.png`, skinPalette]),
+    'neck', `layers/bodies/adult/${upperBodyId}.png`, skinPalette]),
   [completeFemaleFace.eyebrows]: fittedFemaleLayer(completeFemaleFace.eyebrows, 'Classic eyebrows', 'eyebrows',
     'leftBrow', 'eyebrows/eyebrows_female_classic', hairPalette),
   [completeFemaleFace.eyes]: fittedFemaleLayer(completeFemaleFace.eyes, 'Almond amber', 'eyes',
@@ -436,10 +445,22 @@ const femaleSkinApertures: Partial<Record<FemaleOutfitArt, readonly AvatarPoint[
   wardrobe_off_shoulder: femaleSkinAperture([[494, 930], [345, 1000], [267, 1041], [242, 1090], [242, 1180], [264, 1254]]),
   wardrobe_sports_bra: femaleSkinAperture([[490, 930], [368, 990], [272, 1039], [241, 1095], [243, 1163], [260, 1254]]),
 };
+const femaleOutfitSources: Partial<Record<FemaleOutfitArt, string>> = {
+  basic_blouse: 'layers/outfits/basic/adult/female/closed/basic_blouse.png',
+  basic_halfzip: 'layers/outfits/basic/adult/female/closed/basic_halfzip.png',
+  basic_tanktop: 'layers/outfits/basic/adult/female/open/basic_tanktop.png',
+  wardrobe_bape_hoodie: 'layers/outfits/wardrobe/adult/female/closed/wardrobe_bape_hoodie.png',
+  wardrobe_dress: 'layers/outfits/wardrobe/adult/female/open/wardrobe_dress.png',
+  wardrobe_formal: 'layers/outfits/wardrobe/adult/female/closed/wardrobe_formal.png',
+  wardrobe_newjeans: 'layers/outfits/wardrobe/adult/female/closed/wardrobe_newjeans.png',
+  wardrobe_off_shoulder: 'layers/outfits/wardrobe/adult/female/open/outfit_female_wardrobe_off_shoulder.png',
+  wardrobe_shirt_tee: 'layers/outfits/wardrobe/adult/female/closed/wardrobe_shirt_tee.png',
+  wardrobe_sports_bra: 'layers/outfits/wardrobe/adult/female/open/outfit_female_wardrobe_sports_bra.png',
+};
 const femaleOutfitLayers: Record<string, AvatarLayerAsset> = {};
 const femaleOutfitChoices = Object.fromEntries(femaleOutfits.map(([choice, label, art]) => {
   const outfit = `outfit_female_${art}`;
-  const source = `layers/outfits/${outfit}.png`;
+  const source = femaleOutfitSources[art] ?? `layers/outfits/${outfit}.png`;
   const frame: { readonly body: readonly [number, number, number, number]; readonly collar?: readonly [number, number, number, number] } = femaleWardrobeFrames[art];
   const layer = fittedLayer('adult-female', [outfit, frame.body, label, 'outfit', 'neck', source]);
   const exposedSkin = femaleSkinApertures[art];
@@ -689,8 +710,11 @@ const outfitFits: Readonly<Partial<Record<AvatarTemplateId, Readonly<Record<stri
 };
 
 export function fittedBasicOutfitLabels(templateId?: AvatarTemplateId) {
-  const fits = templateId && outfitFits[templateId];
-  return fits ? Array.from({ length: 5 }, (_, index) => fits[index]?.label) : undefined;
+  if (!templateId) return undefined;
+  return bakedBasicOutfitLabels[templateId] ?? (() => {
+    const fits = outfitFits[templateId];
+    return fits ? Array.from({ length: 5 }, (_, index) => fits[index]?.label) : undefined;
+  })();
 }
 
 export function hairstyleNeedsOutfitReview(templateId: AvatarTemplateId, style: Appearance['hair']) {
@@ -858,7 +882,9 @@ for (const sex of ['male', 'female'] as const) {
     const outfit = `outfit_${sex}_${artwork}` as const;
     const collar = `collar_${sex}_${artwork}` as const;
     const label = context === 'police-duty' ? 'Police Uniform' : context === 'judicial-duty' ? 'Judge Robe' : 'Prison Uniform';
-    const source = `layers/outfits/${outfit}.png`;
+    const source = context === 'police-duty' ? `layers/outfits/uniforms/police/${sex}/${sex}_police.png` :
+      context === 'judicial-duty' ? `layers/outfits/uniforms/occupation/${sex}/judge_robe.png` :
+        `layers/outfits/uniforms/prison/${sex}/prison_uniform.png`;
     const frame = justiceUniformFrames[outfit];
     const neckAperture = uniformNeckApertures[outfit];
     layers[outfit] = { ...fittedLayer(ids[0], [outfit, frame, label, 'outfit', 'neck', source]), templates: ids,
@@ -870,6 +896,111 @@ for (const sex of ['male', 'female'] as const) {
   for (const id of ids) {
     const template = templates[id]!;
     templates[id] = { ...template, contextualOutfits, outfitDependencies: { ...template.outfitDependencies, ...dependencies } };
+  }
+}
+
+// Integrate baked Neckline Corrected Fit gameplay outfits across all 12 templates
+// (Infant, Child, Teen, Adult, Mature, Elder × Male/Female + Uniforms) while keeping legacy outfit IDs intact.
+for (const ext of Object.values(bakedNeckExtensionAssets)) {
+  const [ex, ey, ew, eh] = ext.frame;
+  layers[ext.id] = {
+    label: ext.label,
+    file: ext.file,
+    size: [ew, eh],
+    slot: 'upperBody',
+    templates: [...ext.templates],
+    anchor: 'origin',
+    pivot: [-ex, -ey],
+    palette: skinPalette,
+  };
+}
+
+// Clone catalog outfit maps & template contextual/dependency maps per template so mature/elder remain independent.
+for (const templateId of Object.keys(templates) as AvatarTemplateId[]) {
+  const existingOutfits = { ...catalog[templateId]?.outfit };
+  // Clear legacy basic outfit keys above the template's new basic outfit count so only the fitted basic lineup appears.
+  const basicCount = bakedBasicOutfitLabels[templateId]?.length ?? 0;
+  for (let idx = basicCount; idx < 8; idx++) {
+    delete existingOutfits[String(idx)];
+  }
+  catalog[templateId] = { ...catalog[templateId], outfit: existingOutfits };
+  const tpl = templates[templateId]!;
+  templates[templateId] = {
+    ...tpl,
+    ...(tpl.contextualOutfits ? { contextualOutfits: { ...tpl.contextualOutfits } } : {}),
+    ...(tpl.outfitDependencies ? { outfitDependencies: { ...tpl.outfitDependencies } } : {}),
+  };
+}
+
+for (const baked of bakedGameplayOutfits) {
+  const tid = baked.templateId;
+  const tpl = templates[tid];
+  if (!tpl) continue;
+  const [neckX, neckY] = tpl.anchors.neck;
+  const [ox, oy, ow, oh] = baked.outfitFrame;
+  const outfitId = `${baked.id}_outfit`;
+  const collarId = baked.collarFile && baked.collarFrame ? `${baked.id}_collar` : undefined;
+
+  if (baked.upperBody) {
+    const upperLayer = layers[baked.upperBody.asset];
+    if (upperLayer && !upperLayer.templates.includes(tid)) {
+      layers[baked.upperBody.asset] = { ...upperLayer, templates: [...upperLayer.templates, tid] };
+    }
+  }
+
+  layers[outfitId] = {
+    label: baked.label,
+    file: baked.outfitFile,
+    sourceFile: baked.sourceFile,
+    size: [ow, oh],
+    slot: 'outfit',
+    templates: [tid],
+    anchor: 'neck',
+    pivot: [neckX - ox, neckY - oy],
+    ...(baked.upperBody ? { upperBody: baked.upperBody } : {}),
+    ...(baked.neckAperture ? { neckAperture: baked.neckAperture } : {}),
+  };
+
+  const selection: AvatarSelection = { outfit: outfitId };
+  if (collarId && baked.collarFile && baked.collarFrame) {
+    const [cx, cy, cw, ch] = baked.collarFrame;
+    layers[collarId] = {
+      label: `${baked.label} collar`,
+      file: baked.collarFile,
+      sourceFile: baked.sourceFile,
+      size: [cw, ch],
+      slot: 'collar',
+      templates: [tid],
+      anchor: 'neck',
+      pivot: [neckX - cx, neckY - cy],
+    };
+    selection.collar = collarId;
+  }
+
+  if (baked.category === 'uniforms') {
+    const ctx = baked.choice as AvatarOutfitContext;
+    templates[tid] = {
+      ...tpl,
+      contextualOutfits: { ...tpl.contextualOutfits, [ctx]: selection },
+      outfitDependencies: {
+        ...tpl.outfitDependencies,
+        [outfitId]: {
+          collar: collarId,
+          upperBody: baked.upperBody?.asset,
+          ...(baked.neckAperture ? { neckAperture: true } : {}),
+        },
+      },
+    };
+  } else {
+    const templateOutfits = catalog[tid]!.outfit as Record<string, AvatarSelection>;
+    templateOutfits[baked.choice] = selection;
+    if (tpl.outfitDependencies) {
+      (tpl.outfitDependencies as Record<string, OutfitDependencies>)[outfitId] = {
+        collar: collarId,
+        upperBody: baked.upperBody?.asset,
+        ...(baked.neckAperture ? { neckAperture: true } : {}),
+      };
+    }
   }
 }
 

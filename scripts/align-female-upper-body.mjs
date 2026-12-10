@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { readRgba } from './lib/avatar-png.mjs';
 import { canvas, crop, head, layersRoot, offset } from './lib/female-outfit-png.mjs';
 
-const source = readRgba(new URL('body/body_female_adult_upper.png', layersRoot), canvas);
+const source = readRgba(new URL('bodies/adult/body_female_adult_upper.png', layersRoot), canvas);
 const base = head();
 const skin = new Uint8Array(source.length);
 const join = 930;

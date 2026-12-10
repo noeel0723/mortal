@@ -88,13 +88,13 @@ const everydayHats = ['Black Cap', 'White Cap'] as const;
 
 // Indices match the fitted basic garments in each stage's own catalog.
 const outfitWeights = {
-  infant: { man: [1, 0, 0, 0, 0], woman: [1, 0, 0, 0, 0] },
-  child: { man: [10, 5, 7, 2, 5], woman: [9, 8, 6, 4, 3] },
-  teen: { man: [5, 5, 8, 10, 7], woman: [9, 6, 7, 10, 4] },
-  adult: { man: [4, 7, 8, 6, 5], woman: [4, 8, 7, 6, 4] },
-  mature: { man: [6, 10, 7, 3, 0], woman: [6, 11, 8, 0, 0] },
-  elder: { man: [9, 12, 5, 0, 0], woman: [9, 12, 5, 0, 0] },
-} as const satisfies Record<PortraitStage, Record<'man' | 'woman', readonly [number, number, number, number, number]>>;
+  infant: { man: [4, 4, 4], woman: [4, 4, 4] },
+  child: { man: [7, 6, 4, 7], woman: [6, 8, 6, 5] },
+  teen: { man: [7, 8, 7, 6], woman: [8, 7, 6, 5] },
+  adult: { man: [4, 7, 8, 7, 6, 7, 6, 5], woman: [4, 7, 7, 6, 7, 7, 5] },
+  mature: { man: [6, 9, 7, 6, 7, 7], woman: [6, 6, 9, 8, 5] },
+  elder: { man: [7, 9, 6, 6, 7, 7], woman: [6, 6, 9, 9, 5] },
+} as const satisfies Record<PortraitStage, Record<'man' | 'woman', readonly number[]>>;
 
 const npcVisualGender = (gender: Gender) => activeGender(0, 'legacy-web-portrait', gender);
 

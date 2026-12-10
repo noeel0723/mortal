@@ -32,13 +32,22 @@ const wardrobeCuts: Record<OutfitId, Cut> = {
   'female-bape-hoodie': 'zip', 'female-blue-dress': 'wrap', 'female-formal-shirt': 'blazer', 'female-black-halter': 'wrap',
   'female-fur-hoodie': 'coat', 'female-newjeans-jersey': 'crew', 'female-off-shoulder': 'wrap',
   'female-sailor-tee': 'crew', 'female-sports-bra': 'crew',
+  'black-jacket': 'zip', 'brown-jacket': 'coat', 'planet-jacket': 'zip', 'polo-ralph-lauren': 'blazer',
+  'tie-tshirt': 'blazer', 'classic-tshirt': 'crew', 'ucurse-jacket': 'zip', 'winter-jacket': 'coat',
+  'female-blouse': 'wrap', 'female-blouse-vintage': 'wrap', 'female-brown-jacket': 'coat',
+  'female-busta-jacket': 'zip', 'female-ferrari': 'zip', 'female-hoodie': 'coat', 'female-jacket': 'zip',
+  'female-luxury-tee-ysl': 'crew', 'female-planet-jacket': 'zip', 'female-ralph-lauren': 'blazer',
+  'female-spidergwen': 'coat', 'female-trench-jacket': 'coat',
+  'youth-choengsam-jacket': 'wrap', 'youth-hoodie-dogpatch': 'coat', 'youth-hoodie-miles': 'coat',
+  'youth-jacket': 'zip', 'youth-jersey-football': 'crew', 'youth-puffer-jacket': 'zip',
+  'infant-hoodie-bear': 'coat', 'infant-puffer-jacket': 'zip', 'infant-blue-hoodie': 'coat', 'infant-teddy-jacket': 'coat',
 };
 const kind = (app: Appearance): OutfitId | undefined => app.wear?.outfit as OutfitId | undefined;
 
 function garment(app: Appearance, stage: PortraitStage, adultMale: boolean): Garment {
   const owned = kind(app);
   const basic = adultMale ? maleBasicFallbacks : basicOutfits;
-  const selected: Garment = owned ? { color: styleItems[owned].palette, cut: wardrobeCuts[owned] } : basic[app.outfit]!;
+  const selected: Garment = owned ? { color: styleItems[owned].palette, cut: wardrobeCuts[owned] } : basic[app.outfit % basic.length]!;
   if (stage === 'infant' || stage === 'child' && selected.cut === 'blazer') {
     return { ...selected, cut: 'crew' };
   }

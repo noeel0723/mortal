@@ -1,6 +1,8 @@
 import { worldForCity } from './internationalWorld.ts';
 import { venueFor } from '../data/localVenues.ts';
-import { facialHairOptions, femaleBasicOutfits, maleBasicOutfits, piercings, routines, salonProviders, salonServices, spaOptions, styleItems, styleSlots, tattoos } from '../data/personalStyle.ts';
+import { facialHairOptions, piercings, routines, salonProviders, salonServices, spaOptions, styleItems, styleSlots, tattoos } from '../data/personalStyle.ts';
+import { avatarTemplateFor } from '../portraits/avatarManifest.ts';
+import { bakedBasicOutfitLabels } from '../portraits/bakedGameplayOutfits.ts';
 import { portraitAge } from '../portraits/portrait.ts';
 import type { CareHabit, FacialHair, SalonProvider, SalonService, StyleItem, StyleSlot } from '../data/personalStyle.ts';
 import { agingProfile, appearanceIssue, appearanceOptions, mergeAppearance } from './appearance.ts';
@@ -44,9 +46,9 @@ export const styleHistoryLimit = 48;
 const bodyMedical = 'cosmetic-complication' as const;
 export const outfitDefaults = ['Ink Layers', 'Blue Layers', 'Green Knit', 'Plum Jacket', 'Rose Layers'];
 export function basicOutfitLabels({ age, gender }: Pick<Life['character'], 'age' | 'gender'>): readonly string[] {
-  if (portraitAge(age) !== 'adult') return outfitDefaults;
-  if (gender === 'man') return maleBasicOutfits;
-  return gender === 'woman' ? femaleBasicOutfits : outfitDefaults;
+  const templateId = avatarTemplateFor(portraitAge(age), gender);
+  if (templateId) return bakedBasicOutfitLabels[templateId];
+  return outfitDefaults;
 }
 function state(life: Life) { return personalCareState(life).style ??= {}; }
 
@@ -133,7 +135,7 @@ export function styleQuote(life: Life, action: StyleAction): Quote {
       else if ((appearance.beard ?? 'Clean Shaven') === action.beard) issue = 'This style is already selected.';
       break;
     case 'outfit':
-      if (!Number.isInteger(action.index) || action.index < 0 || action.index >= outfitDefaults.length) issue = 'Choose an available outfit.';
+      if (!Number.isInteger(action.index) || action.index < 0 || action.index >= basicOutfitLabels(life.character).length) issue = 'Choose an available outfit.';
       else if (!appearance.wear?.outfit && action.index === appearance.outfit) issue = 'This outfit is already selected.';
       break;
     case 'buy':

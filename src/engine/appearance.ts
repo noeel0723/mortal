@@ -103,7 +103,7 @@ export function validFace(value: unknown): value is AppearanceChoices {
 export function validAppearance(value: unknown): value is Appearance {
   const paletteIndex = (index: unknown, max: number) => typeof index === 'number' && Number.isInteger(index) && index >= 0 && index <= max;
   return object(value) && paletteIndex(value.skin, 5) && paletteIndex(value.background, 5) &&
-    paletteIndex(value.outfit, 4) && (value.accessories === undefined || validAccessories(value.accessories)) &&
+    paletteIndex(value.outfit, 7) && (value.accessories === undefined || validAccessories(value.accessories)) &&
     (value.dyed === undefined || value.dyed === true) && (value.aging === undefined || paletteIndex(value.aging, 11)) &&
     (value.beard === undefined || facialHairOptions.some((item) => item === value.beard)) &&
     (value.makeup === undefined || value.makeup === true) &&

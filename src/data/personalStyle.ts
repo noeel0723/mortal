@@ -9,8 +9,8 @@ export const newHairstyles = ['Buzz Cut', 'Side Part', 'Middle Part', 'Curly Hai
 export const facialHairOptions = ['Clean Shaven', 'Light Stubble', 'Heavy Stubble', 'Mustache', 'Goatee', 'Short Beard', 'Full Beard'] as const;
 export const eyebrowOptions = ['Classic', 'Straight', 'Arched'] as const;
 export const freckleOptions = ['None', 'Freckles'] as const;
-export const maleBasicOutfits = ['Formal Suit', 'Blue Layers', 'Casual Tee', 'Denim Jacket', 'Hoodie'] as const;
-export const femaleBasicOutfits = ['Formal Suit', 'Ribbon Blouse', 'Half-Zip', 'Hanni Layered Tee', 'Cherry Tank Top'] as const;
+export const maleBasicOutfits = ['Formal Suit', 'Blue Layers', 'Black Tee', 'Classic Tee', 'Hoodie', 'Gray Shirt', 'Navy Polo Rugby', 'Olive Field Jacket'] as const;
+export const femaleBasicOutfits = ['Formal Suit', 'Ribbon Blouse', 'Half-Zip', 'Hoodie', 'Lace Shirt', 'Classic Tee', 'Navy Off-Shoulder'] as const;
 export const femaleWardrobeArtwork = {
   'female-bape-hoodie': 'wardrobe_bape_hoodie', 'female-blue-dress': 'wardrobe_dress',
   'female-formal-shirt': 'wardrobe_formal', 'female-black-halter': 'wardrobe_halter_black',
@@ -79,6 +79,36 @@ export const styleItems = {
   'female-off-shoulder': { name: 'Black Off-Shoulder', slot: 'outfit', group: 'Casual', price: 1950, palette: [0x17161b, 0x39343a, 0x69616a] },
   'female-sailor-tee': { name: 'Striped Sailor Tee', slot: 'outfit', group: 'Casual', price: 1450, palette: [0x4b729d, 0x96b9d2, 0xe9dec6] },
   'female-sports-bra': { name: 'Sports Bra', slot: 'outfit', group: 'Sportswear', price: 1550, palette: [0x1a1924, 0x434050, 0x7a7280] },
+  'black-jacket': { name: 'Black Jacket', slot: 'outfit', group: 'Streetwear', price: 3850, palette: [0x16161c, 0x2f2f38, 0x6e6c78] },
+  'brown-jacket': { name: 'Brown Jacket', slot: 'outfit', group: 'Casual', price: 3450, palette: [0x3d2417, 0x73462c, 0xbe8b63] },
+  'planet-jacket': { name: 'Planet Jacket', slot: 'outfit', group: 'Streetwear', price: 4100, palette: [0x1c2540, 0x3b4d78, 0xb8cbe8] },
+  'polo-ralph-lauren': { name: 'Polo Ralph Lauren', slot: 'outfit', group: 'Formal', price: 3650, palette: [0x1a2642, 0x354d75, 0xf2eee6] },
+  'tie-tshirt': { name: 'Tie Shirt', slot: 'outfit', group: 'Formal', price: 2250, palette: [0x2a2d3a, 0x677082, 0xf2ede4] },
+  'classic-tshirt': { name: 'Classic T-Shirt', slot: 'outfit', group: 'Casual', price: 1250, palette: [0x3a3d46, 0x7c828f, 0xd8dce4] },
+  'ucurse-jacket': { name: 'UCurse Jacket', slot: 'outfit', group: 'Streetwear', price: 3750, palette: [0x1c1922, 0x463a52, 0xb09ec2] },
+  'winter-jacket': { name: 'Winter Jacket', slot: 'outfit', group: 'Premium', price: 4650, palette: [0x232d38, 0x485b70, 0xc9d6e2] },
+  'female-blouse': { name: 'Classic Blouse', slot: 'outfit', group: 'Formal', price: 2150, palette: [0x6e6668, 0xc7bfc2, 0xf7f1ec] },
+  'female-blouse-vintage': { name: 'Vintage Blouse', slot: 'outfit', group: 'Occasion', price: 2650, palette: [0x614449, 0xb2878a, 0xf3e2dc] },
+  'female-brown-jacket': { name: 'Brown Jacket', slot: 'outfit', group: 'Casual', price: 3450, palette: [0x452818, 0x7e4d30, 0xc9966b] },
+  'female-busta-jacket': { name: 'Busta Jacket', slot: 'outfit', group: 'Streetwear', price: 3650, palette: [0x241d2e, 0x523f66, 0xc7b0db] },
+  'female-ferrari': { name: 'Ferrari Racing Jacket', slot: 'outfit', group: 'Premium', price: 7850, palette: [0x650e18, 0xc61820, 0xf1c75e] },
+  'female-hoodie': { name: 'Everyday Hoodie', slot: 'outfit', group: 'Streetwear', price: 2450, palette: [0x3b3d4a, 0x777c91, 0xd6dae6] },
+  'female-jacket': { name: 'Cropped Jacket', slot: 'outfit', group: 'Streetwear', price: 3250, palette: [0x1e1f28, 0x434657, 0xa2a7ba] },
+  'female-luxury-tee-ysl': { name: 'YSL Luxury Tee', slot: 'outfit', group: 'Premium', price: 5400, palette: [0x18181d, 0x35353e, 0xe8e4dc] },
+  'female-planet-jacket': { name: 'Planet Jacket', slot: 'outfit', group: 'Streetwear', price: 4100, palette: [0x1c2540, 0x3b4d78, 0xb8cbe8] },
+  'female-ralph-lauren': { name: 'Ralph Lauren Polo', slot: 'outfit', group: 'Formal', price: 3650, palette: [0x1a2642, 0x354d75, 0xf2eee6] },
+  'female-spidergwen': { name: 'Spider-Gwen Hoodie', slot: 'outfit', group: 'Streetwear', price: 3100, palette: [0x241d2c, 0xc84b7a, 0xf2f0f5] },
+  'female-trench-jacket': { name: 'Trench Jacket', slot: 'outfit', group: 'Premium', price: 4850, palette: [0x59422b, 0xa37f57, 0xe6cfa8] },
+  'youth-choengsam-jacket': { name: 'Cheongsam Jacket', slot: 'outfit', group: 'Occasion', price: 2450, palette: [0x5e1824, 0xab2b3c, 0xf2cf7e] },
+  'youth-hoodie-dogpatch': { name: 'Dogpatch Hoodie', slot: 'outfit', group: 'Streetwear', price: 1950, palette: [0x3d332c, 0x826c5c, 0xe0d2c3] },
+  'youth-hoodie-miles': { name: 'Miles Hoodie', slot: 'outfit', group: 'Streetwear', price: 2350, palette: [0x1b1922, 0x8f1d2c, 0x4b5c49] },
+  'youth-jacket': { name: 'Youth Jacket', slot: 'outfit', group: 'Casual', price: 1750, palette: [0x243045, 0x4a6185, 0xc4d3e8] },
+  'youth-jersey-football': { name: 'Football Jersey', slot: 'outfit', group: 'Sportswear', price: 1850, palette: [0x1b3358, 0x2f5da3, 0xf2f5fa] },
+  'youth-puffer-jacket': { name: 'Youth Puffer Jacket', slot: 'outfit', group: 'Streetwear', price: 2150, palette: [0x22262e, 0x4b5363, 0xc5cddb] },
+  'infant-hoodie-bear': { name: 'Bear Hoodie', slot: 'outfit', group: 'Casual', price: 850, palette: [0x5c3c24, 0xa37049, 0xebd1b0] },
+  'infant-puffer-jacket': { name: 'Puffer Jacket', slot: 'outfit', group: 'Casual', price: 1200, palette: [0x2c4260, 0x567ba8, 0xd4e4f5] },
+  'infant-blue-hoodie': { name: 'Blue Hoodie', slot: 'outfit', group: 'Casual', price: 850, palette: [0x253e63, 0x4e7bb8, 0xcce0f7] },
+  'infant-teddy-jacket': { name: 'Teddy Jacket', slot: 'outfit', group: 'Casual', price: 1150, palette: [0x61442c, 0xad7f56, 0xf0d9bd] },
 } as const;
 export type StyleItem = keyof typeof styleItems;
 export type StyleSlot = typeof styleItems[StyleItem]['slot'];

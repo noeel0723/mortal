@@ -31,6 +31,12 @@ const openOutfitSlots = avatarSlots.flatMap((slot): AvatarSlot[] =>
   slot === 'outfit' ? [] : slot === 'collar' ? ['outfit', slot] : [slot]);
 const tuckedOpenOutfitSlots = openOutfitSlots.flatMap((slot): AvatarSlot[] =>
   slot === 'neckAccessory' ? [] : slot === 'outfit' ? ['neckAccessory', slot] : [slot]);
+// Garments with both upperBody (female upper body or neck extension) and a front collar keep
+// rear garment behind upperBody & head while placing front collar in front of head.
+const occlusionOutfitSlots = avatarSlots.flatMap((slot): AvatarSlot[] =>
+  slot === 'upperBody' ? [] : slot === 'outfit' ? ['outfit', 'upperBody'] : [slot]);
+const tuckedOcclusionOutfitSlots = occlusionOutfitSlots.flatMap((slot): AvatarSlot[] =>
+  slot === 'neckAccessory' ? [] : slot === 'collar' ? ['neckAccessory', slot] : [slot]);
 const advancedAgeTemplate = (id: AvatarTemplateId) => id.startsWith('mature-') || id.startsWith('elder-');
 
 function validAperture(points: readonly AvatarPoint[] | undefined, [width, height]: AvatarTemplate['size']) {
@@ -81,7 +87,7 @@ export function composeAvatar<T>(
     else {
       if (required.collar && selection.collar !== required.collar) issues.push(`Missing required collar ${required.collar} for ${selection.outfit}.`);
       if (required.upperBody && (!upper || upper.asset !== required.upperBody ||
-        !Number.isFinite(upper.neckJoin) || upper.neckJoin < 1 || upper.neckJoin >= template.size[1] ||
+        (upper.neckJoin !== undefined && (!Number.isFinite(upper.neckJoin) || upper.neckJoin < 1 || upper.neckJoin >= template.size[1])) ||
         !validAperture(upper.exposedSkin, template.size))) {
         issues.push(`Missing or invalid required upper-body fit ${required.upperBody} for ${selection.outfit}.`);
       }
@@ -97,7 +103,12 @@ export function composeAvatar<T>(
     template.headwearRequiringHair?.includes(selection.headwear);
   if (unsupportedHeadwear) issues.push(`${manifest.layers[selection.headwear!]?.label ?? selection.headwear} requires fitted hair.`);
   const tuckNecklace = !!(necklace && necklace.tuckedFile && outfit && !outfit.necklaceOverCollar);
-  const slots = upper ? (tuckNecklace ? tuckedOpenOutfitSlots : openOutfitSlots) : (tuckNecklace ? tuckedNecklaceSlots : avatarSlots);
+  const hasFrontCollar = Boolean(selection.collar);
+  const slots = upper
+    ? (hasFrontCollar
+      ? (tuckNecklace ? tuckedOcclusionOutfitSlots : occlusionOutfitSlots)
+      : (tuckNecklace ? tuckedOpenOutfitSlots : openOutfitSlots))
+    : (tuckNecklace ? tuckedNecklaceSlots : avatarSlots);
   for (const slot of slots) {
     if (slot === 'headwear' && unsupportedHeadwear) continue;
     const id = slot === 'aging' ? template.aging :
@@ -149,7 +160,7 @@ export function composeAvatar<T>(
       issues.push(`Invalid PNG frame: ${id} extends outside the template.`);
       continue;
     }
-    const clipShape: AvatarLayer<T>['clipShape'] = slot === 'upperBody' ? upper?.exposedSkin : upper && slot === 'head' ?
+    const clipShape: AvatarLayer<T>['clipShape'] = slot === 'upperBody' ? upper?.exposedSkin : upper?.neckJoin !== undefined && slot === 'head' ?
       [[0, 0], [canvasWidth, 0], [canvasWidth, upper.neckJoin], [0, upper.neckJoin]] : slot === 'head' ? neckAperture : undefined;
     layers.push({ id, slot, source, ...(clipShape && { clipShape }), frame });
     if (!gray || !template.hairPigmentation || (slot !== 'frontHair' && slot !== 'backHair')) continue;
@@ -257,7 +268,6 @@ export function resolveAvatarComponents<T>(
   const choices = avatarComponentChoices(appearance);
   const selection: AvatarSelection = {};
   const issues: string[] = [];
-  const fittedYouth = /^(teen|child|infant)-/.test(templateId);
   const advanced = advancedAgeTemplate(templateId);
   const compatibility: AvatarCompatibilityDecision[] = [];
   const selectedComponents = components ?? Object.keys(choices) as AvatarComponent[];
@@ -275,8 +285,7 @@ export function resolveAvatarComponents<T>(
     compatibility.push(decision);
     const slots: readonly AvatarSlot[] = avatarComponentSlots[component];
     const bareHead = component === 'hair' && choice === 'Bald';
-    const requiresCollar = fittedYouth && component === 'outfit' && /^[0-4]$/.test(choice);
-    if (!group || (bareHead ? Object.keys(group).length > 0 : !group[slots[0]!]) || (requiresCollar && !group.collar)) {
+    if (!group || (bareHead ? Object.keys(group).length > 0 : !group[slots[0]!])) {
       if (group) {
         decision.status = 'invalid-asset';
         decision.reason = 'The catalog group is missing a required layer.';

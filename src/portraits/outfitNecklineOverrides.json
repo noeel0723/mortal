@@ -1,0 +1,3914 @@
+{
+  "version": 1,
+  "necklines": {
+    "adult-male::preview:basic:adult-male:basic-hoodie": {
+      "assetId": "preview:basic:adult-male:basic-hoodie",
+      "templateId": "adult-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 112,
+      "neckTaper": 36,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          481.93,
+          913.99
+        ],
+        [
+          578.12,
+          978.14
+        ],
+        [
+          602.6,
+          993.41
+        ],
+        [
+          623.93,
+          1014.82
+        ],
+        [
+          799.53,
+          900.29
+        ],
+        [
+          811.73,
+          895.65
+        ],
+        [
+          895.71,
+          1152.16
+        ],
+        [
+          269.73,
+          1133.9
+        ],
+        [
+          391.89,
+          961.37
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-09T22:38:51.061Z"
+    },
+    "adult-male::preview:basic:adult-male:navy-polo-rugby": {
+      "assetId": "preview:basic:adult-male:navy-polo-rugby",
+      "templateId": "adult-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 112,
+      "neckTaper": 36,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          431.82,
+          991.34
+        ],
+        [
+          486.93,
+          986.86
+        ],
+        [
+          516.38,
+          1064.5
+        ],
+        [
+          625.07,
+          1086.19
+        ],
+        [
+          719.76,
+          1069.14
+        ],
+        [
+          761.7,
+          1031.84
+        ],
+        [
+          733.76,
+          989.9
+        ],
+        [
+          799,
+          954.21
+        ],
+        [
+          824.31,
+          1213.53
+        ],
+        [
+          434.44,
+          1213.53
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-09T22:47:30.302Z"
+    },
+    "adult-male::preview:basic:adult-male:olive-field-jacket": {
+      "assetId": "preview:basic:adult-male:olive-field-jacket",
+      "templateId": "adult-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 112,
+      "neckTaper": 36,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          435.64,
+          959.84
+        ],
+        [
+          514.48,
+          989.66
+        ],
+        [
+          526,
+          1022.52
+        ],
+        [
+          611.45,
+          1116.18
+        ],
+        [
+          685.38,
+          1075.11
+        ],
+        [
+          739.57,
+          986.36
+        ],
+        [
+          818.41,
+          981.45
+        ],
+        [
+          829.57,
+          1236
+        ],
+        [
+          417.07,
+          1236
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-09T22:43:26.911Z"
+    },
+    "adult-male::preview:wardrobe:adult-male:black-jacket": {
+      "assetId": "preview:wardrobe:adult-male:black-jacket",
+      "templateId": "adult-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 112,
+      "neckTaper": 36,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          408.9,
+          984.77
+        ],
+        [
+          484.84,
+          990.06
+        ],
+        [
+          515.49,
+          967.52
+        ],
+        [
+          623.54,
+          1051.36
+        ],
+        [
+          707.52,
+          992.88
+        ],
+        [
+          762.16,
+          976.72
+        ],
+        [
+          828.83,
+          1022.09
+        ],
+        [
+          791.22,
+          1192.88
+        ],
+        [
+          456.43,
+          1192.88
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-09T22:51:00.406Z"
+    },
+    "adult-male::preview:wardrobe:adult-male:hoodie-itadori": {
+      "assetId": "preview:wardrobe:adult-male:hoodie-itadori",
+      "templateId": "adult-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 112,
+      "neckTaper": 36,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          406.3,
+          921.94
+        ],
+        [
+          513.19,
+          931
+        ],
+        [
+          558.51,
+          974.45
+        ],
+        [
+          618.32,
+          1020.85
+        ],
+        [
+          701.76,
+          972.67
+        ],
+        [
+          806.89,
+          885.68
+        ],
+        [
+          966.39,
+          945.48
+        ],
+        [
+          853.59,
+          1271.1
+        ],
+        [
+          398.41,
+          1271.1
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-09T22:58:45.174Z"
+    },
+    "adult-male::preview:wardrobe:adult-male:spider-shirt": {
+      "assetId": "preview:wardrobe:adult-male:spider-shirt",
+      "templateId": "adult-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 112,
+      "neckTaper": 36,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          309.05,
+          997.95
+        ],
+        [
+          446.56,
+          947.81
+        ],
+        [
+          615.71,
+          967.95
+        ],
+        [
+          817.24,
+          896.14
+        ],
+        [
+          941.62,
+          866.33
+        ],
+        [
+          843.14,
+          1220.52
+        ],
+        [
+          403.14,
+          1220.52
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-09T23:06:37.095Z"
+    },
+    "adult-male::preview:wardrobe:adult-male:tie-tshirt": {
+      "assetId": "preview:wardrobe:adult-male:tie-tshirt",
+      "templateId": "adult-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 112,
+      "neckTaper": 36,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          407.59,
+          992.87
+        ],
+        [
+          485.2,
+          949.01
+        ],
+        [
+          617.16,
+          1058.97
+        ],
+        [
+          680.18,
+          1023.83
+        ],
+        [
+          784.13,
+          908.57
+        ],
+        [
+          980.11,
+          1144.18
+        ],
+        [
+          403.57,
+          1216.61
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-09T23:09:35.126Z"
+    },
+    "adult-male::preview:wardrobe:adult-male:tshirt": {
+      "assetId": "preview:wardrobe:adult-male:tshirt",
+      "templateId": "adult-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 112,
+      "neckTaper": 36,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          421,
+          991
+        ],
+        [
+          467.4,
+          920
+        ],
+        [
+          627.4,
+          1060.6
+        ],
+        [
+          686.3,
+          1018.2
+        ],
+        [
+          739.6,
+          966
+        ],
+        [
+          800.4,
+          933.6
+        ],
+        [
+          831,
+          991
+        ],
+        [
+          857,
+          1231
+        ],
+        [
+          395,
+          1231
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-09T23:11:41.333Z"
+    },
+    "mature-female::preview:wardrobe:mature-female:wardrobe-trench-jacket": {
+      "assetId": "preview:wardrobe:mature-female:wardrobe-trench-jacket",
+      "templateId": "mature-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 104,
+      "neckTaper": 34,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          403,
+          984.7
+        ],
+        [
+          526.2,
+          924
+        ],
+        [
+          526.2,
+          979.2
+        ],
+        [
+          561.2,
+          1045.4
+        ],
+        [
+          632.9,
+          1131.9
+        ],
+        [
+          656.9,
+          1098.8
+        ],
+        [
+          682.6,
+          1067.5
+        ],
+        [
+          721.2,
+          986.5
+        ],
+        [
+          734.1,
+          918.5
+        ],
+        [
+          874,
+          986.5
+        ],
+        [
+          823,
+          1220
+        ],
+        [
+          431,
+          1220
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-09T23:35:40.832Z"
+    },
+    "elder-female::preview:basic:elder-female:basic-hoodie": {
+      "assetId": "preview:basic:elder-female:basic-hoodie",
+      "templateId": "elder-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 104,
+      "neckTaper": 34,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          421.4,
+          994.3
+        ],
+        [
+          469.2,
+          966.7
+        ],
+        [
+          555.7,
+          1041.7
+        ],
+        [
+          631.1,
+          1071.2
+        ],
+        [
+          721.2,
+          1039.9
+        ],
+        [
+          761.7,
+          1006.8
+        ],
+        [
+          778.3,
+          960.8
+        ],
+        [
+          828,
+          944.6
+        ],
+        [
+          823,
+          1220
+        ],
+        [
+          431,
+          1220
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-09T23:45:35.963Z"
+    },
+    "elder-female::preview:basic:elder-female:blouse-maroon": {
+      "assetId": "preview:basic:elder-female:blouse-maroon",
+      "templateId": "elder-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 104,
+      "neckTaper": 34,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          393.8,
+          982.9
+        ],
+        [
+          504.1,
+          964.9
+        ],
+        [
+          550.1,
+          977.3
+        ],
+        [
+          609,
+          985.1
+        ],
+        [
+          702.9,
+          979.2
+        ],
+        [
+          767.2,
+          963
+        ],
+        [
+          801,
+          983
+        ],
+        [
+          823,
+          1220
+        ],
+        [
+          431,
+          1220
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-09T23:46:16.620Z"
+    },
+    "elder-female::preview:basic:elder-female:cardigan": {
+      "assetId": "preview:basic:elder-female:cardigan",
+      "templateId": "elder-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 104,
+      "neckTaper": 34,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          453,
+          983
+        ],
+        [
+          507.8,
+          946.5
+        ],
+        [
+          507.8,
+          951.6
+        ],
+        [
+          564.9,
+          999.8
+        ],
+        [
+          621.9,
+          1029.3
+        ],
+        [
+          697.3,
+          994.3
+        ],
+        [
+          765.4,
+          928.1
+        ],
+        [
+          866.6,
+          981.4
+        ],
+        [
+          823,
+          1220
+        ],
+        [
+          431,
+          1220
+        ],
+        [
+          406.6,
+          1018.2
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-09T23:49:05.045Z"
+    },
+    "elder-female::preview:wardrobe:elder-female:wardrobe-trench-jacket": {
+      "assetId": "preview:wardrobe:elder-female:wardrobe-trench-jacket",
+      "templateId": "elder-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 104,
+      "neckTaper": 34,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          410.3,
+          990.6
+        ],
+        [
+          502.3,
+          924.4
+        ],
+        [
+          559.3,
+          1036.6
+        ],
+        [
+          581.64,
+          1074.16
+        ],
+        [
+          629.2,
+          1079.9
+        ],
+        [
+          667.86,
+          1074.16
+        ],
+        [
+          688.1,
+          1053.2
+        ],
+        [
+          756.2,
+          917
+        ],
+        [
+          801,
+          983
+        ],
+        [
+          823,
+          1220
+        ],
+        [
+          431,
+          1220
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-09T23:54:10.090Z"
+    },
+    "adult-female::preview:basic:adult-female:basic-blouse": {
+      "assetId": "preview:basic:adult-female:basic-blouse",
+      "templateId": "adult-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 104,
+      "neckTaper": 34,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          453,
+          983
+        ],
+        [
+          504.1,
+          948.3
+        ],
+        [
+          574.1,
+          999.4
+        ],
+        [
+          640.3,
+          1032.5
+        ],
+        [
+          737.8,
+          963
+        ],
+        [
+          801,
+          983
+        ],
+        [
+          885,
+          1023.8
+        ],
+        [
+          823,
+          1220
+        ],
+        [
+          431,
+          1220
+        ],
+        [
+          399.3,
+          1014.6
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-09T23:56:05.436Z"
+    },
+    "adult-female::preview:basic:adult-female:basic-hoodie": {
+      "assetId": "preview:basic:adult-female:basic-hoodie",
+      "templateId": "adult-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 104,
+      "neckTaper": 34,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          347.8,
+          959.4
+        ],
+        [
+          511.76,
+          954.86
+        ],
+        [
+          573.1,
+          1025.33
+        ],
+        [
+          643.19,
+          1063.9
+        ],
+        [
+          729,
+          1002.57
+        ],
+        [
+          737.76,
+          965.81
+        ],
+        [
+          753.57,
+          940.86
+        ],
+        [
+          892.4,
+          963
+        ],
+        [
+          823,
+          1220
+        ],
+        [
+          431,
+          1220
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-09T23:57:33.815Z"
+    },
+    "adult-female::preview:basic:adult-female:basic-shirt": {
+      "assetId": "preview:basic:adult-female:basic-shirt",
+      "templateId": "adult-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 104,
+      "neckTaper": 34,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [
+        [
+          529.24,
+          904.93
+        ],
+        [
+          730.14,
+          904.93
+        ],
+        [
+          715.79,
+          988.34
+        ],
+        [
+          671.84,
+          1053.81
+        ],
+        [
+          629.69,
+          1078.92
+        ],
+        [
+          587.54,
+          1053.81
+        ],
+        [
+          543.59,
+          988.34
+        ],
+        [
+          536,
+          947
+        ]
+      ],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          181.26,
+          1033.18
+        ],
+        [
+          461.8,
+          980.36
+        ],
+        [
+          472.9,
+          1047.7
+        ],
+        [
+          526.2,
+          1101
+        ],
+        [
+          631.1,
+          1115.8
+        ],
+        [
+          750.7,
+          1091.8
+        ],
+        [
+          776.4,
+          1058.7
+        ],
+        [
+          785.21,
+          945.65
+        ],
+        [
+          818.8,
+          968.6
+        ],
+        [
+          1067.36,
+          1097.49
+        ],
+        [
+          1047.54,
+          1262.78
+        ],
+        [
+          649.87,
+          1262.78
+        ],
+        [
+          144.94,
+          1262.78
+        ],
+        [
+          103.68,
+          1262.78
+        ],
+        [
+          67.36,
+          1262.78
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T00:45:09.959Z"
+    },
+    "adult-female::preview:basic:adult-female:basic-tee": {
+      "assetId": "preview:basic:adult-female:basic-tee",
+      "templateId": "adult-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 104,
+      "neckTaper": 34,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          453,
+          983
+        ],
+        [
+          502.3,
+          961.2
+        ],
+        [
+          526.2,
+          1027.4
+        ],
+        [
+          612.7,
+          1067.9
+        ],
+        [
+          691.8,
+          1049.5
+        ],
+        [
+          732.3,
+          1023.8
+        ],
+        [
+          739.6,
+          944.6
+        ],
+        [
+          801,
+          983
+        ],
+        [
+          894.2,
+          1021.9
+        ],
+        [
+          823,
+          1220
+        ],
+        [
+          431,
+          1220
+        ],
+        [
+          382.7,
+          1020.1
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T00:02:12.867Z"
+    },
+    "adult-female::preview:basic:adult-female:navy-off-shoulder": {
+      "assetId": "preview:basic:adult-female:navy-off-shoulder",
+      "templateId": "adult-female",
+      "neckExtensionEnabled": true,
+      "neckOffsetX": -64,
+      "neckOffsetY": 21,
+      "neckWidth": 1.28,
+      "neckDepth": 60,
+      "neckTaper": -17,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": false,
+      "frontCollarPolygon": [
+        [
+          455.02,
+          983.57
+        ],
+        [
+          539.08,
+          1019.32
+        ],
+        [
+          623.14,
+          1061.84
+        ],
+        [
+          707.19,
+          1019.32
+        ],
+        [
+          791.25,
+          983.57
+        ],
+        [
+          987.97,
+          952.75
+        ],
+        [
+          812.51,
+          1212.56
+        ],
+        [
+          433.76,
+          1212.56
+        ]
+      ],
+      "frontCollarStrokes": [
+        {
+          "mode": "erase",
+          "size": 16,
+          "points": [
+            [
+              801.3,
+              1022.13
+            ],
+            [
+              806.61,
+              1022.13
+            ],
+            [
+              820.82,
+              1013.24
+            ],
+            [
+              858.21,
+              984.73
+            ],
+            [
+              877.72,
+              966.96
+            ],
+            [
+              881.3,
+              961.64
+            ],
+            [
+              895.5,
+              954.59
+            ],
+            [
+              918.59,
+              947.44
+            ],
+            [
+              867.1,
+              966.96
+            ]
+          ]
+        },
+        {
+          "mode": "erase",
+          "size": 16,
+          "points": [
+            [
+              842.17,
+              968.79
+            ],
+            [
+              842.17,
+              977.68
+            ],
+            [
+              831.54,
+              1002.51
+            ]
+          ]
+        },
+        {
+          "mode": "brush",
+          "size": 16,
+          "points": [
+            [
+              810.19,
+              1029.18
+            ],
+            [
+              824.39,
+              1009.66
+            ],
+            [
+              835.12,
+              997.2
+            ],
+            [
+              844,
+              979.42
+            ],
+            [
+              856.37,
+              965.22
+            ],
+            [
+              861.78,
+              961.64
+            ],
+            [
+              879.56,
+              949.18
+            ]
+          ]
+        }
+      ],
+      "updatedAt": "2026-12-10T00:05:49.156Z"
+    },
+    "adult-female::preview:wardrobe:adult-female:wardrobe-blouse": {
+      "assetId": "preview:wardrobe:adult-female:wardrobe-blouse",
+      "templateId": "adult-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 104,
+      "neckTaper": 34,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          453,
+          983
+        ],
+        [
+          463.7,
+          879.8
+        ],
+        [
+          496.8,
+          914.8
+        ],
+        [
+          515.2,
+          901.9
+        ],
+        [
+          517,
+          940.5
+        ],
+        [
+          528.1,
+          982.9
+        ],
+        [
+          590.6,
+          1062.4
+        ],
+        [
+          627.4,
+          1095.5
+        ],
+        [
+          693.7,
+          1034.8
+        ],
+        [
+          732.3,
+          975.9
+        ],
+        [
+          736,
+          906
+        ],
+        [
+          772.8,
+          909.7
+        ],
+        [
+          925.5,
+          1010.5
+        ],
+        [
+          823,
+          1220
+        ],
+        [
+          431,
+          1220
+        ],
+        [
+          442,
+          1102
+        ],
+        [
+          382.7,
+          1018.8
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T00:07:36.112Z"
+    },
+    "adult-female::preview:wardrobe:adult-female:wardrobe-blouse-vintage": {
+      "assetId": "preview:wardrobe:adult-female:wardrobe-blouse-vintage",
+      "templateId": "adult-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 104,
+      "neckTaper": 34,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          391.9,
+          880.3
+        ],
+        [
+          489.4,
+          904.2
+        ],
+        [
+          518.9,
+          912.9
+        ],
+        [
+          528.1,
+          955.3
+        ],
+        [
+          627,
+          1064
+        ],
+        [
+          761.7,
+          913.4
+        ],
+        [
+          973.3,
+          985.1
+        ],
+        [
+          823,
+          1220
+        ],
+        [
+          431,
+          1220
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T00:08:58.589Z"
+    },
+    "adult-female::preview:wardrobe:adult-female:wardrobe-ferrari": {
+      "assetId": "preview:wardrobe:adult-female:wardrobe-ferrari",
+      "templateId": "adult-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 104,
+      "neckTaper": 34,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          320.2,
+          992.5
+        ],
+        [
+          489.4,
+          922.6
+        ],
+        [
+          524.4,
+          963
+        ],
+        [
+          625.6,
+          994.3
+        ],
+        [
+          702.9,
+          981.4
+        ],
+        [
+          745.2,
+          950.2
+        ],
+        [
+          816.9,
+          828.7
+        ],
+        [
+          1013.8,
+          1016.4
+        ],
+        [
+          823,
+          1220
+        ],
+        [
+          431,
+          1220
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T00:10:18.908Z"
+    },
+    "adult-female::preview:wardrobe:adult-female:wardrobe-jacket": {
+      "assetId": "preview:wardrobe:adult-female:wardrobe-jacket",
+      "templateId": "adult-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 104,
+      "neckTaper": 34,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          29.86,
+          1230.48
+        ],
+        [
+          303.19,
+          921.81
+        ],
+        [
+          509.7,
+          922.6
+        ],
+        [
+          518.9,
+          1007.2
+        ],
+        [
+          599.8,
+          1071.6
+        ],
+        [
+          623.7,
+          1126.8
+        ],
+        [
+          656.9,
+          1082.6
+        ],
+        [
+          736,
+          1009
+        ],
+        [
+          728.6,
+          924.4
+        ],
+        [
+          910.8,
+          860
+        ],
+        [
+          1060.24,
+          1230.48
+        ],
+        [
+          413.67,
+          1230.48
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T00:46:21.726Z"
+    },
+    "adult-female::preview:wardrobe:adult-female:wardrobe-planet-jacket": {
+      "assetId": "preview:wardrobe:adult-female:wardrobe-planet-jacket",
+      "templateId": "adult-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 104,
+      "neckTaper": 34,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          384.6,
+          992.5
+        ],
+        [
+          494.9,
+          933.6
+        ],
+        [
+          627.4,
+          1003.5
+        ],
+        [
+          756.2,
+          937.3
+        ],
+        [
+          892.4,
+          970.4
+        ],
+        [
+          823,
+          1220
+        ],
+        [
+          431,
+          1220
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T00:15:02.508Z"
+    },
+    "adult-female::preview:wardrobe:adult-female:wardrobe-spidergwen": {
+      "assetId": "preview:wardrobe:adult-female:wardrobe-spidergwen",
+      "templateId": "adult-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 104,
+      "neckTaper": 34,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          452.6,
+          952
+        ],
+        [
+          564.9,
+          996.2
+        ],
+        [
+          625.6,
+          1040.3
+        ],
+        [
+          759.9,
+          957.5
+        ],
+        [
+          940.2,
+          942.8
+        ],
+        [
+          823,
+          1220
+        ],
+        [
+          431,
+          1220
+        ],
+        [
+          325.7,
+          1014.6
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T00:16:09.528Z"
+    },
+    "adult-female::preview:wardrobe:adult-female:wardrobe-trench-jacket": {
+      "assetId": "preview:wardrobe:adult-female:wardrobe-trench-jacket",
+      "templateId": "adult-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 104,
+      "neckTaper": 34,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          453,
+          983
+        ],
+        [
+          515.2,
+          906
+        ],
+        [
+          546.5,
+          1029.3
+        ],
+        [
+          623.7,
+          1126.8
+        ],
+        [
+          714,
+          1020
+        ],
+        [
+          801,
+          983
+        ],
+        [
+          859.2,
+          1033
+        ],
+        [
+          823,
+          1220
+        ],
+        [
+          431,
+          1220
+        ],
+        [
+          390.1,
+          1023.8
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T00:16:59.990Z"
+    },
+    "adult-female::preview:wardrobe:adult-female:outfit-female-wardrobe-sports-bra": {
+      "assetId": "preview:wardrobe:adult-female:outfit-female-wardrobe-sports-bra",
+      "templateId": "adult-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 104,
+      "neckTaper": 34,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          458.88,
+          990.34
+        ],
+        [
+          542.94,
+          1026.09
+        ],
+        [
+          627,
+          1068.6
+        ],
+        [
+          711.06,
+          1026.09
+        ],
+        [
+          795.12,
+          990.34
+        ],
+        [
+          816.37,
+          1219.32
+        ],
+        [
+          437.63,
+          1219.32
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T00:19:07.182Z"
+    },
+    "teen-female::preview:basic:teen-female:basic-formal-suit": {
+      "assetId": "preview:basic:teen-female:basic-formal-suit",
+      "templateId": "teen-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 88,
+      "neckTaper": 32,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          479,
+          940
+        ],
+        [
+          397.4,
+          806.7
+        ],
+        [
+          605.3,
+          893.1
+        ],
+        [
+          770.9,
+          869.2
+        ],
+        [
+          969.6,
+          858.2
+        ],
+        [
+          947.6,
+          769.9
+        ],
+        [
+          792,
+          1219
+        ],
+        [
+          460,
+          1219
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T00:21:23.742Z"
+    },
+    "adult-male::preview:basic:adult-male:gray-shirt": {
+      "assetId": "preview:basic:adult-male:gray-shirt",
+      "templateId": "adult-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 112,
+      "neckTaper": 36,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          462.44,
+          1040.96
+        ],
+        [
+          526.89,
+          982.5
+        ],
+        [
+          541.71,
+          1052.54
+        ],
+        [
+          628.43,
+          1108.98
+        ],
+        [
+          707.05,
+          1058.53
+        ],
+        [
+          732.48,
+          1005.82
+        ],
+        [
+          747.38,
+          961.12
+        ],
+        [
+          794.42,
+          1040.96
+        ],
+        [
+          815.47,
+          1235.29
+        ],
+        [
+          441.38,
+          1235.29
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T00:33:31.367Z"
+    },
+    "adult-male::preview:wardrobe:adult-male:hoodie-spiderman": {
+      "assetId": "preview:wardrobe:adult-male:hoodie-spiderman",
+      "templateId": "adult-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 112,
+      "neckTaper": 36,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          421,
+          991
+        ],
+        [
+          456.3,
+          856.3
+        ],
+        [
+          620.1,
+          966.7
+        ],
+        [
+          752.5,
+          885.8
+        ],
+        [
+          826.1,
+          814
+        ],
+        [
+          831,
+          991
+        ],
+        [
+          857,
+          1231
+        ],
+        [
+          395,
+          1231
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T00:34:50.790Z"
+    },
+    "infant-male::preview:wardrobe:infant-male:blue-hoodie": {
+      "assetId": "preview:wardrobe:infant-male:blue-hoodie",
+      "templateId": "infant-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 56,
+      "neckTaper": 18,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          402,
+          1008.5
+        ],
+        [
+          459,
+          953.3
+        ],
+        [
+          630.1,
+          1015.7
+        ],
+        [
+          676.1,
+          997.3
+        ],
+        [
+          749.7,
+          966
+        ],
+        [
+          858.2,
+          953.3
+        ],
+        [
+          775,
+          1248
+        ],
+        [
+          477,
+          1248
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T02:01:11.522Z"
+    },
+    "infant-female::preview:basic:infant-female:brown-tshirt": {
+      "assetId": "preview:basic:infant-female:brown-tshirt",
+      "templateId": "infant-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 56,
+      "neckTaper": 18,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          486.26,
+          896.66
+        ],
+        [
+          518.43,
+          813.48
+        ],
+        [
+          644.99,
+          856.34
+        ],
+        [
+          759.8,
+          801.84
+        ],
+        [
+          909.75,
+          893.27
+        ],
+        [
+          786.79,
+          1126.29
+        ],
+        [
+          467.21,
+          1126.29
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T02:03:08.685Z"
+    },
+    "infant-female::preview:wardrobe:infant-female:hoodie-bear": {
+      "assetId": "preview:wardrobe:infant-female:hoodie-bear",
+      "templateId": "infant-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 56,
+      "neckTaper": 18,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          504.1,
+          961.5
+        ],
+        [
+          596.1,
+          979.9
+        ],
+        [
+          638.5,
+          990.9
+        ],
+        [
+          800.4,
+          933.9
+        ],
+        [
+          1186.7,
+          1022.2
+        ],
+        [
+          778,
+          1281
+        ],
+        [
+          476,
+          1281
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T02:04:10.197Z"
+    },
+    "infant-female::preview:wardrobe:infant-female:puffer-jacket": {
+      "assetId": "preview:wardrobe:infant-female:puffer-jacket",
+      "templateId": "infant-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 56,
+      "neckTaper": 18,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          329.4,
+          1057.3
+        ],
+        [
+          410.3,
+          963.5
+        ],
+        [
+          520.7,
+          1018.7
+        ],
+        [
+          839,
+          969
+        ],
+        [
+          965.9,
+          981.9
+        ],
+        [
+          694,
+          1083
+        ],
+        [
+          975.1,
+          1097.8
+        ],
+        [
+          778,
+          1283
+        ],
+        [
+          476,
+          1283
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T02:05:55.256Z"
+    },
+    "infant-male::preview:wardrobe:infant-male:teddy-jacket": {
+      "assetId": "preview:wardrobe:infant-male:teddy-jacket",
+      "templateId": "infant-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 56,
+      "neckTaper": 18,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          491.62,
+          1104
+        ],
+        [
+          384.03,
+          966.56
+        ],
+        [
+          517.97,
+          1040.21
+        ],
+        [
+          627.41,
+          1066.67
+        ],
+        [
+          865.15,
+          991.18
+        ],
+        [
+          863.31,
+          989.23
+        ],
+        [
+          762.38,
+          1104
+        ],
+        [
+          779.82,
+          1336.82
+        ],
+        [
+          474.18,
+          1336.82
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T02:06:38.242Z"
+    },
+    "child-male::preview:basic:child-male:black-tee": {
+      "assetId": "preview:basic:child-male:black-tee",
+      "templateId": "child-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 74,
+      "neckTaper": 26,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          450.62,
+          1050.68
+        ],
+        [
+          420.49,
+          922.3
+        ],
+        [
+          639.27,
+          954.73
+        ],
+        [
+          925.22,
+          914.86
+        ],
+        [
+          807.38,
+          1050.68
+        ],
+        [
+          830.35,
+          1343.92
+        ],
+        [
+          427.65,
+          1343.92
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:14:58.833Z"
+    },
+    "child-male::preview:basic:child-male:gray-hoodie": {
+      "assetId": "preview:basic:child-male:gray-hoodie",
+      "templateId": "child-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 74,
+      "neckTaper": 26,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          382.7,
+          921.9
+        ],
+        [
+          408.5,
+          960.6
+        ],
+        [
+          623.7,
+          1019.4
+        ],
+        [
+          794.8,
+          951.4
+        ],
+        [
+          921.8,
+          1030.5
+        ],
+        [
+          778,
+          1313
+        ],
+        [
+          480,
+          1313
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:15:56.312Z"
+    },
+    "child-male::preview:basic:child-male:jacket": {
+      "assetId": "preview:basic:child-male:jacket",
+      "templateId": "child-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 74,
+      "neckTaper": 26,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          497,
+          1039
+        ],
+        [
+          504.1,
+          953.2
+        ],
+        [
+          616.4,
+          962.4
+        ],
+        [
+          754.4,
+          968
+        ],
+        [
+          761,
+          1039
+        ],
+        [
+          778,
+          1256
+        ],
+        [
+          480,
+          1256
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:17:27.277Z"
+    },
+    "child-male::preview:basic:child-male:star-tee": {
+      "assetId": "preview:basic:child-male:star-tee",
+      "templateId": "child-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 74,
+      "neckTaper": 26,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          483.14,
+          1025.83
+        ],
+        [
+          484.91,
+          963.62
+        ],
+        [
+          637.4,
+          1049.92
+        ],
+        [
+          739.06,
+          970.58
+        ],
+        [
+          774.86,
+          1025.83
+        ],
+        [
+          793.64,
+          1265.61
+        ],
+        [
+          464.36,
+          1265.61
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:18:42.685Z"
+    },
+    "child-male::preview:wardrobe:child-male:choengsam-jacket": {
+      "assetId": "preview:wardrobe:child-male:choengsam-jacket",
+      "templateId": "child-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 74,
+      "neckTaper": 26,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          469.2,
+          883.9
+        ],
+        [
+          579.6,
+          950.3
+        ],
+        [
+          623.7,
+          959.5
+        ],
+        [
+          697.3,
+          950.3
+        ],
+        [
+          763.6,
+          887.7
+        ],
+        [
+          809.6,
+          876.7
+        ],
+        [
+          815.1,
+          979.6
+        ],
+        [
+          778,
+          1195
+        ],
+        [
+          480,
+          1195
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:21:04.053Z"
+    },
+    "child-male::preview:wardrobe:child-male:ferrari-jacket": {
+      "assetId": "preview:wardrobe:child-male:ferrari-jacket",
+      "templateId": "child-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 74,
+      "neckTaper": 26,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          480.2,
+          867.4
+        ],
+        [
+          540.9,
+          904.2
+        ],
+        [
+          621.9,
+          924.4
+        ],
+        [
+          855.6,
+          828.7
+        ],
+        [
+          828,
+          909.7
+        ],
+        [
+          778,
+          1195
+        ],
+        [
+          480,
+          1195
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:21:32.586Z"
+    },
+    "child-male::preview:wardrobe:child-male:hoodie-dogpatch": {
+      "assetId": "preview:wardrobe:child-male:hoodie-dogpatch",
+      "templateId": "child-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 74,
+      "neckTaper": 26,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          497,
+          978
+        ],
+        [
+          452.6,
+          881.2
+        ],
+        [
+          561.2,
+          952.7
+        ],
+        [
+          590.6,
+          971.9
+        ],
+        [
+          664.2,
+          973.8
+        ],
+        [
+          695.5,
+          950.9
+        ],
+        [
+          748.8,
+          908.6
+        ],
+        [
+          805.9,
+          875.6
+        ],
+        [
+          761,
+          978
+        ],
+        [
+          778,
+          1195
+        ],
+        [
+          480,
+          1195
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:25:36.576Z"
+    },
+    "child-male::preview:wardrobe:child-male:jacket": {
+      "assetId": "preview:wardrobe:child-male:jacket",
+      "templateId": "child-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 74,
+      "neckTaper": 26,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          497,
+          978
+        ],
+        [
+          463.7,
+          808.5
+        ],
+        [
+          559.3,
+          871.1
+        ],
+        [
+          634.8,
+          928.1
+        ],
+        [
+          710.2,
+          872.9
+        ],
+        [
+          747,
+          833.2
+        ],
+        [
+          837.2,
+          815.9
+        ],
+        [
+          802.2,
+          871.1
+        ],
+        [
+          761,
+          978
+        ],
+        [
+          778,
+          1195
+        ],
+        [
+          480,
+          1195
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:27:15.873Z"
+    },
+    "child-male::preview:wardrobe:child-male:jersey-football": {
+      "assetId": "preview:wardrobe:child-male:jersey-football",
+      "templateId": "child-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 74,
+      "neckTaper": 26,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          497,
+          1019
+        ],
+        [
+          482.44,
+          937.84
+        ],
+        [
+          576.98,
+          1026.37
+        ],
+        [
+          651.4,
+          1032.38
+        ],
+        [
+          787.5,
+          971.9
+        ],
+        [
+          761,
+          1019
+        ],
+        [
+          778,
+          1236
+        ],
+        [
+          480,
+          1236
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:28:19.995Z"
+    },
+    "child-female::preview:basic:child-female:white-tee": {
+      "assetId": "preview:basic:child-female:white-tee",
+      "templateId": "child-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 74,
+      "neckTaper": 26,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [
+        [
+          524.12,
+          750.12
+        ],
+        [
+          743.63,
+          750.12
+        ],
+        [
+          741.2,
+          909.88
+        ],
+        [
+          702.17,
+          956.22
+        ],
+        [
+          633.88,
+          973.29
+        ],
+        [
+          565.59,
+          956.22
+        ],
+        [
+          526.56,
+          909.88
+        ]
+      ],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          463.15,
+          887.93
+        ],
+        [
+          441.2,
+          788.9
+        ],
+        [
+          643.15,
+          840.61
+        ],
+        [
+          838.39,
+          782.2
+        ],
+        [
+          804.61,
+          887.93
+        ],
+        [
+          826.56,
+          1161.1
+        ],
+        [
+          441.2,
+          1161.1
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:29:36.914Z"
+    },
+    "child-female::preview:basic:child-female:white-tee2": {
+      "assetId": "preview:basic:child-female:white-tee2",
+      "templateId": "child-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 74,
+      "neckTaper": 26,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          426.1,
+          1044.13
+        ],
+        [
+          474.65,
+          910.51
+        ],
+        [
+          647.99,
+          985.14
+        ],
+        [
+          866.68,
+          942.54
+        ],
+        [
+          831.9,
+          1044.13
+        ],
+        [
+          857.99,
+          1368.77
+        ],
+        [
+          400.01,
+          1368.77
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:30:11.330Z"
+    },
+    "child-female::preview:basic:child-female:shirt-cat": {
+      "assetId": "preview:basic:child-female:shirt-cat",
+      "templateId": "child-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 74,
+      "neckTaper": 26,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          447.18,
+          934.87
+        ],
+        [
+          486.01,
+          827.08
+        ],
+        [
+          636.53,
+          867.73
+        ],
+        [
+          796.53,
+          836.69
+        ],
+        [
+          810.82,
+          934.87
+        ],
+        [
+          834.19,
+          1225.78
+        ],
+        [
+          423.81,
+          1225.78
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:30:49.656Z"
+    },
+    "child-female::preview:basic:child-female:hoodie": {
+      "assetId": "preview:basic:child-female:hoodie",
+      "templateId": "child-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 74,
+      "neckTaper": 26,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          489,
+          1001
+        ],
+        [
+          391.9,
+          944.6
+        ],
+        [
+          507.8,
+          883.9
+        ],
+        [
+          638.5,
+          924.4
+        ],
+        [
+          783.8,
+          874.7
+        ],
+        [
+          769,
+          1001
+        ],
+        [
+          787,
+          1225
+        ],
+        [
+          471,
+          1225
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:31:19.378Z"
+    },
+    "child-female::preview:wardrobe:child-female:choengsam-jacket": {
+      "assetId": "preview:wardrobe:child-female:choengsam-jacket",
+      "templateId": "child-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 74,
+      "neckTaper": 26,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          489,
+          1001
+        ],
+        [
+          489.4,
+          871.1
+        ],
+        [
+          572.2,
+          942.1
+        ],
+        [
+          632.9,
+          959.4
+        ],
+        [
+          767.2,
+          922.6
+        ],
+        [
+          769,
+          1001
+        ],
+        [
+          787,
+          1225
+        ],
+        [
+          471,
+          1225
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:32:16.663Z"
+    },
+    "child-female::preview:wardrobe:child-female:hoodie-dogpatch": {
+      "assetId": "preview:wardrobe:child-female:hoodie-dogpatch",
+      "templateId": "child-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 74,
+      "neckTaper": 26,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          432.4,
+          856.3
+        ],
+        [
+          577.7,
+          961.2
+        ],
+        [
+          669.7,
+          959.4
+        ],
+        [
+          759.9,
+          926.2
+        ],
+        [
+          769,
+          1001
+        ],
+        [
+          787,
+          1225
+        ],
+        [
+          471,
+          1225
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:33:02.284Z"
+    },
+    "child-female::preview:wardrobe:child-female:hoodie-spidergwen": {
+      "assetId": "preview:wardrobe:child-female:hoodie-spidergwen",
+      "templateId": "child-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 74,
+      "neckTaper": 26,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          456.75,
+          1031.59
+        ],
+        [
+          499.75,
+          931.36
+        ],
+        [
+          629.58,
+          995.17
+        ],
+        [
+          752.93,
+          984.54
+        ],
+        [
+          780.45,
+          1031.59
+        ],
+        [
+          801.25,
+          1290.55
+        ],
+        [
+          435.94,
+          1290.55
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:33:34.818Z"
+    },
+    "child-female::preview:wardrobe:child-female:jacket": {
+      "assetId": "preview:wardrobe:child-female:jacket",
+      "templateId": "child-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 74,
+      "neckTaper": 26,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          437.9,
+          804.8
+        ],
+        [
+          500.5,
+          808.5
+        ],
+        [
+          629.3,
+          926.2
+        ],
+        [
+          708.4,
+          869.2
+        ],
+        [
+          789.3,
+          786.4
+        ],
+        [
+          927.3,
+          876.6
+        ],
+        [
+          721.2,
+          1031.1
+        ],
+        [
+          769,
+          1001
+        ],
+        [
+          787,
+          1225
+        ],
+        [
+          471,
+          1225
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:35:00.816Z"
+    },
+    "child-female::preview:wardrobe:child-female:puffer-jacket": {
+      "assetId": "preview:wardrobe:child-female:puffer-jacket",
+      "templateId": "child-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 74,
+      "neckTaper": 26,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          489,
+          1001
+        ],
+        [
+          533.6,
+          1033
+        ],
+        [
+          460,
+          830.6
+        ],
+        [
+          564.9,
+          901.3
+        ],
+        [
+          625.6,
+          906
+        ],
+        [
+          682.6,
+          901.3
+        ],
+        [
+          793,
+          823.2
+        ],
+        [
+          769,
+          1001
+        ],
+        [
+          787,
+          1225
+        ],
+        [
+          471,
+          1225
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:36:17.402Z"
+    },
+    "teen-female::preview:basic:teen-female:hoodie": {
+      "assetId": "preview:basic:teen-female:hoodie",
+      "templateId": "teen-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 88,
+      "neckTaper": 32,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          477.66,
+          836.19
+        ],
+        [
+          547.91,
+          925.03
+        ],
+        [
+          627.41,
+          993.37
+        ],
+        [
+          692.13,
+          941.61
+        ],
+        [
+          751.33,
+          804.83
+        ],
+        [
+          862.28,
+          892.57
+        ],
+        [
+          792.83,
+          1220.11
+        ],
+        [
+          459.17,
+          1220.11
+        ],
+        [
+          316.75,
+          866.64
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:37:43.481Z"
+    },
+    "teen-female::preview:basic:teen-female:shirt-cat": {
+      "assetId": "preview:basic:teen-female:shirt-cat",
+      "templateId": "teen-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 88,
+      "neckTaper": 32,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          262.18,
+          834.92
+        ],
+        [
+          475.43,
+          818.49
+        ],
+        [
+          613.77,
+          926.26
+        ],
+        [
+          827.02,
+          816.07
+        ],
+        [
+          1124.73,
+          858.36
+        ],
+        [
+          837.46,
+          1279.25
+        ],
+        [
+          414.54,
+          1279.25
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:38:34.659Z"
+    },
+    "teen-female::preview:basic:teen-female:white-tee": {
+      "assetId": "preview:basic:teen-female:white-tee",
+      "templateId": "teen-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 88,
+      "neckTaper": 32,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          324.8,
+          826
+        ],
+        [
+          464.7,
+          776.4
+        ],
+        [
+          507,
+          844.4
+        ],
+        [
+          611.9,
+          862.8
+        ],
+        [
+          849.2,
+          756.1
+        ],
+        [
+          979.8,
+          899.6
+        ],
+        [
+          793,
+          1208
+        ],
+        [
+          461,
+          1208
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:39:06.378Z"
+    },
+    "teen-female::preview:basic:teen-female:white-tee2": {
+      "assetId": "preview:basic:teen-female:white-tee2",
+      "templateId": "teen-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 88,
+      "neckTaper": 32,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          434.2,
+          933.6
+        ],
+        [
+          472.9,
+          896.8
+        ],
+        [
+          642.1,
+          953.8
+        ],
+        [
+          862.9,
+          915.2
+        ],
+        [
+          773,
+          940
+        ],
+        [
+          896,
+          977.8
+        ],
+        [
+          792,
+          1219
+        ],
+        [
+          460,
+          1219
+        ],
+        [
+          253.9,
+          975.9
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:40:28.097Z"
+    },
+    "teen-female::preview:wardrobe:teen-female:choengsam-jacket": {
+      "assetId": "preview:wardrobe:teen-female:choengsam-jacket",
+      "templateId": "teen-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 88,
+      "neckTaper": 32,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          207.9,
+          964.9
+        ],
+        [
+          476.5,
+          839.8
+        ],
+        [
+          522.5,
+          927.8
+        ],
+        [
+          623.7,
+          957.2
+        ],
+        [
+          724.9,
+          929.9
+        ],
+        [
+          776.4,
+          860
+        ],
+        [
+          798.5,
+          898.7
+        ],
+        [
+          1046.9,
+          990.6
+        ],
+        [
+          792,
+          1219
+        ],
+        [
+          460,
+          1219
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:41:50.583Z"
+    },
+    "teen-female::preview:wardrobe:teen-female:hoodie-dogpatch": {
+      "assetId": "preview:wardrobe:teen-female:hoodie-dogpatch",
+      "templateId": "teen-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 88,
+      "neckTaper": 32,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          430.6,
+          845.3
+        ],
+        [
+          463.7,
+          880.3
+        ],
+        [
+          553.8,
+          957.5
+        ],
+        [
+          579.6,
+          969.3
+        ],
+        [
+          610.9,
+          974.9
+        ],
+        [
+          701,
+          958.3
+        ],
+        [
+          789.3,
+          889.5
+        ],
+        [
+          920,
+          932.5
+        ],
+        [
+          792,
+          1219
+        ],
+        [
+          460,
+          1219
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:42:58.469Z"
+    },
+    "teen-female::preview:wardrobe:teen-female:hoodie-spidergwen": {
+      "assetId": "preview:wardrobe:teen-female:hoodie-spidergwen",
+      "templateId": "teen-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 88,
+      "neckTaper": 32,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          386.9,
+          875.49
+        ],
+        [
+          559.33,
+          940.08
+        ],
+        [
+          617.35,
+          1054.5
+        ],
+        [
+          615.64,
+          1057.83
+        ],
+        [
+          927.26,
+          835.67
+        ],
+        [
+          948.79,
+          983.23
+        ],
+        [
+          775.55,
+          1259.36
+        ],
+        [
+          476.45,
+          1259.36
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:43:35.817Z"
+    },
+    "teen-female::preview:wardrobe:teen-female:jacket": {
+      "assetId": "preview:wardrobe:teen-female:jacket",
+      "templateId": "teen-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 88,
+      "neckTaper": 32,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          430.6,
+          854.5
+        ],
+        [
+          511.5,
+          812.2
+        ],
+        [
+          616.4,
+          889.5
+        ],
+        [
+          745.2,
+          810.3
+        ],
+        [
+          853.7,
+          773.5
+        ],
+        [
+          837.2,
+          878.4
+        ],
+        [
+          792,
+          1219
+        ],
+        [
+          460,
+          1219
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:44:39.085Z"
+    },
+    "teen-female::preview:wardrobe:teen-female:newjeans-jersey": {
+      "assetId": "preview:wardrobe:teen-female:newjeans-jersey",
+      "templateId": "teen-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 88,
+      "neckTaper": 32,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          375.4,
+          990.9
+        ],
+        [
+          482.1,
+          910
+        ],
+        [
+          623.7,
+          994.6
+        ],
+        [
+          789.3,
+          919.2
+        ],
+        [
+          773,
+          989
+        ],
+        [
+          792,
+          1268
+        ],
+        [
+          460,
+          1268
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:46:00.966Z"
+    },
+    "teen-female::preview:wardrobe:teen-female:puffer-jacket": {
+      "assetId": "preview:wardrobe:teen-female:puffer-jacket",
+      "templateId": "teen-female",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 88,
+      "neckTaper": 32,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          489.4,
+          837.9
+        ],
+        [
+          542.8,
+          883.9
+        ],
+        [
+          599.8,
+          909.7
+        ],
+        [
+          713.9,
+          886.5
+        ],
+        [
+          765.4,
+          830.6
+        ],
+        [
+          945.7,
+          906
+        ],
+        [
+          792,
+          1219
+        ],
+        [
+          460,
+          1219
+        ],
+        [
+          360.6,
+          924.4
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:47:23.935Z"
+    },
+    "teen-male::preview:basic:teen-male:black-tee": {
+      "assetId": "preview:basic:teen-male:black-tee",
+      "templateId": "teen-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 88,
+      "neckTaper": 32,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          455.43,
+          1016.26
+        ],
+        [
+          414.51,
+          897.78
+        ],
+        [
+          623.65,
+          959.41
+        ],
+        [
+          969.23,
+          909.05
+        ],
+        [
+          798.57,
+          1016.26
+        ],
+        [
+          820.91,
+          1300.52
+        ],
+        [
+          433.09,
+          1300.52
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:47:53.029Z"
+    },
+    "teen-male::preview:basic:teen-male:gray-hoodie": {
+      "assetId": "preview:basic:teen-male:gray-hoodie",
+      "templateId": "teen-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 88,
+      "neckTaper": 32,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          458,
+          1009
+        ],
+        [
+          285.2,
+          850
+        ],
+        [
+          395.6,
+          894.2
+        ],
+        [
+          547.23,
+          946.88
+        ],
+        [
+          629.3,
+          1030.3
+        ],
+        [
+          747.54,
+          938.38
+        ],
+        [
+          954.9,
+          811.4
+        ],
+        [
+          796,
+          1009
+        ],
+        [
+          818,
+          1289
+        ],
+        [
+          436,
+          1289
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:49:30.683Z"
+    },
+    "teen-male::preview:basic:teen-male:jacket": {
+      "assetId": "preview:basic:teen-male:jacket",
+      "templateId": "teen-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 88,
+      "neckTaper": 32,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          458,
+          982
+        ],
+        [
+          472.9,
+          880
+        ],
+        [
+          629.6,
+          715.3
+        ],
+        [
+          831.6,
+          937.1
+        ],
+        [
+          796,
+          982
+        ],
+        [
+          818,
+          1262
+        ],
+        [
+          436,
+          1262
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:50:29.976Z"
+    },
+    "teen-male::preview:basic:teen-male:star-tee": {
+      "assetId": "preview:basic:teen-male:star-tee",
+      "templateId": "teen-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 88,
+      "neckTaper": 32,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          458,
+          1009
+        ],
+        [
+          401.1,
+          907
+        ],
+        [
+          616.4,
+          923.6
+        ],
+        [
+          942,
+          947.5
+        ],
+        [
+          796,
+          1009
+        ],
+        [
+          818,
+          1289
+        ],
+        [
+          436,
+          1289
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:50:49.918Z"
+    },
+    "teen-male::preview:wardrobe:teen-male:choengsam-jacket": {
+      "assetId": "preview:wardrobe:teen-male:choengsam-jacket",
+      "templateId": "teen-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 88,
+      "neckTaper": 32,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          454.5,
+          832.4
+        ],
+        [
+          513.3,
+          863.4
+        ],
+        [
+          489.4,
+          907.6
+        ],
+        [
+          557.5,
+          948.4
+        ],
+        [
+          631.1,
+          959.5
+        ],
+        [
+          715.7,
+          942.8
+        ],
+        [
+          754.4,
+          859.7
+        ],
+        [
+          818.8,
+          854.5
+        ],
+        [
+          818,
+          1219
+        ],
+        [
+          436,
+          1219
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:52:19.201Z"
+    },
+    "teen-male::preview:wardrobe:teen-male:ferrari-jacket": {
+      "assetId": "preview:wardrobe:teen-male:ferrari-jacket",
+      "templateId": "teen-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 88,
+      "neckTaper": 32,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          458,
+          939
+        ],
+        [
+          463.7,
+          849
+        ],
+        [
+          607.2,
+          900.5
+        ],
+        [
+          805.9,
+          882.1
+        ],
+        [
+          796,
+          939
+        ],
+        [
+          818,
+          1219
+        ],
+        [
+          436,
+          1219
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:52:43.247Z"
+    },
+    "teen-male::preview:wardrobe:teen-male:hoodie-dogpatch": {
+      "assetId": "preview:wardrobe:teen-male:hoodie-dogpatch",
+      "templateId": "teen-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 88,
+      "neckTaper": 32,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          441.6,
+          865.5
+        ],
+        [
+          494.9,
+          929.8
+        ],
+        [
+          563,
+          961.1
+        ],
+        [
+          627.4,
+          968.5
+        ],
+        [
+          710.2,
+          951.9
+        ],
+        [
+          736,
+          939.1
+        ],
+        [
+          816.9,
+          876.6
+        ],
+        [
+          796,
+          939
+        ],
+        [
+          818,
+          1219
+        ],
+        [
+          436,
+          1219
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:53:56.424Z"
+    },
+    "teen-male::preview:wardrobe:teen-male:hoodie-miles": {
+      "assetId": "preview:wardrobe:teen-male:hoodie-miles",
+      "templateId": "teen-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 88,
+      "neckTaper": 32,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          458,
+          983
+        ],
+        [
+          410.3,
+          822.2
+        ],
+        [
+          616.4,
+          921.5
+        ],
+        [
+          888.7,
+          873.7
+        ],
+        [
+          796,
+          983
+        ],
+        [
+          818,
+          1263
+        ],
+        [
+          436,
+          1263
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:54:20.099Z"
+    },
+    "teen-male::preview:wardrobe:teen-male:jacket": {
+      "assetId": "preview:wardrobe:teen-male:jacket",
+      "templateId": "teen-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 88,
+      "neckTaper": 32,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          458,
+          939
+        ],
+        [
+          461.8,
+          705.5
+        ],
+        [
+          618.2,
+          900.5
+        ],
+        [
+          789.3,
+          797.5
+        ],
+        [
+          929.2,
+          734.9
+        ],
+        [
+          818,
+          1219
+        ],
+        [
+          436,
+          1219
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:54:57.560Z"
+    },
+    "teen-male::preview:wardrobe:teen-male:jersey-football": {
+      "assetId": "preview:wardrobe:teen-male:jersey-football",
+      "templateId": "teen-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 88,
+      "neckTaper": 32,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          461.31,
+          991.16
+        ],
+        [
+          322.59,
+          858.71
+        ],
+        [
+          614.75,
+          822.63
+        ],
+        [
+          1033.27,
+          869.59
+        ],
+        [
+          792.69,
+          991.16
+        ],
+        [
+          814.25,
+          1265.67
+        ],
+        [
+          439.75,
+          1265.67
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-10T03:55:24.718Z"
+    }
+  }
+}

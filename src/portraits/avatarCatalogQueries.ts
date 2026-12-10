@@ -58,7 +58,7 @@ export function avatarRepresentations(id: AvatarTemplateId, component: AvatarCom
 
 export function compatibleBasicOutfits(id: AvatarTemplateId, sourceFor = declaredFile) {
   return avatarCatalogChoices(id, 'outfit', sourceFor).filter(({ requested, status, issues }) =>
-    /^[0-4]$/.test(requested) && (status === 'exact' || status === 'represented') && !issues.length);
+    /^[0-7]$/.test(requested) && (status === 'exact' || status === 'represented') && !issues.length);
 }
 
 export function compatibleHairstylesAcross(templates: readonly AvatarTemplateId[], sourceFor = declaredFile) {

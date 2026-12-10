@@ -133,7 +133,7 @@ export function styleGroups(life: Life, screen: StyleScreen, supportedOutfits?: 
       const available = itemIds.filter((id) => styleItems[id].slot === 'outfit' &&
         (owned?.[id] || (supportedOutfits ? Object.hasOwn(supportedOutfits, id) : !Object.hasOwn(femaleWardrobeArtwork, id))));
       return [
-        { title: 'Basic Outfits', rows: [{ title: 'Change Basic Outfit', detail: app.wear?.outfit ? 'Optional outfit equipped' : basicLabels[app.outfit]!,
+        { title: 'Basic Outfits', rows: [{ title: 'Change Basic Outfit', detail: app.wear?.outfit ? 'Optional outfit equipped' : (basicLabels[app.outfit] ?? basicLabels[app.outfit % basicLabels.length] ?? basicLabels[0]!),
           icon: 'shirt', visual: true, choices: basicLabels.map((label, index) =>
             ({ label, action: { type: 'personal-style', change: 'outfit', index } })) }] },
         { title: 'Clothing', rows: catalogRows(life, available) },
@@ -169,7 +169,7 @@ export function styleGroups(life: Life, screen: StyleScreen, supportedOutfits?: 
       return [{ title: 'Current Style', values: [
         { label: 'Hair', value: `${app.hair} · ${app.hairColor}` },
         { label: 'Facial Hair', value: app.beard ?? 'Clean Shaven' },
-        { label: 'Outfit', value: equipped('outfit', basicLabels[app.outfit]!) },
+        { label: 'Outfit', value: equipped('outfit', basicLabels[app.outfit] ?? basicLabels[app.outfit % basicLabels.length] ?? basicLabels[0]!) },
         { label: 'Hat', value: equipped('hat', accessories.hat) },
         { label: 'Eyewear', value: equipped('glasses', accessories.glasses) },
         { label: 'Earwear', value: app.piercing ? piercings[app.piercing].name : equipped('ear', 'None') },

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, normalizePath } from 'vite';
@@ -71,6 +71,166 @@ export default defineConfig({
         existsSync(paths[index]!) ? [[file, '/@fs/' + paths[index]]] : [])))};`;
       const imports = paths.map((path, index) => `import asset${index} from ${JSON.stringify(path + '?url&no-inline')};`);
       return `${imports.join('\n')}\nexport default {${files.map((file, index) => `${JSON.stringify(file)}: asset${index}`).join(',')}};`;
+    },
+  }, {
+    name: 'mortal-outfit-fit-api',
+    configureServer(server) {
+      const storePath = fileURLToPath(new URL('./src/portraits/outfitFitOverrides.json', import.meta.url));
+      const readStore = () => {
+        if (!existsSync(storePath)) return { version: 1, fits: {} };
+        try {
+          const parsed = JSON.parse(readFileSync(storePath, 'utf8'));
+          if (parsed && typeof parsed === 'object' && parsed.fits && typeof parsed.fits === 'object') {
+            return { version: 1, fits: parsed.fits };
+          }
+        } catch {
+          // Fall back to empty store if file was manually corrupted.
+        }
+        return { version: 1, fits: {} };
+      };
+      server.middlewares.use('/__mortal-outfit-fits', (request, response, next) => {
+        if (request.method === 'GET') {
+          response.setHeader('Content-Type', 'application/json; charset=utf-8');
+          response.setHeader('Cache-Control', 'no-store');
+          response.end(JSON.stringify(readStore()));
+          return;
+        }
+        if (request.method === 'POST') {
+          const chunks: Buffer[] = [];
+          request.on('data', (chunk: Buffer) => chunks.push(chunk));
+          request.on('end', () => {
+            try {
+              const raw = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { fits?: Record<string, unknown> };
+              if (!raw || typeof raw !== 'object' || !raw.fits || typeof raw.fits !== 'object') {
+                response.statusCode = 400;
+                response.setHeader('Content-Type', 'application/json; charset=utf-8');
+                response.end(JSON.stringify({ ok: false, error: 'Invalid outfit fit store payload.' }));
+                return;
+              }
+              const nextStore = { version: 1, fits: raw.fits };
+              mkdirSync(dirname(storePath), { recursive: true });
+              writeFileSync(storePath, JSON.stringify(nextStore, null, 2) + '\n', 'utf8');
+              response.setHeader('Content-Type', 'application/json; charset=utf-8');
+              response.setHeader('Cache-Control', 'no-store');
+              response.end(JSON.stringify({
+                ok: true,
+                savedCount: Object.keys(nextStore.fits).length,
+                path: 'src/portraits/outfitFitOverrides.json',
+              }));
+            } catch (error) {
+              response.statusCode = 500;
+              response.setHeader('Content-Type', 'application/json; charset=utf-8');
+              response.end(JSON.stringify({ ok: false, error: String(error) }));
+            }
+          });
+          return;
+        }
+        next();
+      });
+      const reviewStorePath = fileURLToPath(new URL('./src/portraits/outfitAnatomyReviews.json', import.meta.url));
+      const readReviewStore = () => {
+        if (!existsSync(reviewStorePath)) return { version: 1, reviews: {} };
+        try {
+          const parsed = JSON.parse(readFileSync(reviewStorePath, 'utf8'));
+          if (parsed && typeof parsed === 'object' && parsed.reviews && typeof parsed.reviews === 'object') {
+            return { version: 1, reviews: parsed.reviews };
+          }
+        } catch {
+          // Fall back to empty review store if file was manually corrupted.
+        }
+        return { version: 1, reviews: {} };
+      };
+      server.middlewares.use('/__mortal-outfit-anatomy-reviews', (request, response, next) => {
+        if (request.method === 'GET') {
+          response.setHeader('Content-Type', 'application/json; charset=utf-8');
+          response.setHeader('Cache-Control', 'no-store');
+          response.end(JSON.stringify(readReviewStore()));
+          return;
+        }
+        if (request.method === 'POST') {
+          const chunks: Buffer[] = [];
+          request.on('data', (chunk: Buffer) => chunks.push(chunk));
+          request.on('end', () => {
+            try {
+              const raw = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { reviews?: Record<string, unknown> };
+              if (!raw || typeof raw !== 'object' || !raw.reviews || typeof raw.reviews !== 'object') {
+                response.statusCode = 400;
+                response.setHeader('Content-Type', 'application/json; charset=utf-8');
+                response.end(JSON.stringify({ ok: false, error: 'Invalid anatomy review store payload.' }));
+                return;
+              }
+              const nextStore = { version: 1, reviews: raw.reviews };
+              mkdirSync(dirname(reviewStorePath), { recursive: true });
+              writeFileSync(reviewStorePath, JSON.stringify(nextStore, null, 2) + '\n', 'utf8');
+              response.setHeader('Content-Type', 'application/json; charset=utf-8');
+              response.setHeader('Cache-Control', 'no-store');
+              response.end(JSON.stringify({
+                ok: true,
+                savedCount: Object.keys(nextStore.reviews).length,
+                path: 'src/portraits/outfitAnatomyReviews.json',
+              }));
+            } catch (error) {
+              response.statusCode = 500;
+              response.setHeader('Content-Type', 'application/json; charset=utf-8');
+              response.end(JSON.stringify({ ok: false, error: String(error) }));
+            }
+          });
+          return;
+        }
+        next();
+      });
+      const necklineStorePath = fileURLToPath(new URL('./src/portraits/outfitNecklineOverrides.json', import.meta.url));
+      const readNecklineStore = () => {
+        if (!existsSync(necklineStorePath)) return { version: 1, necklines: {} };
+        try {
+          const parsed = JSON.parse(readFileSync(necklineStorePath, 'utf8'));
+          if (parsed && typeof parsed === 'object' && parsed.necklines && typeof parsed.necklines === 'object') {
+            return { version: 1, necklines: parsed.necklines };
+          }
+        } catch {
+          // Fall back to empty neckline store if file was manually corrupted.
+        }
+        return { version: 1, necklines: {} };
+      };
+      server.middlewares.use('/__mortal-outfit-necklines', (request, response, next) => {
+        if (request.method === 'GET') {
+          response.setHeader('Content-Type', 'application/json; charset=utf-8');
+          response.setHeader('Cache-Control', 'no-store');
+          response.end(JSON.stringify(readNecklineStore()));
+          return;
+        }
+        if (request.method === 'POST') {
+          const chunks: Buffer[] = [];
+          request.on('data', (chunk: Buffer) => chunks.push(chunk));
+          request.on('end', () => {
+            try {
+              const raw = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { necklines?: Record<string, unknown> };
+              if (!raw || typeof raw !== 'object' || !raw.necklines || typeof raw.necklines !== 'object') {
+                response.statusCode = 400;
+                response.setHeader('Content-Type', 'application/json; charset=utf-8');
+                response.end(JSON.stringify({ ok: false, error: 'Invalid outfit neckline store payload.' }));
+                return;
+              }
+              const nextStore = { version: 1, necklines: raw.necklines };
+              mkdirSync(dirname(necklineStorePath), { recursive: true });
+              writeFileSync(necklineStorePath, JSON.stringify(nextStore, null, 2) + '\n', 'utf8');
+              response.setHeader('Content-Type', 'application/json; charset=utf-8');
+              response.setHeader('Cache-Control', 'no-store');
+              response.end(JSON.stringify({
+                ok: true,
+                savedCount: Object.keys(nextStore.necklines).length,
+                path: 'src/portraits/outfitNecklineOverrides.json',
+              }));
+            } catch (error) {
+              response.statusCode = 500;
+              response.setHeader('Content-Type', 'application/json; charset=utf-8');
+              response.end(JSON.stringify({ ok: false, error: String(error) }));
+            }
+          });
+          return;
+        }
+        next();
+      });
     },
   }, {
     name: 'mortal-retire-offline-worker-in-dev',

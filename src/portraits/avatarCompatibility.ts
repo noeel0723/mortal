@@ -36,17 +36,32 @@ const infantHair = {
   'French Crop': { represent: 'Crop', reason: 'Infant Crop keeps the short forward fringe without the older cut’s defined sides.' },
   'Side Part': { represent: 'Sweep', reason: 'Infant Sweep keeps the diagonal forelock in softer scalp-fitting proportions.' },
 };
-const infantOutfits = Object.fromEntries(['1', '2', '3', '4'].map((index) => [index, {
-  represent: '0', reason: 'Charcoal Crewneck is the fitted Infant basic garment. The requested index remains available at later stages.',
-}]));
+const basicOverflowRules = (count: number) => Object.fromEntries(
+  Array.from({ length: Math.max(0, 8 - count) }, (_, i) => {
+    const idx = count + i;
+    const fallback = String(idx % count);
+    return [String(idx), {
+      represent: fallback,
+      reason: `Mapped out-of-range basic outfit index ${idx} to fitted stage outfit ${fallback}.`,
+    }];
+  }),
+);
+
+const infantOutfits = basicOverflowRules(3);
+const youthOutfits = basicOverflowRules(4);
+const adultFemaleOutfits = basicOverflowRules(7);
+const matureMaleOutfits = basicOverflowRules(6);
+const matureFemaleOutfits = basicOverflowRules(5);
 
 export const avatarVisualRules: VisualRules = {
   ...baselineAvatarVisualRules,
-  'child-female': { hair: femaleHairAfterInfancy },
-  'teen-female': { hair: olderFemaleHair },
-  'adult-male': { hair: olderMaleHair }, 'adult-female': { hair: olderFemaleHair },
-  'mature-male': { hair: olderMaleHair }, 'mature-female': { hair: olderFemaleHair },
-  'elder-male': { hair: olderMaleHair }, 'elder-female': { hair: olderFemaleHair },
+  'child-male': { ...baselineAvatarVisualRules['child-male'], outfit: youthOutfits },
+  'child-female': { hair: femaleHairAfterInfancy, outfit: youthOutfits },
+  'teen-male': { ...baselineAvatarVisualRules['teen-male'], outfit: youthOutfits },
+  'teen-female': { hair: olderFemaleHair, outfit: youthOutfits },
+  'adult-male': { hair: olderMaleHair }, 'adult-female': { hair: olderFemaleHair, outfit: adultFemaleOutfits },
+  'mature-male': { hair: olderMaleHair, outfit: matureMaleOutfits }, 'mature-female': { hair: olderFemaleHair, outfit: matureFemaleOutfits },
+  'elder-male': { hair: olderMaleHair, outfit: matureMaleOutfits }, 'elder-female': { hair: olderFemaleHair, outfit: matureFemaleOutfits },
   'infant-male': { hair: infantHair, outfit: infantOutfits },
   'infant-female': { hair: infantHair, outfit: infantOutfits },
 };
@@ -76,15 +91,14 @@ export function resolveVisualMapping(
     return { group, decision: { ...base, resolved: requested, assetIds: Object.values(group ?? {}),
       status: group ? 'exact' : 'invalid-asset', reason: group ? undefined : 'The exact catalog entry is invalid.' } };
   }
-  const infant = template.startsWith('infant-');
   const alias = rule && 'substitute' in rule && component === 'hair';
   const representation = rule && 'represent' in rule &&
-    (component === 'hair' || (infant && component === 'outfit' && /^[1-4]$/.test(requested) && rule.represent === '0'));
+    (component === 'hair' || (component === 'outfit' && /^[0-7]$/.test(requested)));
   const target = alias ? rule.substitute : representation ? rule.represent : undefined;
   // Resolve directly to an exact catalog group. A rule chain or cycle has no artwork target.
   if (target && target !== requested && rule?.reason.trim() && mappings && Object.hasOwn(mappings, target)) {
     const group = mappings[target];
-    const valid = component === 'hair' ? target !== 'Bald' && group?.frontHair : group?.outfit && group.collar;
+    const valid = component === 'hair' ? target !== 'Bald' && group?.frontHair : Boolean(group?.outfit);
     if (group && valid) return { group, decision: { ...base, resolved: target, assetIds: Object.values(group),
       status: alias ? 'substituted' : 'represented', reason: rule.reason } };
   }

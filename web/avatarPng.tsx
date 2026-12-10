@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { useAvatarLayerReadiness } from '../src/components/avatarLayerReadiness';
 import { avatarClipPath, avatarFramePercent, avatarShapeClipPath } from '../src/portraits/avatarScene';
 import type { AvatarFrame, AvatarLayer, AvatarScene } from '../src/portraits/avatarScene';
-import type { AvatarTemplateId } from '../src/portraits/avatarManifest';
+import type { AvatarSlot, AvatarTemplateId } from '../src/portraits/avatarManifest';
 import { composeHairCanvas, reportInvalidAvatarImage, uncachedAvatarSource } from './avatarHairCanvas';
 import { frameWithinViewport } from './portraitFraming';
 
@@ -65,8 +65,8 @@ function PigmentedHair({ base, passes, style, onLoad, onError }: LayerCallbacks 
     style={style} aria-hidden="true" />;
 }
 
-export const AvatarPngLayers = memo(function AvatarPngLayers({ scene, viewport, smooth = false, onLoad, onError }: LayerCallbacks & {
-  scene: AvatarScene<string>; viewport?: AvatarFrame; smooth?: boolean;
+export const AvatarPngLayers = memo(function AvatarPngLayers({ scene, viewport, smooth = false, slotOpacity, slotClipPathUrl, onLoad, onError }: LayerCallbacks & {
+  scene: AvatarScene<string>; viewport?: AvatarFrame; smooth?: boolean; slotOpacity?: Partial<Record<AvatarSlot, number>>; slotClipPathUrl?: Partial<Record<AvatarSlot, string>>;
 }) {
   const pigments = useMemo(() => {
     const groups = new Map<string, AvatarLayer<string>[]>();
@@ -82,9 +82,11 @@ export const AvatarPngLayers = memo(function AvatarPngLayers({ scene, viewport, 
   return scene.layers.map((layer) => {
     const { id, slot, source, frame, clips, clipShape, pigment } = layer;
     if (pigment) return null;
+    const opacity = slotOpacity?.[slot];
+    const overrideClip = slotClipPathUrl?.[slot];
     const style = { position: 'absolute', ...(viewport ? frameWithinViewport(frame, viewport) : avatarFramePercent(frame, scene.template)),
-      clipPath: clipShape ? avatarShapeClipPath(frame, clipShape) : avatarClipPath(frame, clips),
-      imageRendering: smooth ? 'auto' : 'pixelated', maxWidth: 'none' } satisfies CSSProperties;
+      clipPath: overrideClip ?? (clipShape ? avatarShapeClipPath(frame, clipShape) : avatarClipPath(frame, clips)),
+      imageRendering: smooth ? 'auto' : 'pixelated', maxWidth: 'none', ...(opacity !== undefined ? { opacity } : {}) } satisfies CSSProperties;
     const passes = pigments.get(id);
     if (passes) return <PigmentedHair key={id} base={layer} passes={passes} style={style} onLoad={onLoad} onError={onError} />;
     return <RasterLayer key={id} id={id} slot={slot} source={source} style={style} onLoad={onLoad} onError={onError} />;
