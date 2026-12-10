@@ -1,13 +1,24 @@
 import { entertainmentTitles, homeEntertainment, venueEntertainment } from '../data/entertainment.ts';
+import type { DocumentaryGenre } from '../data/documentaryCatalog.ts';
 import type { GameGenre } from '../data/gamesCatalog.ts';
 import { entertainmentInterest } from '../data/interests.ts';
 import type { MusicGenre } from '../data/musicCatalog.ts';
+import type { SportGenre } from '../data/sportsCatalog.ts';
+import type { SeriesGenre } from '../data/tvSeriesCatalog.ts';
 import type { EntertainmentActivity, HomeEntertainment, VenueEntertainment } from '../data/entertainment.ts';
 import { cityIdFor, cityInfo, countryOf } from '../data/geography.ts';
 import type { City, CountryId } from '../data/geography.ts';
 import { venueFor } from '../data/localVenues.ts';
 import { money } from '../i18n/en.ts';
-import { buildGameNarrative, buildMusicNarrative } from './entertainmentNarratives.ts';
+import {
+  buildDocumentaryNarrative,
+  buildGameNarrative,
+  buildHomeMovieNarrative,
+  buildMusicNarrative,
+  buildSeriesNarrative,
+  buildSportsNarrative,
+} from './entertainmentNarratives.ts';
+import type { HomeMovieGenre } from './entertainmentNarratives.ts';
 import { entertainmentAttendance, entertainmentHistoryLimit } from './entertainmentTypes.ts';
 import type { EntertainmentAction, EntertainmentExperience, EntertainmentOutcome, EntertainmentReceipt } from './entertainmentTypes.ts';
 import { enqueueNotice, resultMeter } from './eventNotices.ts';
@@ -111,43 +122,7 @@ export function entertainmentIssue(life: Life, activity: EntertainmentActivity, 
 
 type OutcomeLines = readonly [readonly string[], readonly string[], readonly string[], readonly string[]];
 
-const followups: Record<EntertainmentActivity, OutcomeLines> = {
-  movie: [
-    ['The ending stayed with me long after the credits.', 'It was the kind of film I wanted to talk about right away.', 'A couple of scenes hit much harder than I expected.'],
-    ['I got caught up in the story.', 'It kept my attention from start to finish.', 'It turned into a really enjoyable watch.'],
-    ['It made for a quiet evening.', 'It was pleasant enough while it was on.', 'It passed the time without leaving a strong impression.'],
-    ['The story never found its footing for me.', 'I kept checking how much was left.', 'It wasn’t really what I was in the mood for.'],
-  ],
-  series: [
-    ['I kept thinking about the last episode.', 'It was hard not to queue up another episode right away.', 'The finale landed better than I had hoped.'],
-    ['I looked forward to seeing what happened next.', 'The characters grew on me quickly.', 'A few episodes flew by without me noticing.'],
-    ['It was an easy way to pass the time.', 'It made for good background company.', 'It held my attention well enough for a quiet night.'],
-    ['I lost interest and turned it off.', 'The pacing dragged and I gave up halfway through.', 'It never quite clicked with me.'],
-  ],
-  documentary: [
-    ['One detail made me see the subject differently.', 'I came away wanting to read more about the topic.', 'It was far more gripping than I expected.'],
-    ['I came away curious about the subject.', 'It gave me a few interesting things to think over.', 'The storytelling made the subject easy to follow.'],
-    ['It was a pleasant way to spend the afternoon.', 'It was informative enough for a quiet hour.', 'I learned a couple of small facts and moved on.'],
-    ['I struggled to stay interested in the presentation.', 'My attention drifted before it got going.', 'It felt drier than I had expected.'],
-  ],
-  sports: [
-    ['A late play had me on the edge of my seat.', 'The finish was tense right down to the final moments.', 'It turned into a classic back-and-forth contest.'],
-    ['The match kept me entertained.', 'There were enough big moments to keep it lively.', 'It was a fun game to follow.'],
-    ['I watched for a while without getting too invested.', 'It was nice to have on in the background.', 'I caught the second half and called it a day.'],
-    ['The match was one-sided and became hard to watch.', 'The pace slowed to a crawl and I tuned out.', 'Neither side seemed to find much rhythm.'],
-  ],
-  games: [
-    ['I finally figured out a tricky part that had been holding me up.', 'Everything clicked and the session flew by.', 'It was easily the best run I’ve had in a while.'],
-    ['I got into a rhythm and enjoyed the session.', 'It was a fun way to unwind for a bit.', 'I made steady progress and left in a good mood.'],
-    ['I played at my own pace for a while.', 'It was a relaxed, low-stakes session.', 'I messed around for a bit before saving and quitting.'],
-    ['After a rough stretch, I put the game down.', 'Nothing seemed to go my way, so I stepped away.', 'I wasn’t really feeling it and closed it early.'],
-  ],
-  music: [
-    ['I found a passage I wanted to hear again.', 'A couple of tracks hit the exact right mood.', 'I ended up listening straight through without checking the clock.'],
-    ['The music helped me settle into the afternoon.', 'It was an easy, uplifting listen.', 'It lifted my mood more than I expected.'],
-    ['I let the music play in the background.', 'It filled the room nicely while I relaxed.', 'It was pleasant enough without demanding much attention.'],
-    ['The sound just didn’t fit my mood.', 'I skipped through a few tracks and switched it off.', 'Nothing really landed today, so I stopped listening.'],
-  ],
+const venueFollowups: Record<VenueEntertainment, OutcomeLines> = {
   concert: [
     ['The live sound made the whole room feel different.', 'The crowd’s energy carried the entire set.', 'It was one of those performances you remember for a long time.'],
     ['I enjoyed hearing the set live.', 'The atmosphere made the evening feel special.', 'The band sounded sharp and kept the crowd engaged.'],
@@ -170,23 +145,8 @@ const followups: Record<EntertainmentActivity, OutcomeLines> = {
 const outcomeOrder = ['favorite', 'enjoyed', 'quiet', 'disappointed'] as const;
 export const recreationOutcome = (score: number): EntertainmentOutcome => score >= 72 ? 'favorite' : score >= 54 ? 'enjoyed' : score >= 33 ? 'quiet' : 'disappointed';
 
-const article = (text: string) => /^[aeiou]/.test(text) ? 'an' : 'a';
-
-function introduction(life: Life, activity: EntertainmentActivity, option: EntertainmentOption, random: ReturnType<typeof skillRandom>) {
-  const place = life.travel?.active ? 'where I was staying' : life.property.residence === 'family' ? 'at the family home' : 'at home';
-  const content = option.theme.toLowerCase();
-  switch (activity) {
-    case 'movie': {
-      const kind = option.ref === 'animation' ? 'an animated' : `${article(content)} ${content}`;
-      return random.pick([`I watched ${kind} movie ${place}.`, `I put on ${kind} film ${place}.`, `I settled in for ${kind} movie ${place}.`]);
-    }
-    case 'series': return random.pick([`I watched ${article(content)} ${content} ${place}.`, `I caught up on ${article(content)} ${content} ${place}.`]);
-    case 'documentary': return random.pick([`I watched a documentary about ${content} ${place}.`, `I put on a ${content} documentary ${place}.`]);
-    case 'sports': return random.pick([`I watched a ${content} event ${place}.`, `I tuned into ${article(content)} ${content} broadcast ${place}.`]);
-    case 'games': return random.pick([`I spent some time with ${article(content)} ${content} game.`, `I loaded up ${article(content)} ${content} game for a while.`]);
-    case 'music': return random.pick([`I listened to some ${content}.`, `I put on some ${content} and took a breather.`]);
-    default: return random.pick([`I went to ${option.title} at ${option.venue!} in ${option.city}.`, `I stopped by ${option.title} at ${option.venue!}.`]);
-  }
+function venueIntroduction(option: EntertainmentOption, random: ReturnType<typeof skillRandom>) {
+  return random.pick([`I went to ${option.title} at ${option.venue!} in ${option.city}.`, `I stopped by ${option.title} at ${option.venue!}.`]);
 }
 
 export function rememberEntertainment(life: Life, detail: EntertainmentReceipt, outcome: EntertainmentOutcome, receipt?: number) {
@@ -228,15 +188,31 @@ export function performEntertainment(life: Life, action: EntertainmentAction) {
   const detail: EntertainmentReceipt = { kind: 'entertainment', activity: action.activity, ref: option.ref, city: option.city, sequence };
   const outcome = outcomeOrder[grade];
   let text: string;
-  if (action.activity === 'music') {
-    text = buildMusicNarrative(life, option.ref as MusicGenre, outcome, random);
-  } else if (action.activity === 'games') {
-    text = buildGameNarrative(life, option.ref as GameGenre, outcome, random);
-  } else {
-    const story = followups[action.activity];
-    const line = random.pick(story[grade]);
-    const open = introduction(life, action.activity, option, random);
-    text = random.next() < .36 ? `${line} ${open}` : `${open} ${line}`;
+  switch (action.activity) {
+    case 'music':
+      text = buildMusicNarrative(life, option.ref as MusicGenre, outcome, random);
+      break;
+    case 'games':
+      text = buildGameNarrative(life, option.ref as GameGenre, outcome, random);
+      break;
+    case 'movie':
+      text = buildHomeMovieNarrative(life, option.ref as HomeMovieGenre, outcome, random);
+      break;
+    case 'series':
+      text = buildSeriesNarrative(life, option.ref as SeriesGenre, outcome, random);
+      break;
+    case 'documentary':
+      text = buildDocumentaryNarrative(life, option.ref as DocumentaryGenre, outcome, random);
+      break;
+    case 'sports':
+      text = buildSportsNarrative(life, option.ref as SportGenre, outcome, random);
+      break;
+    default: {
+      const story = venueFollowups[action.activity];
+      const line = random.pick(story[grade]);
+      const open = venueIntroduction(option, random);
+      text = random.next() < .36 ? `${line} ${open}` : `${open} ${line}`;
+    }
   }
   recordEntertainment(life, 'life', entertainmentTitles[action.activity], text, detail, outcome, option.price,
     { happiness: gain, stress: relief, energy: !option.venue && grade < 2 && benefit > 0 ? 2 : 0, smarts: Number(learning) });

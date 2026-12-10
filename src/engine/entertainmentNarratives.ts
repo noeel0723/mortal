@@ -1,15 +1,25 @@
 import { cinemaFilmMeta } from '../data/cinemaNarratives.ts';
-import type { CinemaNarrativeGenre, CinemaTag } from '../data/cinemaNarratives.ts';
+import type { CinemaInterestGenre, CinemaNarrativeGenre, CinemaTag } from '../data/cinemaNarratives.ts';
+import { documentaryCatalog } from '../data/documentaryCatalog.ts';
+import type { DocumentaryGenre, DocumentaryReference, DocumentaryTag } from '../data/documentaryCatalog.ts';
+import type { homeEntertainment } from '../data/entertainment.ts';
 import { countryOf } from '../data/geography.ts';
 import { gamesCatalog } from '../data/gamesCatalog.ts';
 import type { GameGenre, GameReference, GameTag } from '../data/gamesCatalog.ts';
 import { musicCatalog } from '../data/musicCatalog.ts';
 import type { MusicGenre, MusicReference, MusicTag } from '../data/musicCatalog.ts';
 import type { SkillId } from '../data/skills.ts';
+import { sportsCatalog } from '../data/sportsCatalog.ts';
+import type { SportGenre, SportReference } from '../data/sportsCatalog.ts';
+import { tvSeriesCatalog } from '../data/tvSeriesCatalog.ts';
+import type { SeriesGenre, SeriesTag, TvSeriesReference } from '../data/tvSeriesCatalog.ts';
+import { cinemaCatalog, cinemaListing } from './cinema.ts';
 import type { EntertainmentOutcome } from './entertainmentTypes.ts';
 import { interestAffinity } from './interests.ts';
 import type { skillRandom } from './skills.ts';
 import type { Life } from './types.ts';
+
+export type HomeMovieGenre = typeof homeEntertainment.movie[number][0];
 
 type Rng = ReturnType<typeof skillRandom>;
 
@@ -806,5 +816,911 @@ export function buildCinemaNarrative(
   ];
 
   const candidates = reactions.map((reaction) => `${opening} ${reaction}`);
+  return pickFreshLine(candidates, recent, random);
+}
+
+// ============================================================================
+// 4. WATCH A MOVIE (AT HOME — REUSES cinemaCatalog.json + cinemaFilmMeta)
+// ============================================================================
+
+const homePlace = (life: Life) =>
+  life.travel?.active ? 'where I was staying' : life.property.residence === 'family' ? 'at the family home' : 'at home';
+
+const homeMovieFallbackLabels: Record<HomeMovieGenre, string> = {
+  animation: 'animated',
+  adventure: 'adventure',
+  comedy: 'comedy',
+  action: 'action',
+  drama: 'drama',
+  mystery: 'mystery',
+  romance: 'romance',
+  'science-fiction': 'science fiction',
+  horror: 'horror',
+};
+
+function selectHomeMovie(life: Life, genre: HomeMovieGenre, outcome: EntertainmentOutcome, random: Rng) {
+  const age = life.character.age;
+  // Conservative age filtering: only select films with verified genre + minAge metadata.
+  const eligible = cinemaCatalog.flatMap((film) => {
+    const meta = Object.hasOwn(cinemaFilmMeta, film.id) ? cinemaFilmMeta[film.id] : undefined;
+    if (!meta || !meta.genres.includes(genre as CinemaInterestGenre)) return [];
+    if (film.year > life.year || age < meta.minAge) return [];
+    return [{ film, meta }];
+  });
+  if (!eligible.length) return undefined;
+
+  const recent = recentJournalTexts(life, 24);
+  const recent12 = recent.slice(-12).join('\n');
+  const nonRepeat = eligible.filter(({ film }) => !recent12.includes(film.title));
+  const pool = nonRepeat.length ? nonRepeat : eligible.filter(({ film }) => !recent.slice(-2).join('\n').includes(film.title));
+  const candidates = pool.length ? pool : eligible;
+
+  const stress = life.character.attributes.stress;
+  const isFilmBuff = skillLevel(life, filmSkills) >= 35;
+
+  const weighted = candidates.map((entry) => {
+    let weight = 10;
+    if (entry.meta.homeCustom?.[outcome]?.length) weight += 4;
+    if (stress >= 55 && (entry.meta.tags.includes('crowd-laugh') || entry.meta.tags.includes('animated-craft'))) weight += 4;
+    if (isFilmBuff && (entry.meta.tags.includes('cinematography') || entry.meta.tags.includes('acting'))) weight += 3;
+    if (age < 12 && entry.meta.minAge <= 6) weight += 6;
+    return { item: entry, weight };
+  });
+
+  return pickWeighted(weighted, random);
+}
+
+function homeMovieReactions(
+  genre: HomeMovieGenre,
+  title: string,
+  place: string,
+  outcome: EntertainmentOutcome,
+  tags: ReadonlySet<CinemaTag>,
+  director: string | undefined,
+  isFilmBuff: boolean,
+  isChild: boolean,
+  stress: number,
+  affinity: number | undefined,
+): string[] {
+  const lines: string[] = [];
+
+  if (outcome === 'favorite') {
+    switch (genre) {
+      case 'animation':
+        lines.push(
+          `I watched ${title} ${place} and was charmed by how much warmth and craft went into every scene.`,
+          `I put on ${title} and was surprised by how genuinely moving an animated story could feel.`,
+          `I settled in ${place} with ${title} and grinned through nearly the entire runtime.`,
+        );
+        break;
+      case 'adventure':
+        lines.push(
+          `I spent the afternoon watching ${title} ${place} and got completely swept up in its sense of adventure.`,
+          `I put on ${title} and didn’t reach for my phone once—the journey pulled me straight in.`,
+          `I watched ${title} ${place} and felt a genuine rush of excitement all the way to the finale.`,
+        );
+        break;
+      case 'comedy':
+        lines.push(
+          `I watched ${title} ${place} and ended up laughing far harder than I expected.`,
+          `I put on ${title}, and its sharp jokes turned my entire evening around.`,
+          `I watched ${title} ${place}—several scenes caught me completely off guard and left me grinning.`,
+        );
+        break;
+      case 'action':
+        lines.push(
+          `I put on ${title} ${place} and got completely locked into its tight pacing and action choreography.`,
+          `I watched ${title} and barely got a moment to catch my breath before the credits rolled.`,
+          `I settled in with ${title} ${place}, impressed by how cleanly every set piece built on the last.`,
+        );
+        break;
+      case 'drama':
+        lines.push(
+          `I watched ${title} ${place} and sat quietly for a minute after the credits rolled, still thinking about it.`,
+          `I spent the evening watching ${title}; its grounded performances and quieter moments stayed with me afterward.`,
+          `I watched ${title} ${place} and found its emotional core hitting far harder than I expected.`,
+        );
+        break;
+      case 'mystery':
+        lines.push(
+          `I watched ${title} ${place} and spent the whole evening trying to connect every clue before the reveal.`,
+          `I put on ${title} and immediately started replaying earlier scenes in my head once the truth came out.`,
+          `I watched ${title} ${place}—every twist felt earned and kept me guessing right to the end.`,
+        );
+        break;
+      case 'romance':
+        lines.push(
+          `I watched ${title} ${place} and found myself completely invested in the chemistry between the leads.`,
+          `I spent the evening watching ${title}, lingering on its bittersweet moments long after it finished.`,
+          `I put on ${title} ${place} and was surprised by how warmly the story stayed with me afterward.`,
+        );
+        break;
+      case 'science-fiction':
+        lines.push(
+          `I watched ${title} ${place} and spent the rest of the evening turning over its ideas.`,
+          `I put on ${title} and became completely absorbed by the world it built and the questions it raised.`,
+          `I watched ${title} ${place}, fascinated by how effortlessly it balanced big concepts with human stakes.`,
+        );
+        break;
+      case 'horror':
+        lines.push(
+          `I watched ${title} ${place} with the lights dimmed—the quiet afterward felt strangely tense.`,
+          `I put on ${title} ${place} and kept checking the hallway long after the credits ended.`,
+          `I watched ${title}; its creeping atmosphere got under my skin far more than cheap scares ever could.`,
+        );
+        break;
+    }
+    if (tags.has('soundtrack')) {
+      lines.push(`I put on ${title} ${place} and caught myself humming its soundtrack long after the credits rolled.`);
+    }
+    if (tags.has('cinematography') || isFilmBuff) {
+      lines.push(
+        director
+          ? `I watched ${title} ${place} and admired ${possessive(director)} eye for framing, pacing, and visual storytelling.`
+          : `I watched ${title} ${place} and found myself admiring the cinematography and pacing throughout.`,
+      );
+    }
+    if (tags.has('acting')) {
+      lines.push(`I watched ${title} ${place} and was blown away by the lead performance carrying every quiet beat.`);
+    }
+    if (isChild) {
+      lines.push(`I watched ${title} ${place} and loved it so much I wanted to tell everyone about my favorite part.`);
+    }
+  } else if (outcome === 'enjoyed') {
+    lines.push(
+      `I watched ${title} ${place} and enjoyed how smoothly the story drew me in.`,
+      `I put on ${title} to unwind ${place} and ended up enjoying it more than I expected.`,
+      `I settled in ${place} for ${title}—it made for a genuinely engaging couple of hours.`,
+    );
+    if (tags.has('soundtrack')) {
+      lines.push(`I watched ${title} ${place} and liked both the story and its memorable score.`);
+    }
+    if (stress >= 55) {
+      lines.push(`Putting on ${title} ${place} gave me a welcome couple of hours away from everything on my mind.`);
+    }
+    if (director && isFilmBuff) {
+      lines.push(`I watched ${title} ${place} and appreciated ${possessive(director)} steady storytelling from start to finish.`);
+    }
+  } else if (outcome === 'quiet') {
+    lines.push(
+      `I put on ${title} during a quiet evening ${place}. Parts of it held my attention, though I wasn’t deeply invested.`,
+      `I watched ${title} ${place} at a relaxed pace; it was pleasant company without leaving a lasting impression.`,
+      `I left ${title} playing ${place} while unwinding—well made enough, though it felt fairly low-key today.`,
+    );
+    if (tags.has('slow-burn')) {
+      lines.push(`I watched ${title} ${place}; its deliberate pace matched a quiet mood, even if nothing hit too hard.`);
+    }
+  } else {
+    // disappointed
+    lines.push(
+      `I watched ${title} ${place}, but its pacing dragged and I struggled to connect with the characters.`,
+      `I put on ${title} ${place} with high hopes, yet it wasn’t really what I was in the mood for today.`,
+      `I tried getting into ${title} ${place}, only to catch myself checking how much time was left halfway through.`,
+    );
+    if (genre === 'horror') {
+      lines.push(`I put on ${title} ${place} expecting real tension, yet it felt more predictable than frightening.`);
+    } else if (genre === 'comedy') {
+      lines.push(`I watched ${title} ${place}, though most of the jokes fell flat for me today.`);
+    }
+    if (affinity !== undefined && affinity < 40) {
+      lines.push(`I gave ${title} a fair try ${place}, though this kind of film still isn’t really my taste.`);
+    }
+  }
+
+  return lines;
+}
+
+export function buildHomeMovieNarrative(life: Life, genre: HomeMovieGenre, outcome: EntertainmentOutcome, random: Rng): string {
+  const recent = recentJournalTexts(life, 20);
+  const place = homePlace(life);
+  const pick = selectHomeMovie(life, genre, outcome, random);
+  if (!pick) {
+    const label = homeMovieFallbackLabels[genre];
+    const art = /^[aeiou]/.test(label) ? 'an' : 'a';
+    const fallback: Record<EntertainmentOutcome, readonly string[]> = {
+      favorite: [`I watched ${art} ${label} film ${place}, and the ending stayed with me long after the credits rolled.`],
+      enjoyed: [`I put on ${art} ${label} movie ${place} and got easily caught up in the story.`],
+      quiet: [`I watched ${art} ${label} film ${place}—pleasant enough company for a quiet evening.`],
+      disappointed: [`I put on ${art} ${label} movie ${place}, but it never quite clicked with my mood.`],
+    };
+    return pickFreshLine(fallback[outcome], recent, random);
+  }
+
+  const { film, meta } = pick;
+  const affinity = interestAffinity(life, `movie:${genre}`);
+  const isFilmBuff = skillLevel(life, filmSkills) >= 35 || isPinnedInterest(life, `movie:${genre}`) || (affinity !== undefined && affinity >= 70);
+  const isChild = life.character.age < 13;
+  const stress = life.character.attributes.stress;
+  const tags = new Set<CinemaTag>(meta.tags);
+
+  const candidates = [
+    ...(meta.homeCustom?.[outcome] ?? []),
+    ...homeMovieReactions(genre, film.title, place, outcome, tags, meta.director, isFilmBuff, isChild, stress, affinity),
+  ];
+  return pickFreshLine(candidates, recent, random);
+}
+
+// ============================================================================
+// 5. WATCH A TV SERIES
+// ============================================================================
+
+const seriesFallbackLabels: Record<SeriesGenre, string> = {
+  animation: 'animated series',
+  comedy: 'comedy series',
+  drama: 'drama series',
+  mystery: 'mystery series',
+  reality: 'reality show',
+};
+
+function selectTvSeries(life: Life, genre: SeriesGenre, outcome: EntertainmentOutcome, random: Rng) {
+  const age = life.character.age;
+  const eligible = tvSeriesCatalog.filter(
+    (entry) => entry.genres.includes(genre) && entry.year <= life.year && age >= entry.minAge,
+  );
+  if (!eligible.length) return undefined;
+
+  const recent = recentJournalTexts(life, 24);
+  const recent12 = recent.slice(-12).join('\n');
+  const nonRepeat = eligible.filter((entry) => !recent12.includes(entry.title));
+  const pool = nonRepeat.length ? nonRepeat : eligible.filter((entry) => !recent.slice(-2).join('\n').includes(entry.title));
+  const candidates = pool.length ? pool : eligible;
+
+  const stress = life.character.attributes.stress;
+  const personality = life.character.personality;
+
+  const weighted = candidates.map((entry) => {
+    let weight = 10;
+    if (entry.custom?.[outcome]?.length) weight += 4;
+    if (stress >= 55 && (entry.tags.includes('comfort') || entry.tags.includes('humor'))) weight += 5;
+    if (personality === 'thoughtful' && (entry.tags.includes('character-arc') || entry.tags.includes('mystery-clues'))) weight += 3;
+    if (personality === 'curious' && (entry.tags.includes('investigation') || entry.tags.includes('world-building'))) weight += 3;
+    if (age < 12 && entry.minAge <= 6) weight += 6;
+    return { item: entry, weight };
+  });
+
+  return pickWeighted(weighted, random);
+}
+
+function seriesCandidates(life: Life, genre: SeriesGenre, series: TvSeriesReference, outcome: EntertainmentOutcome): string[] {
+  const place = homePlace(life);
+  const stress = life.character.attributes.stress;
+  const affinity = interestAffinity(life, `series:${genre}`);
+  const isChild = life.character.age < 13;
+  const tags = new Set<SeriesTag>(series.tags);
+  const lines: string[] = [];
+
+  if (series.custom?.[outcome]?.length) {
+    lines.push(...series.custom[outcome]!);
+  }
+
+  if (outcome === 'favorite') {
+    lines.push(
+      `I watched a few episodes of ${series.title} ${place} and found it almost impossible to stop after just one.`,
+      `I spent the evening caught up in ${series.title}—the pacing and characters completely pulled me in.`,
+    );
+    if (tags.has('character-arc')) {
+      lines.push(`I watched ${series.title} and grew surprisingly invested in how its characters evolved over a couple of episodes.`);
+    }
+    if (tags.has('chemistry')) {
+      lines.push(`I put on ${series.title} and loved the effortless chemistry between the cast from start to finish.`);
+    }
+    if (tags.has('cliffhanger')) {
+      lines.push(`An unexpected cliffhanger in ${series.title} left me immediately wanting to queue up another episode.`);
+    }
+    if (tags.has('humor')) {
+      lines.push(`I watched a couple of episodes of ${series.title} and laughed out loud more times than I could count.`);
+    }
+    if (tags.has('mystery-clues') || tags.has('investigation')) {
+      lines.push(`I watched ${series.title} and spent the whole episode piecing clues together and second-guessing every suspect.`);
+    }
+    if (tags.has('competition')) {
+      lines.push(`I got completely wrapped up in ${series.title}, rooting for my favorite contestant through every challenge.`);
+    }
+    if (tags.has('comfort')) {
+      lines.push(`I revisited ${series.title} ${place}, and its warm, familiar rhythm made the whole evening feel brighter.`);
+    }
+    if (tags.has('intense')) {
+      lines.push(`I watched ${series.title} with my full attention—the tension barely eased up for a second.`);
+    }
+    if (isChild) {
+      lines.push(`I watched ${series.title} ${place} and wished the episode didn’t have to end so soon.`);
+    }
+  } else if (outcome === 'enjoyed') {
+    lines.push(
+      `I caught an episode of ${series.title} ${place} and enjoyed seeing where the story went next.`,
+      `I watched a couple of episodes of ${series.title}—a few strong character moments flew right by.`,
+      `I put on ${series.title} to unwind ${place} and left looking forward to watching more later.`,
+    );
+    if (tags.has('humor') || tags.has('comfort')) {
+      lines.push(`Putting on ${series.title} gave me a few easy laughs and lifted my mood right away.`);
+    }
+    if (tags.has('competition')) {
+      lines.push(`I watched an episode of ${series.title} and had fun guessing who would come out ahead in the challenge.`);
+    }
+    if (stress >= 55) {
+      lines.push(`Catching up on ${series.title} ${place} was an easy, welcome distraction from a busy mind.`);
+    }
+  } else if (outcome === 'quiet') {
+    lines.push(
+      `I put on an episode of ${series.title} in the background ${place} while relaxing for an hour.`,
+      `I watched one episode of ${series.title}—pleasant enough company for a quiet evening, even if nothing major stood out.`,
+      `I revisited a familiar episode of ${series.title} ${place} just to unwind without thinking too hard.`,
+    );
+    if (tags.has('competition')) {
+      lines.push(`I caught part of ${series.title} while relaxing, though I didn’t get too invested in who won the round.`);
+    }
+  } else {
+    // disappointed
+    lines.push(
+      `I watched an episode of ${series.title} ${place}, but the writing felt flat today and I turned it off early.`,
+      `I tried getting into ${series.title}, yet the pacing dragged and my interest drifted halfway through.`,
+      `I put on ${series.title} hoping to unwind, only to realize I wasn’t really feeling the show today.`,
+    );
+    if (tags.has('humor')) {
+      lines.push(`I watched an episode of ${series.title}, though most of the jokes didn’t quite land for me today.`);
+    }
+    if (affinity !== undefined && affinity < 40) {
+      lines.push(`I gave ${series.title} a chance ${place}, but this kind of series just doesn’t seem to click with me.`);
+    }
+  }
+
+  return lines;
+}
+
+export function buildSeriesNarrative(life: Life, genre: SeriesGenre, outcome: EntertainmentOutcome, random: Rng): string {
+  const recent = recentJournalTexts(life, 20);
+  const series = selectTvSeries(life, genre, outcome, random);
+  if (!series) {
+    const label = seriesFallbackLabels[genre];
+    const art = /^[aeiou]/.test(label) ? 'an' : 'a';
+    const place = homePlace(life);
+    const fallback: Record<EntertainmentOutcome, readonly string[]> = {
+      favorite: [`I watched a few episodes of ${art} ${label} ${place} and found it hard not to queue up another.`],
+      enjoyed: [`I caught up on ${art} ${label} ${place} and enjoyed how quickly the characters grew on me.`],
+      quiet: [`I left ${art} ${label} playing ${place} as easy background company for a quiet evening.`],
+      disappointed: [`I tried watching ${art} ${label} ${place}, but lost interest and switched it off early.`],
+    };
+    return pickFreshLine(fallback[outcome], recent, random);
+  }
+  return pickFreshLine(seriesCandidates(life, genre, series, outcome), recent, random);
+}
+
+// ============================================================================
+// 6. WATCH A DOCUMENTARY (REUSES cinemaCatalog.json VIA cinemaId WHEN PRESENT)
+// ============================================================================
+
+type ResolvedDocumentary = DocumentaryReference & { resolvedTitle: string; resolvedYear: number };
+
+function resolveDocumentary(doc: DocumentaryReference): ResolvedDocumentary | undefined {
+  if (doc.cinemaId) {
+    const film = cinemaListing(doc.cinemaId);
+    if (!film) return undefined;
+    return { ...doc, resolvedTitle: film.title, resolvedYear: film.year };
+  }
+  if (!doc.title || doc.year === undefined) return undefined;
+  return { ...doc, resolvedTitle: doc.title, resolvedYear: doc.year };
+}
+
+function selectDocumentary(life: Life, genre: DocumentaryGenre, outcome: EntertainmentOutcome, random: Rng) {
+  const age = life.character.age;
+  const eligible = documentaryCatalog.flatMap((entry) => {
+    if (!entry.genres.includes(genre) || age < entry.minAge) return [];
+    const resolved = resolveDocumentary(entry);
+    if (!resolved || resolved.resolvedYear > life.year) return [];
+    return [resolved];
+  });
+  if (!eligible.length) return undefined;
+
+  const recent = recentJournalTexts(life, 24);
+  const recent12 = recent.slice(-12).join('\n');
+  const nonRepeat = eligible.filter((entry) => !recent12.includes(entry.resolvedTitle));
+  const pool = nonRepeat.length ? nonRepeat : eligible.filter((entry) => !recent.slice(-2).join('\n').includes(entry.resolvedTitle));
+  const candidates = pool.length ? pool : eligible;
+
+  const smarts = life.character.attributes.smarts;
+  const weighted = candidates.map((entry) => {
+    let weight = 10;
+    if (entry.custom?.[outcome]?.length) weight += 4;
+    if (smarts >= 70 && entry.tags.includes('dense')) weight += 3;
+    if (age < 12 && entry.minAge <= 7) weight += 5;
+    return { item: entry, weight };
+  });
+
+  return pickWeighted(weighted, random);
+}
+
+function documentaryCandidates(life: Life, genre: DocumentaryGenre, doc: ResolvedDocumentary, outcome: EntertainmentOutcome): string[] {
+  const place = homePlace(life);
+  const title = doc.resolvedTitle;
+  const subjectInterest = interestAffinity(life, `subject:${genre}`);
+  const docInterest = interestAffinity(life, 'movie:documentary');
+  const enthusiastic = (subjectInterest !== undefined && subjectInterest >= 65) || (docInterest !== undefined && docInterest >= 65);
+  const tags = new Set<DocumentaryTag>(doc.tags);
+  const lines: string[] = [];
+
+  if (doc.custom?.[outcome]?.length) {
+    lines.push(...doc.custom[outcome]!);
+  }
+
+  if (outcome === 'favorite') {
+    lines.push(
+      `I watched ${title} ${place} and came away seeing the subject in a completely different light.`,
+      `I spent the afternoon watching ${title}—it was so gripping that I immediately wanted to read more afterward.`,
+    );
+    if (tags.has('wildlife') || tags.has('ocean')) {
+      lines.push(`I watched ${title} ${place} and was genuinely stunned by the patience and artistry behind the wildlife footage.`);
+    }
+    if (tags.has('environment')) {
+      lines.push(`Watching ${title} left me thinking much more carefully about how interconnected and fragile the natural world is.`);
+    }
+    if (tags.has('space') || tags.has('physics')) {
+      lines.push(`I watched ${title} ${place} and felt a real sense of awe at how much human curiosity has uncovered.`);
+    }
+    if (tags.has('technology') || tags.has('biology')) {
+      lines.push(`I put on ${title} and loved how clearly it explained ideas I had only vaguely understood before.`);
+    }
+    if (tags.has('archival-footage')) {
+      lines.push(`I watched ${title} ${place} and was struck by how immediate and human the archival footage made the past feel.`);
+    }
+    if (tags.has('war-history') || tags.has('social-history')) {
+      lines.push(`Watching ${title} challenged several assumptions I had held and made the history feel deeply personal.`);
+    }
+    if (tags.has('emotional')) {
+      lines.push(`I watched ${title} ${place} and didn’t expect a documentary to move me as much as it did.`);
+    }
+    if (enthusiastic) {
+      lines.push(`I put on ${title} ${place} and soaked up every detail—it reminded me why I love diving into this topic.`);
+    }
+  } else if (outcome === 'enjoyed') {
+    lines.push(
+      `I watched ${title} ${place} and picked up a handful of fascinating details I hadn’t known before.`,
+      `I put on ${title} and appreciated how clearly the storytelling broke down a complex subject.`,
+      `I spent a rewarding hour watching ${title} ${place}, leaving curious to look into the topic further.`,
+    );
+    if (tags.has('wildlife') || tags.has('ocean')) {
+      lines.push(`I watched ${title} ${place} and admired the breathtaking camera work from start to finish.`);
+    }
+    if (tags.has('space') || tags.has('physics')) {
+      lines.push(`I watched ${title} and enjoyed stretching my brain around its scientific ideas.`);
+    }
+    if (tags.has('war-history') || tags.has('social-history') || tags.has('art-history')) {
+      lines.push(`I watched ${title} ${place} and came away with a richer appreciation for the era it explored.`);
+    }
+  } else if (outcome === 'quiet') {
+    lines.push(
+      `I watched ${title} ${place} during a quiet afternoon—informative enough without pulling me in completely.`,
+      `I let ${title} play while relaxing ${place} and picked up a couple of interesting facts along the way.`,
+      `I caught part of ${title} ${place}; it was well put together, even if I watched it at a relaxed pace.`,
+    );
+    if (tags.has('dense')) {
+      lines.push(`I watched ${title} ${place}; parts of it were dense to follow, though a few ideas still stuck with me.`);
+    }
+  } else {
+    // disappointed
+    lines.push(
+      `I put on ${title} ${place}, but the narration felt slow and my attention wandered before it really got going.`,
+      `I tried watching ${title} ${place}, yet it felt drier than I expected and I switched it off early.`,
+    );
+    if (tags.has('dense')) {
+      lines.push(`I watched part of ${title} ${place}, but struggled to keep up with the technical concepts and gave it a rest.`);
+    } else {
+      lines.push(`I gave ${title} a fair try ${place}, though I wasn’t really in the right headspace to focus on it today.`);
+    }
+  }
+
+  return lines;
+}
+
+export function buildDocumentaryNarrative(life: Life, genre: DocumentaryGenre, outcome: EntertainmentOutcome, random: Rng): string {
+  const recent = recentJournalTexts(life, 20);
+  const doc = selectDocumentary(life, genre, outcome, random);
+  if (!doc) {
+    const place = homePlace(life);
+    const fallback: Record<EntertainmentOutcome, readonly string[]> = {
+      favorite: [`I watched a ${genre} documentary ${place} that completely reshaped how I looked at the subject.`],
+      enjoyed: [`I put on a ${genre} documentary ${place} and picked up several intriguing facts.`],
+      quiet: [`I watched a ${genre} documentary ${place} for a quiet, moderately informative hour.`],
+      disappointed: [`I tried watching a ${genre} documentary ${place}, but the slow presentation lost my attention.`],
+    };
+    return pickFreshLine(fallback[outcome], recent, random);
+  }
+  return pickFreshLine(documentaryCandidates(life, genre, doc, outcome), recent, random);
+}
+
+// ============================================================================
+// 7. WATCH A SPORTS MATCH (STRICT SPORT VOCAB + ACTIVE/RETIRED ACCURACY)
+// ============================================================================
+
+function selectSportReference(life: Life, sport: SportGenre, random: Rng) {
+  const currentCountry = countryOf(life.character.city);
+  const homeCountry = life.character.nationality ?? life.character.birthCountryId ??
+    (life.character.birthCity ? countryOf(life.character.birthCity) : currentCountry);
+
+  const eligible = sportsCatalog.filter((entry) => {
+    if (entry.sport !== sport || life.year < entry.since) return false;
+    if (entry.kind === 'national-team') {
+      return Boolean(entry.countries?.includes(currentCountry) || entry.countries?.includes(homeCountry));
+    }
+    return true;
+  });
+  if (!eligible.length) return undefined;
+
+  const recent = recentJournalTexts(life, 24);
+  const recent10 = recent.slice(-10).join('\n');
+  const nonRepeat = eligible.filter((entry) => !recent10.includes(entry.name));
+  const pool = nonRepeat.length ? nonRepeat : eligible.filter((entry) => !recent.slice(-2).join('\n').includes(entry.name));
+  const candidates = pool.length ? pool : eligible;
+
+  const weighted = candidates.map((entry) => {
+    let weight = 10;
+    const retired = entry.activeTo !== undefined && life.year > entry.activeTo;
+    if (entry.kind === 'national-team') weight += 5;
+    if (entry.kind === 'matchup') weight += 3;
+    // Live active athletes/teams appear slightly more often than archived classics.
+    if (retired) weight *= 0.65;
+    return { item: entry, weight };
+  });
+
+  return pickWeighted(weighted, random);
+}
+
+function footballCandidates(
+  ref: SportReference,
+  outcome: EntertainmentOutcome,
+  archived: boolean,
+  place: string,
+  tacticalEye: boolean,
+): string[] {
+  const { name, kind, detail } = ref;
+  const lines: string[] = [];
+
+  if (outcome === 'favorite') {
+    if (kind === 'matchup') {
+      lines.push(
+        `I watched ${name} ${place} and barely looked away during the tense midfield battles and late chances.`,
+        `I tuned into ${name}; the back-and-forth counter-attacks and dramatic saves kept me on the edge of my seat.`,
+      );
+    } else if (kind === 'national-team') {
+      lines.push(
+        `I watched a match featuring ${name} and found myself cheering at every promising attack.`,
+        `I tuned in to watch ${name}—every save and last-ditch tackle in the closing minutes had my heart racing.`,
+      );
+    } else if (kind === 'team') {
+      lines.push(
+        detail
+          ? `I tuned into a ${name} match and got completely caught up in the roaring atmosphere at ${detail}.`
+          : `I watched a ${name} match ${place} and loved the sharp passing and relentless attacking pace.`,
+        `I watched ${name} play through a dramatic finish with crisp goals and desperate saves at both ends.`,
+      );
+    } else {
+      lines.push(
+        `I watched a ${name} knockout clash ${place}—the tension heading into extra time made it impossible to relax.`,
+        `I tuned into a thrilling ${name} match where sharp possession play and clinical finishing stole the show.`,
+      );
+    }
+    if (tacticalEye) {
+      lines.push(`Watching ${name} ${place}, I got hooked on the pressing shapes, defensive rotations, and midfield positioning.`);
+    }
+  } else if (outcome === 'enjoyed') {
+    if (kind === 'matchup') {
+      lines.push(`I caught ${name} ${place} and enjoyed a lively contest full of good chances and sharp goalkeeping.`);
+    } else if (kind === 'national-team') {
+      lines.push(`I watched ${name} play ${place} and enjoyed following the energy and teamwork throughout the match.`);
+    } else if (kind === 'team') {
+      lines.push(`I tuned into a ${name} match ${place} and enjoyed watching how smoothly they moved the ball in possession.`);
+    } else {
+      lines.push(`I caught a ${name} broadcast ${place} and enjoyed following the end-to-end action.`);
+    }
+    lines.push(`It was a fun match to follow, with enough sharp saves and attacking spells to keep things lively.`);
+  } else if (outcome === 'quiet') {
+    lines.push(
+      kind === 'competition'
+        ? `I left a ${name} match playing in the background ${place} while relaxing, glancing up whenever the crowd roared.`
+        : `I caught the second half of ${kind === 'team' ? `a ${name} match` : name} ${place} without getting too invested.`,
+      `I watched some football ${place}—solid defensive play from both sides, though it stayed pretty low-key.`,
+    );
+  } else {
+    lines.push(
+      kind === 'team'
+        ? `I caught a ${name} match ${place}, but the sluggish performance left me more frustrated than entertained.`
+        : `I watched ${kind === 'competition' ? `a ${name} match` : name} ${place}, but neither side found much rhythm and the match dragged.`,
+      `Too many misplaced passes and almost no clear shots on goal made it a tough match to stick with.`,
+    );
+  }
+
+  return archived ? lines.map((line) => line.replace(/^I (watched|tuned into|caught)/, 'I watched a classic replay of')) : lines;
+}
+
+function basketballCandidates(
+  ref: SportReference,
+  outcome: EntertainmentOutcome,
+  archived: boolean,
+  place: string,
+  tacticalEye: boolean,
+): string[] {
+  const { name, kind, detail } = ref;
+  const lines: string[] = [];
+
+  if (kind === 'athlete') {
+    if (archived) {
+      if (outcome === 'favorite') {
+        lines.push(
+          detail
+            ? `I watched a classic ${detail} game featuring ${name} and immediately understood why fans still talk about that era.`
+            : `I watched archived highlights of ${name} and was blown away by the footwork, poise, and shot-making.`,
+          `I put on a classic broadcast featuring ${name} ${place} and got completely absorbed in every clutch possession.`,
+        );
+      } else if (outcome === 'enjoyed') {
+        lines.push(`I watched an archived game featuring ${name} ${place} and admired how effortlessly they read the floor.`);
+      } else if (outcome === 'quiet') {
+        lines.push(`I put on some classic ${name} replay footage in the background ${place} for a relaxed hour.`);
+      } else {
+        lines.push(`I turned on an archived ${name} game ${place}, though the broadcast felt slow today and I tuned out early.`);
+      }
+      return lines;
+    }
+
+    if (outcome === 'favorite') {
+      lines.push(
+        `I watched ${name} take over down the stretch—every pull-up jumper and crisp assist kept me glued to the screen.`,
+        `I tuned in to watch ${name} ${place} and couldn’t believe the shot-making and court vision in the closing minutes.`,
+      );
+    } else if (outcome === 'enjoyed') {
+      lines.push(`I watched ${name} play ${place} and enjoyed seeing their scoring touch and passing in rhythm.`);
+    } else if (outcome === 'quiet') {
+      lines.push(`I caught part of ${name}’s game ${place} while unwinding, catching a few nice plays along the way.`);
+    } else {
+      lines.push(`I tuned in to watch ${name} ${place}, but a cold shooting night and sluggish pace made it hard to stay engaged.`);
+    }
+    return lines;
+  }
+
+  if (outcome === 'favorite') {
+    if (kind === 'team') {
+      lines.push(
+        `I watched ${name} ${place} and was impressed by the ball movement and spacing behind their three-point looks.`,
+        `I tuned into ${name} and got completely absorbed by the back-and-forth scoring runs and tense closing possessions.`,
+      );
+    } else {
+      lines.push(
+        `I caught an ${name} broadcast ${place}—the closing possessions and overtime pressure were electric.`,
+        `I watched an ${name} game right down to the wire, with huge rebounds and clutch buckets on every trip.`,
+      );
+    }
+    if (tacticalEye) {
+      lines.push(`Watching ${kind === 'team' ? name : `the ${name} broadcast`} ${place}, I got hooked on the pick-and-roll reads and defensive switches.`);
+    }
+  } else if (outcome === 'enjoyed') {
+    lines.push(
+      kind === 'team'
+        ? `I watched ${name} ${place} and enjoyed a lively game with plenty of crisp assists and fast-break dunks.`
+        : `I caught an ${name} game ${place} and enjoyed the brisk pace and steady back-and-forth scoring.`,
+    );
+  } else if (outcome === 'quiet') {
+    lines.push(
+      kind === 'team'
+        ? `I left ${name} playing in the background ${place} and caught the final quarter while relaxing.`
+        : `I watched part of an ${name} broadcast ${place} without getting too worked up about the scoreboard.`,
+    );
+  } else {
+    lines.push(
+      kind === 'team'
+        ? `I watched ${name} ${place}, but the game turned completely one-sided by the third quarter and I lost interest.`
+        : `I tuned into an ${name} game ${place}, yet bricked jumpers and constant stoppages slowed the pace to a crawl.`,
+    );
+  }
+
+  return lines;
+}
+
+function tennisCandidates(
+  ref: SportReference,
+  outcome: EntertainmentOutcome,
+  archived: boolean,
+  place: string,
+  tacticalEye: boolean,
+): string[] {
+  const { name, kind, detail } = ref;
+  const lines: string[] = [];
+
+  if (kind === 'matchup') {
+    if (outcome === 'favorite') {
+      lines.push(
+        archived
+          ? `I watched a classic archived match between ${name} and was mesmerized by their contrasting playing styles.`
+          : `I watched ${name} battle through long, gripping rallies and tense tie-breaks ${place}.`,
+      );
+    } else if (outcome === 'enjoyed') {
+      lines.push(
+        archived
+          ? `I revisited an archived match between ${name} ${place} and enjoyed every sharp exchange at the net.`
+          : `I watched ${name} trade big serves and deep baseline rallies ${place}.`,
+      );
+    } else if (outcome === 'quiet') {
+      lines.push(`I left ${archived ? 'a classic replay of ' : ''}${name} playing ${place} for a calm afternoon watch.`);
+    } else {
+      lines.push(`I put on ${archived ? 'a replay of ' : ''}${name} ${place}, though I wasn’t quite in the mood for a long match today.`);
+    }
+    return lines;
+  }
+
+  if (kind === 'athlete') {
+    if (archived) {
+      if (outcome === 'favorite') {
+        lines.push(
+          `I watched ${name} in an archived match ${place} and marveled at the precision and power behind their serves.`,
+          `I put on classic match footage of ${name} and got hooked on their composure on every break point.`,
+        );
+      } else if (outcome === 'enjoyed') {
+        lines.push(`I watched an archived broadcast featuring ${name} ${place} and enjoyed seeing their signature strokes again.`);
+      } else if (outcome === 'quiet') {
+        lines.push(`I caught a couple of archived sets featuring ${name} ${place} while relaxing.`);
+      } else {
+        lines.push(`I started watching an archived match with ${name} ${place}, but my focus drifted before the second set ended.`);
+      }
+      return lines;
+    }
+
+    if (outcome === 'favorite') {
+      lines.push(
+        `I watched ${name} battle through a thrilling tie-break ${place}—their court coverage and fearless returns were electric.`,
+        `I tuned in to watch ${name} ${place} and stayed glued to every tense break point in the deciding set.`,
+      );
+    } else if (outcome === 'enjoyed') {
+      lines.push(`I watched ${name} play ${place} and enjoyed the sharp serves and clean baseline rallies.`);
+    } else if (outcome === 'quiet') {
+      lines.push(`I watched a set of ${name}’s match ${place} at a relaxed pace before getting up to do other things.`);
+    } else {
+      lines.push(`I caught ${name}’s match ${place}, but too many unforced errors kept it from ever catching fire.`);
+    }
+    return lines;
+  }
+
+  // Tournament
+  if (outcome === 'favorite') {
+    lines.push(
+      `I tuned into ${name} ${place} and became completely absorbed in the long baseline rallies and tense break points.`,
+      detail
+        ? `I watched ${name} on ${detail} ${place}—a razor-close tie-break kept me locked in right to match point.`
+        : `I watched ${name} ${place} and loved how fiercely every service game was contested.`,
+    );
+    if (tacticalEye) {
+      lines.push(`Watching ${name} ${place}, I paid close attention to serve placement, footwork, and how both players handled break points.`);
+    }
+  } else if (outcome === 'enjoyed') {
+    lines.push(`I caught a few sets of ${name} ${place} and enjoyed the rhythm of the rallies and clean winners.`);
+  } else if (outcome === 'quiet') {
+    lines.push(`I left ${name} on in the background ${place}, tuning in whenever a set grew close.`);
+  } else {
+    lines.push(`I watched part of ${name} ${place}, but a lopsided straight-sets match made it hard to stay interested.`);
+  }
+
+  return lines;
+}
+
+function motorsportCandidates(
+  ref: SportReference,
+  outcome: EntertainmentOutcome,
+  archived: boolean,
+  place: string,
+  tacticalEye: boolean,
+): string[] {
+  const { name, kind, detail } = ref;
+  const lines: string[] = [];
+
+  if (kind === 'athlete') {
+    if (archived) {
+      if (outcome === 'favorite') {
+        lines.push(
+          `I watched an archived ${detail ?? 'motorsport'} race featuring ${name} and was fascinated by their relentless lap-by-lap consistency.`,
+          `I put on classic footage of ${name} ${place} and marveled at their precision braking and fearless overtakes.`,
+        );
+      } else if (outcome === 'enjoyed') {
+        lines.push(`I watched an archived race with ${name} ${place} and enjoyed revisiting their race craft through the tight corners.`);
+      } else if (outcome === 'quiet') {
+        lines.push(`I caught some archived ${detail ?? 'racing'} highlights featuring ${name} ${place} while unwinding.`);
+      } else {
+        lines.push(`I started watching an archived race featuring ${name} ${place}, though I drifted off midway through the stint.`);
+      }
+      return lines;
+    }
+
+    if (outcome === 'favorite') {
+      lines.push(
+        `I watched ${name} slice through the field in ${detail ?? 'the race'}—their late-braking overtakes and tire management were gripping.`,
+        `I tuned in to follow ${name} ${place} and stayed glued to the timing tower through a thrilling fight for the podium.`,
+      );
+    } else if (outcome === 'enjoyed') {
+      lines.push(`I watched ${name} race in ${detail ?? 'motorsport'} ${place} and enjoyed their sharp qualifying pace and clean overtakes.`);
+    } else if (outcome === 'quiet') {
+      lines.push(`I caught part of ${name}’s race ${place} while relaxing, glancing up for the pit-stop window.`);
+    } else {
+      lines.push(`I tuned in to watch ${name} ${place}, but a quiet processional stint left very little on-track action.`);
+    }
+    return lines;
+  }
+
+  const namedEvent = ref.id.endsWith('-gp') || ref.id === 'le-mans' || ref.id === 'indy-500';
+  const broadcastLabel = kind === 'team' ? `${name}’s race` : namedEvent ? `the ${name}` : `a ${name} broadcast`;
+
+  if (outcome === 'favorite') {
+    if (ref.id === 'monaco-gp') {
+      lines.push(`I tuned into the Monaco Grand Prix ${place} and was amazed by how little room the drivers had for error between the barriers.`);
+    } else if (ref.id === 'le-mans') {
+      lines.push(`I caught a stretch of the 24 Hours of Le Mans ${place} and got fascinated by the endurance strategy and night stints.`);
+    } else if (ref.id === 'motogp') {
+      lines.push(`I watched MotoGP ${place} and found the wheel-to-wheel battles through every tight corner thrilling.`);
+    } else if (kind === 'team') {
+      lines.push(`I followed ${name}’s race ${place}—their bold pit-stop call and late-stint race pace kept the podium fight alive to the checkered flag.`);
+    } else if (namedEvent) {
+      lines.push(
+        `I watched the ${name} ${place} and got hooked on the shifting tire strategies and late-lap overtakes.`,
+        `I tuned into the ${name} ${place}—the razor-thin margins and tense pit stops made every lap feel crucial.`,
+      );
+    } else {
+      lines.push(
+        `I watched a ${name} race ${place} and found myself hooked on the shifting tire strategies and late-lap overtakes.`,
+        `I tuned into ${name} ${place}—the close qualifying margins and tense pit stops made every lap feel crucial.`,
+      );
+    }
+    if (tacticalEye) {
+      lines.push(`Watching ${namedEvent ? `the ${name}` : name} ${place}, I got absorbed in tracking tire degradation, undercut timing, and sector-by-sector race pace.`);
+    }
+  } else if (outcome === 'enjoyed') {
+    lines.push(
+      kind === 'team'
+        ? `I watched ${name} compete ${place} and enjoyed a lively race with a handful of clean overtakes.`
+        : `I caught ${broadcastLabel} ${place} and enjoyed following the pit stops and midfield battles.`,
+    );
+  } else if (outcome === 'quiet') {
+    lines.push(
+      `I left ${namedEvent ? `the ${name}` : kind === 'team' ? `${name}’s race` : name} playing in the background ${place} and checked back in for the closing laps.`,
+    );
+  } else {
+    lines.push(
+      `I watched ${broadcastLabel} ${place}, but once the gaps opened up there were barely any overtakes and I tuned out.`,
+    );
+  }
+
+  return lines;
+}
+
+export function buildSportsNarrative(life: Life, sport: SportGenre, outcome: EntertainmentOutcome, random: Rng): string {
+  const recent = recentJournalTexts(life, 20);
+  const place = homePlace(life);
+  const ref = selectSportReference(life, sport, random);
+  if (!ref) {
+    const fallback: Record<EntertainmentOutcome, readonly string[]> = {
+      favorite: [`I watched a ${sport} broadcast ${place} that went right down to the wire and had me on the edge of my seat.`],
+      enjoyed: [`I tuned into a ${sport} event ${place} and enjoyed a lively, competitive contest.`],
+      quiet: [`I kept a ${sport} broadcast on in the background ${place} for a relaxed afternoon.`],
+      disappointed: [`I watched a ${sport} broadcast ${place}, but the contest turned one-sided and I tuned out early.`],
+    };
+    return pickFreshLine(fallback[outcome], recent, random);
+  }
+
+  const archived = ref.activeTo !== undefined && life.year > ref.activeTo;
+  const sportInterest = interestAffinity(life, `sports:${sport}`);
+  const relevantSkill = sport === 'football' || sport === 'basketball' || sport === 'tennis'
+    ? skillLevel(life, [sport])
+    : skillLevel(life, sportsSkills);
+  const tacticalEye = relevantSkill >= 35 || (sportInterest !== undefined && sportInterest >= 65) || isPinnedInterest(life, `sports:${sport}`);
+
+  let candidates: string[];
+  switch (sport) {
+    case 'football':
+      candidates = footballCandidates(ref, outcome, archived, place, tacticalEye);
+      break;
+    case 'basketball':
+      candidates = basketballCandidates(ref, outcome, archived, place, tacticalEye);
+      break;
+    case 'tennis':
+      candidates = tennisCandidates(ref, outcome, archived, place, tacticalEye);
+      break;
+    case 'motorsport':
+      candidates = motorsportCandidates(ref, outcome, archived, place, tacticalEye);
+      break;
+  }
+
   return pickFreshLine(candidates, recent, random);
 }

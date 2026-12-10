@@ -39,6 +39,7 @@ export type CinemaFilmMeta = {
   director?: string;
   tags: readonly CinemaTag[];
   custom?: Partial<Record<EntertainmentOutcome, readonly string[]>>;
+  homeCustom?: Partial<Record<EntertainmentOutcome, readonly string[]>>;
 };
 
 export const cinemaFilmMeta: Readonly<Partial<Record<string, CinemaFilmMeta>>> = {
@@ -53,6 +54,9 @@ export const cinemaFilmMeta: Readonly<Partial<Record<string, CinemaFilmMeta>>> =
       favorite: ['I was impressed by the razor-sharp precision of its action choreography from start to finish.'],
       enjoyed: ['The tightly staged fight sequences kept the energy high the whole way through.'],
     },
+    homeCustom: {
+      favorite: ['I put on John Wick and enjoyed the razor-sharp precision of its action choreography.'],
+    },
   },
   'mad-max-fury-road': {
     genres: ['action', 'adventure', 'science-fiction'],
@@ -62,6 +66,9 @@ export const cinemaFilmMeta: Readonly<Partial<Record<string, CinemaFilmMeta>>> =
     tags: ['adrenaline', 'cinematography', 'soundtrack'],
     custom: {
       favorite: ['The entire film felt like one enormous, relentless adrenaline rush on the big screen.'],
+    },
+    homeCustom: {
+      favorite: ['I watched Mad Max: Fury Road. Its relentless action barely gave me a moment to breathe.'],
     },
   },
   'mission-impossible-fallout': {
@@ -107,6 +114,9 @@ export const cinemaFilmMeta: Readonly<Partial<Record<string, CinemaFilmMeta>>> =
       favorite: ['The final drum performance left me sitting in total silence as the credits rolled.'],
       enjoyed: ['The sheer intensity between the student and his instructor kept me locked in the entire screening.'],
     },
+    homeCustom: {
+      favorite: ['I watched Whiplash and kept thinking about the thin line between ambition and obsession long after it ended.'],
+    },
   },
   'the-shawshank-redemption': {
     genres: ['drama'],
@@ -117,6 +127,9 @@ export const cinemaFilmMeta: Readonly<Partial<Record<string, CinemaFilmMeta>>> =
     custom: {
       favorite: ['By the time the ending arrived, it felt genuinely, deeply rewarding.'],
     },
+    homeCustom: {
+      favorite: ['I watched The Shawshank Redemption and found its portrayal of quiet hope deeply moving.'],
+    },
   },
   aftersun: {
     genres: ['drama'],
@@ -126,6 +139,19 @@ export const cinemaFilmMeta: Readonly<Partial<Record<string, CinemaFilmMeta>>> =
     tags: ['emotional', 'slow-burn', 'acting', 'cinematography'],
     custom: {
       favorite: ['I found myself quietly thinking about the story long after walking out of the theater.'],
+    },
+    homeCustom: {
+      favorite: ['I spent the evening watching Aftersun. Its quieter moments stayed with me long after the film ended.'],
+    },
+  },
+  'monster-2023': {
+    genres: ['drama', 'mystery'],
+    narrativeGenre: 'drama',
+    minAge: 12,
+    director: 'Hirokazu Kore-eda',
+    tags: ['acting', 'emotional', 'thought-provoking'],
+    homeCustom: {
+      favorite: ['I watched Monster by Hirokazu Kore-eda and found myself reconsidering every assumption I had made about the characters.'],
     },
   },
   'the-pursuit-of-happyness': {
@@ -199,6 +225,9 @@ export const cinemaFilmMeta: Readonly<Partial<Record<string, CinemaFilmMeta>>> =
     minAge: 17,
     director: 'Todd Phillips',
     tags: ['crowd-laugh'],
+    homeCustom: {
+      enjoyed: ['I put on The Hangover, and its ridiculous situations made my evening considerably lighter.'],
+    },
   },
   superbad: {
     genres: ['comedy'],
@@ -206,6 +235,9 @@ export const cinemaFilmMeta: Readonly<Partial<Record<string, CinemaFilmMeta>>> =
     minAge: 17,
     director: 'Greg Mottola',
     tags: ['crowd-laugh', 'acting'],
+    homeCustom: {
+      favorite: ['I watched Superbad and ended up laughing much harder than I expected.'],
+    },
   },
   '21-jump-street': {
     genres: ['comedy', 'action'],
@@ -253,6 +285,9 @@ export const cinemaFilmMeta: Readonly<Partial<Record<string, CinemaFilmMeta>>> =
     custom: {
       favorite: ['I got completely absorbed in their conversation walking through Vienna all night.'],
     },
+    homeCustom: {
+      favorite: ['I watched Before Sunrise and became surprisingly invested in a film built almost entirely around conversation.'],
+    },
   },
   'before-sunset': {
     genres: ['romance', 'drama'],
@@ -270,6 +305,9 @@ export const cinemaFilmMeta: Readonly<Partial<Record<string, CinemaFilmMeta>>> =
     custom: {
       favorite: ['The music, color, and bittersweet final sequence lingered with me all the way home.'],
     },
+    homeCustom: {
+      favorite: ['I put on La La Land and found myself humming its soundtrack long after the credits rolled.'],
+    },
   },
   'pride-and-prejudice-2005': {
     genres: ['romance', 'drama'],
@@ -284,6 +322,9 @@ export const cinemaFilmMeta: Readonly<Partial<Record<string, CinemaFilmMeta>>> =
     minAge: 12,
     director: 'Richard Curtis',
     tags: ['emotional'],
+    homeCustom: {
+      favorite: ['I watched About Time and came away thinking even more about family than romance.'],
+    },
   },
   casablanca: {
     genres: ['drama', 'romance'],
@@ -324,6 +365,9 @@ export const cinemaFilmMeta: Readonly<Partial<Record<string, CinemaFilmMeta>>> =
     custom: {
       favorite: ['I spent half the film tense in my seat, anticipating the next scare in every quiet hallway.'],
     },
+    homeCustom: {
+      favorite: ['I decided to watch The Conjuring with the lights off and immediately regretted it.'],
+    },
   },
   hereditary: {
     genres: ['horror', 'drama'],
@@ -334,6 +378,9 @@ export const cinemaFilmMeta: Readonly<Partial<Record<string, CinemaFilmMeta>>> =
     custom: {
       favorite: ['I walked out of the cinema feeling genuinely unsettled long after the lights came back up.'],
     },
+    homeCustom: {
+      favorite: ['I watched Hereditary at home. The silence in the room afterward felt strangely uncomfortable.'],
+    },
   },
   'the-witch': {
     genres: ['horror'],
@@ -343,6 +390,9 @@ export const cinemaFilmMeta: Readonly<Partial<Record<string, CinemaFilmMeta>>> =
     tags: ['slow-burn', 'atmospheric', 'cinematography'],
     custom: {
       enjoyed: ['Its slow, brooding pace wasn’t what I expected, yet its eerie atmosphere stayed with me afterward.'],
+    },
+    homeCustom: {
+      disappointed: ['I watched The Witch, but its slow, brooding pace wasn’t quite what I was in the mood for tonight.'],
     },
   },
   'the-exorcist': {
@@ -442,6 +492,12 @@ export const cinemaFilmMeta: Readonly<Partial<Record<string, CinemaFilmMeta>>> =
     custom: {
       favorite: ['I became completely fascinated by its depiction of space, time, and the sheer weight of the score.'],
     },
+    homeCustom: {
+      favorite: ['I watched Interstellar and couldn’t stop thinking about its story, soundtrack, and depiction of time.'],
+      enjoyed: ['I watched Interstellar and enjoyed its ambitious depiction of space travel.'],
+      quiet: ['I put on Interstellar during a quiet evening. Its visuals held my attention, although I wasn’t particularly invested in the story.'],
+      disappointed: ['I watched Interstellar, but its lengthy runtime and dense ideas weren’t what I was in the mood for.'],
+    },
   },
   'arrival-2016': {
     genres: ['science-fiction', 'drama'],
@@ -451,6 +507,9 @@ export const cinemaFilmMeta: Readonly<Partial<Record<string, CinemaFilmMeta>>> =
     tags: ['thought-provoking', 'emotional', 'soundtrack'],
     custom: {
       favorite: ['I spent the entire trip home turning over its ideas about language, memory, and time.'],
+    },
+    homeCustom: {
+      favorite: ['I watched Arrival and became fascinated by its ideas about language, memory, and communication.'],
     },
   },
   'dune-2021': {
@@ -481,6 +540,9 @@ export const cinemaFilmMeta: Readonly<Partial<Record<string, CinemaFilmMeta>>> =
     tags: ['cinematography', 'atmospheric', 'slow-burn', 'soundtrack'],
     custom: {
       favorite: ['I was completely captivated by its cinematography and moody, rain-soaked atmosphere.'],
+    },
+    homeCustom: {
+      favorite: ['I put on Blade Runner 2049 and was captivated by its visual atmosphere and brooding score.'],
     },
   },
   '2001-a-space-odyssey': {
@@ -516,31 +578,40 @@ export const cinemaFilmMeta: Readonly<Partial<Record<string, CinemaFilmMeta>>> =
   cars: {
     genres: ['animation', 'comedy', 'adventure'],
     narrativeGenre: 'animation',
-    minAge: 8,
+    minAge: 4,
     director: 'John Lasseter',
     tags: ['animated-craft', 'crowd-laugh'],
     custom: {
       favorite: ['I found myself grinning and cheering for Lightning McQueen right down to the final lap.'],
     },
+    homeCustom: {
+      favorite: ['I watched Cars at home and found myself cheering for Lightning McQueen during the final race.'],
+    },
   },
   ratatouille: {
     genres: ['animation', 'comedy'],
     narrativeGenre: 'animation',
-    minAge: 8,
+    minAge: 4,
     director: 'Brad Bird',
     tags: ['animated-craft', 'emotional', 'crowd-laugh'],
     custom: {
       favorite: ['I walked out of the cinema in a great mood and immediately craving something delicious.'],
     },
+    homeCustom: {
+      favorite: ['I put on Ratatouille and ended up craving something delicious by the time the credits rolled.'],
+    },
   },
   walle: {
     genres: ['animation', 'science-fiction', 'romance'],
     narrativeGenre: 'animation',
-    minAge: 8,
+    minAge: 4,
     director: 'Andrew Stanton',
     tags: ['animated-craft', 'emotional', 'thought-provoking'],
     custom: {
       favorite: ['I was genuinely surprised by how emotional a story about two robots could feel with barely any dialogue.'],
+    },
+    homeCustom: {
+      favorite: ['I watched WALL·E and was surprised by how much emotion the film conveyed with barely any dialogue.'],
     },
   },
   'spider-man-into-the-spider-verse': {
@@ -556,14 +627,14 @@ export const cinemaFilmMeta: Readonly<Partial<Record<string, CinemaFilmMeta>>> =
   'spirited-away': {
     genres: ['animation', 'adventure'],
     narrativeGenre: 'animation',
-    minAge: 8,
+    minAge: 6,
     director: 'Hayao Miyazaki',
     tags: ['animated-craft', 'soundtrack', 'atmospheric'],
   },
   'my-neighbor-totoro': {
     genres: ['animation'],
     narrativeGenre: 'animation',
-    minAge: 8,
+    minAge: 4,
     director: 'Hayao Miyazaki',
     tags: ['animated-craft', 'emotional'],
   },
@@ -645,6 +716,9 @@ export const cinemaFilmMeta: Readonly<Partial<Record<string, CinemaFilmMeta>>> =
     minAge: 13,
     director: 'Matt Reeves',
     tags: ['cinematography', 'atmospheric', 'soundtrack'],
+    homeCustom: {
+      favorite: ['I watched The Batman and was drawn straight into its rain-soaked atmosphere and detective story.'],
+    },
   },
   'pulp-fiction': {
     genres: ['drama', 'comedy'],
@@ -664,6 +738,9 @@ export const cinemaFilmMeta: Readonly<Partial<Record<string, CinemaFilmMeta>>> =
     custom: {
       favorite: ['Trying to piece together every clue alongside Benoit Blanc made the whole screening a blast.'],
     },
+    homeCustom: {
+      favorite: ['I watched Knives Out and spent the whole evening trying to work out who was really responsible.'],
+    },
   },
   'the-prestige': {
     genres: ['mystery', 'drama', 'science-fiction'],
@@ -671,6 +748,9 @@ export const cinemaFilmMeta: Readonly<Partial<Record<string, CinemaFilmMeta>>> =
     minAge: 13,
     director: 'Christopher Nolan',
     tags: ['twist', 'acting', 'thought-provoking'],
+    homeCustom: {
+      favorite: ['I watched The Prestige and immediately found myself rethinking earlier scenes once the credits rolled.'],
+    },
   },
   zodiac: {
     genres: ['mystery', 'drama'],
@@ -709,8 +789,35 @@ export const cinemaFilmMeta: Readonly<Partial<Record<string, CinemaFilmMeta>>> =
   },
 
   // FANTASY / ADVENTURE
+  'raiders-of-the-lost-ark': {
+    genres: ['adventure', 'action'],
+    narrativeGenre: 'adventure',
+    minAge: 10,
+    director: 'Steven Spielberg',
+    tags: ['adrenaline', 'soundtrack'],
+    homeCustom: {
+      favorite: ['I spent the afternoon watching Raiders of the Lost Ark and got completely caught up in Indiana Jones’ adventure.'],
+    },
+  },
   'the-lord-of-the-rings-the-fellowship-of-the-ring': {
     genres: ['adventure', 'action'],
+    narrativeGenre: 'fantasy',
+    minAge: 11,
+    director: 'Peter Jackson',
+    tags: ['cinematography', 'soundtrack', 'emotional'],
+    homeCustom: {
+      favorite: ['I watched The Lord of the Rings: The Fellowship of the Ring and became fascinated by the world of Middle-earth.'],
+    },
+  },
+  'the-lord-of-the-rings-the-two-towers': {
+    genres: ['adventure', 'action'],
+    narrativeGenre: 'fantasy',
+    minAge: 11,
+    director: 'Peter Jackson',
+    tags: ['cinematography', 'soundtrack', 'adrenaline'],
+  },
+  'the-lord-of-the-rings-the-return-of-the-king': {
+    genres: ['adventure', 'action', 'drama'],
     narrativeGenre: 'fantasy',
     minAge: 11,
     director: 'Peter Jackson',
@@ -726,9 +833,326 @@ export const cinemaFilmMeta: Readonly<Partial<Record<string, CinemaFilmMeta>>> =
   'the-chronicles-of-narnia-2005': {
     genres: ['adventure'],
     narrativeGenre: 'fantasy',
-    minAge: 8,
+    minAge: 6,
     director: 'Andrew Adamson',
     tags: ['soundtrack', 'emotional'],
+  },
+  'star-wars': {
+    genres: ['science-fiction', 'adventure', 'action'],
+    narrativeGenre: 'science-fiction',
+    minAge: 6,
+    director: 'George Lucas',
+    tags: ['soundtrack', 'adrenaline'],
+  },
+  'the-empire-strikes-back': {
+    genres: ['science-fiction', 'adventure', 'action'],
+    narrativeGenre: 'science-fiction',
+    minAge: 8,
+    director: 'Irvin Kershner',
+    tags: ['twist', 'soundtrack', 'adrenaline'],
+  },
+
+  // ADDITIONAL CLASSICS & FAMILY FAVORITES FROM cinemaCatalog.json
+  'howls-moving-castle': {
+    genres: ['animation', 'adventure', 'romance'],
+    narrativeGenre: 'animation',
+    minAge: 6,
+    director: 'Hayao Miyazaki',
+    tags: ['animated-craft', 'soundtrack', 'emotional'],
+  },
+  'kikis-delivery-service': {
+    genres: ['animation', 'adventure'],
+    narrativeGenre: 'animation',
+    minAge: 4,
+    director: 'Hayao Miyazaki',
+    tags: ['animated-craft', 'emotional'],
+  },
+  'nausicaa-of-the-valley-of-the-wind': {
+    genres: ['animation', 'adventure', 'science-fiction'],
+    narrativeGenre: 'animation',
+    minAge: 8,
+    director: 'Hayao Miyazaki',
+    tags: ['animated-craft', 'soundtrack', 'thought-provoking'],
+  },
+  'fantastic-mr-fox': {
+    genres: ['animation', 'comedy', 'adventure'],
+    narrativeGenre: 'animation',
+    minAge: 6,
+    director: 'Wes Anderson',
+    tags: ['animated-craft', 'crowd-laugh'],
+  },
+  klaus: {
+    genres: ['animation', 'comedy', 'adventure'],
+    narrativeGenre: 'animation',
+    minAge: 4,
+    director: 'Sergio Pablos',
+    tags: ['animated-craft', 'emotional'],
+  },
+  'song-of-the-sea': {
+    genres: ['animation', 'adventure'],
+    narrativeGenre: 'animation',
+    minAge: 4,
+    director: 'Tomm Moore',
+    tags: ['animated-craft', 'emotional', 'soundtrack'],
+  },
+  'the-iron-giant': {
+    genres: ['animation', 'science-fiction', 'adventure'],
+    narrativeGenre: 'animation',
+    minAge: 6,
+    director: 'Brad Bird',
+    tags: ['animated-craft', 'emotional'],
+  },
+  'ernest-celestine': {
+    genres: ['animation', 'comedy'],
+    narrativeGenre: 'animation',
+    minAge: 4,
+    director: 'Stéphane Aubier, Vincent Patar, and Benjamin Renner',
+    tags: ['animated-craft', 'emotional'],
+  },
+  'whisper-of-the-heart': {
+    genres: ['animation', 'romance', 'drama'],
+    narrativeGenre: 'animation',
+    minAge: 6,
+    director: 'Yoshifumi Kondō',
+    tags: ['animated-craft', 'emotional'],
+  },
+  'tokyo-godfathers': {
+    genres: ['animation', 'comedy', 'drama'],
+    narrativeGenre: 'animation',
+    minAge: 12,
+    director: 'Satoshi Kon',
+    tags: ['animated-craft', 'emotional', 'crowd-laugh'],
+  },
+  'perfect-blue': {
+    genres: ['animation', 'mystery', 'horror'],
+    narrativeGenre: 'thriller',
+    minAge: 17,
+    director: 'Satoshi Kon',
+    tags: ['twist', 'atmospheric'],
+  },
+  'monty-python-and-the-holy-grail': {
+    genres: ['comedy', 'adventure'],
+    narrativeGenre: 'comedy',
+    minAge: 10,
+    director: 'Terry Gilliam and Terry Jones',
+    tags: ['crowd-laugh'],
+  },
+  'little-miss-sunshine': {
+    genres: ['comedy', 'drama'],
+    narrativeGenre: 'comedy',
+    minAge: 14,
+    director: 'Jonathan Dayton and Valerie Faris',
+    tags: ['crowd-laugh', 'emotional', 'acting'],
+  },
+  'modern-times': {
+    genres: ['comedy', 'drama'],
+    narrativeGenre: 'comedy',
+    minAge: 6,
+    director: 'Charlie Chaplin',
+    tags: ['crowd-laugh', 'thought-provoking'],
+  },
+  'city-lights': {
+    genres: ['comedy', 'romance', 'drama'],
+    narrativeGenre: 'comedy',
+    minAge: 6,
+    director: 'Charlie Chaplin',
+    tags: ['emotional', 'crowd-laugh'],
+  },
+  'singin-in-the-rain': {
+    genres: ['comedy', 'romance'],
+    narrativeGenre: 'comedy',
+    minAge: 6,
+    director: 'Gene Kelly and Stanley Donen',
+    tags: ['soundtrack', 'crowd-laugh'],
+  },
+  'some-like-it-hot': {
+    genres: ['comedy', 'romance'],
+    narrativeGenre: 'comedy',
+    minAge: 10,
+    director: 'Billy Wilder',
+    tags: ['crowd-laugh', 'acting'],
+  },
+  'the-apartment': {
+    genres: ['comedy', 'drama', 'romance'],
+    narrativeGenre: 'comedy',
+    minAge: 12,
+    director: 'Billy Wilder',
+    tags: ['acting', 'emotional'],
+  },
+  playtime: {
+    genres: ['comedy'],
+    narrativeGenre: 'comedy',
+    minAge: 6,
+    director: 'Jacques Tati',
+    tags: ['cinematography', 'crowd-laugh'],
+  },
+  tampopo: {
+    genres: ['comedy'],
+    narrativeGenre: 'comedy',
+    minAge: 14,
+    director: 'Juzo Itami',
+    tags: ['crowd-laugh'],
+  },
+  'dr-strangelove-or-how-i-learned-to-stop-worrying-and-love-the-bomb': {
+    genres: ['comedy'],
+    narrativeGenre: 'comedy',
+    minAge: 12,
+    director: 'Stanley Kubrick',
+    tags: ['crowd-laugh', 'thought-provoking', 'acting'],
+  },
+  'roman-holiday': {
+    genres: ['romance', 'comedy'],
+    narrativeGenre: 'romance',
+    minAge: 8,
+    director: 'William Wyler',
+    tags: ['acting', 'emotional'],
+  },
+  'past-lives': {
+    genres: ['romance', 'drama'],
+    narrativeGenre: 'romance',
+    minAge: 12,
+    director: 'Celine Song',
+    tags: ['emotional', 'slow-burn', 'acting'],
+  },
+  'stand-by-me': {
+    genres: ['adventure', 'drama'],
+    narrativeGenre: 'adventure',
+    minAge: 12,
+    director: 'Rob Reiner',
+    tags: ['emotional', 'acting'],
+  },
+  'seven-samurai': {
+    genres: ['action', 'adventure', 'drama'],
+    narrativeGenre: 'action',
+    minAge: 12,
+    director: 'Akira Kurosawa',
+    tags: ['cinematography', 'adrenaline'],
+  },
+  'lawrence-of-arabia': {
+    genres: ['adventure', 'drama'],
+    narrativeGenre: 'adventure',
+    minAge: 12,
+    director: 'David Lean',
+    tags: ['cinematography', 'soundtrack', 'slow-burn'],
+  },
+  'terminator-2-judgment-day': {
+    genres: ['action', 'science-fiction'],
+    narrativeGenre: 'action',
+    minAge: 15,
+    director: 'James Cameron',
+    tags: ['adrenaline', 'emotional'],
+  },
+  'gladiator-2000': {
+    genres: ['action', 'drama', 'adventure'],
+    narrativeGenre: 'action',
+    minAge: 15,
+    director: 'Ridley Scott',
+    tags: ['soundtrack', 'adrenaline', 'acting'],
+  },
+  'saving-private-ryan': {
+    genres: ['action', 'drama'],
+    narrativeGenre: 'drama',
+    minAge: 16,
+    director: 'Steven Spielberg',
+    tags: ['cinematography', 'emotional', 'adrenaline'],
+  },
+  'heat-1995': {
+    genres: ['action', 'drama'],
+    narrativeGenre: 'crime',
+    minAge: 16,
+    director: 'Michael Mann',
+    tags: ['acting', 'adrenaline', 'cinematography'],
+  },
+  'the-departed': {
+    genres: ['drama', 'mystery'],
+    narrativeGenre: 'crime',
+    minAge: 17,
+    director: 'Martin Scorsese',
+    tags: ['acting', 'twist', 'adrenaline'],
+  },
+  'no-country-for-old-men': {
+    genres: ['drama', 'mystery'],
+    narrativeGenre: 'thriller',
+    minAge: 17,
+    director: 'Joel and Ethan Coen',
+    tags: ['atmospheric', 'acting', 'cinematography'],
+  },
+  'rear-window': {
+    genres: ['mystery'],
+    narrativeGenre: 'mystery',
+    minAge: 10,
+    director: 'Alfred Hitchcock',
+    tags: ['atmospheric', 'acting'],
+  },
+  'north-by-northwest': {
+    genres: ['mystery', 'adventure', 'action'],
+    narrativeGenre: 'mystery',
+    minAge: 10,
+    director: 'Alfred Hitchcock',
+    tags: ['adrenaline', 'soundtrack'],
+  },
+  'diabolique-1955': {
+    genres: ['mystery', 'horror'],
+    narrativeGenre: 'thriller',
+    minAge: 15,
+    director: 'Henri-Georges Clouzot',
+    tags: ['twist', 'atmospheric'],
+  },
+  cure: {
+    genres: ['horror', 'mystery'],
+    narrativeGenre: 'horror',
+    minAge: 17,
+    director: 'Kiyoshi Kurosawa',
+    tags: ['atmospheric', 'slow-burn'],
+  },
+  'the-thing': {
+    genres: ['horror', 'science-fiction'],
+    narrativeGenre: 'horror',
+    minAge: 17,
+    director: 'John Carpenter',
+    tags: ['atmospheric', 'jump-scare', 'soundtrack'],
+  },
+  'rosemarys-baby': {
+    genres: ['horror', 'drama'],
+    narrativeGenre: 'horror',
+    minAge: 17,
+    director: 'Roman Polanski',
+    tags: ['atmospheric', 'slow-burn', 'acting'],
+  },
+  'the-night-of-the-hunter': {
+    genres: ['horror', 'drama'],
+    narrativeGenre: 'thriller',
+    minAge: 14,
+    director: 'Charles Laughton',
+    tags: ['cinematography', 'atmospheric'],
+  },
+  solaris: {
+    genres: ['science-fiction', 'drama'],
+    narrativeGenre: 'science-fiction',
+    minAge: 12,
+    director: 'Andrei Tarkovsky',
+    tags: ['slow-burn', 'thought-provoking', 'cinematography'],
+  },
+  stalker: {
+    genres: ['science-fiction', 'drama'],
+    narrativeGenre: 'science-fiction',
+    minAge: 12,
+    director: 'Andrei Tarkovsky',
+    tags: ['slow-burn', 'atmospheric', 'thought-provoking'],
+  },
+  metropolis: {
+    genres: ['science-fiction'],
+    narrativeGenre: 'science-fiction',
+    minAge: 8,
+    director: 'Fritz Lang',
+    tags: ['cinematography', 'thought-provoking'],
+  },
+  'life-is-beautiful': {
+    genres: ['drama', 'comedy'],
+    narrativeGenre: 'drama',
+    minAge: 12,
+    director: 'Roberto Benigni',
+    tags: ['emotional', 'acting'],
   },
 
   // DOCUMENTARY
