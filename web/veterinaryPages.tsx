@@ -14,7 +14,7 @@ import { DetailDialog } from './detailDialog';
 import { FlatDirectory, MenuRow, PageMeter } from './playDirectory';
 import type { Navigate } from './playPages';
 import { PetPortrait } from './petPortrait';
-import { Button, Feedback, Rows } from './ui';
+import { Button, Feedback, Icon, Rows } from './ui';
 
 export function VeterinaryRecords({ life, pet }: { life: Life; pet: Pet }) {
   const visits = [...pet.ownership.medical].reverse();
@@ -55,7 +55,7 @@ function VetDialog({ life, pet, service, diagnosis, severity, chronic, close, do
   const condition = (service === 'procedure' || service === 'treatment') && active ? { id: active.id, onsetYear: active.onsetYear } : undefined;
   const payer = quote.payer === 'self' ? 'You' : findContact(life, quote.payer)?.name ?? 'Caregiver';
   const heading = serviceTitle(service, quote.title, severity, chronic);
-  return <DetailDialog title={heading} variant="activity" onDismiss={close}>
+  return <DetailDialog title={heading} eventCategory="Pets" titleIcon={<Icon name="medical" />} variant="activity" onDismiss={close}>
     <form className="activity-form field-grid" onSubmit={(event) => {
       event.preventDefault();
       if (busy || quote.issue) return;
@@ -84,7 +84,6 @@ function VetDialog({ life, pet, service, diagnosis, severity, chronic, close, do
       {quote.issue && <p role="status">{quote.issue}</p>}
       <Feedback error={problem} />
       <div className="pet-management">
-        <Button disabled={busy} onClick={close}>Decline</Button>
         <Button type="submit" kind="primary" disabled={busy || !!quote.issue}>Accept · {money(quote.price)}</Button>
       </div>
     </form>

@@ -1,4 +1,4 @@
-import { skills } from '../data/skills.ts';
+import { isSkillId, skills } from '../data/skills.ts';
 import { venueFor } from '../data/localVenues.ts';
 import { datingProfileIssue, defaultDatingPreferences, validDatingProfile } from './dating.ts';
 import { playerGender } from './identity.ts';
@@ -16,6 +16,7 @@ import { validAppearance } from './appearance.ts';
 import { founderGenetics, validFounderSnapshot } from './geneticInheritance.ts';
 import { generateNpcAppearanceV2 } from './npcAppearance.ts';
 import { relationshipMemory } from './relationships.ts';
+import { pickStory } from './stories.ts';
 import { datingSources } from './socialTypes.ts';
 import type { DatingSource, SocialAction } from './socialTypes.ts';
 import type { Life } from './types.ts';
@@ -130,20 +131,55 @@ export function answerDatingDiscovery(life: Life, liked: boolean) {
   life.social.datingCycle = { year: cycle.year, viewed: cycle.viewed, ...(cycle.background ? { background: cycle.background } : {}) };
   const { person, profile } = pending;
   if (!liked) {
-    record(life, 'decision', `I passed on ${person.name}’s profile.`);
+    record(life, 'decision', pickStory(life, `dating-pass:${person.id}:${source}`, [
+      `I passed on ${person.name}’s profile and kept looking.`,
+      `I decided ${person.name} wasn’t quite what I was looking for and moved on.`,
+      `I thanked my instincts and passed on connecting with ${person.name}.`,
+    ], {}));
     return;
   }
   const result = interestResponse(life, pending);
   if (result !== 'matched') {
-    const story = result === 'not-looking' ? `${person.name} wasn’t looking to date right now.` :
-      result === 'unavailable' ? `${person.name} was unavailable to connect.` : `${person.name} didn’t return my like.`;
+    const story = result === 'not-looking' ? pickStory(life, `dating-not-looking:${person.id}`, [
+      `${person.name} wasn’t looking to date right now.`,
+      `${person.name} let me know they weren’t open to dating at the moment.`,
+    ], {}) : result === 'unavailable' ? pickStory(life, `dating-unavailable:${person.id}`, [
+      `${person.name} was unavailable to connect.`,
+      `${person.name} wasn’t available to start seeing anyone right now.`,
+    ], {}) : pickStory(life, `dating-declined:${person.id}:${source}`, [
+      `${person.name} didn’t return my interest, so I moved on.`,
+      `${person.name} didn’t feel the same spark and passed on my message.`,
+      `I reached out to ${person.name}, though they didn’t return my like.`,
+    ], {});
     recordNotice(life, 'community', 'No Mutual Match', story);
     return;
   }
   life.social.people.push(person);
   recordFirstMeeting(life, person, matchSources[source], profile, pending.venue ?
     { kind: 'dating', city: pending.venue.city, venueId: pending.venue.id } : undefined);
-  const story = `${person.name} liked me back. We agreed to get to know each other. ${pending.intro}`;
+  const shared = profile.interests
+    .map((interest) => isSkillId(interest) ? skills[interest].name : interest)
+    .find((label, index) => {
+      const raw = profile.interests[index]!;
+      return skillsForInterest(raw).some((skill) => life.skills.hobbies.includes(skill)) ||
+        life.skills.hobbies.some((skill) => skills[skill].name === label);
+    });
+  const connectionLine = shared
+    ? pickStory(life, `dating-match-shared:${person.id}:${source}`, [
+        `${person.name} felt the same way. We bonded over ${shared.toLowerCase()} and agreed to get to know each other.`,
+        `${person.name} liked me back, and we hit it off talking about ${shared.toLowerCase()}.`,
+      ], {})
+    : source === 'date'
+      ? pickStory(life, `dating-match-date:${person.id}`, [
+          `${person.name} seemed glad we met. We exchanged numbers and agreed to get to know each other.`,
+          `Conversation came easily with ${person.name}, and we agreed to stay in touch and see where things go.`,
+        ], {})
+      : pickStory(life, `dating-match-app:${person.id}:${source}`, [
+          `${person.name} liked me back. We started messaging and agreed to get to know each other.`,
+          `It was a mutual match with ${person.name}. We traded a few messages and decided to keep talking.`,
+          `${person.name} returned my like, and we quickly fell into an easy back-and-forth.`,
+        ], {});
+  const story = `${connectionLine} ${pending.intro}`;
   changeRomance(life, person.id, 'getting-to-know', story);
   relationshipMemory(life, person.id, 'meeting', 3);
   remember(life, person, story);

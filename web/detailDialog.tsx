@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef } from 'react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { ActivityResultBar } from '../src/eventView';
+import { resolvePopupCategory, resolvePopupTheme } from './popupTheme';
+import type { PopupSpecial, PopupVariant } from './popupTheme';
 
 export function ResultDialogBars({ bars }: { bars?: readonly ActivityResultBar[] }) {
   if (!bars?.length) return null;
@@ -21,15 +23,34 @@ export function ResultDialogBars({ bars }: { bars?: readonly ActivityResultBar[]
   </div>;
 }
 
-export function DetailDialog({ title, onDismiss, children, eventKey, eventCategory, special, identity, variant, titleIcon, heroIcon, footer }: {
-  title: string; onDismiss?: () => void; children: ReactNode; eventKey?: string; special?: 'enjoyment' | 'death' | 'match' | 'family' | 'friendship'; identity?: ReactNode;
+export function DetailDialog({
+  title,
+  onDismiss,
+  children,
+  eventKey,
+  eventCategory,
+  special,
+  identity,
+  variant,
+  titleIcon,
+  heroIcon,
+  footer,
+}: {
+  title: string;
+  onDismiss?: () => void;
+  children: ReactNode;
+  eventKey?: string;
+  special?: PopupSpecial;
+  identity?: ReactNode;
   eventCategory?: string;
-  variant?: 'finances' | 'healthcare' | 'identity' | 'accessories' | 'activity' | 'recreation' | 'crime' | 'school' | 'result'; titleIcon?: ReactNode; heroIcon?: ReactNode; footer?: ReactNode;
+  variant?: PopupVariant;
+  titleIcon?: ReactNode;
+  heroIcon?: ReactNode;
+  footer?: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const id = useId();
-  const isOptionDialog = variant === 'recreation' || variant === 'crime' || variant === 'school';
   const isResult = variant === 'result';
 
   useEffect(() => {
@@ -65,32 +86,48 @@ export function DetailDialog({ title, onDismiss, children, eventKey, eventCatego
     </dialog>;
   }
 
-  return <dialog ref={dialog} className={`detail-dialog${eventKey ? ' event-dialog' : ''}${special ? ` event-dialog--${special}` : ''}${isOptionDialog ? ' detail-dialog--recreation' : ''}${variant && variant !== 'recreation' ? ` detail-dialog--${variant}` : ''}`}
-    data-life-event={eventKey} data-event-kind={special} aria-labelledby={id}
+  const categoryLabel = resolvePopupCategory(eventCategory, variant, special);
+  const theme = resolvePopupTheme(categoryLabel, variant, special);
+  const showFloatingClose = Boolean(onDismiss && special !== 'death');
+  const style = {
+    '--popup-accent': theme.accent,
+    '--popup-accent-dark': theme.dark,
+    '--popup-accent-tint': theme.tint,
+    '--popup-accent-soft': theme.soft,
+  } as CSSProperties;
+
+  return <dialog
+    ref={dialog}
+    style={style}
+    className={`detail-dialog popup-dialog${eventKey ? ' event-dialog' : ''}${special ? ` event-dialog--${special}` : ''}${variant ? ` detail-dialog--${variant}` : ''}`}
+    data-life-event={eventKey}
+    data-event-kind={special}
+    aria-labelledby={id}
     onCancel={(event) => { event.preventDefault(); onDismiss?.(); }}
     onClick={(event) => {
       if (event.target !== event.currentTarget) return;
       const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
       if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) onDismiss?.();
     }}>
-    {identity}
-    {isOptionDialog ? <>
-      <div className="recreation-dialog-top">
-        {onDismiss && <button type="button" className="recreation-dialog-close" aria-label={`Close ${title}`} onClick={onDismiss}>×</button>}
-        {eventCategory && <p className="recreation-category-ribbon">{eventCategory}</p>}
-      </div>
-      <header className="detail-dialog-header">
-        {heroIcon && <span className="recreation-hero-icon" aria-hidden="true">{heroIcon}</span>}
-        <h2 id={id} ref={heading} tabIndex={-1}>{titleIcon}{title}</h2>
+    {showFloatingClose && <button
+      type="button"
+      className="popup-floating-close"
+      aria-label={`Close ${title}`}
+      onClick={onDismiss}>×</button>}
+    <div className="popup-shell">
+      {categoryLabel && <div className="popup-banner-wrap">
+        <p className="popup-category-banner">{categoryLabel}</p>
+      </div>}
+      {identity}
+      <header className="detail-dialog-header popup-header">
+        {heroIcon && <span className="popup-hero-icon" aria-hidden="true">{heroIcon}</span>}
+        <h2 id={id} ref={heading} tabIndex={-1} className="popup-title">
+          {titleIcon && <span className="popup-title-icon" aria-hidden="true">{titleIcon}</span>}
+          <span>{title}</span>
+        </h2>
       </header>
-    </> : <>
-      {eventCategory && <p className="event-category-band">{eventCategory}</p>}
-      <header className="detail-dialog-header">
-        <h2 id={id} ref={heading} tabIndex={-1}>{titleIcon}{title}</h2>
-        {onDismiss && !special && <button type="button" aria-label={`Close ${title}`} onClick={onDismiss}>×</button>}
-      </header>
-    </>}
-    <div className="detail-dialog-body">{children}</div>
-    {footer}
+      <div className="detail-dialog-body popup-body">{children}</div>
+      {footer}
+    </div>
   </dialog>;
 }

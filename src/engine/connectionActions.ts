@@ -100,7 +100,7 @@ export function contactContexts(life: Life, person: Contact) {
   if ('employerId' in person) result.push('Workplace');
   if (id.includes('club-') || id.includes('hobbies') || Object.values(life.social.local?.memberships ?? {}).some(({ members }) => members.includes(id))) result.push('Community');
   if (id.includes('library') || id.includes('reading-')) result.push('Library');
-  if (id.startsWith('npc-dating-') || id.startsWith('npc-hookup-')) result.push('Dating');
+  if (id.startsWith('npc-dating-') || id.startsWith('npc-pool-') || id.startsWith('npc-hookup-') || profile.firstMeeting?.place?.kind === 'dating') result.push('Dating');
   if (metThroughNightlife(life, id)) result.push('Nightlife');
   if (profile.firstMeeting?.place?.kind === 'travel') result.push('Travel');
   if (profile.introduced) result.push('Mutual Connections');

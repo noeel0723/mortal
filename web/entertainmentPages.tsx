@@ -224,7 +224,7 @@ export function EntertainmentPageView({ life, page, detail, go }: { life: Life; 
     {cinema && options.length > 0 && <p className="play-empty">{cinemaVenue(life.character.city)} · {life.character.city}</p>}
     {selected && !outingModal && !life.pending && !life.notices.length && <DetailDialog
       title={selected.title}
-      eventCategory="Entertainment"
+      eventCategory={cinema ? 'Cinema' : 'Entertainment'}
       variant="recreation"
       heroIcon={<Icon name={selected.icon} />}
       onDismiss={() => { if (!busy) setSelected(undefined); }}>

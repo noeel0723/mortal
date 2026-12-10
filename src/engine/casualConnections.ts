@@ -6,6 +6,7 @@ import { changeRomance, isActiveRomance, romanceFor } from './love.ts';
 import { ensureNpc, npcRandom, remember } from './npcs.ts';
 import { attraction, closeConnection, communicationEnded, earlyConnection } from './relationships.ts';
 import { findContact } from './school.ts';
+import { pickStory } from './stories.ts';
 import type { CasualResponse, Contact, Life } from './types.ts';
 
 export const casualResponses = ['keep-in-touch', 'acquaintances', 'romantic-interest', 'end-contact'] as const;
@@ -38,17 +39,24 @@ export function answerCasualFollowup(life: Life, entry: number, response: Casual
   let title: string;
   let story: string;
   if (response === 'end-contact') {
+    const endLine = pickStory(life, `casual-end:${person.id}`, [
+      `I told ${name} I didn’t want to stay in touch. We wished each other well and said goodbye.`,
+      `I let ${name} know I’d rather leave things where they were, and we parted on polite terms.`,
+    ], {});
     if (earlyConnection(life, person.id)) {
-      closeConnection(life, person, narrative('end', `I told ${name} I didn’t want to stay in touch. We said goodbye.`));
+      closeConnection(life, person, narrative('end', endLine));
       return null;
     }
     profile.casualContact = 'closed';
     title = 'Communication Ended';
-    story = narrative('end', `I told ${name} I didn’t want to stay in touch after our encounter. We said goodbye.`);
+    story = narrative('end', endLine);
   } else if (response === 'acquaintances') {
     delete profile.casualContact;
     title = 'We Left It There';
-    story = narrative('acquaintances', `I said goodbye to ${name} and left our earlier relationship as it was.`);
+    story = narrative('acquaintances', pickStory(life, `casual-acq:${person.id}`, [
+      `I said goodbye to ${name} and left our earlier relationship as it was.`,
+      `${name} and I agreed to keep things casual and go back to being acquaintances.`,
+    ], {}));
   } else {
     const stays = npcRandom(life, `casual-contact:${person.id}:${entry}`, life.year).next() <
       .24 + profile.traits.sociability / 370 + detail.enjoyment / 290;
@@ -59,21 +67,35 @@ export function answerCasualFollowup(life: Life, entry: number, response: Casual
         Math.min(84, 16 + interest * .62 + detail.enjoyment * .22 + intent.adjustment);
     if (mutual) {
       title = 'Mutual Interest';
-      story = narrative('mutual', `${name} said the interest was mutual. We agreed to get to know each other at our own pace.`);
+      story = narrative('mutual', pickStory(life, `casual-mutual:${person.id}`, [
+        `${name} said the interest was mutual. We agreed to get to know each other at our own pace.`,
+        `${name} smiled and said they had been hoping I felt the same way. We decided to see where things go.`,
+      ], {}));
       changeRomance(life, person.id, 'getting-to-know', story);
       profile.casualContact = 'connected';
     } else if (stays) {
       title = 'Keeping in Touch';
-      story = response === 'romantic-interest' ? narrative('friendly', `${name} preferred to keep in touch without dating. I respected their answer.`) :
-        narrative('contact', `${name} wanted to keep in touch too. We agreed we could message each other.`);
+      story = response === 'romantic-interest' ? narrative('friendly', pickStory(life, `casual-friendly:${person.id}`, [
+        `${name} preferred to keep in touch without dating. I respected their answer.`,
+        `${name} told me they liked my company, though they weren’t looking to date. We agreed to stay friendly.`,
+      ], {})) : narrative('contact', pickStory(life, `casual-contact:${person.id}`, [
+        `${name} wanted to keep in touch too. We agreed we could message each other.`,
+        `${name} exchanged numbers with me, and we agreed to check in sometime.`,
+      ], {}));
       profile.casualContact = 'connected';
     } else if (earlyConnection(life, person.id)) {
-      closeConnection(life, person, narrative('refused', `${name} said they didn’t want further contact. I respected their decision.`));
+      closeConnection(life, person, narrative('refused', pickStory(life, `casual-refused:${person.id}`, [
+        `${name} said they didn’t want further contact. I respected their decision.`,
+        `${name} told me it was best if we went our separate ways. I respected how they felt.`,
+      ], {})));
       return null;
     } else {
       profile.casualContact = 'closed';
       title = 'We Went Our Separate Ways';
-      story = narrative('refused', `${name} said they didn’t want to stay in touch. I respected their decision.`);
+      story = narrative('refused', pickStory(life, `casual-closed:${person.id}`, [
+        `${name} said they didn’t want to stay in touch. I respected their decision.`,
+        `${name} preferred to leave the night as a one-time thing. We said goodbye and moved on.`,
+      ], {}));
     }
   }
   remember(life, person, story);

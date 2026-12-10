@@ -35,7 +35,7 @@ function ApplyDialog({ life, destination, returning, close }: { life: Life; dest
   const { dispatch, busy, problem } = useGame();
   const [pathway, setPathway] = useState<MigrationPath>(returning && isCitizen(life, countryOf(destination)) ? 'returning' : 'employment');
   const quote = immigrationQuote(life, destination, pathway);
-  return <DetailDialog title={`Move to ${destination}`} titleIcon={<Icon name="world" />} variant="activity" onDismiss={close}>
+  return <DetailDialog title={`Move to ${destination}`} eventCategory="Immigration" titleIcon={<Icon name="world" />} variant="activity" onDismiss={close}>
     <form className="activity-form field-grid" onSubmit={(event) => {
       event.preventDefault();
       if (!busy && !quote.issue) void dispatch({ type: 'immigration-apply', city: destination, pathway }).then((ok) => { if (ok) close(); });
@@ -86,7 +86,7 @@ function ConfirmMove({ life, application, close }: { life: Life; application: Im
   const pets = fullQuote.pets.items.filter(({ pet }) => !excludedPets.includes(pet.id)).map(({ pet }) => pet.id);
   const quote = excludedPets.length ? emigrationQuote(life, application, members, vehicles, pets) : fullQuote;
   const pick = (ids: string[], id: string, checked: boolean) => checked ? [...ids, id] : ids.filter((entry) => entry !== id);
-  return <DetailDialog title={`Confirm Move to ${application.city}`} titleIcon={<Icon name="world" />} variant="activity" onDismiss={close}>
+  return <DetailDialog title={`Confirm Move to ${application.city}`} eventCategory="Immigration" titleIcon={<Icon name="world" />} variant="activity" onDismiss={close}>
     <form className="activity-form field-grid" onSubmit={(event) => {
       event.preventDefault();
       if (!quote.issue && !busy) void dispatch({ type: 'emigrate', id: application.id, members, vehicles, pets }).then((ok) => { if (ok) close(); });
@@ -145,6 +145,7 @@ function EvidenceDialog({ life, entry, close }: { life: Life; entry: Immigration
   const program = programs.find((item) => item.id === id);
   const destination = policyForCity(entry.city).education;
   return <DetailDialog title={employment ? 'Interview for a Conditional Offer' : 'Admission & Tuition Funding'}
+    eventCategory={employment ? 'Career' : 'Education'}
     titleIcon={<Icon name={employment ? 'work' : 'university'} />} variant="activity" onDismiss={close}>
     <form className="activity-form field-grid" onSubmit={(event) => {
       event.preventDefault();
@@ -300,7 +301,7 @@ function CitizenshipPage({ life, go }: { life: Life; go: Navigate }) {
       <MenuRow title="Manage Passports" detail={passportStatus(life) === 'Valid' ? undefined : `Selected passport · ${passportStatus(life)}`}
         icon="passport" chevron onClick={() => go('passport', 'citizenship')} />
     </div></section>
-    {open && !life.notices.length && <DetailDialog title={`Citizenship in ${countries[quote.country].name}`} variant="activity" onDismiss={() => show(false)}>
+    {open && !life.notices.length && <DetailDialog title={`Citizenship in ${countries[quote.country].name}`} eventCategory="Immigration" titleIcon={<Icon name="world" />} variant="activity" onDismiss={() => show(false)}>
       <form className="activity-form field-grid" onSubmit={(event) => {
         event.preventDefault();
         if (!busy && !quote.issue) void dispatch({ type: 'naturalize', release }).then((ok) => { if (ok) show(false); });

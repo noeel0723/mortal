@@ -405,7 +405,7 @@ export function ProjectShareDialog({ life, onDismiss, project, person }: {
   const selectedGuest = person ?? guests.find(({ id }) => id === selection) ??
     guests.find((guest) => project && !projectSharingIssue(life, project, guest)) ?? guests[0];
   const issue = selectedProject && selectedGuest ? projectSharingIssue(life, selectedProject, selectedGuest) : 'Choose a completed project and a contact.';
-  return <DetailDialog title="Share a Creative Project" variant="activity" onDismiss={onDismiss}>
+  return <DetailDialog title="Share a Creative Project" eventCategory="Relationships" titleIcon={<Icon name="art" />} variant="activity" onDismiss={onDismiss}>
     <form className="activity-form field-grid" onSubmit={(event) => {
       event.preventDefault();
       if (!busy && !issue && selectedGuest && selectedProject) void dispatch({
@@ -443,7 +443,7 @@ export function ContactActivities({ life, person, timeOptions, children }: {
           onClick={() => { clearMessage(); setDialog('project'); }} />}
       </FlatDirectory>
     </section>}
-    {dialog === 'time' && !life.pending && !life.notices.length && <DetailDialog title="Spend Time Together" variant="activity" onDismiss={() => setDialog(undefined)}>
+    {dialog === 'time' && !life.pending && !life.notices.length && <DetailDialog title="Spend Time Together" eventCategory="Relationships" titleIcon={<Icon name="together" />} variant="activity" onDismiss={() => setDialog(undefined)}>
       <FlatDirectory label="Ways to spend time together">
         {timeOptions.map(({ label, icon, detail, action }) => <MenuRow key={label} title={label} icon={icon} detail={detail} disabled={busy}
           onClick={() => void dispatch(action).then((saved) => { if (saved) setDialog(undefined); })} />)}

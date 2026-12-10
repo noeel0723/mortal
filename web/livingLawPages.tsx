@@ -96,11 +96,10 @@ function VictimPage({ life, entry, go }: { life: Life; entry: VictimIncident; go
           {problem ?? issue}
         </p>}
         <div className="ent-confirm-actions">
-          <Button kind="primary" className="crime-submit" disabled={busy || blocked(life) || !!issue} onClick={() =>
+          <Button kind="primary" disabled={busy || blocked(life) || !!issue} onClick={() =>
             void dispatch({ type: 'civil-file', origin: entry.id, confirmed: true }).then((saved) => {
               if (saved) go('civil-case', `civil-${entry.id}~${entry.id}`);
             })}>Confirm Claim</Button>
-          <Button className="crime-secondary" disabled={busy} onClick={() => setConfirm(false)}>Cancel</Button>
         </div>
       </div>
     </DetailDialog>}
@@ -170,9 +169,8 @@ function CivilPage({ life, entry }: { life: Life; entry: CivilCase }) {
           </div>
           {problem && <p className="recreation-notice recreation-notice--error" role="alert">{problem}</p>}
           <div className="ent-confirm-actions">
-            <Button kind="primary" className="crime-submit" disabled={disabled || amount < 1 || amount > Math.min(remaining, life.character.bank)}
+            <Button kind="primary" disabled={disabled || amount < 1 || amount > Math.min(remaining, life.character.bank)}
               onClick={() => send({ type: 'civil-payment', id: entry.id, amount, expected })}>Confirm Payment</Button>
-            <Button className="crime-secondary" disabled={busy} onClick={close}>Cancel</Button>
           </div>
         </> : <>
           <p className="crime-description">
@@ -187,10 +185,9 @@ function CivilPage({ life, entry }: { life: Life; entry: CivilCase }) {
           </div>
           {problem && <p className="recreation-notice recreation-notice--error" role="alert">{problem}</p>}
           <div className="ent-confirm-actions">
-            <Button kind="primary" className="crime-submit" disabled={disabled} onClick={() => send(dialog === 'counsel' ?
+            <Button kind="primary" disabled={disabled} onClick={() => send(dialog === 'counsel' ?
               { type: 'civil-counsel', id: entry.id, confirmed: true } :
               { type: 'civil-settlement', id: entry.id, choice: 'accept', confirmed: true })}>Confirm</Button>
-            <Button className="crime-secondary" disabled={busy} onClick={close}>Cancel</Button>
           </div>
         </>}
       </div>

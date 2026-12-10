@@ -170,7 +170,7 @@ export function datingSummary(life: Life, person: Contact) {
     profile.interests.join(' and '), `${datingCompatibility(life, person)}% compatibility`].join(' · ');
 }
 
-export type RelationshipDialogKind = 'first-date' | 'conversation' | PaidRomanticActivity;
+export type RelationshipDialogKind = 'first-date' | 'conversation' | 'commitment' | PaidRomanticActivity;
 type Control = { label: string; icon: Emoji; action: SocialAction; detail?: string; issue: string | null; dialog?: RelationshipDialogKind };
 const love = (life: Life, action: Parameters<typeof loveIssue>[1], label: string, icon: Emoji, detail?: string): Control =>
   ({ action, label, icon, detail, issue: loveIssue(life, action) });
@@ -308,12 +308,19 @@ export function firstDateControls(life: Life, person: Contact) {
   });
 }
 
-const romanceIcons = { date: 'rose', dinner: 'restaurant', movie: 'camera', support: 'support', apologize: 'thanks' } as const;
+const romanceIcons = { date: 'rose', dinner: 'restaurant', movie: 'cinema', support: 'support', future: 'talk', apologize: 'thanks' } as const;
 const parentingIcons = { care: 'bottle', read: 'library', school: 'study', hobby: 'art', lesson: 'classroom', support: 'support', future: 'talk' } as const;
 
 export function relationshipDialog(life: Life, person: Contact, kind: RelationshipDialogKind, round = 0) {
   if (kind === 'first-date') return { title: 'Choose a Date Venue', options: firstDateControls(life, person) };
   if (kind === 'conversation') return { title: 'Have a Conversation', options: conversationOptions(life, person) };
+  if (kind === 'commitment') return {
+    title: 'Discuss Commitment',
+    options: [
+      care(life, person, 'exclusive', 'Become Exclusive', 'rose', 'Agree to date only each other.'),
+      care(life, person, 'non-exclusive', 'Keep Things Open', 'talk', 'Agree to remain non-exclusive.'),
+    ],
+  };
   if (kind === 'movie') return { title: dateActivities.movie.label, options: cinemaRotation(life, round, person.id)
     .map(({ id, title, year, showing }) => love(life, { type: 'romance', person: person.id, action: 'movie', film: id }, title, 'cinema',
       `${year} · ${showing} · ${money(partnerDatePrice(life, person, 'movie', undefined, id))} for two`)) };
@@ -344,7 +351,20 @@ export function relationshipControls(life: Life, person: Contact) {
     if (status === 'married' && life.social.household?.familyPlan?.answer === 'ready') {
       rows.push(family(life, { type: 'plan-child', person: id, method: 'family' }, 'Try for a Child', 'baby'));
     }
-    if (status === 'dating' || status === 'committed') rows.push(love(life, { type: 'romance', person: id, action: 'propose' }, 'Propose Marriage', 'ring'));
+    if (status === 'dating' || status === 'committed') {
+      const exclusiveIssue = careIssue(life, person, 'exclusive');
+      const openIssue = careIssue(life, person, 'non-exclusive');
+      const agreement = agreementLabels[agreementFor(life, id)];
+      rows.push({
+        label: 'Discuss Commitment',
+        icon: 'loveLetter',
+        detail: `Current agreement: ${agreement}`,
+        issue: exclusiveIssue && openIssue,
+        action: { type: 'relationship-care', person: id, action: exclusiveIssue ? 'non-exclusive' : 'exclusive' },
+        dialog: 'commitment',
+      });
+      rows.push(love(life, { type: 'romance', person: id, action: 'propose' }, 'Propose Marriage', 'ring'));
+    }
     if (status === 'engaged') for (const plan of Object.keys(weddingPlans) as (keyof typeof weddingPlans)[]) {
       rows.push(love(life, { type: 'wedding', person: id, plan }, weddingPlans[plan].label, 'ring', money(weddingCost(life, plan))));
     }

@@ -1,11 +1,12 @@
 import { useId, useState } from 'react';
 import { contactRole } from '../src/contactView';
 import { giftIssue, giftOffers } from '../src/engine/gifts';
+import { isActiveRomance, romanceFor } from '../src/engine/love';
 import type { Contact, Life } from '../src/engine/types';
 import { money } from '../src/i18n/en';
 import { DetailDialog } from './detailDialog';
 import { Portrait } from './portraits';
-import { Button } from './ui';
+import { Button, Icon } from './ui';
 
 export function GiftPicker({ life, person, round, busy, onCancel, onGive }: {
   life: Life; person: Contact; round: number; busy: boolean; onCancel: () => void; onGive: (gift: string) => void;
@@ -16,9 +17,12 @@ export function GiftPicker({ life, person, round, busy, onCancel, onGive }: {
   const { gift, price } = offers.find((offer) => offer.gift.id === selected) ?? offers[0]!;
   const issue = giftIssue(life, person, gift);
 
-  return <DetailDialog title="Give a Gift" onDismiss={onCancel} identity={
+  const romance = romanceFor(life, person.id);
+  const romanticContext = isActiveRomance(romance) || romance?.status === 'getting-to-know' || romance?.status === 'interest';
+
+  return <DetailDialog title="Give a Gift" eventCategory={romanticContext ? 'Love' : 'Relationships'} titleIcon={<Icon name="gift" />} onDismiss={onCancel} identity={
     <div className="detail-identity gift-identity">
-      <Portrait appearance={person.appearance} age={person.age} gender={person.gender} label={`Portrait of ${person.name}`} />
+      <Portrait appearance={person.appearance} age={person.age} gender={person.gender} focusFace label={`Portrait of ${person.name}`} />
       <div><strong>{person.name}</strong><p>{contactRole(person, life)}</p></div>
     </div>}>
     <div className="gift-picker field-grid">
@@ -29,7 +33,6 @@ export function GiftPicker({ life, person, round, busy, onCancel, onGive }: {
       <div className="gift-price"><span>Price</span><strong>{money(price)}</strong></div>
       {issue && <p className="gift-issue">{issue}</p>}
       <div className="gift-actions">
-        <Button icon="close" kind="quiet" disabled={busy} onClick={onCancel}>Cancel</Button>
         <Button icon="gift" kind="primary" disabled={busy || !!issue} onClick={() => onGive(gift.id)}>Give Gift</Button>
       </div>
     </div>

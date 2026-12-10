@@ -155,7 +155,7 @@ export function Play({ life, page, personId, go, home, newLife }: {
   const eventIdentities = popup?.portrait ? [popup.portrait, ...(popup.otherPortraits ?? [])].map((person, index) => (
     <div className="event-identity" key={`${person.name}-${index}`}>
       <Portrait appearance={person.appearance} age={person.age} gender={person.gender}
-        focusFace={!popup.special || popup.special === 'friendship'} label={`Portrait of ${person.name}`} />
+        focusFace={!popup.special || popup.special === 'friendship' || popup.special === 'match'} label={`Portrait of ${person.name}`} />
       <div><strong>{person.name}</strong><span>{person.role}</span></div>
     </div>
   )) : undefined;

@@ -4,7 +4,7 @@ import { venueFor } from '../data/localVenues.ts';
 import { policyForCity } from '../data/nationalPolicies.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
 import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
-import { cinemaInterests, cinemaListing, cinemaParticipationIssue, screeningPrice } from './cinema.ts';
+import { cinemaInterests, cinemaListing, cinemaMinAge, cinemaParticipationIssue, screeningPrice } from './cinema.ts';
 import { leisureBudgetIssue, useLeisureAllowance } from './lifestyleProgress.ts';
 import { entertainmentLocationIssue, recordEntertainment, recreationOutcome } from './entertainment.ts';
 import { unspecifiedScreening } from './entertainmentTypes.ts';
@@ -101,12 +101,95 @@ export function partnerDateOutcome(life: Life, person: Contact, activity: PaidRo
     (health + person.health - 120) * .10 + (shared ? 24 : interest ? 17 : 0) +
     (listing ? sharedInterestFit(life, person, cinemaInterests(listing.id)) : 0) - stress * .20 - resentment * .22 - concern * .15 -
     Math.abs(traits.sociability - option.sociability) * .25 - recentConnections(life, person.id) + contextualStyle(life, 'date', person) + random.integer(-24, 24))));
-  const reception: [string, string] = quality >= 80 ? ['We got so caught up in it that neither of us checked the time.', 'We kept talking about our favorite parts afterward.'] :
-    quality >= 62 ? ['We enjoyed ourselves and said we’d do it again sometime.', 'It put us both in a good mood.'] :
-      quality >= 42 ? ['We had an okay time, though we’d probably pick something different next time.', 'There were a few good moments, but it didn’t really click.'] :
-        ['It wasn’t their kind of outing. We called it a night early.', 'Things felt awkward, and we were ready to go home by the end.'];
   const place = activity === 'dinner' ? venueFor(person.city, 'restaurant').name : undefined;
-  return { quality, story: `${person.name} and I ${option.scene}. ${place ? `We ate at ${place}. ` : ''}${random.pick(reception)}` };
+  const opener = listing
+    ? pickStory(life, `outing-open:${person.id}:movie:${listing.id}:${life.journal.length}`, [
+        `${person.name} and I went to the cinema to see ${listing.title}.`,
+        `I took ${person.name} to a ${listing.showing.toLowerCase()} of ${listing.title}.`,
+        `${person.name} and I caught ${listing.title} together at the theater.`,
+      ], {})
+    : activity === 'dinner' && place
+      ? pickStory(life, `outing-open:${person.id}:dinner:${tier}:${life.journal.length}`, [
+          `${person.name} and I ${option.scene} at ${place}.`,
+          `I met ${person.name} for dinner at ${place}, where we ${option.scene}.`,
+          `${person.name} and I spent the evening at ${place} and ${option.scene}.`,
+        ], {})
+      : pickStory(life, `outing-open:${person.id}:${activity}:${tier}:${life.journal.length}`, [
+          `${person.name} and I ${option.scene}.`,
+          `I took ${person.name} out and we ${option.scene}.`,
+          `${person.name} and I made time to go out and ${option.scene}.`,
+        ], {});
+  const tierBand = quality >= 80 ? 'great' : quality >= 62 ? 'good' : quality >= 42 ? 'mixed' : 'awkward';
+  const receptionPool = listing
+    ? {
+        great: [
+          `We talked about ${listing.title} all the way home and neither of us wanted the night to end.`,
+          `We traded favorite scenes after the credits rolled and lingered outside the theater.`,
+          `We both got completely absorbed in the film and kept talking about it afterward.`,
+        ],
+        good: [
+          `We swapped reactions to ${listing.title} on the walk out and agreed it was a fun night.`,
+          `It put us both in a good mood, and we stayed to talk over the ending.`,
+          `We enjoyed the screening together and said we should do another movie night soon.`,
+        ],
+        mixed: [
+          `We had different takes on ${listing.title}, though it was still nice getting out together.`,
+          `The film was hit-or-miss for us, so we mostly just caught up afterward.`,
+          `It was an okay evening, even if we’d probably pick something different next time.`,
+        ],
+        awkward: [
+          `Neither of us could really get into ${listing.title}, and the ride home felt quiet.`,
+          `The outing felt a little strained, and we wrapped up the night early after the credits.`,
+          `It wasn’t really their kind of screening, and we were both ready to head home by the end.`,
+        ],
+      }[tierBand]
+    : activity === 'dinner'
+      ? {
+          great: [
+            'The food was great, and we got so caught up talking that we closed the place down.',
+            'Conversation flowed effortlessly over every course, and neither of us checked the time.',
+            'We shared bites across the table and laughed through most of the evening.',
+          ],
+          good: [
+            'The meal hit the spot, and it put us both in an easy, warm mood.',
+            'We enjoyed the food and talked about coming back again sometime.',
+            'It felt good to slow down over a proper dinner and really catch up.',
+          ],
+          mixed: [
+            'Dinner was pleasant enough, though the conversation dipped a few times.',
+            'There were a few warm moments over the meal, even if the night never quite took off.',
+            'We had an okay meal, though we’d probably choose another spot next time.',
+          ],
+          awkward: [
+            'The table felt quiet between courses, and we asked for the check early.',
+            'Things felt stiff over dinner, and we were both ready to call it a night.',
+            'It wasn’t their kind of restaurant, and the evening ended sooner than I hoped.',
+          ],
+        }[tierBand]
+      : {
+          great: [
+            'We got so caught up in each other’s company that neither of us checked the time.',
+            'We kept talking about our favorite parts long after we left.',
+            'The whole outing felt effortless, and it brought us even closer.',
+          ],
+          good: [
+            'We enjoyed ourselves and said we’d do it again sometime.',
+            'It put us both in a good mood and gave us plenty to talk about.',
+            'It felt easy spending the time together away from our usual routine.',
+          ],
+          mixed: [
+            'We had an okay time, though we’d probably pick something different next time.',
+            'There were a few good moments, even if the date didn’t completely click.',
+            'It was pleasant enough, though the energy stayed a little muted.',
+          ],
+          awkward: [
+            'It wasn’t their kind of outing, and we called it a night early.',
+            'Things felt awkward, and we were both ready to go home by the end.',
+            'Conversation stalled more than once, leaving the outing feeling flat.',
+          ],
+        }[tierBand];
+  const reception = pickStory(life, `outing-end:${person.id}:${activity}:${tierBand}:${life.journal.length}`, receptionPool, {});
+  return { quality, story: `${opener} ${reception}` };
 }
 
 export type LoveAction = Extract<SocialAction, { type: 'meet' | 'dating-match' | 'romance' | 'wedding' }>;
@@ -238,7 +321,9 @@ export function loveIssue(life: Life, action: LoveAction, checkPartnerPrice = tr
   }
   if ('tier' in action && action.tier !== undefined && !dateTiers.includes(action.tier)) return 'Choose a valid option.';
   const film = 'film' in action ? action.film : undefined;
-  if (film !== undefined && (kind !== 'movie' || (cinemaListing(film)?.year ?? Infinity) > life.year)) return 'Choose a film from the current listings.';
+  const filmListing = film !== undefined ? cinemaListing(film) : undefined;
+  if (film !== undefined && (kind !== 'movie' || !filmListing || filmListing.year > life.year ||
+    Math.min(life.character.age, person.age) < cinemaMinAge(film))) return 'Choose a film from the current listings.';
   if (kind === 'movie') {
     const issue = entertainmentLocationIssue(life, 4) ?? leisureBudgetIssue(life) ??
       cinemaParticipationIssue(life) ?? medicalMobilityIssue(life, 4, person.id);
@@ -281,7 +366,21 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
   if (action.type === 'wedding') {
     const plan = weddingPlans[action.plan];
     title = 'Wedding Day';
-    story = `I married ${person.name} at our ${plan.label.toLowerCase()}.`;
+    const weddingStories: Record<keyof typeof weddingPlans, readonly string[]> = {
+      civil: [
+        `I married ${person.name} in a quiet civil ceremony, exchanging vows with just the essentials around us.`,
+        `${person.name} and I made it official at our ${plan.label.toLowerCase()}, then celebrated together afterward.`,
+      ],
+      gathering: [
+        `I married ${person.name} at our ${plan.label.toLowerCase()}, surrounded by the people closest to us.`,
+        `${person.name} and I exchanged vows at a warm ${plan.label.toLowerCase()} and lingered late into the evening.`,
+      ],
+      celebration: [
+        `I married ${person.name} at our ${plan.label.toLowerCase()}, with music, toasts, and a full room of well-wishers.`,
+        `${person.name} and I celebrated our marriage at a lively ${plan.label.toLowerCase()} we’ll remember for years.`,
+      ],
+    };
+    story = pickStory(life, `wedding:${person.id}:${action.plan}`, weddingStories[action.plan], {});
     changeRomance(life, person.id, 'married', story);
     meetInLaws(life, person);
     householdFor(life, person);
@@ -289,7 +388,10 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
     effect = { bank: -weddingCost(life, action.plan), happiness: 8 };
   } else if (action.action === 'interest') {
     title = 'Romantic Interest';
-    story = `I told ${person.name} I was interested in getting to know them romantically. I gave them room to decide how they felt.`;
+    story = pickStory(life, `interest:${person.id}`, [
+      `I told ${person.name} I was interested in getting to know them romantically and gave them room to decide how they felt.`,
+      `I let ${person.name} know I’d like to see where things could go between us, without rushing them.`,
+    ], {});
     changeRomance(life, person.id, 'interest', story);
   } else if (action.action === 'flirt') {
     const interest = attraction(life, person);
@@ -299,8 +401,15 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
     life.usedActions.push(`flirt:${person.id}`);
     trackConnection(life, person.id, 'flirt');
     title = 'Flirt';
-    story = flirtStory?.(person, welcomed) ?? (welcomed ? `I flirted with ${person.name}, and they flirted back.` :
-      `${person.name} didn’t reciprocate. I respected their response and changed the subject.`);
+    story = flirtStory?.(person, welcomed) ?? pickStory(life, `flirt:${person.id}:${welcomed ? 'yes' : 'no'}`, welcomed ? [
+      `I flirted with ${person.name}, and they smiled and flirted right back.`,
+      `I dropped a playful compliment to ${person.name}, and the warm look I got back said plenty.`,
+      `I tested the waters with a bit of flirting, and ${person.name} matched my energy effortlessly.`,
+    ] : [
+      `${person.name} didn’t reciprocate. I respected their response and steered the conversation back.`,
+      `My flirting didn’t quite land with ${person.name}, so I took the hint and kept things friendly.`,
+      `${person.name} politely brushed off my flirting. I respected the boundary and moved on.`,
+    ], {});
     if (welcomed) {
       person.bond.affection = clamp(previous + 3);
       successfulContact(life, person);
@@ -336,14 +445,27 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
       if (date.outcome === 'positive') meaningfulTime(life, person, 'time', 0, 'first-date');
       effect = { bank: -firstDatePrice(life, person, venue), happiness: warmth };
     } else if (accepted) {
-      story = `${person.name} accepted my proposal.`;
+      story = pickStory(life, `proposal-accepted:${person.id}`, [
+        `I asked ${person.name} to marry me, and they said yes with a bright smile.`,
+        `${person.name} accepted my proposal, and we celebrated the start of our engagement together.`,
+        `When I proposed to ${person.name}, they didn’t hesitate before saying yes.`,
+      ], {});
       changeRomance(life, person.id, 'engaged', story);
       person.bond.affection = clamp(previous + 4);
       effect = { happiness: 4 };
     } else {
-      story = proposing ? `${person.name} said they were not ready to get engaged.` :
-        !intention.allowed ? `${person.name} said they aren’t looking to date right now. I respected their answer.` :
-          `${person.name} declined my invitation. I respected their answer.`;
+      story = proposing ? pickStory(life, `proposal-declined:${person.id}`, [
+        `${person.name} listened gently, then told me they weren’t ready to get engaged yet.`,
+        `${person.name} said they cared about me, but needed more time before saying yes to marriage.`,
+        `I asked ${person.name} to marry me, and they quietly turned me down. The moment hung heavy between us.`,
+      ], {}) : !intention.allowed ? pickStory(life, `date-not-looking:${person.id}`, [
+        `${person.name} told me they aren’t looking to date right now. I respected their honesty.`,
+        `${person.name} said they weren’t in a place to date at the moment, so I left it there.`,
+      ], {}) : pickStory(life, `date-declined:${person.id}`, [
+        `${person.name} politely turned down my invitation for a date. I respected their answer.`,
+        `I asked ${person.name} out, but they said they’d rather keep things as they were.`,
+        `${person.name} declined my date invitation. It stung a little, though I respected where they stood.`,
+      ], {});
       if (!romanceFor(life, person.id)) changeRomance(life, person.id, 'interest', story);
       else romanceHistory(life, person.id, story);
       effect = { happiness: -2 };
@@ -351,7 +473,15 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
   } else if (action.action === 'breakup' || action.action === 'divorce') {
     const divorce = action.action === 'divorce';
     title = divorce ? 'Divorce' : 'Breakup';
-    story = divorce ? `${person.name} and I divorced and finalized our household arrangements.` : `I ended my relationship with ${person.name}.`;
+    story = divorce ? pickStory(life, `divorce:${person.id}`, [
+      `${person.name} and I finalized our divorce and settled our shared household arrangements.`,
+      `I filed for divorce from ${person.name}. Once the paperwork was settled, we went our separate ways.`,
+      `${person.name} and I signed the divorce papers and divided our household responsibilities.`,
+    ], {}) : pickStory(life, `breakup:${person.id}`, [
+      `I sat down with ${person.name} and told them I needed to end our relationship.`,
+      `I ended my relationship with ${person.name}. It wasn’t an easy conversation, though it felt honest.`,
+      `I told ${person.name} that we shouldn’t keep seeing each other, and we said our goodbyes.`,
+    ], {});
     endRomance(life, person, story);
     effect = { happiness: -5, ...(divorce && { bank: -policyForCity(life.character.city).family.divorceFee }) };
   } else if (isPaidRomanticActivity(action.action)) {
@@ -389,8 +519,8 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
         (100 - health) / 15 - stress / 12 + npcRandom(life, `partner-film:${person.id}:${sequence}`, life.year).integer(-25, 28));
       movie = { receipt: { kind: 'entertainment', activity: 'cinema', ref: film ?? unspecifiedScreening,
         city: person.city, sequence, party: { mode: 'partner', guests: [recreationGuest(person)], cost } }, outcome, topics };
-      story += outcome === 'disappointed' ? 'The screening itself wasn’t to my taste.' :
-        outcome === 'favorite' ? 'I was still thinking about the film on the way home.' : '';
+      story += outcome === 'disappointed' ? ' The screening itself wasn’t to my taste.' :
+        outcome === 'favorite' ? ' I was still thinking about the film on the way home.' : '';
       effect = { happiness: outcome === 'favorite' ? Math.ceil(3 * benefit) : outcome === 'enjoyed' ? 2 * benefit : outcome === 'disappointed' ? -1 : 0 };
     } else effect = { bank: -cost, happiness: Math.sign(warmth) * 2 };
     romanceHistory(life, person.id, story);
@@ -400,7 +530,12 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
     story = partnerConversationStory(life, person, action.action);
     const { accepted, impact: resistance } = responseScale(life, person, action.action);
     if (action.action === 'future' && profile.datingGoal) {
-      story = `${person.name} told me their priority was ${datingGoals[profile.datingGoal].label.toLowerCase()}. We talked about what that could mean for us.`;
+      const goal = datingGoals[profile.datingGoal].label.toLowerCase();
+      story = pickStory(life, `future-goal:${person.id}:${profile.datingGoal}`, [
+        `${person.name} told me their priority was ${goal}. We talked openly about what that could mean for us.`,
+        `I asked ${person.name} where they saw things heading, and they said they were focused on ${goal}.`,
+        `${person.name} and I compared what we wanted long-term, and they shared that ${goal} mattered most to them.`,
+      ], {});
     }
     if (!accepted) story += ' It didn’t land as I’d hoped. They needed space to think.';
     person.bond.affection = clamp(previous + Math.round(item.affection * resistance));
@@ -427,7 +562,7 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
   }
   if (action.type === 'wedding') notice.details = { kind: 'wedding-names', person: person.id };
   else if (experience) notice.meter = resultMeter(experience.label, experience.quality, experience.quality);
-  else notice.meter = resultMeter('Affection', previous, person.bond.affection);
+  else if (person.bond.affection !== previous) notice.meter = resultMeter('Affection', previous, person.bond.affection);
   if (action.type !== 'wedding' && action.action !== 'interest' && action.action !== 'breakup' && action.action !== 'divorce') {
     notice.relationships = [relationshipResult(life, person, before)];
   }

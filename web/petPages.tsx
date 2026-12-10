@@ -23,7 +23,7 @@ import { DetailDialog } from './detailDialog';
 import { PetPortrait } from './petPortrait';
 import { FlatDirectory, MenuRow, PageMeter } from './playDirectory';
 import type { Navigate } from './playPages';
-import { Button, Feedback, Rows } from './ui';
+import { Button, Feedback, Icon, Rows } from './ui';
 import { VeterinaryPage, VeterinaryRecords } from './veterinaryPages';
 
 export const petPages = {
@@ -251,7 +251,7 @@ function AcquirePetDialog({ life, listing, source, current, close, go }: {
   const action = sanctuary ? 'Sponsor' : source === 'shelter' ? 'Adopt' : 'Buy';
   const issue = current?.price === listing.price ? petAcquisitionIssue(life, listing) : 'This listing or price has changed.';
   const validName = normalizePetName(name);
-  return <DetailDialog title={sanctuary ? 'Sponsor Exotic Animal' : source === 'shelter' ? 'Adopt a Pet' : 'Buy a Pet'} variant="activity" onDismiss={close}>
+  return <DetailDialog title={sanctuary ? 'Sponsor Exotic Animal' : source === 'shelter' ? 'Adopt a Pet' : 'Buy a Pet'} eventCategory="Pets" titleIcon={<Icon name="pet" />} variant="activity" onDismiss={close}>
     <div className="pet-dialog-profile">
       <PetPortrait species={listing.species} breedId={listing.breedId} sex={listing.sex} variant={listing.variant} size="large" />
       <div><strong>{displayName}</strong><p>{animalDetails(life, listing)}</p><p>{listing.personality.join(' · ')}</p></div>
@@ -287,7 +287,7 @@ function RenamePetDialog({ pet, close }: { pet: Pet; close: () => void }) {
   const [name, setName] = useState(pet.name);
   const newName = normalizePetName(name);
   const canRename = newName && newName !== pet.name;
-  return <DetailDialog title={isExoticSpecies(pet.species) ? 'Rename Animal' : 'Rename Pet'} variant="activity" onDismiss={close}>
+  return <DetailDialog title={isExoticSpecies(pet.species) ? 'Rename Animal' : 'Rename Pet'} eventCategory="Pets" titleIcon={<Icon name="pet" />} variant="activity" onDismiss={close}>
     <form className="activity-form field-grid" onSubmit={(event) => {
       event.preventDefault();
       if (!busy && canRename) void dispatch({ type: 'rename-pet', pet: pet.id, name: newName }).then((saved) => { if (saved) close(); });
@@ -307,7 +307,7 @@ function TrainPetDialog({ life, pet, close, act }: {
   const choices = (petBehaviors[pet.species] as readonly PetBehavior[]).filter((behavior) => pet.care.training[behavior] !== 100);
   const [behavior, choose] = useState<PetBehavior | undefined>(choices[0]);
   const issue = petInteractionIssue(life, pet, 'train');
-  return <DetailDialog title={`Train ${pet.name}`} variant="activity" onDismiss={close}>
+  return <DetailDialog title={`Train ${pet.name}`} eventCategory="Pets" titleIcon={<Icon name="pet" />} variant="activity" onDismiss={close}>
     <form className="activity-form field-grid" onSubmit={(event) => {
       event.preventDefault();
       if (!busy && !issue && behavior) void act('train', behavior).then((saved) => { if (saved) close(); });
@@ -331,7 +331,7 @@ function TrainPetDialog({ life, pet, close, act }: {
 function RehomePetDialog({ pet, close }: { pet: Pet; close: () => void }) {
   const { dispatch, busy, problem } = useGame();
   const exotic = isExoticSpecies(pet.species);
-  return <DetailDialog title={exotic ? `End care for ${pet.name}?` : `Rehome ${pet.name}?`} variant="activity" onDismiss={close}>
+  return <DetailDialog title={exotic ? `End care for ${pet.name}?` : `Rehome ${pet.name}?`} eventCategory="Pets" titleIcon={<Icon name="pet" />} variant="activity" onDismiss={close}>
     <p>{exotic ?
       `This will end your wildlife sanctuary sponsorship for ${pet.name}. The sanctuary will continue caring for them, and you can still revisit this profile in Pet History.` :
       `This will transfer ${pet.name} to a new home and end your ownership. You can still revisit the profile in Pet History.`}</p>
@@ -466,7 +466,7 @@ function OwnedPetProfile({ life, pet, detail, go }: { life: Life; pet: Pet; deta
         disabled={busy} opensDialog onClick={() => setDialog('rehome')} />}
     </PetSection>}
 
-    {dialog === 'details' && <DetailDialog title="More Details" onDismiss={close}>
+    {dialog === 'details' && <DetailDialog title="More Details" eventCategory="Pets" titleIcon={<Icon name="pet" />} onDismiss={close}>
       <div className="detail-identity contact-profile-identity">
         <PetPortrait species={pet.species} breedId={pet.breedId} sex={pet.sex} variant={pet.variant} size="standard" label={`Portrait of ${pet.name}`} />
         <div><strong>{pet.name}</strong><p>{breedTitle(pet)} · {petSpecies[pet.species].name}</p></div>
@@ -531,7 +531,7 @@ function OwnedPetProfile({ life, pet, detail, go }: { life: Life; pet: Pet; deta
       </section>
     </DetailDialog>}
 
-    {transfer && dialog === 'transfer' && <DetailDialog title={`Transfer ownership of ${pet.name}?`} onDismiss={close}>
+    {transfer && dialog === 'transfer' && <DetailDialog title={`Transfer ownership of ${pet.name}?`} eventCategory="Pets" titleIcon={<Icon name="pet" />} onDismiss={close}>
       <p>{owner === 'self' ? 'Your chosen family member will become the owner and pay for future care.' :
         `${petOwnerName(life, pet)} will transfer ownership to you. You’ll be responsible for future care costs.`}</p>
       {owner === 'self' && <label className="pet-recipient">New owner<select value={recipient} onChange={(event) => setRecipient(event.target.value)}>

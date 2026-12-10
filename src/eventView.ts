@@ -1,6 +1,7 @@
 import { eventById } from './data/events.ts';
 import { petBreedDisplayName, petBreedFor } from './data/petBreeds.ts';
 import type { PetBreedId, PetCoatVariant, PetSpecies } from './data/petBreeds.ts';
+import { isSkillId, skills } from './data/skills.ts';
 import { assetById } from './data/shops.ts';
 import { travelEvent, vacationStopId } from './engine/travelTypes.ts';
 import { vacationDecision } from './engine/vacationExperience.ts';
@@ -47,6 +48,15 @@ const categories: Record<Category, { label: string; icon: Emoji }> = {
   community: { label: 'Community', icon: 'world' }, decision: { label: 'Consequences', icon: 'history' },
   career: { label: 'Career', icon: 'career' }, finance: { label: 'Finances', icon: 'bank' },
 };
+
+const loveCategory: { label: string; icon: Emoji } = { label: 'Love', icon: 'rose' };
+const loveEvents = new Set<string>([
+  'social-dating-match', 'social-casual-match', 'social-hookup', 'social-contact-hookup',
+  'social-make-love', 'social-threesome', 'social-proposal', 'social-affair',
+  'social-expectations', 'social-space',
+]);
+const pronounObject = (gender: Contact['gender']) => gender === 'woman' ? 'Her' : gender === 'man' ? 'Him' : 'Them';
+const formatInterest = (interest: string) => isSkillId(interest) ? skills[interest].name : interest;
 
 type EventPortrait = Pick<Contact, 'appearance' | 'name' | 'age' | 'gender'> & { role: string };
 
@@ -307,21 +317,29 @@ export function eventPopup(life: Life): EventPopup | undefined {
     const discovery = event.id === discoveryEvent ? pendingDatingProfile(life) : undefined;
     if (discovery) {
       const { person, profile, intro } = discovery;
+      const objectPronoun = pronounObject(person.gender);
       return {
-        key: `decision-${event.id}-${person.id}`, title: 'Dating Profile', text: intro, special: 'match',
-        category: categories.community,
+        key: `decision-${event.id}-${person.id}`, title: 'A Potential Date', titleIcon: 'rose', text: intro, special: 'match',
+        category: loveCategory,
         portrait: { gender: person.gender, appearance: person.appearance, name: person.name, age: person.age,
           role: `${en.age(person.age)} · ${genderLabels[person.gender]} · ${person.occupation}` },
         profileRows: [
           { label: 'Goal', value: datingGoals[profile.datingGoal].label },
-          { label: 'Lives in', value: person.city },
+          { label: 'Location', value: person.city },
           { label: 'Education', value: profile.education },
-          { label: 'Interests', value: profile.interests.join(', ') },
+          { label: 'Interests', value: profile.interests.map(formatInterest).join(', ') },
           { label: 'Net Worth', value: money(candidateNetWorth(discovery)) },
         ],
-        match: { looks: npcLooks(life, person) },
-        actions: event.choices.map((choice) => ({ label: choice.label, icon: choice.emoji,
-          tone: choice.id === 'like' ? 'primary' : 'quiet', action: { type: 'choose', event: event.id, choice: choice.id } })),
+        profileMeters: [
+          { label: 'Looks', value: npcLooks(life, person) },
+          { label: 'Compatibility', value: person.bond.compatibility },
+        ],
+        actions: event.choices.map((choice) => ({
+          label: choice.id === 'like' ? `Ask ${objectPronoun} Out` : 'Not Interested',
+          icon: choice.id === 'like' ? 'rose' : 'decline',
+          tone: choice.id === 'like' ? 'primary' : 'quiet',
+          action: { type: 'choose', event: event.id, choice: choice.id },
+        })),
       };
     }
     const inviter = event.id === 'social-friendship' ? findContact(life, life.social.pendingPerson ?? undefined) : undefined;
@@ -348,23 +366,49 @@ export function eventPopup(life: Life): EventPopup | undefined {
     }
     const contactHookup = event.id === 'social-contact-hookup';
     const hookup = event.id === 'social-hookup' || contactHookup;
+    const isLoveEvent = loveEvents.has(event.id);
     const social = isSocialEvent(event.id);
     const meeting = event.id === 'social-meeting' ? pendingMeeting(life) : undefined;
     const guest = meeting?.person ?? (event.id === libraryFriendEvent ? libraryGuest(life) : undefined);
-    const person = (hookup || event.id === 'social-dating-match') ? findContact(life, life.social.pendingPerson ?? undefined) : undefined;
+    const person = (hookup || event.id === 'social-dating-match' || event.id === 'social-casual-match') ?
+      findContact(life, life.social.pendingPerson ?? undefined) : undefined;
+    const loveTitleIcon: Emoji | undefined = event.id === 'social-proposal' ? 'ring' :
+      event.id === 'social-affair' ? 'brokenHeart' :
+      event.id === 'social-make-love' ? 'loveLetter' :
+      hookup || event.id === 'social-threesome' ? 'blackHeart' :
+      event.id === 'social-space' ? 'walk' :
+      isLoveEvent ? 'rose' : undefined;
     return {
       key: `decision-${event.id}`, title: meeting?.title ?? (event.id === 'social-affair' ? 'Caught Dating' :
+        event.id === 'social-dating-match' ? 'A Potential Date' :
+        event.id === 'social-casual-match' ? 'A Casual Date' :
+        event.id === 'social-proposal' ? 'Marriage Proposal' :
+        event.id === 'social-make-love' ? 'Make Love' :
+        event.id === 'social-threesome' ? 'Threesome' :
         event.id === 'social-expectations' ? 'Relationship Expectations' : event.id === 'social-friend-aid' ? 'A Friend Offers Help' :
           event.id === 'social-celebrate-promotion' ? 'An Invitation to Celebrate' : hookup ? 'Hook Up' : eventTitle(event.id.replace(/^social-/, ''))),
+      ...(loveTitleIcon ? { titleIcon: loveTitleIcon } : {}),
       text: meeting?.intro ?? (person && !contactHookup && !(isIntimacyEvent(event.id) && life.usedActions.includes(afterpartyInvitation)) ?
         `${person.name} ${event.text}` : social ? socialEventText(life, event) : eventStory(life, event)),
-      category: categories[event.category],
+      category: isLoveEvent ? loveCategory : categories[event.category],
       ...(social && !person && !guest && eventParticipants(life, life.social.pendingPerson,
         event.id === 'social-threesome' ? life.social.pendingGuest : undefined)),
       ...(person && {
         special: 'match',
-        portrait: { gender: person.gender, appearance: person.appearance, name: person.name, age: person.age, role: `${en.age(person.age)} · ${person.occupation}` },
-        match: hookup ? { looks: npcLooks(life, person) } : { netWorth: money(npcNetWorth(life, person)) },
+        portrait: { gender: person.gender, appearance: person.appearance, name: person.name, age: person.age,
+          role: `${en.age(person.age)} · ${genderLabels[person.gender]} · ${person.occupation}` },
+        ...(hookup
+          ? { profileMeters: [{ label: 'Looks', value: npcLooks(life, person) }, { label: 'Compatibility', value: person.bond.compatibility }] }
+          : {
+              profileRows: [
+                { label: 'Location', value: person.city },
+                { label: 'Net Worth', value: money(npcNetWorth(life, person)) },
+              ],
+              profileMeters: [
+                { label: 'Looks', value: npcLooks(life, person) },
+                { label: 'Compatibility', value: person.bond.compatibility },
+              ],
+            }),
       }),
       ...(guest && {
         special: 'match',
@@ -374,7 +418,8 @@ export function eventPopup(life: Life): EventPopup | undefined {
       }),
       actions: event.choices.filter((choice) => event.id !== 'social-affair' || choice.id !== 'space' ||
         visibleConcerns(life, life.social.pendingPerson ?? '').some((entry) => entry.breach?.discovered)).map((choice) => ({
-        label: choice.label, icon: choice.emoji, tone: (person || guest) && choice.id === 'accept' ? 'primary' : undefined,
+        label: event.id === 'social-dating-match' && person && choice.id === 'slow' ? `Get to Know ${pronounObject(person.gender)}` : choice.label,
+        icon: choice.emoji, tone: (person || guest) && choice.id === 'accept' ? 'primary' : undefined,
         destination: event.id === 'graduation-plan' ? choice.id === 'university' ? 'programs' : choice.id === 'workforce' ? 'jobs' : undefined : undefined,
         action: { type: 'choose', event: event.id, choice: choice.id },
       })),
@@ -418,9 +463,9 @@ export function eventPopup(life: Life): EventPopup | undefined {
     const person = findContact(life, detail.person);
     const answer = (response: CasualResponse): Action => ({ type: 'respond-casual', entry: notice.entry, response });
     return {
-      key: `notice-${notice.entry}`, title: notice.title, text: entry.text, category: categories.community,
+      key: `notice-${notice.entry}`, title: notice.title, titleIcon: 'rose', text: entry.text, category: loveCategory,
       ...(person && { special: 'match', portrait: { gender: person.gender, appearance: person.appearance, name: person.name,
-        age: person.age, role: `${en.age(person.age)} · ${person.occupation}` } }),
+        age: person.age, role: `${en.age(person.age)} · ${genderLabels[person.gender]} · ${person.occupation}` } }),
       actions: life.character.causeOfDeath || !person?.alive ? [{ label: 'Continue', icon: 'next', action: dismiss }] : [
         { label: 'Stay in Touch', icon: 'phone', action: answer('keep-in-touch'), tone: 'primary' },
         { label: 'Remain Acquaintances', icon: 'person', action: answer('acquaintances') },
@@ -609,7 +654,8 @@ export function eventPopup(life: Life): EventPopup | undefined {
         else actions.push(select(lessonMotorcycle ? 'Teach to Ride' : 'Teach Them', icon, 'teach', 'primary'));
         actions.push(select('Maybe Later', 'decline', 'later', 'quiet'));
       }
-      return { key: `notice-${notice.entry}`, title: notice.title, text, special: 'family', category: { label: 'Family', icon },
+      return { key: `notice-${notice.entry}`, title: notice.title, text, special: 'family',
+        category: detail.kind === 'wedding-names' ? { label: 'Love', icon } : { label: 'Family', icon },
         portrait: { gender: person.gender, appearance: person.appearance, name: person.name, age: detail.kind === 'birth' ? 0 : person.age, role },
         ...(vehicleGift ? { vehicleGift } : {}),
         actions: life.character.causeOfDeath ? [{ label: 'Continue', icon: 'next', action: dismiss, tone: 'primary' }] : actions };

@@ -92,8 +92,7 @@ function CrimePage({ life, go }: { life: Life; go: Navigate }) {
           {problem ?? issue}
         </p>}
         <div className="ent-confirm-actions">
-          <Button kind="primary" className="crime-submit" disabled={busy || !!issue || selection.attempt !== nextAttempt(life)} onClick={() => void confirm()}>Confirm Attempt</Button>
-          <Button className="crime-secondary" disabled={busy} onClick={() => setSelection(undefined)}>Cancel</Button>
+          <Button kind="primary" disabled={busy || !!issue || selection.attempt !== nextAttempt(life)} onClick={() => void confirm()}>Confirm Attempt</Button>
         </div>
       </div>
     </DetailDialog>}
@@ -159,17 +158,17 @@ function LegalPayment({ life, legalCase, obligation, close }: {
         </div>
         <input id="legal-payment" type="text" inputMode="decimal" value={entry} onChange={(event) => setEntry(event.target.value)} />
       </div>
-      <Button type="submit" kind="primary" className="crime-submit" disabled={busy || amount < 1 || amount > maximum}>Pay {amount > 0 && amount <= maximum ? money(amount) : ''}</Button>
+      <Button type="submit" kind="primary" disabled={busy || amount < 1 || amount > maximum}>Pay {amount > 0 && amount <= maximum ? money(amount) : ''}</Button>
     </form>}
     {canSettle && maximum === 0 && <p className="crime-description">Your available balance is too low to make a payment now.</p>}
     {canAsk && <div className="ent-confirm-actions">
-      {legalCaregivers(life).map((parent) => <Button key={parent.id} className="crime-secondary" disabled={busy}
+      {legalCaregivers(life).map((parent) => <Button key={parent.id} disabled={busy}
         onClick={() => void ask(parent.id)}>Ask {parent.name} for Help</Button>)}
     </div>}
     {(problem || supportStory) && <p className={`recreation-notice${problem ? ' recreation-notice--error' : ''}`} role={problem ? 'alert' : 'status'}>
       {problem ?? supportStory}
     </p>}
-    <Button className="crime-secondary" disabled={busy} onClick={close}>{supportStory || !canSettle ? 'Done' : 'Cancel'}</Button>
+    {(supportStory || !canSettle) && <Button kind="primary" disabled={busy} onClick={close}>Done</Button>}
   </div>;
 }
 
@@ -273,7 +272,6 @@ function CasePage({ life, legalCase, incident, go }: { life: Life; legalCase: Le
           </FlatDirectory>
         </div>
         {problem && <p className="recreation-notice recreation-notice--error" role="alert">{problem}</p>}
-        <Button className="crime-secondary" disabled={busy} onClick={dismiss}>Cancel</Button>
       </div>
     </DetailDialog>}
     {selection?.kind === 'hearing' && <DetailDialog title="Court Hearing" eventCategory="Justice" variant="crime"
@@ -286,8 +284,7 @@ function CasePage({ life, legalCase, incident, go }: { life: Life; legalCase: Le
         </div>
         {problem && <p className="recreation-notice recreation-notice--error" role="alert">{problem}</p>}
         <div className="ent-confirm-actions">
-          <Button kind="primary" className="crime-submit" disabled={blocked} onClick={() => send({ type: 'attend-court', caseId: legalCase.id })}>Attend Hearing</Button>
-          <Button className="crime-secondary" disabled={busy} onClick={dismiss}>Cancel</Button>
+          <Button kind="primary" disabled={blocked} onClick={() => send({ type: 'attend-court', caseId: legalCase.id })}>Attend Hearing</Button>
         </div>
       </div>
     </DetailDialog>}

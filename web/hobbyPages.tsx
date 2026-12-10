@@ -83,7 +83,7 @@ export function HobbyPageView({ life, page, detail, go }: { life: Life; page: Ho
       .filter(Boolean).join(' · ')} chevron onClick={() => go('creative-project', item.id)} />;
   const choicesForProject = (kind: ProjectKind): readonly SkillId[] => projectCatalog[kind].skills;
   const draftIssue = draft && projectStartIssue(life, draft.kind, draft.skill, draft.title.trim());
-  const creation = draft && <DetailDialog title={projectCatalog[draft.kind].name} variant="activity" onDismiss={() => { if (!busy) setDraft(undefined); }}>
+  const creation = draft && <DetailDialog title={projectCatalog[draft.kind].name} eventCategory="Hobbies" titleIcon={<Icon name={skills[draft.skill].icon} />} variant="activity" onDismiss={() => { if (!busy) setDraft(undefined); }}>
     <form className="activity-form field-grid" onSubmit={(event) => {
       event.preventDefault();
       if (!busy && !draftIssue) void dispatch({ type: 'start-project', kind: draft.kind, skill: draft.skill, title: draft.title,
@@ -143,7 +143,7 @@ export function HobbyPageView({ life, page, detail, go }: { life: Life; page: Ho
           </MenuRow>)}
         </Section> : null;
       })}
-      {interest && definition && entry && <DetailDialog title={definition.title} titleIcon={<Icon name={interestIcon(interest)} />}
+      {interest && definition && entry && <DetailDialog title={definition.title} eventCategory="Hobbies" titleIcon={<Icon name={interestIcon(interest)} />}
         onDismiss={() => setInterest(undefined)}>
         <Rows items={[{ label: 'Affinity', value: interestLabel(entry.affinity) }, { label: 'Discovered', value: entry.discovered ?? '—' },
           { label: 'Last explored', value: entry.lastYear }, { label: 'Recorded experiences', value: entry.exposures }]} />

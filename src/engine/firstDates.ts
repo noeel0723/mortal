@@ -6,6 +6,7 @@ import { clamp } from './journal.ts';
 import { npcProfile, npcRandom } from './npcs.ts';
 import { localExpense } from './pricing.ts';
 import { attraction } from './relationships.ts';
+import { pickStory } from './stories.ts';
 import type { City, Contact, Life } from './types.ts';
 
 export const firstDateVenues = {
@@ -47,18 +48,39 @@ export function firstDateOutcome(life: Life, person: Contact, venue: FirstDateVe
   const random = npcRandom(life, `first-date:${person.id}:${venue}`, life.year);
   const { health, stress } = life.character.attributes;
   const { familiarity, trust, resentment } = person.bond;
-  const sceneDetail = random.integer(0, 1);
   const timing = random.integer(-18, 18);
-  const surroundings = (timing < -5 ? ['A delay threw off our plans.', 'It was louder than we expected.'] :
-    timing > 5 ? ['We found a quiet spot away from the crowd.', 'The timing worked out better than we expected.'] :
-      ['We settled into the evening at our own pace.', 'Things ran about as we had expected.'])[sceneDetail];
+  const surroundings = pickStory(life, `first-date-scene:${person.id}:${venue}:${timing < -5 ? 'rough' : timing > 5 ? 'smooth' : 'steady'}`,
+    timing < -5 ? [
+      'A delay threw off our plans at the start.',
+      'It was much louder and busier than we expected.',
+      'Getting a spot took longer than either of us planned.',
+    ] : timing > 5 ? [
+      'We found a quiet spot away from the crowd.',
+      'The timing worked out even better than we expected.',
+      'The atmosphere felt relaxed right from the start.',
+    ] : [
+      'We settled into the outing at our own pace.',
+      'Things went about as smoothly as we had hoped.',
+      'It took a few minutes to warm up, then the pace felt natural.',
+    ], {});
   const quality = clamp(Math.round(18 + attraction(life, person) * .36 + trust * .14 + familiarity * .11 +
     profile.traits.empathy * .10 + (health + person.health) * .07 - stress * .17 - resentment * .20 -
     Math.abs(profile.traits.sociability - item.social) * .18 + (sharedVenue ? 15 : enjoys ? 8 : 0) + timing + contextualStyle(life, 'date', person)));
   const outcome = quality >= 65 ? 'positive' : quality >= 42 ? 'neutral' : 'disappointing';
-  const ending = outcome === 'positive' ? 'We clicked, and both wanted to see each other again.' :
-    outcome === 'neutral' ? 'It was pleasant, though we were still figuring out how we felt.' :
-      'Conversation struggled, and we ended the date without making another plan.';
+  const ending = pickStory(life, `first-date-end:${person.id}:${venue}:${outcome}`,
+    outcome === 'positive' ? [
+      'We clicked right away and both wanted to see each other again.',
+      'Conversation came easily, and we made plans for a second date before parting.',
+      'Neither of us seemed in a hurry to leave, and we agreed to meet again soon.',
+    ] : outcome === 'neutral' ? [
+      'It was pleasant, though we were still figuring out how we felt.',
+      'We enjoyed the company and decided to see how things developed from there.',
+      'There were a few warm moments, enough to leave the door open for another date.',
+    ] : [
+      'Conversation struggled, and we ended the date without making another plan.',
+      'The chemistry never quite arrived, and we parted politely at the end.',
+      'Long pauses kept creeping in, and we both realized it wasn’t a natural fit.',
+    ], {});
   const place = firstDateLocation(person.city, venue);
   const scene = place ? venue === 'coffee' ? `met for coffee at ${place.name}` : `shared a table at ${place.name}` : item.scene;
   return { outcome, quality, story: `${person.name} and I ${scene}. ${surroundings} ${ending}` };

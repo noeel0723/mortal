@@ -25,6 +25,7 @@ import { countries, countryCities, countryOf, isCountryId } from '../src/data/ge
 import { venueFor } from '../src/data/localVenues';
 import { contactBondRows, contactConnectionGroups, contactHistory, contactMenus, contactProfileRows, contactRole, contactSpendTimeOptions,
   isRelationshipConflictAction, isSpendTimeAction } from '../src/contactView';
+import type { InteractionRow } from '../src/contactView';
 import { householdGroups } from '../src/householdView';
 import { communicationEnded, relationshipSatisfaction, relationshipStatus } from '../src/engine/relationships';
 import { knownRecreationPreferences } from '../src/engine/npcRecreation';
@@ -52,6 +53,7 @@ import { schoolClubPerformance, schoolClubRoster } from '../src/engine/schoolAct
 import { spendTimeAllIssue } from '../src/engine/relationshipTime';
 import { giftIssue } from '../src/engine/gifts';
 import { intimacyGuests, intimacyIssue } from '../src/engine/intimacy';
+import { romanceFor, weddingCost, weddingPlans } from '../src/engine/love';
 import { nameChangeIssue, playerGender } from '../src/engine/identity';
 import { isDatingApp } from '../src/engine/dating';
 import type { DatingAppSource } from '../src/engine/dating';
@@ -518,6 +520,7 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if (acquaintanceParent) parent = subpage ? 'acquaintance-group' : 'acquaintance-source';
   if (page === 'class-person' && origin === 'faculty') parent = 'faculty';
   if (page === 'love-life' && detail === 'love') parent = 'love';
+  if (page === 'relationship-history' && detail === 'love-direct') parent = 'love';
   if (page === 'finances' && detail === 'transactions') parent = 'transactions';
   if (page === 'loans' && detail === 'finances') parent = 'finances';
   if (page === 'asset-records' && (detail === 'housing' || detail === 'vehicles')) parent = detail;
@@ -536,6 +539,7 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
     clubMember ? `${subpage}~${clubOrigin}~members` : clubTab ? `${detailId}~${origin}` :
     page === 'shop-item' ? assetById.get(detail ?? '')?.kind : page === 'club-member' ? detail?.split('~')[0] :
     ownedSection === 'asset-records' ? ownedOrigin :
+      (page === 'dating-profiles' || page === 'relationship-history') && detail === 'love' ? 'love' :
       (page === 'library-books' || page === 'reading-history') &&
         (detail === 'mind-body' || detail === 'mind-body~statistics' || detail === 'education' || detail === 'entertainment') ?
         detail : page === 'acquaintance-country' ? 'travel' :
@@ -638,7 +642,7 @@ function IdentityPage({ life }: { life: Life }) {
         }} />)}
     </FlatDirectory>
     {selection && !life.pending && !life.notices.length &&
-      <DetailDialog title={identityMenu[selection].title} titleIcon={<Icon name={identityMenu[selection].icon} />} variant="identity"
+      <DetailDialog title={identityMenu[selection].title} eventCategory="Identity" titleIcon={<Icon name={identityMenu[selection].icon} />} variant="identity"
         onDismiss={() => { if (!busy) { clearMessage(); select(undefined); } }}>
         {selection === 'name' ? <form className="field-grid identity-name-form" onSubmit={(event) => {
           event.preventDefault();
@@ -665,12 +669,12 @@ function AppointmentDialog({ title, icon, appointments, close, children }: {
   title: string; icon: Emoji; appointments: Appointment[]; close: () => void; children?: ReactNode;
 }) {
   const { busy, problem, dispatch } = useGame();
-  return <DetailDialog title={title} titleIcon={<Icon name={icon} />} variant="healthcare" onDismiss={() => { if (!busy) close(); }}>
+  return <DetailDialog title={title} eventCategory="Healthcare" titleIcon={<Icon name={icon} />} variant="healthcare" onDismiss={() => { if (!busy) close(); }}>
     <div className="healthcare-dialog-body">
       <Feedback error={problem} />
       {children}
       {appointments.map((option) => <div className="healthcare-option" key={option.label}>
-        <Button icon={icon} kind="plain" className="healthcare-book" aria-label={option.label}
+        <Button icon={icon} kind="primary" className="healthcare-book" aria-label={option.label}
           disabled={busy || !!option.issue} onClick={() => void dispatch(option.action).then((ok) => { if (ok) close(); })}>
           <span>{option.label}</span>{option.fee && <strong>{option.fee}</strong>}
         </Button>
@@ -791,7 +795,7 @@ function FertilityPage({ life }: { life: Life }) {
       })}
     </FlatDirectory>
     {selection && service && quote && !life.pending && !life.notices.length &&
-      <DetailDialog title={service.title} titleIcon={<Icon name={service.icon} />} variant="activity"
+      <DetailDialog title={service.title} eventCategory="Healthcare" titleIcon={<Icon name={service.icon} />} variant="activity"
         onDismiss={() => { if (!busy) select(undefined); }}>
         <div className="healthcare-dialog-body">
           <p>{fertilityPrompts[selection]}</p>
@@ -913,7 +917,7 @@ function ExtracurricularsCatalog({ life, enrollment, initialClub, go }: {
       <DetailDialog
         title={clubDisplayName(activeDialogClub, stage)}
         titleIcon={<Icon name={dialogClub.icon} />}
-        eventCategory={institutionLabel}
+        eventCategory="Extracurricular"
         variant="school"
         onDismiss={() => { if (!busy) closeClubDialog(); }}
       >
@@ -932,11 +936,10 @@ function ExtracurricularsCatalog({ life, enrollment, initialClub, go }: {
             </p>
           )}
           <div className="ent-confirm-actions">
-            <Button kind="primary" className="school-submit" disabled={busy || !!joinControl.issue}
+            <Button kind="primary" disabled={busy || !!joinControl.issue}
               onClick={() => void dispatch(joinControl.action).then((saved) => { if (saved) closeClubDialog(); })}>
               {joinControl.label}
             </Button>
-            <Button className="school-secondary" disabled={busy} onClick={closeClubDialog}>Cancel</Button>
           </div>
         </div>
       </DetailDialog>
@@ -982,7 +985,7 @@ function SchoolPage({ life, go, showingDetails }: { life: Life; go: Navigate; sh
       {life.character.age >= policies.education.leaving && <MenuRow icon="decline" title="Drop Out" detail="Leave your current school enrollment." chevron onClick={() => go('withdraw')} />}
     </FlatDirectory>
     {enrollment.tuition > 0 && fees.length > 0 && <PageGroup title="Funding"><ControlRows controls={fees} go={go} /></PageGroup>}
-    {showingDetails && <DetailDialog title="Institution Details" onDismiss={() => go('education', undefined, true)}>
+    {showingDetails && <DetailDialog title="Institution Details" eventCategory="Education" titleIcon={<Icon name="school" />} onDismiss={() => go('education', undefined, true)}>
       <div className="detail-identity"><span className="play-row-icon"><Icon name="school" /></span>
         <div><strong>{name}</strong><p>{stage}</p></div>
       </div>
@@ -1552,7 +1555,7 @@ function AssetsPage({ life, go }: { life: Life; go: Navigate }) {
     {!custody && <div className="assets-shopping">
       <Button icon="cart" kind="primary" onClick={() => go('shopping')}>Go Shopping...</Button>
     </div>}
-    {finances && <DetailDialog title="Finances" variant="finances" titleIcon={<Icon name="bank" />} onDismiss={() => setFinances(false)}
+    {finances && <DetailDialog title="Finances" eventCategory="Finances" variant="finances" titleIcon={<Icon name="bank" />} onDismiss={() => setFinances(false)}
       identity={<div className="finance-identity">
         <Portrait appearance={appearance} age={age} gender={gender} context={custody ? 'incarcerated' : undefined} />
         <div><strong>{characterName(life.character)}</strong><span>Annual Financial Summary</span></div>
@@ -1601,10 +1604,9 @@ function OwnedInventory({ life, page, origin, go }: {
 
 function FinanceConfirm({ selection, close }: { selection: { label: string; detail?: string; action: Action }; close: () => void }) {
   const { busy, dispatch } = useGame();
-  return <DetailDialog title={selection.label} onDismiss={close}>
+  return <DetailDialog title={selection.label} eventCategory="Banking" titleIcon={<Icon name="bank" />} onDismiss={close}>
     {selection.detail && <p>{selection.detail}</p>}
     <div className="vehicle-confirm-actions">
-      <Button kind="plain" disabled={busy} onClick={close}>Cancel</Button>
       <Button icon="accept" kind="primary" disabled={busy} onClick={() => {
         close();
         void dispatch(selection.action);
@@ -1618,7 +1620,7 @@ function VehicleConfirmDialog({ vehicleName, control, close, onConfirm }: {
 }) {
   const { busy } = useGame();
   const info = control.confirm!;
-  return <DetailDialog title={info.title} onDismiss={close}>
+  return <DetailDialog title={info.title} eventCategory="Vehicles" titleIcon={<Icon name="car" />} onDismiss={close}>
     <Rows items={[
       { label: 'Vehicle', value: vehicleName },
       ...(info.conditionText ? [{ label: 'Current condition', value: info.conditionText }] : []),
@@ -1626,7 +1628,6 @@ function VehicleConfirmDialog({ vehicleName, control, close, onConfirm }: {
     ]} />
     <p className="pet-hint">{info.summary}</p>
     <div className="vehicle-confirm-actions">
-      <Button kind="plain" disabled={busy} onClick={close}>Cancel</Button>
       <Button icon="accept" kind="primary" disabled={busy} onClick={() => {
         close();
         onConfirm(control.action);
@@ -1760,7 +1761,7 @@ function WorldCity({ life, city }: { life: Life; city: City }) {
     {report.places.filter(({ names }) => names.length).map(({ title, names }) => <PageGroup key={title} title={title}>
       {names.map((name) => <MenuRow key={name} title={name} />)}
     </PageGroup>)}
-    {confirm && <DetailDialog title="Confirm Relocation" onDismiss={() => setConfirm(false)}>
+    {confirm && <DetailDialog title="Confirm Relocation" eventCategory="Properties" titleIcon={<Icon name="home" />} onDismiss={() => setConfirm(false)}>
       <p>{relocationDescription}</p>
       {petHousingWarning(life, 'rent', true) && <p role="status">{petHousingWarning(life, 'rent', true)}</p>}
       <Rows items={[{ label: 'Moving cost', value: report.fee }]} />
@@ -1806,7 +1807,7 @@ function StyleCarePage({ life, screen, go }: { life: Life; screen: StyleScreen; 
         onClick={() => go('doctor', `style-care~${screen}`)} />
     </PageGroup>}
     {selection && choice && quote && !life.notices.length && !life.pending &&
-      <DetailDialog title={selection.row.title} onDismiss={() => { if (!busy) select(undefined); }}>
+      <DetailDialog title={selection.row.title} eventCategory="Wardrobe" titleIcon={<Icon name={selection.row.icon} />} onDismiss={() => { if (!busy) select(undefined); }}>
         {selection.row.visual && <div className="profile-art">
           <Portrait appearance={stylePreview(life, choice.action)} age={life.character.age} gender={life.character.gender} label="Style preview" large />
         </div>}
@@ -1888,7 +1889,7 @@ function AccessoriesDirectory({ life, go }: { life: Life; go: Navigate }) {
       <MenuRow title="Outfit" detail="Change your outfit" icon="shirt" chevron onClick={() => go('accessories', 'outfit')} />
     </FlatDirectory>
     {field && !life.pending && !life.notices.length &&
-      <DetailDialog title={field.title} titleIcon={<Icon name={field.icon} />} variant="accessories"
+      <DetailDialog title={field.title} eventCategory="Wardrobe" titleIcon={<Icon name={field.icon} />} variant="accessories"
         onDismiss={() => { if (!busy) { clearMessage(); select(undefined); } }}>
         <AccessoryEditor key={field.key} life={life} field={field} go={go} onSaved={() => select(undefined)} />
       </DetailDialog>}
@@ -1939,12 +1940,14 @@ function MindAndBodyPage({ life, go, fromStatistics }: { life: Life; go: Navigat
       <MenuRow title="Therapy" detail="View mental health appointments" icon="thoughts" chevron onClick={() => go('doctor', returnRoute)} />
     </FlatDirectory>
     {selection && !life.pending && !life.notices.length && <DetailDialog title={walking ? 'Walk' : 'Meditate'}
+      eventCategory="Mind & Body"
       titleIcon={<Icon name={walking ? 'walk' : 'meditation'} />} variant="activity" onDismiss={() => { if (!busy) select(undefined); }}>
       <form className="activity-form field-grid" onSubmit={(event) => {
         event.preventDefault();
         if (!busy && !issue) void dispatch(action).then((ok) => { if (ok) select(undefined); });
       }}>
         {walking ? <>
+          <p>How would you like to go for a walk?</p>
           <label>Pace<select value={walk.pace} onChange={(event) => {
             const pace = walkPaces.find((option) => option === event.target.value);
             if (pace) setWalk({ ...walk, pace });
@@ -2002,6 +2005,7 @@ function NightlifePage({ life }: { life: Life }) {
       })}
     </FlatDirectory>
     {selection && option && !life.pending && !life.notices.length && <DetailDialog title={option.title}
+      eventCategory="Nightlife"
       titleIcon={<Icon name={option.icon} />} variant="activity" onDismiss={() => { if (!busy) select(undefined); }}>
       <form className="activity-form field-grid" onSubmit={(event) => {
         event.preventDefault();
@@ -2048,7 +2052,7 @@ function SalonSpaPage({ life }: { life: Life }) {
         }} />)}
     </FlatDirectory>
     {selection && !life.pending && !life.notices.length &&
-      <DetailDialog title={selection.service.title} titleIcon={<Icon name={selection.service.icon} />} variant="activity"
+      <DetailDialog title={selection.service.title} eventCategory="Wardrobe" titleIcon={<Icon name={selection.service.icon} />} variant="activity"
         onDismiss={() => { if (!busy) select(undefined); }}>
         {choice && quote ? <form className="activity-form field-grid" onSubmit={(event) => {
           event.preventDefault();
@@ -2089,7 +2093,7 @@ function AdoptionPage({ life }: { life: Life }) {
           <PageMeter label="Behavior" value={behavior} />
         </MenuRow>)}
     </FlatDirectory>
-    {candidate && profile && !life.pending && !life.notices.length && <DetailDialog title="Adoption Profile" titleIcon={<Icon name="adoption" />} variant="activity"
+    {candidate && profile && !life.pending && !life.notices.length && <DetailDialog title="Adoption Profile" eventCategory="Family" titleIcon={<Icon name="adoption" />} variant="activity"
       onDismiss={() => { if (!busy) { clearMessage(); setSelected(undefined); } }} footer={<footer className="adoption-footer">
         <section className="adoption-requirements">
           <h3>Adoption Requirement</h3>
@@ -2148,7 +2152,7 @@ function SurgeryPage({ life, go }: { life: Life; go: Navigate }) {
       })}
     </FlatDirectory>
     {!!history.length && <PageGroup title="Procedure History"><Rows items={history.map(({ key, ...row }) => ({ key: String(key), ...row }))} /></PageGroup>}
-    {details && selection && !life.pending && !life.notices.length && <DetailDialog title={details.procedure.title} titleIcon={<Icon name="surgery" />} variant="activity"
+    {details && selection && !life.pending && !life.notices.length && <DetailDialog title={details.procedure.title} eventCategory="Surgery" titleIcon={<Icon name="surgery" />} variant="activity"
       onDismiss={() => { if (!busy) setSelection(undefined); }}>
       <div className="healthcare-dialog-body">
         <p>Choose a surgeon for your consultation.</p>
@@ -2192,6 +2196,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
   const [datingApp, setDatingApp] = useState<DatingAppSource>();
   const partnerCinemaRound = useRef(0);
   const [relationshipSelection, setRelationshipSelection] = useState<{ person: string; kind: RelationshipDialogKind; round: number }>();
+  const [loveConfirm, setLoveConfirm] = useState<{ person: string; item: InteractionRow }>();
   const giftRound = useRef(0);
   const [giftShop, setGiftShop] = useState<{ person: string; round: number }>();
   const [directoryQuery, setDirectoryQuery] = useState('');
@@ -2249,7 +2254,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       const details = careerRows(life);
       return <>
         <OccupationPage life={life} go={go} />
-        {page === 'career-info' && <DetailDialog title="Career Details" onDismiss={() => go('career', undefined, true)}>
+        {page === 'career-info' && <DetailDialog title="Career Details" eventCategory="Career" titleIcon={<Icon name="career" />} onDismiss={() => go('career', undefined, true)}>
           <div className="detail-identity"><span className="play-row-icon"><Icon name={career.icon} /></span>
             <div><strong>{career.title}</strong>{career.detail && <p>{career.detail}</p>}</div>
           </div>
@@ -2312,7 +2317,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
           <MenuRow icon="exit" title="Resign" detail="End your current contract." chevron onClick={() => go('career-exit', 'resign')} />
           {canShowRetirement(life) && <MenuRow icon="retire" title="Retirement" detail="Leave the workforce." chevron onClick={() => go('career-exit', 'retire')} />}
         </FlatDirectory>
-        {jobDetailsOpen && <DetailDialog title="Career Details" onDismiss={() => setJobDetailsOpen(false)}>
+        {jobDetailsOpen && <DetailDialog title="Career Details" eventCategory="Career" titleIcon={<Icon name="career" />} onDismiss={() => setJobDetailsOpen(false)}>
           <div className="detail-identity"><span className="play-row-icon"><Icon name={career.icon} /></span>
             <div><strong>{career.title}</strong>{career.detail && <p>{career.detail}</p>}</div>
           </div>
@@ -2428,7 +2433,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
             </MenuRow>
           </PageGroup>
           <ActiveSchoolClub enrollment={enrollment} go={go} />
-          {page === 'institution-info' && <DetailDialog title="Institution Details" onDismiss={() => go('education', undefined, true)}>
+          {page === 'institution-info' && <DetailDialog title="Institution Details" eventCategory="Education" titleIcon={<Icon name={institution.icon} />} onDismiss={() => go('education', undefined, true)}>
             <div className="detail-identity"><span className="play-row-icon"><Icon name={institution.icon} /></span>
               <div><strong>{institution.name}</strong>{institution.detail && <p>{institution.detail}</p>}</div>
             </div>
@@ -2698,18 +2703,21 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       </>;
     case 'love-life': {
       if (!canOpenLoveLife) return <p className="play-empty">Love Life opens at age 18.</p>;
-      const { partners, prospects } = relationshipGroups(life);
+      const { family, partners, prospects } = relationshipGroups(life);
+      const spouses = family.filter((person) => person.alive && romanceFor(life, person.id)?.status === 'married');
+      const activePartners = [...spouses, ...partners.filter((person) => person.alive)];
       return <>
-        {partners.length > 0 && <PageGroup title={partners.length === 1 ? 'Current Partner' : 'Current Partners'}>
-          {partners.map((partner) => <PersonRow key={partner.id} life={life} person={partner}
+        {activePartners.length > 0 && <PageGroup title={activePartners.length === 1 ? 'Current Partner' : 'Current Partners'}>
+          {activePartners.map((partner) => <PersonRow key={partner.id} life={life} person={partner}
             detail={relationshipOverview(life, partner)?.summary} onClick={() => go('person', partner.id)} />)}
         </PageGroup>}
         {prospects.length > 0 && <PageGroup title="Getting to Know Each Other">
-          {prospects.map((person) => <PersonRow key={person.id} life={life} person={person} onClick={() => go('person', person.id)} />)}
+          {prospects.map((person) => <PersonRow key={person.id} life={life} person={person}
+            detail={relationshipOverview(life, person)?.summary} onClick={() => go('person', person.id)} />)}
         </PageGroup>}
         <PageGroup title="Connections and History">
-          <MenuRow icon="support" title="Ask Someone Out" onClick={() => go('dating-profiles')} />
-          <MenuRow icon="history" title="Relationship History" onClick={() => go('relationship-history')} />
+          <MenuRow icon="support" title="Ask Someone Out" detail="Invite someone you know on a date." chevron onClick={() => go('dating-profiles', detail)} />
+          <MenuRow icon="history" title="Relationship History" detail="Review your current and past relationships." chevron onClick={() => go('relationship-history', detail)} />
         </PageGroup>
       </>;
     }
@@ -2724,9 +2732,11 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'relationship-history':
       if (!canOpenLoveLife) return <p className="play-empty">Love Life opens at age 18.</p>;
       return life.social.romances.length ? life.social.romances.map((entry) => {
-        const person = findContact(life, entry.person)!;
+        const person = findContact(life, entry.person);
+        if (!person) return null;
+        const period = entry.ended !== null ? `${entry.started}–${entry.ended}` : `Since ${entry.started}`;
         return <PageGroup key={person.id} title={person.name}>
-          <PersonRow life={life} person={person} detail={`${contactRole(person, life)} · Since ${entry.started}`}
+          <PersonRow life={life} person={person} detail={`${contactRole(person, life)} · ${period}`}
             onClick={() => go('person', person.id)} />
           {entry.history.map(({ year, text }, index) => <MenuRow key={index} title={String(year)} detail={text} />)}
         </PageGroup>;
@@ -2764,10 +2774,14 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       const giftUnavailable = giftIssue(life, contact);
       const summary = `${en.age(contact.age)} · ${relationshipStatus(life, contact)}`;
       const dialog = relationshipSelection?.person === contact.id ? relationshipDialog(life, contact, relationshipSelection.kind, relationshipSelection.round) : undefined;
+      const needsLoveConfirm = (action: Action) =>
+        action.type === 'wedding' || (action.type === 'romance' && ['propose', 'breakup', 'divorce', 'future'].includes(action.action));
+      const activeLoveConfirm = loveConfirm?.person === contact.id ? loveConfirm.item : undefined;
       const socialRow = (item: (typeof interactions)[number]) => <MenuRow key={item.label} icon={item.icon} title={item.label}
-        detail={item.issue ?? item.detail} disabled={busy || !!item.issue} opensDialog={!!item.dialog || item.action.type === 'intimacy'}
+        detail={item.issue ?? item.detail} disabled={busy || !!item.issue} opensDialog={!!item.dialog || item.action.type === 'intimacy' || needsLoveConfirm(item.action)}
         onClick={() => {
           if (item.dialog) setRelationshipSelection({ person: contact.id, kind: item.dialog, round: item.dialog === 'movie' ? partnerCinemaRound.current++ : 0 });
+          else if (needsLoveConfirm(item.action)) setLoveConfirm({ person: contact.id, item });
           else void dispatch(item.action);
         }} />;
       const showingProfile = page.endsWith('-info');
@@ -2818,17 +2832,85 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
               disabled={busy || !!item.issue} onClick={() => void dispatch(item.action)} />)}
           </PageGroup>;
         })}
-        {dialog && <DetailDialog title={dialog.title} onDismiss={() => setRelationshipSelection(undefined)}>
-          {dialog.options.map((item) => <MenuRow key={item.label} icon={item.icon} title={item.label}
-            detail={[item.detail, item.issue].filter(Boolean).join(' · ')} disabled={busy || !!item.issue}
-            onClick={() => { setRelationshipSelection(undefined); void dispatch(item.action); }} />)}
-        </DetailDialog>}
+        {dialog && relationshipSelection && !life.pending && !life.notices.length && (() => {
+          const isLoveDialog = relationshipSelection.kind !== 'conversation';
+          const dialogIcon: Emoji = relationshipSelection.kind === 'conversation' ? 'talk' :
+            relationshipSelection.kind === 'dinner' ? 'restaurant' :
+            relationshipSelection.kind === 'movie' ? 'cinema' :
+            relationshipSelection.kind === 'commitment' ? 'loveLetter' : 'rose';
+          const dialogPrompt = relationshipSelection.kind === 'first-date' ? `Choose a venue for your first date with ${contact.name}.` :
+            relationshipSelection.kind === 'date' ? `Choose how you’d like to spend your date with ${contact.name}.` :
+            relationshipSelection.kind === 'dinner' ? `Choose where to have dinner with ${contact.name}.` :
+            relationshipSelection.kind === 'movie' ? `Choose a film to watch with ${contact.name}. Prices cover two tickets.` :
+            relationshipSelection.kind === 'commitment' ? `Talk openly with ${contact.name} about your expectations for this relationship.` :
+            `Choose how you’d like to reach out to ${contact.name}.`;
+          const showsBalance = relationshipSelection.kind === 'first-date' || relationshipSelection.kind === 'date' ||
+            relationshipSelection.kind === 'dinner' || relationshipSelection.kind === 'movie';
+          return <DetailDialog title={dialog.title} eventCategory={isLoveDialog ? 'Love' : 'Relationships'}
+            titleIcon={<Icon name={dialogIcon} />} onDismiss={() => setRelationshipSelection(undefined)}
+            identity={<div className="detail-identity gift-identity">
+              <Portrait appearance={contact.appearance} age={contact.age} gender={contact.gender} focusFace label={`Portrait of ${contact.name}`} />
+              <div><strong>{contact.name}</strong><p>{contactRole(contact, life)}</p></div>
+            </div>}>
+            <p className="love-dialog-prompt">{dialogPrompt}</p>
+            {showsBalance && <div className="dating-dialog-summary">
+              <Rows items={[{ label: 'Your Balance', value: money(character.bank) }]} />
+            </div>}
+            <div className="love-dialog-options">
+              {dialog.options.map((item) => <MenuRow key={item.label} icon={item.icon} title={item.label}
+                detail={[item.detail, item.issue].filter(Boolean).join(' · ')} disabled={busy || !!item.issue}
+                onClick={() => { setRelationshipSelection(undefined); void dispatch(item.action); }} />)}
+            </div>
+          </DetailDialog>;
+        })()}
+        {activeLoveConfirm && !life.pending && !life.notices.length && (() => {
+          const { action, label, icon } = activeLoveConfirm;
+          const isWedding = action.type === 'wedding';
+          const isDivorce = action.type === 'romance' && action.action === 'divorce';
+          const isBreakup = action.type === 'romance' && action.action === 'breakup';
+          const isPropose = action.type === 'romance' && action.action === 'propose';
+          const weddingFee = isWedding ? weddingPlans[action.plan].cost : 0;
+          const registrationFee = isWedding ? policies.family.marriageFee : 0;
+          const totalWeddingCost = isWedding ? weddingCost(life, action.plan) : 0;
+          const divorceFee = isDivorce ? policies.family.divorceFee : 0;
+          const prompt = isWedding ? `Confirm your ${weddingPlans[action.plan].label.toLowerCase()} with ${contact.name}.` :
+            isPropose ? `Ask ${contact.name} to marry you? They may accept or decide they need more time.` :
+            isDivorce ? `File for divorce from ${contact.name}? Joint savings and dependent care arrangements will be finalized.` :
+            isBreakup ? `End your relationship with ${contact.name}? Your shared history will remain in Relationship History.` :
+            `Sit down with ${contact.name} to talk honestly about what you both want for the future.`;
+          const rows = isWedding ? [
+            { label: 'Ceremony', value: money(weddingFee) },
+            ...(registrationFee > 0 ? [{ label: 'Marriage registration', value: money(registrationFee) }] : []),
+            { label: 'Total Cost', value: money(totalWeddingCost) },
+            { label: 'Your Balance', value: money(character.bank) },
+          ] : isDivorce ? [
+            { label: 'Divorce filing fee', value: divorceFee > 0 ? money(divorceFee) : 'Free' },
+            { label: 'Your Balance', value: money(character.bank) },
+          ] : [];
+          const confirmLabel = isWedding ? 'Get Married' : isPropose ? 'Propose Marriage' :
+            isDivorce ? 'Confirm Divorce' : isBreakup ? 'End Relationship' : 'Discuss the Future';
+          return <DetailDialog title={isWedding ? label : isDivorce ? 'Divorce' : isBreakup ? 'Break Up' : label}
+            eventCategory="Love" titleIcon={<Icon name={icon} />} onDismiss={() => setLoveConfirm(undefined)}
+            identity={<div className="detail-identity gift-identity">
+              <Portrait appearance={contact.appearance} age={contact.age} gender={contact.gender} focusFace label={`Portrait of ${contact.name}`} />
+              <div><strong>{contact.name}</strong><p>{contactRole(contact, life)}</p></div>
+            </div>}>
+            <p className="love-dialog-prompt">{prompt}</p>
+            {rows.length > 0 && <div className="dating-dialog-summary"><Rows items={rows} /></div>}
+            <div className="vehicle-confirm-actions">
+              <Button icon={icon} kind={isBreakup || isDivorce ? 'danger' : 'primary'} disabled={busy} onClick={() => {
+                setLoveConfirm(undefined);
+                void dispatch(action);
+              }}>{confirmLabel}</Button>
+            </div>
+          </DetailDialog>;
+        })()}
         {giftShop?.person === contact.id && <GiftPicker life={life} person={contact} round={giftShop.round} busy={busy}
           onCancel={() => setGiftShop(undefined)} onGive={(gift) => {
             setGiftShop(undefined);
             void dispatch({ type: 'give-gift', person: contact.id, gift });
           }} />}
-        {showingProfile && <DetailDialog title="More Details" onDismiss={() => go(base, profileDetail, true)}>
+        {showingProfile && <DetailDialog title="More Details" eventCategory="Relationships" titleIcon={<Icon name="relationships" />} onDismiss={() => go(base, profileDetail, true)}>
           <div className="detail-identity contact-profile-identity"><Portrait appearance={contact.appearance} age={contact.age} gender={contact.gender}
             headOnly label={`Portrait of ${contact.name}`} />
             <div><strong>{contact.name}</strong><p>{contactRole(contact, life)}</p></div>
@@ -2944,22 +3026,25 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'identity':
       return <IdentityPage life={life} />;
     case 'love': {
+      if (!canOpenLoveLife) return <p className="play-empty">Love opens at age 18.</p>;
       const issue = intimacyIssue(life, { encounter: 'threesome' });
       return <>
         <PageGroup title="Discover">{datingControls(life).map(activityRow)}</PageGroup>
         <PageGroup title="Casual Encounters">{activityRow(hookupControl(life))}
           <MenuRow icon="classroom" title="Threesome" detail={issue ?? 'Invite two adults'}
-            disabled={busy || !!issue} onClick={() => go('threesome')} />
+            disabled={busy || !!issue} chevron onClick={() => go('threesome')} />
         </PageGroup>
-        {canOpenLoveLife && <PageGroup title="Your Love Life">
-          <MenuRow icon="loveLetter" title="My Love Life" detail="See your matches and partners" onClick={() => go('love-life', 'love')} />
+        <PageGroup title="Your Love Life">
+          <MenuRow icon="loveLetter" title="My Love Life" detail="See your matches and partners" chevron onClick={() => go('love-life', 'love')} />
+          <MenuRow icon="history" title="Relationship History" detail="Review current and past relationships" chevron onClick={() => go('relationship-history', 'love-direct')} />
           <MenuRow icon="medical" title="Reproductive Care" detail="Review screening, treatment, and prevention"
-            onClick={() => go('reproductive-care')} />
-        </PageGroup>}
+            chevron onClick={() => go('reproductive-care')} />
+        </PageGroup>
         {datingDialog}
       </>;
     }
     case 'threesome':
+      if (!canOpenLoveLife) return <p className="play-empty">Casual encounters open at age 18.</p>;
       return <GroupEncounter life={life} />;
     case 'mind-body':
       return <MindAndBodyPage life={life} go={go} fromStatistics={detail === 'statistics'} />;
@@ -2976,6 +3061,9 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'medical-records':
       return <MedicalRecordsPage life={life} />;
     case 'reproductive-care':
+      if (!canOpenLoveLife && !life.social.pregnancies?.some(({ mother }) => mother === playerPatient)) {
+        return <p className="play-empty">Reproductive care opens at age 18.</p>;
+      }
       return <ReproductiveCarePage life={life} />;
     case 'fertility':
       return <FertilityPage life={life} />;

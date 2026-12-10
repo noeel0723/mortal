@@ -35,7 +35,7 @@ export const activityCatalog: readonly ActivityMenuEntry[] = [
   { id: 'identity', title: 'Identity', description: 'Define your identity', icon: 'person', route: 'identity',
     visible: (life) => life.character.age >= 10 },
   { id: 'love', title: 'Love', description: 'Find love and meet new people', icon: 'rose', route: 'love',
-    visible: (life) => notInPrison(life) && (life.character.age >= 18 || life.social.romances.length > 0) },
+    visible: (life) => notInPrison(life) && life.character.age >= 18 },
   { id: 'mind-body', title: 'Mind & Body', description: 'Make time for your wellbeing', icon: 'meditation', route: 'mind-body',
     visible: (life) => notInPrison(life) && life.character.age >= 4 },
   { id: 'nightlife', title: 'Nightlife', description: 'Go out after dark', icon: 'nightlife', route: 'nightlife',
