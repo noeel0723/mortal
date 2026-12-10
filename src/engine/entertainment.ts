@@ -1,10 +1,13 @@
 import { entertainmentTitles, homeEntertainment, venueEntertainment } from '../data/entertainment.ts';
+import type { GameGenre } from '../data/gamesCatalog.ts';
 import { entertainmentInterest } from '../data/interests.ts';
+import type { MusicGenre } from '../data/musicCatalog.ts';
 import type { EntertainmentActivity, HomeEntertainment, VenueEntertainment } from '../data/entertainment.ts';
 import { cityIdFor, cityInfo, countryOf } from '../data/geography.ts';
 import type { City, CountryId } from '../data/geography.ts';
 import { venueFor } from '../data/localVenues.ts';
 import { money } from '../i18n/en.ts';
+import { buildGameNarrative, buildMusicNarrative } from './entertainmentNarratives.ts';
 import { entertainmentAttendance, entertainmentHistoryLimit } from './entertainmentTypes.ts';
 import type { EntertainmentAction, EntertainmentExperience, EntertainmentOutcome, EntertainmentReceipt } from './entertainmentTypes.ts';
 import { enqueueNotice, resultMeter } from './eventNotices.ts';
@@ -167,38 +170,6 @@ const followups: Record<EntertainmentActivity, OutcomeLines> = {
 const outcomeOrder = ['favorite', 'enjoyed', 'quiet', 'disappointed'] as const;
 export const recreationOutcome = (score: number): EntertainmentOutcome => score >= 72 ? 'favorite' : score >= 54 ? 'enjoyed' : score >= 33 ? 'quiet' : 'disappointed';
 
-const gameScenes: Readonly<Partial<Record<string, OutcomeLines>>> = {
-  puzzle: [
-    ['I solved a puzzle that had stumped me for a while.', 'Everything finally clicked together on a tough board.'],
-    ['I worked out a satisfying solution.', 'A few clever rounds kept my mind engaged.'],
-    ['I worked through a few puzzles at my own pace.', 'I did a couple of easy boards to unwind.'],
-    ['After getting stuck again, I put the puzzle down.', 'I hit a wall on the same level and walked away.'],
-  ],
-  sports: [
-    ['I clinched a close match right at the end.', 'A late comeback made the whole session worth it.'],
-    ['I enjoyed a couple of close matches.', 'The games stayed competitive and fun.'],
-    ['I played a short casual match.', 'I ran through a quick exhibition game to pass the time.'],
-    ['I lost a few matches and decided to take a break.', 'Nothing went right on the scoreboard, so I called it quits.'],
-  ],
-  racing: [
-    ['I finally beat a difficult race.', 'I nailed the final lap and took first by a hair.'],
-    ['I found a course I enjoyed.', 'A few clean laps got me into a nice rhythm.'],
-    ['I played a few casual races.', 'I took a couple of relaxed laps without worrying about times.'],
-    ['I kept missing turns and decided to stop.', 'After another messy crash, I put the controller down.'],
-  ],
-  'role-playing': [
-    ['One choice in the story stuck with me.', 'A twist in the quest completely pulled me in.'],
-    ['I got absorbed in the characters and the story.', 'Exploring a new area made the hours fly by.'],
-    ['I spent some time exploring at my own pace.', 'I cleared a few side errands and saved my progress.'],
-    ['The story dragged and I lost interest.', 'I got tired of backtracking and closed the game.'],
-  ],
-  sandbox: [
-    ['I got carried away building something I was proud of.', 'A rough idea turned into my favorite build yet.'],
-    ['I enjoyed building at my own pace.', 'Tinkering with a new layout was genuinely relaxing.'],
-    ['I explored without much of a plan.', 'I gathered a few materials and wandered around for a bit.'],
-    ['My build kept going wrong and I moved on.', 'Nothing lined up the way I pictured, so I gave it a rest.'],
-  ],
-};
 const article = (text: string) => /^[aeiou]/.test(text) ? 'an' : 'a';
 
 function introduction(life: Life, activity: EntertainmentActivity, option: EntertainmentOption, random: ReturnType<typeof skillRandom>) {
@@ -231,7 +202,8 @@ export function recordEntertainment(life: Life, category: Category, title: strin
   record(life, category, story, { ...effects, bank: -cost }, 'leisure', undefined, cost > 0 ? detail : undefined);
   const receipt = cost > 0 ? life.transactions.length - 1 : undefined;
   rememberEntertainment(life, detail, outcome, receipt);
-  const notice = enqueueNotice(life, title, resultMeter('Happiness', before, life.character.attributes.happiness));
+  const after = life.character.attributes.happiness;
+  const notice = enqueueNotice(life, title, after !== before ? resultMeter('Happiness', before, after) : undefined);
   noteEntertainmentMilestones(life, detail.activity, receipt);
   return notice;
 }
@@ -254,13 +226,21 @@ export function performEntertainment(life: Life, action: EntertainmentAction) {
   const relief = grade < 2 ? -Math.ceil((action.activity === 'music' ? 3 : 2) * benefit) : grade === 3 && !option.venue && benefit > 0 ? 1 : 0;
   const learning = benefit === 1 && grade === 0 && (action.activity === 'documentary' || action.activity === 'museum') && random.next() < .35;
   const detail: EntertainmentReceipt = { kind: 'entertainment', activity: action.activity, ref: option.ref, city: option.city, sequence };
-  const story = action.activity === 'games' ? gameScenes[option.ref] ?? followups.games : followups[action.activity];
-  const line = random.pick(story[grade]);
-  const open = introduction(life, action.activity, option, random);
-  const text = random.next() < .36 ? `${line} ${open}` : `${open} ${line}`;
-  recordEntertainment(life, 'life', entertainmentTitles[action.activity], text, detail, outcomeOrder[grade], option.price,
+  const outcome = outcomeOrder[grade];
+  let text: string;
+  if (action.activity === 'music') {
+    text = buildMusicNarrative(life, option.ref as MusicGenre, outcome, random);
+  } else if (action.activity === 'games') {
+    text = buildGameNarrative(life, option.ref as GameGenre, outcome, random);
+  } else {
+    const story = followups[action.activity];
+    const line = random.pick(story[grade]);
+    const open = introduction(life, action.activity, option, random);
+    text = random.next() < .36 ? `${line} ${open}` : `${open} ${line}`;
+  }
+  recordEntertainment(life, 'life', entertainmentTitles[action.activity], text, detail, outcome, option.price,
     { happiness: gain, stress: relief, energy: !option.venue && grade < 2 && benefit > 0 ? 2 : 0, smarts: Number(learning) });
-  discoverInterest(life, interest, outcomeOrder[grade], option.ref);
+  discoverInterest(life, interest, outcome, option.ref);
   return null;
 }
 

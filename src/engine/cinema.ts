@@ -1,5 +1,7 @@
 import { worldForCity } from './internationalWorld.ts';
 import entries from '../data/cinemaCatalog.json' with { type: 'json' };
+import { cinemaFilmMeta } from '../data/cinemaNarratives.ts';
+import type { CinemaInterestGenre } from '../data/cinemaNarratives.ts';
 import { localExpense } from './pricing.ts';
 import { skillRandom } from './skills.ts';
 import type { City, Life } from './types.ts';
@@ -8,17 +10,13 @@ import { leisureBudgetIssue } from './lifestyleProgress.ts';
 
 export const cinemaCatalog = entries;
 const byId = new Map(entries.map((film) => [film.id, film]));
-type CinemaGenre = typeof homeEntertainment.movie[number][0];
-const verifiedGenres: Readonly<Partial<Record<string, readonly CinemaGenre[]>>> = {
-  '12-angry-men': ['drama'], '2001-a-space-odyssey': ['science-fiction'], alien: ['science-fiction', 'horror'],
-  casablanca: ['drama', 'romance'], psycho: ['horror'], 'spirited-away': ['animation', 'adventure'],
-  'the-godfather': ['drama'], 'the-matrix': ['action', 'science-fiction'],
-};
-export const cinemaGenreLabel = (id: CinemaGenre) => homeEntertainment.movie.find(([key]) => key === id)![1];
+export const cinemaGenreLabel = (id: CinemaInterestGenre) =>
+  id === 'documentary' ? 'Documentary' : homeEntertainment.movie.find(([key]) => key === id)![1];
 export const cinemaInterests = (id: string) => {
-  const verified = Object.hasOwn(verifiedGenres, id) ? verifiedGenres[id] : undefined;
-  return verified?.map((genre) => `movie:${genre}`) ?? [];
+  const meta = Object.hasOwn(cinemaFilmMeta, id) ? cinemaFilmMeta[id] : undefined;
+  return meta?.genres.map((genre) => `movie:${genre}`) ?? [];
 };
+export const cinemaMinAge = (id: string) => (Object.hasOwn(cinemaFilmMeta, id) ? cinemaFilmMeta[id]?.minAge : undefined) ?? 8;
 const showings = [{ label: 'Matinee', price: 500 }, { label: 'Evening screening', price: 625 }, { label: 'Weekend screening', price: 750 }] as const;
 
 export function cinemaParticipationIssue(life: Life) {
@@ -29,7 +27,8 @@ export function cinemaListing(id: string) {
   const film = byId.get(id);
   if (!film) return undefined;
   const showing = showings[skillRandom(0, `showing:${id}`).integer(0, showings.length - 1)]!;
-  return { ...film, genres: Object.hasOwn(verifiedGenres, id) ? verifiedGenres[id] : undefined, showing: showing.label, price: showing.price };
+  const meta = Object.hasOwn(cinemaFilmMeta, id) ? cinemaFilmMeta[id] : undefined;
+  return { ...film, genres: meta?.genres, showing: showing.label, price: showing.price };
 }
 
 export function cinemaReleaseLabel(year: number, release: number) {
@@ -43,7 +42,7 @@ export function screeningPrice(life: Life, id: string, city: City = life.charact
 }
 
 export function cinemaRotation(life: Life, round: number, context = 'solo') {
-  const available = entries.filter((film) => film.year <= life.year);
+  const available = entries.filter((film) => film.year <= life.year && life.character.age >= cinemaMinAge(film.id));
   const random = skillRandom(life.seed, `cinema:${life.year}:${context}`);
   for (let i = available.length - 1; i > 0; i--) {
     const j = random.integer(0, i);

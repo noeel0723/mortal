@@ -15,7 +15,8 @@ import { localExpense } from './pricing.ts';
 import { openingIssue, skillRandom } from './skills.ts';
 import { skillLimits } from './skillTypes.ts';
 import type { Effect, Life, Stat } from './types.ts';
-import { cinemaInterests, cinemaListing, cinemaParticipationIssue, screeningPrice } from './cinema.ts';
+import { cinemaInterests, cinemaListing, cinemaMinAge, cinemaParticipationIssue, screeningPrice } from './cinema.ts';
+import { buildCinemaNarrative } from './entertainmentNarratives.ts';
 
 export const wellbeingActivities = {
   walk: { label: 'Take a Walk', title: 'A Walk Outside', detail: 'Get a little fresh air', icon: 'walk', age: 4, limit: 6 },
@@ -23,7 +24,7 @@ export const wellbeingActivities = {
   exercise: { label: 'Exercise', title: 'Exercise', detail: 'Move at a pace you can manage', icon: 'fitness', age: 8, limit: skillLimits.lifestyleBenefits },
   'balanced-meal': { label: 'Eat a Balanced Meal', title: 'Eat a Balanced Meal', detail: 'Build a balanced routine', icon: 'food', age: 6, limit: skillLimits.lifestyleBenefits },
   meditate: { label: 'Meditate', title: 'Meditate', detail: 'Settle your thoughts', icon: 'meditation', age: 8, limit: skillLimits.lifestyleBenefits },
-  movie: { label: 'Go to the Cinema', title: 'Go to the Cinema', detail: 'Choose a film and ticket', icon: 'cinema', age: 8, limit: skillLimits.lifestyleBenefits },
+  movie: { label: 'Go to the Cinema', title: 'Cinema', detail: 'Choose a film and ticket', icon: 'cinema', age: 8, limit: skillLimits.lifestyleBenefits },
   park: { label: 'Relax in the Park', title: 'Relax in the Park', detail: 'Make some time outdoors', icon: 'park', age: 5, limit: skillLimits.lifestyleBenefits },
 } as const satisfies Record<string, { label: string; title: string; detail: string; icon: Emoji; age: number; limit: number }>;
 
@@ -133,6 +134,7 @@ function eligibility(life: Life, id: WellbeingId, film?: string) {
   if (id === 'movie' && film !== undefined) {
     const listing = cinemaListing(film);
     if (!Object.hasOwn(cinemaFilms, film) && (!listing || listing.year > life.year)) return 'Choose a film from the current listings.';
+    if (!Object.hasOwn(cinemaFilms, film) && age < cinemaMinAge(film)) return `Available from age ${cinemaMinAge(film)}.`;
     const price = cinemaQuote(life, film);
     if (life.character.bank < price) return `You need ${money(price)} for this ticket.`;
   }
@@ -220,19 +222,18 @@ function experience(life: Life, id: WellbeingId, film: string, repeat: number, w
       const score = 49 + interestModifier(life, filmInterests(film)) + (hobby ? 12 : 0) + (legacy?.personality === personality ? 7 : 0) + (happiness - 50) * .12 -
         stress * .16 - illness * 4 - pressure.grief * .05 - repeat * 4 - recreation * 3 + random.integer(-25, 25);
       const outcome = random.next() < .05 ? 'disappointed' : score >= 68 ? 'favorite' : score >= 52 ? 'enjoyed' : score >= 31 ? 'quiet' : 'disappointed';
-      const endings: Record<EntertainmentOutcome, readonly [string, string, string]> = {
-        favorite: ['I left thinking about the ending.', 'One scene hit me harder than I expected.', 'It stayed with me well after the lights came up.'],
-        enjoyed: ['The story drew me in.', 'I enjoyed the screening more than I expected.', 'It was an easy couple of hours to lose myself in.'],
-        quiet: ['It was a pleasant change of pace.', 'I watched it all the way through and felt fairly indifferent.', 'It passed the afternoon without leaving much of a mark.'],
-        disappointed: ['I struggled to get into the story.', 'By the credits, I wished I’d picked a different film.', 'The pacing dragged and my mind kept wandering.'],
-      };
-      const opening = random.pick([
-        `I saw ${choice.title} at ${cinemaVenue(city)}.`,
-        `I caught a screening of ${choice.title} at ${cinemaVenue(city)}.`,
-        `I went to ${cinemaVenue(city)} to watch ${choice.title}.`,
-      ]);
+      const text = buildCinemaNarrative(
+        life,
+        film,
+        choice.title,
+        'year' in choice ? choice.year : undefined,
+        cinemaVenue(city),
+        outcome,
+        random,
+        legacy?.genre.toLowerCase(),
+      );
       const gain = outcome === 'favorite' ? 3 : outcome === 'enjoyed' ? 2 : outcome === 'disappointed' ? (benefit > 0 ? -1 : 0) : 0;
-      return { text: `${opening} ${random.pick(endings[outcome])}`, outcome,
+      return { text, outcome,
         effects: { happiness: gain > 0 ? Math.ceil(gain * benefit) : gain,
           stress: gain > 0 ? relieve(2 * benefit) : 0, bank: -cinemaQuote(life, film) }, meter: 'happiness' };
     }
