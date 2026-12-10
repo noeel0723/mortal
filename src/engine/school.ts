@@ -10,6 +10,8 @@ import { npcNamePicker } from './npcNames.ts';
 import { programYears } from './npcQualifications.ts';
 import { policyForCity, policyForCountry, schoolGraduationAge, schoolStartAges } from '../data/nationalPolicies.ts';
 import type { Policy } from '../data/nationalPolicies.ts';
+import { activeNpcCustody } from './legalStatus.ts';
+import type { NpcProfile } from './socialTypes.ts';
 import type { Education, Life, SchoolContact, SchoolStage } from './types.ts';
 import type { Enrollment } from './academicTypes.ts';
 
@@ -89,7 +91,8 @@ export function createProgramClass(life: Life, enrollment: Enrollment): SchoolCo
 
 export function isCurrentClassContact(life: Life, person: SchoolContact) {
   const active = life.academic.enrollment;
-  return !!active && (person.cohortId ?? `school-${person.stage}`) === active.id &&
+  return !!active && person.alive && !activeNpcCustody(life, person.id) &&
+    (person.cohortId ?? `school-${person.stage}`) === active.id &&
     (!person.clubAdviser || activeClubMembership(life, active)?.adviser === person.id);
 }
 
@@ -115,9 +118,21 @@ export function isPeer(person: SchoolContact) {
   return person.role === 'Classmate' || person.role === 'Student';
 }
 
-export function advanceContactOccupation(person: SchoolContact) {
+export function advanceContactOccupation(person: SchoolContact, profile?: NpcProfile, year?: number) {
   if (!isPeer(person)) return;
-  const graduationAge = person.graduationAge ?? schoolGraduationAge(policyForCity(person.city).education);
+  if (profile?.familyStudies && (year === undefined || profile.familyStudies.graduation > year)) {
+    person.occupation = 'Student';
+    return;
+  }
+  const latestGradYear = profile?.educationHistory?.reduce<number | undefined>((latest, entry) =>
+    entry.graduated !== undefined && (latest === undefined || entry.graduated > latest) ? entry.graduated : latest, undefined);
+  if (latestGradYear !== undefined && year !== undefined) {
+    if (year >= latestGradYear + 2) person.occupation = 'Employed';
+    else if (year >= latestGradYear + 1) person.occupation = 'Job Seeker';
+    else person.occupation = 'Graduate';
+    return;
+  }
+  const graduationAge = person.graduationAge ?? (schoolGraduationAge(policyForCity(person.city).education) + (profile?.schoolDelay ?? 0));
   if (person.age >= graduationAge + 2) person.occupation = 'Employed';
   else if (person.age >= graduationAge + 1) person.occupation = 'Job Seeker';
   else if (person.age >= graduationAge) person.occupation = 'Graduate';

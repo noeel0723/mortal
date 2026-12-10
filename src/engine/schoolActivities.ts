@@ -5,7 +5,7 @@ import { skillsForInterest } from './hobbies.ts';
 import { discoverInterest } from './interests.ts';
 import { hasMetPlayer, recordFirstMeeting } from './introductions.ts';
 import { record } from './journal.ts';
-import { medicalMobilityIssue } from './medicalFunction.ts';
+import { hasAcademicMedicalAccommodation, medicalMobilityIssue } from './medicalFunction.ts';
 import { communicationCapacity, ensureNpc, makeNpc, npcProfile, npcRandom } from './npcs.ts';
 import { activeClubMembership, currentClass, enrollmentCity, findContact, isPeer, isSchoolStage, schoolClubMemberIds } from './school.ts';
 import { relationshipMemory, successfulContact } from './relationships.ts';
@@ -243,14 +243,18 @@ export function settleSchoolClub(life: Life, enrollment: Enrollment, completedAc
   if (!club) return;
   const activity = schoolClub(club);
   const isSchool = isSchoolStage(enrollment.level);
-  const consistent = enrollment.attendance >= 68 && life.character.attributes.health >= 45 &&
-    (activity.category !== 'Sports' || !medicalMobilityIssue(life, 9));
+  const medicalPause = hasAcademicMedicalAccommodation(life) ||
+    (activity.category === 'Sports' && !!medicalMobilityIssue(life, 9));
+  const consistent = enrollment.attendance >= 68 && life.character.attributes.health >= 45 && !medicalPause;
   const practice = practiceCount(completedActions, enrollment, club);
   const before = schoolClubPerformance(life, enrollment);
-  enrollment.clubPerformance = Math.max(0, Math.min(100, before + (consistent ? 2 + practice : -4)));
+  enrollment.clubPerformance = Math.max(0, Math.min(100, before + (consistent ? 2 + practice : medicalPause ? 0 : -4)));
   populateClub(life, enrollment, club);
-  record(life, 'school', consistent ? `I kept up with ${activity.name} this ${isSchool ? 'school' : 'academic'} year and made progress.` :
-    `I stayed in ${activity.name}, though I struggled to attend regularly this year.`,
+  record(life, 'school', consistent
+    ? `I kept up with ${activity.name} this ${isSchool ? 'school' : 'academic'} year and made progress.`
+    : medicalPause
+      ? `I stepped back from ${activity.name} this ${isSchool ? 'school' : 'academic'} year while recovering.`
+      : `I stayed in ${activity.name}, though I struggled to attend regularly this year.`,
   consistent ? { [activity.benefit]: 1, happiness: activity.benefit === 'happiness' ? 2 : 1 } : undefined);
   if (!consistent) return;
   const years = (enrollment.clubYears ?? 0) + 1;

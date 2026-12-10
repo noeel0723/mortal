@@ -1,5 +1,5 @@
 import { countryOf } from './data/geography.ts';
-import { institutionById, programAdmissionAge, programById, programs } from './data/academics.ts';
+import { institutionById, programAdmissionAge, programById, programs, schoolCampusById } from './data/academics.ts';
 import { policyForCity } from './data/nationalPolicies.ts';
 import type { Program } from './data/academics.ts';
 import { skills } from './data/skills.ts';
@@ -10,6 +10,7 @@ import {
   highestQualification, institutionName, isTuitionDue, latestApplication, termCost, tuitionForProgram,
 } from './engine/academics.ts';
 import { isSchoolStage } from './engine/school.ts';
+import { hasAcademicMedicalAccommodation } from './engine/medicalFunction.ts';
 import { quoteStudentLoan } from './engine/banking.ts';
 import { activityIssue } from './engine/simulation.ts';
 import { scholarshipKinds } from './engine/academicTypes.ts';
@@ -62,9 +63,12 @@ function educationLevel(level: Enrollment['level'], programId: string) {
 }
 
 export function institutionCard(life: Life, enrollment: Enrollment) {
-  return isSchoolStage(enrollment.level)
-    ? { name: `${life.character.city} ${schoolNames[enrollment.level]}`, detail: undefined, icon: 'school' as const }
-    : { name: institutionName(enrollment.institutionId), detail: academicProgramName(enrollment.programId), icon: 'university' as const };
+  if (isSchoolStage(enrollment.level)) {
+    const campus = schoolCampusById.get(enrollment.institutionId);
+    const name = campus && campus.countryId !== 'veyra' ? campus.name : `${life.character.city} ${schoolNames[enrollment.level]}`;
+    return { name, detail: undefined, icon: 'school' as const };
+  }
+  return { name: institutionName(enrollment.institutionId), detail: academicProgramName(enrollment.programId), icon: 'university' as const };
 }
 
 export function academicControl(life: Life, action: AcademicAction, label: string, icon: Emoji): EducationControl {
@@ -72,9 +76,9 @@ export function academicControl(life: Life, action: AcademicAction, label: strin
 }
 
 const scholarshipDetails = {
-  academic: 'Grades, Smarts and academic achievements.',
-  athletic: 'Sports performance, skills and extracurricular awards.',
-  'need-based': 'Household finances and academic standing.',
+  academic: 'Grades, attendance, discipline and academic achievements.',
+  athletic: 'Athleticism, sports skills and active sports participation.',
+  'need-based': 'Actual household finances and minimum academic progress.',
 };
 
 function scholarshipControls(life: Life, programId: string): EducationControl[] {
@@ -85,10 +89,29 @@ function scholarshipControls(life: Life, programId: string): EducationControl[] 
   }));
 }
 
-function scholarshipSummary(award: Scholarship, tuition: number) {
+function scholarshipStatusLabel(award: Scholarship, life?: Life) {
+  if (award.endedYear !== undefined) return ` · Ended ${award.endedYear}`;
+  if (!life) return award.warningYear !== undefined ? ' · Renewal warning' : '';
+  if (life.academic.enrollment?.id === award.applicationId) {
+    return award.warningYear !== undefined ? ' · Renewal warning' : ' · Active';
+  }
+  const ended = life.academic.history.findLast((item) => item.enrollmentId === award.applicationId)
+    ?? life.academic.history.findLast((item) => item.programId === award.programId && item.endedYear >= award.awardedYear);
+  if (ended) {
+    if (ended.outcome === 'graduated' || ended.outcome === 'completed') return ' · Completed';
+    if (ended.outcome === 'withdrawn') return ' · Ended (withdrawn)';
+    if (ended.outcome === 'failed') return ' · Ended (dismissed)';
+    return ' · Ended';
+  }
+  const app = life.academic.applications.find((item) => item.id === award.applicationId);
+  if (app?.result === 'accepted' && life.year > app.year + 2) return ' · Offer expired';
+  return ' · Awarded';
+}
+
+function scholarshipSummary(award: Scholarship, tuition: number, life?: Life) {
   const label = scholarshipLabels[award.kind ?? 'academic'];
-  const coverage = award.annualAmount === tuition ? 'Full' : 'Partial';
-  const status = award.endedYear !== undefined ? ` · Ended ${award.endedYear}` : award.warningYear !== undefined ? ' · Renewal warning' : '';
+  const coverage = award.annualAmount >= tuition ? 'Full' : 'Partial';
+  const status = scholarshipStatusLabel(award, life);
   return `${label} · ${coverage} · ${money(award.annualAmount)}/year${status}`;
 }
 
@@ -119,11 +142,12 @@ export function enrollmentRows(life: Life) {
     { label: 'Study sessions', value: `${enrollment.studyEffort ?? 0}/3 this year` },
     { label: 'Academic stress', value: `${enrollment.stress}%` },
     ...(enrollment.tuition ? [{ label: 'Tuition each year', value: money(enrollment.tuition) }] : []),
-    ...(award ? [{ label: 'Scholarship', value: scholarshipSummary(award, enrollment.tuition) }] : []),
+    ...(award ? [{ label: 'Scholarship', value: scholarshipSummary(award, enrollment.tuition, life) }] : []),
     ...(enrollment.tuition ? [{ label: 'Your tuition after aid', value: money(termCost(life, enrollment)) }] : []),
     ...(isTuitionDue(enrollment) ? [{ label: 'Enrollment', value: 'On hold · tuition due' }] : []),
+    ...(hasAcademicMedicalAccommodation(life) ? [{ label: 'Medical accommodation', value: 'Attendance protected' }] : []),
     ...(enrollment.probation ? [{ label: 'Academic standing', value: 'On probation' }] : []),
-    ...(enrollment.repeatedYear ? [{ label: 'Progress note', value: 'Repeated a school year' }] : []),
+    ...(enrollment.repeatedYear ? [{ label: 'Progress note', value: 'Repeating this school year' }] : []),
   ];
 }
 
@@ -131,8 +155,8 @@ export function academicActivities(life: Life): EducationControl[] {
   const enrollment = life.academic.enrollment;
   if (!enrollment) return [];
   const entries = [
-    { activity: 'study', label: 'Study Harder', icon: 'study', detail: 'Build study habits and improve your Grades.' },
-    { activity: 'library', label: 'Visit Library', icon: 'library', detail: 'Review course material at the school library.' },
+    { activity: 'study', label: 'Study Harder', icon: 'study', detail: 'Focus on coursework to improve your Grades.' },
+    { activity: 'library', label: 'Visit Library', icon: 'library', detail: 'Build Smarts and review course material calmly.' },
   ] as const;
   return entries.map(({ activity, label, icon, detail }) => ({
     label, icon, action: { type: 'activity', activity },
@@ -187,7 +211,7 @@ export function programRows(life: Life, program: Program) {
     { label: 'Skills', value: program.skills.join(', ') },
     { label: 'Develops', value: programCompetencies(program.id).map((id) => skills[id].name).join(', ') },
     { label: 'Career routes', value: program.careerEligibility.map((id) => id.replaceAll('-', ' ')).join(', ') },
-    ...(program.scholarshipScore ? [{ label: 'Scholarship', value: aid ? scholarshipSummary(aid, application?.tuition ?? program.tuition) : 'Academic, athletic or need-based' }] : []),
+    ...(program.scholarshipScore ? [{ label: 'Scholarship', value: aid ? scholarshipSummary(aid, application?.tuition ?? program.tuition, life) : 'Academic, athletic or need-based' }] : []),
     ...(application ? [{ label: 'Latest application', value: currentOffer ? `Accepted · valid until ${application.year + 2}` :
       application.result === 'accepted' ? 'Offer expired' : application.result === 'enrolled' ? 'Enrollment accepted' : `Declined · ${application.year}` }] : []),
   ];
@@ -245,7 +269,7 @@ export function academicRecordGroups(life: Life) {
     { title: 'Scholarships', rows: scholarships.map((item) => ({
       key: item.applicationId, label: `${item.awardedYear} · ${academicProgramName(item.programId)}`,
       value: `${scholarshipSummary(item, life.academic.applications.find(({ id }) => id === item.applicationId)?.tuition ??
-        programById.get(item.programId)!.tuition)} · ${money(item.receivedTotal)} received`,
+        programById.get(item.programId)!.tuition, life)} · ${money(item.receivedTotal)} received`,
     })) },
   ];
 }
@@ -396,9 +420,10 @@ export function academicRecordsView(life: Life): AcademicRecordsView {
     const award = scholarships.find((item) => item.applicationId === enrollment.id);
     const notes: string[] = [];
     if (isTuitionDue(enrollment)) notes.push('Enrollment on hold · tuition due');
+    if (hasAcademicMedicalAccommodation(life)) notes.push('Medical accommodation · attendance protected');
     if (enrollment.probation) notes.push('On academic probation');
-    if (enrollment.repeatedYear) notes.push('Repeated school year');
-    if (award) notes.push(scholarshipSummary(award, enrollment.tuition));
+    if (enrollment.repeatedYear) notes.push('Repeating this school year');
+    if (award) notes.push(scholarshipSummary(award, enrollment.tuition, life));
     if (enrollment.tuition > 0) {
       const net = termCost(life, enrollment);
       notes.push(award ? `Tuition after aid: ${money(net)}/year` : `Tuition: ${money(net)}/year`);
@@ -492,8 +517,8 @@ export function academicRecordsView(life: Life): AcademicRecordsView {
     .map(({ item, index }) => {
       const tuition = applications.find(({ id }) => id === item.applicationId)?.tuition
         ?? programById.get(item.programId)?.tuition ?? item.annualAmount;
-      const coverage = item.annualAmount === tuition ? 'Full' : 'Partial';
-      const status = item.endedYear !== undefined ? ` · Ended ${item.endedYear}` : item.warningYear !== undefined ? ' · Renewal warning' : '';
+      const coverage = item.annualAmount >= tuition ? 'Full' : 'Partial';
+      const status = scholarshipStatusLabel(item, life);
       return {
         key: `${item.applicationId}-${index}`,
         title: scholarshipLabels[item.kind ?? 'academic'],

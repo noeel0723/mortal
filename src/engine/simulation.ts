@@ -88,7 +88,7 @@ import { conversationStory } from './relationshipStories.ts';
 import { spendTimeWithAll } from './relationshipTime.ts';
 import { answerSocialEvent, applyIntimacy, isSocialEvent, offerSocialEvent } from './socialEvents.ts';
 import { activeFor, advanceEarlyConnections, advanceRelationships, applyRelationshipCare, inPersonIssue, openConcern, recordSocialExperience, takingSpace, trackConnection } from './relationships.ts';
-import { advanceContactOccupation, currentClass, findContact, isPeer } from './school.ts';
+import { advanceContactOccupation, currentClass, findContact, isCurrentClassContact, isPeer } from './school.ts';
 import { ageSkills, cloneSkills, incidentalPractice, setHobby, trainSkill } from './skills.ts';
 import { developAcademicSkills } from './skillIntegration.ts';
 import { holdShowcase } from './skillShowcases.ts';
@@ -106,7 +106,7 @@ export const maxAge = 115;
 export const activities = {
   'go-to-library': { age: 5, effects: { smarts: 2, happiness: 1 }, title: 'Library Visit', meter: 'smarts' },
   study: { age: 6, effects: { discipline: 1, stress: 1, energy: -3 }, title: 'Study Session', meter: 'discipline' },
-  library: { age: 6, effects: { smarts: 1, energy: -1 }, title: 'School Library Visit', meter: 'smarts' },
+  library: { age: 6, effects: { smarts: 2, energy: -1 }, title: 'School Library Visit', meter: 'smarts' },
   socialize: { age: 6, effects: { happiness: 3 }, title: 'Time with Classmates', meter: 'happiness' },
   extracurricular: { age: 6, effects: { discipline: 2, happiness: 2 }, title: 'Club Activity', meter: 'discipline' },
   'academic-talk': { age: 6, effects: { stress: -2 }, title: 'Academic Feedback', meter: 'stress' },
@@ -115,8 +115,8 @@ export const activities = {
 type Activity = Extract<Action, { type: 'activity' }>['activity'];
 
 const academicEffects = {
-  study: { performance: 1, attendance: 1, stress: 3 },
-  library: { performance: 2, attendance: 0, stress: -2 },
+  study: { performance: 3, attendance: 1, stress: 3 },
+  library: { performance: 1, attendance: 0, stress: -3 },
   socialize: { performance: 0, attendance: 2, stress: -6 },
   exams: { performance: 4, attendance: 0, stress: 5 },
 } as const;
@@ -127,7 +127,7 @@ export function isAcademicActivity(activity: Activity): activity is AcademicActi
 }
 
 const importantYearlyNotices = new Set([
-  'Graduation', 'Academic Dismissal', 'Enrollment Terminated', 'Scholarship Warning', 'Scholarship Ended',
+  'Graduation', 'School Year Repeated', 'Academic Dismissal', 'Enrollment Terminated', 'Scholarship Warning', 'Scholarship Ended',
   'Promotion', 'Demotion', 'Dismissal', 'Layoff', 'Conditional Job Offer', 'Admission Offer',
   'Pregnancy', 'Pregnancy Loss', 'A New Sibling', 'Adoption Day', 'Serious Diagnosis', 'Serious Symptoms', 'Symptoms Worsened', 'Hospital Admission', 'Treatment Plan Paused',
   'Victim Incident', 'Civil Dispute', 'Prison Admission', 'Released on Parole', 'Sentence Completed',
@@ -194,7 +194,11 @@ function ageUp(life: Life) {
       recordContactDeath(life, person, person.health === 0 ? 'Declining health' : 'Natural causes', 'school');
     }
     progressNpcAppearanceAtBoundary(life.seed, person, person.age - 1);
-    if (person.alive && !life.social.profiles[person.id]?.job && life.social.profiles[person.id]?.status !== 'retired') advanceContactOccupation(person);
+    const contactProfile = life.social.profiles[person.id];
+    if (person.alive && !contactProfile?.job && contactProfile?.status !== 'retired' &&
+      !contactProfile?.familyStudies && !isCurrentClassContact(life, person)) {
+      advanceContactOccupation(person, contactProfile, life.year);
+    }
   }
   for (const person of life.communityFriends) {
     if (!person.alive || aged.has(person.id)) continue;
@@ -266,7 +270,7 @@ function ageUp(life: Life) {
   advanceAdoption(life);
   if (!incarceratedYear) offerFirstDrivingLessons(life);
   if (!incarceratedYear) ageFamilyOpportunities(life);
-  const graduated = !incarceratedYear && advanceAcademics(life, random, completedActions);
+  const graduated = incarceratedYear ? { highSchool: false, highSchoolEquivalent: false } : advanceAcademics(life, random, completedActions);
   if (!incarceratedYear) finishProfessionalTraining(life);
   advanceWorkplaceDepartures(life);
   advanceCareer(life, random, employmentLeave);
@@ -278,7 +282,7 @@ function ageUp(life: Life) {
     if (consequence.year === life.year) recordNotice(life, 'decision', 'An Earlier Choice', consequence.text, consequence.effects);
   }
   life.scheduled = life.scheduled.filter(({ year }) => year > life.year);
-  if (graduated && age === 18) {
+  if (graduated.highSchool && !life.seen.includes('graduation-photo')) {
     const photo = eventById.get('graduation-photo')!;
     life.seen.push(photo.id);
     record(life, photo.category, photo.text, photo.effects);
@@ -287,9 +291,10 @@ function ageUp(life: Life) {
     event.id !== discoveryEvent && event.id !== protectionEvent && event.id !== 'social-friendship' &&
     event.id !== 'social-friend-aid' && event.id !== 'social-celebrate-promotion' &&
     age >= event.ages[0] && age <= event.ages[1] &&
-    !life.seen.includes(event.id) && !(life.academic.leftSchool && age < 18 && event.category === 'school') &&
+    !life.seen.includes(event.id) && !(life.academic.leftSchool && !life.academic.enrollment && event.category === 'school') &&
     (event.eligible?.(life) ?? true));
-  const graduationDecision = graduated && !life.seen.includes('graduation-plan') ? eventById.get('graduation-plan') : undefined;
+  const graduationDecision = graduated.highSchoolEquivalent && !life.seen.includes('graduation-plan') &&
+    life.academic.path === 'undecided' ? eventById.get('graduation-plan') : undefined;
   const priority = graduationDecision ?? eligible.find((event) => event.probability === 1);
   if (!priority) {
     if (!employmentLeave) {
@@ -314,7 +319,7 @@ function ageUp(life: Life) {
   advanceFriendships(life);
   advanceEarlyConnections(life);
   if (!incarceratedYear) offerSocialEvent(life);
-  if (!incarceratedYear) offerParentalVehicleGift(life, graduated);
+  if (!incarceratedYear) offerParentalVehicleGift(life, graduated.highSchool);
   syncPetOwners(life);
   advanceNpcPets(life);
   if (!incarceratedYear) offerPetEvent(life);

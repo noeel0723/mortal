@@ -400,7 +400,7 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
     }
     if (profile.status === 'student') {
       profile.status = 'seeking';
-      person.occupation = education?.graduated ? 'Graduate' : 'Job seeker';
+      person.occupation = education?.graduated ? 'Graduate' : 'Job Seeker';
     }
     const expenses = hasSharedEssentials(life, person.id) ? 7000 : profile.status === 'retired' ? 22000 : 36000;
     if (profile.status === 'retired' && profile.pension) {
@@ -437,7 +437,7 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
         delete profile.currentEmployerId;
         delete profile.professionalSpecialty;
         profile.income = 0;
-        person.occupation = 'Job seeker';
+        person.occupation = 'Job Seeker';
         if (reportToPlayer && updates < 2) {
           recordNotice(life, 'community', 'A Job Lost', `${person.name} lost their job during the downturn and is looking for work.`);
           updates++;
@@ -479,7 +479,7 @@ export function advanceNpcLives(life: Life, elapsedWorld: WorldState = life.worl
           recordNotice(life, 'community', 'A Promotion', `${person.name} was promoted to ${next.title}.`);
           updates++;
         }
-      } else if (profile.status === 'seeking' && person.age > graduation + 2) person.occupation = 'Job seeker';
+      } else if (profile.status === 'seeking' && person.age > graduation + 2) person.occupation = 'Job Seeker';
     }
     if (profile.status === 'retired' && profile.pension) profile.income = npcPensionIncome(person, profile, economy.priceIndex, life);
     profile.expenses = localExpense(localWorld, person.city, profile.status === 'retired' ? 22000 : 36000);

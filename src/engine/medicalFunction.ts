@@ -117,6 +117,16 @@ export function onMedicalLeave(life: Life) {
     (life.medical?.advanced?.leave ?? -1) >= life.year - 1;
 }
 
+export function hasAcademicMedicalAccommodation(life: Life) {
+  if (onMedicalLeave(life)) return true;
+  return life.illnesses.some((item) => {
+    if (item.patient !== playerPatient || item.status === 'remission') return false;
+    if (inpatient(item) || item.level === 'severe') return true;
+    const definition = clinicalDefinition(item.illness);
+    return definition?.kind === 'injury' && item.level !== 'mild' && (item.clinical?.progress ?? 0) < 65;
+  });
+}
+
 export function medicalFocusPenalty(life: Life) {
   let impact = 0;
   for (const item of life.illnesses) {

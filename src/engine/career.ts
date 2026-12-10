@@ -16,7 +16,7 @@ import { interviewQuestion } from './interview.ts';
 import { clamp, record } from './journal.ts';
 import { careerLegalIssue, hiringRecordPenalty, reintegrationCredit } from './legalStatus.ts';
 import { lifestyleReadiness } from './lifestyleState.ts';
-import { onMedicalLeave } from './medicalFunction.ts';
+import { hasAcademicMedicalAccommodation, onMedicalLeave } from './medicalFunction.ts';
 import { npcRandom } from './npcs.ts';
 import { marketSalaryFactor, salaryBand } from './pricing.ts';
 import { seededRandom } from './random.ts';
@@ -687,7 +687,7 @@ export function closeCareerYear(life: Life) {
 export function studyWorkload(life: Life) {
   const current = life.career.current;
   const enrollment = life.academic.enrollment;
-  if (!current || !enrollment || onMedicalLeave(life)) return;
+  if (!current || !enrollment || enrollment.yearsFunded <= enrollment.yearsCompleted || hasAcademicMedicalAccommodation(life)) return;
   const hoursOver = Math.max(0, current.hours - policyForCity(life.character.city).employment.schoolHours + 4);
   const effort = enrollment.studyEffort ?? 0;
   enrollment.attendance = clamp(enrollment.attendance - Math.max(0, Math.ceil(hoursOver / 2) - effort));

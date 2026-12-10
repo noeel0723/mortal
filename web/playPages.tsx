@@ -2438,7 +2438,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
           {fees.length > 0 && <PageGroup title="Funding"><ControlRows controls={fees} go={go} /></PageGroup>}
         </> : <PageGroup title="Education status"><Rows items={educationOverview(life)} /></PageGroup>}
         <PageGroup title="Academic options">
-          {enrollment && character.age >= partTimeWorkAge && <MenuRow icon="career" title="View Occupation" onClick={() => go('career', 'education')} />}
+          {enrollment && character.age >= policies.employment.partTimeAge && <MenuRow icon="career" title="View Occupation" onClick={() => go('career', 'education')} />}
           {!enrollment && character.age >= Math.min(18, policies.education.higherAge) && <MenuRow icon="university" title="Browse Programs" onClick={() => go('programs')} />}
           <MenuRow icon="history" title="Academic Records" onClick={() => go('records')} />
           {enrollment && <MenuRow icon="decline" title="Drop Out" onClick={() => go('withdraw')} />}

@@ -1,7 +1,7 @@
 import { changeBond, relationshipResult, relationshipSnapshot } from './activityEffects.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
 import { clamp } from './journal.ts';
-import { onMedicalLeave } from './medicalFunction.ts';
+import { hasAcademicMedicalAccommodation } from './medicalFunction.ts';
 import { npcProfile, npcRandom, remember } from './npcs.ts';
 import type { Enrollment } from './academicTypes.ts';
 import type { Contact, Effect, Life } from './types.ts';
@@ -37,9 +37,10 @@ export function teacherResponse(life: Life, enrollment: Enrollment, teacher: Con
   const { empathy, discipline, temperament, loyalty } = traits;
   const bond = teacher.bond;
   const preparation = (enrollment.studyEffort ?? 0) * 2 + (enrollment.attendance - 65) * .16;
+  const accommodated = hasAcademicMedicalAccommodation(life);
   const concern = situation === 'bullying' ? (peer?.bond.resentment ?? 0) * .12 + 3 :
-    situation === 'attendance' && onMedicalLeave(life) ? 12 : preparation;
-  const strictness = (situation === 'attendance' || situation === 'probation') && enrollment.attendance < 55 && !onMedicalLeave(life)
+    situation === 'attendance' && accommodated ? 12 : preparation;
+  const strictness = (situation === 'attendance' || situation === 'probation') && enrollment.attendance < 55 && !accommodated
     ? Math.max(0, discipline - 55) * .18 : 0;
   const seed = npcRandom(life, `academic-feedback:${enrollment.id}:${teacher.id}:${situation}`, life.year);
   const score = empathy * .34 + discipline * .12 + (100 - temperament) * .13 + loyalty * .07 +

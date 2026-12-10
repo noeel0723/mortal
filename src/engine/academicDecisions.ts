@@ -4,7 +4,7 @@ import { applyAcademicResponse, courseworkResponse, teacherResponse } from './ac
 import type { AcademicOutcome } from './academicFeedback.ts';
 import { hasMetPlayer } from './introductions.ts';
 import { record } from './journal.ts';
-import { onMedicalLeave } from './medicalFunction.ts';
+import { hasAcademicMedicalAccommodation } from './medicalFunction.ts';
 import { isParent, npcProfile, npcRandom } from './npcs.ts';
 import { currentClass, findContact, isPeer, isSchoolStage } from './school.ts';
 import { developAcademicSkills } from './skillIntegration.ts';
@@ -33,7 +33,9 @@ export function academicDecisionText(life: Life, id: AcademicDecisionId) {
       `${teacher.name} asked me to come to the principal’s office to explain why my attendance fell to ${enrollment.attendance}%.` :
       `${teacher.name} called me in to discuss my ${enrollment.attendance}% attendance.`;
     case 'academic-competition': return `${teacher.name} offered to enter me in an academic competition and help me prepare. Do I want to take part?`;
-    case 'academic-probation': return `${teacher.name} explained the terms of my probation. If my Grades or attendance stay low, I could repeat a year, fail to graduate, or lose my place.`;
+    case 'academic-probation': return isSchoolStage(enrollment.level)
+      ? `${teacher.name} explained what I need to do to get off probation. If my Grades or attendance stay low, I could repeat the year or fall short of graduation.`
+      : `${teacher.name} explained the terms of my academic probation. If my Grades or attendance stay low, I could be dismissed from the program or fail to graduate.`;
   }
 }
 
@@ -51,7 +53,7 @@ export function offerAcademicDecision(life: Life, enrollment: Enrollment) {
     .sort((a, b) => b.bond.resentment - a.bond.resentment || a.bond.affection - b.bond.affection)[0];
   let id: AcademicDecisionId | undefined;
   if (enrollment.probation) id = 'academic-probation';
-  else if (enrollment.attendance < 62 && !onMedicalLeave(life)) id = 'academic-attendance';
+  else if (enrollment.attendance < 62 && !hasAcademicMedicalAccommodation(life)) id = 'academic-attendance';
   else if (isSchoolStage(enrollment.level) && peer && random.next() < (life.character.attributes.charisma < 45 ? .23 : .09)) id = 'academic-bullying';
   else if (enrollment.performance < 54) id = 'academic-poor-grades';
   else if (enrollment.performance >= 62 && enrollment.attendance >= 66 && random.next() < .27) id = 'academic-competition';
