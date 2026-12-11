@@ -117,6 +117,10 @@ export function admitToPrison(life: Life, caseId: string, incident: Incident, te
     record(life, 'career', 'My employment ended when I entered prison.');
   }
   life.career.seeking = false;
+  delete life.career.recruitment;
+  for (const application of life.career.applications) {
+    if (application.result === 'offered' || application.result === 'interview') application.result = 'expired';
+  }
   interruptForIncarceration(life);
   if (life.lifestyle?.gym?.status === 'active') life.lifestyle.gym.status = 'cancelled';
   recordNotice(life, 'life', 'Prison Admission', `I began serving my sentence at ${entry.facility.name}.`, { stress: 10, happiness: -8 });

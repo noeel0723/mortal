@@ -31,10 +31,11 @@ import { communicationEnded, relationshipSatisfaction, relationshipStatus } from
 import { knownRecreationPreferences } from '../src/engine/npcRecreation';
 import {
   canShowProfessionalDevelopment, canShowRetirement, canShowSpecialization, careerCard, careerControl, careerRows, careerSummary,
-  careerTimeline, defaultJobFilters, financeEntries, financeOverview, financeYears, jobIcon, jobListings, jobPrimaryRatings,
+  careerTimeline, defaultJobFilters, financeEntries, financeOverview, financeYears, jobAnnualSalary, jobIcon, jobListings, jobPrimaryRatings,
   jobPrimaryRows, jobRatings, jobWarnings, lifetimeEarnings, listingSummaryDetail, professionalCredentials, vacancyActions, vacancyRows,
 } from '../src/careerView';
 import type { JobFilters } from '../src/careerView';
+import { employerById } from '../src/data/employers';
 import { jobById } from '../src/data/jobs';
 import { professionForJob, professions, specialties } from '../src/data/professions';
 import { professionalScenarios } from '../src/data/professionalEvents';
@@ -42,7 +43,7 @@ import { activeSpecialty, professionalYears, trainingPrice } from '../src/engine
 import { isSkillId, skillCategories, skills } from '../src/data/skills';
 import { academicProgramName, educationStatus, institutionName, schoolTuition } from '../src/engine/academics';
 import type { Enrollment } from '../src/engine/academicTypes';
-import { availableWorkHours, promotionPositions } from '../src/engine/career';
+import { availableWorkHours, contractedWorkHours, promotionPositions } from '../src/engine/career';
 import { policyForCity } from '../src/data/nationalPolicies';
 import { nationalPolicyPages, nationalPolicyRows, policyIcons } from './nationalPolicyView';
 import type { NationalPolicyPage } from './nationalPolicyView';
@@ -1399,7 +1400,12 @@ function VehicleConditionBar({ value, compact = false }: { value: number; compac
 function JobListings({ life, go, type, filters, setFilters }: {
   life: Life; go: Navigate; type: EmploymentType; filters: JobFilters; setFilters: (filters: JobFilters) => void;
 }) {
+  const { busy, dispatch, problem } = useGame();
+  const [selectedId, setSelectedId] = useState<string>();
   const listings = jobListings(life, { ...filters, type });
+  const selected = selectedId ? listings.find((item) => item.id === selectedId) : undefined;
+  const controls = selected ? vacancyActions(life, selected) : [];
+  const adultAge = policyForCity(life.character.city).legal.adulthood;
   const advancedCount = Number(!!filters.industry) + Number(!!filters.city) + Number(filters.minimumSalary > 0);
   return <>
     <PageGroup title={`Open positions · ${life.year}`}>
@@ -1430,9 +1436,33 @@ function JobListings({ life, go, type, filters, setFilters }: {
     <FlatDirectory label={`${listings.length} vacancies`}>
       {listings.length ? listings.map((listing) => <MenuRow key={listing.id} icon={jobIcon(listing.job)} title={listing.job.title}
         detail={listingSummaryDetail(listing)}
-        value={money(listing.salary)} chevron onClick={() => go('job', type === 'part-time' ? `${listing.id}~part-time-jobs` : listing.id)} />) :
+        value={money(listing.salary)} opensDialog onClick={() => setSelectedId(listing.id)} />) :
         <p className="play-empty">No jobs match these filters.</p>}
     </FlatDirectory>
+    {selected && !life.pending && !life.notices.length && <DetailDialog title={selected.job.title} eventCategory="Career" variant="activity"
+      titleIcon={<Icon name={jobIcon(selected.job)} />} onDismiss={() => { if (!busy) setSelectedId(undefined); }}>
+      <div className="activity-form field-grid">
+        <Rows items={vacancyRows(selected, life)} />
+        <Feedback error={problem} />
+        {controls.map((control) => (
+          <Button key={control.label} icon={control.icon}
+            kind={control.action.type === 'decline-job' ? 'plain' : 'primary'}
+            disabled={busy || !!control.issue}
+            onClick={() => {
+              setSelectedId(undefined);
+              void dispatch(control.action).then((saved) => {
+                if (saved && control.action.type === 'accept-job') go('career');
+              });
+            }}>{control.label}</Button>
+        ))}
+        {selected.employer.city !== life.character.city && life.character.age >= adultAge && (
+          <Button icon="train" kind="plain" disabled={busy} onClick={() => {
+            setSelectedId(undefined);
+            go('world-city', [citySlug(selected.employer.city), 'job', selected.id, type === 'part-time' ? 'part-time-jobs' : ''].filter(Boolean).join('~'));
+          }}>View Relocation Options</Button>
+        )}
+      </div>
+    </DetailDialog>}
   </>;
 }
 
@@ -2278,7 +2308,7 @@ function SurgeryPage({ life, go }: { life: Life; go: Navigate }) {
 export function PlayPage({ life, page, person, detail, go, home, newLife }: {
   life: Life; page: DetailPage; person?: Contact; detail?: string; go: Navigate; home: () => void; newLife: () => void;
 }) {
-  const { busy, dispatch, save } = useGame();
+  const { busy, dispatch, problem, save } = useGame();
   const [datingApp, setDatingApp] = useState<DatingAppSource>();
   const [lovePopup, setLovePopup] = useState<'date' | 'hookup' | 'threesome'>();
   const partnerCinemaRound = useRef(0);
@@ -2291,6 +2321,8 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
   const [expandedHousehold, setExpandedHousehold] = useState<{ person: string; title: string }>();
   const [jobFilters, setJobFilters] = useState<Record<EmploymentType, JobFilters>>({ 'full-time': defaultJobFilters, 'part-time': defaultJobFilters });
   const [jobDetailsOpen, setJobDetailsOpen] = useState(false);
+  const [careerPopup, setCareerPopup] = useState<'raise' | 'promotion' | 'hours' | 'resign' | 'retire'>();
+  const [specialtyChoice, setSpecialtyChoice] = useState<{ id: string; training: boolean }>();
   const { character } = life;
   const canOpenLoveLife = character.age >= 18;
   const incarcerated = !!activePrison(life);
@@ -2360,6 +2392,8 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'current-job': {
       if (!job) return <p className="play-empty">You are not currently employed.</p>;
       const career = careerCard(life);
+      const jobDef = jobById.get(job.jobId)!;
+      const employer = employerById.get(job.employerId)!;
       const supervisor = supervisorFor(life);
       const nextPosition = promotionPositions(job)[0];
       const profession = professionForJob(job.jobId);
@@ -2367,6 +2401,16 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       const warnings = jobWarnings(life);
       const showSpecialization = canShowSpecialization(life);
       const showDevelopment = canShowProfessionalDevelopment(life);
+      const raiseControl = careerControl(life, { type: 'request-raise' }, 'Request a Raise', 'bank', 'Ask for a salary review.');
+      const promotionControl = nextPosition
+        ? careerControl(life, { type: 'request-promotion' }, 'Request a Promotion', 'harder', `Ask to be considered for ${nextPosition.title}.`)
+        : undefined;
+      const resignControl = careerControl(life, { type: 'resign' }, 'Confirm Resignation', 'exit');
+      const retireControl = careerControl(life, { type: 'retire' }, 'Confirm Retirement', 'retire');
+      const latestReview = job.performanceReviews?.at(-1);
+      const contracted = contractedWorkHours(life, jobDef, employer.city);
+      const hourOptions = availableWorkHours(life, jobDef, employer.city);
+      const canShowCareerPopup = !!careerPopup && !life.pending && !life.notices.length;
       return <>
         <section className="job-summary-card" aria-label="Current job summary">
           <div className="job-summary-header">
@@ -2387,11 +2431,14 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         <FlatDirectory label="Job actions">
           <ControlRows go={go} controls={[
             careerControl(life, { type: 'work-harder' }, 'Work Harder', 'harder', 'Put in extra effort this year.'),
-            careerControl(life, { type: 'request-raise' }, 'Request a Raise', 'bank', 'Ask for a salary review.'),
-            ...(nextPosition ? [careerControl(life, { type: 'request-promotion' },
-              'Request a Promotion', 'harder', `Ask to be considered for ${nextPosition.title}.`)] : []),
           ]} />
-          <MenuRow icon="hours" title="Working Hours" detail={`${job.hours} hours per week`} chevron onClick={() => go('work-hours')} />
+          <MenuRow icon={raiseControl.icon} title={raiseControl.label}
+            detail={raiseControl.issue ?? raiseControl.detail} disabled={busy || !!raiseControl.issue}
+            opensDialog onClick={() => setCareerPopup('raise')} />
+          {promotionControl && <MenuRow icon={promotionControl.icon} title={promotionControl.label}
+            detail={promotionControl.issue ?? promotionControl.detail} disabled={busy || !!promotionControl.issue}
+            opensDialog onClick={() => setCareerPopup('promotion')} />}
+          <MenuRow icon="hours" title="Working Hours" detail={`${job.hours} hours per week`} opensDialog onClick={() => setCareerPopup('hours')} />
           <MenuRow icon="guidance" title={supervisor?.role ?? 'Supervisor'} detail={supervisor ? `${supervisor.name} · ${supervisor.occupation}` : 'No direct supervisor is available.'}
             avatar={supervisor && <Portrait appearance={supervisor.appearance} age={supervisor.age} gender={supervisor.gender} focusFace />}
             chevron disabled={!supervisor} onClick={() => { if (supervisor) go('work-person', `${supervisor.id}~supervisor`); }} />
@@ -2403,10 +2450,97 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
           {showDevelopment && <MenuRow icon="study" title="Professional Development" detail="Take continuing education courses and earn certificates."
             chevron onClick={() => go('professional-development')} />}
           <MenuRow icon="career" title="Career Details" detail="View reputation, stress, and full job stats." opensDialog onClick={() => setJobDetailsOpen(true)} />
-          <MenuRow icon="exit" title="Resign" detail="End your current contract." chevron onClick={() => go('career-exit', 'resign')} />
-          {canShowRetirement(life) && <MenuRow icon="retire" title="Retirement" detail="Leave the workforce." chevron onClick={() => go('career-exit', 'retire')} />}
+          <MenuRow icon="exit" title="Resign" detail="End your current contract." opensDialog onClick={() => setCareerPopup('resign')} />
+          {canShowRetirement(life) && <MenuRow icon="retire" title="Retirement" detail="Leave the workforce." opensDialog onClick={() => setCareerPopup('retire')} />}
         </FlatDirectory>
-        {jobDetailsOpen && <DetailDialog title="Career Details" eventCategory="Career" titleIcon={<Icon name="career" />} onDismiss={() => setJobDetailsOpen(false)}>
+        {canShowCareerPopup && careerPopup === 'raise' && <DetailDialog title="Request a Raise" eventCategory="Career" variant="activity"
+          titleIcon={<Icon name="bank" />} onDismiss={() => { if (!busy) setCareerPopup(undefined); }}>
+          <div className="activity-form field-grid">
+            <p>Ask {employer.name} to review your salary as {jobDef.title}.</p>
+            <Rows items={[
+              { label: 'Employer', value: employer.name },
+              { label: 'Current salary', value: money(jobAnnualSalary(life)) },
+              { label: 'Time in role', value: `${Math.max(0, life.year - job.startedYear)} ${life.year - job.startedYear === 1 ? 'year' : 'years'}` },
+              ...(latestReview ? [{ label: 'Latest review', value: latestReview.score === undefined ? latestReview.rating : `${latestReview.rating} · ${latestReview.score}%` }] : []),
+            ]} />
+            {raiseControl.issue && <p role="status">{raiseControl.issue}</p>}
+            <Feedback error={problem} />
+            <Button kind="primary" icon="bank" disabled={busy || !!raiseControl.issue} onClick={() => {
+              setCareerPopup(undefined);
+              void dispatch({ type: 'request-raise' });
+            }}>Request a Raise</Button>
+          </div>
+        </DetailDialog>}
+        {canShowCareerPopup && careerPopup === 'promotion' && nextPosition && promotionControl && <DetailDialog title="Request a Promotion"
+          eventCategory="Career" variant="activity" titleIcon={<Icon name="harder" />} onDismiss={() => { if (!busy) setCareerPopup(undefined); }}>
+          <div className="activity-form field-grid">
+            <p>Ask {employer.name} to consider you for {nextPosition.title}. Approval depends on performance, experience, and internal openings.</p>
+            <Rows items={[
+              { label: 'Current position', value: jobDef.title },
+              { label: 'Next position', value: nextPosition.title },
+              { label: 'Employer', value: employer.name },
+              ...(latestReview ? [{ label: 'Latest review', value: latestReview.score === undefined ? latestReview.rating : `${latestReview.rating} · ${latestReview.score}%` }] : []),
+            ]} />
+            {promotionControl.issue && <p role="status">{promotionControl.issue}</p>}
+            <Feedback error={problem} />
+            <Button kind="primary" icon="harder" disabled={busy || !!promotionControl.issue} onClick={() => {
+              setCareerPopup(undefined);
+              void dispatch({ type: 'request-promotion' });
+            }}>Request a Promotion</Button>
+          </div>
+        </DetailDialog>}
+        {canShowCareerPopup && careerPopup === 'hours' && <DetailDialog title="Working Hours" eventCategory="Career" variant="activity"
+          titleIcon={<Icon name="hours" />} onDismiss={() => { if (!busy) setCareerPopup(undefined); }}>
+          <div className="activity-form field-grid">
+            <p>Adjust your weekly schedule at {employer.name}. Extra hours can increase overtime pay and workload stress.</p>
+            <Rows items={[
+              { label: 'Current schedule', value: `${job.hours} hrs/week` },
+              { label: 'Standard schedule', value: `${contracted} hrs/week` },
+            ]} />
+            <Feedback error={problem} />
+            {hourOptions.map((hours) => {
+              const control = careerControl(life, { type: 'work-hours', hours }, `${hours} Hours`, 'hours');
+              const isCurrent = hours === job.hours;
+              return <Button key={hours} icon="hours" kind={isCurrent ? 'plain' : 'primary'} disabled={busy || !!control.issue}
+                onClick={() => {
+                  setCareerPopup(undefined);
+                  void dispatch({ type: 'work-hours', hours });
+                }}>{isCurrent ? `${hours} Hours · Current` : `${hours} Hours`}</Button>;
+            })}
+          </div>
+        </DetailDialog>}
+        {canShowCareerPopup && careerPopup === 'resign' && <DetailDialog title="Resign" eventCategory="Career" variant="activity"
+          titleIcon={<Icon name="exit" />} onDismiss={() => { if (!busy) setCareerPopup(undefined); }}>
+          <div className="activity-form field-grid">
+            <p>End your contract as {jobDef.title} at {employer.name}? You will leave the position immediately.</p>
+            <Rows items={[
+              { label: 'Position', value: jobDef.title },
+              { label: 'Employer', value: employer.name },
+              { label: 'Annual salary', value: money(jobAnnualSalary(life)) },
+            ]} />
+            <Feedback error={problem} />
+            <Button kind="danger" icon="exit" disabled={busy || !!resignControl.issue} onClick={() => {
+              setCareerPopup(undefined);
+              void dispatch({ type: 'resign' }).then((saved) => { if (saved) go('career'); });
+            }}>Confirm Resignation</Button>
+            <Button kind="plain" disabled={busy} onClick={() => setCareerPopup(undefined)}>Stay in Role</Button>
+          </div>
+        </DetailDialog>}
+        {canShowCareerPopup && careerPopup === 'retire' && canShowRetirement(life) && <DetailDialog title="Retirement" eventCategory="Career"
+          variant="activity" titleIcon={<Icon name="retire" />} onDismiss={() => { if (!busy) setCareerPopup(undefined); }}>
+          <div className="activity-form field-grid">
+            <p>Retire from the workforce? This ends your current job and permanently closes access to job listings.</p>
+            <Rows items={retirementView(life).rows.slice(0, 3)} />
+            {retireControl.issue && <p role="status">{retireControl.issue}</p>}
+            <Feedback error={problem} />
+            <Button kind="primary" icon="retire" disabled={busy || !!retireControl.issue} onClick={() => {
+              setCareerPopup(undefined);
+              void dispatch({ type: 'retire' }).then((saved) => { if (saved) go('career'); });
+            }}>Confirm Retirement</Button>
+            <Button kind="plain" disabled={busy} onClick={() => setCareerPopup(undefined)}>Keep Working</Button>
+          </div>
+        </DetailDialog>}
+        {jobDetailsOpen && !life.pending && !life.notices.length && <DetailDialog title="Career Details" eventCategory="Career" titleIcon={<Icon name="career" />} onDismiss={() => setJobDetailsOpen(false)}>
           <div className="detail-identity"><span className="play-row-icon"><Icon name={career.icon} /></span>
             <div><strong>{career.title}</strong>{career.detail && <p>{career.detail}</p>}</div>
           </div>
@@ -2423,6 +2557,11 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       const profession = job && professionForJob(job.jobId);
       if (!profession) return <p className="play-empty">Your current job has no professional program.</p>;
       const training = page === 'professional-development';
+      const chosenEntry = specialtyChoice && specialtyChoice.training === training ? specialties[specialtyChoice.id] : undefined;
+      const chosenControl = chosenEntry && specialtyChoice
+        ? careerControl(life, { type: training ? 'professional-training' : 'professional-specialization', specialty: specialtyChoice.id },
+          chosenEntry.title, training ? 'study' : 'work')
+        : undefined;
       return <>
         <div className="school-summary">
           <MenuRow icon={training ? 'study' : 'guidance'} title={professions[profession].title}
@@ -2439,9 +2578,33 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
               `+${entry.premium}% annual allowance · ${entry.pressure ? `+${entry.pressure} workload pressure` : 'Standard workload'}`;
             return <MenuRow key={id} icon={control.icon} title={control.label}
               detail={[detail, progress, control.issue].filter(Boolean).join(' · ')} disabled={busy || !!control.issue}
-              onClick={() => { void dispatch(control.action); }} />;
+              opensDialog onClick={() => setSpecialtyChoice({ id, training })} />;
           })}
         </FlatDirectory>
+        {chosenEntry && chosenControl && !life.pending && !life.notices.length && <DetailDialog title={chosenEntry.title} eventCategory="Career"
+          variant="activity" titleIcon={<Icon name={chosenControl.icon} />} onDismiss={() => { if (!busy) setSpecialtyChoice(undefined); }}>
+          <div className="activity-form field-grid">
+            <p>{training
+              ? `Enroll in a 1-year continuing education course to earn certification in ${chosenEntry.title}.`
+              : `Take on the ${chosenEntry.title} specialty assignment in your current role.`}</p>
+            <Rows items={training ? [
+              { label: 'Course fee', value: money(trainingPrice(life, chosenEntry)) },
+              { label: 'Your balance', value: money(character.bank) },
+              { label: 'Duration', value: '1 year' },
+              { label: 'Skill focus', value: skills[chosenEntry.skill].name },
+            ] : [
+              { label: 'Annual allowance', value: `+${chosenEntry.premium}%` },
+              { label: 'Workload', value: chosenEntry.pressure ? `+${chosenEntry.pressure} pressure` : 'Standard workload' },
+              { label: 'Skill focus', value: skills[chosenEntry.skill].name },
+            ]} />
+            {chosenControl.issue && <p role="status">{chosenControl.issue}</p>}
+            <Feedback error={problem} />
+            <Button kind="primary" icon={chosenControl.icon} disabled={busy || !!chosenControl.issue} onClick={() => {
+              setSpecialtyChoice(undefined);
+              void dispatch(chosenControl.action);
+            }}>{training ? 'Enroll in Course' : 'Confirm Specialization'}</Button>
+          </div>
+        </DetailDialog>}
       </>;
     }
     case 'jobs':
@@ -2467,7 +2630,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     }
     case 'work-hours':
       return job ? <PageGroup title="Hours per week">
-        <ControlRows go={go} controls={availableWorkHours(life, jobById.get(job.jobId)!).map((hours) =>
+        <ControlRows go={go} controls={availableWorkHours(life, jobById.get(job.jobId)!, employerById.get(job.employerId)!.city).map((hours) =>
           careerControl(life, { type: 'work-hours', hours }, `${hours} Hours`, 'hours', 'Workload affects performance and stress.'))} />
       </PageGroup> : <p className="play-empty">You are not currently employed.</p>;
     case 'coworkers': {

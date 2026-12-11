@@ -64,6 +64,9 @@ export function validateCareer(value: unknown, year: number, birthYear: number, 
     !stat(value.reputation) || !object(value.industryExperience) ||
     !Object.entries(value.industryExperience).every(([key, years]) => industries.some((industry) => industry === key) && int(years, 0, 115)) ||
     Object.values(value.industryExperience).reduce<number>((total, years) => total + Number(years), 0) !== value.experience ||
+    (value.industryExperienceHalf !== undefined && (!object(value.industryExperienceHalf) ||
+      !Object.entries(value.industryExperienceHalf).every(([key, half]) => industries.some((industry) => industry === key) && half === 1))) ||
+    (value.lastExperienceYear !== undefined && !dated(value.lastExperienceYear)) ||
     (value.retiredYear !== null && (!int(value.retiredYear, birthYear + earliestRetirementAge, year) || value.seeking)) ||
     !Array.isArray(value.history) || !Array.isArray(value.contacts) || !Array.isArray(value.applications) ||
     !validProfessionalTraining(value.professionalTraining, birthYear, year) ||

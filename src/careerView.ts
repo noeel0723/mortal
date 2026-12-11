@@ -231,6 +231,9 @@ export function jobEligibilityReasons(life: Life, listing: Listing) {
   if (job.skill && (life.skills.entries[job.skill.id]?.proficiency ?? 0) < job.skill.minimum) {
     reasons.push(`Requires ${job.skill.minimum}% ${skills[job.skill.id].name} proficiency.`);
   }
+  if (job.attributes.includes('health') && life.character.attributes.health < 25) {
+    reasons.push('Recover your health before taking a physically demanding role.');
+  }
   if (!leadershipAvailable(life, employer.id, job)) reasons.push('That leadership position is filled.');
   const adultAge = policyForCity(employer.city).legal.adulthood;
   if (life.character.age < adultAge && employer.city !== life.character.city) {

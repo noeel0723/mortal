@@ -83,6 +83,8 @@ export type CareerState = {
   retiredYear: number | null;
   experience: number;
   industryExperience: Partial<Record<Industry, number>>;
+  industryExperienceHalf?: Partial<Record<Industry, number>>;
+  lastExperienceYear?: number;
   reputation: number;
   history: PastJob[];
   applications: JobApplication[];

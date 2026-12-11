@@ -10,7 +10,8 @@ import { workplaceEventCatalog } from './data/workplaceEvents.ts';
 import { libraryFriendEvent } from './data/libraryEvents.ts';
 import { afterpartyInvitation, isIntimacyEvent } from './engine/intimacy.ts';
 import { genderLabels } from './data/veyra.ts';
-import { currentRecruitment, vacancyIssue } from './engine/career.ts';
+import { contractedWorkHours, currentRecruitment, vacancyIssue } from './engine/career.ts';
+import { employmentLabels, jobIcon } from './careerView.ts';
 import { interviewEvent, jobOfferEvent, professionalEvent } from './engine/careerTypes.ts';
 import { professionalChoices } from './data/professionalEvents.ts';
 import { professionalDecisionContext, professionalDecisionText } from './engine/professionalDecisions.ts';
@@ -252,22 +253,24 @@ export function eventPopup(life: Life): EventPopup | undefined {
     const { job, employer, salary } = vacancy;
     const profileRows = [
       { label: 'Position', value: job.title }, { label: 'Company', value: employer.name }, { label: 'Location', value: employer.city },
-      { label: 'Annual salary', value: money(salary) }, { label: 'Working hours', value: `${job.hours} hours/week` },
+      { label: 'Employment type', value: employmentLabels[job.type] },
+      { label: 'Annual salary', value: money(salary) }, { label: 'Working hours', value: `${contractedWorkHours(life, job, employer.city)} hours/week` },
     ];
     if (life.pending === interviewEvent) {
       const question = interviewQuestion(life, vacancy.id, job, employer);
-      return { key: `interview-${vacancy.id}`, title: 'Job Interview', category: categories.career, text: question.prompt,
-        profileRows: profileRows.slice(0, 3), actions: question.options.map(({ id, label }) => ({ label, icon: 'talk',
+      return { key: `interview-${vacancy.id}`, title: 'Job Interview', titleIcon: jobIcon(job), category: categories.career, text: question.prompt,
+        profileRows: profileRows.slice(0, 4), actions: question.options.map(({ id, label }) => ({ label, icon: 'talk',
           action: { type: 'choose', event: interviewEvent, choice: id } })) };
     }
     const issue = vacancyIssue(life, vacancy);
     const commute = employer.city !== life.character.city ? ` The contract is based in ${employer.city} and includes an intercity commute from ${life.character.city}.` : '';
-    return { key: `offer-${vacancy.id}`, title: 'Job Offer', category: categories.career,
+    const decline: Action = { type: 'choose', event: jobOfferEvent, choice: 'decline' };
+    return { key: `offer-${vacancy.id}`, title: 'Job Offer', titleIcon: jobIcon(job), category: categories.career,
       text: `${employer.name} offered me the position.${commute}${issue ? ` ${issue}` : ''}${life.career.current ? ' Accepting ends my current contract.' : ''}`,
-      profileRows, actions: [
+      profileRows, dismiss: decline, actions: [
         { label: 'Accept Offer', icon: 'accept', tone: 'primary', destination: 'career', disabled: !!issue,
           action: { type: 'choose', event: jobOfferEvent, choice: 'accept' } },
-        { label: 'Decline Offer', icon: 'decline', action: { type: 'choose', event: jobOfferEvent, choice: 'decline' } },
+        { label: 'Decline Offer', icon: 'decline', action: decline },
       ] };
   }
   const event = life.pending ? eventById.get(life.pending) : undefined;
