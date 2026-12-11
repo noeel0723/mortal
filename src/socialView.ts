@@ -59,15 +59,14 @@ export function relationshipSections(life: Life, query = '', category: Directory
     { title: 'Extended Family', people: groups.extended },
     ...(life.character.age >= 18 ? [{ title: 'Love Life', people: groups.partners, loveLife: true }] : []),
     { title: 'Friends', people: groups.friends },
-    { title: 'Acquaintances', people: groups.acquaintances },
-    { title: 'Former Relationships', people: groups.former },
+    { title: 'Acquaintances', people: [...groups.acquaintances, ...groups.former.filter(({ alive }) => alive)] },
     { title: 'Remembered Loved Ones', people: groups.remembered },
   ];
   const filter = (people: Contact[]) => directoryPeople(life, people, query, category, sort);
   if (category === 'Archived') return [{ title: 'Archived Contacts', people: filter(groups.archived) }].filter(({ people }) => people.length);
   if (includePassive) {
     const order = ['Parents', 'Siblings', 'Grandparents', 'Family', 'Extended Family', 'Friends', 'Acquaintances',
-      'Love Life', 'Former Relationships', 'Remembered Loved Ones'];
+      'Love Life', 'Remembered Loved Ones'];
     sections.sort((a, b) => order.indexOf(a.title) - order.indexOf(b.title));
   }
   return sections.map((group) => ({ ...group, loveLife: group.loveLife && !query && category === 'All',
@@ -78,7 +77,9 @@ export function relationshipSections(life: Life, query = '', category: Directory
 type AcquaintanceCatalog = { people: Contact[]; groups: Map<string, AcquaintanceGroup> };
 
 export function acquaintanceCatalog(life: Life, query = '', sort: DirectorySort = 'closeness') {
-  const people = directoryPeople(life, relationshipGroups(life, true).acquaintances, query, 'All', sort);
+  const { acquaintances, former } = relationshipGroups(life, true);
+  const people = directoryPeople(life, acquaintances, query, 'All', sort);
+  const formerPeople = directoryPeople(life, former.filter(({ alive }) => alive), query, 'All', sort);
   const originFor = acquaintanceOrigins(life);
   const catalogs = new Map<AcquaintanceSource, AcquaintanceCatalog>();
   for (const person of people) {
@@ -91,6 +92,9 @@ export function acquaintanceCatalog(life: Life, query = '', sort: DirectorySort 
     const group = catalog.groups.get(id);
     if (group) group.people.push(person);
     else catalog.groups.set(id, { ...origin, people: [person] });
+  }
+  if (formerPeople.length) {
+    catalogs.set('former', { people: formerPeople, groups: new Map() });
   }
   return (Object.keys(acquaintanceSources) as AcquaintanceSource[]).flatMap((source) => {
     const catalog = catalogs.get(source);

@@ -21,6 +21,7 @@ export const acquaintanceSources = {
   community: { title: 'Community / Clubs', icon: 'art' },
   nightlife: { title: 'Nightlife', icon: 'nightlife' },
   travel: { title: 'Travel', icon: 'vacation' },
+  former: { title: 'Former Relationships', icon: 'brokenHeart' },
   other: { title: 'Other', icon: 'person' },
 } as const;
 export type AcquaintanceSource = keyof typeof acquaintanceSources;

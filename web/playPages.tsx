@@ -2742,14 +2742,15 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       const group = groups.find(({ id }) => id === groupId);
       const root = page === 'acquaintances';
       const listingCountries = page === 'acquaintance-source' && source === 'travel';
-      const listingGroups = page === 'acquaintance-country' || page === 'acquaintance-source' && source !== 'other';
+      const flatSource = source === 'other' || source === 'former';
+      const listingGroups = page === 'acquaintance-country' || page === 'acquaintance-source' && !flatSource;
       const travelCountries = [...new Set(groups.flatMap(({ country }) => country ? [country] : []))]
         .sort((a, b) => countries[a].name.localeCompare(countries[b].name));
-      const people = page === 'acquaintance-group' ? group?.people ?? [] : source === 'other' ? catalog?.people ?? [] : [];
+      const people = page === 'acquaintance-group' ? group?.people ?? [] : flatSource ? catalog?.people ?? [] : [];
       const searching = Boolean(directoryQuery.trim());
       const matches = searching ? catalogs.flatMap((entry) => entry.groups.filter(({ id }) => root ||
         (listingGroups ? entry.source !== source : entry.source !== source || id !== groupId))) : [];
-      const otherMatches = searching && !root && source !== 'other' ? catalogs.find((entry) => entry.source === 'other') : undefined;
+      const flatMatches = searching && !root ? catalogs.filter((entry) => (entry.source === 'former' || entry.source === 'other') && entry.source !== source) : [];
       return <div className="acquaintance-directory">
         <DirectoryTools query={directoryQuery} sort={directorySort} onQuery={setDirectoryQuery} onSort={setDirectorySort} />
         {root ? <FlatDirectory label="Acquaintance sources">
@@ -2771,13 +2772,13 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
             originDetail={source === 'nightlife' ? nightlifeOutingLabel(life, person) : undefined}
             onClick={() => go('person', [person.id, source, groupId].filter(Boolean).join('~'))} />)}
         </>}
-        {(matches.length > 0 || otherMatches) && <FlatDirectory label="Matching acquaintance groups">
+        {(matches.length > 0 || flatMatches.length > 0) && <FlatDirectory label="Matching acquaintance groups">
           <h2 className="acquaintance-search-heading">Matching groups</h2>
           {matches.map(({ source, id, title, detail, people }) => <MenuRow key={`${source}~${id}`} icon={acquaintanceSources[source].icon}
             title={title} detail={[acquaintanceSources[source].title, detail].filter(Boolean).join(' · ')} value={String(people.length)} chevron
             onClick={() => go('acquaintance-group', `${source}~${id}`)} />)}
-          {otherMatches && <MenuRow icon={otherMatches.icon} title={otherMatches.title} value={String(otherMatches.people.length)} chevron
-            onClick={() => go('acquaintance-source', otherMatches.source)} />}
+          {flatMatches.map((entry) => <MenuRow key={entry.source} icon={entry.icon} title={entry.title} value={String(entry.people.length)} chevron
+            onClick={() => go('acquaintance-source', entry.source)} />)}
         </FlatDirectory>}
       </div>;
     }

@@ -3,7 +3,7 @@ import { countries, countryOf } from '../data/geography.ts';
 import { motorcycleById, motorcycleRegistry } from '../data/motorcycles.ts';
 import { assetById } from '../data/shops.ts';
 import type { AssetListing, VehicleKind } from '../data/shops.ts';
-import { recordNotice } from './eventNotices.ts';
+import { recordNotice, resultMeter } from './eventNotices.ts';
 import { clamp, postTransaction, record } from './journal.ts';
 import { activeNpcCustody } from './legalStatus.ts';
 import { isHospitalized, medicalMobilityIssue } from './medicalFunction.ts';
@@ -141,10 +141,14 @@ export function applyDriveVehicle(life: Life, id: string) {
   let nextReliability = clamp(reliability - (tripsThisYear % 2 === 1 ? 1 : 0));
   let needsRepair = Boolean(original.needsRepair);
   let expense = 0;
+  let expenseLabel: string | undefined;
+  let title: string;
   let story: string;
   let effects: Effect | undefined;
 
   if (roll < accidentChance) {
+    title = listing.trackOnly ? 'Track Spill' : motorcycle ? 'Riding Accident' : 'Traffic Accident';
+    expenseLabel = listing.trackOnly ? 'Paddock recovery' : 'Roadside recovery';
     const damage = random.integer(14, 21);
     nextCondition = clamp(condition - damage);
     nextReliability = clamp(reliability - 6);
@@ -180,6 +184,8 @@ export function applyDriveVehicle(life: Life, id: string) {
     }
     effects = { happiness: -3, stress: 3, ...(healthDrop > 0 ? { health: -healthDrop } : {}) };
   } else if (roll < accidentChance + breakdownChance) {
+    title = motorcycle ? 'Motorcycle Breakdown' : 'Vehicle Breakdown';
+    expenseLabel = listing.trackOnly ? 'Paddock recovery' : motorcycle ? 'Roadside recovery' : 'Tow cost';
     const wear = random.integer(11, 16);
     nextCondition = clamp(condition - wear);
     nextReliability = clamp(reliability - 5);
@@ -201,6 +207,7 @@ export function applyDriveVehicle(life: Life, id: string) {
     }
     effects = { happiness: -2, stress: 2 };
   } else if (roll < accidentChance + breakdownChance + warningChance) {
+    title = motorcycle ? 'Mechanical Issue' : 'Warning Light';
     const wear = random.integer(5, 8);
     nextCondition = clamp(condition - wear);
     nextReliability = clamp(reliability - 3);
@@ -220,6 +227,7 @@ export function applyDriveVehicle(life: Life, id: string) {
         ]);
     effects = { happiness: -1, stress: 1 };
   } else {
+    title = listing.trackOnly ? 'Track Session' : motorcycle ? 'Motorcycle Ride' : 'Out for a Drive';
     story = motorcycle
       ? random.pick(routineRideStories(listing, life.character.city))
       : random.pick([
@@ -250,7 +258,13 @@ export function applyDriveVehicle(life: Life, id: string) {
     history: [...original.history, { year: life.year, action: 'drive', amount: -expense, condition: nextCondition }].slice(-40),
   };
   life.property.owned = life.property.owned.map((entry) => entry.ownershipId === updated.ownershipId ? updated : entry);
-  record(life, 'life', story, effects);
+  const notice = recordNotice(life, 'life', title, story, effects);
+  if (expense > 0 && expenseLabel) {
+    notice.context = { money: { amount: -expense, label: expenseLabel } };
+  }
+  if (nextCondition !== condition) {
+    notice.meter = resultMeter('Condition', condition, nextCondition);
+  }
   return null;
 }
 
