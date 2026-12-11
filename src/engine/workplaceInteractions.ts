@@ -1,4 +1,4 @@
-import { changeBond, relationshipResult, relationshipSnapshot } from './activityEffects.ts';
+import { changeBond, relationshipResult, relationshipSnapshot, socialMood } from './activityEffects.ts';
 import { applyCareerEffect } from './career.ts';
 import { workInteractions } from './careerTypes.ts';
 import type { CareerEffect, WorkContact, WorkInteraction, WorkplaceIssue, WorkplaceIssueKind } from './careerTypes.ts';
@@ -8,7 +8,7 @@ import { hasMetPlayer } from './introductions.ts';
 import { clamp } from './journal.ts';
 import { onMedicalLeave } from './medicalFunction.ts';
 import { npcProfile, npcRandom, remember } from './npcs.ts';
-import { communicationEnded, knownRelationship, openConcern, recordSocialExperience, takingSpace, trackConnection } from './relationships.ts';
+import { communicationEnded, knownRelationship, openConcern, recordSocialExperience, socialReturn, takingSpace, trackConnection } from './relationships.ts';
 import { findContact } from './school.ts';
 import { availability } from './socialContext.ts';
 import { isCurrentCoworker, isWorkContact } from './workplace.ts';
@@ -95,6 +95,7 @@ export function showWorkplaceOutcome(life: Life, title: string, outcome: Workpla
   });
   const after = life.career.current?.performance;
   if (before !== undefined && after !== undefined && before !== after) notice.meter = resultMeter('Performance', before, after);
+  return notice;
 }
 
 export function reportWorkplaceIssue(life: Life, reporter: WorkContact, issue: WorkplaceIssue, formal = false): WorkplaceOutcome {
@@ -121,6 +122,7 @@ export function performWorkplaceInteraction(life: Life, id: string, activity: Wo
   const name = person.name;
   const before = life.career.current!.performance;
   const topic = `work:${activity}`;
+  const returns = socialReturn(life, person.id, topic);
   life.usedActions.push(interactionKey(person, activity));
   trackConnection(life, person.id, topic);
   const unavailable = activity === 'report' || activity === 'argue' ? null : availability(life, person, { key: topic, demanding: activity === 'time' });
@@ -161,14 +163,16 @@ export function performWorkplaceInteraction(life: Life, id: string, activity: Wo
     `${name} was short with me and returned to their work before we got anywhere.` : activity === 'feedback' ?
       `${name} noted my ${before}% performance and asked me to review the usual targets before our next meeting.` :
       `${name} was polite, but kept the conversation brief.`;
-  showWorkplaceOutcome(life, item.label, { text, career: supportive ? { performance: improve ? 2 : 0, satisfaction: 1, stress: work ? -2 : 0 } :
+  const previous = relationshipSnapshot(life, person);
+  const notice = showWorkplaceOutcome(life, item.label, { text, career: supportive ? { performance: improve ? 2 : 0, satisfaction: 1, stress: work ? -2 : 0 } :
     negative ? { satisfaction: -1, stress: 2 } : undefined,
-    effects: supportive ? { happiness: work ? 1 : 2 } : negative ? { stress: 2 } : undefined,
-    bonds: [{ person, changes: supportive ? { trust: work ? 3 : 1, familiarity: work ? 1 : 3, affection: work ? 1 : 3 } :
-      negative ? { trust: -1, resentment: 3 } : { familiarity: 1 } }] });
-  if (supportive) {
-    recordSocialExperience(life, person, topic, .65, text, activity === 'help' ? 'support' : 'time', 1);
-    friendshipExperience(life, person, .65);
-  }
+    effects: supportive ? socialMood(life, (work ? 1 : 2) * returns) : negative ? { stress: 2 } : undefined,
+    bonds: [{ person, changes: supportive ? { trust: Math.round((work ? 3 : 1) * returns),
+      familiarity: Math.round((work ? 1 : 3) * returns), affection: Math.round((work ? 1 : 3) * returns) } :
+      negative ? { trust: -1, resentment: 3 } : { familiarity: Math.round(returns) } }] });
+  const quality = negative ? -.35 : (supportive ? .75 : .35) * returns;
+  recordSocialExperience(life, person, topic, quality, text, activity === 'help' ? 'support' : 'time', 1);
+  if (activity !== 'compliment') friendshipExperience(life, person, quality);
+  notice.relationships = [relationshipResult(life, person, previous)];
   return null;
 }

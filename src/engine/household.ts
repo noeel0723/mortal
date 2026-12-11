@@ -6,10 +6,15 @@ import type { Household, HouseholdAction } from './householdTypes.ts';
 import { postTransaction, record } from './journal.ts';
 import { ensureNpc, npcProfile, npcRandom, remember } from './npcs.ts';
 import { assetSaleQuote, ownedAssets } from './property.ts';
-import { communicationEnded, meaningfulTime, openConcern, relationshipEpisode, relationshipSatisfaction, stateFor, takingSpace, visitFee } from './relationships.ts';
+import { communicationEnded, meaningfulTime, openConcern, relationshipEpisode, relationshipSatisfaction, socialReturn, stateFor, successfulContact,
+  takingSpace, trackConnection, visitFee } from './relationships.ts';
+import { availability } from './socialContext.ts';
 import { findContact } from './school.ts';
 import { activeNpcCustody, caregiverAvailable, childPlacement } from './legalStatus.ts';
 import type { City, Contact, Life } from './types.ts';
+
+export const householdVacationFee = 2400;
+const custodyVisitKey = (id: string) => `custody-visit:${id}`;
 
 export function dependentChildren(life: Life) {
   return life.social.people.filter((person) => person.alive && person.age < 18 && Object.hasOwn(life.social.children, person.id));
@@ -266,6 +271,9 @@ export function householdIssue(life: Life, person: Contact, action: HouseholdAct
     }
     if (action.action === 'custody-visit') {
       if (person.city === life.character.city || custody.residence === 'shared') return 'Available when the parents live in different cities.';
+      if (life.usedActions.includes(custodyVisitKey(child.id)) || life.social.relationships[child.id]?.visit?.year === life.year) {
+        return 'A family visit is already arranged this year.';
+      }
       if (custody.residence === 'other' && life.character.bank < visitFee(life, child)) return 'Your balance does not cover the visit.';
       if (custody.residence === 'player' && npcProfile(life, person).savings < visitFee(life, child)) return 'The other parent cannot afford the trip right now.';
       return null;
@@ -286,7 +294,7 @@ export function householdIssue(life: Life, person: Contact, action: HouseholdAct
     if (action.action === 'deposit' && life.character.bank < action.amount) return 'Your balance does not cover this deposit.';
     if (action.action === 'withdraw' && playerJointSavings(life) < action.amount) return 'This exceeds your contributions to joint savings.';
   }
-  if (action.action === 'vacation' && (life.character.bank < 2400 || Math.min(life.character.attributes.health, person.health) < 40)) {
+  if (action.action === 'vacation' && (life.character.bank < householdVacationFee || Math.min(life.character.attributes.health, person.health) < 40)) {
     return 'A vacation requires $24 and enough health to travel.';
   }
   if (action.action === 'share-asset') {
@@ -305,6 +313,16 @@ export function applyHousehold(life: Life, action: HouseholdAction) {
   if (!person) return 'This person is unavailable.';
   const issue = householdIssue(life, person, action);
   if (issue) return issue;
+  const timeTogether = action.action === 'vacation' || action.action === 'anniversary';
+  const occasion = { key: timeTogether ? 'family-time' : `household:${action.action}`, location: timeTogether ? 'local' : 'remote',
+    demanding: timeTogether } as const;
+  const unavailable = timeTogether || action.action === 'custody-visit' ? availability(life, person, occasion) : null;
+  const returns = socialReturn(life, person.id, occasion.key);
+  if (timeTogether || action.action === 'custody-visit') trackConnection(life, person.id, occasion.key);
+  if (unavailable) {
+    recordNotice(life, 'family', 'Maybe Another Time', `I reached out to ${person.name}. ${unavailable.reason}`);
+    return null;
+  }
   const profile = ensureNpc(life, person);
   const random = npcRandom(life, `household:${person.id}:${action.action}`, life.year);
   const agreement = relationshipSatisfaction(life, person) * .69 + profile.traits.empathy * .25 + (profile.traits.loyalty - 50) * .1;
@@ -315,12 +333,16 @@ export function applyHousehold(life: Life, action: HouseholdAction) {
   }
   if (action.action === 'custody-visit') {
     const child = findContact(life, action.child)!;
+    life.usedActions.push(custodyVisitKey(child.id));
     const playerTravels = !childStaysWithPlayer(life, child.id);
     const cost = visitFee(life, child);
     if (playerTravels) {
       postTransaction(life, `Travel to visit ${child.name}`, -cost, 'relationships');
       stateFor(life, child.id).visit = { year: life.year, city: child.city };
-      meaningfulTime(life, child, 'support', 3);
+      const benefit = socialReturn(life, child.id, 'connection:visit');
+      trackConnection(life, child.id, 'connection:visit');
+      if (benefit >= .6) meaningfulTime(life, child, 'support', 3);
+      else successfulContact(life, child);
     } else profile.savings -= cost;
     const story = playerTravels ? `${person.name} and I made time for me to visit ${child.name} in ${child.city}.` :
       `${person.name} paid their own travel costs and came to see ${child.name} in ${child.city}.`;
@@ -377,15 +399,16 @@ export function applyHousehold(life: Life, action: HouseholdAction) {
     household.duties = profile.commitments > 3000 ? 'player' : (life.career.current?.hours ?? 0) > 42 ? 'partner' : 'shared';
     story = `${person.name} and I made a plan for chores, appointments, and childcare around our schedules.`;
   } else if (action.action === 'vacation') {
-    postTransaction(life, 'Family vacation', -2400, 'leisure');
+    postTransaction(life, 'Family vacation', -householdVacationFee, 'leisure');
     story = `I took a short family vacation with ${person.name}. We made time away from our routines.`;
   } else if (action.action === 'anniversary') story = `${person.name} and I celebrated our anniversary and remembered what had brought us together.`;
   else {
     if (profile.traits.ambition >= 72 && (life.career.current?.hours ?? 0) >= 45) openConcern(life, person.id, 'workload', 32);
     story = `${person.name} told me what they want from their career and how we could make room for both of our plans.`;
   }
-  meaningfulTime(life, person, 'support', 4);
-  if (action.action === 'vacation') relationshipEpisode(life, person.id, 'support', 12, story);
+  if (timeTogether && returns >= .6) meaningfulTime(life, person, 'time', 4);
+  else if (timeTogether) successfulContact(life, person);
+  if (action.action === 'vacation' && returns >= .6) relationshipEpisode(life, person.id, 'support', 12, story);
   remember(life, person, story);
   recordNotice(life, 'family', 'Household Plans', story);
   return null;

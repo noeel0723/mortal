@@ -1,9 +1,10 @@
 import { isTuitionDue } from './academics.ts';
 import { applyAcademicResponse, courseworkResponse, recordStudyPractice, studyPracticeBenefit } from './academicFeedback.ts';
-import { eventTitle, recordNotice, resultMeter } from './eventNotices.ts';
-import { changeBond, relationshipResult, relationshipSnapshot, tenseInteraction } from './activityEffects.ts';
+import { recordNotice } from './eventNotices.ts';
+import { changeBond, relationshipResult, relationshipSnapshot, socialMood, tenseInteraction } from './activityEffects.ts';
 import { clamp } from './journal.ts';
 import { hasMetPlayer } from './introductions.ts';
+import { activeNpcCustody } from './legalStatus.ts';
 import { interactionStory } from './relationshipStories.ts';
 import { communicationEnded, inPersonIssue, knownRelationship, openConcern, recordSocialExperience, successfulContact, takingSpace, trackConnection } from './relationships.ts';
 import { friendshipExperience } from './friendships.ts';
@@ -45,7 +46,7 @@ export const relationshipActivities = {
   'family-time': { groups: ['parent'], age: 3, bond: { affection: 5, familiarity: 5 }, effects: { happiness: 5, stress: -4 }, title: 'Time Together' },
   'ask-advice': { groups: ['parent'], age: 8, bond: { trust: 4, respect: 3 }, effects: { stress: -4, discipline: 1 }, title: 'A Little Advice' },
   compliment: { groups: ['parent', 'peer', 'educator', 'worker'], age: 6, bond: { affection: 4, respect: 2 }, title: 'A Kind Word' },
-  'hang-out': { groups: ['peer'], age: 6, bond: { affection: 5, familiarity: 6, compatibility: 2 }, effects: { happiness: 5, stress: -3 }, title: 'Time Together' },
+  'hang-out': { groups: ['peer', 'worker'], age: 6, bond: { affection: 5, familiarity: 6, compatibility: 2 }, effects: { happiness: 5, stress: -3 }, title: 'Time Together' },
   'study-together': { groups: ['peer'], age: 6, bond: { trust: 3, familiarity: 3 }, effects: { energy: -2 },
     academic: { performance: 2, attendance: 0, stress: -2 }, title: 'Study Partners' },
   'academic-help': { groups: ['educator'], age: 6, bond: { respect: 3, familiarity: 2 }, effects: { stress: -2 }, academic: { performance: 3, attendance: 2, stress: -4 }, title: 'Help with Coursework' },
@@ -73,7 +74,7 @@ export function contactIssue(life: Life, person: Contact, { allowUnmet = false }
   if (!person.alive) return 'This person is no longer available.';
   if (!allowUnmet && !hasMetPlayer(life, person.id)) return 'You haven’t met this person yet.';
   if (communicationEnded(life, person.id)) return 'Communication with this person has ended.';
-  if ('stage' in person && !person.friend && !isCurrentClassContact(life, person)) return 'This contact is from a previous class.';
+  if (activeNpcCustody(life, person.id)) return 'This person is unavailable through this contact option.';
   return null;
 }
 
@@ -92,6 +93,7 @@ export function relationshipIssue(life: Life, person: Contact, activity: Relatio
   if (takingSpace(life, person.id)) return 'They’ve asked for time apart.';
   if (!rule.groups.includes(contactGroup(person))) return 'This interaction is unavailable for this relationship.';
   if (life.character.age < rule.age) return `Available from age ${rule.age}.`;
+  if (life.character.age < 3 || person.age < 3) return 'Choose an activity suitable for a young child.';
   if (['family-time', 'hang-out', 'study-together', 'mess-with'].includes(activity)) {
     const location = inPersonIssue(life, person, activity === 'family-time' || activity === 'hang-out' ? 'local' : 'shared');
     if (location) return location;
@@ -104,7 +106,7 @@ export function relationshipIssue(life: Life, person: Contact, activity: Relatio
     if (life.character.bank === Number.MAX_SAFE_INTEGER) return 'Your balance cannot receive pocket money.';
     if (allowanceAmount(life, person) <= 0) return 'They cannot afford pocket money right now.';
   }
-  if (rule.academic) {
+  if (rule.academic || activity === 'mentor-guidance') {
     const enrollment = life.academic.enrollment;
     if (!enrollment || !canStudyWith(life, person)) return 'Available with your current class.';
     if (isTuitionDue(enrollment)) return 'Pay this year’s tuition to attend.';
@@ -121,21 +123,19 @@ export function performRelationshipActivity(life: Life, id: string, activity: Re
   const issue = relationshipIssue(life, person, activity);
   if (issue) return issue;
   const rule: Rule = relationshipActivities[activity];
-  const stats = Object.keys(rule.bond) as (keyof Contact['bond'])[];
-  const tracked = stats[0]!;
-  const previous = person.bond[tracked];
   const before = relationshipSnapshot(life, person);
   const profile = ensureNpc(life, person);
   const conflict = activity === 'insult' || activity === 'mess-with';
   const occasion = { key: activity, demanding: activity === 'family-time' || activity === 'hang-out' };
   const unavailable = conflict ? null : availability(life, person, occasion);
-  const outcome = contextualOutcome(life, person, occasion);
-  trackConnection(life, person.id, activity);
   if (unavailable) {
+    trackConnection(life, person.id, activity);
     const story = `I reached out to ${person.name}. ${unavailable.reason} ${unavailable.alternative ?? ''}`.trim();
     recordNotice(life, 'community', 'Maybe Another Time', story).relationships = [relationshipResult(life, person, before)];
     return null;
   }
+  const outcome = contextualOutcome(life, person, occasion);
+  trackConnection(life, person.id, activity);
   if (activity === 'academic-help' && life.academic.enrollment) {
     const enrollment = life.academic.enrollment;
     const response = courseworkResponse(life, enrollment, person, recordStudyPractice(life, activity));
@@ -167,11 +167,12 @@ export function performRelationshipActivity(life: Life, id: string, activity: Re
   }
   const difficult = activity === 'ask-allowance' ? payment === 0 : reception < 0;
   const story = interactionStory(life, person, activity, difficult) + (conflict ? '' : ` ${outcome.note}`);
-  if (reception > 0 && !conflict && ['family-time', 'hang-out', 'study-together', 'ask-advice'].includes(activity)) {
+  const sharedExperience = ['family-time', 'hang-out', 'study-together', 'ask-advice'].includes(activity);
+  if (outcome.successful && !conflict && sharedExperience) {
     recordSocialExperience(life, person, activity, reception, story, activity === 'ask-advice' ? 'support' : 'time', 5);
-  } else if (reception > 0) successfulContact(life, person);
+  } else if (outcome.successful && !conflict && (activity !== 'ask-allowance' || payment > 0)) successfulContact(life, person);
   remember(life, person, story, conflict || reception <= -.60);
-  if (!conflict) friendshipExperience(life, person, reception);
+  if (!conflict && (sharedExperience || reception < 0)) friendshipExperience(life, person, reception);
   const effects = { ...rule.effects };
   if (!conflict) {
     if (effects.discipline !== undefined && effects.discipline > 0) {
@@ -183,25 +184,16 @@ export function performRelationshipActivity(life: Life, id: string, activity: Re
         life.usedActions.push('social:discipline');
       } else delete effects.discipline;
     }
-    const moodCount = life.usedActions.filter((entry) => entry === 'social:mood').length;
-    const moodScale = reception > 0 ? (moodCount < 3 ? 1 : moodCount < 6 ? .5 : 0) : 1;
-    let gainedMood = false;
-    if (effects.happiness !== undefined) {
-      effects.happiness = Math.round(effects.happiness * reception * moodScale);
-      if (effects.happiness > 0) gainedMood = true;
-    }
-    if (effects.stress !== undefined) {
-      effects.stress = Math.round(effects.stress * reception * moodScale);
-      if (effects.stress < 0) gainedMood = true;
-    }
-    if (gainedMood) life.usedActions.push('social:mood');
+    const { happiness = 0, stress = 0 } = effects;
+    delete effects.happiness;
+    delete effects.stress;
+    Object.assign(effects, socialMood(life, happiness * reception, stress * reception));
   }
   const notice = recordNotice(life, rule.academic ? 'school' : group === 'parent' ? 'family' : group === 'worker' ? 'career' : 'community',
     rule.title, story, {
     ...effects,
     ...(payment > 0 ? { bank: payment } : {}),
   });
-  notice.meter = resultMeter(eventTitle(tracked), previous, person.bond[tracked]);
   notice.relationships = [relationshipResult(life, person, before)];
   return null;
 }

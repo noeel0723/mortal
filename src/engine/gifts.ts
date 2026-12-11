@@ -4,11 +4,12 @@ import type { Gift } from '../data/gifts.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
 import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
 import { interestsMatch } from './hobbies.ts';
+import { contactIssue } from './interactions.ts';
 import { clamp } from './journal.ts';
 import { romanceHistory } from './love.ts';
 import { isFamily, npcProfile, npcRandom, remember } from './npcs.ts';
 import { localExpense } from './pricing.ts';
-import { activeFor, communicationEnded, relationshipMemory, socialReturn, successfulContact, takingSpace, togetherInPerson, trackConnection } from './relationships.ts';
+import { activeFor, relationshipMemory, socialReturn, successfulContact, takingSpace, togetherInPerson, trackConnection } from './relationships.ts';
 import { findContact } from './school.ts';
 import { pickStory } from './stories.ts';
 import type { Contact, Life } from './types.ts';
@@ -36,7 +37,8 @@ export function giftOffers(life: Life, person: Contact, refresh: number) {
 
 export function giftIssue(life: Life, person: Contact, gift?: Gift) {
   if (life.character.causeOfDeath || life.pending) return 'Resolve the current life event first.';
-  if (!person.alive || communicationEnded(life, person.id)) return 'This person is unavailable.';
+  const unavailable = contactIssue(life, person);
+  if (unavailable) return unavailable;
   if (life.character.age < 3) return 'Available from age 3.';
   if (takingSpace(life, person.id)) return 'They’ve asked for time apart.';
   if (gift && life.character.bank < giftPrice(life, person, gift)) return 'Your balance does not cover this gift.';
@@ -65,7 +67,7 @@ export function giveGift(life: Life, id: string, item: string) {
   const before = relationshipSnapshot(life, person);
   const score = giftAppreciation(life, person, gift);
   const returns = socialReturn(life, id, 'gift');
-  const warmth = Math.round((score >= 75 ? 6 : score >= 53 ? 3 : score >= 32 ? 0 : -2) * returns);
+  const warmth = Math.round(score >= 75 ? 6 * returns : score >= 53 ? 3 * returns : score >= 32 ? 0 : -2);
   const response = score >= 75 ? ['They lit up as soon as they opened it.', 'They told me it was exactly their sort of thing.'] :
     score >= 53 ? ['They thanked me and looked pleased.', 'They smiled and said they appreciated the thought.'] :
       score >= 32 ? ['They thanked me politely. It wasn’t quite their taste.', 'They appreciated the gesture more than the gift itself.'] :

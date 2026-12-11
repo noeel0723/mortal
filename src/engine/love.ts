@@ -3,7 +3,7 @@ import { contextualStyle } from './personalStyle.ts';
 import { venueFor } from '../data/localVenues.ts';
 import { policyForCity } from '../data/nationalPolicies.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
-import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
+import { relationshipResult, relationshipSnapshot, socialMood } from './activityEffects.ts';
 import { cinemaInterests, cinemaListing, cinemaMinAge, cinemaParticipationIssue, screeningPrice } from './cinema.ts';
 import { leisureBudgetIssue, useLeisureAllowance } from './lifestyleProgress.ts';
 import { entertainmentLocationIssue, recordEntertainment, recreationOutcome } from './entertainment.ts';
@@ -246,6 +246,11 @@ export function endRomance(life: Life, person: Contact, text: string, reason: No
   if (divorce) relationshipMemory(life, person.id, 'divorce', -12, true, { text, source: 'experienced' });
   relationshipEpisode(life, person.id, divorce ? 'divorce' : 'breakup', -12, text);
   person.bond.affection = clamp(person.bond.affection - 12);
+  if ('friend' in person && person.friend && !profile.formerFriend) {
+    profile.formerFriend = true;
+    profile.friendship = { stage: 'former', changed: life.year, experiences: profile.friendship?.experiences ?? 0,
+      reason: reason === 'betrayal' || reason === 'conflict' ? 'conflict' : 'player' };
+  }
   relationshipEnded(life, person.id, reason);
 }
 
@@ -397,6 +402,13 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
     const interest = attraction(life, person);
     const intention = datingIntent(life, person, 'date');
     const chance = Math.min(90, interest + intention.adjustment);
+    const returns = socialReturn(life, person.id, 'flirt');
+    const unavailable = availability(life, person, { key: 'flirt', location: 'local' });
+    if (unavailable) {
+      trackConnection(life, person.id, 'flirt');
+      recordNotice(life, 'community', 'Maybe Another Time', `I approached ${person.name}. ${unavailable.reason}`);
+      return null;
+    }
     const welcomed = intention.allowed && interest > 0 && npcRandom(life, `flirt:${person.id}`, life.year).next() * 100 < chance;
     life.usedActions.push(`flirt:${person.id}`);
     trackConnection(life, person.id, 'flirt');
@@ -411,13 +423,19 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
       `${person.name} politely brushed off my flirting. I respected the boundary and moved on.`,
     ], {});
     if (welcomed) {
-      person.bond.affection = clamp(previous + 3);
+      person.bond.affection = clamp(previous + Math.round(3 * returns));
       successfulContact(life, person);
-      effect = { happiness: 1 };
+      effect = socialMood(life, returns);
     }
   } else if (action.action === 'ask' || action.action === 'propose') {
     const proposing = action.action === 'propose';
     const venue = action.action === 'ask' ? action.venue ?? 'park' : 'park';
+    const unavailable = availability(life, person, { key: action.action, location: 'local', demanding: !proposing });
+    if (unavailable) {
+      trackConnection(life, person.id, action.action);
+      recordNotice(life, 'community', 'Maybe Another Time', `I reached out to ${person.name}. ${unavailable.reason}`);
+      return null;
+    }
     const mutualInterest = attraction(life, person);
     const intention = datingIntent(life, person, proposing ? 'engage' : 'date');
     const history = Math.min(10, profile.conflicts * 2);
@@ -443,7 +461,7 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
       person.bond.familiarity = clamp(person.bond.familiarity + 3);
       successfulContact(life, person);
       if (date.outcome === 'positive') meaningfulTime(life, person, 'time', 0, 'first-date');
-      effect = { bank: -firstDatePrice(life, person, venue), happiness: warmth };
+      effect = { bank: -firstDatePrice(life, person, venue), ...socialMood(life, warmth) };
     } else if (accepted) {
       story = pickStory(life, `proposal-accepted:${person.id}`, [
         `I asked ${person.name} to marry me, and they said yes with a bright smile.`,
@@ -489,17 +507,17 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
     const tier = 'tier' in action ? action.tier : undefined;
     const film = 'film' in action ? action.film : undefined;
     const socialKey = activity === 'movie' ? 'shared-recreation' : activity;
-    const unavailable = activity === 'movie' && availability(life, person, { key: socialKey, location: 'local', demanding: true });
-    if (activity === 'movie') life.usedActions.push(`partner-screening:${person.id}:${film ?? unspecifiedScreening}`);
+    const unavailable = availability(life, person, { key: socialKey, location: 'local', demanding: true });
     if (unavailable) {
       trackConnection(life, person.id, socialKey);
-      recordNotice(life, 'community', 'Plans Fell Through', `I invited ${person.name} to the cinema. ${unavailable.reason}`);
+      recordNotice(life, 'community', 'Plans Fell Through', `I invited ${person.name} to spend time together. ${unavailable.reason}`);
       return null;
     }
+    if (activity === 'movie') life.usedActions.push(`partner-screening:${person.id}:${film ?? unspecifiedScreening}`);
     const outing = partnerDateOutcome(life, person, activity, tier, film);
     const returns = activity === 'movie' ? Math.min(socialReturn(life, person.id, socialKey), socialReturn(life, person.id, 'movie')) :
       socialReturn(life, person.id, activity);
-    const warmth = Math.round((outing.quality >= 80 ? 6 : outing.quality >= 62 ? 3 : outing.quality >= 42 ? 0 : -3) * returns);
+    const warmth = Math.round(outing.quality >= 80 ? 6 * returns : outing.quality >= 62 ? 3 * returns : outing.quality >= 42 ? 0 : -3);
     title = dateActivities[activity].label;
     story = outing.story;
     const label = { date: 'Date Enjoyment', dinner: 'Dinner Enjoyment', movie: 'Movie Enjoyment' }[activity];
@@ -521,15 +539,15 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
         city: person.city, sequence, party: { mode: 'partner', guests: [recreationGuest(person)], cost } }, outcome, topics };
       story += outcome === 'disappointed' ? ' The screening itself wasn’t to my taste.' :
         outcome === 'favorite' ? ' I was still thinking about the film on the way home.' : '';
-      effect = { happiness: outcome === 'favorite' ? Math.ceil(3 * benefit) : outcome === 'enjoyed' ? 2 * benefit : outcome === 'disappointed' ? -1 : 0 };
-    } else effect = { bank: -cost, happiness: Math.sign(warmth) * 2 };
+      effect = socialMood(life, outcome === 'favorite' ? Math.ceil(3 * benefit) : outcome === 'enjoyed' ? 2 * benefit : outcome === 'disappointed' ? -1 : 0);
+    } else effect = { bank: -cost, ...socialMood(life, Math.sign(warmth) * 2) };
     romanceHistory(life, person.id, story);
   } else {
     const item = dateActivities[action.action];
     title = item.label;
     story = partnerConversationStory(life, person, action.action);
-    const { accepted, impact: resistance } = responseScale(life, person, action.action);
-    if (action.action === 'future' && profile.datingGoal) {
+    const { accepted, impact: resistance, reason } = responseScale(life, person, action.action);
+    if (accepted && action.action === 'future' && profile.datingGoal) {
       const goal = datingGoals[profile.datingGoal].label.toLowerCase();
       story = pickStory(life, `future-goal:${person.id}:${profile.datingGoal}`, [
         `${person.name} told me their priority was ${goal}. We talked openly about what that could mean for us.`,
@@ -537,7 +555,7 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
         `${person.name} and I compared what we wanted long-term, and they shared that ${goal} mattered most to them.`,
       ], {});
     }
-    if (!accepted) story += ' It didn’t land as I’d hoped. They needed space to think.';
+    if (!accepted) story = `I reached out to ${person.name}. ${reason ?? 'They needed time to think.'}`;
     person.bond.affection = clamp(previous + Math.round(item.affection * resistance));
     person.bond.trust = clamp(person.bond.trust + Math.round(item.trust * resistance));
     if (resistance >= .4) {
@@ -547,11 +565,11 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
         repairRelationship(life, person, Math.round(8 * resistance), 'apology');
         person.bond.resentment = clamp(person.bond.resentment - Math.round(7 * resistance));
       }
-    } else if (action.action === 'future' && Math.abs(profile.traits.ambition - life.character.attributes.discipline) >= 45) {
+    } else if (!accepted && !reason && action.action === 'future' && Math.abs(profile.traits.ambition - life.character.attributes.discipline) >= 45) {
       openConcern(life, person.id, 'goals', 38);
     }
     romanceHistory(life, person.id, story);
-    effect = { happiness: Math.round(3 * resistance) };
+    effect = socialMood(life, 3 * resistance);
   }
   remember(life, person, story);
   const notice = movie ? recordEntertainment(life, 'community', title, story, movie.receipt, movie.outcome, movie.receipt.party!.cost, effect) :

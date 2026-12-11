@@ -3,6 +3,9 @@ import type { ReactNode } from 'react';
 import { entertainmentTitles } from '../src/data/entertainment';
 import { money } from '../src/i18n/en';
 import { recreationSequence } from '../src/engine/lifestyleProgress';
+import { isFamily } from '../src/engine/npcs';
+import { activeFor } from '../src/engine/relationships';
+import { isCurrentCoworker, isWorkContact } from '../src/engine/workplace';
 import { personalProjects } from '../src/engine/personalHobbies';
 import { contactRole } from '../src/contactView';
 import type { InteractionRow } from '../src/contactView';
@@ -15,6 +18,7 @@ import type { Contact, Life } from '../src/engine/types';
 import { useGame } from './browserStore';
 import { DetailDialog } from './detailDialog';
 import { FlatDirectory, MenuRow } from './playDirectory';
+import { Portrait } from './portraits';
 import { Button, Feedback, Icon, Rows } from './ui';
 
 type GroupChoice = 'single' | 'family' | 'group';
@@ -432,6 +436,8 @@ export function ContactActivities({ life, person, timeOptions, children }: {
   const issue = recreationContactIssue(life, person);
   const outing = !issue ? sharedCategories.find((activity) => canPlanContactOuting(life, person, activity)) : undefined;
   const projects = !issue && personalProjects(life).some((item) => item.status === 'completed');
+  const category = activeFor(life, person.id) ? 'Love' : isFamily(life, person.id) ? 'Family' :
+    isWorkContact(person) && isCurrentCoworker(life, person) ? 'Workplace' : 'Relationships';
   return <>
     {(!!outing || timeOptions.length > 0 || projects || !!children) && <section className="contact-activities">
       <h2>Activities</h2>
@@ -443,12 +449,20 @@ export function ContactActivities({ life, person, timeOptions, children }: {
           onClick={() => { clearMessage(); setDialog('project'); }} />}
       </FlatDirectory>
     </section>}
-    {dialog === 'time' && !life.pending && !life.notices.length && <DetailDialog title="Spend Time Together" eventCategory="Relationships" titleIcon={<Icon name="together" />} variant="activity" onDismiss={() => setDialog(undefined)}>
-      <FlatDirectory label="Ways to spend time together">
-        {timeOptions.map(({ label, icon, detail, action }) => <MenuRow key={label} title={label} icon={icon} detail={detail} disabled={busy}
-          onClick={() => void dispatch(action).then((saved) => { if (saved) setDialog(undefined); })} />)}
-        {outing && <MenuRow title="Choose an Outing" icon="together" chevron onClick={() => setDialog('outing')} />}
-      </FlatDirectory>
+    {dialog === 'time' && !life.pending && !life.notices.length && <DetailDialog title="Spend Time Together" eventCategory={category}
+      titleIcon={<Icon name="together" />} variant="activity" onDismiss={() => setDialog(undefined)}
+      identity={<div className="detail-identity gift-identity">
+        <Portrait appearance={person.appearance} age={person.age} gender={person.gender} focusFace label={`Portrait of ${person.name}`} />
+        <div><strong>{person.name}</strong><p>{contactRole(person, life)}</p></div>
+      </div>}>
+      <div className="event-options">
+        {timeOptions.map(({ label, icon, detail, action }) => <div key={label} className="relationship-choice">
+          <Button icon={icon} kind="primary" disabled={busy}
+            onClick={() => void dispatch(action).then((saved) => { if (saved) setDialog(undefined); })}>{label}</Button>
+          {detail && <small>{detail}</small>}
+        </div>)}
+        {outing && <Button icon="together" kind="primary" disabled={busy} onClick={() => setDialog('outing')}>Choose an Outing</Button>}
+      </div>
     </DetailDialog>}
     {dialog === 'outing' && outing && <RecreationTogetherDialog
       life={life}

@@ -1252,6 +1252,8 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
   background: var(--white);
 }
 .love-dialog-options > .play-row:last-child { border-bottom: 0; }
+.relationship-choice { display: grid; gap: .26rem; text-align: center; }
+.relationship-choice small { color: var(--muted); }
 .event-death-cause { display: grid; gap: .1rem; text-align: center; margin: 0 0 .9rem; }
 .event-death-cause span { color: var(--muted); font-size: .76rem; }
 .event-death-cause strong { font-size: .9rem; }

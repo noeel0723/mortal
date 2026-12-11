@@ -6,7 +6,8 @@ import { GiftPicker } from '../../src/components/giftPicker';
 import { Portrait } from '../../src/components/portrait';
 import { ActionButton, DataRow, Heading, Page, Section, shared } from '../../src/components/ui';
 import { contactBondRows, contactConnectionGroups, contactHistory, contactMenus, contactProfileRows, contactRole, contactSpendTimeOptions,
-  isRelationshipConflictAction, isSpendTimeAction } from '../../src/contactView';
+  isRelationshipConflictAction, isSpendTimeAction, relationshipPayment } from '../../src/contactView';
+import type { InteractionRow } from '../../src/contactView';
 import { householdGroups } from '../../src/householdView';
 import { communicationEnded, relationshipSatisfaction, relationshipStatus } from '../../src/engine/relationships';
 import { genderLabels } from '../../src/data/veyra';
@@ -16,6 +17,7 @@ import { playerGender } from '../../src/engine/identity';
 import { findContact } from '../../src/engine/school';
 import { profileHealthRows } from '../../src/healthView';
 import { relationshipDialog, relationshipOverview } from '../../src/socialView';
+import { money } from '../../src/i18n/en';
 import type { RelationshipDialogKind } from '../../src/socialView';
 import { useGame } from '../../src/stores/game';
 import { space } from '../../src/theme/tokens';
@@ -31,6 +33,7 @@ export default function Person() {
   const giftRound = useRef(0);
   const [giftShop, setGiftShop] = useState<{ person: string; round: number }>();
   const [expanded, setExpanded] = useState<{ person: string; title: string }>();
+  const [confirmation, setConfirmation] = useState<{ person: string; item: InteractionRow }>();
   if (!slot) return null;
   const life = slot.life;
   const { character } = life;
@@ -68,10 +71,16 @@ export default function Person() {
   const household = person ? householdGroups(life, person) : [];
   const giftUnavailable = person ? giftIssue(life, person) : null;
   const dialog = person && selection?.person === person.id ? relationshipDialog(life, person, selection.kind, selection.round) : undefined;
+  const confirm = person && confirmation?.person === person.id ? confirmation.item : undefined;
+  const payment = confirm && person ? relationshipPayment(life, person, confirm.action) : undefined;
+  const runContactAction = (item: InteractionRow) => {
+    if (person && relationshipPayment(life, person, item.action) !== undefined) setConfirmation({ person: person.id, item });
+    else void dispatch(item.action);
+  };
   const actionRow = (item: (typeof interactions)[number]) => <ActionButton key={item.label} icon={item.icon} label={item.label}
     detail={item.issue ?? item.detail} disabled={busy || !!item.issue} onPress={() => {
       if (item.dialog && person) setSelection({ person: person.id, kind: item.dialog, round: item.dialog === 'movie' ? cinemaRound.current++ : 0 });
-      else void dispatch(item.action);
+      else runContactAction(item);
     }} />;
   return (
     <Page inGame>
@@ -80,7 +89,7 @@ export default function Person() {
       {person ? <>
         <ActionButton icon="person" label={person.name} onPress={() => setProfileId(person.id)}
           leading={<Portrait appearance={person.appearance} age={person.age} gender={person.gender} />}
-          detail={person.alive ? `Age ${person.age} · ${relationshipStatus(life, person)}` : 'Deceased'} />
+          detail={person.alive ? [`Age ${person.age}`, person.occupation, relationshipStatus(life, person)].filter(Boolean).join(' · ') : 'Deceased'} />
         {person.alive && <DetailMeter label="Relationship" value={relationshipSatisfaction(life, person)} />}
         {(time.length > 0 || activities.length > 0 || showGift) && <Section title="Activities">
           {time.length > 0 && <ActionButton icon="together" label="Spend Time Together" onPress={() => setSpendTimeId(person.id)} />}
@@ -100,7 +109,7 @@ export default function Person() {
           onPress={() => setExtraId(extraId === person.id ? undefined : person.id)} />}
         {extraId === person.id && extras.map(({ title, rows }) => <Section key={title} title={title}>
           {rows.map((item) => <ActionButton key={item.label} icon={item.icon} label={item.label} detail={item.issue ?? undefined}
-            disabled={busy || !!item.issue} onPress={() => void dispatch(item.action)} />)}
+            disabled={busy || !!item.issue} onPress={() => runContactAction(item)} />)}
         </Section>)}
         {household.map(({ title, summary, controls }) => {
           const open = expanded?.person === person.id && expanded.title === title;
@@ -108,7 +117,7 @@ export default function Person() {
             <ActionButton icon="files" label={open ? 'Hide Options' : 'Manage Options'} detail={summary}
               onPress={() => setExpanded(open ? undefined : { person: person.id, title })} />
             {open && controls.map((item) => <ActionButton key={item.label} icon={item.icon} label={item.label}
-              detail={item.issue ?? item.detail} disabled={busy || !!item.issue} onPress={() => void dispatch(item.action)} />)}
+              detail={item.issue ?? item.detail} disabled={busy || !!item.issue} onPress={() => runContactAction(item)} />)}
           </Section>;
         })}
         {dialog && <DetailModal title={dialog.title} open onDismiss={() => setSelection(undefined)}>
@@ -119,6 +128,13 @@ export default function Person() {
         {spendTimeId === person.id && <DetailModal title="Spend Time Together" open onDismiss={() => setSpendTimeId(undefined)}>
           {time.map(({ label, icon, detail, action }) => <ActionButton key={label} label={label} icon={icon} detail={detail} disabled={busy}
             onPress={() => void dispatch(action).then((saved) => { if (saved) setSpendTimeId(undefined); })} />)}
+        </DetailModal>}
+        {confirm && payment !== undefined && !life.pending && !life.notices.length && <DetailModal title={confirm.label} open onDismiss={() => setConfirmation(undefined)}>
+          <Text style={shared.strong}>{person.name}</Text>
+          <DataRow label="Cost" value={money(payment)} />
+          <DataRow label="Your Balance" value={money(character.bank)} />
+          <ActionButton icon={confirm.icon} label="Confirm" variant="primary" disabled={busy || character.bank < payment}
+            onPress={() => { setConfirmation(undefined); void dispatch(confirm.action); }} />
         </DetailModal>}
         {giftShop?.person === person.id && <GiftPicker life={life} person={person} round={giftShop.round} busy={busy}
           onCancel={() => setGiftShop(undefined)} onGive={(gift) => {

@@ -115,13 +115,15 @@ export function acquaintanceGroupTitle(life: Life, source: AcquaintanceSource, g
 export function socialRole(life: Life, person: Contact) {
   const relationship = romanceFor(life, person.id);
   if (relationship?.status === 'married') return { woman: 'Wife', man: 'Husband', nonbinary: 'Spouse' }[person.gender];
-  if (relationship) return romanceLabels[relationship.status];
+  if (relationship && relationship.ended === null) return romanceLabels[relationship.status];
   const relative = familyRole(life, person);
   if (relative) return relative;
   if (communicationEnded(life, person.id)) return 'Communication Ended';
+  const status = friendshipLabel(life, person);
+  if (status !== 'Former Friend' && 'friend' in person && person.friend && !npcProfile(life, person).formerFriend) return status;
+  if (relationship) return romanceLabels[relationship.status];
   if (casualConnection(life, person.id)) return 'Keeping in Touch';
   if (lostContact(life, person)) return 'Lost Contact';
-  const status = friendshipLabel(life, person);
   return status === 'Acquaintance' && !isWorkAcquaintance(person) ? person.role : status;
 }
 
@@ -136,7 +138,7 @@ export function personalityLabels(life: Life, person: Contact) {
 }
 
 export function familyTreeGroups(life: Life) {
-  const groups = relationshipGroups(life);
+  const groups = relationshipGroups(life, false, true);
   const pastInLaws = new Set(life.social.romances.filter(({ status, person, wedding }) => status !== 'married' &&
     (wedding !== null || relationshipState(life, person)?.milestones.marriage)).flatMap(({ person }) => life.social.parents[person] ?? []));
   return [
@@ -217,16 +219,15 @@ export function relationshipOverview(life: Life, person: Contact) {
 }
 
 export function relationshipCareControls(life: Life, person: Contact): Control[] {
-  if (!person.alive || life.character.age < 18 || person.age < 18 || communicationEnded(life, person.id)) return [];
-  if (!knownRelationship(life, person)) {
-    const profile = npcProfile(life, person);
-    if (profile.formerFriend && visibleConcerns(life, person.id).length) return [
-      care(life, person, 'discuss', 'Discuss Concerns', 'thoughts'), care(life, person, 'reconcile', 'Try to Reconcile', 'thanks'),
-    ];
-    return (profile.firstMeeting?.place?.kind === 'travel' || countryOf(person.city) !== countryOf(life.character.city)) && !togetherInPerson(life, person) ? [
-      care(life, person, 'phone', 'Call', 'phone'), care(life, person, 'message', 'Send a Message', 'loveLetter'),
-    ] : [];
-  }
+  const age = Math.min(life.character.age, person.age);
+  if (!person.alive || age < 6 || communicationEnded(life, person.id)) return [];
+  const known = knownRelationship(life, person);
+  const repair = age >= 13 && visibleConcerns(life, person.id).length > 0 && (known || friendshipLabel(life, person) === 'Former Friend');
+  if (age < 18 || !known) return [
+    ...(!togetherInPerson(life, person) ? [care(life, person, 'phone', 'Call', 'phone'), care(life, person, 'video', 'Video Call', 'camera'),
+      care(life, person, 'message', 'Send a Message', 'loveLetter')] : []),
+    ...(repair ? [care(life, person, 'discuss', 'Discuss Concerns', 'thoughts'), care(life, person, 'reconcile', 'Try to Reconcile', 'thanks')] : []),
+  ];
   const active = activeFor(life, person.id);
   const early = earlyConnection(life, person.id) || (casualConnection(life, person.id) && !active);
   const hasConcern = visibleConcerns(life, person.id).length > 0;

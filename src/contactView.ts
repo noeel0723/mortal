@@ -21,8 +21,13 @@ import { vehicleGiftAge } from './engine/property.ts';
 import { askForCarIssue, askForMotorcycleIssue, ownedCars, ownedMotorcycles } from './engine/vehicles.ts';
 import { introductionIssue, possibleIntroduction, socialCircle } from './engine/socialGraph.ts';
 import { romanceFor } from './engine/love.ts';
-import { activeFor, casualConnection, communicationEnded, earlyConnection, relationshipCondition, relationshipSatisfaction, relationshipState, sharedMeetingPlace, togetherInPerson } from './engine/relationships.ts';
-import { connectionControls, contactContexts, friendshipContexts, parentTendency, perceivedConnection } from './engine/connectionActions.ts';
+import { casualConnection, communicationEnded, counselingFee, earlyConnection, relationshipCondition, relationshipSatisfaction,
+  relationshipState, sharedMeetingPlace, togetherInPerson, visitFee } from './engine/relationships.ts';
+import { connectionControls, contactContexts, familySupportAmount, friendshipContexts, parentTendency, perceivedConnection } from './engine/connectionActions.ts';
+import { parenting } from './engine/familyLife.ts';
+import { friendshipStage } from './engine/friendships.ts';
+import { childStaysWithPlayer, householdVacationFee } from './engine/household.ts';
+import { childEducationSupport } from './engine/npcEducation.ts';
 import { familyRelation } from './engine/kinship.ts';
 import { lastNameOf } from './engine/familyNames.ts';
 import { findContact } from './engine/school.ts';
@@ -174,6 +179,27 @@ export function contactBondRows(person: Contact) {
 
 export type InteractionRow = { label: string; icon: Emoji; detail?: string; issue: string | null; action: Action; dialog?: RelationshipDialogKind };
 
+export function relationshipPayment(life: Life, person: Contact, action: Action) {
+  if (action.type === 'relationship-care') {
+    if (action.action === 'visit') return visitFee(life, person);
+    if (action.action === 'counseling') return counselingFee;
+  }
+  if (action.type === 'parent-child' && parenting[action.action].cost) return parenting[action.action].cost;
+  if (action.type === 'connection') {
+    if (action.action === 'money') return familySupportAmount;
+    if (action.action === 'support-university') return childEducationSupport(life, person)?.gap || undefined;
+  }
+  if (action.type === 'household') {
+    if (action.action === 'vacation') return householdVacationFee;
+    if (action.action === 'deposit') return action.amount;
+    if (action.action === 'custody-visit') {
+      const child = findContact(life, action.child);
+      if (child && !childStaysWithPlayer(life, child.id)) return visitFee(life, child);
+    }
+  }
+  return undefined;
+}
+
 export function isSpendTimeAction(action: Action) {
   return action.type === 'talk' || action.type === 'share-hobby' ||
     (action.type === 'interact' && (action.activity === 'family-time' || action.activity === 'hang-out')) ||
@@ -211,7 +237,7 @@ export function contactInteractions(life: Life, person: Contact) {
   const blocked = life.character.causeOfDeath ? 'This life has already ended.' :
     life.pending ? 'Resolve the pending decision first.' : null;
   const rows: InteractionRow[] = [];
-  const reconnect = npcProfile(life, person).formerFriend;
+  const reconnect = friendshipStage(life, person) === 'former';
   if (isWorkContact(person) && isCurrentCoworker(life, person)) {
     for (const activity of assignedWorkInteractions(person)) {
       if (activity === 'time' && (!person.friend || reconnect)) rows.push({
@@ -250,8 +276,8 @@ export function contactInteractions(life: Life, person: Contact) {
     rows.push({ label: reconnect ? 'Reconnect' : 'Become Friends', icon: 'relationships', detail: 'Ask how they feel about becoming friends.',
       issue: blocked ?? befriendIssue(life, person.id), action: { type: 'befriend', person: person.id } });
   }
-  const partner = activeFor(life, person.id);
-  if (person.age >= 3 && !earlyConnection(life, person.id) && (partner ? togetherInPerson(life, person) : !casualConnection(life, person.id))) rows.push({ label: 'Have a Conversation', icon: 'talk', detail: 'Catch up and get to know each other.',
+  if (person.age >= 3 && !earlyConnection(life, person.id) && !casualConnection(life, person.id) &&
+      (togetherInPerson(life, person) || Math.min(life.character.age, person.age) < 6)) rows.push({ label: 'Have a Conversation', icon: 'talk', detail: 'Catch up and get to know each other.',
     issue: blocked ?? talkIssue(life, person.id), action: { type: 'talk', person: person.id } });
   if (canShareHobby(life, person)) for (const id of sharedHobbies(life, person)) {
     rows.push({ label: `Practice ${skills[id].name} Together`, icon: skills[id].icon, detail: 'Develop a shared interest.',

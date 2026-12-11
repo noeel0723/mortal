@@ -1,5 +1,5 @@
 import { assetById } from './data/shops.ts';
-import { dependentChildren, householdIssue, jointTitle } from './engine/household.ts';
+import { dependentChildren, householdIssue, householdVacationFee, jointTitle } from './engine/household.ts';
 import type { HouseholdAction } from './engine/householdTypes.ts';
 import { contributions, custodyArrangements } from './engine/householdTypes.ts';
 import { assetSaleQuote, ownedAssets } from './engine/property.ts';
@@ -28,7 +28,7 @@ export function householdGroups(life: Life, person: Contact) {
       control({ ...target, action: 'responsibilities' }, 'Discuss Responsibilities', 'work', household?.duties === 'shared' ? 'Shared duties' :
         household?.duties === 'player' ? 'You handle most duties' : household?.duties === 'partner' ? 'Your spouse handles most duties' : undefined),
       control({ ...target, action: 'career' }, 'Discuss Career Plans', 'career'),
-      control({ ...target, action: 'vacation' }, 'Plan a Family Vacation', 'train', money(2400)),
+      control({ ...target, action: 'vacation' }, 'Plan a Family Vacation', 'train', money(householdVacationFee)),
       control({ ...target, action: 'anniversary' }, 'Celebrate an Anniversary', 'calendar'),
       control({ ...target, action: 'planning' }, 'Discuss Family Planning', 'family', household?.familyPlan ?
         (household.familyPlan.answer === 'ready' ? 'Ready to keep planning' : 'Prefers to wait') : undefined),

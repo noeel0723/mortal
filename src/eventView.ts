@@ -76,8 +76,7 @@ export type ActivityResultContext =
 
 const invertedBarTerms = /\b(stress|fatigue|strain|pain|resentment)\b/i;
 const resultStatOrder = ['health', 'happiness', 'smarts', 'looks', 'athleticism', 'discipline', 'stress', 'creativity', 'charisma', 'reputation'] as const;
-const bondPriority = ['affection', 'trust', 'resentment', 'respect', 'familiarity', 'compatibility'] as const satisfies readonly (keyof Contact['bond'])[];
-const bondKeySet = new Set<string>(bondPriority);
+const bondKeySet = new Set(['affection', 'trust', 'resentment', 'respect', 'familiarity', 'compatibility']);
 
 function resultBarTone(value: number, inverted = false): 'high' | 'mid' | 'low' {
   if (inverted) return value <= 35 ? 'high' : value <= 65 ? 'mid' : 'low';
@@ -684,29 +683,17 @@ export function eventPopup(life: Life): EventPopup | undefined {
   };
   const activeMeter = notice.meter && notice.meter.label !== 'Energy' ? notice.meter : undefined;
   const meterKey = activeMeter?.label.toLowerCase();
-  if (notice.relationships?.length === 1) {
+  if (notice.title === 'Time With Everyone') {
+    for (const rel of notice.relationships ?? []) {
+      const label = findContact(life, rel.person)?.name ?? 'Relationship';
+      resultBars.push(makeResultBar(rel.person, label, rel.after, { delta: rel.after - rel.before || undefined }));
+    }
+  } else if (notice.relationships?.length === 1) {
     const rel = notice.relationships[0]!;
     if (activeMeter && !bondKeySet.has(meterKey!)) {
       pushBar('meter', activeMeter.label, activeMeter.value, { delta: activeMeter.change });
     }
     pushBar(rel.person, 'Relationship', rel.after, { delta: rel.after - rel.before });
-    const bondEntries = (Object.entries(rel.bond ?? {}) as [keyof Contact['bond'], { before: number; after: number }][])
-      .filter(([, change]) => change && change.after !== change.before)
-      .sort(([keyA, changeA], [keyB, changeB]) => {
-        const trackedA = keyA === meterKey ? 1 : 0;
-        const trackedB = keyB === meterKey ? 1 : 0;
-        if (trackedA !== trackedB) return trackedB - trackedA;
-        const diff = Math.abs(changeB.after - changeB.before) - Math.abs(changeA.after - changeA.before);
-        if (diff !== 0) return diff;
-        return bondPriority.indexOf(keyA) - bondPriority.indexOf(keyB);
-      });
-    for (const [key, change] of bondEntries) {
-      if (resultBars.length >= 3) break;
-      pushBar(`bond-${key}`, eventTitle(key), change.after, {
-        inverted: key === 'resentment',
-        delta: change.after - change.before,
-      });
-    }
   } else if (notice.relationships && notice.relationships.length > 1) {
     if (activeMeter) {
       pushBar('meter', activeMeter.label, activeMeter.value, { delta: activeMeter.change });

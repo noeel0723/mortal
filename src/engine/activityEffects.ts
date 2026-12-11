@@ -1,7 +1,7 @@
 import { clamp } from './journal.ts';
 import { relationshipSatisfaction } from './relationships.ts';
 import type { ConnectionKind } from './connectionActions.ts';
-import type { Contact, Life, RelationshipResult } from './types.ts';
+import type { Contact, Effect, Life, RelationshipResult } from './types.ts';
 
 type BondEffect = Partial<Contact['bond']>;
 export type ActivityEffect = { bond: BondEffect; happiness?: number; stress?: number };
@@ -63,6 +63,17 @@ export function changeBond(person: Contact, effects: BondEffect, weight: number)
 
 export function tenseInteraction(person: Contact, weight: number) {
   if (weight <= -.35) changeBond(person, { affection: -2, trust: -4, resentment: 4 }, -weight);
+}
+
+export function socialMood(life: Life, happiness = 0, stress = 0): Effect {
+  const count = life.usedActions.filter((entry) => entry === 'social:mood').length;
+  const scale = count < 3 ? 1 : count < 6 ? .5 : 0;
+  const mood = Math.round(happiness > 0 ? happiness * scale : happiness);
+  const pressure = Math.round(stress < 0 ? stress * scale : stress);
+  if (mood > 0 && life.character.attributes.happiness < 100 || pressure < 0 && life.character.attributes.stress > 0) {
+    life.usedActions.push('social:mood');
+  }
+  return { ...(mood && { happiness: mood }), ...(pressure && { stress: pressure }) };
 }
 
 export function relationshipSnapshot(life: Life, person: Contact) {

@@ -2,7 +2,7 @@ import { homeEntertainment, venueEntertainment } from '../data/entertainment.ts'
 import { entertainmentInterest, readingInterest } from '../data/interests.ts';
 import { books } from '../data/localSocial.ts';
 import { money } from '../i18n/en.ts';
-import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
+import { relationshipResult, relationshipSnapshot, socialMood } from './activityEffects.ts';
 import { cinemaInterests, cinemaListing, cinemaParticipationIssue, cinemaRotation, screeningPrice } from './cinema.ts';
 import { cinemaVenue, entertainmentCity, entertainmentIssue, entertainmentLocationIssue, entertainmentOptions, recordEntertainment, recreationOutcome } from './entertainment.ts';
 import { recordNotice } from './eventNotices.ts';
@@ -626,8 +626,8 @@ function settleShared(life: Life, plan: SharedPlan, initiated: boolean, approved
   groupSocialLinks(life, acceptedPeople, option.venue ? `at ${option.venue}` : 'during a shared activity');
   const notice = recordEntertainment(life, 'community', plan.mode === 'family' ? 'Family Recreation' : 'Shared Entertainment', story,
     { kind: 'entertainment', activity: plan.activity, ref: plan.ref, city, sequence, party }, outcome, cost,
-    { happiness: outcome === 'favorite' ? Math.ceil(3 * benefit) : outcome === 'enjoyed' ? Math.ceil(2 * benefit) : outcome === 'disappointed' && benefit > 0 ? -1 : 0,
-      stress: outcome === 'favorite' || outcome === 'enjoyed' ? -Math.ceil(2 * benefit) : 0 });
+    socialMood(life, outcome === 'favorite' ? Math.ceil(3 * benefit) : outcome === 'enjoyed' ? Math.ceil(2 * benefit) :
+      outcome === 'disappointed' && benefit > 0 ? -1 : 0, outcome === 'favorite' || outcome === 'enjoyed' ? -Math.ceil(2 * benefit) : 0));
   notice.relationships = relationships;
   if (cost === 0) {
     const sponsor = hostTreated ?? parentFunded;

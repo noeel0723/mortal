@@ -1,6 +1,6 @@
 import { fullName } from './personNames.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
-import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
+import { relationshipResult, relationshipSnapshot, socialMood } from './activityEffects.ts';
 import { adoptionCandidates, adoptionIssue, adoptChild } from './adoption.ts';
 import { supportChildHobby } from './childSkills.ts';
 import { advanceFamilyNetwork } from './familyNetwork.ts';
@@ -214,8 +214,8 @@ export function applyFamily(life: Life, action: FamilyAction) {
   const unavailable = action.action !== 'care' && availability(life, person, activity);
   const outcome = contextualOutcome(life, person, activity);
   trackConnection(life, person.id, activity.key);
-  if (unavailable) {
-    recordNotice(life, 'family', 'Maybe Another Time', `${name} wasn’t ready to do this right now. ${unavailable.reason}`).relationships =
+  if (unavailable || action.action === 'lesson' && !outcome.successful) {
+    recordNotice(life, 'family', 'Maybe Another Time', `${name} wasn’t ready to do this right now.${unavailable ? ` ${unavailable.reason}` : ''}`).relationships =
       [relationshipResult(life, person, previous)];
     return null;
   }
@@ -229,7 +229,8 @@ export function applyFamily(life: Life, action: FamilyAction) {
     support: [`I listened to ${name} and asked what kind of help they wanted.`, `I checked in with ${name} after a hard day and let them talk at their own pace.`],
     future: [`I talked with ${name} about what they wanted to try next year.`, `I helped ${name} think about one step they could take toward a goal.`],
   };
-  const hobby = action.action === 'hobby' || action.action === 'lesson' ? supportChildHobby(life, person, action.action === 'lesson') : undefined;
+  const hobby = impact > 0 && (action.action === 'hobby' || action.action === 'lesson') ?
+    supportChildHobby(life, person, action.action === 'lesson') : undefined;
   const base = pickStory(life, `parenting:${person.id}:${action.action}`, stories[action.action]);
   const story = `${base}${hobby ? ` They chose to work on ${hobby.name}.` : ''} ${outcome.note}`;
   person.bond.trust = clamp(before + Math.round(item.trust * impact));
@@ -241,8 +242,8 @@ export function applyFamily(life: Life, action: FamilyAction) {
   recordSocialExperience(life, person, activity.key, impact, story, 'support', 3);
   if (impact < -.4) openConcern(life, person.id, 'parenting', 34);
   remember(life, person, story);
-  const notice = recordNotice(life, 'family', item.label, story, { happiness: Math.round(3 * impact), bank: -item.cost }, action.action === 'lesson' ? 'training' : 'relationships');
-  notice.meter = hobby ? resultMeter(hobby.name, hobby.before, hobby.proficiency) : resultMeter('Trust', before, person.bond.trust);
+  const notice = recordNotice(life, 'family', item.label, story, { ...socialMood(life, 3 * impact), bank: -item.cost }, action.action === 'lesson' ? 'training' : 'relationships');
+  if (hobby) notice.meter = resultMeter(hobby.name, hobby.before, hobby.proficiency);
   notice.relationships = [relationshipResult(life, person, previous)];
   return null;
 }

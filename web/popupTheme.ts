@@ -50,6 +50,7 @@ const categoryMap: Readonly<Record<string, PopupTheme>> = {
   career: themes.navy,
   occupation: themes.navy,
   work: themes.navy,
+  workplace: themes.navy,
   relationships: themes.pink,
   family: themes.pink,
   community: themes.pink,

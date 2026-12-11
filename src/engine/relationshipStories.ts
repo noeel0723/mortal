@@ -1,14 +1,24 @@
 import { jobById } from '../data/jobs.ts';
+import { familyRelation } from './kinship.ts';
 import type { RelationshipActivity } from './interactions.ts';
 import type { ConnectionKind } from './connectionActions.ts';
-import { activeFor } from './relationships.ts';
+import { activeFor, relationshipIdleYears, sharesRelationshipHome } from './relationships.ts';
+import { npcProfile } from './npcs.ts';
+import { isCurrentClassContact } from './school.ts';
 import { conversationContext } from './socialNarratives.ts';
 import { pickStory } from './stories.ts';
 import type { Contact, Life, Person, SchoolContact } from './types.ts';
-import { isWorkContact } from './workplace.ts';
+import { isCurrentCoworker, isWorkContact } from './workplace.ts';
 
 export function connectionStory(life: Life, person: Contact, kind: ConnectionKind, topic: string, reaction: string, weight: number, caregiver?: string) {
   const { name, id } = person;
+  const toddler = Math.min(life.character.age, person.age) < 3;
+  if (toddler && (kind === 'play' || kind === 'child-play' || kind === 'comfort' || kind === 'child-comfort')) {
+    return pickStory(life, `connection:${id}:${kind}`, kind.includes('comfort') ? [
+      `I shared a quiet moment with ${name} and things felt calmer afterward.`,
+      `I sat with ${name} until the fuss had passed.`,
+    ] : [`I played a little game of peekaboo with ${name}.`, `I sat beside ${name} as we turned the pages of a picture book.`], true);
+  }
   const visit = caregiver ? `I went with ${caregiver} to visit ${name}.` : `I visited ${name}.`;
   const play = Math.min(life.character.age, person.age) < 7 ? [
     `${name} and I built a tower together. We laughed when it fell and decided to build it again.`,
@@ -110,7 +120,7 @@ function parentConversation(life: Life, parent: Person) {
     'which neighborhood spot makes the best snacks',
     'what we would do on a rainy day with nowhere to be',
     'who played better, Ronaldo or Messi',
-    'the best meal we ever made together',
+    'a meal we thought would be fun to make together',
     'a small job around the house I wanted to learn to do',
     'how our neighborhood used to look',
     ...(age >= 12 ? ['what I was like as a child', 'the things we remember differently about my childhood'] : []),
@@ -149,7 +159,7 @@ export function conversationStory(life: Life, person: Contact, remote = false) {
   const young = Math.min(life.character.age, person.age) < 8;
   let stories: string[];
   if (isWorkContact(person)) {
-    const active = life.career.current?.employerId === person.employerId;
+    const active = isCurrentCoworker(life, person);
     const topics = active ? [
       'how the week at work was going',
       'which lunch spots are worth the walk from work',
@@ -172,18 +182,20 @@ export function conversationStory(life: Life, person: Contact, remote = false) {
     `I talked with ${person.name} about a book that changed their mind about something.`,
   ];
   else if (person.role === 'Mother' || person.role === 'Father') stories = parentConversation(life, person);
-  else if ('stage' in person && (person.role === 'Teacher' || person.role === 'Professor')) stories = teacherConversation(person);
+  else if ('stage' in person && (person.role === 'Teacher' || person.role === 'Professor') && isCurrentClassContact(life, person)) stories = teacherConversation(person);
   else {
     const byRole: Partial<Record<typeof context, string[]>> = {
       'parent-child': young ? ['a drawing they wanted to show me', 'which animal we should look for at the park'] :
         ['a decision we each remembered differently', 'how much space to leave for trying things independently'],
       grandparent: ['what the neighborhood was like when they were young', 'the story behind an old family photo', 'a recipe they learned from someone in the family'],
-      sibling: ['a game we used to make up at home', 'what we each remember about a family trip', 'which household rule we would rewrite first'],
+      sibling: ['a small piece of family news', 'what we each hoped to do next', 'the family rules we would write differently'],
       'extended-family': ['where a family tradition started', 'someone we both hoped to see at the next family gathering'],
       friend: young ? ['a secret hideout we could make out of pillows', 'which game to play next'] :
         ['a recommendation we had been saving for each other', 'a plan we kept saying we would get around to making'],
       acquaintance: ['what we liked about the neighborhood', 'something we had each been curious to try nearby'],
-      classmate: ['which part of our last class surprised us', 'how we were getting on with the latest class project'],
+      classmate: 'stage' in person && isCurrentClassContact(life, person) ?
+        ['which part of our last class surprised us', 'how we were getting on with schoolwork'] :
+        ['what had changed since we were in class together', 'how our plans had changed since we last saw each other at school'],
       partner: ['what we noticed the first time we met', 'a small tradition we wanted to keep', 'what would make a busy week easier for both of us'],
     };
     const topics = Math.min(life.character.age, person.age) < 12 ? [
@@ -209,8 +221,14 @@ export function conversationStory(life: Life, person: Contact, remote = false) {
 export function timeTogetherStory(life: Life, person: Contact, remote = false, used?: Set<string>) {
   const { age, city } = life.character;
   const name = person.name;
+  const relation = familyRelation(life, person.id);
+  const profile = npcProfile(life, person);
+  const familiar = profile.friendsSince !== null && !profile.formerFriend && life.year - profile.friendsSince >= 4;
+  const atHome = sharesRelationshipHome(life, person);
   let stories: string[];
-  if (remote) {
+  if (remote && person.age < 3) {
+    stories = [`I called to check how ${name} was doing.`, `I checked in from a distance to see how ${name}’s day had gone.`];
+  } else if (remote) {
     stories = [
       `I caught up with ${name} on a video call and we showed each other what our day looked like.`,
       `I called ${name} from a quiet spot. An ordinary check-in turned into a long catch-up.`,
@@ -218,12 +236,27 @@ export function timeTogetherStory(life: Life, person: Contact, remote = false, u
       `I caught up with ${name} over the phone while the sun went down.`,
       `${name} and I shared our favorite moments of the week on a call.`,
     ];
+    if (person.role === 'Child' && person.age >= 18) stories.push(`I called ${name} to hear how they were getting on with their own plans.`);
+    if (familiar && relationshipIdleYears(life, person) >= 2) stories.push(`It had been a while since I’d heard from ${name}. We settled back into our usual rhythm over the phone.`);
+  } else if (atHome) {
+    stories = [`I spent a quiet afternoon at home with ${name}.`, `I set aside some time at home with ${name}, and we took the afternoon at our own pace.`];
+    if (Math.min(age, person.age) < 8) stories.push(`I made up a silly story with ${name} and we both laughed at the ending.`);
+    else stories.push(`I caught up with ${name} at home and heard how their week had gone.`);
+  } else if (relation === 'grandparent' || person.age >= 65 || person.health < 55) {
+    stories = [`I sat down with ${name} for a quiet catch-up.`, `I asked ${name} what had been on their mind and stayed to listen.`];
+    if (relation === 'grandparent') stories.push(`I listened while ${name} told me how things were when they were younger.`);
+  } else if (relation === 'sibling' || relation === 'half-sibling' || relation === 'step-sibling') {
+    stories = [`I swapped family news with ${name} and we each shared what we wanted to do next.`,
+      `I spent an afternoon with ${name}. We started out talking about family, then drifted into our own plans.`];
   } else if (person.role === 'Child') {
     stories = person.age < 5 ? [
       `I read a picture book with ${name}, and we stayed on the page with the biggest animals.`,
       `I rolled a soft ball back and forth with ${name} on the living room rug.`,
       `I took ${name} to the park and we stopped to watch a pair of ducks.`,
       `I stacked blocks with ${name} and laughed when our tower fell over.`,
+    ] : person.age >= 18 ? [
+      `I caught up with ${name} on what had been changing in their life.`,
+      `I met ${name} for a meal and heard about the plans they’d been making on their own.`,
     ] : [
       `I let ${name} choose what we made for lunch and helped them try out their recipe.`,
       `I went for a walk with ${name} and asked them to show me their favorite spot nearby.`,
@@ -232,14 +265,14 @@ export function timeTogetherStory(life: Life, person: Contact, remote = false, u
     ];
   } else if (activeFor(life, person.id)) {
     stories = [
-      `I cooked dinner with ${name}, and we played the music we used to listen to together.`,
+      `I cooked dinner with ${name}, and we took turns choosing something to listen to.`,
       `${name} and I took a walk at sunset and talked about where we first met.`,
       `I shared pastries with ${name} and took turns choosing places to visit next weekend.`,
       `I wandered through a small gallery with ${name} and learned which piece they would take home.`,
       `I spent a quiet evening with ${name} putting together a puzzle and sharing stories.`,
     ];
   } else if (isWorkContact(person)) {
-    stories = life.career.current?.employerId === person.employerId ? [
+    stories = isCurrentCoworker(life, person) ? [
       `I had coffee with ${name} after work and we stayed until the café was nearly empty.`,
       `I ate lunch with ${name} in the park instead of staying at work.`,
       `I took the long way home with ${name} after work so we could keep talking.`,
@@ -249,7 +282,7 @@ export function timeTogetherStory(life: Life, person: Contact, remote = false, u
       `I went for a walk with ${name} and we caught up on life since our days as co-workers.`,
       `I shared a picnic with ${name} and talked about the things we do outside work now.`,
     ];
-  } else if (!('friend' in person)) {
+  } else if (relation === 'parent' || relation === 'step-parent') {
     const parent = `my ${person.role.toLowerCase()}, ${name},`;
     stories = age < 6 ? [
       `I built a blanket fort with ${parent} and we read a story inside it.`,
@@ -282,6 +315,8 @@ export function timeTogetherStory(life: Life, person: Contact, remote = false, u
       ...(age >= 18 ? [`I joined ${name} at a local café for a long catch-up.`] : []),
     ];
   }
+  if (!remote && familiar && !atHome) stories.push(`I caught up with ${name}. After years of knowing each other, it felt easy to talk.`);
+  if (!remote && profile.formerFriend) stories.push(`I sat down with ${name} after some time apart. We kept the conversation easy and took it slowly.`);
   if (!remote && 'hobby' in person) stories.push(`I spent an afternoon ${person.hobby} with ${name}.`);
   const pattern = (story: string) => story.replaceAll(name, '{person}');
   const unused = used && stories.filter((story) => !used.has(pattern(story)));
@@ -291,11 +326,10 @@ export function timeTogetherStory(life: Life, person: Contact, remote = false, u
 }
 
 export function friendshipStory(life: Life, person: Contact) {
-  const where = isWorkContact(person) ? 'at work' : 'stage' in person ? 'in class' : 'in the neighborhood';
   return pickStory(life, `${person.id}:friendship`, [
-    `I became friends with ${person.name} after we found something in common ${where}.`,
-    `I became friends with ${person.name} when a short chat ${where} turned into a long one.`,
-    `I became friends with ${person.name} after we agreed to hang out away from the people we usually see ${where}.`,
+    `I asked ${person.name} if we could start thinking of each other as friends. They were glad I’d brought it up.`,
+    `${person.name} and I decided we’d like to make more time for each other as friends.`,
+    `I told ${person.name} I’d like us to be friends. They said they felt the same way.`,
   ]);
 }
 
@@ -319,8 +353,8 @@ export function interactionStory(life: Life, person: Contact, activity: Relation
   }
   if (activity === 'family-time' || activity === 'hang-out' || activity === 'work-break') return timeTogetherStory(life, person);
   const { name, role } = person;
-  const compliment = isWorkContact(person) ? ['how clearly they explain a difficult task', 'how calm they stay on busy days', 'how easy they are to work with'] :
-    role === 'Teacher' || role === 'Professor' ? ['how patient they are when someone has a question', 'how memorable their examples are', 'how much easier they make a difficult subject'] :
+  const compliment = isWorkContact(person) && isCurrentCoworker(life, person) ? ['how clearly they explain a difficult task', 'how calm they stay on busy days', 'how easy they are to work with'] :
+    'stage' in person && (role === 'Teacher' || role === 'Professor') ? ['how patient they are when someone has a question', 'how memorable their examples are', 'how clearly they explain things'] :
       role === 'Mother' || role === 'Father' ? ['how good they are at making people feel welcome', 'how well their new outfit suits them', 'how thoughtful they are about the little things'] :
         ['their sense of humor', 'how their outfit suited them', 'how easy they are to talk to'];
   const stories = {

@@ -36,7 +36,7 @@ import { respondToMedicalCare } from './medicalCare.ts';
 import { professionalEvent } from './careerTypes.ts';
 import { finishProfessionalTraining } from './professionalDevelopment.ts';
 import { answerProfessionalDecision, offerProfessionalDecision } from './professionalDecisions.ts';
-import { relationshipResult, relationshipSnapshot } from './activityEffects.ts';
+import { relationshipResult, relationshipSnapshot, socialMood } from './activityEffects.ts';
 import { applyFamilyDriving, offerFirstDrivingLessons } from './familyDriving.ts';
 import {
   applyAskForCar, applyAskForMotorcycle, applyDriveVehicle, offerParentalVehicleGift, processDeferredParentalVehicleGift,
@@ -45,7 +45,7 @@ import {
 import { ageFamilyOpportunities, applyFamily, deliverPregnancies } from './familyLife.ts';
 import { lastNameOf, respondToSurname } from './familyNames.ts';
 import { applyFertility } from './fertility.ts';
-import { advanceFriendships, friendshipExperience, friendshipResponse } from './friendships.ts';
+import { advanceFriendships, friendshipExperience, friendshipResponse, friendshipStage } from './friendships.ts';
 import { giveGift } from './gifts.ts';
 import { advanceIllnesses, startIllness, visitHealthcare } from './health.ts';
 import { performMedical } from './advancedMedical.ts';
@@ -383,7 +383,8 @@ export function talkIssue(life: Life, id: string) {
 export function befriendIssue(life: Life, id: string) {
   const person = findContact(life, id);
   if (!person || !('friend' in person) || !canMakeFriend(person)) return 'You can only befriend a classmate or co-worker.';
-  if (person.friend && !life.social.profiles[person.id]?.formerFriend) return 'You are already friends.';
+  if (Math.min(life.character.age, person.age) < 5) return 'Available when both of you are at least age 5.';
+  if (person.friend && friendshipStage(life, person) !== 'former') return 'You are already friends.';
   const issue = contactIssue(life, person);
   if (issue) return issue;
   if (isWorkContact(person) && !person.friend && person.bond.affection <= coworkerAcquaintanceThreshold) {
@@ -770,13 +771,14 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       }
       const item = activities[activity];
       const academic = isAcademicActivity(activity);
+      const socialSessions = activity === 'socialize' ? life.usedActions.filter((key) => key === activity).length : 0;
       const beforeGrades = life.academic.enrollment?.performance ?? 0;
       if (academic && life.academic.enrollment) {
         const effect = academicEffects[activity];
         const enrollment = life.academic.enrollment;
         const practice = activity === 'study' || activity === 'library' || activity === 'exams';
-        const benefit = practice ? recordStudyPractice(life, activity) : 1;
-        if (!life.usedActions.includes(activity)) life.usedActions.push(activity);
+        const benefit = practice ? recordStudyPractice(life, activity) : activity === 'socialize' ? Math.max(0, 1 - socialSessions * .5) : 1;
+        if (activity === 'socialize' ? socialSessions < 2 : !life.usedActions.includes(activity)) life.usedActions.push(activity);
         if (activity === 'study') enrollment.studyEffort = (enrollment.studyEffort ?? 0) + 1;
         enrollment.performance = clamp(enrollment.performance + Math.round(effect.performance * benefit));
         if (effect.performance || activity === 'study') enrollment.performanceRecorded = true;
@@ -794,6 +796,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
         if (count < 4 && benefit > 0) incidentalPractice(life, 'writing', 1, 25);
         effects = { smarts: Math.ceil(Math.max(0, 2 - Math.floor(count / 2)) * benefit), happiness: count < 4 ? Math.ceil(benefit) : 0 };
       }
+      if (activity === 'socialize') effects = socialMood(life, (effects.happiness ?? 0) * Math.max(0, 1 - socialSessions * .5));
       const story = activityStory(life, activity);
       record(life, academic ? 'school' : 'life', activity === 'go-to-library' ? `${venueFor(life.character.city, 'library').name}: ${story}` : story, effects);
       if (activity === 'study' && life.academic.enrollment) {
@@ -807,7 +810,6 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       const issue = talkIssue(life, action.person);
       if (issue) return { error: issue };
       const person = findContact(life, action.person)!;
-      const previousAffection = person.bond.affection;
       const before = relationshipSnapshot(life, person);
       const shared = sharedHobbies(life, person)[0];
       const occasion = { key: 'conversation', location: 'remote' } as const;
@@ -831,13 +833,8 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       if (!unavailable) recordSocialExperience(life, person, occasion.key, reception, story);
       if (!unavailable && reception > 0) discloseRecreationPreference(life, person);
       friendshipExperience(life, person, reception);
-      const moodCount = life.usedActions.filter((entry) => entry === 'social:mood').length;
-      const moodScale = reception > 0 ? (moodCount < 3 ? 1 : moodCount < 6 ? .5 : 0) : 1;
-      const happinessGain = Math.round(3 * reception * moodScale);
-      if (reception > 0 && happinessGain > 0) life.usedActions.push('social:mood');
       const notice = recordNotice(life, isWorkContact(person) ? 'career' : 'friend' in person ? 'community' : 'family',
-        'A Conversation', story, happinessGain ? { happiness: happinessGain } : {});
-      notice.meter = resultMeter('Affection', previousAffection, person.bond.affection);
+        'A Conversation', story, socialMood(life, 3 * reception));
       notice.relationships = [relationshipResult(life, person, before)];
       break;
     }

@@ -259,10 +259,9 @@ export function Play({ life, page, personId, go, home, newLife }: {
         {popup.enjoyment && <div className="event-enjoyment">
           {popup.enjoyment.map(({ key, label, value }) => <PageMeter key={key} label={label} value={value} />)}
         </div>}
-        {popup.relationships?.map(({ id, name, before, after, bond }) => {
+        {popup.relationships?.map(({ id, name, before, after }) => {
           const result = <><PageMeter label="Relationship" value={after} />
-            <p className="event-result-change">{before}% → {after}% ({resultChange(after - before)})</p>
-            {bond.length > 0 && <Rows items={bond} />}</>;
+            {before !== after && <p className="event-result-change">{before}% → {after}% ({resultChange(after - before)})</p>}</>;
           return popup.relationships!.length === 1 ? <div key={id} className="event-result-meter">{result}</div> :
             <details key={id} className="event-result-meter"><summary>{name} · {resultChange(after - before)}</summary>{result}</details>;
         })}

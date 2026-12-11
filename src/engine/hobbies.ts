@@ -1,7 +1,8 @@
 import { libraryHobbies } from '../data/libraryEvents.ts';
 import { isSkillId, physicalSkill, skills } from '../data/skills.ts';
 import type { SkillId } from '../data/skills.ts';
-import { recordNotice, resultMeter } from './eventNotices.ts';
+import { recordNotice } from './eventNotices.ts';
+import { relationshipResult, relationshipSnapshot, socialMood } from './activityEffects.ts';
 import { entertainmentCity, entertainmentLocationIssue, recordEntertainment } from './entertainment.ts';
 import { discoverInterest } from './interests.ts';
 import { leisureBudgetIssue, useLeisureAllowance } from './lifestyleProgress.ts';
@@ -115,6 +116,7 @@ export function spendTimeOnHobby(life: Life, person: Contact, id: SkillId) {
   const story = `${opening} ${note}`;
   const bond = person.bond;
   const before = bond.affection;
+  const snapshot = relationshipSnapshot(life, person);
   const bondScale = priorShared === 0 ? 1 : .5;
   const affectionDelta = outcome.weight > 0 ? Math.round(4 * outcome.weight * bondScale) : Math.round(4 * outcome.weight);
   bond.affection = clamp(before + affectionDelta);
@@ -122,15 +124,16 @@ export function spendTimeOnHobby(life: Life, person: Contact, id: SkillId) {
   const { benefit, sequence } = useLeisureAllowance(life);
   if (benefit > 0 && outcome.weight >= .35 && hobbyParticipationCount(life, id) === 0) incidentalPractice(life, id, 1, 45);
   remember(life, person, story, outcome.weight <= -.60);
-  recordSocialExperience(life, person, occasion.key, outcome.weight, story);
-  friendshipExperience(life, person, outcome.weight);
+  const effective = outcome.weight > 0 ? outcome.weight * bondScale : outcome.weight;
+  recordSocialExperience(life, person, occasion.key, effective, story);
+  friendshipExperience(life, person, effective);
   const moodScale = outcome.weight > 0 ? benefit : benefit > 0 ? 1 : 0;
   const enjoyment = outcome.weight > .7 ? 'favorite' : outcome.weight >= .35 ? 'enjoyed' : outcome.weight <= -.35 ? 'disappointed' : 'quiet';
   recordEntertainment(life, 'community', 'A Shared Interest', story, {
     kind: 'entertainment', activity: 'shared-hobby', ref: id, city: entertainmentCity(life), sequence,
     party: { mode: isFamily(life, person.id) ? 'family' : 'social', guests: [recreationGuest(person)], unitPrice: 0, cost: 0 },
-  }, enjoyment, 0, { happiness: Math.round(3 * outcome.weight * moodScale), stress: Math.round(-2 * outcome.weight * moodScale) })
-    .meter = resultMeter('Affection', before, bond.affection);
+  }, enjoyment, 0, socialMood(life, 3 * outcome.weight * moodScale, -2 * outcome.weight * moodScale))
+    .relationships = [relationshipResult(life, person, snapshot)];
   noteHobbyParticipation(life, id);
   discoverInterest(life, topic, enjoyment, 'shared-hobby');
   learnNpcPreference(life, person, [topic], outcome.weight);

@@ -97,7 +97,10 @@ export default function GameLayout() {
         {popup.enjoyment && <View style={[styles.result, styles.enjoyment]}>
           {popup.enjoyment.map(({ key, label, value }) => <DetailMeter key={key} label={label} value={value} enjoyment />)}
         </View>}
-        {popup.meter && <View style={styles.result}>
+        {popup.relationships?.length ? popup.resultBars?.map((bar) => <View key={bar.key} style={styles.result}>
+          <DetailMeter label={bar.label} value={bar.value} />
+          {!!bar.delta && <Text style={styles.resultChange}>{resultChange(bar.delta)}</Text>}
+        </View>) : popup.meter && <View style={styles.result}>
           <DetailMeter label={popup.meter.label} value={popup.meter.value} />
           <Text style={styles.resultChange}>{resultChange(popup.meter.change)}</Text>
         </View>}

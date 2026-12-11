@@ -1,16 +1,17 @@
 import { recordNotice } from './eventNotices.ts';
-import { changeBond, connectionEffects, relationshipResult, relationshipSnapshot, tenseInteraction } from './activityEffects.ts';
+import { changeBond, connectionEffects, relationshipResult, relationshipSnapshot, socialMood, tenseInteraction } from './activityEffects.ts';
 import type { ActivityEffect } from './activityEffects.ts';
 import { friendshipExperience } from './friendships.ts';
 import { visibleCase } from './healthTypes.ts';
 import { familyRelation } from './kinship.ts';
+import { caregiverAvailable, legalCaregivers } from './legalStatus.ts';
 import { clamp, postTransaction } from './journal.ts';
 import { ensureNpc, isFamily, npcProfile, npcRandom, remember } from './npcs.ts';
 import { activeNpcUnion } from './npcUnions.ts';
 import { approveChildEducation, childEducationSupport } from './npcEducation.ts';
 import { money } from '../i18n/en.ts';
 import { activeFor, communicationEnded, inPersonIssue, openConcern, recordConnectionPerspective, recordSocialExperience, relationshipCondition, relationshipGrace,
-  relationshipEpisode, relationshipMemory, relationshipState, stateFor, takingSpace, togetherInPerson, trackConnection } from './relationships.ts';
+  relationshipEpisode, relationshipIdleYears, relationshipMemory, relationshipState, stateFor, takingSpace, togetherInPerson, trackConnection } from './relationships.ts';
 import { findContact } from './school.ts';
 import { hasMetPlayer, metThroughNightlife } from './introductions.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
@@ -78,6 +79,7 @@ export type ConnectionKind = keyof typeof options;
 export type ConnectionAction = { type: 'connection'; person: string; action: ConnectionKind; educationAmount?: number };
 
 const materialKey = (id: string, kind: ConnectionKind) => `family-request:${id}:${kind}`;
+export const familySupportAmount = 1200;
 
 function visitCaregiver(life: Life) {
   return life.family.find((parent) => parent.alive && parent.age >= 18 && !inPersonIssue(life, parent) &&
@@ -124,6 +126,7 @@ export function friendshipContexts(life: Life, person: Contact) {
 function roleOptions(life: Life, person: Contact): ConnectionKind[] {
   const type = familyRelation(life, person.id);
   const age = life.character.age;
+  if (age < 3) return caregiverAvailable(life, person) && legalCaregivers(life).includes(person.id) ? ['play', 'comfort'] : [];
   if (type === 'parent' || type === 'step-parent') {
     if (age < 13) return ['play', 'toy', 'help', 'comfort'];
     if (age < 18) return ['permission', 'school', 'problems', 'future', 'rules'];
@@ -158,21 +161,22 @@ export function connectionIssue(life: Life, person: Contact, kind: ConnectionKin
     return null;
   }
   if (!person.alive || communicationEnded(life, person.id) || takingSpace(life, person.id)) return 'Respect their communication boundaries.';
-  if (life.character.age < 3) return 'Available from age 3.';
+  if (life.character.age < 3 && !roleOptions(life, person).includes(kind)) return 'Only simple activities with a caregiver are available at this age.';
   if (kind === 'mark-close' || kind === 'mark-distant') return null;
   if (!roleOptions(life, person).includes(kind)) return 'This interaction isn’t appropriate for this relationship.';
   const item: Option = options[kind];
   if (item.place && inPersonIssue(life, person)) return inPersonIssue(life, person);
   if (kind === 'visit' && life.character.age < 8 && !visitCaregiver(life)) return 'A caregiver needs to come along for this visit.';
-  if (kind === 'play' && !isFamily(life, person.id)) return 'Available with family.';
+  if (kind === 'play' && !isFamily(life, person.id) && !legalCaregivers(life).includes(person.id)) return 'Available with family or a caregiver.';
+  if (kind === 'comfort' && life.character.age < 3 && inPersonIssue(life, person, 'local')) return 'Your caregiver needs to be there with you.';
   if (kind === 'support-university') {
     const support = childEducationSupport(life, person);
     if (!support) return npcProfile(life, person).familyStudies ? 'This program’s tuition is already funded.' : 'There is no current education funding request.';
     if (life.character.age < 18 || life.character.bank < support.gap) return `This contribution requires ${money(support.gap)} in available cash.`;
     return null;
   }
-  if (item.money === 'give' && (life.character.age < 18 || life.character.bank < 1200)) return 'Available to adults with $12 to contribute.';
-  if ((item.money === 'request' || item.money === 'toy') && npcProfile(life, person).savings < (item.money === 'toy' ? 350 : 1200)) return 'They cannot cover this expense.';
+  if (item.money === 'give' && (life.character.age < 18 || life.character.bank < familySupportAmount)) return 'Available to adults with $12 to contribute.';
+  if ((item.money === 'request' || item.money === 'toy') && npcProfile(life, person).savings < (item.money === 'toy' ? 350 : familySupportAmount)) return 'They cannot cover this expense.';
   if ((item.money === 'request' || item.money === 'toy') && life.usedActions.includes(materialKey(person.id, kind))) return 'They already helped with this request this year.';
   if (kind === 'secret' && (life.character.age < 13 || person.age < 13 || person.bond.trust < 50)) return 'Share this with a friend you trust.';
   if (kind === 'appointment' && !life.illnesses.some((item) => item.patient === person.id && visibleCase(item))) return 'They don’t need help with an appointment right now.';
@@ -186,7 +190,8 @@ export function connectionControls(life: Life, person: Contact) {
     [...roleOptions(life, person), 'mark-close', 'mark-distant', ...archiveActions];
   const management: ConnectionKind[] = ['archive', 'unarchive', 'mark-close', 'mark-distant', 'end-friendship', 'reconnect'];
   const support: ConnectionKind[] = ['money', 'funding', 'emotional', 'help', 'care', 'appointment', 'support-university', 'comfort', 'child-comfort'];
-  return kinds.filter((kind) => life.character.age >= 3 || kind === 'memorial' || kind === 'archive' || kind === 'unarchive').map((kind) => {
+  return kinds.filter((kind) => life.character.age >= 3 || kind === 'memorial' || kind === 'archive' || kind === 'unarchive' ||
+    roleOptions(life, person).includes(kind)).map((kind) => {
     const education = kind === 'support-university' ? childEducationSupport(life, person) : undefined;
     return {
       group: management.includes(kind) ? 'Relationship Management' : support.includes(kind) ? 'Support' :
@@ -257,7 +262,8 @@ export function applyConnection(life: Life, action: ConnectionAction) {
     finish(story);
     return null;
   }
-  const occasion = { key: `connection:${kind}`, location: item.place ?? 'remote', demanding: !!item.place } as const;
+  const toddler = life.character.age < 3 || kind === 'child-play' && person.age < 3;
+  const occasion = { key: `connection:${kind}`, location: item.place ?? (toddler ? 'local' : 'remote'), demanding: !!item.place && !toddler } as const;
   const unavailable = availability(life, person, occasion);
   const result = contextualOutcome(life, person, occasion);
   trackConnection(life, id, occasion.key);
@@ -270,8 +276,8 @@ export function applyConnection(life: Life, action: ConnectionAction) {
     finish(`${name} listened, then told me they weren’t ready to agree.`);
     return null;
   }
-  if (item.money === 'give') profile.savings += -postTransaction(life, `Financial support for ${name}`, -1200, 'relationships');
-  else if (item.money === 'request') profile.savings -= postTransaction(life, `Financial support from ${name}`, 1200, 'relationships');
+  if (item.money === 'give') profile.savings += -postTransaction(life, `Financial support for ${name}`, -familySupportAmount, 'relationships');
+  else if (item.money === 'request') profile.savings -= postTransaction(life, `Financial support from ${name}`, familySupportAmount, 'relationships');
   else if (item.money === 'toy') profile.savings -= 350;
   if (item.money === 'request' || item.money === 'toy') life.usedActions.push(materialKey(id, kind));
   if (kind === 'secret' && !state.confidence) state.confidence = { shared: life.year };
@@ -337,9 +343,9 @@ export function applyConnection(life: Life, action: ConnectionAction) {
   const story = connectionStory(life, person, kind, item.topic, followup, result.weight, caregiver);
   const support = !!item.money || ['help', 'comfort', 'advice', 'emotional', 'child-comfort', 'care', 'appointment'].includes(kind);
   if (weight >= .7 && support) {
-    relationshipEpisode(life, id, 'support', 12, story);
+    relationshipEpisode(life, id, 'support', 12, story, 'relationship-care');
   }
-  if (weight > 0) {
+  if (result.successful) {
     changeBond(person, reward.bond, weight);
     recordSocialExperience(life, person, occasion.key, weight, story, support ? 'support' : 'time');
     if (kind === 'emotional' && weight > .35) easeGrief(life, 4);
@@ -353,7 +359,8 @@ export function applyConnection(life: Life, action: ConnectionAction) {
     recordConnectionPerspective(life, person, Math.round(weight * 4));
   }
   remember(life, person, story, weight < -.4);
-  finish(story, effects);
+  const { happiness, stress, ...otherEffects } = effects;
+  finish(story, { ...otherEffects, ...socialMood(life, happiness, stress) });
   return null;
 }
 
@@ -369,8 +376,7 @@ export function advanceConnections(life: Life) {
     const person = findContact(life, id);
     if (!person?.alive) continue;
     const profile = npcProfile(life, person);
-    if (state.perspective && life.year - Math.max(state.lastMeaningful ?? 0, profile.lastInteraction) > relationshipGrace(life, person) + 1 &&
-        state.perspective.updated < life.year) {
+    if (state.perspective && state.perspective.updated < life.year && relationshipIdleYears(life, person) > relationshipGrace(life, person) + 1) {
       recordConnectionPerspective(life, person, profile.traits.loyalty >= 70 ? -1 : -3);
     }
     if (state.confidence && !state.confidence.recipient && life.year > state.confidence.shared && profile.traits.loyalty < 38 &&

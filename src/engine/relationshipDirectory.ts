@@ -4,7 +4,7 @@ import { familyRelation } from './kinship.ts';
 import { hasMetPlayer } from './introductions.ts';
 import { allContacts, isFamily, npcProfile } from './npcs.ts';
 import { friendshipLabels, friendshipStage } from './friendships.ts';
-import { isCurrentClassContact, isPeer } from './school.ts';
+import { isPeer } from './school.ts';
 import { isWorkAcquaintance, isWorkContact } from './workplace.ts';
 import type { Contact, Life } from './types.ts';
 
@@ -14,13 +14,7 @@ export function friendshipLabel(life: Life, person: Contact) {
   return friendshipLabels[stage];
 }
 
-export function relationshipGroups(life: Life, includePassive = false) {
-  const former = (person: Contact) => {
-    const romance = romanceFor(life, person.id);
-    const friendship = friendshipLabel(life, person);
-    return communicationEnded(life, person.id) || romance?.ended != null || npcProfile(life, person).formerFriend ||
-      friendship === 'Rival' || lostContact(life, person);
-  };
+export function relationshipGroups(life: Life, includePassive = false, includeFamilyHistory = false) {
   const matching = life.pending === 'social-dating-match' || life.pending === 'social-casual-match' || life.pending === 'social-hookup' ||
     life.social.pendingEncounter === 'social-hookup';
   const known = allContacts(life).filter(({ id }) => hasMetPlayer(life, id) && (!matching || id !== life.social.pendingPerson));
@@ -28,22 +22,33 @@ export function relationshipGroups(life: Life, includePassive = false) {
   const partnerIds = new Set(romances.filter(({ status }) => status !== 'married').map(({ person }) => person));
   const spouseIds = new Set(romances.filter(({ status }) => status === 'married').map(({ person }) => person));
   const kin = new Map(known.map(({ id }) => [id, familyRelation(life, id)]));
-  const shown = known.filter(({ id }) => !relationshipState(life, id)?.archived || !!kin.get(id) || partnerIds.has(id) || spouseIds.has(id));
+  const living = known.filter(({ alive }) => alive);
+  const familyContacts = includeFamilyHistory ? known : living;
+  const shown = living.filter(({ id }) => !relationshipState(life, id)?.archived || !!kin.get(id) || partnerIds.has(id) || spouseIds.has(id));
   const side = (id: string) => kin.get(id) ?? '';
+  const social = shown.filter(({ id }) => !isFamily(life, id) && !partnerIds.has(id));
+  const prospects = social.filter(({ id }) => !communicationEnded(life, id) && ['getting-to-know', 'interest'].includes(romanceFor(life, id)?.status ?? ''));
+  const prospectIds = new Set(prospects.map(({ id }) => id));
+  const friends = social.filter((person) => !prospectIds.has(person.id) && !communicationEnded(life, person.id) &&
+    'friend' in person && person.friend && friendshipStage(life, person) !== 'former');
+  const active = new Set([...friends, ...prospects].map(({ id }) => id));
+  const former = social.filter((person) => !active.has(person.id) && (communicationEnded(life, person.id) ||
+    romanceFor(life, person.id)?.ended != null || friendshipStage(life, person) === 'former' ||
+    friendshipLabel(life, person) === 'Rival' || lostContact(life, person)));
+  const past = new Set(former.map(({ id }) => id));
   return {
-    parents: known.filter(({ id }) => ['parent', 'step-parent'].includes(side(id))),
-    family: known.filter(({ id }) => spouseIds.has(id) || life.social.parents[id]?.includes('self')),
-    relatives: known.filter(({ id }) => ['sibling', 'half-sibling', 'step-sibling', 'grandparent'].includes(side(id))),
-    extended: known.filter(({ id }) => ['grandchild', 'aunt-uncle', 'cousin', 'niece-nephew', 'parent-in-law', 'sibling-in-law',
+    parents: familyContacts.filter(({ id }) => ['parent', 'step-parent'].includes(side(id))),
+    family: familyContacts.filter(({ id }) => spouseIds.has(id) || life.social.parents[id]?.includes('self')),
+    relatives: familyContacts.filter(({ id }) => ['sibling', 'half-sibling', 'step-sibling', 'grandparent'].includes(side(id))),
+    extended: familyContacts.filter(({ id }) => ['grandchild', 'aunt-uncle', 'cousin', 'niece-nephew', 'parent-in-law', 'sibling-in-law',
       'former-step-parent', 'former-step-sibling'].includes(side(id))),
-    partners: known.filter(({ id }) => partnerIds.has(id)),
-    prospects: known.filter(({ id, alive }) => alive && ['getting-to-know', 'interest'].includes(romanceFor(life, id)?.status ?? '')),
-    friends: shown.filter((person) => !isFamily(life, person.id) && !partnerIds.has(person.id) && 'friend' in person && person.friend && !former(person)),
-    acquaintances: shown.filter((person) => person.alive && !partnerIds.has(person.id) && !isFamily(life, person.id) &&
-      'friend' in person && !person.friend && !former(person) && (isWorkContact(person) ? includePassive || isWorkAcquaintance(person) :
-      person.role === 'Acquaintance' || romanceFor(life, person.id)?.status === 'interest' ||
-      ('stage' in person && (includePassive || (isPeer(person) && isCurrentClassContact(life, person)))))),
-    former: shown.filter((person) => !partnerIds.has(person.id) && !isFamily(life, person.id) && former(person)),
+    partners: living.filter(({ id }) => partnerIds.has(id)),
+    prospects,
+    friends,
+    acquaintances: social.filter((person) => !active.has(person.id) && !past.has(person.id) && 'friend' in person &&
+      (isWorkContact(person) ? includePassive || isWorkAcquaintance(person) : person.role === 'Acquaintance' ||
+      ('stage' in person && (includePassive || isPeer(person))))),
+    former,
     archived: known.filter(({ id, alive }) => alive && relationshipState(life, id)?.archived && !isFamily(life, id) && !partnerIds.has(id)),
     remembered: known.filter(({ alive }) => !alive),
   };
