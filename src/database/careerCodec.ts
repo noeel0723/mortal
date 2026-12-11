@@ -60,10 +60,10 @@ export function validateCareer(value: unknown, year: number, birthYear: number, 
   const minYear = birthYear + partTimeWorkAge;
   const dated = (date: unknown) => int(date, minYear, year);
   if (!object(value) || typeof value.seeking !== 'boolean' || !int(value.experience, 0, Math.max(0, year - minYear)) ||
+    (value.experienceHalf !== undefined && value.experienceHalf !== 1) ||
     (value.recruitment !== undefined && typeof value.recruitment !== 'string') ||
     !stat(value.reputation) || !object(value.industryExperience) ||
     !Object.entries(value.industryExperience).every(([key, years]) => industries.some((industry) => industry === key) && int(years, 0, 115)) ||
-    Object.values(value.industryExperience).reduce<number>((total, years) => total + Number(years), 0) !== value.experience ||
     (value.industryExperienceHalf !== undefined && (!object(value.industryExperienceHalf) ||
       !Object.entries(value.industryExperienceHalf).every(([key, half]) => industries.some((industry) => industry === key) && half === 1))) ||
     (value.lastExperienceYear !== undefined && !dated(value.lastExperienceYear)) ||
@@ -71,6 +71,10 @@ export function validateCareer(value: unknown, year: number, birthYear: number, 
     !Array.isArray(value.history) || !Array.isArray(value.contacts) || !Array.isArray(value.applications) ||
     !validProfessionalTraining(value.professionalTraining, birthYear, year) ||
     (value.professionalEventYear !== undefined && !int(value.professionalEventYear, birthYear + 18, year))) return false;
+  const generalHalves = value.experience * 2 + (value.experienceHalf === 1 ? 1 : 0);
+  const industryHalves = Object.values(value.industryExperience).reduce<number>((total, years) => total + Number(years) * 2, 0) +
+    (object(value.industryExperienceHalf) ? Object.values(value.industryExperienceHalf).reduce<number>((total, half) => total + Number(half), 0) : 0);
+  if (generalHalves > Math.max(0, year - minYear) * 2 || industryHalves !== generalHalves) return false;
   const training = Array.isArray(value.professionalTraining) ? value.professionalTraining : [];
 
   function jobRecord(item: unknown): item is Record<string, unknown> {

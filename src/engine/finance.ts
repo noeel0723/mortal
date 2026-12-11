@@ -9,7 +9,7 @@ import type { IncomeKind, Policy } from '../data/nationalPolicies.ts';
 import { postTransaction, record } from './journal.ts';
 import { foodLifestyleFactor } from './lifestyleProgress.ts';
 import { specialtyAllowance } from './professionalDevelopment.ts';
-import { overtimePay } from './career.ts';
+import { employmentPeriod, overtimePay } from './career.ts';
 import { annualChildcare } from './familyLife.ts';
 import { activePrison } from './prisonState.ts';
 import { householdCosts, householdMembers, settleIncomingChildSupport, settleOutgoingChildSupport } from './household.ts';
@@ -287,14 +287,11 @@ export function livingBudget(life: Life, incarcerated = !!activePrison(life)): R
 }
 
 export function projectedSalary(life: Life, settlementYear = life.year + 1, age = life.character.age) {
-  const job = life.career.current;
-  const paidWork = job && job.startedYear < settlementYear ? job : undefined;
-  const departure = life.career.history.findLast(({ endedYear, finalPay }) =>
-    endedYear === settlementYear - 1 && finalPay !== undefined);
+  const { departure, active: paidWork, activeHalves } = employmentPeriod(life, settlementYear);
   const departurePay = departure?.finalPay ?? 0;
   const allowance = paidWork ? specialtyAllowance(paidWork) : 0;
   const overtime = paidWork ? overtimePay(life, paidWork, age) : 0;
-  const currentPay = paidWork ? Math.round((paidWork.salary + allowance + overtime) * (departurePay > 0 ? .5 : 1)) : 0;
+  const currentPay = paidWork ? Math.round((paidWork.salary + allowance + overtime) * (activeHalves / 2)) : 0;
   return { departure, departurePay, paidWork, currentPay, allowance, overtime, total: departurePay + currentPay };
 }
 
@@ -345,7 +342,7 @@ export function settleAnnualCore(life: Life, elapsedAge: number, incarcerated = 
   }
   if (paidWork) {
     const employer = employerById.get(paidWork.employerId)!;
-    record(life, 'finance', `I received my ${departurePay > 0 ? 'prorated' : 'annual'} ${jobById.get(paidWork.jobId)!.type} salary from ${employer.name}.` +
+    record(life, 'finance', `I received my ${departure ? 'prorated' : 'annual'} ${jobById.get(paidWork.jobId)!.type} salary from ${employer.name}.` +
       (allowance ? ' It included my specialty allowance.' : '') + (overtime ? ' I was paid for overtime.' : ''),
     { bank: currentPay }, 'salary', countryOf(employer.city));
   }

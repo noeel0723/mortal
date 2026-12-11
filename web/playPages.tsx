@@ -43,7 +43,7 @@ import { activeSpecialty, professionalYears, trainingPrice } from '../src/engine
 import { isSkillId, skillCategories, skills } from '../src/data/skills';
 import { academicProgramName, educationStatus, institutionName, schoolTuition } from '../src/engine/academics';
 import type { Enrollment } from '../src/engine/academicTypes';
-import { availableWorkHours, contractedWorkHours, promotionPositions } from '../src/engine/career';
+import { availableWorkHours, contractedWorkHours, currentPositionReviews, promotionPositions, roleStartedYear, timeInCurrentRole, yearsEmployed } from '../src/engine/career';
 import { policyForCity } from '../src/data/nationalPolicies';
 import { nationalPolicyPages, nationalPolicyRows, policyIcons } from './nationalPolicyView';
 import type { NationalPolicyPage } from './nationalPolicyView';
@@ -2407,7 +2407,10 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         : undefined;
       const resignControl = careerControl(life, { type: 'resign' }, 'Confirm Resignation', 'exit');
       const retireControl = careerControl(life, { type: 'retire' }, 'Confirm Retirement', 'retire');
-      const latestReview = job.performanceReviews?.at(-1);
+      const latestReview = currentPositionReviews(job).at(-1);
+      const roleYears = timeInCurrentRole(life, job);
+      const employedYears = yearsEmployed(life, job);
+      const changedRole = roleStartedYear(job) > job.startedYear;
       const contracted = contractedWorkHours(life, jobDef, employer.city);
       const hourOptions = availableWorkHours(life, jobDef, employer.city);
       const canShowCareerPopup = !!careerPopup && !life.pending && !life.notices.length;
@@ -2460,7 +2463,8 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
             <Rows items={[
               { label: 'Employer', value: employer.name },
               { label: 'Current salary', value: money(jobAnnualSalary(life)) },
-              { label: 'Time in role', value: `${Math.max(0, life.year - job.startedYear)} ${life.year - job.startedYear === 1 ? 'year' : 'years'}` },
+              { label: 'Time in current role', value: `${roleYears} ${roleYears === 1 ? 'year' : 'years'}` },
+              ...(changedRole ? [{ label: 'Years employed', value: `${employedYears} ${employedYears === 1 ? 'year' : 'years'}` }] : []),
               ...(latestReview ? [{ label: 'Latest review', value: latestReview.score === undefined ? latestReview.rating : `${latestReview.rating} · ${latestReview.score}%` }] : []),
             ]} />
             {raiseControl.issue && <p role="status">{raiseControl.issue}</p>}
@@ -2479,6 +2483,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
               { label: 'Current position', value: jobDef.title },
               { label: 'Next position', value: nextPosition.title },
               { label: 'Employer', value: employer.name },
+              { label: 'Time in current role', value: `${roleYears} ${roleYears === 1 ? 'year' : 'years'}` },
               ...(latestReview ? [{ label: 'Latest review', value: latestReview.score === undefined ? latestReview.rating : `${latestReview.rating} · ${latestReview.score}%` }] : []),
             ]} />
             {promotionControl.issue && <p role="status">{promotionControl.issue}</p>}
@@ -2654,7 +2659,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       const credentials = professionalCredentials(life);
       return <>
         <PageGroup title="Career totals"><Rows items={[{ label: 'Lifetime gross earnings', value: money(lifetimeEarnings(life)) },
-          { label: 'Professional experience', value: `${life.career.experience} years` }]} /></PageGroup>
+          { label: 'General experience', value: life.career.experience === 1 ? '1 year' : `${life.career.experience} years` }]} /></PageGroup>
         {credentials.length > 0 && <PageGroup title="Professional Credentials"><Rows items={credentials} /></PageGroup>}
         {timeline.length ? timeline.map((entry, index) => <PageGroup key={index} title={entry.title}><Rows items={entry.rows} /></PageGroup>) :
           <p className="play-empty">No employment records yet.</p>}

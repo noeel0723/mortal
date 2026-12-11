@@ -82,6 +82,7 @@ export type CareerState = {
   seeking: boolean;
   retiredYear: number | null;
   experience: number;
+  experienceHalf?: 1;
   industryExperience: Partial<Record<Industry, number>>;
   industryExperienceHalf?: Partial<Record<Industry, number>>;
   lastExperienceYear?: number;

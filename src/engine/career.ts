@@ -16,7 +16,7 @@ import { interviewQuestion } from './interview.ts';
 import { clamp, record } from './journal.ts';
 import { careerLegalIssue, hiringRecordPenalty, reintegrationCredit } from './legalStatus.ts';
 import { lifestyleReadiness } from './lifestyleState.ts';
-import { hasAcademicMedicalAccommodation, onMedicalLeave } from './medicalFunction.ts';
+import { hasAcademicMedicalAccommodation, medicalWorkIssue, onMedicalLeave } from './medicalFunction.ts';
 import { npcRandom } from './npcs.ts';
 import { marketSalaryFactor, salaryBand } from './pricing.ts';
 import { seededRandom } from './random.ts';
@@ -29,7 +29,7 @@ import { activeSpecialty, professionalYears, specialtyAllowance, specialtyIssue,
 import { professionalActivityIssue, startProfessionalActivity } from './professionalDecisions.ts';
 import { indexBase } from './worldTypes.ts';
 import { interviewEvent, jobOfferEvent } from './careerTypes.ts';
-import type { CareerAction, CareerEffect, CareerState, CurrentJob, EndReason, Industry, JobApplication, PerformanceRating, SalaryChange } from './careerTypes.ts';
+import type { CareerAction, CareerEffect, CareerState, CurrentJob, EndReason, Industry, JobApplication, JobRecord, PerformanceRating, SalaryChange } from './careerTypes.ts';
 import {
   annualReviewStory, demotionStory, dismissalStory, firstDayStory, layoffStory,
   promotionStory, raiseStory, rejectionStory, resignationStory, retirementStory, workHarderStory,
@@ -105,41 +105,97 @@ export function jobMinimumAge(job: Job, city: City) {
   return Math.max(job.age, job.type === 'part-time' ? rules.partTimeAge : rules.fullTimeAge);
 }
 
-export function jobRequirementsIssue(life: Life, job: Job, immigrationProspect = false) {
+const qualificationNames: Record<NonNullable<Job['qualification']>, string> = {
+  'high-school': 'high school',
+  vocational: 'vocational',
+  undergraduate: 'undergraduate',
+  postgraduate: 'postgraduate',
+};
+
+export function jobRequirementIssues(life: Life, job: Job, immigrationProspect = false) {
+  const reasons: string[] = [];
   const legal = careerLegalIssue(life, job);
-  if (legal) return legal;
+  if (legal) reasons.push(legal);
   const age = jobMinimumAge(job, life.character.city);
-  if (life.character.age < age) return `Available from age ${age}.`;
-  if (life.career.retiredYear !== null) return 'You have retired.';
-  if (!immigrationProspect && currentResidency(life).type === 'Expired Residency') return 'Renew your residence permit before taking up a new role.';
-  if (job.type === 'full-time' && life.academic.enrollment) return 'Only part-time work fits your current enrollment.';
-  if ((job.qualification || job.tags.length) && !matchingQualifications(life, job).length) {
-    return `Requires ${job.qualification ? `a ${job.qualification} qualification` : 'a relevant qualification'}${job.tags.length ? ` in ${job.tags.join(' or ')}` : ''}.`;
+  if (life.character.age < age) reasons.push(`Available from age ${age}.`);
+  if (life.career.retiredYear !== null) reasons.push('You have retired.');
+  if (!immigrationProspect && currentResidency(life).type === 'Expired Residency') {
+    reasons.push('Renew your residence permit before taking up a new role.');
   }
-  if (!immigrationProspect && needsRecognition(life, job.id)) return 'Request recognition of your foreign qualification under Emigrate → Residency.';
-  if ((life.career.industryExperience[job.industry] ?? 0) < job.experience) return `Requires ${job.experience} years of ${job.industry} experience.`;
+  if (job.type === 'full-time' && life.academic.enrollment) reasons.push('Only part-time work fits your current enrollment.');
+  if ((job.qualification || job.tags.length) && !matchingQualifications(life, job).length) {
+    const label = job.qualification ? `a ${qualificationNames[job.qualification]} qualification` : 'a relevant qualification';
+    const fields = job.tags.length ? ` in ${job.tags.map((tag) => tag.replaceAll('-', ' ')).join(' or ')}` : '';
+    reasons.push(`Requires ${label}${fields}.`);
+  } else if (!immigrationProspect && needsRecognition(life, job.id)) {
+    reasons.push('Request recognition of your foreign qualification under Emigrate → Residency.');
+  }
+  if ((life.career.industryExperience[job.industry] ?? 0) < job.experience) {
+    reasons.push(`Requires ${job.experience} years of ${job.industry} experience.`);
+  }
   const profession = professionForJob(job.id);
   if (job.certified && profession && professionalYears(life, profession) < job.experience) {
-    return `Requires ${job.experience} years working in this profession.`;
+    reasons.push(`Requires ${job.experience} years working in this profession.`);
   }
-  if (job.certified && !hasProfessionalCertificate(job.id, life.career.professionalTraining)) return 'Requires a professional certificate in this field.';
+  if (job.certified && !hasProfessionalCertificate(job.id, life.career.professionalTraining)) {
+    reasons.push('Requires a professional certificate in this field.');
+  }
   if (job.skill && (life.skills.entries[job.skill.id]?.proficiency ?? 0) < job.skill.minimum) {
-    return `Requires ${job.skill.minimum}% ${skills[job.skill.id].name} proficiency.`;
+    reasons.push(`Requires ${job.skill.minimum}% ${skills[job.skill.id].name} proficiency.`);
   }
-  if (job.attributes.includes('health') && life.character.attributes.health < 25) {
-    return 'Recover your health before taking a physically demanding role.';
+  if (!immigrationProspect) {
+    const medical = medicalWorkIssue(life, !!job.physical);
+    if (medical) reasons.push(medical);
   }
-  return null;
+  return reasons;
+}
+
+export function jobRequirementsIssue(life: Life, job: Job, immigrationProspect = false) {
+  return jobRequirementIssues(life, job, immigrationProspect)[0] ?? null;
+}
+
+export function vacancyIssues(life: Life, vacancy: Vacancy, immigrationProspect = false) {
+  if (life.career.current?.jobId === vacancy.job.id && life.career.current.employerId === vacancy.employer.id) {
+    return ['You already hold this job.'];
+  }
+  const reasons = jobRequirementIssues(life, vacancy.job, immigrationProspect);
+  if (!leadershipAvailable(life, vacancy.employer.id, vacancy.job)) reasons.push('That leadership position is filled.');
+  const adultAge = policyForCity(vacancy.employer.city).legal.adulthood;
+  if (life.character.age < adultAge && vacancy.employer.city !== life.character.city) {
+    reasons.push(`Workers under ${adultAge} must work in their home city.`);
+  }
+  return reasons;
 }
 
 export function vacancyIssue(life: Life, vacancy: Vacancy, immigrationProspect = false) {
-  if (life.career.current?.jobId === vacancy.job.id && life.career.current.employerId === vacancy.employer.id) return 'You already hold this job.';
-  const requirement = jobRequirementsIssue(life, vacancy.job, immigrationProspect);
-  if (requirement) return requirement;
-  if (!leadershipAvailable(life, vacancy.employer.id, vacancy.job)) return 'That leadership position is filled.';
-  const adultAge = policyForCity(vacancy.employer.city).legal.adulthood;
-  return life.character.age < adultAge && vacancy.employer.city !== life.character.city ?
-    `Workers under ${adultAge} must work in their home city.` : null;
+  return vacancyIssues(life, vacancy, immigrationProspect)[0] ?? null;
+}
+
+export function roleStartedYear(job: Pick<JobRecord, 'startedYear' | 'promotions' | 'demotions'>) {
+  return Math.max(job.startedYear, job.promotions.at(-1)?.year ?? 0, job.demotions?.at(-1)?.year ?? 0);
+}
+
+export function yearsEmployed(life: Life, job: Pick<JobRecord, 'startedYear'>) {
+  return Math.max(0, life.year - job.startedYear);
+}
+
+export function timeInCurrentRole(life: Life, job: Pick<JobRecord, 'startedYear' | 'promotions' | 'demotions'>) {
+  return Math.max(0, life.year - roleStartedYear(job));
+}
+
+export function currentPositionReviews(current: Pick<JobRecord, 'jobId' | 'startedYear' | 'promotions' | 'demotions' | 'performanceReviews'>) {
+  const since = roleStartedYear(current);
+  return (current.performanceReviews ?? []).filter((review) => review.year > since && review.jobId === current.jobId);
+}
+
+export function employmentPeriod(life: Life, settlementYear = life.year) {
+  const job = life.career.current;
+  const active = job && job.startedYear < settlementYear ? job : undefined;
+  const departure = life.career.history.findLast(({ endedYear, finalPay }) =>
+    endedYear === settlementYear - 1 && finalPay !== undefined);
+  const departureHalves = departure ? 1 : 0;
+  const activeHalves = active ? (departure ? 1 : 2) : 0;
+  return { departure, departureHalves, active, activeHalves, totalHalves: departureHalves + activeHalves };
 }
 
 export function workHours(job: Job) {
@@ -225,18 +281,20 @@ export function careerActionIssue(life: Life, action: CareerAction) {
   return null;
 }
 
+// All profession profiles are calibrated to the same 1.16 total coefficient sum as the baseline
+// formula so recruitment score ranges remain aligned with vacancy competition across industries.
 function roleWeights(job: Job) {
-  if (job.leadership) return { smarts: .12, discipline: .17, charisma: .16, health: .07, role: .32, skill: .15, grade: .07, rep: .16 };
+  if (job.leadership) return { smarts: .10, discipline: .16, charisma: .16, health: .06, role: .30, skill: .15, grade: .06, rep: .17 };
   if (job.industry === 'Technology' || job.industry === 'Engineering') {
-    return { smarts: .15, discipline: .17, charisma: .07, health: .08, role: .37, skill: .18, grade: .08, rep: .12 };
+    return { smarts: .14, discipline: .16, charisma: .06, health: .07, role: .35, skill: .18, grade: .08, rep: .12 };
   }
   if (job.industry === 'Creative & Media') {
-    return { smarts: .11, discipline: .14, charisma: .12, health: .08, role: .39, skill: .19, grade: .06, rep: .12 };
+    return { smarts: .09, discipline: .13, charisma: .11, health: .07, role: .38, skill: .20, grade: .06, rep: .12 };
   }
   if (job.industry === 'Retail' || job.industry === 'Hospitality') {
-    return { smarts: .08, discipline: .17, charisma: .17, health: .12, role: .30, skill: .11, grade: .04, rep: .12 };
+    return { smarts: .09, discipline: .19, charisma: .19, health: .12, role: .32, skill: .10, grade: .04, rep: .11 };
   }
-  return { smarts: .14, discipline: .18, charisma: .12, health: .08, role: .32, skill: .15, grade: .08, rep: .12 };
+  return { smarts: .13, discipline: .18, charisma: .11, health: .07, role: .32, skill: .15, grade: .08, rep: .12 };
 }
 
 function applicationScore(life: Life, vacancy: Vacancy) {
@@ -247,7 +305,10 @@ function applicationScore(life: Life, vacancy: Vacancy) {
   const grade = matched.reduce((best, item) => Math.max(best, item.performance ?? 0), 0);
   const attributesForRole = (attributes[job.attributes[0]] + attributes[job.attributes[1]]) / 2;
   const relevant = life.career.industryExperience[job.industry] ?? 0;
-  const transferable = Math.min(4, Math.floor(Math.max(0, life.career.experience - relevant) / 2));
+  const generalHalves = life.career.experience * 2 + (life.career.experienceHalf ?? 0);
+  const relevantHalves = relevant * 2 + (life.career.industryExperienceHalf?.[job.industry] ?? 0);
+  const transferableYears = Math.floor(Math.max(0, generalHalves - relevantHalves) / 2);
+  const transferable = Math.min(4, transferableYears);
   const competencies = jobCompetencies(job);
   const academicMerit = (life.academic.achievements ?? []).filter(({ kind }) => kind === 'academic').length;
   const clubMerit = (life.academic.achievements ?? []).filter(({ club }) => club && competencies.includes(schoolClub(club).skill)).length;
@@ -381,12 +442,13 @@ function requestRaise(life: Life, current: CurrentJob) {
   const [minimum, maximum] = salaryBand(job, factor);
   const company = life.world.employers[employer.id]!;
   const sector = life.world.industries[job.industry];
-  const tenure = life.year - current.startedYear;
-  const recent = current.performanceReviews?.at(-1);
+  const roleTenure = timeInCurrentRole(life, current);
+  const employedYears = yearsEmployed(life, current);
+  const recent = currentPositionReviews(current).at(-1);
   const evaluation = recent?.score ?? current.performance;
-  const chance = clamp(evaluation * .49 + company.flexibility * .19 + Math.min(12, tenure * 4) + (sector.demand - 50) * .18 +
-    (national(life.world).labor - 55) * .18 + (life.character.attributes.charisma - 50) * .14 - 19);
-  const drawback = tenure < 1 ? 'I needed a full year in the role before salary negotiations.' :
+  const chance = clamp(evaluation * .49 + company.flexibility * .19 + Math.min(12, roleTenure * 3 + Math.min(4, employedYears)) +
+    (sector.demand - 50) * .18 + (national(life.world).labor - 55) * .18 + (life.character.attributes.charisma - 50) * .14 - 19);
+  const drawback = roleTenure < 1 ? 'I needed a full year in the role before salary negotiations.' :
     current.salaryHistory.at(-1)?.year === life.year ? 'My salary had already changed this year.' :
     current.salary >= maximum ? 'I was at the top of the current salary band.' :
     current.warnings > 0 || evaluation < 55 ? 'My employer wanted to see a stronger performance review first.' :
@@ -427,18 +489,19 @@ function tryPromotion(life: Life, current: CurrentJob, requested: boolean) {
   const mover = jobById.get(current.jobId)!;
   const options = promotionPositions(current);
   const viable = options.filter((job) => !jobRequirementsIssue(life, job));
-  const lastChange = Math.max(current.startedYear, current.promotions.at(-1)?.year ?? 0, current.demotions?.at(-1)?.year ?? 0);
+  const roleTenure = timeInCurrentRole(life, current);
   const conduct = recentConduct(life, current);
   const response = teamLead ? workplaceReception(life, teamLead, 'promotion', (current.performance - 65) * .15) : 'neutral';
   const economy = national(life.world);
   const position = viable.find((job) => internalOpening(life, current, job));
   const salaryFactor = position && marketSalaryFactor(life.world, position, current.employerId);
   const range = position && salaryBand(position, salaryFactor);
-  const latest = current.performanceReviews?.at(-1);
+  const positionReviews = currentPositionReviews(current);
+  const latest = positionReviews.at(-1);
   const annualScore = latest?.score ?? current.performance;
   const reason = !options.length ? 'There was no next position on this career path at my employer.' :
     !viable.length ? jobRequirementsIssue(life, options[0]!) :
-    lastChange === life.year ? 'I needed more time in my present role before another move.' :
+    roleTenure < 1 ? 'I needed more time in my present role before another move.' :
     conduct || current.warnings ? 'My employer wanted me to resolve the outstanding conduct or performance concerns first.' :
     company.health < 41 || company.demand < 33 ? 'The company had paused promotions while reviewing its staffing budget.' :
     !position ? 'The next position was filled or there was no opening this year.' :
@@ -448,8 +511,8 @@ function tryPromotion(life: Life, current: CurrentJob, requested: boolean) {
   const professionalMerit = activeSpecialty(current) ? 4 + Math.min(4,
     (current.achievements ?? []).filter((entry) => entry.title === 'Professional Excellence').length * 2) : 0;
   let consecutiveStrong = 0;
-  for (let i = (current.performanceReviews?.length ?? 0) - 1; i >= 0; i--) {
-    const review = current.performanceReviews![i]!;
+  for (let i = positionReviews.length - 1; i >= 0; i--) {
+    const review = positionReviews[i]!;
     if (review.rating === 'Medical Leave') continue;
     if (review.rating === 'Excellent' || review.rating === 'Good') consecutiveStrong++;
     else break;
@@ -648,7 +711,7 @@ function annualPayReview(life: Life, current: CurrentJob, job: Job, score: numbe
   const [minimum, maximum] = salaryBand(job, factor);
   if (maximum <= current.salary) return;
   const chance = Math.min(76, 18 + (score - 68) * 1.25 + (company.health - 50) * .42 +
-    (company.flexibility - 50) * .3 + (demand - 50) * .28 + Math.min(12, (life.year - current.startedYear) * 2));
+    (company.flexibility - 50) * .3 + (demand - 50) * .28 + Math.min(12, yearsEmployed(life, current) * 2));
   if (npcRandom(life, `merit-pay:${current.employerId}:${job.id}`, life.year).next() * 100 >= chance) return;
   const increase = Math.max(.015, Math.min(.08, .017 + (score - 68) / 1500 +
     Math.min(.03, Math.max(0, economy.inflation / 10000)) + (demand - 50) / 3000));
@@ -693,8 +756,8 @@ export function advanceCareer(life: Life, random: ReturnType<typeof seededRandom
   const supervisorTrust = supervisor ? supervisor.bond.trust - supervisor.bond.resentment * .55 : 40;
   const trouble = recentConduct(life, current);
   const stressDrag = Math.max(0, current.stress - 55) / 14 + Math.max(0, attributes.stress - 45) / 25;
-  const tenure = life.year - current.startedYear;
-  const adaptation = tenure === 1 ? 1.2 : Math.min(2.4, (career.industryExperience[job.industry] ?? 0) * .35);
+  const roleTenure = timeInCurrentRole(life, current);
+  const adaptation = roleTenure <= 1 ? 1.2 : Math.min(2.4, (career.industryExperience[job.industry] ?? 0) * .35);
   const ceilingDrag = current.performance > 84 ? (current.performance - 84) * .22 : 0;
   const employerDrag = company.health < 40 ? (40 - company.health) / 14 : 0;
   const rawPerformance = (capacity - current.performance) * .11 + (attributes.discipline - 45) / 15 +
@@ -735,15 +798,22 @@ export function advanceCareer(life: Life, random: ReturnType<typeof seededRandom
 }
 
 function creditExperienceHalves(career: CareerState, industry: Industry, halves: number) {
+  if (halves <= 0) return;
+  const generalTotal = (career.experienceHalf ?? 0) + halves;
+  const generalYears = Math.floor(generalTotal / 2);
+  const generalRemainder = generalTotal % 2;
+  if (generalYears > 0) career.experience += generalYears;
+  if (generalRemainder > 0) career.experienceHalf = 1;
+  else delete career.experienceHalf;
+
   const halvesMap = (career.industryExperienceHalf ??= {});
-  const total = (halvesMap[industry] ?? 0) + halves;
-  const fullYears = Math.floor(total / 2);
-  const remainder = total % 2;
-  if (fullYears > 0) {
-    career.experience += fullYears;
-    career.industryExperience[industry] = (career.industryExperience[industry] ?? 0) + fullYears;
+  const industryTotal = (halvesMap[industry] ?? 0) + halves;
+  const industryYears = Math.floor(industryTotal / 2);
+  const industryRemainder = industryTotal % 2;
+  if (industryYears > 0) {
+    career.industryExperience[industry] = (career.industryExperience[industry] ?? 0) + industryYears;
   }
-  if (remainder > 0) halvesMap[industry] = remainder;
+  if (industryRemainder > 0) halvesMap[industry] = 1;
   else delete halvesMap[industry];
   if (!Object.keys(halvesMap).length) delete career.industryExperienceHalf;
 }
@@ -754,13 +824,11 @@ export function closeCareerYear(life: Life) {
     if (application.result === 'offered' && !activeJobOffer(application, life.year)) application.result = 'expired';
   }
   if (career.lastExperienceYear === life.year) return;
-  const departure = career.history.findLast(({ endedYear, finalPay }) =>
-    endedYear === life.year - 1 && finalPay !== undefined);
-  const active = career.current && career.current.startedYear < life.year ? career.current : undefined;
-  if (!departure && !active) return;
+  const { departure, departureHalves, active, activeHalves } = employmentPeriod(life, life.year);
+  if (!departureHalves && !activeHalves) return;
   career.lastExperienceYear = life.year;
-  if (departure) creditExperienceHalves(career, jobById.get(departure.jobId)!.industry, 1);
-  if (active) creditExperienceHalves(career, jobById.get(active.jobId)!.industry, departure ? 1 : 2);
+  if (departure && departureHalves) creditExperienceHalves(career, jobById.get(departure.jobId)!.industry, departureHalves);
+  if (active && activeHalves) creditExperienceHalves(career, jobById.get(active.jobId)!.industry, activeHalves);
 }
 
 export function studyWorkload(life: Life) {

@@ -1,20 +1,16 @@
 import { employerById } from './data/employers.ts';
 import { jobById } from './data/jobs.ts';
 import type { Job } from './data/jobs.ts';
-import { hasProfessionalCertificate, professionForJob, professions, specialties, workplaceSupportsSpecialty } from './data/professions.ts';
+import { professionForJob, professions, specialties, workplaceSupportsSpecialty } from './data/professions.ts';
 import { professionalScenarios } from './data/professionalEvents.ts';
 import { skills } from './data/skills.ts';
-import { activeJobOffer, careerActionIssue, contractedWorkHours, employmentStatus, jobMinimumAge, matchingQualifications, overtimePay, vacancyIssue, vacancies } from './engine/career.ts';
+import { activeJobOffer, careerActionIssue, contractedWorkHours, employmentStatus, jobMinimumAge, overtimePay, roleStartedYear, timeInCurrentRole, vacancyIssue, vacancyIssues, vacancies, yearsEmployed } from './engine/career.ts';
 import { policyForCity } from './data/nationalPolicies.ts';
 import { meetsJobQualification } from './engine/academicRequirements.ts';
 import type { CareerAction, EmploymentType, Industry, JobApplication } from './engine/careerTypes.ts';
 import { financeLabels, transactionCategory } from './engine/finance.ts';
-import { careerLegalIssue } from './engine/legalStatus.ts';
 import { livingCategories } from './engine/financeTypes.ts';
 import { activeSpecialty, professionalYears, specialtyAllowance } from './engine/professionalDevelopment.ts';
-import { needsRecognition } from './engine/qualificationRecognition.ts';
-import { currentResidency } from './engine/residency.ts';
-import { leadershipAvailable } from './engine/workplace.ts';
 import { issueNames, workplaceIssueFor } from './engine/workplaceInteractions.ts';
 import { national } from './engine/world.ts';
 import type { City, Life } from './engine/types.ts';
@@ -65,13 +61,17 @@ export function jobAnnualSalary(life: Life) {
   return job ? job.salary + specialtyAllowance(job) + overtimePay(life, job) : 0;
 }
 
+const formatYears = (years: number) => years === 1 ? '1 year' : `${years} years`;
+
 export function jobPrimaryRows(life: Life) {
   const job = life.career.current;
   if (!job) return [];
-  const years = Math.max(0, life.year - job.startedYear);
+  const roleYears = timeInCurrentRole(life, job);
+  const employed = yearsEmployed(life, job);
   return [
     { label: 'Annual salary', value: money(jobAnnualSalary(life)) },
-    { label: 'Time in role', value: years === 1 ? '1 year' : `${years} years` },
+    { label: 'Time in current role', value: formatYears(roleYears) },
+    ...(roleStartedYear(job) > job.startedYear ? [{ label: 'Years employed', value: formatYears(employed) }] : []),
   ];
 }
 
@@ -136,8 +136,10 @@ export function careerRows(life: Life) {
       { label: 'Industry', value: definition.industry },
       { label: 'Annual gross salary', value: money(job.salary + allowance + overtime) },
       ...(overtime ? [{ label: 'Included overtime pay', value: money(overtime) }] : []),
-      { label: 'Years in this job', value: life.year - job.startedYear },
-      { label: 'Industry experience', value: `${life.career.industryExperience[definition.industry] ?? 0} years` },
+      { label: 'Years employed', value: formatYears(yearsEmployed(life, job)) },
+      { label: 'Time in current role', value: formatYears(timeInCurrentRole(life, job)) },
+      { label: 'Industry experience', value: formatYears(life.career.industryExperience[definition.industry] ?? 0) },
+      { label: 'General experience', value: formatYears(life.career.experience) },
       { label: 'Working week', value: `${job.hours} hrs` },
       { label: 'Professional reputation', value: `${life.career.reputation}%` },
       { label: 'Employer stability', value: `${life.world.employers[job.employerId]!.stability} / 100` },
@@ -149,7 +151,7 @@ export function careerRows(life: Life) {
       { label: 'Annual specialty allowance', value: money(allowance) });
     const profession = professionForJob(job.jobId);
     if (profession) rows.push({ label: 'Years in this profession', value: professionalYears(life, profession) });
-  } else if (life.career.experience > 0) rows.push({ label: 'Professional experience', value: `${life.career.experience} years` });
+  } else if (life.career.experience > 0) rows.push({ label: 'General experience', value: formatYears(life.career.experience) });
   if (life.career.retiredYear !== null) rows.push({ label: 'Retired in', value: life.career.retiredYear });
   return rows;
 }
@@ -203,43 +205,7 @@ export function jobQualificationLabel(job: Job, includeFields = false) {
 }
 
 export function jobEligibilityReasons(life: Life, listing: Listing) {
-  const { job, employer } = listing;
-  const reasons: string[] = [];
-  if (life.career.current?.jobId === job.id && life.career.current.employerId === employer.id) return ['You already hold this job.'];
-  const legal = careerLegalIssue(life, job);
-  if (legal) reasons.push(legal);
-  const age = jobMinimumAge(job, life.character.city);
-  if (life.character.age < age) reasons.push(`Available from age ${age}.`);
-  if (life.career.retiredYear !== null) reasons.push('You have retired.');
-  if (currentResidency(life).type === 'Expired Residency') reasons.push('Renew your residence permit before taking up a new role.');
-  if (job.type === 'full-time' && life.academic.enrollment) reasons.push('Only part-time work fits your current enrollment.');
-  if ((job.qualification || job.tags.length) && !matchingQualifications(life, job).length) {
-    reasons.push(`Requires ${job.qualification ? `a ${qualificationLabels[job.qualification].toLowerCase()} qualification` : 'a relevant qualification'}${job.tags.length ? ` in ${job.tags.map((tag) => tag.replaceAll('-', ' ')).join(' or ')}` : ''}.`);
-  } else if (needsRecognition(life, job.id)) {
-    reasons.push('Request recognition of your foreign qualification under Emigrate → Residency.');
-  }
-  if ((life.career.industryExperience[job.industry] ?? 0) < job.experience) {
-    reasons.push(`Requires ${job.experience} years of ${job.industry} experience.`);
-  }
-  const profession = professionForJob(job.id);
-  if (job.certified && profession && professionalYears(life, profession) < job.experience) {
-    reasons.push(`Requires ${job.experience} years working in this profession.`);
-  }
-  if (job.certified && !hasProfessionalCertificate(job.id, life.career.professionalTraining)) {
-    reasons.push('Requires a professional certificate in this field.');
-  }
-  if (job.skill && (life.skills.entries[job.skill.id]?.proficiency ?? 0) < job.skill.minimum) {
-    reasons.push(`Requires ${job.skill.minimum}% ${skills[job.skill.id].name} proficiency.`);
-  }
-  if (job.attributes.includes('health') && life.character.attributes.health < 25) {
-    reasons.push('Recover your health before taking a physically demanding role.');
-  }
-  if (!leadershipAvailable(life, employer.id, job)) reasons.push('That leadership position is filled.');
-  const adultAge = policyForCity(employer.city).legal.adulthood;
-  if (life.character.age < adultAge && employer.city !== life.character.city) {
-    reasons.push(`Workers under ${adultAge} must work in their home city.`);
-  }
-  return reasons;
+  return vacancyIssues(life, listing);
 }
 
 export function listingSummaryDetail(listing: Listing, includeSchedule = false) {
@@ -304,6 +270,10 @@ export function careerTimeline(life: Life) {
       { label: 'Employer', value: employerById.get(item.employerId)!.name },
       { label: 'Starting position', value: jobById.get(item.initialJobId)!.title },
       { label: 'Employment dates', value: `${item.startedYear}–${item.endedYear ?? 'present'}` },
+      ...(item.promotions.length > 0 || (item.demotions?.length ?? 0) > 0 ? [{
+        label: item.endedYear === null ? 'Time in current role' : 'Time in final role',
+        value: formatYears(Math.max(0, (item.endedYear ?? life.year) - roleStartedYear(item))),
+      }] : []),
       ...(item.endedYear !== null ? [{ label: 'Reason for leaving', value: item.reason === 'redundant' ? 'Layoff' : item.reason }] : []),
       { label: 'Starting salary', value: money(item.startingSalary) },
       { label: item.endedYear === null ? 'Current salary' : 'Final salary', value: money(item.salary) },
@@ -329,7 +299,7 @@ export function careerSummary(life: Life) {
   return [
     ...(last ? [{ label: 'Last position', value: jobById.get(last.jobId)!.title }] : []),
     { label: 'Career earnings', value: money(lifetimeEarnings(life)) },
-    { label: 'Professional experience', value: `${life.career.experience} years` },
+    { label: 'General experience', value: formatYears(life.career.experience) },
     { label: 'Promotions earned', value: life.career.history.reduce((total, item) => total + item.promotions.length, life.career.current?.promotions.length ?? 0) },
     ...(life.career.retiredYear !== null ? [{ label: 'Retired in', value: life.career.retiredYear }] : []),
   ];

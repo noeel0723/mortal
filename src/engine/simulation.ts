@@ -953,6 +953,7 @@ function structuredCloneLife(life: Life): Life {
       ...life.career,
       current: life.career.current ? { ...life.career.current, salaryHistory: [...life.career.current.salaryHistory], promotions: [...life.career.current.promotions] } : null,
       history: [...life.career.history], industryExperience: { ...life.career.industryExperience },
+      ...(life.career.industryExperienceHalf ? { industryExperienceHalf: { ...life.career.industryExperienceHalf } } : {}),
       applications: life.career.applications.map((item) => ({ ...item })),
       contacts: life.career.contacts.map((person) => ({ ...person, bond: { ...person.bond } })),
     },

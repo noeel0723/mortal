@@ -117,6 +117,28 @@ export function onMedicalLeave(life: Life) {
     (life.medical?.advanced?.leave ?? -1) >= life.year - 1;
 }
 
+export function medicalWorkIssue(life: Life, physical: boolean) {
+  if (isHospitalized(life)) return 'Employment actions are unavailable while hospitalized.';
+  if (!physical) return null;
+  for (const item of life.illnesses) {
+    if (item.patient !== playerPatient || item.status === 'remission') continue;
+    const definition = clinicalDefinition(item.illness);
+    if (!definition) continue;
+    if (definition.kind === 'injury' && item.level !== 'mild' && (item.clinical?.progress ?? 0) < 50 &&
+      (definition.function === 'mobility' || definition.function === 'exertion')) {
+      return 'Recover from your injury before taking a physically demanding role.';
+    }
+    if (item.level === 'severe' && item.status !== 'managed' &&
+      (definition.function === 'exertion' || definition.function === 'mobility')) {
+      return 'Stabilize your medical condition before taking a physically demanding role.';
+    }
+  }
+  if (life.character.attributes.health < 25) {
+    return 'Recover your health before taking a physically demanding role.';
+  }
+  return null;
+}
+
 export function hasAcademicMedicalAccommodation(life: Life) {
   if (onMedicalLeave(life)) return true;
   return life.illnesses.some((item) => {
