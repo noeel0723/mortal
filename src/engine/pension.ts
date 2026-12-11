@@ -38,10 +38,11 @@ export function creditNpcPension(profile: NpcProfile, country: CountryId, wages:
   if (profile.pensionRegions) profile.pensionRegions = { ...profile.pensionRegions, [country]: accumulate(profile.pensionRegions[country]) };
 }
 
-export function npcPensionIncome(person: Contact, profile: NpcProfile, priceIndex: number, life?: Life) {
+export function npcPensionIncome(person: Contact, profile: NpcProfile, priceIndex: number, life?: Life,
+  marketForCity = (city: Contact['city']) => life && worldForCity(life, city)) {
   if (profile.pensionRegions) return (Object.entries(profile.pensionRegions) as [CountryId, NpcPensionCredit][]).reduce((total, [country, credit]) => {
     const policy = policyForCountry(country).pension;
-    const world = life && worldForCity(life, countryCities(country)[0]!);
+    const world = marketForCity(countryCities(country)[0]!);
     return total + (person.age >= policy.eligibilityAge ?
       pensionBenefit(policy, credit.years, credit.earnings / credit.years, world ? national(world).priceIndex : priceIndex) : 0);
   }, 0);

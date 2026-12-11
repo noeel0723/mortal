@@ -4,6 +4,7 @@ import type { Job } from '../data/jobs.ts';
 import type { Program } from '../data/academics.ts';
 import type { NpcLegalCase, LivingLawState } from './livingLawTypes.ts';
 import { activePrison, supervisionUntil } from './prisonState.ts';
+import { inpatient } from './advancedMedical.ts';
 import type { Contact, Life } from './types.ts';
 
 export const emptyLivingLaw = (): LivingLawState => ({ npcCases: [], victims: [], npcLosses: [], civil: [], contact: [],
@@ -18,7 +19,8 @@ export const knownNpcCustody = (life: Life, id: string) => {
 };
 export const childPlacement = (life: Life, id: string) => activePrison(life)?.childCare[id] ?? life.livingLaw?.childPlacement[id];
 export function caregiverAvailable(life: Life, person: Contact | undefined): person is Contact {
-  return !!person?.alive && person.age >= 18 && !activeNpcCustody(life, person.id);
+  return !!person?.alive && person.age >= 18 && !activeNpcCustody(life, person.id) &&
+    !life.illnesses.some((condition) => condition.patient === person.id && inpatient(condition));
 }
 export function legalCaregivers(life: Life, child = 'self') {
   const placement = child === 'self' ? life.livingLaw?.minorCare : childPlacement(life, child);

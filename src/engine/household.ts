@@ -16,8 +16,9 @@ import type { City, Contact, Life } from './types.ts';
 export const householdVacationFee = 2400;
 const custodyVisitKey = (id: string) => `custody-visit:${id}`;
 
-export function dependentChildren(life: Life) {
-  return life.social.people.filter((person) => person.alive && person.age < 18 && Object.hasOwn(life.social.children, person.id));
+export function dependentChildren(life: Life, includeComingOfAge = false) {
+  return life.social.people.filter((person) => person.alive && Object.hasOwn(life.social.children, person.id) &&
+    (person.age < 18 || includeComingOfAge && person.age === 18 && !life.social.children[person.id]!.supportEnded));
 }
 
 export function householdMembers(life: Life): { person: Contact; role: 'Spouse' | 'Child' }[] {
@@ -141,24 +142,25 @@ export function hasSharedEssentials(life: Life, id: string) {
 }
 
 export function householdContribution(life: Life, housing: number, food: number, netChildcare: number,
-  income = life.career.current?.salary ?? life.wealth.pension.lastBenefit) {
+  income = life.career.current?.salary ?? life.wealth.pension.lastBenefit, npcIncome?: ReadonlyMap<string, number>) {
   const shared = life.social.household;
   if (!shared || !hasSharedEssentials(life, shared.spouse)) return;
   const spouse = findContact(life, shared.spouse)!;
   const profile = npcProfile(life, spouse);
-  const fraction = shared.contribution === 'proportional' ? profile.income / Math.max(1, profile.income + income) :
-    shared.contribution === 'primary' ? (profile.income > income ? .8 : .2) : .5;
+  const spouseIncome = npcIncome?.get(spouse.id) ?? profile.income;
+  const fraction = shared.contribution === 'proportional' ? spouseIncome / Math.max(1, spouseIncome + income) :
+    shared.contribution === 'primary' ? (spouseIncome > income ? .8 : .2) : .5;
   const total = housing + food + (shared.contribution === 'essentials' ? 0 : netChildcare);
   const expected = Math.round(total * fraction);
   const disposableSavings = Math.max(0, profile.savings - profile.commitments);
-  const unemployed = profile.status !== 'employed' && profile.income <= 0;
+  const unemployed = spouseIncome <= 0;
   const capacity = unemployed ? Math.floor(disposableSavings * .5) : disposableSavings;
   return { spouse, expected, amount: Math.min(capacity, expected) };
 }
 
 export function householdCosts(life: Life, housing: number, food: number, netChildcare: number,
-  actualIncome?: number) {
-  const contribution = householdContribution(life, housing, food, netChildcare, actualIncome);
+  actualIncome?: number, npcIncome?: ReadonlyMap<string, number>) {
+  const contribution = householdContribution(life, housing, food, netChildcare, actualIncome, npcIncome);
   if (!contribution) return { paid: 0, expected: 0, spouse: undefined };
   const { spouse, expected, amount } = contribution;
   const profile = ensureNpc(life, spouse);
@@ -174,10 +176,10 @@ export function householdCosts(life: Life, housing: number, food: number, netChi
 
 export const childStaysWithPlayer = (life: Life, id: string) => !childPlacement(life, id) && life.social.custody?.[id]?.residence !== 'other';
 
-export function coveredChildCommitments(life: Life, id: string) {
+export function coveredChildCommitments(life: Life, id: string, children = dependentChildren(life)) {
   const household = life.social.household;
   const shared = household?.spouse === id && household.living === 'together' && findContact(life, id)?.city === life.character.city;
-  return dependentChildren(life).filter((person) => life.social.parents[person.id]?.includes(id) &&
+  return children.filter((person) => life.social.parents[person.id]?.includes(id) &&
     (shared || life.social.custody?.[person.id]?.other === id && childStaysWithPlayer(life, person.id))).length * 2000;
 }
 
@@ -187,17 +189,19 @@ export function childSupportDue(life: Life, income: number, id: string) {
     Math.min(3600, Math.round(income * .09)) : 0;
 }
 
-export function settleIncomingChildSupport(life: Life) {
+export function settleIncomingChildSupport(life: Life, npcIncome?: ReadonlyMap<string, number>, elapsedPlacements?: ReadonlyMap<string, string>) {
   let received = 0;
-  for (const child of dependentChildren(life)) {
-    if (childPlacement(life, child.id)) continue;
+  for (const child of dependentChildren(life, elapsedPlacements !== undefined)) {
+    if (child.age === 18 ? elapsedPlacements?.has(child.id) : childPlacement(life, child.id)) continue;
     const custody = life.social.custody?.[child.id];
     const other = findContact(life, custody?.other);
-    if (!custody || custody.residence === 'other' || !other?.alive || activeNpcCustody(life, other.id)) continue;
+    const inCustody = other && activeNpcCustody(life, other.id)?.custody;
+    if (!custody || custody.residence === 'other' || !other?.alive ||
+      inCustody && (npcIncome === undefined || inCustody.admitted < life.year)) continue;
     const profile = ensureNpc(life, other);
     const factor = custody.residence === 'shared' ? .045 : .09;
     const spare = Math.max(0, profile.savings - Math.floor(profile.commitments * .5));
-    const support = Math.min(spare, 3600, Math.round(profile.income * factor));
+    const support = Math.min(spare, 3600, Math.round((npcIncome?.get(other.id) ?? profile.income) * factor));
     if (support <= 0) continue;
     const paid = postTransaction(life, `Child support for ${child.name} from ${other.name}`, support, 'relationships');
     profile.savings -= paid;
@@ -206,11 +210,11 @@ export function settleIncomingChildSupport(life: Life) {
   return received;
 }
 
-export function settleOutgoingChildSupport(life: Life, actualIncome?: number) {
+export function settleOutgoingChildSupport(life: Life, actualIncome?: number, elapsedPlacements?: ReadonlyMap<string, string>) {
   let totalDue = 0;
   let totalPaid = 0;
-  for (const child of dependentChildren(life)) {
-    const placement = childPlacement(life, child.id);
+  for (const child of dependentChildren(life, elapsedPlacements !== undefined)) {
+    const placement = child.age === 18 ? elapsedPlacements?.get(child.id) : childPlacement(life, child.id);
     if (placement) {
       const caregiver = findContact(life, placement);
       if (placement !== 'family-services' && !caregiverAvailable(life, caregiver)) continue;

@@ -118,10 +118,16 @@ export function onMedicalLeave(life: Life) {
 }
 
 export function medicalWorkIssue(life: Life, physical: boolean) {
-  if (isHospitalized(life)) return 'Employment actions are unavailable while hospitalized.';
+  return medicalWorkIssueFor(life, playerPatient, life.character.attributes.health, physical);
+}
+
+export function medicalWorkIssueFor(life: Life, patient: string, health: number, physical: boolean) {
+  if (life.illnesses.some((item) => item.patient === patient && inpatient(item))) {
+    return 'Employment actions are unavailable while hospitalized.';
+  }
   if (!physical) return null;
   for (const item of life.illnesses) {
-    if (item.patient !== playerPatient || item.status === 'remission') continue;
+    if (item.patient !== patient || item.status === 'remission') continue;
     const definition = clinicalDefinition(item.illness);
     if (!definition) continue;
     if (definition.kind === 'injury' && item.level !== 'mild' && (item.clinical?.progress ?? 0) < 50 &&
@@ -133,7 +139,7 @@ export function medicalWorkIssue(life: Life, physical: boolean) {
       return 'Stabilize your medical condition before taking a physically demanding role.';
     }
   }
-  if (life.character.attributes.health < 25) {
+  if (health < 25) {
     return 'Recover your health before taking a physically demanding role.';
   }
   return null;

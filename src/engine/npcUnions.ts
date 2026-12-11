@@ -1,10 +1,11 @@
 import { closeKin } from './kinship.ts';
 import { policyForCity } from '../data/nationalPolicies.ts';
 import { familyArchiveIds, newPeopleLimit } from './npcs.ts';
+import { activeNpcCustody } from './legalStatus.ts';
 import type { Contact, Life } from './types.ts';
 
 export const npcUnionLimit = 128;
-export const unionEndReasons = ['breakup', 'divorce', 'widowed'] as const;
+export const unionEndReasons = ['breakup', 'death', 'divorce', 'widowed'] as const;
 export type NpcUnion = { people: [string, string]; since: number; married?: number; id?: string;
   separation?: { year: number; resumed?: number }; ended?: { year: number; reason: typeof unionEndReasons[number] } };
 
@@ -19,6 +20,8 @@ export function startNpcUnion(life: Life, a: Contact, b: Contact, married = fals
   const first = life.social.profiles[a.id];
   const second = life.social.profiles[b.id];
   if (!first || !second || a.id === b.id || !a.alive || !b.alive || Math.min(a.age, b.age) < 18 || closeKin(life, a.id, b.id) ||
+    activeNpcCustody(life, a.id) || activeNpcCustody(life, b.id) ||
+    life.social.romances.some(({ person, ended }) => ended === null && (person === a.id || person === b.id)) ||
     activeNpcUnion(life, a.id) || activeNpcUnion(life, b.id) || (first.localPartner && first.localPartner !== b.id) ||
     (second.localPartner && second.localPartner !== a.id) || (life.social.unions?.length ?? 0) >= npcUnionLimit) return undefined;
   if (married && Math.min(a.age, b.age) < policyForCity(a.city).family.marriageAge) return undefined;
@@ -50,7 +53,7 @@ export function finishNpcUnion(life: Life, union: NpcUnion, reason: typeof union
 
 export function settleNpcWidowhood(life: Life, person: Contact) {
   const union = activeNpcUnion(life, person.id);
-  if (union) finishNpcUnion(life, union, union.married === undefined ? 'breakup' : 'widowed');
+  if (union) finishNpcUnion(life, union, union.married === undefined ? 'death' : 'widowed');
   const profile = life.social.profiles[person.id];
   if (!profile?.localPartner) return;
   const other = life.social.profiles[profile.localPartner];
@@ -66,7 +69,7 @@ export function restoreLegacyNpcUnions(life: Life, contacts: readonly Contact[])
       const deaths = union.people.map((id) => byId.get(id)!).filter((person) => !person.alive)
         .map((person) => life.social.profiles[person.id]!.born + person.age);
       const year = Math.min(life.year, Math.max(union.married ?? union.since, Math.min(...deaths)));
-      finishNpcUnion(life, union, union.married === undefined ? 'breakup' : 'widowed', year);
+      finishNpcUnion(life, union, union.married === undefined ? 'death' : 'widowed', year);
       continue;
     }
     for (const id of union.people) {

@@ -116,6 +116,10 @@ export function socialRole(life: Life, person: Contact) {
   const relationship = romanceFor(life, person.id);
   if (relationship?.status === 'married') return { woman: 'Wife', man: 'Husband', nonbinary: 'Spouse' }[person.gender];
   if (relationship && relationship.ended === null) return romanceLabels[relationship.status];
+  if (relationship && (life.social.relationships[person.id]?.endedBecause === 'death' ||
+    relationship.status === 'widowed' && !person.alive)) {
+    return relationship.status === 'widowed' && relationship.wedding !== null ? 'Late Spouse' : 'Relationship Ended by Death';
+  }
   const relative = familyRole(life, person);
   if (relative) return relative;
   if (communicationEnded(life, person.id)) return 'Communication Ended';

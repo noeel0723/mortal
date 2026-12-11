@@ -10,7 +10,7 @@ import { institutionById, programAdmissionAge, programById, schoolCampusById } f
 import { genders } from '../data/veyra.ts';
 import { cityIdFor, countryOf, isCity, isCountryId } from '../data/geography.ts';
 import { venueById } from '../data/localVenues.ts';
-import { allContacts, hasPeopleRoom, storedPeopleLimit } from '../engine/npcs.ts';
+import { allContacts, storedPeopleLimit } from '../engine/npcs.ts';
 import { npcUnionLimit, unionEndReasons, unionId, unionOther } from '../engine/npcUnions.ts';
 import { familyRelation } from '../engine/kinship.ts';
 import { programPrerequisite, programYears, validNpcProgram } from '../engine/npcQualifications.ts';
@@ -290,7 +290,8 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
     unionKeys.add(key);
     if (union.ended !== undefined && (union.id === undefined || !record(union.ended) || !date(union.ended.year) ||
       union.ended.year < (union.married ?? union.since) || !unionEndReasons.includes(union.ended.reason) ||
-      (union.ended.reason === 'breakup') !== (union.married === undefined))) return false;
+      (['breakup', 'death'].includes(union.ended.reason) !== (union.married === undefined)) ||
+      (union.ended.reason === 'death' && union.people.every((id) => contacts.find((person) => person.id === id)?.alive)))) return false;
     if (union.separation !== undefined && (union.id === undefined || !record(union.separation) || union.married === undefined ||
       !date(union.separation.year) || union.separation.year < union.married || union.separation.year > (union.ended?.year ?? year) ||
       (union.separation.resumed !== undefined && (!date(union.separation.resumed) || union.separation.resumed < union.separation.year ||
@@ -304,7 +305,8 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
     if (union.people.some((id) => (unionUntil.get(id) ?? -Infinity) > union.since)) return false;
     union.people.forEach((id) => unionUntil.set(id, union.ended?.year ?? Infinity));
   }
-  if (!hasPeopleRoom(life, 0, pregnancies?.length ?? 0)) return false;
+  // Active capacity gates new arrivals. Reconnecting with retained contacts can exceed it without adding records.
+  if (social.people.length + (pregnancies?.length ?? 0) > storedPeopleLimit) return false;
   for (const [id, child] of Object.entries(social.children)) {
     if (!social.people.some((person) => person.id === id && person.role === 'Child') ||
       !record(child) || !date(child.year) || child.year < born(id) || typeof child.adopted !== 'boolean' || typeof child.supportEnded !== 'boolean' ||

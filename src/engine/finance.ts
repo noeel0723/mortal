@@ -313,6 +313,7 @@ export type AnnualSettlementContext = {
   settled: boolean;
   adult: boolean;
   actualIncome: number;
+  elapsedPlacements?: ReadonlyMap<string, string>;
 };
 
 /**
@@ -321,7 +322,8 @@ export type AnnualSettlementContext = {
  * 2. Mandatory Deductions (employee pension contribution, foreign & resident income tax, employee social)
  * 3. Essential Expenses (current-year housing, food & utilities, transport, personal, childcare)
  */
-export function settleAnnualCore(life: Life, elapsedAge: number, incarcerated = !!activePrison(life)): AnnualSettlementContext {
+export function settleAnnualCore(life: Life, elapsedAge: number, incarcerated = !!activePrison(life),
+  npcIncome?: ReadonlyMap<string, number>, elapsedPlacements?: ReadonlyMap<string, string>): AnnualSettlementContext {
   if ((life.finance.lastSettledYear ?? -Infinity) >= life.year) {
     return { settled: false, adult: elapsedAge >= 18, actualIncome: 0 };
   }
@@ -399,8 +401,8 @@ export function settleAnnualCore(life: Life, elapsedAge: number, incarcerated = 
     ? postTransaction(life, 'Public childcare support', Math.round(childcare * policy.family.childcareSupport / 100), 'family-support')
     : 0;
   const netChildcare = Math.max(0, childcare - childcareSupport);
-  householdCosts(life, bills.housing, bills['food-utilities'], netChildcare, actualIncome);
-  settleIncomingChildSupport(life);
+  householdCosts(life, bills.housing, bills['food-utilities'], netChildcare, actualIncome, npcIncome);
+  settleIncomingChildSupport(life, npcIncome, elapsedPlacements);
   if (!incarcerated) settleParentHomeSupport(life, residentialRent(life.world, life.character.city), bills.housing);
 
   // Tier 3 — Essential Expenses (current year)
@@ -414,7 +416,7 @@ export function settleAnnualCore(life: Life, elapsedAge: number, incarcerated = 
     life.finance.arrears.personal += childcare - paidChildcare;
   }
 
-  return { settled: true, adult: true, actualIncome };
+  return { settled: true, adult: true, actualIncome, elapsedPlacements };
 }
 
 /**
@@ -449,7 +451,7 @@ export function settleAnnualObligations(life: Life, context: AnnualSettlementCon
   }
 
   // Current year outgoing child support
-  const support = settleOutgoingChildSupport(life, context.actualIncome);
+  const support = settleOutgoingChildSupport(life, context.actualIncome, context.elapsedPlacements);
   if (support.due > support.paid) {
     record(life, 'finance', support.paid > 0
       ? 'I could only cover part of my child support this year; the remaining balance carried forward.'

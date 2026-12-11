@@ -35,6 +35,7 @@ import { allContacts, isParent, newSocial, syncNpcs } from '../engine/npcs.ts';
 import { refreshLegacyNpcOutfit } from '../engine/npcAppearance.ts';
 import { reconcileLegacyWorkplace } from '../engine/workplace.ts';
 import { restoreLegacyNpcUnions } from '../engine/npcUnions.ts';
+import { restoreLegacyRomanticDeath } from '../engine/death.ts';
 import { validateSocial } from './socialCodec.ts';
 import { validateTravel } from './travelCodec.ts';
 import { historicalCountry, validateInternational } from './internationalCodec.ts';
@@ -296,6 +297,7 @@ export function decodeLife(json: string): Life {
       throw new Error('This saved life has invalid social data.');
     }
     restoreLegacyNpcUnions(life, allContacts(life));
+    restoreLegacyRomanticDeath(life);
   }
   if (!validateWorkplaceEmployment(life) || !validateWorkplaceDecision(life)) throw new Error('This saved life has invalid workplace data.');
   if (!validateProfessionalDecision(life)) throw new Error('This saved life has an invalid professional decision.');

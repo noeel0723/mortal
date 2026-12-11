@@ -53,6 +53,7 @@ import { exertionInjury, restAnInjury } from './medicalFunction.ts';
 import { archivePatientCases } from './medicalRecords.ts';
 import { playerPatient } from './healthTypes.ts';
 import { applyHousehold, reconcileCustody } from './household.ts';
+import { childPlacement } from './legalStatus.ts';
 import { sharedHobbies, spendTimeOnHobby } from './hobbies.ts';
 import { physicalSkill, skills, type SkillId } from '../data/skills.ts';
 import { contactIssue, performRelationshipActivity, relationshipIssue } from './interactions.ts';
@@ -68,7 +69,7 @@ import { activityAgingOffset, doWellbeing, recoverAnnualStress, wellbeingIssue }
 import { advanceClubMemberships, advanceNeighborhood, performLocalSocial } from './localSocial.ts';
 import { applyLove } from './love.ts';
 import { changeIdentity } from './identity.ts';
-import { advanceNpcLives, ageNewPeople, cloneSocial, isFamily, remember, syncNpcs } from './npcs.ts';
+import { advanceNpcLives, ageNewPeople, archiveInactiveNpcs, cloneSocial, closeChildDependency, isFamily, remember, syncNpcs } from './npcs.ts';
 import { expireAfterparty, performNightlife } from './nightlife.ts';
 import { selectPassport, startVacation, updatePassport } from './vacations.ts';
 import { advanceImmigration, applyForImmigration, emigrate, reviewImmigration } from './migration.ts';
@@ -88,7 +89,7 @@ import { conversationStory } from './relationshipStories.ts';
 import { spendTimeWithAll } from './relationshipTime.ts';
 import { answerSocialEvent, applyIntimacy, isSocialEvent, offerSocialEvent } from './socialEvents.ts';
 import { activeFor, advanceEarlyConnections, advanceRelationships, applyRelationshipCare, inPersonIssue, openConcern, recordSocialExperience, takingSpace, trackConnection } from './relationships.ts';
-import { advanceContactOccupation, currentClass, findContact, isCurrentClassContact, isPeer } from './school.ts';
+import { currentClass, findContact, isPeer } from './school.ts';
 import { ageSkills, cloneSkills, incidentalPractice, setHobby, trainSkill } from './skills.ts';
 import { developAcademicSkills } from './skillIntegration.ts';
 import { holdShowcase } from './skillShowcases.ts';
@@ -131,6 +132,7 @@ const importantYearlyNotices = new Set([
   'Promotion', 'Demotion', 'Dismissal', 'Layoff', 'Conditional Job Offer', 'Admission Offer',
   'Pregnancy', 'Pregnancy Loss', 'A New Sibling', 'Adoption Day', 'Serious Diagnosis', 'Serious Symptoms', 'Symptoms Worsened', 'Hospital Admission', 'Treatment Plan Paused',
   'Victim Incident', 'Civil Dispute', 'Prison Admission', 'Released on Parole', 'Sentence Completed',
+  'A Family Wedding', 'Co-parenting Adjustment',
   'Adoption Application Closed', 'A Friendship Ended', 'Conditional Immigration Approval', 'Immigration Application Approved',
 ]);
 
@@ -139,8 +141,10 @@ function showYearlyNotice(life: Life, notice: LifeNotice) {
   const detail = notice.details;
   if (detail?.kind === 'death') {
     const person = findContact(life, detail.person);
-    return detail.person === 'self' || isFamily(life, detail.person) || !!activeFor(life, detail.person) ||
-      !!(person && 'friend' in person && person.friend && person.bond.affection >= 70);
+    const latePartner = life.social.romances.some(({ person, ended }) => person === detail.person && ended === life.year) &&
+      life.social.relationships[detail.person]?.endedBecause === 'death';
+    return detail.person === 'self' || isFamily(life, detail.person) || latePartner ||
+      !!(person && 'friend' in person && person.friend && (person.bond.affection >= 70 || friendshipStage(life, person) === 'best'));
   }
   if (detail && detail.kind !== 'enjoyment') return true;
   const invitation = life.socialRecreation?.invitation;
@@ -152,6 +156,12 @@ function ageUp(life: Life) {
   const random = seededRandom(life.random);
   const character = life.character;
   const elapsedAge = character.age;
+  const elapsedPlacements = new Map<string, string>();
+  for (const { id, age, alive } of life.social.people) {
+    if (!alive || age !== 17 || !life.social.children[id]) continue;
+    const placement = childPlacement(life, id);
+    if (placement) elapsedPlacements.set(id, placement);
+  }
   const incarceratedYear = !!activePrison(life);
   const lifestyleContext = elapsedLifestyleContext(life);
   const physicalSessions = (Object.keys(life.skills.annual.sessions) as SkillId[]).reduce((count, skill) =>
@@ -194,17 +204,11 @@ function ageUp(life: Life) {
       recordContactDeath(life, person, person.health === 0 ? 'Declining health' : 'Natural causes', 'school');
     }
     progressNpcAppearanceAtBoundary(life.seed, person, person.age - 1);
-    const contactProfile = life.social.profiles[person.id];
-    if (person.alive && !contactProfile?.job && contactProfile?.status !== 'retired' &&
-      !contactProfile?.familyStudies && !isCurrentClassContact(life, person)) {
-      advanceContactOccupation(person, contactProfile, life.year);
-    }
   }
   for (const person of life.communityFriends) {
     if (!person.alive || aged.has(person.id)) continue;
     aged.add(person.id);
     person.age += 1;
-    if (person.age === 18) person.occupation = 'Library member';
     if (person.age > 60) person.health = clamp(person.health - 2);
     if (person.age >= maxAge || person.health === 0) {
       recordContactDeath(life, person, person.health === 0 ? 'Declining health' : 'Natural causes', 'community', { happiness: -5 });
@@ -223,21 +227,24 @@ function ageUp(life: Life) {
   const elapsedCountries = { ...life.international?.archivedWorlds };
   progressWorlds(life);
   // Settle NPC finances first so household contributions and child support reflect the elapsed period's actual balances.
-  advanceNpcLives(life, elapsedWorld, elapsedCountries);
+  const npcIncome = advanceNpcLives(life, elapsedWorld, elapsedCountries, elapsedPlacements);
   advanceNpcJustice(life, false);
   reassessLegalCare(life);
   if (incarceratedYear) reconcilePrisonCare(life);
   // Annual Financial Settlement — Tiers 1–3: Income → Mandatory Deductions → Essential Expenses.
-  const annualSettlement = settleAnnualCore(life, elapsedAge, incarceratedYear);
+  const annualSettlement = settleAnnualCore(life, elapsedAge, incarceratedYear, npcIncome, elapsedPlacements);
   closeCareerYear(life);
   // Tier 4 — Essential Care (medical treatment plans/coverage & pet care) before non-essential obligations.
   const medicalCause = advanceIllnesses(life, age < maxAge);
+  reassessLegalCare(life);
   advanceReproductiveHealth(life);
   reconcileNpcPetCare(life);
   advancePets(life, elapsedWorld, elapsedCountries);
   // Tier 5 — Financial Obligations (unpaid taxes, living arrears, child support, loans).
   settleAnnualObligations(life, annualSettlement);
+  closeChildDependency(life, elapsedPlacements);
   reconcileCustody(life);
+  archiveInactiveNpcs(life);
   advanceNeighborhood(life);
   advanceClubMemberships(life);
   advanceSocialGraph(life);

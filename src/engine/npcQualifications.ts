@@ -7,8 +7,16 @@ import type { NpcProfile } from './socialTypes.ts';
 import type { QualificationLevel } from './academicTypes.ts';
 import { meetsJobQualification, meetsProgramPrerequisite } from './academicRequirements.ts';
 import { programCompetencies } from './skillIntegration.ts';
+import { jobMinimumAge } from './career.ts';
+import { medicalWorkIssueFor } from './medicalFunction.ts';
+import type { Contact, Life } from './types.ts';
 
 export const educationRank = { 'Early childhood': 0, School: 1, 'High school': 2, Vocational: 3, Undergraduate: 4, Postgraduate: 5 };
+
+export function npcCanTakeJob(life: Life, person: Contact, profile: NpcProfile, job: Job) {
+  return person.age >= jobMinimumAge(job, person.city) && qualifiedNpc(person.age, profile, job) &&
+    !medicalWorkIssueFor(life, person.id, person.health, !!job.physical);
+}
 const programEducation = { vocational: 'Vocational', undergraduate: 'Undergraduate', postgraduate: 'Postgraduate' } as const;
 const genericLevel: Partial<Record<NpcProfile['education'], QualificationLevel>> = {
   'High school': 'high-school', Vocational: 'vocational', Undergraduate: 'undergraduate', Postgraduate: 'postgraduate',

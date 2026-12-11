@@ -6,7 +6,7 @@ import { visibleCase } from './healthTypes.ts';
 import { familyRelation } from './kinship.ts';
 import { caregiverAvailable, legalCaregivers } from './legalStatus.ts';
 import { clamp, postTransaction } from './journal.ts';
-import { ensureNpc, isFamily, npcProfile, npcRandom, remember } from './npcs.ts';
+import { ensureNpc, isFamily, npcArchiveIssue, npcProfile, npcRandom, remember } from './npcs.ts';
 import { activeNpcUnion } from './npcUnions.ts';
 import { approveChildEducation, childEducationSupport } from './npcEducation.ts';
 import { money } from '../i18n/en.ts';
@@ -158,7 +158,7 @@ export function connectionIssue(life: Life, person: Contact, kind: ConnectionKin
   if (kind === 'memorial') return person.alive ? 'Available for someone who passed away.' : null;
   if (kind === 'archive' || kind === 'unarchive') {
     if (isFamily(life, person.id) || activeFor(life, person.id) || !person.alive) return 'This contact stays in your directory.';
-    return null;
+    return npcArchiveIssue(life, person, kind === 'unarchive');
   }
   if (!person.alive || communicationEnded(life, person.id) || takingSpace(life, person.id)) return 'Respect their communication boundaries.';
   if (life.character.age < 3 && !roleOptions(life, person).includes(kind)) return 'Only simple activities with a caregiver are available at this age.';

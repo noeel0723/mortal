@@ -22,7 +22,7 @@ import { interestsMatch, sharedHobbies } from './hobbies.ts';
 import { clamp } from './journal.ts';
 import { loveSearchIssue } from './loveSearch.ts';
 import { meetingIssue, startMeeting } from './meetings.ts';
-import { communicationCapacity, ensureNpc, isFamily, npcProfile, npcRandom, remember } from './npcs.ts';
+import { ensureNpc, hasPeopleRoom, isFamily, npcProfile, npcRandom, remember } from './npcs.ts';
 import { localExpense } from './pricing.ts';
 import { findContact } from './school.ts';
 import { hasMetPlayer } from './introductions.ts';
@@ -281,7 +281,7 @@ export function loveIssue(life: Life, action: LoveAction, checkPartnerPrice = tr
     }
     if (action.source === 'hobbies' || action.source === 'neighborhood') return meetingIssue(life, action.source);
     if (life.character.age < 18) return 'Dating opens at age 18.';
-    if (!communicationCapacity(life)) return 'Your social circle is full.';
+    if (!hasPeopleRoom(life, 2)) return 'Your social circle is full.';
     return loveSearchIssue(life, action.source);
   }
   const person = findContact(life, action.person);

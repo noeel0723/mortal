@@ -6,6 +6,7 @@ import { conditionInitialFamily } from './initialFamilyGenetics.ts';
 import { hasMetPlayer, introductionsList, recordFirstMeeting } from './introductions.ts';
 import { record } from './journal.ts';
 import { closeKin, familyRelation } from './kinship.ts';
+import { activeNpcCustody } from './legalStatus.ts';
 import { allContacts, ensureNpc, familyArchiveIds, hasPeopleRoom, initialNpcProfile, makeNpc, npcRandom, recordedBiologicalParents, remember } from './npcs.ts';
 import { activeNpcUnion, finishNpcUnion, npcUnionLimit, startNpcUnion, unionId, unionOther } from './npcUnions.ts';
 import { relationshipEpisode } from './relationships.ts';
@@ -164,7 +165,7 @@ function unionUpdate(life: Life, union: NpcUnion, a: Contact, b: Contact) {
   const second = ensureNpc(life, b);
   const loyalty = (first.traits.loyalty + second.traits.loyalty) / 2;
   const aligned = first.preferences.includes(b.gender) && second.preferences.includes(a.gender);
-  const together = a.city === b.city;
+  const together = a.city === b.city && !activeNpcCustody(life, a.id) && !activeNpcCustody(life, b.id);
   const civil = policyForCity(a.city).family;
   const pending = union.separation && union.separation.resumed === undefined ? union.separation : undefined;
   if (pending) {
@@ -211,7 +212,7 @@ export function advanceFamilyNetwork(life: Life) {
     if (union.ended) continue;
     const [a, b] = union.people.map((id) => people.get(id));
     if (!a?.alive || !b?.alive) {
-      finishNpcUnion(life, union, union.married === undefined ? 'breakup' : 'widowed');
+      finishNpcUnion(life, union, union.married === undefined ? 'death' : 'widowed');
       continue;
     }
     const family = directIds.has(a.id) || directIds.has(b.id);
@@ -224,17 +225,21 @@ export function advanceFamilyNetwork(life: Life) {
       if (family && hasMetPlayer(life, a.id) && hasMetPlayer(life, b.id)) {
         for (const person of [a, b]) if (directIds.has(person.id)) relationshipEpisode(life, person.id, update.kind,
           update.kind === 'marriage' || update.kind === 'reconciliation' ? 12 : -10, update.story, union.id ?? unionId(union.people, union.since));
-        if (notices++ < 2) recordNotice(life, 'family', update.title, update.story);
+        const story = update.kind === 'marriage' ? `I learned that ${a.name} and ${b.name} got married.` : `I heard that ${update.story}`;
+        if (update.kind === 'marriage' || notices++ < 2) recordNotice(life, 'family', update.title, story);
+        else record(life, 'family', story);
       }
     }
     const descendant = relative.role === 'Child' || relative.role === 'Sibling' || relative.id.startsWith('npc-step-sibling-');
     if (!family || !descendant || union.ended || union.married === undefined || (union.separation && union.separation.resumed === undefined) ||
-      a.city !== b.city || Math.min(a.age, b.age) > 44 || Math.max(a.age, b.age) > 58) continue;
+      a.city !== b.city || activeNpcCustody(life, a.id) || activeNpcCustody(life, b.id) ||
+      Math.min(a.age, b.age) > 44 || Math.max(a.age, b.age) > 58) continue;
     const children = Object.entries(life.social.parents).filter(([id, ids]) => ids.includes(relative.id) && people.get(id)?.alive);
     const youngest = children.reduce((age, [id]) => Math.min(age, people.get(id)?.age ?? Infinity), Infinity);
-    if (children.length >= 3 || youngest < 2 || !room(life) || npcRandom(life, `family-child:${relative.id}`, life.year).next() >= .19) continue;
+    if (children.length >= 3 || youngest < 2 || ensureNpc(life, relative).progression?.detailed !== life.year ||
+      !room(life) || npcRandom(life, `family-child:${relative.id}`, life.year).next() >= .19) continue;
     const newborn = addRelative(life, `npc-family-baby-${relative.id}-${life.year}`, 0, 'Relative', [...union.people], a.city, union.people, undefined, 'Through family');
-    const story = `${a.name} and ${b.name} welcomed ${newborn.name}.`;
+    const story = `I welcomed ${newborn.name} into the family after ${relative.name} became a parent.`;
     relationshipEpisode(life, relative.id, 'birth', 16, story, newborn.id);
     if (familyRelation(life, newborn.id)) {
       if (notices++ < 2) recordNotice(life, 'family', 'Our Family Grew', story);
@@ -248,7 +253,8 @@ export function advanceFamilyNetwork(life: Life) {
     const previous = life.social.unions?.filter(({ people, ended }) => !!ended && people.includes(relative.id)).at(-1);
     if (previous?.ended && life.year - previous.ended.year < 2) continue;
     const random = npcRandom(life, `family-life:${relative.id}`, life.year);
-    if (profile.localPartner || random.next() >= .055 + profile.traits.sociability / 850) continue;
+    if (profile.progression?.detailed !== life.year || activeNpcCustody(life, relative.id) ||
+      profile.localPartner || random.next() >= .055 + profile.traits.sociability / 850) continue;
     const oldPartner = previous && people.get(unionOther(previous, relative.id));
     if (oldPartner?.alive && oldPartner.city === relative.city && room(life) && !activeNpcUnion(life, oldPartner.id) && !playerPartners.has(oldPartner.id) &&
       !ensureNpc(life, oldPartner).localPartner && !closeKin(life, relative.id, oldPartner.id) && previous?.ended?.reason !== 'widowed' && random.next() < .31) {
@@ -259,8 +265,10 @@ export function advanceFamilyNetwork(life: Life) {
     const id = `npc-family-partner-${relative.id}-${life.year}`;
     const partner = makeNpc(life, id, Math.max(18, Math.min(98, relative.age + random.integer(-8, 8))), 'Acquaintance', undefined, { city: relative.city });
     if (!profile.preferences.includes(partner.gender) || !initialNpcProfile(life, partner).preferences.includes(relative.gender)) continue;
-    life.social.people.push(partner);
-    ensureNpc(life, partner).unmet = true;
-    if (startNpcUnion(life, relative, partner)) remember(life, relative, `Started seeing ${partner.name}.`);
+    life.social.profiles[partner.id] = { ...initialNpcProfile(life, partner), unmet: true };
+    if (startNpcUnion(life, relative, partner)) {
+      life.social.people.push(partner);
+      remember(life, relative, `Started seeing ${partner.name}.`);
+    } else delete life.social.profiles[partner.id];
   }
 }

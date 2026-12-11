@@ -2,6 +2,7 @@ import { sharedHobbies } from './hobbies.ts';
 import { clinicalDefinition } from '../data/medicalCatalog.ts';
 import { medicalMobilityIssue } from './medicalFunction.ts';
 import { mostSevereIllness } from './healthTypes.ts';
+import { inpatient } from './advancedMedical.ts';
 import { activeNpcCustody, legalCaregivers } from './legalStatus.ts';
 import { contextualNightlifeNote } from './nightlifeStories.ts';
 import { isFamily, npcProfile, npcRandom } from './npcs.ts';
@@ -17,6 +18,9 @@ export function availability(life: Life, person: Contact, occasion: SocialOccasi
   const profile = npcProfile(life, person);
   if (!person.alive) return { reason: 'They are no longer available.' };
   if (activeNpcCustody(life, person.id)) return { reason: 'They weren’t available through this contact option.' };
+  if (occasion.location !== 'remote' && life.illnesses.some((item) => item.patient === person.id && inpatient(item))) {
+    return { reason: 'They weren’t available to meet while receiving care.' };
+  }
   if (communicationEnded(life, person.id) || takingSpace(life, person.id)) return { reason: 'They asked for some space.' };
   if (occasion.location && occasion.location !== 'remote' && inPersonIssue(life, person, occasion.location)) return {
     reason: 'They couldn’t meet in person right now.', alternative: 'We could catch up from a distance.',
