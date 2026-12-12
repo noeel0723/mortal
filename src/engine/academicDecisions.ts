@@ -32,7 +32,7 @@ export function academicDecisionText(life: Life, id: AcademicDecisionId) {
     case 'academic-attendance': return isSchoolStage(enrollment.level) ?
       `${teacher.name} asked me to come to the principal’s office to explain why my attendance fell to ${enrollment.attendance}%.` :
       `${teacher.name} called me in to discuss my ${enrollment.attendance}% attendance.`;
-    case 'academic-competition': return `${teacher.name} offered to enter me in an academic competition and help me prepare. Do I want to take part?`;
+    case 'academic-competition': return `${teacher.name} offered to enter me in an academic competition and help me prepare.`;
     case 'academic-probation': return isSchoolStage(enrollment.level)
       ? `${teacher.name} explained what I need to do to get off probation. If my Grades or attendance stay low, I could repeat the year or fall short of graduation.`
       : `${teacher.name} explained the terms of my academic probation. If my Grades or attendance stay low, I could be dismissed from the program or fail to graduate.`;

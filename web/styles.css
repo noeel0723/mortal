@@ -1369,18 +1369,36 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.timeline { padding: .55rem var(--gutter) .8rem; }
-.timeline-group + .timeline-group { margin-top: .75rem; }
+.timeline { padding: .6rem var(--gutter) .85rem; }
+.timeline-group + .timeline-group { margin-top: .82rem; }
+.timeline-group--quiet + .timeline-group { margin-top: .58rem; }
 .timeline-group > h2 {
-  margin-bottom: .1rem;
+  margin-bottom: .18rem;
   color: var(--blue-dark);
-  font-size: .9rem;
+  font-size: .88rem;
   font-weight: 800;
   line-height: 1.25;
   letter-spacing: normal;
 }
-.timeline-event p { color: #415369; font-size: .81rem; line-height: 1.34; overflow-wrap: anywhere; }
-.event-changes { color: #526d87; font-size: .74rem; font-variant-numeric: tabular-nums; }
+.timeline-group--quiet > h2 { margin-bottom: 0; }
+.timeline-event + .timeline-event { margin-top: .34rem; }
+.timeline-event p {
+  color: #415369;
+  font-size: .82rem;
+  line-height: 1.4;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+.timeline-event--meaningful .timeline-text { color: #273a50; font-weight: 500; }
+.timeline-event--milestone {
+  border-left: 2.5px solid var(--blue);
+  padding-left: .48rem;
+}
+.timeline-event--milestone .timeline-text { color: var(--ink); font-weight: 650; }
+.event-changes { color: #6b8199; font-size: .73rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.event-change--positive { color: #2b7a57; }
+.event-change--negative { color: #b5454e; }
+.event-change--neutral { color: #526d87; }
 .journal-footer { border-top: 1px solid var(--line); padding: .75rem var(--gutter); }
 .bottom-nav {
   flex: none;

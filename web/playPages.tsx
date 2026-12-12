@@ -1,4 +1,5 @@
 import { careClinicalLink, defaultChoice, salonSpaMenu, styleGroups, styleScreen, styleScreens, type StyleRow, type StyleScreen } from '../src/styleView';
+import { journeyTurningPoints } from '../src/journeyView';
 import { stylePreview, styleQuote } from '../src/engine/personalStyle';
 import { characterName } from '../src/engine/personNames';
 import { styleItems } from '../src/data/personalStyle';
@@ -3530,7 +3531,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       return <PageGroup title="Milestones"><div className="play-group-inset"><Achievements /></div></PageGroup>;
     case 'summary': {
       if (!character.causeOfDeath) return <p className="play-empty">This life is still in progress.</p>;
-      const turningPoints = life.journal.filter((entry) => entry.category === 'decision' || entry.category === 'school').slice(-4);
+      const turningPoints = journeyTurningPoints(life, 4);
       const employment = careerSummary(life);
       const assets = finalAssetRows(life);
       const milestones = familyMilestoneRows(life);

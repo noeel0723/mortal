@@ -37,7 +37,7 @@ export function socialEventText(life: Life, event: LifeEvent, fresh = false) {
     }
     const other = activeRomances(life).filter((entry) => entry.person !== person.id)
       .map((entry) => findContact(life, entry.person)).find((contact) => contact?.alive);
-    if (other) return `${person.name} found out I was also dating ${other.name}. ${person.name} told me our relationship was over. How will I respond?`;
+    if (other) return `${person.name} found out I was also dating ${other.name}. ${person.name} told me our relationship was over.`;
   }
   if (!person) return event.text;
   if (isIntimacyEvent(event.id) && life.usedActions.includes(afterpartyInvitation)) {

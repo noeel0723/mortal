@@ -742,9 +742,13 @@ export function eventPopup(life: Life): EventPopup | undefined {
         label: eventTitle(key), value: `${before} → ${after} (${resultChange(after - before)})`,
       })),
     })),
-    playerChanges: (notice.relationships || nightlifeResult || fatigueRecovery) ? Object.entries(entry.changes).map(([key, amount]) => key === 'bank' ?
-      { label: 'Bank balance', value: `${amount > 0 ? '+' : ''}${money(amount)}` } :
-      { label: statLabels[key as Stat], value: resultChange(amount) }) : undefined,
+    playerChanges: (notice.relationships || nightlifeResult || fatigueRecovery)
+      ? Object.entries(entry.changes)
+        .filter(([, amount]) => typeof amount === 'number' && amount !== 0)
+        .map(([key, amount]) => key === 'bank'
+          ? { label: 'Bank balance', value: `${amount > 0 ? '+' : '−'}${money(Math.abs(amount))}` }
+          : { label: statLabels[key as Stat], value: resultChange(amount) })
+      : undefined,
     meter: notice.meter?.label === 'Energy' ? undefined : notice.meter,
     simpleResult: true,
     ...(resultContext ? { resultContext } : {}),

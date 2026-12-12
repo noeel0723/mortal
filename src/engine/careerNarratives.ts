@@ -493,38 +493,42 @@ const industryReviewGood: Record<Industry, readonly string[]> = {
   ],
 };
 
-export function annualReviewStory(life: Life, job: Job, employerName: string, rating: Exclude<PerformanceRating, 'Medical Leave'>, score: number) {
+export function annualReviewStory(life: Life, job: Job, employerName: string, rating: Exclude<PerformanceRating, 'Medical Leave'>, _score: number) {
   const industryKey = job.industry.toLowerCase().replace(/[^a-z]+/g, '_');
-  const goodExtra = industryReviewGood[job.industry].map((line) => `${line} (${rating} · ${score}% at ${employerName}.)`);
+  const goodExtra = industryReviewGood[job.industry].map((line) =>
+    line.startsWith('My ') ? `At ${employerName}, my${line.slice(2)}` :
+      line.startsWith('The ') ? `At ${employerName}, the${line.slice(3)}` :
+        `At ${employerName}, ${line}`,
+  );
   const byRating: Record<Exclude<PerformanceRating, 'Medical Leave'>, readonly string[]> = {
     Excellent: [
-      `My annual review at ${employerName} rated my work as ${job.title} excellent (${score}%), praising both consistency and follow-through.`,
-      `${employerName} gave me an excellent annual review (${score}%), highlighting my strong impact as ${job.title}.`,
+      `My annual review at ${employerName} was excellent, with my supervisor praising both my consistency and follow-through as ${job.title}.`,
+      `${employerName} gave me an outstanding annual evaluation, highlighting the impact of my work as ${job.title}.`,
       ...goodExtra,
     ],
     Good: [
-      `My annual review at ${employerName} came back good (${score}%), with solid marks for my work as ${job.title}.`,
-      `${employerName} rated my year as ${job.title} good (${score}%), noting steady reliability across my duties.`,
+      `I received a positive annual review at ${employerName}, with my supervisor acknowledging the consistency of my work as ${job.title}.`,
+      `${employerName} gave me a strong yearly review as ${job.title}, noting steady reliability across my duties.`,
       ...goodExtra,
     ],
     Satisfactory: [
-      `My annual review at ${employerName} was satisfactory (${score}%). I met the core expectations for ${job.title}.`,
-      `${employerName} rated my year satisfactory (${score}%), saying my work as ${job.title} stayed on track.`,
-      `My yearly evaluation at ${employerName} landed at satisfactory (${score}%), with clear room to push further next year.`,
-      `At ${employerName}, my annual review came back satisfactory (${score}%) — steady enough, though nothing stood out dramatically.`,
-      `${employerName} signed off on a satisfactory (${score}%) year in my role as ${job.title}.`,
+      `My annual review at ${employerName} was satisfactory. I met the core expectations for ${job.title}.`,
+      `${employerName} gave me a steady yearly review, saying my work as ${job.title} stayed on track.`,
+      `My annual evaluation at ${employerName} met expectations, with clear room to push further next year.`,
+      `At ${employerName}, my annual review came back satisfactory — steady enough, though nothing stood out dramatically.`,
+      `${employerName} signed off on a solid, routine year in my role as ${job.title}.`,
     ],
     'Needs Improvement': [
-      `My annual review at ${employerName} fell to needs improvement (${score}%), with concerns about my consistency as ${job.title}.`,
-      `${employerName} rated my performance needs improvement (${score}%) and asked me to tighten up my output as ${job.title}.`,
-      `My evaluation at ${employerName} came back needs improvement (${score}%), flagging uneven follow-through this year.`,
-      `${employerName} gave me a needs improvement review (${score}%) and made clear they expected steadier work next cycle.`,
+      `My annual review at ${employerName} fell short of expectations, with concerns about my consistency as ${job.title}.`,
+      `${employerName} flagged my performance as needing improvement and asked me to tighten up my output as ${job.title}.`,
+      `My evaluation at ${employerName} came back with concerns, pointing to uneven follow-through this year.`,
+      `${employerName} gave me a cautious review and made clear they expected steadier work next cycle.`,
     ],
     Poor: [
-      `My annual review at ${employerName} came back poor (${score}%), leaving my standing as ${job.title} under close scrutiny.`,
-      `${employerName} gave me a poor annual review (${score}%), citing serious gaps in my work as ${job.title}.`,
-      `My yearly review at ${employerName} dropped to poor (${score}%), putting real pressure on my position as ${job.title}.`,
-      `${employerName} handed down a poor evaluation (${score}%), warning that my output fell well short of expectations.`,
+      `My annual review at ${employerName} came back poor, leaving my standing as ${job.title} under close scrutiny.`,
+      `${employerName} gave me a poor annual review, citing serious gaps in my work as ${job.title}.`,
+      `My yearly review at ${employerName} dropped sharply, putting real pressure on my position as ${job.title}.`,
+      `${employerName} handed down a poor evaluation, warning that my output fell well short of expectations.`,
     ],
   };
   const ratingKey = rating.toLowerCase().replace(/\s+/g, '_');

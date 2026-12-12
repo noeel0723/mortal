@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { assetById } from '../src/data/shops';
 import { eventPopup, resultChange } from '../src/eventView';
+import { buildJourneyTimeline } from '../src/journeyView';
 import { PetPortrait } from './petPortrait';
 import { VehicleArtwork } from './vehicleArtwork';
 import { activeCase, stageTitles } from '../src/engine/justice';
@@ -15,7 +16,7 @@ import { caseVisibleToPlayer } from '../src/engine/health';
 import { playerPatient } from '../src/engine/healthTypes';
 import { characterName } from '../src/engine/personNames';
 import { findContact, isSchoolStage } from '../src/engine/school';
-import type { Character, JournalEntry, Life, Stat } from '../src/engine/types';
+import type { Character, Life } from '../src/engine/types';
 import { educationTab } from '../src/educationView';
 import { en, money, statLabels } from '../src/i18n/en';
 import type { Emoji } from '../src/theme/tokens';
@@ -74,26 +75,36 @@ function LifeStats({ character, go }: { character: Character; go: Navigate }) {
   );
 }
 
-function Journal({ life, go }: { life: Life; go: Navigate }) {
-  const groups = Array.from({ length: life.character.age + 1 }, (): JournalEntry[] => []);
-  for (const entry of life.journal) {
-    groups[entry.age]?.push(entry);
-  }
+const Journal = memo(function Journal({ life, go }: { life: Life; go: Navigate }) {
+  const groups = useMemo(
+    () => buildJourneyTimeline(life),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- journal, character, and pending capture all Journey mutations while skipping popup-dismissal renders
+    [life.journal, life.character, life.pending],
+  );
   return (
     <section className="journal" aria-labelledby="journal-heading">
       <h1 id="journal-heading" className="journal-accessible-title">{en.lifeJournal}</h1>
       <div className="timeline">
-        {groups.map((entries, age) => (
-          <section key={age} className="timeline-group">
+        {groups.map(({ age, entries }) => (
+          <section key={age} className={entries.length ? 'timeline-group' : 'timeline-group timeline-group--quiet'}>
             <h2>{en.age(age)}</h2>
-            {entries.map((entry, index) => {
-              const changes = Object.entries(entry.changes).filter(([stat]) => stat !== 'energy');
-              return <article className="timeline-event" key={index}>
-                <p><span>{entry.text}</span>{changes.length > 0 && <span className="event-changes">{' · '}{changes.map(([stat, amount]) =>
-                  stat === 'bank' ? `${amount > 0 ? '+' : ''}${money(amount)}` : `${statLabels[stat as Stat]} ${amount > 0 ? '+' : ''}${amount}`
-                ).join(' · ')}</span>}</p>
-              </article>;
-            })}
+            {entries.map((entry) => (
+              <article className={`timeline-event timeline-event--${entry.significance}`} key={entry.index}>
+                <p>
+                  <span className="timeline-text">{entry.text}</span>
+                  {entry.changes.length > 0 && (
+                    <span className="event-changes">
+                      {' · '}
+                      {entry.changes.map((change, index) => (
+                        <span key={change.key} className={`event-change event-change--${change.tone}`}>
+                          {index > 0 ? ' · ' : ''}{change.text}
+                        </span>
+                      ))}
+                    </span>
+                  )}
+                </p>
+              </article>
+            ))}
           </section>
         ))}
       </div>
@@ -102,7 +113,7 @@ function Journal({ life, go }: { life: Life; go: Navigate }) {
       </div>}
     </section>
   );
-}
+});
 
 const navigation = [
   { page: 'career', icon: 'career', label: 'Occupation' },
@@ -118,26 +129,54 @@ export function Play({ life, page, personId, go, home, newLife }: {
   const { busy, problem, notice, haptics, dispatch, clearMessage } = useGame();
   const [reviewingInvitationId, setReviewingInvitationId] = useState<string>();
   const viewport = useRef<HTMLDivElement>(null);
-  const lastJournalAge = useRef<number>(undefined);
+  const initializedJournalScroll = useRef(false);
+  const savedJournalScrollTop = useRef<number | null>(null);
+  const journalNearBottom = useRef(true);
+  const lastVisiblePage = useRef<GamePage>(backgroundPage(page));
+  const lastJournalAge = useRef<number>(life.character.age);
+  const lastJournalLength = useRef<number>(life.journal.length);
   const visiblePage = backgroundPage(page);
-  const journalLength = page === 'journal' ? life.journal.length : 0;
-  const journalAge = page === 'journal' ? life.character.age : 0;
+  const currentAge = life.character.age;
+  const currentJournalLength = life.journal.length;
   useLayoutEffect(() => {
     const region = viewport.current;
     if (!region) return;
     if (visiblePage !== 'journal') {
       region.scrollTop = 0;
+      lastVisiblePage.current = visiblePage;
       return;
     }
-    region.scrollTop = region.scrollHeight;
-    if (lastJournalAge.current !== undefined && journalAge > lastJournalAge.current) {
+    const returningToJournal = lastVisiblePage.current !== 'journal';
+    const agedUp = currentAge > lastJournalAge.current;
+    const addedEntries = currentJournalLength > lastJournalLength.current;
+
+    if (!initializedJournalScroll.current) {
+      region.scrollTop = region.scrollHeight;
+      initializedJournalScroll.current = true;
+      journalNearBottom.current = true;
+      savedJournalScrollTop.current = region.scrollTop;
+    } else if (agedUp) {
+      region.scrollTop = region.scrollHeight;
       const latest = region.querySelector('.timeline-group:last-child h2');
       if (latest && latest.getBoundingClientRect().top < region.getBoundingClientRect().top) {
         latest.scrollIntoView({ block: 'start' });
       }
+      savedJournalScrollTop.current = region.scrollTop;
+      journalNearBottom.current = region.scrollHeight - region.scrollTop - region.clientHeight <= 48;
+    } else if (addedEntries) {
+      if (returningToJournal || journalNearBottom.current) {
+        region.scrollTop = region.scrollHeight;
+        savedJournalScrollTop.current = region.scrollTop;
+        journalNearBottom.current = true;
+      }
+    } else if (returningToJournal) {
+      region.scrollTop = savedJournalScrollTop.current ?? region.scrollHeight;
     }
-    lastJournalAge.current = journalAge;
-  }, [visiblePage, personId, journalLength, journalAge]);
+
+    lastVisiblePage.current = 'journal';
+    lastJournalAge.current = currentAge;
+    lastJournalLength.current = currentJournalLength;
+  }, [visiblePage, personId, currentJournalLength, currentAge]);
 
   async function age() {
     if (await dispatch({ type: 'age', expectedYear: life.year })) {
@@ -191,7 +230,13 @@ export function Play({ life, page, personId, go, home, newLife }: {
       <Profile life={life} open={() => go('player-profile')} />
       {visiblePage !== 'journal' && <PlayPageHeader life={life} page={visiblePage} person={person} schoolTitle={schoolTitle} detail={personId} go={go} />}
       <div className={`game-content${isJournal ? '' : ' game-content--page'}`} data-play-page={visiblePage} ref={viewport} tabIndex={0} role="region"
-        aria-label={isJournal ? 'Journal entries' : undefined} aria-labelledby={isJournal ? undefined : 'play-page-title'}>
+        aria-label={isJournal ? 'Journal entries' : undefined} aria-labelledby={isJournal ? undefined : 'play-page-title'}
+        onScroll={() => {
+          const region = viewport.current;
+          if (!region || visiblePage !== 'journal') return;
+          savedJournalScrollTop.current = region.scrollTop;
+          journalNearBottom.current = region.scrollHeight - region.scrollTop - region.clientHeight <= 48;
+        }}>
         {isJournal ? <Journal life={life} go={go} /> :
           <PlayPage life={life} page={page} person={person} detail={personId} go={go} home={home} newLife={newLife} />}
         {page !== 'settings' && !popup && <Feedback error={problem} notice={notice} />}

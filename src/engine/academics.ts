@@ -18,6 +18,7 @@ import { hasAcademicMedicalAccommodation, medicalFocusPenalty } from './medicalF
 import { continueStudentLoanDeferral, endStudentLoanDeferral, issueStudentLoan, studentLoanIssue } from './banking.ts';
 import { ensureNpc, isParent, npcProfile, npcRandom } from './npcs.ts';
 import { seededRandom } from './random.ts';
+import { pickStoryTemplate } from './stories.ts';
 import { recordNotice } from './eventNotices.ts';
 import { createProgramClass, createSchoolClass, educationAt, findContact, isSchoolStage } from './school.ts';
 import { closeSchoolClubMembership, performSchoolClubAction, schoolClubIssue, settleSchoolClub } from './schoolActivities.ts';
@@ -568,11 +569,29 @@ function recordAcademicYear(life: Life, enrollment: Enrollment, accommodated: bo
       { happiness: 4, reputation: 1 });
     return;
   }
-  const standing = performance >= 75 ? 'finished the year with strong marks'
-    : performance >= 55 ? 'kept up with my coursework'
-      : 'had a difficult academic year';
+  const school = isSchoolStage(enrollment.level);
+  const term = school ? 'school year' : 'academic year';
   const note = accommodated ? ' with medical accommodation for my attendance' : '';
-  record(life, 'school', `I ${standing} (${performance}% Grades, ${attendance}% attendance)${note}.`);
+  const tier = performance >= 75 ? 'strong' : performance >= 55 ? 'steady' : 'struggling';
+  const pool = tier === 'strong'
+    ? [
+        { id: 'acad.year.strong.01', text: `I kept up with my coursework and finished the ${term} with strong marks${note}.` },
+        { id: 'acad.year.strong.02', text: `I wrapped up the ${term} with solid results across my classes${note}.` },
+        { id: 'acad.year.strong.03', text: `Consistent work carried me through the ${term} with strong standing${note}.` },
+      ]
+    : tier === 'steady'
+      ? [
+          { id: 'acad.year.steady.01', text: `I kept up with my coursework and finished the ${term} in steady standing${note}.` },
+          { id: 'acad.year.steady.02', text: `I stayed on top of my classes and completed the ${term} without falling behind${note}.` },
+          { id: 'acad.year.steady.03', text: `I got through the ${term} with passing marks and steady progress${note}.` },
+        ]
+      : [
+          { id: 'acad.year.struggling.01', text: `I had a difficult ${term} and struggled to keep my coursework on track${note}.` },
+          { id: 'acad.year.struggling.02', text: `My grades slipped over the ${term}, leaving me with ground to make up${note}.` },
+          { id: 'acad.year.struggling.03', text: `It was a tough ${term}, and I finished behind where I needed to be${note}.` },
+        ];
+  const attendanceNote = !accommodated && attendance < 65 ? ' Missed classes made it harder to keep pace.' : '';
+  record(life, 'school', `${pickStoryTemplate(life, `academic-year:${tier}`, pool)}${attendanceNote}`);
 }
 
 function graduate(life: Life, enrollment: Enrollment, program?: Program) {

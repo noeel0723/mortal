@@ -49,6 +49,7 @@ export function selectStoryTemplate(
   const allSeenIds: string[] = [];
   const recentSeenIds = new Set<string>();
   const recentStart = Math.max(0, life.journal.length - recentWindow);
+  const embeddedScanStart = Math.max(0, life.journal.length - 200);
 
   for (let i = 0; i < life.journal.length; i++) {
     const entry = life.journal[i]!;
@@ -57,7 +58,7 @@ export function selectStoryTemplate(
       matchedId = entry.templateId;
     } else if (textToId.has(entry.text)) {
       matchedId = textToId.get(entry.text);
-    } else if (options.embedded) {
+    } else if (options.embedded && i >= embeddedScanStart) {
       const found = templates.find((item) => ` ${entry.text}`.includes(` ${item.text}`));
       if (found) matchedId = found.id;
     }
