@@ -1,6 +1,6 @@
 import { venueFor } from '../data/localVenues.ts';
 import { advancePersonalStyle, applyStyle, finishStyleOnDeath, logStyle } from './personalStyle.ts';
-import { eventById, events } from '../data/events.ts';
+import { eventById, events, firstClassroomPeerAvailable } from '../data/events.ts';
 import { libraryEvents, libraryFriendEvent } from '../data/libraryEvents.ts';
 import { academicActionIssue, advanceAcademics, chooseEducationPath, isTuitionDue, performAcademicAction } from './academics.ts';
 import { answerAcademicDecision, isAcademicDecision, offerAcademicDecision } from './academicDecisions.ts';
@@ -56,7 +56,7 @@ import { applyHousehold, reconcileCustody } from './household.ts';
 import { sharedHobbies, spendTimeOnHobby } from './hobbies.ts';
 import { physicalSkill, skills } from '../data/skills.ts';
 import { contactIssue, performRelationshipActivity, relationshipIssue } from './interactions.ts';
-import { clamp, currentEventEntry, record, recordLifeEvent, settleScheduledConsequences } from './journal.ts';
+import { clamp, currentEventEntry, recentLifeEvents, record, recordLifeEvent, settleScheduledConsequences } from './journal.ts';
 import { befriendLibraryGuest, visitLibrary } from './library.ts';
 import { doDayTrip } from './lifestyle.ts';
 import { activeGym, closeLifestyleYear, elapsedLifestyleContext, longTermAgingOffset, noteLifestyle, optionalLeisureBenefit, performAdvancedLifestyle } from './lifestyleProgress.ts';
@@ -159,9 +159,11 @@ function catalogContextValid(life: Life, event: LifeEvent, participant?: Contact
   if (event.category === 'school' && event.id !== 'class-reunion') {
     const enrollment = life.academic.enrollment;
     if (!enrollment || !isSchoolStage(enrollment.level) || isTuitionDue(enrollment)) return false;
-    if (event.id === 'first-classroom' && !currentClass(life).some((person) => person.id === participant?.id && person.alive && isPeer(person))) return false;
+    if (event.id === 'first-classroom' && participant &&
+      (!firstClassroomPeerAvailable(life, participant) || !currentClass(life).some((person) => person.id === participant.id && isPeer(person)))) return false;
   }
-  return (!event.participant || !!participant?.alive) && (event.eligible?.(life) ?? true);
+  const participantAvailable = participant ? participant.alive : !event.participant || event.allowWithoutParticipant === true;
+  return participantAvailable && (event.eligible?.(life) ?? true);
 }
 
 function beginCatalogEvent(life: Life, event: LifeEvent, person?: Contact) {
@@ -177,18 +179,13 @@ function beginCatalogEvent(life: Life, event: LifeEvent, person?: Contact) {
 }
 
 function offerCatalogEvent(life: Life, random: ReturnType<typeof seededRandom>) {
-  const recent: NonNullable<ReturnType<typeof currentEventEntry>>[] = [];
-  for (let index = life.journal.length - 1; index >= 0; index--) {
-    const entry = life.journal[index]!;
-    if (life.character.age - entry.age >= 8) break;
-    if (entry.event) recent.push(entry);
-  }
+  const recent = recentLifeEvents(life);
   const previous = recent[0];
   const seen = new Set(life.seen);
   const candidates = events.flatMap((event) => {
     if (event.probability <= 0 || event.probability >= 1 || life.character.age < event.ages[0] || life.character.age > event.ages[1] ||
       (event.cooldown ? recent.some((entry) => entry.event === event.id && life.character.age - entry.age < event.cooldown!) : seen.has(event.id))) return [];
-    const person = event.participant?.(life);
+    const person = event.participant?.(life, event.id, recent);
     if (!catalogContextValid(life, event, person)) return [];
     const repeatedCategory = previous?.category === event.category && life.character.age - previous.age <= 2;
     const repeatedPerson = !!person && previous?.participant === person.id && life.character.age - previous.age <= 2;
@@ -232,8 +229,26 @@ function offerAnnualOpportunity(life: Life, employmentLeave: boolean, incarcerat
 
 function offerGraduationPlan(life: Life) {
   if (life.pending || life.character.causeOfDeath || activePrison(life) || life.seen.includes('graduation-plan') ||
-    life.academic.path !== 'undecided' || !life.academic.qualifications.some(({ level, year }) => level === 'high-school' && life.year - year <= 1)) return;
+    life.academic.path !== 'undecided' || !!life.academic.enrollment ||
+    !life.academic.qualifications.some(({ level, year }) => level === 'high-school' && life.year - year <= 1)) return;
   beginCatalogEvent(life, eventById.get('graduation-plan')!);
+}
+
+function offerGuaranteedDecisions(life: Life) {
+  offerGraduationPlan(life);
+  if (life.pending || life.seen.includes('first-classroom')) return;
+  const event = eventById.get('first-classroom')!;
+  if (!catalogContextValid(life, event)) return;
+  const peer = event.participant?.(life, event.id, recentLifeEvents(life));
+  if (peer) {
+    beginCatalogEvent(life, event, peer);
+    return;
+  }
+  const enrollment = life.academic.enrollment!;
+  if (enrollment.startedYear < life.year || enrollment.yearsCompleted > 0) {
+    recordLifeEvent(life, event, 'I took some time to get used to my primary school classroom.');
+    life.seen.push(event.id);
+  }
 }
 
 function finishLifeYear(life: Life, cause: string) {
@@ -393,14 +408,7 @@ function ageUp(life: Life) {
     const event = eventById.get(id)!;
     if (!life.seen.includes(id) && age >= event.ages[0] && age <= event.ages[1]) beginCatalogEvent(life, event);
   }
-  if (!incarceratedYear) offerGraduationPlan(life);
-  if (!incarceratedYear && !life.pending && !life.seen.includes('first-classroom')) {
-    const event = eventById.get('first-classroom')!;
-    if (event.eligible?.(life)) {
-      const peer = event.participant?.(life);
-      if (catalogContextValid(life, event, peer)) beginCatalogEvent(life, event, peer);
-    }
-  }
+  if (!incarceratedYear) offerGuaranteedDecisions(life);
   advanceRelationships(life);
   reconcileCustody(life);
   advanceFriendships(life);
@@ -809,7 +817,8 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       }
       const introduction = currentEventEntry(life, action.event);
       const participant = introduction?.participant ? findContact(life, introduction.participant) : undefined;
-      if (event && event.id !== 'graduation-plan' && introduction && !catalogContextValid(life, event, participant)) {
+      if (event && event.id !== 'graduation-plan' && (introduction || event.id === 'first-classroom') &&
+        ((introduction?.participant && !participant) || !catalogContextValid(life, event, participant))) {
         record(life, 'decision', 'The opportunity was no longer available by the time I could respond.');
         break;
       }
@@ -830,7 +839,8 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
         enqueueNotice(life, 'Library Visit', resultMeter(eventTitle(libraryStat), before, life.character.attributes[libraryStat]));
       }
       if (choice.delayed) {
-        life.scheduled.push({ year: life.year + choice.delayed.years, text: choice.delayed.text, effects: choice.delayed.effects });
+        const id = `decision:${action.event}:${choice.id}:${life.journal.length - 1}`;
+        life.scheduled.push({ id, year: life.year + choice.delayed.years, text: choice.delayed.text, effects: choice.delayed.effects });
       }
       break;
     }
@@ -998,10 +1008,8 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       if (issue) return { error: issue };
     }
   }
-  if (action.type === 'choose' && !life.pending) {
-    offerGraduationPlan(life);
-    if (!life.pending) processDeferredParentalVehicleGift(life);
-  }
+  if (action.type === 'choose' || action.type === 'pay-tuition' || action.type === 'change-school') offerGuaranteedDecisions(life);
+  if (action.type === 'choose' && !life.pending) processDeferredParentalVehicleGift(life);
   if (action.type !== 'nightlife') expireAfterparty(life);
   if (life.character.causeOfDeath) {
     if (action.type !== 'age') {

@@ -1,5 +1,5 @@
 import { stats } from './types.ts';
-import type { Category, Effect, Life, LifeEvent } from './types.ts';
+import type { Category, Effect, JournalEntry, Life, LifeEvent } from './types.ts';
 import type { CountryId } from '../data/geography.ts';
 import type { IncomeSource, TransactionCategory, TransactionDetail } from './financeTypes.ts';
 
@@ -50,15 +50,44 @@ export function currentEventEntry(life: Life, event: string) {
   }
 }
 
+export function recentLifeEvents(life: Life) {
+  const recent: JournalEntry[] = [];
+  for (let index = life.journal.length - 1; index >= 0; index--) {
+    const entry = life.journal[index]!;
+    if (life.character.age - entry.age >= 8) break;
+    if (entry.event) recent.push(entry);
+  }
+  return recent;
+}
+
+export function identifyScheduledConsequences(life: Life) {
+  if (life.scheduled.every(({ id }) => id !== undefined)) return;
+  const taken = new Set(life.scheduled.flatMap(({ id }) => id === undefined ? [] : [id]));
+  for (const { consequenceId } of life.journal) if (consequenceId !== undefined) taken.add(consequenceId);
+  // Old rows have no source decision. Preserve each occurrence in its saved order.
+  let sequence = 0;
+  life.scheduled = life.scheduled.map((consequence) => {
+    if (consequence.id !== undefined) return consequence;
+    let id: string;
+    do {
+      id = `legacy:${consequence.year}:${sequence++}`;
+    } while (taken.has(id));
+    taken.add(id);
+    return { ...consequence, id };
+  });
+}
+
 export function settleScheduledConsequences(life: Life) {
+  if (!life.scheduled.some(({ year }) => year <= life.year)) return;
+  identifyScheduledConsequences(life);
   const due = life.scheduled.filter(({ year }) => year <= life.year).sort((a, b) => a.year - b.year);
   life.scheduled = life.scheduled.filter(({ year }) => year > life.year);
   const processed = new Set<string>();
-  for (const { year, text, effects } of due) {
-    const key = `${year}:${text}`;
-    const dueAge = year - life.character.birthYear;
-    if (processed.has(key) || life.journal.some((entry) => entry.age >= dueAge && entry.category === 'decision' && entry.text === text)) continue;
-    processed.add(key);
+  for (const { consequenceId } of life.journal) if (consequenceId !== undefined) processed.add(consequenceId);
+  for (const { id, text, effects } of due) {
+    if (id === undefined || processed.has(id)) continue;
     record(life, 'decision', text, effects);
+    life.journal.at(-1)!.consequenceId = id;
+    processed.add(id);
   }
 }

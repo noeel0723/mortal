@@ -15,6 +15,7 @@ import { validPersonalCare } from './personalCareCodec.ts';
 import { contactIdentity, generateAppearance, validAppearance } from '../engine/appearance.ts';
 import { validateProfile } from '../engine/create.ts';
 import { repairLegacyGrandparentSurnames, validBirthSurname } from '../engine/familyNames.ts';
+import { identifyScheduledConsequences } from '../engine/journal.ts';
 import { advanceContactOccupation, createSchoolClass, isSchoolStage } from '../engine/school.ts';
 import { maxAge } from '../engine/simulation.ts';
 import { initialProperty, makeOwnership, movingAge, vehicleGiftAge } from '../engine/property.ts';
@@ -200,6 +201,10 @@ function validAssetsAndFriends(life: Life, marketRecords: boolean, ownershipReco
   });
 }
 
+function validConsequenceId(value: unknown) {
+  return typeof value === 'string' && /^(?:decision:[a-z0-9-]+:[a-z0-9-]+|legacy:\d+):\d+$/.test(value);
+}
+
 export function decodeLife(json: string): Life {
   let value: unknown;
   try {
@@ -246,11 +251,13 @@ export function decodeLife(json: string): Life {
     !Array.isArray(journal) || !journal.length || !journal.every((entry: unknown) => record(entry) &&
       integer(entry.age, 0, age) && typeof entry.text === 'string' && categories.some((category) => category === entry.category) && effects(entry.changes) &&
       (entry.event === undefined || typeof entry.event === 'string' && eventById.has(entry.event)) &&
-      (entry.participant === undefined || typeof entry.participant === 'string' && !!entry.participant && entry.event !== undefined)) ||
+      (entry.participant === undefined || typeof entry.participant === 'string' && !!entry.participant && entry.event !== undefined) &&
+      (entry.consequenceId === undefined || entry.category === 'decision' && validConsequenceId(entry.consequenceId))) ||
     !strings(seen) || !strings(usedActions) ||
     (pending !== null && (typeof pending !== 'string' || !eventById.get(pending)?.choices?.length || !seen.includes(pending))) ||
     !Array.isArray(scheduled) || !scheduled.every((entry: unknown) => record(entry) &&
-      integer(entry.year, Number(character.birthYear) + 1, 2100 + maxAge + 2) && typeof entry.text === 'string' && effects(entry.effects)) ||
+      integer(entry.year, Number(character.birthYear) + 1, 2100 + maxAge + 2) && typeof entry.text === 'string' && effects(entry.effects) &&
+      (entry.id === undefined || validConsequenceId(entry.id))) ||
     !Array.isArray(transactions) || !transactions.every((item: unknown) => record(item) &&
       integer(item.year, Number(character.birthYear), year) && typeof item.label === 'string' &&
       integer(item.amount, -Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER) &&
@@ -258,6 +265,7 @@ export function decodeLife(json: string): Life {
     throw new Error('This saved life has invalid simulation data.');
   }
   const life = value as Life;
+  identifyScheduledConsequences(life);
   if (version === 1) {
     life.academic = academicStateAtBirth();
     migrateAcademics(life);

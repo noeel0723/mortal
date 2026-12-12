@@ -7,6 +7,7 @@ import { workplaceEvents } from './workplaceEvents.ts';
 
 type Details = Pick<LifeEvent, 'effects' | 'careerEffects' | 'choices'>;
 const working = (life: Life) => !!life.career.current;
+export const fullyRetired = (life: Life) => life.career.retiredYear !== null && !working(life) && !life.career.seeking;
 const event = (id: string, text: string, eligible: (life: Life) => boolean = working, details: Details = {}, ages: readonly [number, number] = [18, 115]): LifeEvent =>
   ({ id: `job-${id}`, ages, category: 'career', probability: .22, text, eligible, ...details });
 
@@ -62,11 +63,14 @@ export const careerEvents: LifeEvent[] = [
     (life) => life.career.current !== null && life.career.current.security < 58, { effects: { stress: 4 }, careerEffects: { security: -4 } }),
   event('retirement-plan', 'I started to think about how I would spend my time after retiring.', working, { careerEffects: { satisfaction: 2 } }, [60, 105]),
   event('retirement-routine', 'I found a new routine and enjoyed having time for ordinary things.',
-    (life) => life.career.retiredYear !== null, { effects: { happiness: 4, stress: -4 } }, [65, 115]),
+    fullyRetired, { effects: { happiness: 4, stress: -4 } }, [65, 115]),
   event('arrears', 'I sat down with my bills and worked out which payments had carried into the new year.',
     (life) => outstanding(life) > 0, { effects: { discipline: 2, stress: 2 } }),
   event('study-shift', 'I arranged my study schedule around my shifts.',
-    (life) => !!life.academic.enrollment && working(life), { effects: { discipline: 2 }, careerEffects: { stress: 3 } }),
+    (life) => {
+      const enrollment = life.academic.enrollment;
+      return working(life) && !!enrollment && enrollment.yearsFunded > enrollment.yearsCompleted;
+    }, { effects: { discipline: 2 }, careerEffects: { stress: 3 } }),
   event('training', 'A technique from my professional training finally came in handy at work.', (life) => working(life) &&
     !!life.career.professionalTraining?.some(({ completedYear }) => completedYear !== undefined && life.year - completedYear <= 3), { careerEffects: { performance: 2 } }),
   ...industryEvents.map(([industry, id, text, details]) => event(id, text, (life) =>

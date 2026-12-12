@@ -110,6 +110,7 @@ export type CommunityFriend = Person<'Friend'> & { friend: true; hobby: typeof l
 export type Contact = Person | SchoolContact | WorkContact | CommunityFriend | SocialPerson;
 
 export type Effect = Partial<Record<Stat | 'bank', number>>;
+export type ScheduledConsequence = { id?: string; year: number; text: string; effects: Effect };
 export type JournalEntry = {
   age: number;
   category: Category;
@@ -117,6 +118,7 @@ export type JournalEntry = {
   changes: Effect;
   event?: string;
   participant?: string;
+  consequenceId?: string;
 };
 export type ResultMeter = { label: string; value: number; change: number };
 export type RelationshipResult = { person: string; before: number; after: number;
@@ -171,7 +173,8 @@ export type LifeEvent = {
   modifier?: (life: Life) => number;
   cooldown?: number;
   decline?: string;
-  participant?: (life: Life) => Contact | undefined;
+  participant?: (life: Life, event: string, recent: readonly JournalEntry[]) => Contact | undefined;
+  allowWithoutParticipant?: true;
   narrative?: (life: Life, person?: Contact) => string;
   choices?: readonly EventChoice[];
 };
@@ -211,7 +214,7 @@ export type Life = {
   international?: InternationalState;
   seen: string[];
   pending: string | null;
-  scheduled: { year: number; text: string; effects: Effect }[];
+  scheduled: ScheduledConsequence[];
   usedActions: string[];
   transactions: Transaction[];
 };
