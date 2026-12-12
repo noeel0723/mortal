@@ -49,22 +49,22 @@ import { advanceFriendships, friendshipExperience, friendshipResponse, friendshi
 import { giveGift } from './gifts.ts';
 import { advanceIllnesses, startIllness, visitHealthcare } from './health.ts';
 import { performMedical } from './advancedMedical.ts';
-import { exertionInjury, restAnInjury } from './medicalFunction.ts';
+import { exertionInjury } from './medicalFunction.ts';
 import { archivePatientCases } from './medicalRecords.ts';
 import { playerPatient } from './healthTypes.ts';
 import { applyHousehold, reconcileCustody } from './household.ts';
 import { sharedHobbies, spendTimeOnHobby } from './hobbies.ts';
-import { physicalSkill, skills, type SkillId } from '../data/skills.ts';
+import { physicalSkill, skills } from '../data/skills.ts';
 import { contactIssue, performRelationshipActivity, relationshipIssue } from './interactions.ts';
 import { clamp, record } from './journal.ts';
 import { befriendLibraryGuest, visitLibrary } from './library.ts';
 import { doDayTrip } from './lifestyle.ts';
-import { closeLifestyleYear, elapsedLifestyleContext, longTermAgingOffset, noteLifestyle, noteLifestyleRest, optionalLeisureBenefit, performAdvancedLifestyle } from './lifestyleProgress.ts';
+import { activeGym, closeLifestyleYear, elapsedLifestyleContext, longTermAgingOffset, noteLifestyle, optionalLeisureBenefit, performAdvancedLifestyle } from './lifestyleProgress.ts';
 import { advanceHobbyYear, noteHobbySelection, performPersonalHobby } from './personalHobbies.ts';
 import { discloseRecreationPreference } from './npcRecreation.ts';
 import { expireRecreationInvitation, offerRecreationInvitation, performSocialRecreation } from './socialRecreation.ts';
-import { cloneLifestyle } from './lifestyleState.ts';
-import { activityAgingOffset, doWellbeing, recoverAnnualStress, wellbeingIssue } from './wellbeing.ts';
+import { cloneLifestyle, physicalTrainingLoad } from './lifestyleState.ts';
+import { doWellbeing, recoverAnnualStress, wellbeingIssue } from './wellbeing.ts';
 import { advanceClubMemberships, advanceNeighborhood, performLocalSocial } from './localSocial.ts';
 import { applyLove } from './love.ts';
 import { changeIdentity } from './identity.ts';
@@ -161,8 +161,8 @@ function ageUp(life: Life) {
   const elapsedWorld = life.world;
   const elapsedCountries = { ...life.international?.archivedWorlds };
   const lifestyleContext = elapsedLifestyleContext(life);
-  const physicalSessions = (Object.keys(life.skills.annual.sessions) as SkillId[]).reduce((count, skill) =>
-    count + (physicalSkill(skill) ? life.skills.annual.sessions[skill] ?? 0 : 0), 0);
+  const walks = life.usedActions.filter((key) => key === 'repeat:walk').length;
+  const physicalSessions = physicalTrainingLoad(life) + Math.min(2, Math.floor(walks / 2));
   recoverNightlifeEnergy(life);
   character.age += 1;
   life.year += 1;
@@ -175,13 +175,12 @@ function ageUp(life: Life) {
   const naturalHealthChange = age < 18 ? random.integer(0, 1) : age < 45 ? random.integer(-1, 1) :
     age < 66 ? random.integer(-2, 0) : random.integer(-4, -1);
   const lifestyleOffset = longTermAgingOffset(life, naturalHealthChange);
-  const nutritionOffset = Math.max(0, lifestyleOffset, activityAgingOffset(life, naturalHealthChange)) + Math.min(0, lifestyleOffset);
   const completedActions = life.usedActions;
   life.usedActions = [];
   advanceConnections(life);
   delete life.social.datingCycle;
   ageSkills(life);
-  character.attributes.health = clamp(character.attributes.health + naturalHealthChange + nutritionOffset);
+  character.attributes.health = clamp(character.attributes.health + naturalHealthChange + lifestyleOffset);
   const aged = new Set<string>();
   for (const person of life.family) {
     if (!person.alive || aged.has(person.id)) continue;
@@ -571,9 +570,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       const issue = action.type === 'train-skill' ? trainSkill(life, action.skill, action.method) : setHobby(life, action.skill, action.enabled);
       if (issue) return { error: issue };
       if (action.type === 'set-hobby') noteHobbySelection(life, action.skill, action.enabled);
-      const gym = life.lifestyle?.gym;
-      if (action.type === 'train-skill' && action.skill === 'fitness' && action.method === 'coaching' && gym?.id === 'premium' &&
-        gym.status === 'active' && gym.city === life.character.city && gym.paid === life.year) {
+      if (action.type === 'train-skill' && action.skill === 'fitness' && action.method === 'coaching' && activeGym(life)?.id === 'premium') {
         life.lifestyle!.current.costs += previous.character.bank - life.character.bank;
       }
       if (action.type === 'train-skill' && physicalSkill(action.skill)) exertionInjury(life, 12, action.skill);
@@ -589,7 +586,6 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
         const habit = action.activity === 'exercise' ? 'physical' :
           action.activity === 'balanced-meal' ? 'nutrition' : 'recreation';
         noteLifestyle(life, habit, previous.character.bank - life.character.bank);
-        if (action.activity === 'exercise') exertionInjury(life, 9, 'exercise');
       }
       break;
     }
@@ -750,11 +746,6 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       if (activity === 'walk' || activity === 'rest') {
         const issue = doWellbeing(life, activity);
         if (issue) return { error: issue };
-        if (activity === 'rest') {
-          noteLifestyle(life, 'coping');
-          noteLifestyleRest(life);
-          restAnInjury(life);
-        }
         break;
       }
       const issue = activityIssue(life, action.activity);

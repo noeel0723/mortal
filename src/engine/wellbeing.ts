@@ -8,19 +8,21 @@ import { discoverInterest, interestModifier, noteEntertainmentMilestones } from 
 import type { EntertainmentOutcome, EntertainmentReceipt } from './entertainmentTypes.ts';
 import { eyeCase, playerPatient } from './healthTypes.ts';
 import { clinicalDefinition } from '../data/medicalCatalog.ts';
-import { medicalMobilityIssue, needsInjuryRest } from './medicalFunction.ts';
+import { exertionInjury, medicalMobilityIssue, needsInjuryRest, physicalIllnessSeverity, restAnInjury } from './medicalFunction.ts';
 import { clamp } from './journal.ts';
-import { leisureBudgetIssue, noteLifestyle, recreationBenefit, recreationSequence, useLeisureAllowance } from './lifestyleProgress.ts';
+import { leisureBudgetIssue, noteLifestyle, noteLifestyleRest, recreationBenefit, recreationSequence, useLeisureAllowance } from './lifestyleProgress.ts';
+import { conditioning, physicalHealthMarkers, physicalTrainingLoad, trainingFatigueIssue } from './lifestyleState.ts';
 import { localExpense } from './pricing.ts';
 import { openingIssue, skillRandom } from './skills.ts';
 import { skillLimits } from './skillTypes.ts';
+import { pickStory } from './stories.ts';
 import type { Effect, Life, Stat } from './types.ts';
 import { cinemaInterests, cinemaListing, cinemaMinAge, cinemaParticipationIssue, screeningPrice } from './cinema.ts';
 import { buildCinemaNarrative } from './entertainmentNarratives.ts';
 
 export const wellbeingActivities = {
   walk: { label: 'Take a Walk', title: 'A Walk Outside', detail: 'Get a little fresh air', icon: 'walk', age: 4, limit: 6 },
-  rest: { label: 'Rest', title: 'Time to Rest', detail: 'Take a quiet break', icon: 'rest', age: 4, limit: 6 },
+  rest: { label: 'Rest', title: 'Time to Rest', detail: 'Take a quiet break', icon: 'rest', age: 4, limit: 3 },
   exercise: { label: 'Exercise', title: 'Exercise', detail: 'Move at a pace you can manage', icon: 'fitness', age: 8, limit: skillLimits.lifestyleBenefits },
   'balanced-meal': { label: 'Eat a Balanced Meal', title: 'Eat a Balanced Meal', detail: 'Build a balanced routine', icon: 'food', age: 6, limit: skillLimits.lifestyleBenefits },
   meditate: { label: 'Meditate', title: 'Meditate', detail: 'Settle your thoughts', icon: 'meditation', age: 8, limit: skillLimits.lifestyleBenefits },
@@ -45,8 +47,7 @@ const filmInterests = (id: string) => Object.hasOwn(cinemaFilms, id) ? [`movie:$
 
 const nutritionMarker = 'wellbeing:nutrition';
 const recoveryMarker = 'wellbeing:physical-rest';
-const physicalGainMarker = 'wellbeing:physical-health';
-const walkHealthMarker = 'wellbeing:walk-health';
+const [physicalGainMarker, walkHealthMarker] = physicalHealthMarkers;
 
 function count(life: Life, id: WellbeingId) {
   return id === 'walk' || id === 'rest' ? life.usedActions.filter((entry) => entry === `repeat:${id}`).length : life.skills.annual.lifestyle[id] ?? 0;
@@ -59,14 +60,14 @@ function illnessSeverity(life: Life) {
 
 function physicalContext(life: Life) {
   const { age, attributes } = life.character;
-  const training = (Object.keys(life.skills.annual.sessions) as SkillId[]).reduce((sum, skill) =>
-    sum + (physicalSkill(skill) ? life.skills.annual.sessions[skill] ?? 0 : 0), 0);
+  const training = physicalTrainingLoad(life);
   const fitness = (Object.keys(life.skills.entries) as SkillId[]).reduce((best, skill) =>
     physicalSkill(skill) ? Math.max(best, life.skills.entries[skill]?.proficiency ?? 0) : best, 0);
-  const effort = Math.max(0, training + count(life, 'exercise') * 2 + Math.floor(count(life, 'walk') / 2) -
-    (life.usedActions.includes(recoveryMarker) ? 3 : 0));
-  const illness = illnessSeverity(life);
-  const light = age < 13 || age >= 72 || illness > 0 || attributes.health < 57 || attributes.stress >= 72 || effort >= 5;
+  const effort = Math.max(0, training + Math.floor(count(life, 'walk') / 2) - Number(life.usedActions.includes(recoveryMarker)) * 2);
+  const illness = physicalIllnessSeverity(life);
+  const capacity = life.lifestyle ? conditioning(life.lifestyle) : 42;
+  const light = age < 13 || illness > 0 || attributes.health < 50 || attributes.energy < 35 || attributes.stress >= 75 ||
+    (life.lifestyle?.strain ?? 0) >= 45 || effort >= 5 || age >= 70 && (attributes.health < 70 || capacity < 53);
   return { training, fitness, effort, illness, light };
 }
 
@@ -92,11 +93,9 @@ function nutritionChoices(life: Life) {
   return life.usedActions.filter((key) => key === nutritionMarker).length;
 }
 
-export function activityAgingOffset(life: Life, change: number) {
-  const { age, attributes } = life.character;
-  const canBuffer = change <= -2 && age >= 18 && age < 70 && attributes.health >= 45 && attributes.health <= 84 &&
-    illnessSeverity(life) < 2 && nutritionChoices(life) >= 2;
-  return canBuffer ? 1 : 0;
+function nutritionLimit(life: Life) {
+  const diet = life.lifestyle?.habits.nutrition;
+  return diet && diet.since < life.year && diet.choice !== 'unrestricted' && diet.choice !== 'convenience' ? 1 : 2;
 }
 
 export function cinemaQuote(life: Life, film: string) {
@@ -109,21 +108,18 @@ function eligibility(life: Life, id: WellbeingId, film?: string) {
   const item = wellbeingActivities[id];
   const { age, attributes } = life.character;
   if (age < item.age) return `Available from age ${item.age}.`;
-  const illness = illnessSeverity(life);
   if (id === 'exercise' || id === 'walk') {
-    const restriction = medicalMobilityIssue(life, id === 'walk' ? 4 : 9);
+    const { illness, light } = physicalContext(life);
+    const restriction = medicalMobilityIssue(life, id === 'walk' ? 4 : light ? 6 : 9);
     if (restriction) return restriction;
+    if (illness === 3 || attributes.health < 24) return 'This activity should wait until your health improves.';
+    if (id === 'exercise') {
+      const fatigue = trainingFatigueIssue(life);
+      if (fatigue) return fatigue;
+    }
   }
-  if (id === 'exercise' && illness === 3) return 'Exercise is unavailable during severe illness.';
-  if ((id === 'exercise' || id === 'walk') && attributes.health < 24) return 'Your health is too low for this activity right now.';
-  if (id === 'walk' && illness === 3) return 'A walk should wait until your illness improves.';
-  if (id !== 'walk' && id !== 'meditate' && id !== 'movie' && id !== 'park' && count(life, id) >= item.limit) return 'No more benefits from this activity this year.';
-  if (id === 'rest' && !needsInjuryRest(life) && attributes.stress === 0 && (physicalContext(life).effort < 3 || life.usedActions.includes(recoveryMarker)) &&
-    ((life.lifestyle?.strain ?? 0) < 8 || life.usedActions.includes('lifestyle:rest-recovery')) &&
-    attributes.energy >= 100) {
-    return 'You are already rested right now.';
-  }
-  if (id === 'balanced-meal' && nutritionChoices(life) >= 2) {
+  if (id === 'exercise' && count(life, id) >= item.limit) return 'No more benefits from this activity this year.';
+  if (id === 'balanced-meal' && nutritionChoices(life) >= nutritionLimit(life)) {
     return 'Your balanced meal routine is already set for this year.';
   }
   if (id === 'movie') {
@@ -145,50 +141,57 @@ export function exerciseDetail(life: Life) {
   return physicalContext(life).light ? 'A gentle session at your own pace' : wellbeingActivities.exercise.detail;
 }
 
-type Experience = { text: string; effects: Effect; meter: Stat; marker?: string; mealProgress?: boolean; outcome?: EntertainmentOutcome };
+type Experience = { text: string; effects: Effect; meter: Stat; marker?: string; outcome?: EntertainmentOutcome };
 
 function experience(life: Life, id: WellbeingId, film: string, repeat: number, walk?: WalkPlan): Experience {
-  const { age, city, personality, attributes: { athleticism, health, happiness, stress } } = life.character;
+  const { age, city, personality, attributes: { athleticism, energy, health, happiness, stress } } = life.character;
   const { illness, effort, fitness, training, light } = physicalContext(life);
   const pressure = personalPressure(life);
   const session = id === 'movie' || id === 'park' ? recreationSequence(life) : repeat;
   const random = skillRandom(life.seed, `wellbeing:${life.year}:${id}:${session}${id === 'movie' ? `:${film}` : ''}`);
-  const story = (options: readonly [string, string]) => options[(skillRandom(life.seed, `wellbeing-story:${life.year}:${id}`).integer(0, 1) + repeat) % options.length]!;
+  const story = (options: readonly string[]) => pickStory(life, `wellbeing:${id}`, options);
   const relieve = (base: number) => -Math.min(stress, Math.max(0, Math.ceil(base / (repeat + 1))));
-  const mayImproveHealth = !illness && health >= 44 && health <= 86 && !life.usedActions.includes(physicalGainMarker);
+  const mayImproveHealth = !physicalHealthMarkers.some((marker) => life.usedActions.includes(marker));
 
   switch (id) {
     case 'walk': {
-      const gentle = age < 12 || age >= 71 || health < 57 || illness > 0 || effort >= 5;
-      const gain = Number(health < 100 && illness < 2 && !life.usedActions.includes(walkHealthMarker));
+      const { minutes, pace } = walk!;
+      const demanding = pace === 'Brisk' || minutes >= 45;
+      const strain = demanding && (energy < 65 || effort >= 3 || (life.lifestyle?.strain ?? 0) >= 28);
       const routineBenefit = repeat < wellbeingActivities.walk.limit;
-      const options: [string, string] = illness || health < 45 ? ['I kept to a short route close to home.', 'I chose a level path and turned back when I felt tired.'] :
-        age < 12 ? ['I counted the dogs I passed on a walk near home.', 'I looked for interesting leaves along the neighborhood path.'] :
-          gentle ? ['I followed a quiet route and stopped at a bench halfway.', 'I took an easy loop and gave myself time to catch my breath.'] :
-            [`I walked through ${city} and took a street I usually pass by.`, 'I took a steady walk and stopped by the water on my way home.'];
-      const reliefBonus = walk && !gentle && walk.minutes >= 30 ?
-        1 + Number(walk.pace === 'Brisk' || (walk.pace === 'Steady' && walk.minutes >= 45)) : 0;
-      const text = walk ? `I took a ${walk.minutes}-minute walk at ${walk.pace === 'Easy' ? 'an' : 'a'} ${walk.pace.toLowerCase()} pace.` : story(options);
-      return { text, effects: { health: gain, stress: routineBenefit ? relieve((stress >= 45 ? 3 : 2) + reliefBonus) : 0,
-        happiness: Number(!illness && happiness < 55 && repeat === 0) }, meter: gain ? 'health' : 'stress', ...(gain ? { marker: walkHealthMarker } : {}) };
+      const gain = Number(routineBenefit && mayImproveHealth && !strain && energy >= 25 && health >= 30 && health < 100 && illness < 2);
+      const detail = strain ? ['My legs felt heavy by the time I finished.', 'The walk took more out of me than I expected.'] :
+        illness ? ['I kept the effort manageable while I was recovering.', 'I paid attention to how I felt and kept the effort under control.'] :
+          age < 13 ? ['I took some time to look around on the way.', 'It was good to get out and move for a while.'] :
+            stress >= 40 ? ['Having time to myself made the day feel less crowded.', 'For a while I could leave the rest of the day behind.'] :
+              ['I used the time to think through the day.', 'I enjoyed having a reason to step away from what I was doing.'];
+      const paceWord = pace.toLowerCase();
+      const text = pickStory(life, 'wellbeing:walk', detail, { preferred: detail });
+      return { text: `I walked for ${minutes} minutes at ${pace === 'Easy' ? 'an' : 'a'} ${paceWord} pace. ${text}`,
+        effects: { health: gain, stress: routineBenefit ? relieve((stress >= 45 ? 3 : 2) + Number(minutes >= 30 && !strain)) : 0,
+          energy: strain ? -3 : demanding ? -1 : 0, happiness: Number(!illness && !strain && happiness < 55 && repeat === 0) },
+        meter: gain ? 'health' : 'stress', ...(gain ? { marker: walkHealthMarker } : {}) };
     }
     case 'rest': {
-      const recovered = effort >= 3 && !life.usedActions.includes(recoveryMarker) ||
-        (life.lifestyle?.strain ?? 0) >= 8 && !life.usedActions.includes('lifestyle:rest-recovery');
-      const text = illness ? 'I put things aside and rested while my symptoms were still bothering me.' :
-        pressure.grief >= 40 ? 'I gave myself a quiet afternoon and some space to miss them.' :
-          recovered ? 'I skipped another workout and gave myself time to recover from the effort.' :
-            pressure.work >= 48 && pressure.work >= pressure.school ? 'I set work messages aside and took a break from the workday.' :
-              pressure.school >= 40 ? 'I put my coursework away for a while and took a break.' :
-                ['I turned down the noise around me and took a quiet break.', 'I left a few chores for later and rested for a while.'][random.integer(0, 1)]!;
-      return { text, effects: { stress: relieve(illness || recovered || stress >= 40 ? 5 : 3),
-        energy: Math.max(8, 22 - repeat * 3) }, meter: 'energy', ...(recovered ? { marker: recoveryMarker } : {}) };
+      const injury = needsInjuryRest(life);
+      const recoveryAvailable = repeat < wellbeingActivities.rest.limit;
+      const recovered = (effort >= 3 || (life.lifestyle?.strain ?? 0) >= 8) && !life.usedActions.includes(recoveryMarker);
+      const text = story(injury ? ['I gave my injury time to rest.', 'I took it easy to give my injury a chance to settle.'] :
+        illness ? ['I put things aside and rested while I was still dealing with symptoms.', 'I made room for a break while I was recovering.'] :
+          recovered ? ['I gave myself time to recover from the effort I’d put in.', 'I rested my body after doing more than usual.'] :
+            Math.max(pressure.grief, pressure.relationship) >= 40 ? ['I gave myself a little space to process how I was feeling.', 'I took a quiet break from everything that had been weighing on me.'] :
+              pressure.work >= 45 && pressure.work >= pressure.school ? ['I set work aside for a while and took a proper break.', 'I let my work wait while I took some time to rest.'] :
+                pressure.school >= 40 ? ['I put my schoolwork away and took a break.', 'I paused my studies and gave myself the rest of the afternoon.'] :
+                  ['I turned down the noise around me and rested for a while.', 'I left a few things for later and took a quiet break.']);
+      return { text, effects: { stress: recoveryAvailable ? relieve(illness || recovered || stress >= 40 ? 4 : 2) : 0,
+        energy: recoveryAvailable ? Math.min(Math.max(0, 94 - energy), Math.floor((injury || illness || recovered ? 12 : 8) / (repeat + 1))) : 0 },
+        meter: 'energy', ...(recovered ? { marker: recoveryMarker } : {}) };
     }
     case 'exercise': {
       const readiness = health * .38 + athleticism * .22 + fitness * .15 - stress * .18 - illness * 12 - effort * 4 + random.integer(-12, 12);
       const productive = !light && readiness >= 30;
-      const gain = Number(productive && age >= 18 && age < 66 && repeat === 0 && mayImproveHealth);
-      const conditioning = Number(productive && !training && athleticism < 76 && repeat === 0);
+      const gain = Number(productive && health >= 44 && health <= 86 && repeat === 0 && mayImproveHealth && training < 3);
+      const conditioning = Number(productive && training < 2 && athleticism < 76 && repeat === 0);
       return { text: productive ? ['I finished a short circuit at a steady pace.', 'I picked a manageable routine and finished feeling refreshed.'][random.integer(0, 1)]! :
         readiness < 18 && effort >= 4 ? 'I stopped early when I realized I had done too much already.' :
           light ? 'I kept to gentle movement and took breaks when I needed them.' : 'I tried a short routine and kept the session easy.',
@@ -196,21 +199,20 @@ function experience(life: Life, id: WellbeingId, film: string, repeat: number, w
       meter: gain ? 'health' : conditioning ? 'athleticism' : 'stress', ...(gain ? { marker: physicalGainMarker } : {}) };
     }
     case 'balanced-meal': {
-      const firstMeals = nutritionChoices(life) < 2;
       return { text: illness ? 'I chose a balanced meal I felt up to eating and took my time with it.' :
         ['I made time for a meal with vegetables, grains, and something filling.', 'I sat down for a varied meal instead of skipping it.'][random.integer(0, 1)]!,
       effects: { happiness: Number(repeat === 0 && happiness < 76 && illness < 2) }, meter: 'happiness',
-      ...(firstMeals ? { marker: nutritionMarker, mealProgress: true } : {}) };
+      marker: nutritionMarker };
     }
     case 'meditate': {
       const strongest = Math.max(pressure.grief, pressure.relationship, pressure.work, pressure.school);
-      const text = strongest >= 40 ? strongest === pressure.grief ? 'I took a few quiet minutes to sit with my feelings.' :
-        strongest === pressure.relationship ? 'I stepped back from the disagreement long enough to settle my thoughts.' :
-          strongest === pressure.work ? 'I paused and paid attention to my breathing after thinking about work.' :
-            'I made some quiet space between study sessions.' :
-        ['I sat quietly and followed my breathing for a few minutes.', 'I put my phone down and noticed the sounds around me.'][random.integer(0, 1)]!;
-      return { text, effects: { stress: repeat < wellbeingActivities.meditate.limit ? relieve(stress >= 30 ? 4 : 2) : 0,
-        energy: repeat < 2 ? 2 : 0 }, meter: 'stress' };
+      const text = story(strongest >= 40 ? strongest === pressure.grief ? ['I sat quietly and made room for what I was feeling.', 'I let myself think about the person I’d lost for a while.'] :
+        strongest === pressure.relationship ? ['I stepped back from the tension and took a moment to breathe.', 'I gave myself some quiet space to reflect on what had happened.'] :
+          strongest === pressure.work ? ['I made a little time to think about something other than work.', 'I paused and gave my attention to my breathing instead of my workload.'] :
+            ['I gave my mind a break from schoolwork and focused on breathing.', 'I set aside my studies for a few quiet minutes.'] :
+        ['I sat quietly and followed my breathing for a few minutes.', 'I took a moment to notice the sounds around me.', 'I sat still and let my thoughts pass without following them.']);
+      return { text, effects: { stress: repeat < wellbeingActivities.meditate.limit ? relieve(stress >= 35 ? 4 : stress >= 12 ? 2 : 1) : 0,
+        energy: repeat < 2 && stress > 0 ? Math.min(Math.max(0, 88 - energy), repeat === 0 && stress >= 30 ? 2 : 1) : 0 }, meter: 'stress' };
     }
     case 'movie': {
       const legacy = Object.hasOwn(cinemaFilms, film) ? cinemaFilms[film as CinemaFilm] : undefined;
@@ -220,7 +222,7 @@ function experience(life: Life, id: WellbeingId, film: string, repeat: number, w
       const recreation = Math.min(recreationSequence(life) - 1, 6);
       const benefit = recreationBenefit(life);
       const score = 49 + interestModifier(life, filmInterests(film)) + (hobby ? 12 : 0) + (legacy?.personality === personality ? 7 : 0) + (happiness - 50) * .12 -
-        stress * .16 - illness * 4 - pressure.grief * .05 - repeat * 4 - recreation * 3 + random.integer(-25, 25);
+        stress * .16 - illnessSeverity(life) * 4 - pressure.grief * .05 - repeat * 4 - recreation * 3 + random.integer(-25, 25);
       const outcome = random.next() < .05 ? 'disappointed' : score >= 68 ? 'favorite' : score >= 52 ? 'enjoyed' : score >= 31 ? 'quiet' : 'disappointed';
       const text = buildCinemaNarrative(
         life,
@@ -239,6 +241,7 @@ function experience(life: Life, id: WellbeingId, film: string, repeat: number, w
     }
     case 'park': {
       const benefit = repeat < wellbeingActivities.park.limit ? recreationBenefit(life) : 0;
+      const illness = illnessSeverity(life);
       const creative = life.skills.hobbies.some((skill) => skill === 'photography' || skill === 'drawing' || skill === 'painting');
       const comfortable = (personality === 'outgoing' && stress < 50) || (personality !== 'outgoing' && (stress >= 30 || creative));
       const text = health < 45 || illness >= 2 ? 'I sat near the park entrance and kept the outing short.' : age < 13 ?
@@ -257,11 +260,17 @@ function wellbeingPlan(life: Life, id: WellbeingId, film?: string, walk?: WalkPl
   if (walk && (!walkPaces.includes(walk.pace) || !walkMinutes.includes(walk.minutes))) return { issue: 'Choose a valid pace and duration.' };
   const issue = eligibility(life, id, film);
   if (issue || (id === 'movie' && film === undefined)) return { issue };
-  if (walk) {
-    const restriction = medicalMobilityIssue(life, 4 + (walk.pace === 'Brisk' ? 5 : 0) + (walk.minutes >= 45 ? 2 : 0));
+  if (id === 'walk') {
+    walk ??= { pace: 'Easy', minutes: 15 };
+    const effort = 4 + (walk.pace === 'Brisk' ? 5 : walk.pace === 'Steady' ? 1 : 0) + (walk.minutes >= 45 ? 2 : 0);
+    const restriction = medicalMobilityIssue(life, effort);
     if (restriction) return { issue: restriction };
-    if (physicalContext(life).light && (walk.pace === 'Brisk' || walk.minutes >= 45)) {
+    const { light, illness } = physicalContext(life);
+    if (light && (walk.pace === 'Brisk' || walk.minutes >= 45)) {
       return { issue: 'Choose an easy or steady walk of 30 minutes or less right now.' };
+    }
+    if ((life.character.attributes.energy < 25 || illness >= 2) && (walk.pace !== 'Easy' || walk.minutes > 15)) {
+      return { issue: 'Keep this walk easy and short while you recover.' };
     }
   }
   const repeat = count(life, id);
@@ -271,7 +280,7 @@ function wellbeingPlan(life: Life, id: WellbeingId, film?: string, walk?: WalkPl
     key !== 'bank' && attributes[key] !== clamp(attributes[key] + (result.effects[key] ?? 0)));
   if (!changed.length && !result.marker && !result.effects.bank && id !== 'walk' && id !== 'meditate' && id !== 'exercise' && id !== 'park' && id !== 'movie' &&
     (id !== 'rest' || !needsInjuryRest(life))) {
-    return { issue: 'There is no further benefit right now.' };
+    return { issue: id === 'rest' ? 'You are already rested or have finished recovering for now.' : 'There is no further benefit right now.' };
   }
   return { issue: null, result, repeat, changed };
 }
@@ -290,17 +299,17 @@ export function doWellbeing(life: Life, id: WellbeingId, film: string = defaultC
   const price = -(result.effects.bank ?? 0);
   if (id === 'movie' && ticket !== undefined && ticket !== price) return 'The ticket price changed. Review the updated quote.';
   if (id === 'movie' && sequence !== undefined && sequence !== recreationSequence(life)) return 'Review the ticket for a new screening.';
+  const exerciseCanStrain = id === 'exercise' && !physicalContext(life).light;
   const leisure = id === 'movie' ? useLeisureAllowance(life, price) : undefined;
   if (id === 'park') useLeisureAllowance(life);
   const attributes = life.character.attributes;
   const routine = id === 'walk' || id === 'meditate';
-  const repeatable = routine || id === 'movie' || id === 'park';
+  const repeatable = routine || id === 'rest' || id === 'movie' || id === 'park';
   if (!repeatable || repeat < wellbeingActivities[id].limit) {
     if (id === 'walk' || id === 'rest') life.usedActions.push(`repeat:${id}`);
     else life.skills.annual.lifestyle[id] = repeat + 1;
     if (routine) noteLifestyle(life, id === 'walk' ? 'physical' : 'coping');
   }
-  const beforeMeal = result.mealProgress ? nutritionChoices(life) : 0;
   if (result.marker) life.usedActions.push(result.marker);
   const stat = changed.includes(result.meter) || !changed.length ? result.meter : changed[0]!;
   const before = attributes[stat];
@@ -313,7 +322,12 @@ export function doWellbeing(life: Life, id: WellbeingId, film: string = defaultC
     noteEntertainmentMilestones(life, 'cinema', receipt);
     for (const interest of filmInterests(film)) discoverInterest(life, interest, result.outcome, film);
   }
-  if (!repeatable || changed.length) notice.meter = result.mealProgress ? resultMeter('Meal Routine', beforeMeal * 50, (beforeMeal + 1) * 50) :
-    resultMeter(stat[0]!.toUpperCase() + stat.slice(1), before, attributes[stat]);
+  if (changed.length) notice.meter = resultMeter(stat[0]!.toUpperCase() + stat.slice(1), before, attributes[stat]);
+  if (id === 'rest') {
+    if (changed.includes('stress')) noteLifestyle(life, 'coping');
+    noteLifestyleRest(life);
+    restAnInjury(life);
+  }
+  if (exerciseCanStrain) exertionInjury(life, 9, 'exercise');
   return null;
 }

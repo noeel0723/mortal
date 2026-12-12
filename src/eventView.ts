@@ -21,6 +21,7 @@ import { caseId, playerPatient } from './engine/healthTypes.ts';
 import { recommendedCare } from './engine/medicalCare.ts';
 import { careCostRows, illnessName, illnessSeverity, illnessStatus } from './healthView.ts';
 import { drivingIssue } from './engine/familyDriving.ts';
+import { trainingActivities } from './engine/lifestyleState.ts';
 import { petLifeStage } from './engine/petCare.ts';
 import { petInteractionIcons } from './engine/petInteractions.ts';
 import { petForId } from './engine/petOwnership.ts';
@@ -76,6 +77,7 @@ export type ActivityResultContext =
 
 const invertedBarTerms = /\b(stress|fatigue|strain|pain|resentment)\b/i;
 const resultStatOrder = ['health', 'happiness', 'smarts', 'looks', 'athleticism', 'discipline', 'stress', 'creativity', 'charisma', 'reputation'] as const;
+const bodyResultTitles = new Set(['A Walk Outside', 'Time to Rest', 'Meditate', 'Exercise', 'Yoga', ...Object.values(trainingActivities).map(({ label }) => label)]);
 const bondKeySet = new Set(['affection', 'trust', 'resentment', 'respect', 'familiarity', 'compatibility']);
 
 function resultBarTone(value: number, inverted = false): 'high' | 'mid' | 'low' {
@@ -673,6 +675,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
   }
   const nightlifeResult = entry.category === 'community' && Object.values(nightlife).some(({ title }) => title === notice.title);
   const fatigueRecovery = notice.title === 'Time to Rest' && !!entry.changes.energy;
+  const bodyResult = entry.category === 'life' && bodyResultTitles.has(notice.title);
   const resultBars: ActivityResultBar[] = [];
   const seenLabels = new Set<string>();
   const pushBar = (key: string, label: string, value: number, options?: { inverted?: boolean; delta?: number }) => {
@@ -681,7 +684,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
     seenLabels.add(normalized);
     resultBars.push(makeResultBar(key, label, value, options));
   };
-  const activeMeter = notice.meter && notice.meter.label !== 'Energy' ? notice.meter : undefined;
+  const activeMeter = notice.meter && notice.meter.label !== 'Energy' && (!bodyResult || notice.meter.change !== 0) ? notice.meter : undefined;
   const meterKey = activeMeter?.label.toLowerCase();
   if (notice.title === 'Time With Everyone') {
     for (const rel of notice.relationships ?? []) {
@@ -710,7 +713,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
     pushBar('meter', activeMeter.label, activeMeter.value, { delta: activeMeter.change });
   }
   if (resultBars.length < 3) {
-    for (const stat of resultStatOrder) {
+    for (const stat of bodyResult ? [...resultStatOrder, 'energy'] as const : resultStatOrder) {
       if (resultBars.length >= 3) break;
       const delta = entry.changes[stat];
       if (typeof delta !== 'number' || delta === 0) continue;

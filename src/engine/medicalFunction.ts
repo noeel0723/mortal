@@ -3,7 +3,7 @@ import { clinicalDefinition } from '../data/medicalCatalog.ts';
 import { visionCorrected } from './appearance.ts';
 import { inpatient } from './advancedMedical.ts';
 import { startIllness } from './health.ts';
-import { caseId, playerPatient } from './healthTypes.ts';
+import { caseId, eyeCase, illnessLevels, playerPatient } from './healthTypes.ts';
 import { clamp, record } from './journal.ts';
 import { medicalEntry } from './medicalFinance.ts';
 import { archiveMedicalCase } from './medicalRecords.ts';
@@ -76,6 +76,16 @@ export function medicalMobilityIssue(life: Life, effort: number, patient = playe
     }
   }
   return null;
+}
+
+export function physicalIllnessSeverity(life: Life) {
+  return life.illnesses.reduce((severity, item) => {
+    if (item.patient !== playerPatient || eyeCase(item) || item.status === 'remission') return severity;
+    const definition = clinicalDefinition(item.illness);
+    if (definition && definition.function !== 'exertion' && definition.function !== 'mobility') return severity;
+    const level = item.status === 'managed' || item.status === 'stabilized' ? 1 : illnessLevels.indexOf(item.level) + 1;
+    return Math.max(severity, level);
+  }, 0);
 }
 
 export function needsInjuryRest(life: Life) {

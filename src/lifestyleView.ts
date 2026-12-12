@@ -2,7 +2,7 @@ import type { ActivityControl } from './activityView.ts';
 import { venueFor } from './data/localVenues.ts';
 import { trainingMethods } from './data/skills.ts';
 import { annualFoodUtilities } from './engine/finance.ts';
-import { fitnessQuote, gymAnnualPrice, gymQuote, lifestyleActionIssue } from './engine/lifestyleProgress.ts';
+import { activeGym, fitnessQuote, gymAnnualPrice, gymCovers, gymQuote, lifestyleActionIssue } from './engine/lifestyleProgress.ts';
 import { conditioning, foodExpenseFactors, gyms, routines, trainingActivities } from './engine/lifestyleState.ts';
 import type { LifestyleAction, TrainingActivity } from './engine/lifestyleState.ts';
 import { trainingIssue } from './engine/skills.ts';
@@ -28,7 +28,7 @@ const control = (life: Life, action: LifestyleAction, label: string, icon: Emoji
 function workoutControl(life: Life, session: TrainingActivity, icon: Emoji) {
   const cost = fitnessQuote(life, session);
   return control(life, { type: 'fitness-session', session }, trainingActivities[session].label, icon,
-    cost ? `${money(cost)} per session` : 'Free session');
+    cost ? `${money(cost)} per session` : gymCovers(life, session) ? 'Included in your membership' : 'Free session');
 }
 
 export function mindAndBodyQuickActions(life: Life) {
@@ -58,24 +58,25 @@ export function gymControls(life: Life) {
   const local = current?.city === life.character.city;
   const workouts: ActivityControl[] = [workoutControl(life, 'home', 'home'), workoutControl(life, 'cardio', 'running'),
     workoutControl(life, 'strength', 'fitness'), workoutControl(life, 'swimming', 'swimming')];
-  if (local && current?.id === 'premium' && current.status === 'active') {
+  if (activeGym(life)?.id === 'premium') {
     workouts.push({ label: 'Fitness Coaching', icon: 'fitness', detail: `${money(trainingMethods.coaching.fee)} per session`,
       issue: trainingIssue(life, 'fitness', 'coaching'), action: { type: 'train-skill', skill: 'fitness', method: 'coaching' } });
   }
   const management: ActivityControl[] = [];
   if (current) {
     if (current.status === 'suspended' && local) {
-      management.push(control(life, { type: 'gym', change: 'renew' }, 'Renew Membership', 'bank', `${money(gymQuote(life, current.id))} today`));
+      management.push(control(life, { type: 'gym', change: 'renew' }, 'Renew Membership', 'bank', `Resume ${gyms[current.id].label} · ${money(gymQuote(life, current.id))} today`));
     }
-    if (local || current.auto) {
+    if ((local && current.status === 'active') || current.auto) {
       management.push(control(life, { type: 'gym', change: 'toggle' },
-        current.auto ? 'Turn Off Auto-Renewal' : 'Turn On Auto-Renewal', 'calendar'));
+        current.auto ? 'Turn Off Auto-Renewal' : 'Turn On Auto-Renewal', 'calendar', current.auto ? 'Stop future automatic payments' :
+          `${money(gymAnnualPrice(life, current.id))} per year at current prices`));
     }
-    management.push(control(life, { type: 'gym', change: 'cancel' }, 'Cancel Membership', 'exit'));
+    management.push(control(life, { type: 'gym', change: 'cancel' }, 'Cancel Membership', 'exit', 'End access and future payments'));
   }
   const plans = (['community', 'standard'] as const).filter((provider) => !local || current?.id !== provider)
     .map((provider) => control(life, { type: 'gym', change: 'join', provider }, gyms[provider].label, 'fitness',
-      `${money(gymQuote(life, provider))} today · ${provider === 'standard' ? 'Weights and pool' : 'Weights'}`));
+      `${current ? 'Switch membership' : 'Join'} · ${money(gymQuote(life, provider))} today · ${gyms[provider].facilities}`));
   const membership = current ? { label: gyms[current.id].label,
     value: `${venueFor(current.city, 'gym').name} · ${current.status} · Auto-renewal ${current.auto ? 'on' : 'off'}${local ?
       ` · ${money(gymAnnualPrice(life, current.id))} per year at current prices` : ' · No renewal while away'}` } : undefined;

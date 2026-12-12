@@ -13,7 +13,7 @@ import type { Transaction } from './engine/financeTypes.ts';
 import { playerPatient } from './engine/healthTypes.ts';
 import { worldForCity } from './engine/internationalWorld.ts';
 import { activeNpcCustody, caregiverAvailable, childPlacement } from './engine/legalStatus.ts';
-import { gymAnnualPrice } from './engine/lifestyleProgress.ts';
+import { gymAnnualPrice, gymAutoRenewEligible } from './engine/lifestyleProgress.ts';
 import { coverageCountry } from './engine/medicalFinance.ts';
 import { npcProfile } from './engine/npcs.ts';
 import { petAnnualCare } from './engine/petMarket.ts';
@@ -187,7 +187,7 @@ export function annualFinanceProjection(life: Life) {
   }
 
   const gymState = life.lifestyle?.gym;
-  const gym = gymState?.status === 'active' && gymState.auto && gymState.city === life.character.city && !prison ?
+  const gym = gymState && gymAutoRenewEligible(life) ?
     gymAnnualPrice(life, gymState.id) : 0;
 
   const coverage = life.medical?.advanced?.coverage;

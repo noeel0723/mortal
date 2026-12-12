@@ -1,8 +1,9 @@
 import { isSkillId, physicalSkill, skills, trainingMethods } from '../data/skills.ts';
-import { medicalFocusPenalty, medicalMobilityIssue } from './medicalFunction.ts';
+import { medicalFocusPenalty, medicalMobilityIssue, physicalIllnessSeverity } from './medicalFunction.ts';
 import type { SkillId, TrainingMethod } from '../data/skills.ts';
 import { money } from '../i18n/en.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
+import { physicalTrainingLoad, trainingFatigueIssue } from './lifestyleState.ts';
 import { seededRandom } from './random.ts';
 import { skillLimits } from './skillTypes.ts';
 import type { SkillProgress, SkillState } from './skillTypes.ts';
@@ -75,9 +76,11 @@ export function trainingIssue(life: Life, id: SkillId, method: TrainingMethod) {
   const training = trainingMethods[method];
   const age = Math.max(skills[id].age, training.age);
   if (life.character.age < age) return `Available from age ${age}.`;
-  const restriction = physicalSkill(id) && medicalMobilityIssue(life, 12);
-  if (restriction) return restriction;
-  if (physicalSkill(id) && life.character.attributes.health < 30) return 'You need better health to train safely.';
+  if (physicalSkill(id)) {
+    const restriction = medicalMobilityIssue(life, 12) ?? trainingFatigueIssue(life);
+    if (restriction) return restriction;
+    if (life.character.attributes.health < 30 || physicalIllnessSeverity(life) >= 2) return 'You need better health to train safely.';
+  }
   if (trainingUsed(life) >= skillLimits.yearlySessions) return 'Your training schedule is full this year.';
   if ((life.skills.annual.sessions[id] ?? 0) >= skillLimits.yearlyPerSkill) return 'You have finished your sessions for this skill this year.';
   if (life.character.bank < training.fee) return `You need ${money(training.fee)} for this session.`;
@@ -116,21 +119,24 @@ export function trainSkill(life: Life, id: SkillId, method: TrainingMethod) {
   const before = skillAt(life, id);
   const sessions = life.skills.annual.sessions[id] ?? 0;
   const { attributes, age } = life.character;
+  const physical = physicalSkill(id);
+  const physicalLoad = physical ? physicalTrainingLoad(life) : 0;
   const average = definition.attributes.reduce((total, key) => total + attributes[key], 0) / definition.attributes.length;
   const consistency = before.lastYear != null && life.year - before.lastYear <= 1 ? 1.08 : 1;
-  const ageFactor = physicalSkill(id) && age > 45 ? Math.max(.55, 1 - (age - 45) / 100) : 1;
+  const ageFactor = physical && age > 45 ? Math.max(.55, 1 - (age - 45) / 100) : 1;
   const variation = .9 + skillRandom(life.seed, `${id}:${life.year}:${sessions}:${method}`).next() * .2;
   const readiness = .42 + average * .003 + attributes.discipline * .002 + attributes.health * .0015 -
-    attributes.stress * .002 - (!physicalSkill(id) ? medicalFocusPenalty(life) * .012 : 0);
+    attributes.stress * .002 - (physical ? Math.max(0, 55 - attributes.energy) * .003 : medicalFocusPenalty(life) * .012);
   const diminishing = (1 - before.proficiency / 115) ** 1.36;
   const potential = 5 * (.7 + before.aptitude / 150) * readiness * diminishing;
+  const fatigue = 1 + sessions * .12 + (physical ? (physicalLoad - sessions) * .08 : 0);
   const growth = Math.max(1, Math.round(100 * potential * training.quality * consistency * ageFactor * variation *
-    masteryFactor(life, id, method, before) / (definition.difficulty * (1 + sessions * .12))));
+    masteryFactor(life, id, method, before) / (definition.difficulty * fatigue)));
   const progress = before.practiceProgress + growth;
   const after = rememberPractice(life, id, Math.floor(progress / 100), training.experience, 1, progress % 100);
   const practiceKey = `training:${id}:${method}`;
   if (!life.usedActions.includes(practiceKey)) life.usedActions.push(practiceKey);
-  const overtrained = physicalSkill(id) && (attributes.stress >= 65 || attributes.health < 48) && sessions >= 2;
+  const overtrained = physical && (attributes.stress >= 65 || attributes.health < 48 || attributes.energy < 35) && physicalLoad >= 2;
   const discovery = before.discovered === null && after.discovered !== null && after.aptitude >= 73;
   const betterTier = skillTier(before.best) !== skillTier(after.best);
   const title = overtrained ? 'Pushing Too Hard' : discovery ? 'A Natural Aptitude' : betterTier ? `${definition.name}: ${skillTier(after.best)}` :
@@ -147,7 +153,7 @@ export function trainSkill(life: Life, id: SkillId, method: TrainingMethod) {
   }[method];
   recordNotice(life, 'life', title, `${story}${context}`, { bank: -training.fee,
     stress: overtrained ? 4 : method === 'practice' ? 0 : 1, health: overtrained ? -2 : 0,
-    energy: physicalSkill(id) ? overtrained ? -5 : -3 : 0 }, 'training').meter =
+    energy: physical ? overtrained ? -5 : -3 : 0 }, 'training').meter =
     resultMeter(definition.name, before.proficiency, after.proficiency);
   return null;
 }

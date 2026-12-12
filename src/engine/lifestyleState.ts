@@ -1,3 +1,6 @@
+import { isSchoolClubId, schoolClub } from '../data/schoolClubs.ts';
+import { physicalSkill } from '../data/skills.ts';
+import type { SkillId } from '../data/skills.ts';
 import type { City, Life } from './types.ts';
 
 export const routines = {
@@ -72,6 +75,25 @@ export function initialLifestyle(life: Pick<Life, 'character'>): LifestyleState 
 
 export const conditioning = (state: LifestyleState) => Math.round((state.strength + state.endurance + state.mobility) / 3);
 export const lifestyleReadiness = (life: Life) => life.lifestyle ? Math.round((life.lifestyle.sleep + life.lifestyle.recovery - 125) / 24) : 0;
+
+export const physicalHealthMarkers = ['wellbeing:physical-health', 'wellbeing:walk-health'] as const;
+
+export function physicalTrainingLoad(life: Life) {
+  const sessions = life.skills.annual.sessions;
+  const skills = (Object.keys(sessions) as SkillId[]).reduce((sum, skill) => sum + (physicalSkill(skill) ? sessions[skill] ?? 0 : 0), 0);
+  const clubs = life.usedActions.filter((key) => {
+    if (!key.startsWith('school-practice:')) return false;
+    const club = key.slice(key.lastIndexOf(':') + 1);
+    return isSchoolClubId(club) && (schoolClub(club).category === 'Sports' || club === 'dance');
+  }).length;
+  return skills + clubs + (life.lifestyle?.current.training ?? 0) + (life.skills.annual.lifestyle.exercise ?? 0);
+}
+
+export function trainingFatigueIssue(life: Life) {
+  if (physicalTrainingLoad(life) >= 10) return 'You have reached this year’s physical training limit.';
+  if (life.character.attributes.energy < 15) return 'You need more energy before training again.';
+  return null;
+}
 
 export function cloneLifestyle(state: LifestyleState): LifestyleState {
   return { ...state, habits: Object.fromEntries(Object.entries(state.habits).map(([key, value]) => [key, { ...value }])), history: [...state.history],

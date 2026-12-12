@@ -9,6 +9,7 @@ import { skillsForInterest } from './hobbies.ts';
 import { discoverInterest } from './interests.ts';
 import { hasMetPlayer, recordFirstMeeting } from './introductions.ts';
 import { clamp, record } from './journal.ts';
+import { physicalHealthMarkers, physicalTrainingLoad, trainingFatigueIssue } from './lifestyleState.ts';
 import { activeNpcCustody } from './legalStatus.ts';
 import { hasAcademicMedicalAccommodation, isHospitalized, medicalMobilityIssue } from './medicalFunction.ts';
 import { communicationCapacity, ensureNpc, makeNpc, npcProfile, npcRandom } from './npcs.ts';
@@ -59,7 +60,7 @@ export function schoolClubIssue(life: Life, action: ClubAction) {
     if (life.character.attributes.stress >= 90) return 'You need to recover before taking on extra practice.';
     if (physical && life.character.attributes.health < 35) return 'You need to recover before taking on extra physical practice.';
     if (!physical && life.character.attributes.health < 25) return 'Your health is too low for extra sessions right now.';
-    return mobilityEffort ? medicalMobilityIssue(life, mobilityEffort) : null;
+    return mobilityEffort ? medicalMobilityIssue(life, mobilityEffort) ?? trainingFatigueIssue(life) : null;
   }
   if (action.action !== 'join') return 'This activity action is unavailable.';
   if (activity.category === 'Sports') {
@@ -291,8 +292,9 @@ export function performSchoolClubAction(life: Life, { action, club }: ClubAction
     const readiness = activityReadiness(life, club, enrollment);
     const physical = isPhysicalClub(club);
     const healthFactor = physical ? (.75 + life.character.attributes.health / 400) : 1;
+    const fatigue = physical ? Math.max(0, physicalTrainingLoad(life) - totalCount) : 0;
     const highEndTaper = before >= 85 ? .7 : 1;
-    const gain = Math.max(1, Math.round(practiceGains[totalCount]! * (.72 + readiness / 160) * healthFactor * highEndTaper));
+    const gain = Math.max(1, Math.round(practiceGains[totalCount]! * (.72 + readiness / 160) * healthFactor * highEndTaper / (1 + fatigue * .09)));
     enrollment.clubPerformance = Math.min(100, before + gain);
     life.usedActions.push(practiceKey(enrollment, club));
     enrollment.stress = Math.min(100, enrollment.stress + totalCount + 1);
@@ -305,7 +307,7 @@ export function performSchoolClubAction(life: Life, { action, club }: ClubAction
       : (totalCount ? `I practiced ${displayName} again. Fatigue made it harder to improve this time.`
         : `I put in extra practice for ${displayName}.`);
     const notice = recordNotice(life, 'school', title, story,
-      { stress: 2 + totalCount, ...(physical && totalCount === 2 ? { health: -1 } : {}) });
+      { stress: 2 + totalCount, ...(physical ? { energy: -3, ...(totalCount === 2 ? { health: -1 } : {}) } : {}) });
     notice.meter = resultMeter('Performance', before, enrollment.clubPerformance);
     discoverInterest(life, club === 'science' ? 'subject:science' : `hobby:${item.skill}`, gain >= 4 ? 'enjoyed' : 'quiet', club);
     return;
@@ -357,10 +359,10 @@ export function performSchoolClubAction(life: Life, { action, club }: ClubAction
   }
 }
 
-function clubAnnualEffects(club: SchoolClubId): Effect {
+function clubAnnualEffects(club: SchoolClubId, completedActions: readonly string[]): Effect {
   const { category } = schoolClub(club);
   if (club === 'council') return { charisma: 1, discipline: 1, reputation: 1 };
-  if (category === 'Sports') return { athleticism: 1, health: 1 };
+  if (category === 'Sports') return { athleticism: 1, health: Number(!physicalHealthMarkers.some((marker) => completedActions.includes(marker))) };
   if (category === 'Academic Clubs') return { smarts: 1, discipline: 1 };
   return { creativity: 1, happiness: 1 };
 }
@@ -494,7 +496,7 @@ export function settleSchoolClub(life: Life, enrollment: Enrollment, completedAc
     : medicalPause
       ? `I stepped back from ${displayName} this ${yearLabel} while recovering.`
       : `I stayed in ${displayName}, though missed classes made it harder to keep up this ${yearLabel}.`,
-  consistent ? clubAnnualEffects(club) : undefined);
+  consistent ? clubAnnualEffects(club, completedActions) : undefined);
 
   if (!consistent) return;
 

@@ -2,8 +2,8 @@ import { recordNotice, resultMeter } from './eventNotices.ts';
 import { entertainmentIssue, entertainmentOptions, legacyEntertainmentAction, performEntertainment } from './entertainment.ts';
 import { clinicalDefinition } from '../data/medicalCatalog.ts';
 import { venueFor } from '../data/localVenues.ts';
-import { exertionInjury, medicalMobilityIssue } from './medicalFunction.ts';
-import { mostSevereIllness } from './healthTypes.ts';
+import { exertionInjury, hospitalizationIssue, isHospitalized, medicalMobilityIssue, physicalIllnessSeverity } from './medicalFunction.ts';
+import { mostSevereIllness, playerPatient } from './healthTypes.ts';
 import { discoverInterest } from './interests.ts';
 import { clamp, postTransaction, record } from './journal.ts';
 import { dependentChildren } from './household.ts';
@@ -13,20 +13,31 @@ import { activePrison } from './prisonState.ts';
 import { activeFor, communicationEnded, inPersonIssue, recordSocialExperience, trackConnection } from './relationships.ts';
 import { findContact } from './school.ts';
 import { availability, contextualOutcome } from './socialContext.ts';
-import { openingIssue, skillAt, skillRandom } from './skills.ts';
-import { conditioning, foodExpenseFactors, gyms, historyLimit, initialLifestyle, leisure, leisureLimit, lifestyleContactLimit, lifestyleReadiness, recreationLimit, routines, trainingActivities } from './lifestyleState.ts';
+import { incidentalPractice, openingIssue, skillAt, skillRandom } from './skills.ts';
+import { conditioning, foodExpenseFactors, gyms, historyLimit, initialLifestyle, leisure, leisureLimit, lifestyleContactLimit, lifestyleReadiness, physicalHealthMarkers, physicalTrainingLoad, recreationLimit, routines, trainingActivities, trainingFatigueIssue } from './lifestyleState.ts';
+import { pickStory } from './stories.ts';
 import type { GymId, Habit, LifestyleAction, TrainingActivity } from './lifestyleState.ts';
 import type { Contact, Life } from './types.ts';
 import type { WorldState } from './worldTypes.ts';
 
 const ensured = (life: Life) => life.lifestyle ??= initialLifestyle(life);
-const gymActive = (life: Life) => life.lifestyle?.gym?.status === 'active' && life.lifestyle.gym.city === life.character.city && life.lifestyle.gym.paid === life.year;
+export function activeGym(life: Life) {
+  const gym = life.lifestyle?.gym;
+  return gym?.status === 'active' && gym.city === life.character.city && gym.paid === life.year ? gym : undefined;
+}
 const illness = (life: Life) => mostSevereIllness(life.illnesses.filter((item) => !clinicalDefinition(item.illness)))?.level;
 const grief = (life: Life) => Object.values(life.social.relationships).reduce((max, state) => Math.max(max, state.grief?.intensity ?? 0), 0);
 const conflict = (life: Life) => Object.values(life.social.relationships).reduce((max, state) => Math.max(max,
   ...state.conflicts.filter((item) => item.state !== 'resolved' && (item.kind !== 'boundary' || item.breach?.discovered)).map(({ severity }) => severity)), 0);
 const hasHobbyFit = (life: Life, interests: readonly string[]) => life.skills.hobbies.some((skill) => interests.includes(skill));
+const proteinDietRestricted = (life: Life) => life.illnesses.some((item) => item.patient === playerPatient &&
+  item.illness === 'kidney-disease' && item.diagnosis === 'diagnosed' && item.status !== 'remission');
 export const gymAnnualPrice = (life: Life, provider: GymId) => localExpense(life.world, life.character.city, gyms[provider].fee);
+
+export function gymAutoRenewEligible(life: Life) {
+  const gym = life.lifestyle?.gym;
+  return gym?.status === 'active' && gym.auto && gym.city === life.character.city && !activePrison(life) && !isHospitalized(life);
+}
 
 export function noteLifestyle(life: Life, habit: Habit, cost = 0) {
   const state = ensured(life);
@@ -89,8 +100,13 @@ export function gymQuote(life: Life, provider: GymId) {
 }
 
 export function fitnessQuote(life: Life, session: TrainingActivity) {
-  const covered = gymActive(life) && (session === 'strength' || session === 'swimming' && life.lifestyle?.gym?.id !== 'community');
+  const covered = gymCovers(life, session);
   return covered ? 0 : localExpense(life.world, life.character.city, trainingActivities[session].fee);
+}
+
+export function gymCovers(life: Life, session: TrainingActivity) {
+  const gym = activeGym(life);
+  return !!gym && (session === 'strength' || session === 'swimming' && gym.id !== 'community');
 }
 
 export const leisureQuote = (life: Life, id: keyof typeof leisure) => localExpense(life.world, life.character.city, leisure[id].fee);
@@ -112,26 +128,30 @@ export function lifestyleCompanions(life: Life) {
 export const togetherLabels = { walk: 'Take a Walk Together', exercise: 'Exercise Together', meal: 'Share a Meal', outing: 'Enjoy an Outing Together', support: 'Ask for Emotional Support' } as const;
 
 export function lifestyleActionIssue(life: Life, action: LifestyleAction): string | null {
-  const blocked = openingIssue(life);
+  const blocked = openingIssue(life) ?? hospitalizationIssue(life, action);
   if (blocked) return blocked;
   const { age, bank, attributes } = life.character;
   if (action.type === 'lifestyle-routine') {
     if (action.habit !== 'nutrition') return 'This routine is now managed automatically.';
     if (age < 8) return 'Available from age 8.';
     if (!Object.hasOwn(routines, action.habit) || action.choice !== undefined && !Object.hasOwn(routines[action.habit], action.choice)) return 'Choose a valid routine.';
+    if (action.choice === 'protein' && proteinDietRestricted(life)) {
+      return 'Choose another diet while following your kidney care plan.';
+    }
     if (life.lifestyle?.habits[action.habit]?.choice === action.choice) return 'This routine is already selected.';
   } else if (action.type === 'gym') {
     if (age < 16) return 'Available from age 16.';
     const membership = life.lifestyle?.gym;
     if (action.change === 'join') {
       if (!Object.hasOwn(gyms, action.provider)) return 'Choose a gym.';
-      if (gymActive(life) && membership?.id === action.provider) return 'This membership is already active.';
+      if (activeGym(life)?.id === action.provider) return 'This membership is already active.';
       if (bank < gymQuote(life, action.provider)) return 'Your balance does not cover the membership.';
     } else {
       if (!membership || membership.status === 'cancelled') return 'There is no membership to manage.';
-      if (action.change === 'renew' && (gymActive(life) || membership.city !== life.character.city || bank < gymQuote(life, membership.id))) {
-        return 'Renewal requires an unpaid membership in your city and enough available cash.';
+      if (action.change === 'renew' && (activeGym(life) || membership.city !== life.character.city || bank < gymQuote(life, membership.id))) {
+        return 'Renewal requires an inactive membership in your city and enough available cash.';
       }
+      if (action.change === 'toggle' && !membership.auto && !activeGym(life)) return 'Reactivate your membership before turning on automatic renewal.';
     }
   } else if (action.type === 'fitness-session') {
     if (!Object.hasOwn(trainingActivities, action.session)) return 'Choose an exercise.';
@@ -139,8 +159,12 @@ export function lifestyleActionIssue(life: Life, action: LifestyleAction): strin
     if (age < item.age) return `Available from age ${item.age}.`;
     const medical = medicalMobilityIssue(life, item.exertion);
     if (medical) return medical;
-    if (attributes.health < 24 || illness(life) === 'severe') return 'This exercise should wait until your health improves.';
-    if ((illness(life) === 'moderate' || attributes.health < 43) && item.exertion > 9) return 'Choose a gentle session while recovering.';
+    const severity = physicalIllnessSeverity(life);
+    if (attributes.health < 24 || severity === 3) return 'This exercise should wait until your health improves.';
+    if ((severity >= 2 || attributes.health < 43) && item.exertion > 9) return 'Choose a gentle session while recovering.';
+    const fatigue = trainingFatigueIssue(life);
+    if (fatigue) return fatigue;
+    if (item.exertion > 9 && (attributes.energy < 30 || (life.lifestyle?.strain ?? 0) >= 65)) return 'Choose a gentler session while you recover.';
     if ((life.lifestyle?.current.training ?? 0) >= 6) return 'Further training offers no conditioning benefit this year.';
     if (bank < fitnessQuote(life, action.session)) return 'Your balance does not cover this session.';
   } else if (action.type === 'personal-leisure') {
@@ -181,37 +205,58 @@ function changeGym(life: Life, id: GymId) {
   const credit = prior?.city === life.character.city && prior.paid === life.year ? prior.paidFee : 0;
   const sameMembership = prior?.id === id && prior.city === life.character.city;
   state.gym = { id, city: life.character.city, since: sameMembership ? prior.since : life.year,
-    paid: life.year, paidFee: cost + credit, auto: sameMembership && prior.auto, status: 'active' };
+    paid: life.year, paidFee: cost + credit, auto: sameMembership && prior.status !== 'cancelled' && prior.auto, status: 'active' };
   state.current.costs += cost;
-  recordNotice(life, 'life', 'Gym Membership', `My ${gyms[id].label.toLowerCase()} membership at ${venueFor(life.character.city, 'gym').name} is active.`, { bank: -cost }, 'leisure');
+  const notice = recordNotice(life, 'life', 'Gym Membership',
+    `I ${sameMembership ? 'renewed' : 'started'} my ${gyms[id].label} membership at ${venueFor(life.character.city, 'gym').name}.`, { bank: -cost }, 'leisure');
+  if (cost) notice.context = { money: { amount: -cost, label: 'Membership fee' } };
 }
+
+const workoutStories = {
+  home: ['I made space at home and got through a short workout.', 'I worked through a few exercises at home and gave myself breaks between sets.'],
+  cardio: ['I kept a steady rhythm during my cardio workout.', 'I started slowly and settled into a pace I could hold.'],
+  strength: ['I worked through my sets and paid close attention to my form.', 'I kept the weights manageable and finished my strength session.'],
+  swimming: ['I swam at a pace that let me keep my breathing steady.', 'I took my time between laps and finished my swim.'],
+  yoga: ['I moved through a gentle yoga session and took my time with each stretch.', 'I focused on breathing and moved only as far as felt comfortable.'],
+  cycling: ['I kept my pedaling steady and stayed within my limits.', 'I warmed up slowly and settled into a comfortable ride.'],
+} as const;
 
 function trainFitness(life: Life, session: TrainingActivity) {
   const state = ensured(life);
   const item = trainingActivities[session];
   const cost = fitnessQuote(life, session);
-  const before = conditioning(state);
   const { age, attributes } = life.character;
+  const workload = physicalTrainingLoad(life);
   const skill = session === 'swimming' ? 'swimming' : session === 'cardio' ? 'running' : 'fitness';
   const practice = skillAt(life, skill);
   const variation = skillRandom(life.seed, `fitness:${life.year}:${session}:${state.current.training}`).integer(-12, 12);
-  const intensity = item.exertion + (age >= 65 ? 4 : 0) + (illness(life) ? 7 : 0);
+  const intensity = item.exertion + (age >= 65 && item.exertion > 9 ? 3 : 0) + (physicalIllnessSeverity(life) ? 4 : 0);
   const readiness = state.recovery * .46 + state.sleep * .2 + state.nutrition * .13 + attributes.health * .14 +
-    attributes.athleticism * .07 + practice.proficiency * .1 + (practice.aptitude - 50) * .08 - attributes.stress * .15 - state.strain * .4 - intensity * .4 + variation;
-  const title = readiness >= 63 ? 'Productive Training' : readiness >= 47 ? 'Comfortable Session' : readiness >= 34 ? 'Ordinary Session' :
-    readiness >= 20 ? 'Poor Recovery' : 'Excessive Strain';
+    attributes.athleticism * .07 + practice.proficiency * .1 + (practice.aptitude - 50) * .08 - attributes.stress * .15 - state.strain * .30 -
+    intensity * .4 - workload * 1.5 - Math.max(0, 60 - attributes.energy) * .17 + variation;
   const scale = readiness >= 63 ? 1 : readiness >= 40 ? .55 : 0;
+  const interrupted = item.exertion > 9 && readiness < 34;
+  const effort = interrupted ? Math.ceil(intensity / 2) : intensity;
   const dimensions = ['strength', 'endurance', 'mobility'] as const;
   for (const [i, stat] of dimensions.entries()) state[stat] = clamp(state[stat] + Math.round(item.gains[i]! * scale * (1 - state[stat] / 125) /
-    (1 + state.current.training * .45)));
-  state.strain = clamp(state.strain + intensity);
-  state.recovery = clamp(state.recovery - Math.ceil(intensity / 3));
+    (1 + workload * .32)));
+  if (readiness >= 60 && workload < 3 && session !== 'yoga') incidentalPractice(life, skill, 1, 42);
+  state.strain = clamp(state.strain + effort);
+  state.recovery = clamp(state.recovery - Math.ceil(effort / 4));
   state.current.training++;
   noteLifestyle(life, 'physical', cost);
-  recordNotice(life, 'life', title, `I tried ${item.label.toLowerCase()}. ${scale > 0 ? 'I kept a pace I could manage.' : 'I cut the session short because I needed more recovery.'}`,
-    { bank: -cost, stress: readiness >= 47 ? -2 : readiness < 20 ? 2 : 0, energy: -Math.ceil(item.exertion / 3) },
-    'leisure').meter = resultMeter('Conditioning', before, conditioning(state));
-  exertionInjury(life, item.exertion, session);
+  const text = interrupted ? pickStory(life, `fitness:${session}:tired`, [
+    `I cut my ${item.label.toLowerCase()} session short when I realized how tired I was.`,
+    `I started ${item.label.toLowerCase()}, then called it a day when the effort became too much.`,
+  ]) : pickStory(life, `fitness:${session}`, workoutStories[session]);
+  const notice = recordNotice(life, 'life', session === 'yoga' ? 'Yoga' : item.label, text,
+    { bank: -cost, stress: readiness >= 47 ? -Math.max(0, 2 - Math.floor(workload / 3)) : interrupted ? 1 : 0,
+      energy: -Math.ceil(effort / 4) }, 'leisure');
+  if (cost) notice.context = { money: { amount: -cost, label: 'Session fee' } };
+  else if (gymCovers(life, session)) notice.context = { coveredBy: 'Covered by your gym membership' };
+  const skillAfter = skillAt(life, skill).proficiency;
+  if (skillAfter > practice.proficiency) notice.meter = resultMeter(skill === 'fitness' ? 'Fitness' : skill === 'running' ? 'Running' : 'Swimming', practice.proficiency, skillAfter);
+  exertionInjury(life, interrupted ? Math.ceil(item.exertion / 2) : item.exertion, session);
 }
 
 export function performAdvancedLifestyle(life: Life, action: LifestyleAction) {
@@ -225,14 +270,24 @@ export function performAdvancedLifestyle(life: Life, action: LifestyleAction) {
   if (action.type === 'lifestyle-routine') {
     if (action.choice === undefined) delete state.habits.nutrition;
     else state.habits.nutrition = { choice: action.choice, since: life.year, consistency: 45, streak: 0, best: 0, interruptions: 0 };
-    const labels: Readonly<Record<string, string>> = routines.nutrition;
-    recordNotice(life, 'life', 'Diet', action.choice === undefined ? 'I returned to my usual diet.' :
-      `I chose the ${labels[action.choice]!.toLowerCase()} option.`);
+    const labels: Readonly<Record<string, string>> = {
+      balanced: 'a balanced diet', vegetarian: 'a vegetarian diet', vegan: 'a vegan diet', protein: 'a high-protein diet',
+      'home-cooked': 'home-cooked meals', convenience: 'convenience food', unrestricted: 'an unrestricted diet',
+    };
+    recordNotice(life, 'life', 'Diet', action.choice === undefined ? pickStory(life, 'diet:clear', [
+      'I returned to my usual eating habits.', 'I dropped the eating routine I’d been following.',
+    ]) : pickStory(life, `diet:${action.choice}`, [
+      `I settled on ${labels[action.choice]} for my everyday meals.`,
+      `I changed my eating routine and switched to ${labels[action.choice]}.`,
+    ]));
   } else if (action.type === 'gym') {
     if (action.change === 'join') changeGym(life, action.provider);
     else if (action.change === 'renew') changeGym(life, state.gym!.id);
     else {
-      if (action.change === 'cancel') state.gym!.status = 'cancelled';
+      if (action.change === 'cancel') {
+        state.gym!.status = 'cancelled';
+        state.gym!.auto = false;
+      }
       else state.gym!.auto = !state.gym!.auto;
       recordNotice(life, 'life', 'Gym Membership', action.change === 'cancel' ? 'I cancelled my membership.' :
         `I ${state.gym!.auto ? 'enabled' : 'disabled'} automatic renewal.`);
@@ -290,19 +345,21 @@ export function foodLifestyleFactor(life: Life) {
 export function longTermAgingOffset(life: Life, natural: number) {
   const state = life.lifestyle;
   const { age, attributes } = life.character;
-  if (!state || age < 45 || illness(life) === 'severe' || illness(life) === 'moderate' || attributes.health < 40 || attributes.health > 85) return 0;
-  if (age < 80 && natural <= -2 && conditioning(state) >= 60 && state.sleep >= 64 && state.nutrition >= 66 && state.recovery >= 60 &&
-    (state.current.participation.physical ?? 0) >= 3) return 1;
-  return age >= 60 && natural < 0 && state.sleep <= 30 && state.recovery <= 40 ? -1 : 0;
+  if (!state || age < 45 || natural >= 0 || physicalIllnessSeverity(life) >= 2 || attributes.health < 40) return 0;
+  const recent = state.history.slice(-3);
+  const sustained = recent.filter((year) => year.sleep >= 60 && year.nutrition >= 60 && year.conditioning >= 53).length >= 2;
+  const manualGain = age >= 66 && physicalHealthMarkers.some((marker) => life.usedActions.includes(marker)) ? 1 : 0;
+  if (natural + manualGain <= -2 && sustained && state.sleep >= 60 && state.nutrition >= 60 && state.recovery >= 55) return 1;
+  return age >= 60 && state.sleep <= 32 && state.recovery <= 42 && recent.filter((year) => year.sleep <= 38).length >= 2 ? -1 : 0;
 }
 
 export function elapsedLifestyleContext(life: Life) {
   const hours = life.career.current?.hours ?? 0;
   const school = life.academic.enrollment?.stress ?? 0;
   const children = dependentChildren(life).filter((child) => child.city === life.character.city && life.social.custody?.[child.id]?.residence !== 'other').length;
-  const sickness = illness(life);
+  const sickness = physicalIllnessSeverity(life);
   const pressure = Math.max(0, hours - 32) * .6 + school * .13 + children * 4 + life.character.attributes.stress * .16 +
-    grief(life) * .12 + conflict(life) * .08 + (sickness === 'severe' ? 26 : sickness ? 10 : 0) +
+    grief(life) * .12 + conflict(life) * .08 + [0, 4, 11, 21][sickness]! +
     (life.usedActions.includes('relocate') ? 8 : 0);
   const foodPressure = Math.min(24, life.finance.arrears['food-utilities'] / 90);
   return { children, pressure, foodPressure, livingWithFamily: life.property.residence === 'family' };
@@ -319,11 +376,11 @@ export function closeLifestyleYear(life: Life, elapsedWorld: WorldState, physica
   if (state.history.at(-1)?.year === elapsed) return;
   const { age, attributes } = life.character;
   const { pressure, foodPressure, children, livingWithFamily } = context;
-  const training = Math.min(8, physicalSessions + (state.current.participation.physical ?? 0));
+  const training = Math.min(8, physicalSessions);
   let milestone: string | undefined;
   const habit = state.habits.nutrition;
   if (habit && habit.since <= elapsed) {
-    const practice = state.current.participation.nutrition ?? 0;
+    const practice = Math.min(2, state.current.participation.nutrition ?? 0);
     const random = skillRandom(life.seed, `habit:${elapsed}:nutrition`).integer(-13, 13);
     const score = 66 + practice * 6 + habit.consistency * .16 - pressure - foodPressure + random;
     const sustained = score >= 47;
@@ -349,7 +406,10 @@ export function closeLifestyleYear(life: Life, elapsedWorld: WorldState, physica
   const sleepTarget = 65 + calmingActivity * 2 + (attributes.health - 65) * .12 - Math.max(0, training - 4) * 2;
   state.sleep = clamp(Math.round(state.sleep * .65 + (sleepTarget - pressure * .57 + (livingWithFamily ? -1 : 2)) * .35));
   const nutritionHabit = state.habits.nutrition;
-  const nutritionTarget = 53 + (nutritionHabit?.consistency ?? 42) * .20 + Math.min(9, (state.current.participation.nutrition ?? 0) * 3) - foodPressure -
+  const diet = nutritionHabit?.choice;
+  const balancedRoutine = diet && diet !== 'unrestricted' && diet !== 'convenience' && !(diet === 'protein' && proteinDietRestricted(life));
+  const dietBonus = balancedRoutine ? Math.round((nutritionHabit?.consistency ?? 0) / 12) : diet === 'convenience' ? -4 : 0;
+  const nutritionTarget = 60 + dietBonus + Math.min(4, (state.current.participation.nutrition ?? 0) * 2) - foodPressure -
     pressure * .09 - (training >= 6 ? 4 : 0) - (children && !nutritionHabit ? 3 : 0);
   state.nutrition = clamp(Math.round(state.nutrition * .68 + nutritionTarget * .32));
   state.recovery = clamp(Math.round(state.recovery * .3 + (state.sleep * .62 + state.nutrition * .32 + attributes.health * .14 -
@@ -373,7 +433,7 @@ export function closeLifestyleYear(life: Life, elapsedWorld: WorldState, physica
   const gym = state.gym;
   if (gym?.status === 'active' && gym.paid < life.year) {
     const cost = localExpense(elapsedWorld, gym.city, gyms[gym.id].fee);
-    if (gym.auto && gym.city === life.character.city && !activePrison(life) && life.character.bank >= cost) {
+    if (gymAutoRenewEligible(life) && life.character.bank >= cost) {
       gym.paid = life.year;
       gym.paidFee = cost;
       state.current.costs += -postTransaction(life, `${venueFor(gym.city, 'gym').name} membership renewal`, -cost, 'leisure');

@@ -2018,21 +2018,38 @@ function AccessoriesDirectory({ life, go }: { life: Life; go: Navigate }) {
   </>;
 }
 
-const defaultWalk: WalkPlan = { pace: 'Easy', minutes: 30 };
+const defaultWalk: WalkPlan = { pace: 'Easy', minutes: 15 };
 
-function LifestyleRows({ items }: { items: ActivityControl[] }) {
-  const { busy, dispatch } = useGame();
-  return <>{items.map(({ action, label, icon, detail, issue }) => <MenuRow key={label} title={label} icon={icon}
-    detail={[detail, issue].filter(Boolean).join(' · ')} disabled={busy || !!issue} onClick={() => void dispatch(action)} />)}</>;
+function LifestyleRows({ items, life, confirm = false }: { items: ActivityControl[]; life: Life; confirm?: boolean }) {
+  const { busy, dispatch, problem, clearMessage } = useGame();
+  const [selection, select] = useState<string>();
+  const selected = items.find((item) => item.label === selection);
+  return <>
+    {items.map(({ action, label, icon, detail, issue }) => <MenuRow key={label} title={label} icon={icon} opensDialog={confirm}
+      detail={[detail, issue].filter(Boolean).join(' · ')} disabled={busy || !!issue} onClick={() => {
+        if (confirm) { clearMessage(); select(label); }
+        else void dispatch(action);
+      }} />)}
+    {selected && !life.pending && !life.notices.length && <DetailDialog title={selected.label} eventCategory="Mind & Body"
+      titleIcon={<Icon name={selected.icon} />} variant="activity" onDismiss={() => { if (!busy) select(undefined); }}>
+      <div className="activity-form">
+        {selected.detail && <p>{selected.detail}</p>}
+        {selected.issue && <p className="healthcare-hint" role="status">{selected.issue}</p>}
+        <Feedback error={problem} />
+        <Button kind="primary" disabled={busy || !!selected.issue}
+          onClick={() => void dispatch(selected.action).then((ok) => { if (ok) select(undefined); })}>Confirm</Button>
+      </div>
+    </DetailDialog>}
+  </>;
 }
 
 function GymPage({ life }: { life: Life }) {
   const { workouts, plans, management, membership } = gymControls(life);
   return <>
-    <PageGroup title="Workouts"><LifestyleRows items={workouts} /></PageGroup>
-    <PageGroup title="Membership">
-      {membership && <Rows items={[membership]} />}
-      <LifestyleRows items={[...management, ...plans]} />
+    {membership && <PageGroup title="Current Membership"><Rows items={[membership]} /></PageGroup>}
+    <PageGroup title="Workouts"><LifestyleRows items={workouts} life={life} confirm /></PageGroup>
+    <PageGroup title={membership ? 'Manage Membership' : 'Join a Gym'}>
+      <LifestyleRows items={[...management, ...plans]} life={life} confirm />
     </PageGroup>
   </>;
 }
@@ -2058,7 +2075,8 @@ function MindAndBodyPage({ life, go, fromStatistics }: { life: Life; go: Navigat
       <MenuRow title="Library" detail="Visit the public library" icon="library" chevron onClick={() => go('local-library', returnRoute)} />
       <MenuRow title="Gym" detail="Work out or manage your membership" icon="fitness" chevron onClick={() => go('gym', origin)} />
       <MenuRow title="Diet" detail="Choose how you eat" icon="food" chevron onClick={() => go('diet', origin)} />
-      <LifestyleRows items={[rest, yoga]} />
+      <LifestyleRows items={[rest]} life={life} />
+      <LifestyleRows items={[yoga]} life={life} confirm />
       <MenuRow title="Therapy" detail="View mental health appointments" icon="thoughts" chevron onClick={() => go('doctor', returnRoute)} />
     </FlatDirectory>
     {selection && !life.pending && !life.notices.length && <DetailDialog title={walking ? 'Walk' : 'Meditate'}
@@ -2072,15 +2090,17 @@ function MindAndBodyPage({ life, go, fromStatistics }: { life: Life; go: Navigat
           <p>How would you like to go for a walk?</p>
           <label>Pace<select value={walk.pace} onChange={(event) => {
             const pace = walkPaces.find((option) => option === event.target.value);
-            if (pace) setWalk({ ...walk, pace });
+            if (!pace) return;
+            const minutes = !walkIssue(life, { ...walk, pace }) ? walk.minutes : walkMinutes.find((minutes) => !walkIssue(life, { pace, minutes }));
+            if (minutes) setWalk({ pace, minutes });
           }}>
-            {walkPaces.map((pace) => <option key={pace}>{pace}</option>)}
+            {walkPaces.map((pace) => <option key={pace} disabled={!walkMinutes.some((minutes) => !walkIssue(life, { pace, minutes }))}>{pace}</option>)}
           </select></label>
           <label>Duration<select value={walk.minutes} onChange={(event) => {
             const minutes = walkMinutes.find((option) => option === Number(event.target.value));
             if (minutes) setWalk({ ...walk, minutes });
           }}>
-            {walkMinutes.map((minutes) => <option key={minutes} value={minutes}>{minutes} minutes</option>)}
+            {walkMinutes.map((minutes) => <option key={minutes} value={minutes} disabled={!!walkIssue(life, { ...walk, minutes })}>{minutes} minutes</option>)}
           </select></label>
         </> : <p>Take a few quiet minutes to settle your thoughts.</p>}
         {issue && <p className="healthcare-hint" role="status">{issue}</p>}
@@ -3346,7 +3366,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'gym':
       return <GymPage life={life} />;
     case 'diet':
-      return <FlatDirectory label="Diet options"><LifestyleRows items={dietControls(life)} /></FlatDirectory>;
+      return <FlatDirectory label="Diet options"><LifestyleRows items={dietControls(life)} life={life} confirm /></FlatDirectory>;
     case 'doctor':
       return <DoctorsPage key={detail} life={life} detail={detail} go={go} />;
     case 'medical-records':
