@@ -49,6 +49,10 @@ export function medicalEntry(life: Life, data: Omit<MedicalEntry, 'id' | 'year'>
 
 export type MedicalPayment = MedicalExpense & { deductible: number };
 
+export function medicalVisitCity(life: Life, patient?: Contact) {
+  return patient?.city ?? life.travel?.active?.destination.city ?? life.character.city;
+}
+
 export function coverageCountry(life: Life, policy: Coverage) {
   if (policy.country) return policy.country;
   const index = life.transactions.findLastIndex(({ year, category, label }) => year === policy.year && category === 'medical' &&

@@ -463,7 +463,7 @@ export function settleSchoolClub(life: Life, enrollment: Enrollment, completedAc
   const isPrimary = enrollment.level === 'primary';
   const physical = isPhysicalClub(club);
   const mobilityEffort = clubMobilityRequirement(club);
-  const medicalPause = hasAcademicMedicalAccommodation(life) ||
+  const medicalPause = hasAcademicMedicalAccommodation(life, true) ||
     (mobilityEffort > 0 && !!medicalMobilityIssue(life, mobilityEffort));
   const healthFloor = physical ? 45 : 30;
   const consistent = !medicalPause && !isHospitalized(life) &&

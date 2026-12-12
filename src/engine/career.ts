@@ -836,7 +836,7 @@ export function closeCareerYear(life: Life) {
 export function studyWorkload(life: Life) {
   const current = life.career.current;
   const enrollment = life.academic.enrollment;
-  if (!current || !enrollment || enrollment.yearsFunded <= enrollment.yearsCompleted || hasAcademicMedicalAccommodation(life)) return;
+  if (!current || !enrollment || enrollment.yearsFunded <= enrollment.yearsCompleted || hasAcademicMedicalAccommodation(life, true)) return;
   const hoursOver = Math.max(0, current.hours - policyForCity(life.character.city).employment.schoolHours + 4);
   const effort = enrollment.studyEffort ?? 0;
   enrollment.attendance = clamp(enrollment.attendance - Math.max(0, Math.ceil(hoursOver / 2) - effort));

@@ -1,5 +1,4 @@
 import { clinicalDefinition } from './data/medicalCatalog.ts';
-import { venueFor } from './data/localVenues.ts';
 import { inpatient, screeningNames } from './engine/advancedMedical.ts';
 import { hasVisionPrescription, visionCorrected } from './engine/appearance.ts';
 import { caseVisibleToPlayer, matchesService } from './engine/health.ts';
@@ -26,6 +25,7 @@ export const doctorServices = {
 } as const;
 export type DoctorSelection = keyof typeof doctorServices;
 export const doctorServiceIds = Object.keys(doctorServices) as DoctorSelection[];
+export const emergencyDoctorService = { title: 'Emergency Care', detail: 'Get immediate care for urgent symptoms.', icon: 'ambulance' } as const;
 
 export function doctorRoute(detail?: string) {
   const [origin, ...parts] = (detail ?? '').split('~');
@@ -53,14 +53,15 @@ export function primaryCareService(item: IllnessCase): DoctorSelection | 'emerge
 }
 
 export type Appointment = { action: Action; label: string; facility?: string; fee?: string; coverage?: string; payment?: MedicalExpense;
-  annualFee?: string; reputation?: number; issue: string | null; asksParent?: boolean };
+  annualFee?: string; provider?: string; reputation?: number; issue: string | null; asksParent?: boolean };
 
-export function medicalCostRows(payment: MedicalExpense) {
+export function medicalCostRows(payment: MedicalExpense, showPayment = true) {
   return [
-    { label: 'Gross treatment cost', value: money(payment.gross) },
-    { label: 'Public coverage', value: money(payment.public) },
-    { label: 'Private insurance', value: money(payment.insurer) },
-    { label: 'Patient payment', value: money(payment.patient) },
+    ...(payment.public || payment.insurer || payment.family ? [{ label: 'Total cost', value: money(payment.gross) }] : []),
+    ...(payment.public ? [{ label: 'Public coverage', value: money(payment.public) }] : []),
+    ...(payment.insurer ? [{ label: 'Private insurance', value: money(payment.insurer) }] : []),
+    ...(payment.family ? [{ label: 'Caregiver contribution', value: money(payment.family) }] : []),
+    ...(showPayment ? [{ label: 'Patient payment', value: money(payment.patient) }] : []),
   ];
 }
 
@@ -88,8 +89,9 @@ function familyTreatmentMenus(item: IllnessCase, service: DoctorSelection | 'eme
   return menus;
 }
 
-function simpleAppointment({ action, label, fee, annualFee, issue, asksParent }: CareOption): Appointment {
-  return { action, label, fee: money(fee), annualFee: annualFee === undefined ? undefined : money(annualFee), issue, asksParent };
+function simpleAppointment({ action, label, fee, annualFee, issue, asksParent, payment, facility, provider, reputation }: CareOption): Appointment {
+  return { action, label, fee: money(fee), annualFee: annualFee === undefined ? undefined : money(annualFee),
+    issue, asksParent, payment, facility, provider, reputation };
 }
 
 export function doctorAppointments(life: Life, service: DoctorSelection | 'emergency', patient = playerPatient, selected?: string) {
@@ -106,27 +108,38 @@ export function doctorAppointments(life: Life, service: DoctorSelection | 'emerg
   const care = self && current ? recommendedCare(life, current) : undefined;
   if (care?.option) appointments.push(simpleAppointment(care.option));
   if (care?.alternative) appointments.push(simpleAppointment(care.alternative));
+  const recommended = care?.option?.action;
+  if (self && current?.level === 'severe' && recommended?.type === 'healthcare' &&
+    recommended.visit.service === 'doctor' && recommended.visit.provider === 'experienced') {
+    const affordable = careOption(life, 'Choose Community Doctor', { ...recommended, visit: { ...recommended.visit, provider: 'community' } }, current);
+    if (!affordable.issue) appointments.push(simpleAppointment(affordable));
+  }
   if (current) {
     if (!self) {
       const general = current.urgent ? 'emergency' : service;
-      if ((general === 'doctor' || general === 'emergency' || general === 'optometrist') && matchesService(current, general)) {
+      if ((general === 'doctor' || general === 'emergency' || general === 'optometrist') && matchesService(current, general) &&
+        !(current.urgent && clinicalDefinition(current.illness)?.hospital)) {
         const options = careSelection(life, { service: general, caseId: caseId(current) }, patient)?.options ?? [];
         const suggested = options.find(({ issue }) => !issue) ?? options[0];
         if (suggested) appointments.push(basicAppointment(suggested));
       }
       const menus = familyTreatmentMenus(current, service);
-      if (clinicalDefinition(current.illness)) menus.push('conditions');
-      appointments.push(...menus.flatMap((menu) => clinicalCaseOptions(life, menu, current)).map(clinicalAppointment));
+      const choices = menus.flatMap((menu) => clinicalCaseOptions(life, menu, current));
+      const treatment = choices.find(({ issue, visit }) => !issue && visit.service !== 'plan') ?? choices.find(({ issue }) => !issue) ?? choices[0];
+      const support = clinicalCaseOptions(life, 'conditions', current).find(({ visit }) => visit.service === 'caregiving');
+      if (treatment && !appointments.some(({ issue }) => !issue)) {
+        appointments.push(simpleAppointment(careOption(life, treatment.label, { type: 'medical', visit: treatment.visit }, current)));
+      }
+      if (support && !inpatient(current) && !current.urgent) appointments.push(clinicalAppointment(support));
     }
   }
   const prenatal = self && !current && service === 'doctor' && life.social.pregnancies?.some(({ mother }) => mother === playerPatient);
   if (self && !current) {
     const exam = service === 'doctor' ? prenatal ? 'prenatal' : 'checkup' : service === 'dental' ? 'dental-exam' :
       service === 'optometrist' ? 'eye-exam' : undefined;
-    if (exam && !all.some((item) => item.urgent || inpatient(item))) appointments.push({
-      ...simpleAppointment(careOption(life, screeningNames[exam], { type: 'medical', visit: { service: exam } })),
-      facility: venueFor(life.character.city, 'clinic').name,
-    });
+    if (exam && !all.some((item) => item.urgent || inpatient(item))) {
+      appointments.push(simpleAppointment(careOption(life, screeningNames[exam], { type: 'medical', visit: { service: exam } })));
+    }
     if (service === 'psychiatrist') for (const { label, visit } of careSelection(life, { service })?.options ?? []) {
       appointments.push(simpleAppointment(careOption(life, label, { type: 'healthcare', visit })));
     }
@@ -156,7 +169,9 @@ export function medicalResultRows(life: Life, entryIndex: number) {
     illnesses[record.condition as keyof typeof illnesses].name : undefined;
   return [
     ...(diagnosis ? [{ label: 'Diagnosis', value: diagnosis }] : []),
-    ...(record?.expense?.family ? [{ label: 'Paid by a parent', value: money(record.expense.family) }] : []),
+    ...(record?.expense?.public ? [{ label: 'Public coverage', value: money(record.expense.public) }] : []),
+    ...(record?.expense?.insurer ? [{ label: 'Private insurance', value: money(record.expense.insurer) }] : []),
+    ...(record?.expense?.family ? [{ label: 'Paid by a caregiver', value: money(record.expense.family) }] : []),
     ...(paid || record?.expense ? [{ label: record?.expense?.family ? 'You paid' : 'Amount paid', value: money(paid) }] : []),
   ];
 }

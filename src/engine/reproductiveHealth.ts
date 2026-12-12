@@ -3,7 +3,8 @@ import { npcRandom } from './npcs.ts';
 import { healthExpense } from './pricing.ts';
 import { findContact } from './school.ts';
 import { medicalVisitLimit } from './healthTypes.ts';
-import { commitMedicalPayment, medicalEntry, medicalPayment } from './medicalFinance.ts';
+import { commitMedicalPayment, medicalEntry, medicalPayment, medicalVisitCity } from './medicalFinance.ts';
+import { worldForCity } from './internationalWorld.ts';
 import type { MedicalPayment } from './medicalFinance.ts';
 import type { Contact, Life } from './types.ts';
 
@@ -61,8 +62,9 @@ const treats = (clinic: ReproductiveRecord | undefined) => !!clinic?.cases.chlam
 export function reproductiveQuote(life: Life, service: ReproductiveService) {
   const { character } = life;
   const clinic = reproductiveRecord(life);
-  const payment = medicalPayment(life, healthExpense(life.world, character.city, fees[service]),
-    { service: service === 'sti-treatment' || service === 'birth-control' ? 'medication' : 'preventive' });
+  const city = medicalVisitCity(life);
+  const payment = medicalPayment(life, healthExpense(worldForCity(life, city), city, fees[service]),
+    { city, service: service === 'sti-treatment' || service === 'birth-control' ? 'medication' : 'preventive' });
   const fee = payment.patient;
   let rule: string | null = null;
   if (service === 'sti-treatment' && !treats(clinic)) rule = clinic?.cases.hepatitisB?.diagnosed && !clinic.cases.hepatitisB.chronic ?

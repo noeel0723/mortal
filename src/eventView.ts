@@ -454,9 +454,9 @@ export function eventPopup(life: Life): EventPopup | undefined {
       ...(alternative ? careCostRows(alternative, 'Therapy · ') : []),
     ] : undefined;
     return {
-      key: `notice-${notice.entry}`, title: notice.title, category: categories.health, profileRows,
+      key: `notice-${notice.entry}`, title: notice.title, category: { ...categories.health, label: 'Healthcare' }, profileRows,
       text: [entry.text, care?.summary, option?.issue, alternative?.issue && `Therapy: ${alternative.issue}`].filter(Boolean).join(' '),
-      ...(choice ? {} : { dismiss }),
+      dismiss: choice ? reply('later') : dismiss,
       actions: choice ? [
         { label: choice.label, icon: 'medical', action: reply('accept'), disabled: !!choice.issue, tone: 'primary' },
         ...(alternative ? [{ label: alternative.label, icon: 'thoughts' as const, action: reply('alternative'), disabled: !!alternative.issue }] : []),

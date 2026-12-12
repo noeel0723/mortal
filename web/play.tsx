@@ -165,7 +165,7 @@ export function Play({ life, page, personId, go, home, newLife }: {
     hasVisionPrescription(life) && !visionCorrected(life) && !incarcerated;
   const prenatalCare = dismiss && popup?.title === 'Pregnancy' && visiblePage !== 'reproductive-care' &&
     !incarcerated && life.social.pregnancies?.some(({ mother }) => mother === playerPatient);
-  const canOpenDoctors = dismiss?.type === 'acknowledge-event' && !life.character.causeOfDeath && visiblePage !== 'doctor' &&
+  const canOpenDoctors = dismiss?.type === 'acknowledge-event' && !medicalResult.length && !life.character.causeOfDeath && visiblePage !== 'doctor' &&
     life.journal[dismiss.entry]?.category === 'health' &&
     life.illnesses.some((item) => (item.patient === playerPatient || hasMetPlayer(life, item.patient)) &&
       caseVisibleToPlayer(life, item, findContact(life, item.patient)));
@@ -176,9 +176,14 @@ export function Play({ life, page, personId, go, home, newLife }: {
   const isJusticeNotice = Boolean(dismiss && (popup?.title === 'Victim Incident' || popup?.title === 'Civil Dispute'));
   const isSimpleResult = Boolean(
     popup?.simpleResult && dismiss &&
-    !medicalResult.length && !canOpenDoctors && !hasPendingRecreationInvite &&
-    !isPrisonAdmission && !isJusticeNotice && !managePrescription && !prenatalCare
+    !canOpenDoctors && !hasPendingRecreationInvite &&
+    !isPrisonAdmission && !isJusticeNotice && !prenatalCare
   );
+  const openPrescription = () => {
+    if (dismiss) void dispatch(dismiss).then((saved) => {
+      if (saved) go('accessories', visiblePage === 'doctor' && personId ? `doctor~${personId}` : 'doctor');
+    });
+  };
   const careOrigin = incarcerated ? 'prison' : visiblePage === 'school-nurse' || visiblePage === 'player-profile' ||
     visiblePage === 'plastic-surgery' || visiblePage === 'style-care' ? [visiblePage, personId].filter(Boolean).join('~') : 'journal';
   return (
@@ -221,7 +226,10 @@ export function Play({ life, page, personId, go, home, newLife }: {
           <span className="result-dialog-money-label">{popup.resultContext.label}</span>
         </div>}
         {popup.resultContext?.kind === 'note' && <p className="result-dialog-context-note">{popup.resultContext.text}</p>}
+        {!!medicalResult.length && <Rows items={medicalResult} />}
         <ResultDialogBars bars={popup.resultBars} />
+        {managePrescription && <Button icon="glasses" disabled={busy} onKeyDown={(event) => event.stopPropagation()}
+          onClick={(event) => { event.stopPropagation(); openPrescription(); }}>Manage Prescription Frames</Button>}
         <Feedback error={problem} />
       </DetailDialog>}
       {popup && !isSimpleResult && <DetailDialog key={popup.key} eventKey={popup.key} eventCategory={popup.category.label} title={popup.title} special={popup.special}
@@ -303,9 +311,7 @@ export function Play({ life, page, personId, go, home, newLife }: {
             onClick={() => void dispatch(dismiss).then((saved) => {
               if (saved) go(popup.title === 'Civil Dispute' ? 'civil-disputes' : 'victim-history');
             })}>Open Justice Records</Button>}
-          {managePrescription && <Button icon="glasses" disabled={busy} onClick={() => void dispatch(dismiss).then((saved) => {
-            if (saved) go('accessories', visiblePage === 'doctor' && personId ? `doctor~${personId}` : 'doctor');
-          })}>Manage Prescription Frames</Button>}
+          {managePrescription && <Button icon="glasses" disabled={busy} onClick={openPrescription}>Manage Prescription Frames</Button>}
           {prenatalCare && <Button icon="medical" disabled={busy}
             onClick={() => void dispatch(dismiss).then((saved) => { if (saved) go('reproductive-care', 'journal'); })}>Open Prenatal Care</Button>}
         </div>

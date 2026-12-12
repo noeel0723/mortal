@@ -1,19 +1,21 @@
 import { worldForCity } from './internationalWorld.ts';
 import { careRiskFactor } from './personalStyle.ts';
-import { clinicalDefinition, clinicalIds, specialties } from '../data/medicalCatalog.ts';
+import { clinicalDefinition, clinicalIds } from '../data/medicalCatalog.ts';
 import type { ClinicalDefinition, ClinicalId } from '../data/medicalCatalog.ts';
-import { advanceHospital, annualCarePayment, clinicalState, hospitalProcedure, inpatient, leaveWithoutProcedure, localSpecialist } from './advancedMedical.ts';
+import { advanceHospital, annualCarePayment, clinicalState, hospitalProcedure, inpatient, leaveWithoutProcedure, localSpecialist,
+  makePlan, treatmentPlanKind } from './advancedMedical.ts';
 import type { MedicalEvent } from './advancedMedicalTypes.ts';
 import { recordNotice } from './eventNotices.ts';
 import { canAccompany, caseVisibleToPlayer, startIllness } from './health.ts';
 import { caseId, illnessLevels, patientCaseLimit, playerPatient } from './healthTypes.ts';
 import type { IllnessCase } from './healthTypes.ts';
 import { clamp, record } from './journal.ts';
-import { commitMedicalPayment, medicalEntry, medicalPayment, medicalState, renewCoverage } from './medicalFinance.ts';
+import { commitMedicalPayment, medicalEntry, medicalPayment, medicalState, medicalVisitCity, renewCoverage } from './medicalFinance.ts';
 import { archiveMedicalCase } from './medicalRecords.ts';
 import { ensureNpc, npcProfile, npcRandom } from './npcs.ts';
 import { healthExpense } from './pricing.ts';
 import { jobById } from '../data/jobs.ts';
+import { pickStory } from './stories.ts';
 import type { Contact, Life } from './types.ts';
 
 export function beginMedicalYear(life: Life) {
@@ -35,7 +37,7 @@ function annualRecord(life: Life, condition: IllnessCase, event: MedicalEvent, d
   medicalEntry(life, { patient: condition.patient, event, detail }, condition);
   if (caseVisibleToPlayer(life, condition, npc)) {
     const serious = condition.level === 'severe' || condition.urgent || condition.illness === 'cancer';
-    if (serious && (event === 'diagnosis' || event === 'complication')) {
+    if (serious && (event === 'diagnosis' || event === 'complication' || event === 'recurrence')) {
       const notice = recordNotice(life, 'health', event === 'diagnosis' ? 'Serious Diagnosis' : 'Symptoms Worsened', detail,
         npc ? undefined : { energy: -3, stress: 2 });
       if (!npc) notice.details = { kind: 'medical-care', caseId: caseId(condition) };
@@ -52,8 +54,9 @@ function completeRecovery(life: Life, condition: IllnessCase, npc?: Contact) {
 
 function automaticFollowUp(life: Life, condition: IllnessCase, npc?: Contact) {
   const plan = condition.clinical?.plan;
-  if (plan?.status !== 'active' || plan.followUp > life.year || plan.last >= life.year) return;
-  const city = npc?.city ?? life.character.city;
+  if (condition.urgent || plan?.status !== 'active' || plan.followUp > life.year || plan.last >= life.year ||
+    life.illnesses.some((item) => item.patient === condition.patient && inpatient(item)) || condition.clinical?.hospital?.last === life.year) return;
+  const city = medicalVisitCity(life, npc);
   const profile = npc && ensureNpc(life, npc);
   const charge = annualCarePayment(life, plan.kind, plan.annualBase, npc);
   if ((profile?.savings ?? life.character.bank) < charge.patient) {
@@ -64,7 +67,10 @@ function automaticFollowUp(life: Life, condition: IllnessCase, npc?: Contact) {
     return;
   }
   if (profile) profile.savings -= charge.patient;
-  const detail = `Ongoing care for ${clinicalDefinition(condition.illness)!.name.toLowerCase()} continued this year.`;
+  const name = clinicalDefinition(condition.illness)!.name.toLowerCase();
+  const detail = npc ? `Their clinician reviewed ongoing care for ${name}.` : pickStory(life, `ongoing-care:${condition.illness}`, [
+    `I continued my care plan for ${name} this year.`, `The clinic reviewed my ongoing care for ${name}.`,
+  ]);
   medicalEntry(life, { patient: condition.patient, event: 'treatment', detail, expense: commitMedicalPayment(life, charge) }, condition, !npc);
   if (!npc) record(life, 'health', detail, { bank: -charge.patient }, 'medical');
   plan.last = life.year;
@@ -75,7 +81,7 @@ function automaticFollowUp(life: Life, condition: IllnessCase, npc?: Contact) {
 
 export function progressClinicalCase(life: Life, condition: IllnessCase, definition: ClinicalDefinition,
   npc: Contact | undefined, tier: number, lossBudget: Map<string, number>, renew: boolean) {
-  if (condition.started >= life.year) return false;
+  if (condition.started >= life.year || npc && !npc.alive) return false;
   const state = clinicalState(condition);
   const random = npcRandom(life, `clinical-year:${caseId(condition)}`, life.year);
   const name = condition.diagnosis === 'diagnosed' ? definition.name.toLowerCase() : 'the ongoing symptoms';
@@ -92,7 +98,7 @@ export function progressClinicalCase(life: Life, condition: IllnessCase, definit
       const step = episode.stage === 'admitted' ? 'treat' : episode.stage === 'treated' ? 'monitor' : 'discharge';
       const first = advanceHospital(life, condition, step, city);
       annualRecord(life, condition, first.event, first.detail, npc);
-      if (!npc && step !== 'discharge') {
+      if (step !== 'discharge') {
         if (step === 'treat') {
           const monitoring = advanceHospital(life, condition, 'monitor', city);
           annualRecord(life, condition, monitoring.event, monitoring.detail);
@@ -104,51 +110,60 @@ export function progressClinicalCase(life: Life, condition: IllnessCase, definit
     }
   }
 
-  if (npc && definition.hospital && condition.urgent && (state.hospital?.last ?? -1) < life.year) {
+  const needsAdmission = !!condition.urgent || definition.hospital && condition.diagnosis === 'diagnosed' &&
+    !state.hospital && (condition.level === 'severe' || condition.illness === 'cancer');
+  if (npc && definition.hospital && needsAdmission && (state.hospital?.last ?? -1) < life.year &&
+    !life.illnesses.some((item) => item.patient === npc.id && inpatient(item))) {
     const payer = ensureNpc(life, npc);
+    const emergency = !!condition.urgent || condition.level === 'severe';
     const cost = medicalPayment(life, healthExpense(worldForCity(life, npc.city), npc.city, definition.kind === 'injury' ? 6800 : 9200),
-      { city: npc.city, service: 'emergency', insured: false, patient: npc, publicCare: true, cash: payer.savings, noCharge: npc.age < 18 });
-    payer.savings -= cost.patient;
-    const { event, detail } = advanceHospital(life, condition, 'admit', npc.city);
-    const { deductible: ignored, ...expense } = cost;
-    void ignored;
-    medicalEntry(life, { patient: condition.patient, event, detail, expense }, condition, false);
-    if (caseVisibleToPlayer(life, condition, npc)) recordNotice(life, 'health', 'Hospital Admission', `${npc.name} told me they were admitted for care.`);
-    return false;
+      { city: npc.city, service: emergency ? 'emergency' : hospitalProcedure(condition) ? 'surgery' : 'hospital',
+        insured: false, patient: npc, publicCare: emergency, cash: payer.savings, noCharge: emergency && npc.age < 18 });
+    if (cost.patient <= payer.savings) {
+      payer.savings -= cost.patient;
+      const { event, detail } = advanceHospital(life, condition, 'admit', npc.city);
+      medicalEntry(life, { patient: condition.patient, event, detail, expense: commitMedicalPayment(life, cost) }, condition, false);
+      if (caseVisibleToPlayer(life, condition, npc)) recordNotice(life, 'health', 'Hospital Admission', `I learned that ${npc.name} had been admitted for care.`);
+      return false;
+    }
   }
 
-  if (npc && tier <= 2 && !state.plan && condition.status !== 'remission' && profile &&
-    random.next() < .32 + profile.traits.discipline / 300 + (state.support === life.year - 1 ? .22 : 0)) {
+  const severe = condition.level === 'severe';
+  if (npc && !condition.urgent && !state.plan && !state.residual && state.lastDecision !== life.year &&
+    condition.status !== 'remission' && profile && !life.illnesses.some((item) => item.patient === npc.id && inpatient(item)) &&
+    random.next() < (severe ? .63 : tier === 3 ? .12 : .30) + profile.traits.discipline / 300 +
+      (state.support === life.year - 1 ? .22 : 0)) {
     const provider = localSpecialist(life, npc.city, definition.specialty);
     const payer = ensureNpc(life, npc);
     const charge = medicalPayment(life, provider.fee, { city: npc.city, insured: false, patient: npc,
       service: definition.specialty === 'dental' ? 'dental' : definition.specialty === 'eye' ? 'optometry' :
-        definition.kind === 'mental' ? 'mental' : 'consultation' });
+        definition.kind === 'mental' ? 'mental' : 'consultation', noCharge: npc.age < 18 && definition.kind === 'mental' });
     if (payer.savings >= charge.patient) {
       payer.savings -= charge.patient;
       const diagnosed = condition.diagnosis === 'diagnosed';
       condition.diagnosis = 'diagnosed';
-      condition.status = definition.kind === 'injury' ? 'recovering' : 'managed';
-      state.plan = { provider: definition.specialty, city: npc.city, kind: definition.kind === 'injury' ? 'rehabilitation' :
-        definition.kind === 'mental' ? 'therapy' : 'management', started: life.year, last: life.year, followUp: life.year + 1,
-      adherence: Math.round(52 + profile.traits.discipline / 2), response: 12, status: 'active',
-      annualBase: Math.round(specialties[definition.specialty][2] * .48) };
-      state.progress = clamp(state.progress + 12);
-      const detail = diagnosed ? 'The patient arranged ongoing specialist care.' : 'The patient arranged specialist assessment and ongoing care.';
+      const kind = treatmentPlanKind(condition, definition, definition.kind === 'mental' ? 'therapy' : 'specialist');
+      if (kind) makePlan(life, condition, definition, kind, npc.city);
+      state.lastDecision = life.year;
+      const response = condition.illness === 'cavity' || random.next() < definition.improvement + (provider.rating - 75) / 140;
+      if (response) state.progress = clamp(state.progress + 12);
+      condition.status = response && definition.kind === 'injury' ? 'recovering' : response && kind ? 'managed' : 'follow-up';
+      const detail = diagnosed ? 'The patient attended treatment for the known condition.' : 'The patient arranged a specialist assessment and received a diagnosis.';
       medicalEntry(life, { patient: condition.patient, event: diagnosed ? 'treatment' : 'diagnosis', detail,
         expense: commitMedicalPayment(life, charge) }, condition, false);
       if (!diagnosed && caseVisibleToPlayer(life, condition, npc)) {
-        const title = condition.level === 'severe' || condition.urgent || condition.illness === 'cancer' ? 'Serious Diagnosis' : 'Specialist Visit';
-        recordNotice(life, 'health', title, `${npc.name} shared their diagnosis of ${definition.name.toLowerCase()}.`);
+        const story = `I learned that ${npc.name} had been diagnosed with ${definition.name.toLowerCase()}.`;
+        if (severe || condition.illness === 'cancer') recordNotice(life, 'health', 'Serious Diagnosis', story);
+        else record(life, 'health', story);
       }
-      if (condition.illness === 'cavity') {
+      if (condition.illness === 'cavity' || condition.illness === 'cataract' && response) {
         completeRecovery(life, condition, npc);
         return false;
       }
     }
   }
   if (renew) automaticFollowUp(life, condition, npc);
-  const managed = state.plan?.status === 'active' && state.plan.last >= life.year - 1;
+  const managed = !condition.urgent && state.plan?.status === 'active' && state.plan.last >= life.year - 1;
   const support = state.support === life.year - 1 ? .12 : 0;
   if (condition.status === 'remission') {
     if (random.next() < definition.complication * (managed ? .28 : .57) - support / 2) {
@@ -163,13 +178,13 @@ export function progressClinicalCase(life: Life, condition: IllnessCase, definit
   const age = npc?.age ?? life.character.age;
   const progress = condition.clinical!.progress;
   if (definition.kind === 'injury') {
-    if (state.residual && condition.status === 'managed') return false;
-    const recovery = managed ? random.integer(24, 40) : random.integer(10, 35);
+    if (state.residual) return false;
+    const recovery = condition.urgent ? 0 : managed ? random.integer(24, 40) : random.integer(10, 35);
     state.progress = clamp(progress + recovery + (state.rest === life.year - 1 ? 12 : 0));
-    if (state.progress >= 85 || random.next() < definition.recovery * (condition.level === 'severe' ? .18 : 1)) {
+    if (!condition.urgent && (state.progress >= 85 || random.next() < definition.recovery * (condition.level === 'severe' ? .18 : 1))) {
       if (condition.illness === 'major-trauma' && random.next() < .18) {
         state.residual = 18;
-        condition.status = 'managed';
+        condition.status = condition.diagnosis === 'diagnosed' ? 'managed' : 'follow-up';
         condition.level = 'mild';
         delete condition.urgent;
         if (state.plan) state.plan.status = 'completed';
@@ -194,6 +209,7 @@ export function progressClinicalCase(life: Life, condition: IllnessCase, definit
       condition.level = 'moderate';
       delete condition.urgent;
     }
+    if (managed && change > 0 && condition.diagnosis === 'diagnosed') condition.status = 'managed';
   }
 
   const complications = definition.complication * (managed ? .18 : .62) * (age >= 70 ? 1.22 : 1) - support / 2;
@@ -250,8 +266,9 @@ function onset(life: Life, patient: string, age: number, npc?: Contact) {
 
 export function finishMedicalYear(life: Life, important: Contact[], playerAlive: boolean) {
   if (!playerAlive) return;
-  onset(life, playerPatient, life.character.age);
-  const candidates = important.filter((person) => person.alive && person.age >= 5 && canAccompany(life, person));
+  if (!life.illnesses.some((item) => item.patient === playerPatient && item.started === life.year)) onset(life, playerPatient, life.character.age);
+  const candidates = important.filter((person) => person.alive && person.age >= 5 && canAccompany(life, person) &&
+    !life.illnesses.some((item) => item.patient === person.id && (item.urgent || inpatient(item) || item.started === life.year)));
   if (candidates.length) {
     const offset = npcRandom(life, 'clinical-npc-roster', life.year).integer(0, candidates.length - 1);
     for (let i = 0; i < Math.min(2, candidates.length); i++) {
@@ -261,7 +278,7 @@ export function finishMedicalYear(life: Life, important: Contact[], playerAlive:
   }
   const current = life.career.current;
   const job = current && jobById.get(current.jobId);
-  if (job && current && ['Engineering', 'Hospitality', 'Retail'].includes(job.industry) && current.hours >= 38) {
+  if (job?.physical && current && current.hours >= 38) {
     const rng = npcRandom(life, 'workplace-injury', life.year);
     if (rng.next() < .015 + Math.min(.025, current.stress / 3600)) startIllness(life, rng.pick(['muscle-strain', 'back-injury', 'fracture']),
       undefined, 'I was injured during a busy shift.');

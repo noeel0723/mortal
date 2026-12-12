@@ -120,7 +120,7 @@ export function reviewScholarship(life: Life, enrollment: Enrollment) {
   const award = scholarshipFor(life, enrollment.id);
   if (!award || !award.receivedTotal || award.awardedYear === life.year || enrollment.yearsCompleted + 1 >= enrollment.duration) return;
   const kind = award.kind ?? 'academic';
-  const accommodated = hasAcademicMedicalAccommodation(life);
+  const accommodated = hasAcademicMedicalAccommodation(life, true);
   const sportsMedicalWaiver = accommodated || !!medicalMobilityIssue(life, 9);
   const activeSports = hasActiveSportsClub(life, enrollment) && (enrollment.clubPerformance ?? 0) >= 48;
   const passes = kind === 'academic'

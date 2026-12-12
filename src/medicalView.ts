@@ -4,7 +4,7 @@ import { policyForCity } from './data/nationalPolicies.ts';
 import { advancedOffer, inpatient, localSpecialist, screeningNames } from './engine/advancedMedical.ts';
 import { coverageCatalog } from './engine/advancedMedicalTypes.ts';
 import type { MedicalVisit } from './engine/advancedMedicalTypes.ts';
-import { coverageCountry } from './engine/medicalFinance.ts';
+import { coverageCountry, medicalVisitCity } from './engine/medicalFinance.ts';
 import { currentResidency, residentMedicalShare } from './engine/residency.ts';
 import { caseVisibleToPlayer } from './engine/health.ts';
 import { caseId, illnesses, playerPatient } from './engine/healthTypes.ts';
@@ -39,9 +39,12 @@ export type MedicalOption = { label: string; price: string; coverage: string; pa
 
 export function medicalOption(life: Life, label: string, visit: MedicalVisit): MedicalOption {
   const { fee, payment, issue, support } = advancedOffer(life, visit);
+  const approval = support && 'parent' in support ? support : undefined;
+  const actual = approval && payment ? { ...payment, patient: 0, family: approval.amount } : payment;
   const reductions = [payment?.insurer ? `Private cover ${money(payment.insurer)}` : '',
     payment?.public ? `Public cover ${money(payment.public)}` : ''].filter(Boolean).join(' · ');
-  return { label, price: fee ? money(fee) : 'Free', coverage: reductions, payment, issue, visit, ...(support ? { asksParent: true } : {}) };
+  return { label, price: approval || !fee ? 'Free' : money(fee), coverage: reductions, payment: actual,
+    issue: issue ?? (support && 'refusal' in support ? support.refusal : null), visit, ...(approval ? { asksParent: true } : {}) };
 }
 
 function caseList(life: Life, menu: MedicalMenu) {
@@ -70,7 +73,7 @@ export function clinicalCaseOptions(life: Life, menu: MedicalMenu, item: Illness
   const add = (label: string, visit: MedicalVisit) => medicalOption(life, label, visit);
   if (!definition) return [];
   const displayName = item.diagnosis === 'diagnosed' || !definition.referral || !!state?.referred ?
-    localSpecialist(life, npc?.city ?? life.character.city, definition.specialty).label : 'Specialist Assessment';
+    localSpecialist(life, medicalVisitCity(life, npc), definition.specialty).label : 'Specialist Assessment';
   const specialist = () => add(displayName, { service: 'specialist', caseId: id });
   const opts: MedicalOption[] = [];
   if (menu === 'specialists' || menu === 'dental' || menu === 'vision') opts.push(specialist());

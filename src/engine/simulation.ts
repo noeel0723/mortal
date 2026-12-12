@@ -156,6 +156,7 @@ function ageUp(life: Life) {
   const character = life.character;
   const elapsedAge = character.age;
   const incarceratedYear = !!activePrison(life);
+  const employmentLeave = onMedicalLeave(life);
   const elapsedFinances = captureAnnualFinances(life, incarceratedYear);
   const elapsedWorld = life.world;
   const elapsedCountries = { ...life.international?.archivedWorlds };
@@ -167,7 +168,6 @@ function ageUp(life: Life) {
   life.year += 1;
   // Close the NPC period before aging or death. Final earnings stay in the NPC's balance; joint savings still close through the household settlement.
   const npcPeriod = settleNpcYear(life, elapsedWorld, elapsedCountries, elapsedFinances.household);
-  const employmentLeave = onMedicalLeave(life);
   recoverAnnualStress(life);
   const { health, stress, energy } = character.attributes;
   character.attributes.energy = Math.max(energy, clamp(Math.round(78 + health * .19 - stress * .14)));

@@ -516,13 +516,12 @@ function familyAcademicStrain(life: Life) {
   return Math.min(4, strain);
 }
 
-function annualPerformance(life: Life, enrollment: Enrollment, random: ReturnType<typeof seededRandom>) {
+function annualPerformance(life: Life, enrollment: Enrollment, random: ReturnType<typeof seededRandom>, accommodated: boolean) {
   const { attributes, talent } = life.character;
   const aptitude = programById.get(enrollment.programId)?.aptitude ?? 'academic';
   const effort = enrollment.studyEffort ?? 0;
   const effortBonus = [0, 5, 10, 14][effort] ?? 0;
   const supported = enrollment.improvementPlan && effort > 0;
-  const accommodated = hasAcademicMedicalAccommodation(life);
   const attendance = clamp(Math.round(
     enrollment.attendance * .70 +
     (attributes.discipline * .46 + attributes.health * .54) * .30 +
@@ -610,8 +609,8 @@ export function advanceAcademics(life: Life, random: ReturnType<typeof seededRan
   let completedSchool: 'primary' | 'secondary' | undefined;
   if (enrollment && !isTuitionDue(enrollment)) {
     const wasOnProbation = !!enrollment.probation;
-    const accommodated = hasAcademicMedicalAccommodation(life);
-    annualPerformance(life, enrollment, random);
+    const accommodated = hasAcademicMedicalAccommodation(life, true);
+    annualPerformance(life, enrollment, random, accommodated);
     recordAcademicYear(life, enrollment, accommodated);
     settleSchoolClub(life, enrollment, completedActions);
     reviewScholarship(life, enrollment);

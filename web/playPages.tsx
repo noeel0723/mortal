@@ -107,7 +107,8 @@ import { Achievements, Settings } from './menu';
 import { AppearancePage, Portrait, webFittedOutfitLabels } from './portraits';
 import { GiftPicker } from './giftPicker';
 import { DetailDialog } from './detailDialog';
-import { basicAppointment, clinicalAppointment, doctorAppointments, doctorCases, doctorRoute, doctorServiceIds, doctorServices, medicalCostRows } from './doctorCare';
+import { basicAppointment, clinicalAppointment, doctorAppointments, doctorCases, doctorRoute, doctorServiceIds, doctorServices,
+  emergencyDoctorService, medicalCostRows } from './doctorCare';
 import type { Appointment, DoctorSelection } from './doctorCare';
 import { DatingDialog } from './datingDialog';
 import { Button, Feedback, Icon, Rows } from './ui';
@@ -680,12 +681,12 @@ function AppointmentDialog({ title, icon, appointments, close, children }: {
           disabled={busy || !!option.issue} onClick={() => void dispatch(option.action).then((ok) => { if (ok) close(); })}>
           <span>{option.label}</span>{option.fee && <strong>{option.fee}</strong>}
         </Button>
-        {option.facility && <p className="healthcare-hint">{option.facility}</p>}
-        {option.reputation !== undefined && <PageMeter label="Reputation" value={option.reputation} />}
-        {option.payment?.gross ? <Rows items={medicalCostRows(option.payment)} /> :
+        {option.facility && <p className="healthcare-hint">{[option.provider, option.facility].filter(Boolean).join(' · ')}</p>}
+        {option.reputation !== undefined && <p className="healthcare-hint">Reputation {option.reputation}%</p>}
+        {option.payment?.gross ? <Rows items={medicalCostRows(option.payment, false)} /> :
           option.coverage && <p className="healthcare-hint">{option.coverage}</p>}
         {option.annualFee && <Rows items={[{ label: 'Estimated cost per Age Up', value: option.annualFee }]} />}
-        {option.asksParent && <p className="healthcare-hint">Booking this visit asks a parent to cover the fee.</p>}
+        {option.asksParent && <p className="healthcare-hint">Confirming this visit asks your caregiver to pay.</p>}
         {option.issue && <p className="healthcare-hint">{option.issue}</p>}
       </div>)}
     </div>
@@ -695,13 +696,18 @@ function AppointmentDialog({ title, icon, appointments, close, children }: {
 function DoctorsPage({ life, detail, go }: { life: Life; detail?: string; go: Navigate }) {
   const { busy, clearMessage } = useGame();
   const { patient, initialService } = doctorRoute(detail);
-  const [selection, setSelection] = useState<{ service: DoctorSelection; caseId?: string } | undefined>(
+  const [selection, setSelection] = useState<{ service: DoctorSelection | 'emergency'; caseId?: string } | undefined>(
     initialService ? { service: initialService } : undefined);
-  const name = patient === playerPatient ? 'You' : doctorCases(life, patient).length ? findContact(life, patient)?.name : undefined;
+  const cases = doctorCases(life, patient);
+  const name = patient === playerPatient ? 'You' : cases.length ? findContact(life, patient)?.name : undefined;
   const view = selection && doctorAppointments(life, selection.service, patient, selection.caseId);
-  const info = selection && doctorServices[selection.service];
+  const info = selection && (selection.service === 'emergency' ? emergencyDoctorService : doctorServices[selection.service]);
   return <>
     <FlatDirectory label="Doctor services">
+      {cases.some(({ urgent }) => urgent) && <MenuRow {...emergencyDoctorService} opensDialog onClick={() => {
+        clearMessage();
+        setSelection({ service: 'emergency' });
+      }} />}
       {doctorServiceIds.map((service) => <MenuRow key={service} {...doctorServices[service]} opensDialog
         onClick={() => { clearMessage(); setSelection({ service }); }} />)}
     </FlatDirectory>

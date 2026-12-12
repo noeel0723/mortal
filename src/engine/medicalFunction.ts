@@ -27,6 +27,9 @@ export function hospitalizationIssue(life: Life, action: Action) {
     case 'set-gender-identity': case 'set-sexuality': case 'change-name': case 'manage-asset':
     case 'cancel-cosmetic-consultation': case 'cosmetic-follow-up': case 'immigration-withdraw':
       return;
+    case 'relationship-care':
+      if (action.action === 'phone' || action.action === 'message' || action.action === 'video') return;
+      break;
     case 'healthcare':
       if (!('patient' in action.visit) || action.visit.patient === playerPatient) return;
       break;
@@ -55,15 +58,19 @@ export function medicalMobilityIssue(life: Life, effort: number, patient = playe
   for (const item of life.illnesses) {
     if (item.patient !== patient || item.status === 'remission') continue;
     if (inpatient(item)) return 'Physical activities are unavailable during hospital care.';
+    if (effort >= 7 && item.urgent) return 'Get urgent medical care before strenuous activity.';
     const definition = clinicalDefinition(item.illness);
-    if (!definition) continue;
+    if (!definition) {
+      if (effort >= 9 && item.level === 'severe' && item.status !== 'stabilized') return 'Choose a lighter activity while you recover.';
+      continue;
+    }
     const progress = item.clinical?.progress ?? 0;
     if (definition.kind === 'injury') {
       const limited = definition.function === 'mobility' && item.level !== 'mild' && progress < 45;
       if (limited || effort >= 8 && (progress < 64 || !!item.clinical?.residual)) {
         return 'Choose an activity that fits the current injury and recovery plan.';
       }
-    } else if (effort >= 12 && item.level === 'severe' && item.status !== 'managed' &&
+    } else if (effort >= 9 && item.level === 'severe' && (item.status !== 'managed' || progress < 45) &&
       (definition.function === 'exertion' || definition.function === 'mobility')) {
       return 'Choose a lighter activity while the symptoms are being reviewed.';
     }
@@ -112,9 +119,9 @@ export function exertionInjury(life: Life, effort: number, activity: string) {
   startIllness(life, injury, undefined, 'I hurt myself during physical activity.');
 }
 
-export function onMedicalLeave(life: Life) {
-  return life.illnesses.some((item) => item.patient === playerPatient && inpatient(item)) ||
-    (life.medical?.advanced?.leave ?? -1) >= life.year - 1;
+export function onMedicalLeave(life: Life, includePreviousYear = false) {
+  return life.illnesses.some((item) => item.patient === playerPatient && (inpatient(item) || item.urgent)) ||
+    (life.medical?.advanced?.leave ?? -1) >= life.year - Number(includePreviousYear);
 }
 
 export function medicalWorkIssue(life: Life, physical: boolean) {
@@ -128,13 +135,17 @@ export function medicalWorkIssueFor(life: Life, patient: string, health: number,
   if (!physical) return null;
   for (const item of life.illnesses) {
     if (item.patient !== patient || item.status === 'remission') continue;
+    if (item.urgent) return 'Get urgent medical care before taking a physically demanding role.';
     const definition = clinicalDefinition(item.illness);
-    if (!definition) continue;
+    if (!definition) {
+      if (item.level === 'severe' && item.status !== 'stabilized') return 'Recover from the illness before taking a physically demanding role.';
+      continue;
+    }
     if (definition.kind === 'injury' && item.level !== 'mild' && (item.clinical?.progress ?? 0) < 50 &&
       (definition.function === 'mobility' || definition.function === 'exertion')) {
       return 'Recover from your injury before taking a physically demanding role.';
     }
-    if (item.level === 'severe' && item.status !== 'managed' &&
+    if (item.level === 'severe' && (item.status !== 'managed' || (item.clinical?.progress ?? 0) < 45) &&
       (definition.function === 'exertion' || definition.function === 'mobility')) {
       return 'Stabilize your medical condition before taking a physically demanding role.';
     }
@@ -145,8 +156,8 @@ export function medicalWorkIssueFor(life: Life, patient: string, health: number,
   return null;
 }
 
-export function hasAcademicMedicalAccommodation(life: Life) {
-  if (onMedicalLeave(life)) return true;
+export function hasAcademicMedicalAccommodation(life: Life, includePreviousYear = false) {
+  if (onMedicalLeave(life, includePreviousYear)) return true;
   return life.illnesses.some((item) => {
     if (item.patient !== playerPatient || item.status === 'remission') return false;
     if (inpatient(item) || item.level === 'severe') return true;

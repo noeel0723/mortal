@@ -15,6 +15,17 @@ const identifier = (item: unknown): item is string => typeof item === 'string' &
 const list = (item: unknown, max: number, check: (entry: unknown) => boolean) =>
   Array.isArray(item) && item.length <= max && item.every(check);
 
+export function repairLegacyTraumaRecovery(life: Life) {
+  const repair = (item: unknown) => {
+    if (object(item) && item.illness === 'major-trauma' && item.status === 'managed' && item.level === 'mild' &&
+      item.urgent === undefined && (item.diagnosis === undefined || item.diagnosis === 'under-review') &&
+      object(item.clinical) && item.clinical.residual === 18) item.status = 'follow-up';
+  };
+  if (Array.isArray(life.illnesses)) life.illnesses.forEach(repair);
+  const resolved: unknown = life.medical?.resolved;
+  if (Array.isArray(resolved)) resolved.forEach((entry: unknown) => { if (object(entry)) repair(entry.case); });
+}
+
 export function validMedicalCases(life: Life, patients: ReadonlySet<string>) {
   const { birthYear } = life.character;
   const serial = life.medical?.nextCase ?? 0;

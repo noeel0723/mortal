@@ -5,6 +5,7 @@ import { hasVisionPrescription, visionCorrected } from './engine/appearance.ts';
 import { findContact } from './engine/school.ts';
 import { caseVisibleToPlayer, donationReward, healthcareQuote, matchesService } from './engine/health.ts';
 import { caseId, illnesses, playerPatient } from './engine/healthTypes.ts';
+import { medicalVisitCity } from './engine/medicalFinance.ts';
 import type { CareOption } from './engine/medicalCare.ts';
 import { isReproductiveService, reproductiveSummary } from './engine/reproductiveHealth.ts';
 import type { HealthService, HealthVisit, IllnessCase, PatientService } from './engine/healthTypes.ts';
@@ -16,13 +17,13 @@ export const careServices = {
   doctor: { title: 'Doctor', icon: 'medical', detail: 'Get an assessment, treatment, or a follow-up.',
     prompt: 'Choose a case and a local doctor. A complex case may need a second assessment.', empty: 'There are no cases to book with a general doctor.' },
   emergency: { title: 'Emergency Room', icon: 'ambulance', detail: 'Stabilize urgent symptoms.',
-    prompt: 'Urgent care stabilizes the patient. The public clinic covers any balance you cannot pay.', empty: 'No patient has urgent symptoms.' },
+    prompt: 'Urgent care stabilizes the patient. The quote shows local emergency coverage and the amount due.', empty: 'No patient has urgent symptoms.' },
   optometrist: { title: 'Optometrist', icon: 'eye', detail: 'Get an eye exam or review a prescription.',
     prompt: 'An eye exam can identify temporary strain or a lasting vision limitation.', empty: 'No patient has an eye or vision concern.' },
   monitor: { title: 'Monitor Symptoms', icon: 'search', detail: 'See how non-urgent symptoms change.',
     prompt: 'Check whether the symptoms ease over the rest of this year.', empty: 'You have no symptoms suitable for monitoring.' },
-  psychiatrist: { title: 'Psychiatrist', icon: 'thoughts', detail: 'Get support for stress, low mood, or grief.',
-    prompt: 'Talk about what is weighing on you. The clinic may suggest a follow-up.' },
+  psychiatrist: { title: 'Psychiatrist', icon: 'thoughts', detail: 'Book a check-in or get support for stress, low mood, or grief.',
+    prompt: 'Check in about your wellbeing or discuss a concern. The psychiatrist may recommend a follow-up.' },
   'sti-screening': { title: 'STI Screening', icon: 'search', detail: 'Check for chlamydia and hepatitis B.',
     prompt: 'Screen for both infections, even when you feel well.' },
   'sti-treatment': { title: 'STI Treatment', icon: 'medical', detail: 'Get care for a diagnosed infection.',
@@ -64,7 +65,12 @@ export function illnessSummary(condition: IllnessCase) {
 
 export function careCostRows(option: CareOption, prefix = '') {
   return [
-    { label: `${prefix}Cost now`, value: option.asksParent ? `${money(option.fee)} · ask a parent to pay` : money(option.fee) },
+    ...(option.provider ? [{ label: `${prefix}Provider`, value: option.provider }] : []),
+    ...(option.facility ? [{ label: `${prefix}Facility`, value: option.facility }] : []),
+    { label: `${prefix}You pay`, value: option.asksParent ? `${money(option.fee)} if the caregiver pays` : money(option.fee) },
+    ...(option.payment?.public ? [{ label: `${prefix}Public coverage`, value: money(option.payment.public) }] : []),
+    ...(option.payment?.insurer ? [{ label: `${prefix}Private insurance`, value: money(option.payment.insurer) }] : []),
+    ...(option.payment?.family ? [{ label: `${prefix}Caregiver contribution`, value: money(option.payment.family) }] : []),
     ...(option.annualFee === undefined ? [] : [{ label: `${prefix}Estimated cost per Age Up`, value: money(option.annualFee) }]),
   ];
 }
@@ -79,7 +85,7 @@ export function carePatients(life: Life, service: HealthService, patientId?: str
     const person = self ? undefined : findContact(life, id);
     if ((!self && !person?.alive) || !caseVisibleToPlayer(life, condition, person)) return [];
     return [{ id, caseId: caseId(condition), name: person?.name ?? 'You', condition: illnessSummary(condition), item: condition,
-      city: person?.city ?? life.character.city }];
+      city: medicalVisitCity(life, person) }];
   }).sort((first, second) => Number(second.id === playerPatient) - Number(first.id === playerPatient));
 }
 
@@ -90,9 +96,10 @@ function careOptions(life: Life, service: HealthService, patient?: ReturnType<ty
   const option = (visit: HealthVisit, label: string, reputation?: number): VisitOption => {
     const { fee, covered, payment, issue, support } = healthcareQuote(life, visit);
     const showFee = 'patient' in visit ? !!patient : visit.service === 'psychiatrist' || isReproductiveService(visit.service);
-    const town = patient?.city ?? life.character.city;
+    const town = patient?.city ?? medicalVisitCity(life);
     const facility = visit.service === 'monitor' ? undefined : venueFor(town, visit.service === 'emergency' ? 'hospital' : 'clinic').name;
-    return { visit, label, facility, reputation, issue, payment, ...(support ? { asksParent: true } : {}), covered: covered ? money(covered) : undefined,
+    return { visit, label, facility, reputation, issue: issue ?? (support && 'refusal' in support ? support.refusal : null),
+      payment, ...(support && 'parent' in support ? { asksParent: true } : {}), covered: covered ? money(covered) : undefined,
       fee: showFee ? (fee ? money(fee) : 'Free') : undefined };
   };
 
