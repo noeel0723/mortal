@@ -115,6 +115,8 @@ export type JournalEntry = {
   category: Category;
   text: string;
   changes: Effect;
+  event?: string;
+  participant?: string;
 };
 export type ResultMeter = { label: string; value: number; change: number };
 export type RelationshipResult = { person: string; before: number; after: number;
@@ -167,6 +169,10 @@ export type LifeEvent = {
   careerEffects?: CareerEffect;
   eligible?: (life: Life) => boolean;
   modifier?: (life: Life) => number;
+  cooldown?: number;
+  decline?: string;
+  participant?: (life: Life) => Contact | undefined;
+  narrative?: (life: Life, person?: Contact) => string;
   choices?: readonly EventChoice[];
 };
 
@@ -216,7 +222,7 @@ export type Action =
   | NightlifeAction
   | TravelAction
   | MigrationAction
-  | { type: 'age' }
+  | { type: 'age'; expectedYear?: number }
   | { type: 'relocate'; city: City }
   | { type: 'choose'; event: string; choice: string; stop?: string }
   | { type: 'acknowledge-event'; entry: number }

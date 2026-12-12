@@ -1,5 +1,5 @@
 import { stats } from './types.ts';
-import type { Category, Effect, Life } from './types.ts';
+import type { Category, Effect, Life, LifeEvent } from './types.ts';
 import type { CountryId } from '../data/geography.ts';
 import type { IncomeSource, TransactionCategory, TransactionDetail } from './financeTypes.ts';
 
@@ -35,4 +35,30 @@ export function record(life: Life, category: Category, text: string, effects: Ef
   const delta = postTransaction(life, text, effects.bank ?? 0, moneyCategory, detail, source);
   if (delta !== 0) changes.bank = delta;
   life.journal.push({ age: character.age, category, text, changes });
+}
+
+export function recordLifeEvent(life: Life, event: Pick<LifeEvent, 'id' | 'category' | 'effects'>, text: string, participant?: string) {
+  record(life, event.category, text, event.effects);
+  Object.assign(life.journal.at(-1)!, { event: event.id, ...(participant ? { participant } : {}) });
+}
+
+export function currentEventEntry(life: Life, event: string) {
+  for (let index = life.journal.length - 1; index >= 0; index--) {
+    const entry = life.journal[index]!;
+    if (entry.age !== life.character.age) break;
+    if (entry.event === event) return entry;
+  }
+}
+
+export function settleScheduledConsequences(life: Life) {
+  const due = life.scheduled.filter(({ year }) => year <= life.year).sort((a, b) => a.year - b.year);
+  life.scheduled = life.scheduled.filter(({ year }) => year > life.year);
+  const processed = new Set<string>();
+  for (const { year, text, effects } of due) {
+    const key = `${year}:${text}`;
+    const dueAge = year - life.character.birthYear;
+    if (processed.has(key) || life.journal.some((entry) => entry.age >= dueAge && entry.category === 'decision' && entry.text === text)) continue;
+    processed.add(key);
+    record(life, 'decision', text, effects);
+  }
 }

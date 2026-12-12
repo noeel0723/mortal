@@ -6,12 +6,12 @@ import { acceptFriendship, friendshipExperience, friendshipStage, friendshipWill
 import { outstanding } from './finance.ts';
 import { afterpartyInvitation, answerIntimacy, isIntimacyEvent, prepareIntimacy } from './intimacy.ts';
 import { afterpartyInvite } from './afterpartyStories.ts';
-import { clamp, postTransaction, record } from './journal.ts';
+import { clamp, postTransaction, record, recordLifeEvent } from './journal.ts';
 import { hasMetPlayer, recordFirstMeeting } from './introductions.ts';
 import { activeRomances, canPropose, changeRomance, endRomance, romanceFor, romanceHistory } from './love.ts';
 import { discardSearchMatch, validSearchMatchId } from './loveSearch.ts';
 import { answerMeeting } from './meetings.ts';
-import { allContacts, ensureNpc, npcProfile, npcRandom, remember } from './npcs.ts';
+import { allContacts, ensureNpc, isParent, npcProfile, npcRandom, remember } from './npcs.ts';
 import { barrierFee, protectionEvent } from './reproductiveHealth.ts';
 import { agreementFor, agreementPhrase, attraction, boundaryEvidence, careIssue, communicationEnded, concernLabels, earlyConnection, inPersonIssue, knownRelationship, meaningfulTime, negotiateAgreement, noteAgreementTalk, relationshipMemory,
   recordSocialExperience, relationshipSatisfaction, relationshipState, setAgreement, successfulContact, takingSpace, trackConnection, visibleConcerns } from './relationships.ts';
@@ -78,12 +78,20 @@ function queueSocialEvent(life: Life, id: SocialEventId, person: string, recordO
   life.pending = id;
   if (!life.seen.includes(id)) life.seen.push(id);
   recordOuting?.(true);
-  record(life, event.category, socialEventText(life, event, true));
+  recordLifeEvent(life, event, socialEventText(life, event, true), person);
 }
 
-export function offerSocialEvent(life: Life) {
+export function offerSocialEvent(life: Life, phase: 'relationship' | 'opportunity') {
   if (life.pending || life.character.age < 8 || life.character.causeOfDeath) return;
-  const romances = activeRomances(life).filter(({ person }) => findContact(life, person)?.alive);
+  const romances = life.character.age >= 18 ? activeRomances(life).filter(({ person }) => findContact(life, person)?.alive) : [];
+  if (phase === 'relationship') {
+    offerRelationshipDevelopment(life, romances);
+    return;
+  }
+  offerSocialOpportunity(life, romances);
+}
+
+function offerRelationshipDevelopment(life: Life, romances: ReturnType<typeof activeRomances>) {
   for (const romance of romances) {
     const person = findContact(life, romance.person)!;
     const evidence = relationshipState(life, person.id)?.conflicts.find((entry) =>
@@ -116,8 +124,10 @@ export function offerSocialEvent(life: Life) {
     .find((partner) => wantsAgreementTalk(life, partner));
   if (agreementTalk) {
     queueSocialEvent(life, 'social-expectations', agreementTalk.id);
-    return;
   }
+}
+
+function offerSocialOpportunity(life: Life, romances: ReturnType<typeof activeRomances>) {
   const contacts = allContacts(life).filter(({ id }) => hasMetPlayer(life, id));
   if (life.character.age >= 18 && !life.career.current && outstanding(life) >= 8000) {
     const helper = contacts.find((person) => {
@@ -151,9 +161,11 @@ export function offerSocialEvent(life: Life) {
       if (romance.status === 'married' && profile.savings < 20000) possibilities.push({ person: partner.id, event: 'social-finances' });
     }
   }
-  const parent = life.family.find((person) => person.alive && ensureNpc(life, person).savings < 16000);
+  const parent = life.family.find((person) => person.alive && isParent(life, person.id) &&
+    hasMetPlayer(life, person.id) && !communicationEnded(life, person.id) && ensureNpc(life, person).savings < 16000);
   if (parent && life.character.age >= 18 && life.character.bank >= 1200) possibilities.push({ person: parent.id, event: 'social-support' });
-  const child = life.social.people.find((person) => person.role === 'Child' && person.alive && person.age >= 6 && person.age < 18);
+  const child = life.social.people.find((person) => person.alive && person.age < 18 && life.social.parents[person.id]?.includes('self') &&
+    npcProfile(life, person).education === 'School' && !communicationEnded(life, person.id));
   if (child) possibilities.push({ person: child.id, event: 'social-school' });
   const friend = contacts.find((person) => 'friend' in person && person.friend && person.alive &&
     !ensureNpc(life, person).formerFriend && person.city === life.character.city &&
@@ -187,7 +199,14 @@ export function offerSocialEvent(life: Life) {
     !takingSpace(life, person.id) && ['former', 'distant', 'estranged'].includes(friendshipStage(life, person)) &&
     person.bond.affection >= 16 && life.year - npcProfile(life, person).lastInteraction >= 3);
   if (former && life.character.age >= 18) possibilities.push({ person: former.id, event: 'social-reconnect' });
-  const selection = possibilities[random.integer(0, Math.max(0, possibilities.length - 1))];
+  const recent = new Set<string>();
+  for (let index = life.journal.length - 1; index >= 0; index--) {
+    const entry = life.journal[index]!;
+    if (life.character.age - entry.age > 2) break;
+    if (entry.event && entry.participant) recent.add(`${entry.event}:${entry.participant}`);
+  }
+  const candidates = possibilities.filter(({ event, person }) => !recent.has(`${event}:${person}`));
+  const selection = candidates[random.integer(0, Math.max(0, candidates.length - 1))];
   if (!selection) return;
   queueSocialEvent(life, selection.event, selection.person);
 }
@@ -265,6 +284,7 @@ export function answerSocialEvent(life: Life, id: string, choice: string) {
   }
   const encounter = id === protectionEvent ? life.social.pendingEncounter : isIntimacyEvent(id) ? id : undefined;
   if (id === protectionEvent && choice === 'barrier' && life.character.bank < barrierFee(life)) return 'Your balance does not cover barrier protection.';
+  if (id === 'social-support' && accepted && life.character.bank < 1200) return 'Your balance does not cover the promised support.';
   const afterparty = !!encounter && life.usedActions.includes(afterpartyInvitation);
   if (afterparty) life.usedActions = life.usedActions.filter((key) => key !== afterpartyInvitation);
   life.social.pendingPerson = null;
@@ -383,13 +403,14 @@ export function answerSocialEvent(life: Life, id: string, choice: string) {
   const profile = ensureNpc(life, person);
   const outcome = accepted && (id === 'social-time' || id === 'social-dinner') ? contextualOutcome(life, person, { key: id }) : undefined;
   const impact = outcome?.weight ?? 1;
-  const cost = accepted && id === 'social-support' ? Math.min(life.character.bank, 1200) : 0;
+  const cost = accepted && id === 'social-support' ? 1200 : 0;
   profile.savings += cost;
   if (accepted && id === 'social-finances') profile.commitments = Math.max(0, profile.commitments - 600);
   const child = life.social.children[person.id];
   if (accepted && id === 'social-school' && child) child.learning = clamp(child.learning + 4);
-  person.bond.trust = clamp(person.bond.trust + (accepted ? Math.round(5 * impact) : -2));
-  person.bond.affection = clamp(person.bond.affection + (accepted ? Math.round(4 * impact) : -2));
+  const disappointed = !accepted && profile.traits.empathy < 38 && person.bond.resentment >= 35;
+  person.bond.trust = clamp(person.bond.trust + (accepted ? Math.round(5 * impact) : 0));
+  person.bond.affection = clamp(person.bond.affection + (accepted ? Math.round(4 * impact) : disappointed ? -1 : 0));
   if (accepted && id === 'social-time') person.bond.resentment = clamp(person.bond.resentment - Math.round(7 * impact));
   if (accepted && id === 'social-support' && cost > 0) meaningfulTime(life, person, 'support', 5, id);
   const stories: Record<string, string> = {
@@ -400,7 +421,9 @@ export function answerSocialEvent(life: Life, id: string, choice: string) {
     'social-school': `I worked through the assignment with ${person.name}.`,
     'social-finances': `I made a household budget with ${person.name} and we reduced some commitments.`,
   };
-  const text = accepted ? `${stories[id]!}${outcome ? ` ${outcome.note}` : ''}` : `I told ${person.name} I would rather wait. We agreed to leave it for now.`;
+  const text = accepted ? `${stories[id]!}${outcome ? ` ${outcome.note}` : ''}` : disappointed ?
+    `I told ${person.name} I couldn’t say yes. They sounded disappointed, so I gave them a little space.` :
+    `I told ${person.name} I would rather wait. We left it there for now.`;
   if (accepted && id === 'social-proposal') changeRomance(life, person.id, 'engaged', text);
   else romanceHistory(life, person.id, text);
   remember(life, person, text);

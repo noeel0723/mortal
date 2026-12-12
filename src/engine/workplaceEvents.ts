@@ -4,7 +4,7 @@ import { workplaceEventIds } from './careerTypes.ts';
 import type { WorkContact, WorkplaceEventId, WorkplaceIssueKind } from './careerTypes.ts';
 import { hasMetPlayer } from './introductions.ts';
 import { friendshipExperience } from './friendships.ts';
-import { record } from './journal.ts';
+import { recordLifeEvent } from './journal.ts';
 import { onMedicalLeave } from './medicalFunction.ts';
 import { npcProfile, npcRandom } from './npcs.ts';
 import { communicationEnded, knownRelationship, openConcern, recordSocialExperience, takingSpace } from './relationships.ts';
@@ -90,7 +90,7 @@ export function offerWorkplaceDecision(life: Life) {
   life.career.workplaceEventYear = life.year;
   life.pending = id;
   if (!life.seen.includes(id)) life.seen.push(id);
-  record(life, 'career', workplaceDecisionText(id, person, supportingPerson));
+  recordLifeEvent(life, { id, category: 'career' }, workplaceDecisionText(id, person, supportingPerson), person.id);
 }
 
 export function answerWorkplaceDecision(life: Life, id: WorkplaceEventId, choice: string) {

@@ -12,7 +12,7 @@ const event = (id: string, text: string, eligible: (life: Life) => boolean = wor
 
 const industryEvents: readonly [Industry, string, string, Details][] = [
   ['Technology', 'code-review', 'A review uncovered a simpler way to solve a technical problem.', { careerEffects: { performance: 3 } }],
-  ['Healthcare', 'clinic-rush', 'Our clinic team stayed organized through an unusually busy day.', { effects: { discipline: 2 }, careerEffects: { stress: 4 } }],
+  ['Healthcare', 'clinic-rush', 'I had to prioritize requests when several people needed my help at once.', { effects: { discipline: 1 }, careerEffects: { stress: 2 } }],
   ['Finance', 'ledger-check', 'I caught and corrected a discrepancy during a routine financial check.', { careerEffects: { reputation: 3 } }],
   ['Education', 'learner-milestone', 'A learner finally grasped something they had been struggling with.', { careerEffects: { satisfaction: 5 } }],
   ['Engineering', 'site-review', 'A review uncovered a problem we could fix before the next stage of the project.', { careerEffects: { performance: 3 } }],
@@ -36,7 +36,7 @@ export const careerEvents: LifeEvent[] = [
     (life) => life.career.applications.some(({ result, competition, interviewResponse }) =>
       interviewResponse !== undefined || (competition === undefined && result !== 'ineligible')), { effects: { charisma: 2 } }),
   event('first-shift', 'By the end of my first few shifts, I finally knew where everything was.',
-    (life) => life.career.experience === 1 && working(life), { careerEffects: { satisfaction: 3 } }),
+    (life) => life.career.experience === 1 && life.career.current?.startedYear === life.year - 1, { careerEffects: { satisfaction: 2 } }),
   event('hard-supervisor', 'My supervisor gave me blunt feedback. I had to decide how to respond.',
     () => false, { choices: [
       { id: 'clarify', label: 'Ask for examples', emoji: 'study', outcome: 'The feedback made more sense once we discussed examples.', effects: { discipline: 2 }, careerEffects: { performance: 5 } },
@@ -67,7 +67,8 @@ export const careerEvents: LifeEvent[] = [
     (life) => outstanding(life) > 0, { effects: { discipline: 2, stress: 2 } }),
   event('study-shift', 'I arranged my study schedule around my shifts.',
     (life) => !!life.academic.enrollment && working(life), { effects: { discipline: 2 }, careerEffects: { stress: 3 } }),
-  event('training', 'I used my notes from a training session to avoid repeating an old mistake.', working, { careerEffects: { performance: 3 } }),
+  event('training', 'A technique from my professional training finally came in handy at work.', (life) => working(life) &&
+    !!life.career.professionalTraining?.some(({ completedYear }) => completedYear !== undefined && life.year - completedYear <= 3), { careerEffects: { performance: 2 } }),
   ...industryEvents.map(([industry, id, text, details]) => event(id, text, (life) =>
     !!life.career.current && jobById.get(life.career.current.jobId)?.industry === industry, details)),
 ];

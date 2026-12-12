@@ -244,11 +244,13 @@ export function decodeLife(json: string): Life {
             (person.role === 'Student' ? integer(person.graduationAge, 18, maxAge) : !person.friend))) ||
       new Set([...family, ...schoolContacts].map((person) => person.id)).size !== family.length + schoolContacts.length)) ||
     !Array.isArray(journal) || !journal.length || !journal.every((entry: unknown) => record(entry) &&
-      integer(entry.age, 0, age) && typeof entry.text === 'string' && categories.some((category) => category === entry.category) && effects(entry.changes)) ||
+      integer(entry.age, 0, age) && typeof entry.text === 'string' && categories.some((category) => category === entry.category) && effects(entry.changes) &&
+      (entry.event === undefined || typeof entry.event === 'string' && eventById.has(entry.event)) &&
+      (entry.participant === undefined || typeof entry.participant === 'string' && !!entry.participant && entry.event !== undefined)) ||
     !strings(seen) || !strings(usedActions) ||
     (pending !== null && (typeof pending !== 'string' || !eventById.get(pending)?.choices?.length || !seen.includes(pending))) ||
     !Array.isArray(scheduled) || !scheduled.every((entry: unknown) => record(entry) &&
-      integer(entry.year, year + 1, 2100 + maxAge + 2) && typeof entry.text === 'string' && effects(entry.effects)) ||
+      integer(entry.year, Number(character.birthYear) + 1, 2100 + maxAge + 2) && typeof entry.text === 'string' && effects(entry.effects)) ||
     !Array.isArray(transactions) || !transactions.every((item: unknown) => record(item) &&
       integer(item.year, Number(character.birthYear), year) && typeof item.label === 'string' &&
       integer(item.amount, -Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER) &&

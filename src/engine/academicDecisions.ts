@@ -3,7 +3,7 @@ import type { AcademicDecisionId, Enrollment } from './academicTypes.ts';
 import { applyAcademicResponse, courseworkResponse, teacherResponse } from './academicFeedback.ts';
 import type { AcademicOutcome } from './academicFeedback.ts';
 import { hasMetPlayer } from './introductions.ts';
-import { record } from './journal.ts';
+import { recordLifeEvent } from './journal.ts';
 import { hasAcademicMedicalAccommodation } from './medicalFunction.ts';
 import { isParent, npcProfile, npcRandom } from './npcs.ts';
 import { currentClass, findContact, isPeer, isSchoolStage } from './school.ts';
@@ -43,8 +43,9 @@ function expectedParent(life: Life) {
   return life.family.find(({ id, alive }) => alive && isParent(life, id));
 }
 
-export function offerAcademicDecision(life: Life, enrollment: Enrollment) {
+export function offerAcademicDecision(life: Life, enrollment: Enrollment, priority: 'required' | 'optional' = 'required') {
   if (life.pending || life.academic.enrollment?.id !== enrollment.id) return;
+  if (priority === 'optional' && (enrollment.startedYear === life.year || enrollment.yearsFunded <= enrollment.yearsCompleted)) return;
   const roster = currentClass(life).filter(({ alive, id }) => alive && hasMetPlayer(life, id));
   const teacher = roster.find((person) => !isPeer(person));
   if (!teacher) return;
@@ -52,10 +53,11 @@ export function offerAcademicDecision(life: Life, enrollment: Enrollment) {
   const peer = roster.filter((person) => isPeer(person) && !person.friend && person.bond.affection < 48)
     .sort((a, b) => b.bond.resentment - a.bond.resentment || a.bond.affection - b.bond.affection)[0];
   let id: AcademicDecisionId | undefined;
-  if (enrollment.probation) id = 'academic-probation';
-  else if (enrollment.attendance < 62 && !hasAcademicMedicalAccommodation(life)) id = 'academic-attendance';
-  else if (isSchoolStage(enrollment.level) && peer && random.next() < (life.character.attributes.charisma < 45 ? .23 : .09)) id = 'academic-bullying';
-  else if (enrollment.performance < 54) id = 'academic-poor-grades';
+  if (priority === 'required') {
+    if (enrollment.probation) id = 'academic-probation';
+    else if (enrollment.attendance < 62 && !hasAcademicMedicalAccommodation(life)) id = 'academic-attendance';
+    else if (enrollment.performance < 54) id = 'academic-poor-grades';
+  } else if (isSchoolStage(enrollment.level) && peer && random.next() < (life.character.attributes.charisma < 45 ? .23 : .09)) id = 'academic-bullying';
   else if (enrollment.performance >= 62 && enrollment.attendance >= 66 && random.next() < .27) id = 'academic-competition';
   if (!id) return;
   const parent = id === 'academic-bullying' ? expectedParent(life) : undefined;
@@ -63,7 +65,7 @@ export function offerAcademicDecision(life: Life, enrollment: Enrollment) {
     ...(id === 'academic-bullying' && peer ? { peer: peer.id } : {}), ...(parent ? { parent: parent.id } : {}) };
   life.pending = id;
   if (!life.seen.includes(id)) life.seen.push(id);
-  record(life, 'school', academicDecisionText(life, id));
+  recordLifeEvent(life, { id, category: 'school' }, academicDecisionText(life, id), (id === 'academic-bullying' ? peer : teacher)?.id);
 }
 
 function resolveOutcome(life: Life, enrollment: Enrollment, id: AcademicDecisionId, choice: string, teacher: Contact): AcademicOutcome | null {

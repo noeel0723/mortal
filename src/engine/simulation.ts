@@ -3,7 +3,7 @@ import { advancePersonalStyle, applyStyle, finishStyleOnDeath, logStyle } from '
 import { eventById, events } from '../data/events.ts';
 import { libraryEvents, libraryFriendEvent } from '../data/libraryEvents.ts';
 import { academicActionIssue, advanceAcademics, chooseEducationPath, isTuitionDue, performAcademicAction } from './academics.ts';
-import { answerAcademicDecision, isAcademicDecision } from './academicDecisions.ts';
+import { answerAcademicDecision, isAcademicDecision, offerAcademicDecision } from './academicDecisions.ts';
 import { activityStory } from './activityStories.ts';
 import { adoptChild, advanceAdoption } from './adoption.ts';
 import { accessoryIssue, applyAccessories, appearanceChanged, appearanceIssue, mergeAppearance, validFace, validHair } from './appearance.ts';
@@ -24,14 +24,14 @@ import { offerPetEvent } from './petEvents.ts';
 import { interviewEvent, jobOfferEvent } from './careerTypes.ts';
 import { developChildInterests } from './childSkills.ts';
 import { advanceConnections, applyConnection } from './connectionActions.ts';
-import { discoveryEvent, searchDatingPool, updateDatingProfile } from './datingDiscovery.ts';
+import { searchDatingPool, updateDatingProfile } from './datingDiscovery.ts';
 import { answerCasualFollowup } from './casualConnections.ts';
 import { recordContactDeath, recordPlayerDeath, respondToDeath } from './death.ts';
 import { captureAnnualFinances, settleAnnualCore, settleAnnualObligations } from './finance.ts';
 import { postFreelanceAd } from './freelance.ts';
 import { enqueueNotice, eventTitle, recordNotice, resultMeter } from './eventNotices.ts';
 import { recordStudyPractice, studyPracticeBenefit } from './academicFeedback.ts';
-import { hospitalizationIssue, onMedicalLeave } from './medicalFunction.ts';
+import { hospitalizationIssue, isHospitalized, onMedicalLeave } from './medicalFunction.ts';
 import { respondToMedicalCare } from './medicalCare.ts';
 import { professionalEvent } from './careerTypes.ts';
 import { finishProfessionalTraining } from './professionalDevelopment.ts';
@@ -47,7 +47,7 @@ import { lastNameOf, respondToSurname } from './familyNames.ts';
 import { applyFertility } from './fertility.ts';
 import { advanceFriendships, friendshipExperience, friendshipResponse, friendshipStage } from './friendships.ts';
 import { giveGift } from './gifts.ts';
-import { advanceIllnesses, startIllness, visitHealthcare } from './health.ts';
+import { advanceIllnesses, canStartIllness, startIllness, visitHealthcare } from './health.ts';
 import { performMedical } from './advancedMedical.ts';
 import { exertionInjury } from './medicalFunction.ts';
 import { archivePatientCases } from './medicalRecords.ts';
@@ -56,7 +56,7 @@ import { applyHousehold, reconcileCustody } from './household.ts';
 import { sharedHobbies, spendTimeOnHobby } from './hobbies.ts';
 import { physicalSkill, skills } from '../data/skills.ts';
 import { contactIssue, performRelationshipActivity, relationshipIssue } from './interactions.ts';
-import { clamp, record } from './journal.ts';
+import { clamp, currentEventEntry, record, recordLifeEvent, settleScheduledConsequences } from './journal.ts';
 import { befriendLibraryGuest, visitLibrary } from './library.ts';
 import { doDayTrip } from './lifestyle.ts';
 import { activeGym, closeLifestyleYear, elapsedLifestyleContext, longTermAgingOffset, noteLifestyle, optionalLeisureBenefit, performAdvancedLifestyle } from './lifestyleProgress.ts';
@@ -68,7 +68,7 @@ import { doWellbeing, recoverAnnualStress, wellbeingIssue } from './wellbeing.ts
 import { advanceClubMemberships, advanceNeighborhood, performLocalSocial } from './localSocial.ts';
 import { applyLove } from './love.ts';
 import { changeIdentity } from './identity.ts';
-import { advanceNpcLives, ageNewPeople, archiveInactiveNpcs, cloneSocial, closeChildDependency, isFamily, remember, settleNpcYear, syncNpcs } from './npcs.ts';
+import { advanceNpcLives, ageNewPeople, archiveInactiveNpcs, cloneSocial, closeChildDependency, isFamily, npcRandom, remember, settleNpcYear, syncNpcs } from './npcs.ts';
 import { expireAfterparty, performNightlife } from './nightlife.ts';
 import { selectPassport, startVacation, updatePassport } from './vacations.ts';
 import { advanceImmigration, applyForImmigration, emigrate, reviewImmigration } from './migration.ts';
@@ -82,13 +82,13 @@ import { progressNpcAppearanceAtBoundary } from './npcAppearance.ts';
 import { applyPropertyAction, movingAge } from './property.ts';
 import { advanceAppearance, cancelConsultation, closeAppearanceOnDeath, consultSurgery, finishSurgery, performSurgery, personalCareState } from './plasticSurgery.ts';
 import { seededRandom } from './random.ts';
-import { advanceReproductiveHealth, cloneReproductiveHealth, protectionEvent } from './reproductiveHealth.ts';
+import { advanceReproductiveHealth, cloneReproductiveHealth } from './reproductiveHealth.ts';
 import { relocate } from './relocation.ts';
 import { conversationStory } from './relationshipStories.ts';
 import { spendTimeWithAll } from './relationshipTime.ts';
 import { answerSocialEvent, applyIntimacy, isSocialEvent, offerSocialEvent } from './socialEvents.ts';
-import { activeFor, advanceEarlyConnections, advanceRelationships, applyRelationshipCare, inPersonIssue, openConcern, recordSocialExperience, takingSpace, trackConnection } from './relationships.ts';
-import { currentClass, findContact, isPeer } from './school.ts';
+import { activeFor, advanceEarlyConnections, advanceRelationships, applyRelationshipCare, inPersonIssue, openConcern, recordSocialExperience, relationshipMemory, successfulContact, takingSpace, trackConnection } from './relationships.ts';
+import { currentClass, findContact, isPeer, isSchoolStage } from './school.ts';
 import { ageSkills, cloneSkills, incidentalPractice, setHobby, trainSkill } from './skills.ts';
 import { developAcademicSkills } from './skillIntegration.ts';
 import { holdShowcase } from './skillShowcases.ts';
@@ -99,7 +99,7 @@ import { advanceSocialGraph, introduceThroughFriend } from './socialGraph.ts';
 import { progressWorlds } from './internationalWorld.ts';
 import { cloneWealth, performWealth, recordValuation } from './wealth.ts';
 import { stats } from './types.ts';
-import type { Action, Effect, Life, LifeNotice } from './types.ts';
+import type { Action, Contact, Effect, Life, LifeEvent, LifeNotice } from './types.ts';
 
 export const maxAge = 115;
 
@@ -133,6 +133,7 @@ const importantYearlyNotices = new Set([
   'Victim Incident', 'Civil Dispute', 'Prison Admission', 'Released on Parole', 'Sentence Completed',
   'A Family Wedding', 'Co-parenting Adjustment',
   'Adoption Application Closed', 'A Friendship Ended', 'Conditional Immigration Approval', 'Immigration Application Approved',
+  'Their Decision',
 ]);
 
 function showYearlyNotice(life: Life, notice: LifeNotice) {
@@ -148,6 +149,116 @@ function showYearlyNotice(life: Life, notice: LifeNotice) {
   if (detail && detail.kind !== 'enjoyment') return true;
   const invitation = life.socialRecreation?.invitation;
   return importantYearlyNotices.has(notice.title) || (invitation?.status === 'pending' && invitation.entry === notice.entry);
+}
+
+function catalogContextValid(life: Life, event: LifeEvent, participant?: Contact) {
+  const age = life.character.age;
+  if (life.character.causeOfDeath || age < event.ages[0] || age > event.ages[1] || life.travel?.active || isHospitalized(life)) return false;
+  if (activePrison(life) && !event.illness) return false;
+  if (event.illness && (!canStartIllness(life, event.illness) || life.illnesses.some(({ patient, started }) => patient === playerPatient && started === life.year))) return false;
+  if (event.category === 'school' && event.id !== 'class-reunion') {
+    const enrollment = life.academic.enrollment;
+    if (!enrollment || !isSchoolStage(enrollment.level) || isTuitionDue(enrollment)) return false;
+    if (event.id === 'first-classroom' && !currentClass(life).some((person) => person.id === participant?.id && person.alive && isPeer(person))) return false;
+  }
+  return (!event.participant || !!participant?.alive) && (event.eligible?.(life) ?? true);
+}
+
+function beginCatalogEvent(life: Life, event: LifeEvent, person?: Contact) {
+  if (event.illness) {
+    if (!startIllness(life, event.illness, undefined, event.id === 'old-injury' ? event.text : undefined)) return;
+    life.journal.at(-1)!.event = event.id;
+  } else {
+    recordLifeEvent(life, event, event.narrative?.(life, person) ?? event.text, person?.id);
+    if (event.choices) life.pending = event.id;
+    if (event.careerEffects) applyCareerEffect(life, event.careerEffects);
+  }
+  if (!life.seen.includes(event.id)) life.seen.push(event.id);
+}
+
+function offerCatalogEvent(life: Life, random: ReturnType<typeof seededRandom>) {
+  const recent: NonNullable<ReturnType<typeof currentEventEntry>>[] = [];
+  for (let index = life.journal.length - 1; index >= 0; index--) {
+    const entry = life.journal[index]!;
+    if (life.character.age - entry.age >= 8) break;
+    if (entry.event) recent.push(entry);
+  }
+  const previous = recent[0];
+  const seen = new Set(life.seen);
+  const candidates = events.flatMap((event) => {
+    if (event.probability <= 0 || event.probability >= 1 || life.character.age < event.ages[0] || life.character.age > event.ages[1] ||
+      (event.cooldown ? recent.some((entry) => entry.event === event.id && life.character.age - entry.age < event.cooldown!) : seen.has(event.id))) return [];
+    const person = event.participant?.(life);
+    if (!catalogContextValid(life, event, person)) return [];
+    const repeatedCategory = previous?.category === event.category && life.character.age - previous.age <= 2;
+    const repeatedPerson = !!person && previous?.participant === person.id && life.character.age - previous.age <= 2;
+    const weight = Math.min(.8, event.probability * (event.modifier?.(life) ?? 1)) * (repeatedCategory ? .65 : 1) * (repeatedPerson ? .5 : 1);
+    return [{ event, person, weight }];
+  });
+  const total = candidates.reduce((sum, { weight }) => sum + weight, 0);
+  // The unused part of the draw remains a quiet outcome, even with a small eligible pool.
+  let draw = random.next() * Math.max(1.4, total);
+  const picked = candidates.find(({ weight }) => (draw -= weight) < 0);
+  if (picked) beginCatalogEvent(life, picked.event, picked.person);
+}
+
+function offerAnnualOpportunity(life: Life, employmentLeave: boolean, incarceratedYear: boolean) {
+  if (life.pending || life.character.causeOfDeath || isHospitalized(life) || life.travel?.active) return;
+  const random = npcRandom(life, 'annual-life-opportunity', life.year);
+  if (random.next() >= .62) return;
+  if (incarceratedYear || activePrison(life)) {
+    if (activePrison(life)) offerCatalogEvent(life, random);
+    return;
+  }
+  const offers = [
+    () => offerCatalogEvent(life, random),
+    () => { if (life.academic.enrollment) offerAcademicDecision(life, life.academic.enrollment, 'optional'); },
+    () => {
+      if (employmentLeave) return;
+      offerProfessionalDecision(life);
+      if (!life.pending) offerWorkplaceDecision(life);
+    },
+    () => offerSocialEvent(life, 'opportunity'),
+    () => offerPetEvent(life),
+    () => offerRecreationInvitation(life),
+  ];
+  const start = random.integer(0, offers.length - 1);
+  const before = life.journal.length;
+  for (let offset = 0; offset < offers.length; offset++) {
+    offers[(start + offset) % offers.length]!();
+    if (life.pending || life.journal.length !== before) break;
+  }
+}
+
+function offerGraduationPlan(life: Life) {
+  if (life.pending || life.character.causeOfDeath || activePrison(life) || life.seen.includes('graduation-plan') ||
+    life.academic.path !== 'undecided' || !life.academic.qualifications.some(({ level, year }) => level === 'high-school' && life.year - year <= 1)) return;
+  beginCatalogEvent(life, eventById.get('graduation-plan')!);
+}
+
+function finishLifeYear(life: Life, cause: string) {
+  life.character.causeOfDeath = cause;
+  settleSupervision(life);
+  closePrisonBoundary(life);
+  closeJusticeOnDeath(life);
+  closeUnavailableCivil(life);
+  livingLawState(life).lastYear = life.year;
+  if (life.lifestyle?.gym) life.lifestyle.gym.status = 'cancelled';
+  archivePatientCases(life, playerPatient);
+  closeAppearanceOnDeath(life);
+  finishStyleOnDeath(life);
+  life.academic.gapUntil = null;
+  life.pending = null;
+  delete life.academic.decision;
+  life.scheduled = [];
+  endEmployment(life, 'died');
+  deliverPregnancies(life);
+  advanceAdoption(life);
+  syncPetOwners(life);
+  expireRecreationInvitation(life);
+  life.notices = [];
+  recordPlayerDeath(life, cause);
+  recordValuation(life);
 }
 
 function ageUp(life: Life) {
@@ -235,6 +346,7 @@ function ageUp(life: Life) {
   advancePets(life, elapsedWorld, elapsedCountries);
   // Tier 5 — Financial Obligations (unpaid taxes, living arrears, child support, loans).
   settleAnnualObligations(life, annualSettlement);
+  settleScheduledConsequences(life);
   advanceNpcLives(life, npcPeriod);
   closeChildDependency(life, elapsedFinances.household);
   reconcileCustody(life);
@@ -246,24 +358,7 @@ function ageUp(life: Life) {
   const dies = character.attributes.health === 0 || age >= maxAge ||
     (age >= 72 && random.next() < (age - 69) / 650 + (100 - character.attributes.health) / 1800);
   if (dies) {
-    character.causeOfDeath = character.attributes.health === 0 ? medicalCause ?? 'Declining health' : 'Natural causes';
-    settleSupervision(life);
-    closePrisonBoundary(life);
-    closeJusticeOnDeath(life);
-    closeUnavailableCivil(life);
-    livingLawState(life).lastYear = life.year;
-    if (life.lifestyle?.gym) life.lifestyle.gym.status = 'cancelled';
-    archivePatientCases(life, playerPatient);
-    closeAppearanceOnDeath(life);
-    finishStyleOnDeath(life);
-    life.academic.gapUntil = null;
-    life.scheduled = [];
-    endEmployment(life, 'died');
-    deliverPregnancies(life);
-    advanceAdoption(life);
-    syncPetOwners(life);
-    recordPlayerDeath(life, character.causeOfDeath);
-    recordValuation(life);
+    finishLifeYear(life, character.attributes.health === 0 ? medicalCause ?? 'Declining health' : 'Natural causes');
     life.random = random.state;
     return;
   }
@@ -280,55 +375,38 @@ function ageUp(life: Life) {
   if (!incarceratedYear) finishProfessionalTraining(life);
   advanceWorkplaceDepartures(life);
   advanceCareer(life, random, employmentLeave);
+  if (character.attributes.health === 0) {
+    finishLifeYear(life, 'Declining health');
+    life.random = random.state;
+    return;
+  }
   advanceImmigration(life);
   advanceWorkplace(life);
-  if (age === movingAge) recordNotice(life, 'life', 'Moving Out',
-    'I can stay with family, rent a place, or ask a parent to help buy my first home. I can manage where I live under Housing.');
-  for (const consequence of life.scheduled) {
-    if (consequence.year === life.year) recordNotice(life, 'decision', 'An Earlier Choice', consequence.text, consequence.effects);
+  if (age === movingAge && !incarceratedYear) {
+    record(life, 'life', 'I reached the age when I could start looking for a place of my own under Housing.');
   }
-  life.scheduled = life.scheduled.filter(({ year }) => year > life.year);
   if (graduated.highSchool && !life.seen.includes('graduation-photo')) {
     const photo = eventById.get('graduation-photo')!;
-    life.seen.push(photo.id);
-    record(life, photo.category, photo.text, photo.effects);
+    beginCatalogEvent(life, photo);
   }
-  const eligible = events.filter((event) => (!incarceratedYear || !!event.illness) &&
-    event.id !== discoveryEvent && event.id !== protectionEvent && event.id !== 'social-friendship' &&
-    event.id !== 'social-friend-aid' && event.id !== 'social-celebrate-promotion' &&
-    age >= event.ages[0] && age <= event.ages[1] &&
-    !life.seen.includes(event.id) && !(life.academic.leftSchool && !life.academic.enrollment && event.category === 'school') &&
-    (event.eligible?.(life) ?? true));
-  const graduationDecision = graduated.highSchoolEquivalent && !life.seen.includes('graduation-plan') &&
-    life.academic.path === 'undecided' ? eventById.get('graduation-plan') : undefined;
-  const priority = graduationDecision ?? eligible.find((event) => event.probability === 1);
-  if (!priority) {
-    if (!employmentLeave) {
-      offerProfessionalDecision(life);
-      offerWorkplaceDecision(life);
+  for (const id of ['first-steps', 'first-word']) {
+    const event = eventById.get(id)!;
+    if (!life.seen.includes(id) && age >= event.ages[0] && age <= event.ages[1]) beginCatalogEvent(life, event);
+  }
+  if (!incarceratedYear) offerGraduationPlan(life);
+  if (!incarceratedYear && !life.pending && !life.seen.includes('first-classroom')) {
+    const event = eventById.get('first-classroom')!;
+    if (event.eligible?.(life)) {
+      const peer = event.participant?.(life);
+      if (catalogContextValid(life, event, peer)) beginCatalogEvent(life, event, peer);
     }
-  }
-  const triggered = life.pending ? undefined : priority ??
-    eligible.filter((event) => random.next() < event.probability * (event.modifier?.(life) ?? 1))
-      .map((event) => ({ event, order: random.next() })).sort((a, b) => a.order - b.order)[0]?.event;
-  if (triggered) {
-    life.seen.push(triggered.id);
-    if (triggered.illness) startIllness(life, triggered.illness);
-    else if (triggered.choices) {
-      record(life, triggered.category, triggered.text, triggered.effects);
-      life.pending = triggered.id;
-    } else recordNotice(life, triggered.category, eventTitle(triggered.id), triggered.text, triggered.effects);
-    if (triggered.careerEffects) applyCareerEffect(life, triggered.careerEffects);
   }
   advanceRelationships(life);
   reconcileCustody(life);
   advanceFriendships(life);
   advanceEarlyConnections(life);
-  if (!incarceratedYear) offerSocialEvent(life);
-  if (!incarceratedYear) offerParentalVehicleGift(life, graduated.highSchool);
   syncPetOwners(life);
   advanceNpcPets(life);
-  if (!incarceratedYear) offerPetEvent(life);
   if (incarceratedYear) closePrisonBoundary(life);
   if (livingLawState(life).lastYear !== life.year) {
     settleSupervision(life);
@@ -337,8 +415,14 @@ function ageUp(life: Life) {
     advanceVictimsAndCivil(life, advanceNpcJustice(life, true, false), !incarceratedYear);
     livingLawState(life).lastYear = life.year;
   }
+  expireRecreationInvitation(life);
+  const priorNotices = life.notices.length;
+  if (!incarceratedYear && !activePrison(life) && !isHospitalized(life)) {
+    offerSocialEvent(life, 'relationship');
+    offerParentalVehicleGift(life, graduated.highSchool);
+  }
+  if (life.notices.length === priorNotices) offerAnnualOpportunity(life, employmentLeave, incarceratedYear);
   recordValuation(life);
-  if (!incarceratedYear) offerRecreationInvitation(life);
   life.random = random.state;
 }
 
@@ -411,6 +495,9 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
   }
   if (previous.character.causeOfDeath) return { error: 'This life has already ended.' };
   if (previous.pending && action.type !== 'choose') return { error: 'Resolve the pending decision first.' };
+  if (action.type === 'age' && action.expectedYear !== undefined && action.expectedYear !== previous.year) {
+    return { error: 'This year has already been processed.' };
+  }
   const custodyIssue = incarcerationIssue(previous, action) ?? hospitalizationIssue(previous, action);
   if (custodyIssue) return { error: custodyIssue };
   const compatibilityIssue = appearanceIssueFor?.(previous, action);
@@ -686,7 +773,8 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       break;
     }
     case 'choose': {
-      const choice = eventById.get(action.event)?.choices?.find(({ id }) => id === action.choice);
+      const event = eventById.get(action.event);
+      const choice = event?.choices?.find(({ id }) => id === action.choice);
       if (life.pending !== action.event || !choice) return { error: 'This decision is no longer available.' };
       life.pending = null;
       if (action.event === travelEvent) {
@@ -719,10 +807,21 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
         if (issue) return { error: issue };
         break;
       }
+      const introduction = currentEventEntry(life, action.event);
+      const participant = introduction?.participant ? findContact(life, introduction.participant) : undefined;
+      if (event && event.id !== 'graduation-plan' && introduction && !catalogContextValid(life, event, participant)) {
+        record(life, 'decision', 'The opportunity was no longer available by the time I could respond.');
+        break;
+      }
+      if (life.character.bank < -(choice.effects.bank ?? 0)) return { error: 'Your balance does not cover this choice.' };
       if (choice.academicPath) chooseEducationPath(life, choice.academicPath);
       if (choice.academicPath === 'workforce' && !life.career.current && life.career.retiredYear === null) life.career.seeking = true;
       if (choice.careerEffects) applyCareerEffect(life, choice.careerEffects);
       const outcome = action.event === libraryFriendEvent && choice.id === 'befriend' ? befriendLibraryGuest(life) : choice.outcome;
+      if (event?.id === 'first-classroom' && choice.id === 'join' && participant?.alive) {
+        successfulContact(life, participant);
+        relationshipMemory(life, participant.id, 'experience', 3);
+      }
       const libraryStat = libraryEvents.some(({ id }) => id === action.event)
         ? stats.find((stat) => choice.effects[stat] !== undefined) ?? 'happiness' : undefined;
       const before = libraryStat ? life.character.attributes[libraryStat] : 0;
@@ -899,14 +998,18 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       if (issue) return { error: issue };
     }
   }
-  if (action.type === 'choose' && !life.pending) processDeferredParentalVehicleGift(life);
+  if (action.type === 'choose' && !life.pending) {
+    offerGraduationPlan(life);
+    if (!life.pending) processDeferredParentalVehicleGift(life);
+  }
   if (action.type !== 'nightlife') expireAfterparty(life);
   if (life.character.causeOfDeath) {
-    closeJusticeOnDeath(life);
-    closeUnavailableCivil(life);
-  }
-  if (life.character.causeOfDeath) closePrisonBoundary(life);
-  else if (activePrison(life)) reconcilePrisonCare(life);
+    if (action.type !== 'age') {
+      closeJusticeOnDeath(life);
+      closeUnavailableCivil(life);
+      closePrisonBoundary(life);
+    }
+  } else if (activePrison(life)) reconcilePrisonCare(life);
   accountForEnergyRecovery(previous, life);
   syncNpcs(life);
   syncPetOwners(life);

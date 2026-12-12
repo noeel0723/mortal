@@ -140,7 +140,7 @@ export function Play({ life, page, personId, go, home, newLife }: {
   }, [visiblePage, personId, journalLength, journalAge]);
 
   async function age() {
-    if (await dispatch({ type: 'age' })) {
+    if (await dispatch({ type: 'age', expectedYear: life.year })) {
       if (haptics) navigator.vibrate?.(26);
     }
   }

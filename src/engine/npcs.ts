@@ -35,7 +35,7 @@ import { advanceNpcProfession, npcSpecialtyPay } from './professionalDevelopment
 import { seededRandom } from './random.ts';
 import { national } from './world.ts';
 import { closeNpcEmployment, isCurrentCoworker, isWorkplaceEmployee, leadershipAvailable, resignNpcForRelocation, workplaceEmployer } from './workplace.ts';
-import { relationshipIdleYears, stateFor } from './relationships.ts';
+import { communicationEnded, relationshipIdleYears, stateFor } from './relationships.ts';
 import { activePrison } from './prisonState.ts';
 import { petOwner, petRecords } from './petOwnership.ts';
 import { inpatient } from './advancedMedical.ts';
@@ -335,6 +335,10 @@ export function closeChildDependency(life: Life, household: HouseholdFinancialCo
       (household.children.find((entry) => entry.id === id)?.atHome ?? childStaysWithPlayer(life, id));
     if (!child.supportEnded) {
       child.supportEnded = true;
+      if (person.alive && person.age === 18 && hasMetPlayer(life, id) &&
+        (child.atHome || !communicationEnded(life, id) && relationshipIdleYears(life, person) <= 4)) {
+        record(life, 'family', `${person.name} turned 18 this year.`);
+      }
       for (const parent of life.social.parents[id] ?? []) {
         const profile = life.social.profiles[parent];
         if (profile) profile.commitments = Math.max(0, profile.commitments - 2000);
@@ -458,7 +462,8 @@ export function advanceNpcLives(life: Life, elapsed: WorldState | ReturnType<typ
     const residence = migrantResidence(life, person);
     const random = npcRandom(life, person.id, life.year);
     const family = isFamily(life, person.id);
-    const reportToPlayer = hasMetPlayer(life, person.id) && (family || partners.has(person.id) ||
+    const reportToPlayer = hasMetPlayer(life, person.id) && !communicationEnded(life, person.id) && (partners.has(person.id) ||
+      (family && (tier === 1 || relationshipIdleYears(life, person) <= 5)) ||
       ('friend' in person && person.friend && relationshipIdleYears(life, person) <= 4));
     const report = (variants: [string, string]) => {
       if (!reportToPlayer || updates >= 2) return;

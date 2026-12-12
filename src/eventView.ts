@@ -21,6 +21,7 @@ import { caseId, playerPatient } from './engine/healthTypes.ts';
 import { recommendedCare } from './engine/medicalCare.ts';
 import { careCostRows, illnessName, illnessSeverity, illnessStatus } from './healthView.ts';
 import { drivingIssue } from './engine/familyDriving.ts';
+import { currentEventEntry } from './engine/journal.ts';
 import { trainingActivities } from './engine/lifestyleState.ts';
 import { petLifeStage } from './engine/petCare.ts';
 import { petInteractionIcons } from './engine/petInteractions.ts';
@@ -241,7 +242,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
     if (!context) return undefined;
     return {
       key: `professional-${context.decision.scenario}-${life.year}`, title: context.scenario.title, category: categories.career,
-      text: professionalDecisionText(life, context), ...eventParticipants(life, context.colleague?.id),
+      text: currentEventEntry(life, professionalEvent)?.text ?? professionalDecisionText(life, context), ...eventParticipants(life, context.colleague?.id),
       actions: professionalChoices.map((choice, index) => ({ label: context.scenario.choices[index]!,
         icon: choice === 'consult' ? 'support' : choice === 'refer' ? 'decline' : 'career',
         action: { type: 'choose', event: professionalEvent, choice } })),
@@ -276,13 +277,15 @@ export function eventPopup(life: Life): EventPopup | undefined {
   }
   const event = life.pending ? eventById.get(life.pending) : undefined;
   if (event?.choices?.length) {
+    const introduction = currentEventEntry(life, event.id);
     if (isWorkplaceEvent(event.id)) {
       const context = workplaceDecisionPeople(life);
       if (!context) return undefined;
       const { person, supportingPerson } = context;
       return {
         key: `decision-${event.id}-${person.id}`, title: workplaceEventCatalog[event.id].title, category: categories.career,
-        text: workplaceDecisionText(event.id, person, supportingPerson),
+        text: introduction?.text ?? workplaceDecisionText(event.id, person, supportingPerson),
+        ...(event.id === 'workplace-outing' && { dismiss: { type: 'choose' as const, event: event.id, choice: 'decline' } }),
         ...eventParticipants(life, person.id, supportingPerson?.id),
         actions: event.choices.map(({ id, label, emoji }) => ({ label, icon: emoji, action: { type: 'choose', event: event.id, choice: id } })),
       };
@@ -292,7 +295,8 @@ export function eventPopup(life: Life): EventPopup | undefined {
       return {
         key: `decision-${event.id}`,
         title: event.id === 'academic-attendance' && isSchoolStage(life.academic.enrollment?.level) ? 'Principal’s Office' : academicDecisionTitles[event.id],
-        category: categories.school, text: academicDecisionText(life, event.id),
+        category: categories.school, text: introduction?.text ?? academicDecisionText(life, event.id),
+        ...(event.id === 'academic-competition' && { dismiss: { type: 'choose' as const, event: event.id, choice: 'decline' } }),
         ...eventParticipants(life, decision?.teacher, decision?.peer),
         actions: event.choices.filter(({ id }) => id !== 'parents' || !!decision?.parent).map(({ id, label, emoji }) =>
           ({ label, icon: emoji, action: { type: 'choose', event: event.id, choice: id } })),
@@ -352,7 +356,8 @@ export function eventPopup(life: Life): EventPopup | undefined {
     if (inviter?.alive) {
       return {
         key: `decision-${event.id}-${inviter.id}`, title: 'Friendship Invitation', titleIcon: 'relationships', special: 'friendship',
-        text: `${inviter.name} would like to become your friend.`, category: categories.community,
+        text: introduction?.text ?? `${inviter.name} would like to become your friend.`, category: { label: 'Relationships', icon: 'relationships' },
+        dismiss: { type: 'choose', event: event.id, choice: 'pass' },
         portrait: { gender: inviter.gender, appearance: inviter.appearance, name: inviter.name, age: inviter.age, role: inviter.role },
         profileRows: [
           { label: 'Name', value: inviter.name },
@@ -384,7 +389,8 @@ export function eventPopup(life: Life): EventPopup | undefined {
       hookup || event.id === 'social-threesome' ? 'blackHeart' :
       event.id === 'social-space' ? 'walk' :
       isLoveEvent ? 'rose' : undefined;
-    const cancellableLoveEvent = isLoveEvent && event.choices.some(({ id }) => id === 'pass');
+    const decline = event.decline ?? (social && event.id !== 'social-space' && event.id !== 'social-expectations' &&
+      event.choices.some(({ id }) => id === 'pass') ? 'pass' : undefined);
     return {
       key: `decision-${event.id}`, title: meeting?.title ?? (event.id === 'social-affair' ? 'Caught Dating' :
         event.id === 'social-dating-match' ? 'A Potential Date' :
@@ -395,10 +401,11 @@ export function eventPopup(life: Life): EventPopup | undefined {
         event.id === 'social-expectations' ? 'Relationship Expectations' : event.id === 'social-friend-aid' ? 'A Friend Offers Help' :
           event.id === 'social-celebrate-promotion' ? 'An Invitation to Celebrate' : hookup ? 'Hook Up' : eventTitle(event.id.replace(/^social-/, ''))),
       ...(loveTitleIcon ? { titleIcon: loveTitleIcon } : {}),
-      ...(cancellableLoveEvent ? { dismiss: { type: 'choose' as const, event: event.id, choice: 'pass' } } : {}),
-      text: meeting?.intro ?? (person && !contactHookup && !(isIntimacyEvent(event.id) && life.usedActions.includes(afterpartyInvitation)) ?
+      ...(decline ? { dismiss: { type: 'choose' as const, event: event.id, choice: decline } } : {}),
+      text: introduction?.text ?? meeting?.intro ?? (person && !contactHookup && !(isIntimacyEvent(event.id) && life.usedActions.includes(afterpartyInvitation)) ?
         `${person.name} ${event.text}` : social ? socialEventText(life, event) : eventStory(life, event)),
-      category: isLoveEvent ? loveCategory : categories[event.category],
+      category: isLoveEvent ? loveCategory : social ? { label: 'Relationships', icon: 'relationships' } : categories[event.category],
+      ...(!social && eventParticipants(life, introduction?.participant)),
       ...(social && !person && !guest && eventParticipants(life, life.social.pendingPerson,
         event.id === 'social-threesome' ? life.social.pendingGuest : undefined)),
       ...(person && {
@@ -428,6 +435,8 @@ export function eventPopup(life: Life): EventPopup | undefined {
         visibleConcerns(life, life.social.pendingPerson ?? '').some((entry) => entry.breach?.discovered)).map((choice) => ({
         label: event.id === 'social-dating-match' && person && choice.id === 'slow' ? `Get to Know ${pronounObject(person.gender)}` : choice.label,
         icon: choice.emoji, tone: (person || guest) && choice.id === 'accept' ? 'primary' : undefined,
+        disabled: (choice.effects.bank ?? 0) < -life.character.bank ||
+          event.id === 'social-support' && choice.id === 'accept' && life.character.bank < 1200,
         destination: event.id === 'graduation-plan' ? choice.id === 'university' ? 'programs' : choice.id === 'workforce' ? 'jobs' : undefined : undefined,
         action: { type: 'choose', event: event.id, choice: choice.id },
       })),

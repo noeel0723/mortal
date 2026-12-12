@@ -6,7 +6,7 @@ import { professionalChoices, professionalScenarios } from '../data/professional
 import { jobCompetencies } from '../data/skillLinks.ts';
 import { professionalEvent } from './careerTypes.ts';
 import type { ProfessionalDecision } from './careerTypes.ts';
-import { record } from './journal.ts';
+import { record, recordLifeEvent } from './journal.ts';
 import { hasMetPlayer } from './introductions.ts';
 import { npcProfile, npcRandom } from './npcs.ts';
 import { activeSpecialty, professionalWorkIssue, professionalYears } from './professionalDevelopment.ts';
@@ -58,7 +58,7 @@ function queueProfessionalDecision(life: Life, scenario: string) {
   career.professionalDecision = decision;
   life.pending = professionalEvent;
   if (!life.seen.includes(professionalEvent)) life.seen.push(professionalEvent);
-  record(life, 'career', professionalDecisionText(life, professionalDecisionContext(life)!));
+  recordLifeEvent(life, { id: professionalEvent, category: 'career' }, professionalDecisionText(life, professionalDecisionContext(life)!), colleague?.id);
 }
 
 export function startProfessionalActivity(life: Life) {
