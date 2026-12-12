@@ -614,10 +614,17 @@ export function advanceNpcLives(life: Life, elapsed: WorldState | ReturnType<typ
         child.atHome = true;
       } else if (child?.atHome && (union && !separated || (profile.status === 'employed' && profile.savings >= 9000 &&
         random.next() < .1 + child.confidence / 625))) {
+        const sharedBefore = child.atHome === true && person.city === life.character.city;
         child.atHome = false;
         remember(life, person, 'Moved into a place of their own.');
-        report([`I learned that ${person.name} had moved into a place of their own in ${person.city}.`,
-          `I no longer shared a home with ${person.name} after they moved into their own place.`]);
+        const childNoun = person.gender === 'woman' ? 'daughter' : person.gender === 'man' ? 'son' : 'child';
+        report(sharedBefore ? [
+          `My ${childNoun}, ${person.name}, moved into a place of their own this year. The house felt a little quieter without them.`,
+          `${person.name} packed up and moved into a place of their own in ${person.city}. Having the house quieter took some getting used to.`,
+        ] : [
+          `I learned that ${person.name} had moved into a place of their own in ${person.city}.`,
+          `My ${childNoun}, ${person.name}, settled into a place of their own this year.`,
+        ]);
       } else if (!('employerId' in person) && (!union || separated || !linked?.alive) &&
         (!coparent || !minorChildren.some(({ id }) => life.social.parents[id]?.includes(person.id))) &&
         (!child?.atHome || profile.savings >= 9000) && random.next() < (directRelative ? .025 : .012)) {

@@ -1,7 +1,11 @@
 import type { Job } from '../data/jobs.ts';
 import type { Industry, PerformanceRating } from './careerTypes.ts';
-import { pickStory } from './stories.ts';
+import { pickStory, pickStoryTemplate } from './stories.ts';
+import type { StoryTemplate } from './stories.ts';
 import type { Life } from './types.ts';
+
+const toTemplates = (prefix: string, lines: readonly string[]): StoryTemplate[] =>
+  lines.map((text, index) => ({ id: `${prefix}.${String(index + 1).padStart(2, '0')}`, text }));
 
 type RolePool =
   | 'software'
@@ -321,7 +325,7 @@ function workHarderSuffix(life: Life, job: Job, employerName: string, colleagueN
 
 export function workHarderStory(life: Life, job: Job, employerName: string, colleagueName?: string) {
   const rolePool = rolePoolFor(job);
-  const core = pickStory(life, `work-harder:${rolePool}:${job.id}`, workHarderCore[rolePool], {});
+  const core = pickStoryTemplate(life, `work-harder:${rolePool}`, toTemplates(`career.work_harder.${rolePool}`, workHarderCore[rolePool]), { embedded: true });
   const stressed = (life.career.current?.stress ?? 0) >= 62 || life.character.attributes.stress >= 62;
   const ending = workHarderSuffix(life, job, employerName, colleagueName, stressed);
   return `${core} ${ending}`;
@@ -388,7 +392,7 @@ export function firstDayStory(life: Life, job: Job, employerName: string) {
     `I started my new role as ${job.title} at ${employerName} and got acquainted with my daily responsibilities.`,
     `I signed my contract as ${job.title} at ${employerName} and settled into the new workplace.`,
   ];
-  return pickStory(life, `start-job:${job.id}:${employerName}`, firstDays[rolePool] ?? fallback, {});
+  return pickStoryTemplate(life, `start-job:${rolePool}`, toTemplates(`career.first_day.${rolePool}`, firstDays[rolePool] ?? fallback));
 }
 
 export function rejectionStory(
@@ -433,26 +437,70 @@ export function rejectionStory(
           `${employerName} reviewed my ${job.title} application and decided to pursue other candidates.`,
         ],
   };
-  return pickStory(life, `job-reject:${stage}:${hint}:${job.id}`, reasonMap[hint], {});
+  return pickStoryTemplate(life, `job-reject:${stage}:${hint}`, toTemplates(`career.reject.${stage}.${hint}`, reasonMap[hint]));
 }
 
+const industryReviewGood: Record<Industry, readonly string[]> = {
+  Technology: [
+    'My annual review highlighted the steady progress I had made in tackling harder technical problems.',
+    'The review praised my reliability in shipping clean work without creating surprises for the team.',
+  ],
+  Healthcare: [
+    'My annual review noted my calm judgment and steady attention to patients during demanding stretches.',
+    'The evaluation recognized my dependability and thorough follow-through on clinical duties.',
+  ],
+  Finance: [
+    'My annual review commended the accuracy of my figures and my consistency around reporting deadlines.',
+    'The review noted that colleagues could rely on my numbers even during the busiest close cycles.',
+  ],
+  Education: [
+    'My annual review acknowledged the consistency of my teaching and how clearly I supported learners.',
+    'The evaluation praised my preparation and patience across a demanding academic year.',
+  ],
+  Engineering: [
+    'My annual review highlighted the care I brought to technical specifications and project milestones.',
+    'The evaluation praised my methodical approach to spotting problems before they slowed the build.',
+  ],
+  Administration: [
+    'My annual review praised how smoothly I kept schedules, records, and day-to-day coordination moving.',
+    'The evaluation noted that my organization took real pressure off the rest of the office.',
+  ],
+  Hospitality: [
+    'My annual review recognized how composed and reliable I stayed through the busiest service rushes.',
+    'The evaluation noted my steady pace and positive attitude with guests and teammates alike.',
+  ],
+  Retail: [
+    'My supervisor noted in my annual review that I had become dependable during busy shifts on the floor.',
+    'My annual review praised my consistency with customers and keeping the store running smoothly.',
+  ],
+  Legal: [
+    'My annual review praised the care I brought to case preparation and tight filing deadlines.',
+    'The evaluation highlighted my thorough research and steady judgment on complex matters.',
+  ],
+  'Creative & Media': [
+    'My annual review praised the originality and reliability I brought to tight creative turnarounds.',
+    'The evaluation noted that my work consistently landed on brief without losing its spark.',
+  ],
+};
+
 export function annualReviewStory(life: Life, job: Job, employerName: string, rating: Exclude<PerformanceRating, 'Medical Leave'>, score: number) {
-  const rolePool = rolePoolFor(job);
+  const industryKey = job.industry.toLowerCase().replace(/[^a-z]+/g, '_');
+  const goodExtra = industryReviewGood[job.industry].map((line) => `${line} (${rating} · ${score}% at ${employerName}.)`);
   const byRating: Record<Exclude<PerformanceRating, 'Medical Leave'>, readonly string[]> = {
     Excellent: [
       `My annual review at ${employerName} rated my work as ${job.title} excellent (${score}%), praising both consistency and follow-through.`,
       `${employerName} gave me an excellent annual review (${score}%), highlighting my strong impact as ${job.title}.`,
-      `I wrapped up the year at ${employerName} with an excellent ${score}% performance review as ${job.title}.`,
+      ...goodExtra,
     ],
     Good: [
       `My annual review at ${employerName} came back good (${score}%), with solid marks for my work as ${job.title}.`,
       `${employerName} rated my year as ${job.title} good (${score}%), noting steady reliability across my duties.`,
-      `I finished my annual review at ${employerName} with a good ${score}% rating as ${job.title}.`,
+      ...goodExtra,
     ],
     Satisfactory: [
       `My annual review at ${employerName} was satisfactory (${score}%). I met the core expectations for ${job.title}.`,
       `${employerName} rated my year satisfactory (${score}%), saying my work as ${job.title} stayed on track.`,
-      `My yearly evaluation at ${employerName} landed at satisfactory (${score}%), with room to push further next year.`,
+      `My yearly evaluation at ${employerName} landed at satisfactory (${score}%), with clear room to push further next year.`,
     ],
     'Needs Improvement': [
       `My annual review at ${employerName} fell to needs improvement (${score}%), with concerns about my consistency as ${job.title}.`,
@@ -463,7 +511,8 @@ export function annualReviewStory(life: Life, job: Job, employerName: string, ra
       `${employerName} gave me a poor annual review (${score}%), citing serious gaps in my work as ${job.title}.`,
     ],
   };
-  return pickStory(life, `annual-review:${rolePool}:${rating}:${life.year}`, byRating[rating], {});
+  const ratingKey = rating.toLowerCase().replace(/\s+/g, '_');
+  return pickStoryTemplate(life, `annual-review:${industryKey}:${ratingKey}`, toTemplates(`career.review.${industryKey}.${ratingKey}`, byRating[rating]));
 }
 
 export function promotionStory(life: Life, position: Job, employerName: string, requested: boolean) {
@@ -478,7 +527,8 @@ export function promotionStory(life: Life, position: Job, employerName: string, 
         `My consistent work paid off with a promotion to ${position.title} at ${employerName}, starting at a higher rate next pay period.`,
         `I was promoted to ${position.title} at ${employerName}, taking on greater responsibility and a higher pay band next period.`,
       ];
-  return pickStory(life, `promotion:${position.id}:${requested ? 'req' : 'auto'}`, pool, {});
+  const mode = requested ? 'req' : 'auto';
+  return pickStoryTemplate(life, `promotion:${mode}`, toTemplates(`career.promotion.${mode}`, pool));
 }
 
 export function raiseStory(life: Life, employerName: string, job: Job, approved: boolean, kind: 'request' | 'merit', drawback?: string) {
@@ -496,23 +546,23 @@ export function raiseStory(life: Life, employerName: string, job: Job, approved:
         `After reviewing my track record at ${employerName}, they agreed to raise my salary starting next pay period.`,
         `My salary negotiation at ${employerName} succeeded, and my higher pay takes effect next pay period.`,
       ];
-  return pickStory(life, `raise:${kind}:${job.id}`, pool, {});
+  return pickStoryTemplate(life, `raise:${kind}`, toTemplates(`career.raise.${kind}`, pool));
 }
 
 export function layoffStory(life: Life, job: Job, employerName: string) {
-  return pickStory(life, `layoff:${job.id}:${employerName}`, [
+  return pickStoryTemplate(life, 'career-layoff', toTemplates('career.layoff', [
     `${employerName} downsized during the downturn, and my ${job.title} position was eliminated in the restructuring.`,
     `Budget cuts hit ${employerName} hard, and I was laid off from my role as ${job.title} through no fault of my own.`,
     `${employerName} reduced headcount amid rough economic conditions, ending my contract as ${job.title}.`,
-  ], {});
+  ]));
 }
 
 export function resignationStory(life: Life, job: Job, employerName: string) {
-  return pickStory(life, `career-resign:${job.id}`, [
+  return pickStoryTemplate(life, 'career-resign', toTemplates('career.resign', [
     `I resigned from my role as ${job.title} at ${employerName} and wrapped up my remaining handovers.`,
     `I handed in my notice at ${employerName} and stepped away from my job as ${job.title}.`,
     `I decided it was time for a change and left my position as ${job.title} at ${employerName}.`,
-  ], {});
+  ]));
 }
 
 export function retirementStory(life: Life, lastJob?: Job, employerName?: string) {
@@ -526,23 +576,24 @@ export function retirementStory(life: Life, lastJob?: Job, employerName?: string
         'I officially retired from the workforce and stepped into a quieter chapter of life.',
         'I closed my working years and entered retirement.',
       ];
-  return pickStory(life, `career-retire:${lastJob?.id ?? 'none'}`, pool, {});
+  return pickStoryTemplate(life, `career-retire:${lastJob ? 'job' : 'none'}`, toTemplates(`career.retire.${lastJob ? 'job' : 'none'}`, pool));
 }
 
 export function demotionStory(life: Life, next: Job, employerName: string, supervisorName?: string) {
   const lead = supervisorName ?? 'My employer';
-  return pickStory(life, `demotion:${next.id}`, [
+  return pickStoryTemplate(life, 'career-demotion', toTemplates('career.demotion', [
     `I fell short of the improvement plan at ${employerName}. ${lead} reassigned me to ${next.title} at a lower salary for the next pay period.`,
     `After another difficult review at ${employerName}, ${lead} moved me down to ${next.title} with an adjusted salary next period.`,
-  ], {});
+  ]));
 }
 
 export function dismissalStory(life: Life, job: Job, employerName: string, conduct: boolean) {
-  return pickStory(life, `dismissal:${job.id}:${conduct ? 'conduct' : 'perf'}`, conduct ? [
+  const kind = conduct ? 'conduct' : 'perf';
+  return pickStoryTemplate(life, `career-dismissal:${kind}`, toTemplates(`career.dismissal.${kind}`, conduct ? [
     `I did not meet the improvement plan at ${employerName}. Unresolved conduct concerns weighed heavily, and my ${job.title} contract was terminated.`,
     `${employerName} ended my employment as ${job.title} after ongoing conduct issues and unmet review targets.`,
   ] : [
     `I did not meet the improvement plan at ${employerName}. With no suitable lower role open, my ${job.title} contract was terminated.`,
     `${employerName} dismissed me from my role as ${job.title} after my performance failed to recover.`,
-  ], {});
+  ]));
 }

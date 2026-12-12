@@ -29,7 +29,8 @@ import { hasMetPlayer } from './introductions.ts';
 import { agreementFor, attraction, boundaryEvidence, communicationEnded, inPersonIssue, meaningfulTime, openConcern, recentConnections, relationshipEnded, relationshipEpisode, relationshipMemory,
   repairRelationship, restartRelationship, responseScale, socialReturn, successfulContact, takingSpace, trackConnection, visibleConcerns } from './relationships.ts';
 import type { RelationshipState } from './relationshipTypes.ts';
-import { pickStory } from './stories.ts';
+import { pickStory, pickStoryTemplate } from './stories.ts';
+import type { StoryTemplate } from './stories.ts';
 import { activeRomanceStatuses, dateTiers, datingSources, paidRomanticActivities } from './socialTypes.ts';
 import type { DateTier, PaidRomanticActivity, Romance, SocialAction } from './socialTypes.ts';
 import type { Contact, Effect, Life } from './types.ts';
@@ -346,12 +347,29 @@ export function loveIssue(life: Life, action: LoveAction, checkPartnerPrice = tr
 
 function partnerConversationStory(life: Life, person: Contact, action: 'support' | 'future' | 'apologize') {
   const { name } = person;
-  const stories = {
-    support: [`I listened to ${name} after a difficult day and asked what would help.`, `I offered to handle an errand so ${name} could have a quieter evening.`, `I checked in with ${name} about something that had been worrying them.`],
-    future: [`I asked ${name} what they hoped life would look like in a few years.`, `I talked with ${name} about which plans we could work on together.`, `I compared my priorities with ${name} and found a goal we both wanted.`],
-    apologize: [`I apologized to ${name} for not listening closely enough.`, `I told ${name} what I regretted saying and gave them time to respond.`, `I acknowledged how I had upset ${name} and asked how I could make it right.`],
+  const current = romanceFor(life, person.id);
+  const longTerm = current && (current.status === 'married' || current.status === 'engaged' || current.status === 'committed');
+  const tpl = (id: string, text: string): StoryTemplate => ({ id, text });
+  const stories: Record<typeof action, StoryTemplate[]> = {
+    support: [
+      tpl('love.support.01', `I listened to ${name} after a draining day and asked what would actually take pressure off.`),
+      tpl('love.support.02', `I stepped in to handle a few errands so ${name} could have a calmer evening.`),
+      tpl('love.support.03', `I checked in with ${name} about what had been weighing on them and stayed present while they talked it out.`),
+      ...(longTerm ? [tpl('love.support.long.01', `After everything ${name} and I had already weathered together, I made sure they knew they didn’t have to carry this alone.`)] : []),
+    ],
+    future: [
+      tpl('love.future.01', `I asked ${name} what they hoped life would look like a few years from now, and we compared notes honestly.`),
+      tpl('love.future.02', `${name} and I talked through which plans we wanted to prioritize together over the coming years.`),
+      tpl('love.future.03', `Talking openly with ${name} helped us line up our expectations and spot a goal we both cared about.`),
+      ...(longTerm ? [tpl('love.future.long.01', `${name} and I sat down over a quiet evening to talk about the next chapter we wanted to build together.`)] : []),
+    ],
+    apologize: [
+      tpl('love.apologize.01', `I apologized to ${name} for not listening closely enough and gave them space to say how it felt.`),
+      tpl('love.apologize.02', `I told ${name} directly what I regretted saying without trying to make excuses for it.`),
+      tpl('love.apologize.03', `I acknowledged how I had hurt ${name}. It wasn’t an instant fix, though owning up to it was a real start.`),
+    ],
   };
-  return pickStory(life, `${person.id}:romance:${action}`, stories[action]);
+  return pickStoryTemplate(life, `${person.id}:romance:${action}`, stories[action], { embedded: true });
 }
 
 export function applyLove(life: Life, action: Extract<LoveAction, { type: 'romance' | 'wedding' }> |

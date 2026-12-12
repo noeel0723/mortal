@@ -3,6 +3,7 @@ import type { Emoji } from '../theme/tokens.ts';
 import { recordNotice } from './eventNotices.ts';
 import { clamp } from './journal.ts';
 import { npcRandom } from './npcs.ts';
+import { pickStoryTemplate } from './stories.ts';
 import { petHealthStatus, petLifeStage, petPronoun } from './petCare.ts';
 import { householdOwnerIds, petLocal, petOwner } from './petOwnership.ts';
 import { canLearn, exoticAcquisitionAge, petInteractionAllowed, petInteractionLimits } from './petTypes.ts';
@@ -91,6 +92,8 @@ function interactionResult(life: Life, pet: Pet, interaction: Exclude<PetInterac
   const playful = personality.includes('Playful') || energy > 70;
   const affectionate = personality.includes('Affectionate');
   const independent = personality.includes('Independent') || pet.independence > 70;
+  const ownedYears = Math.max(0, life.year - (pet.ownership.knownSince ?? pet.acquisition.year));
+  const longTerm = ownedYears >= 5 && pet.relationship >= 60;
   const social = (pet.friendliness + pet.relationship) / 200;
   switch (interaction) {
     case 'feed': {
@@ -174,10 +177,15 @@ function interactionResult(life: Life, pet: Pet, interaction: Exclude<PetInterac
         `I sat near ${name} and gave ${pronoun} some quiet company.`,
         `${name} found a spot just far enough to have some space, and we stayed there together.`,
       ] : [
-        `I spent a quiet evening with ${name}. We stayed close while I unwound.`,
-        `I put everything aside to spend time with ${name}.`,
+        species === 'cat'
+          ? `${name} curled up beside me while I was relaxing at home, purring softly.`
+          : `I spent a quiet evening with ${name}. We stayed close while I unwound.`,
+        `I put everything aside to spend unhurried time with ${name}.`,
         status === 'Critical' ? `I stayed beside ${name} while ${pronoun} rested.` :
-          `I sat down for a break and ${name} settled beside me.`,
+          `I sat down for a break and ${name} settled comfortably beside me.`,
+        ...(longTerm && (species === 'dog' || species === 'cat') ? [
+          `After ${ownedYears} years with ${name} around, the quiet sound of ${pronoun === 'she' ? 'her' : 'his'} paws following me through the house felt completely natural.`,
+        ] : []),
       ];
       return {
         needs: { attention: 19 + Math.round(social * 8) + (affectionate ? 5 : 0) }, happiness: 3 + Number(affectionate),
@@ -189,7 +197,11 @@ function interactionResult(life: Life, pet: Pet, interaction: Exclude<PetInterac
       happiness: gentle ? 2 : 3 + Number(playful), bond: 2, player: gentle ? { stress: -1 } : { athleticism: 1 },
       stories: gentle ?
         [`I took ${name} on a short, slow walk with plenty of breaks.`, `I walked ${name} along a quiet route and let ${pronoun} set the pace.`]
-        : [`I took ${name} out for a walk and let ${pronoun} explore along the way.`, `I followed a different walking route with ${name} today.`] };
+        : [
+            `I took ${name} out for a walk, and we stayed outside a little longer than usual while ${pronoun} explored.`,
+            `I followed a different neighborhood route with ${name} today, letting ${objectPronoun} sniff every corner.`,
+            ...(longTerm ? [`${name} already knew every turn on our usual walk, trotting ahead with easy confidence.`] : []),
+          ] };
     case 'enrichment': return { needs: { stimulation: 15 + Math.round((energy + pet.intelligence) / 17), attention: 5 },
       happiness: 2 + Number(personality.includes('Curious')), bond: 1, stories: [
         `I set up a ${gentle ? 'quiet hiding spot' : 'puzzle toy'} for ${name} to explore at home.`,
@@ -292,13 +304,16 @@ export function runPetInteraction(life: Life, pet: Pet, interaction: PetInteract
   const bondGain = pet.relationship > 80 ? Math.min(2, result.bond) : result.bond;
   pet.relationship = clamp(pet.relationship + Math.round(bondGain * scale));
   pet.care.sessions[interaction] = session;
-  const story = npcRandom(life, `pet-session:${pet.id}:${interaction}`, life.year).integer(0, result.stories.length - 1);
+  const petTemplates = result.stories.map((text, index) => ({
+    id: `pet.${pet.species}.${interaction}.${String(index + 1).padStart(2, '0')}`,
+    text,
+  }));
+  const narrative = pickStoryTemplate(life, `pet-session:${pet.id}:${interaction}:${session}`, petTemplates);
   const playerKey = `pet-player:${interaction}`;
   const effect = result.player && !life.usedActions.includes(playerKey) ? result.player : undefined;
   if (effect) life.usedActions.push(playerKey);
   const afterTraining = interaction === 'train' && behavior ? (pet.care.training[behavior] ?? 0) : undefined;
-  const notice = recordNotice(life, 'family', petInteractionTitles[interaction],
-    result.stories[(story + session - 1) % result.stories.length]!, effect);
+  const notice = recordNotice(life, 'family', petInteractionTitles[interaction], narrative, effect);
   notice.details = {
     kind: 'pet-interaction',
     pet: pet.id,

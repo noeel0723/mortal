@@ -331,14 +331,31 @@ export function applyPropertyAction(life: Life, action: PropertyAction) {
     case 'buy-asset': {
       const listing = assetById.get(action.id)!;
       const acquisition = propertyQuote(life, listing);
+      const hadHomeBefore = life.property.owned.some((item) => assetById.get(item.id)?.kind === 'houses');
+      const hadVehicleBefore = life.property.owned.some((item) => {
+        const kind = assetById.get(item.id)?.kind;
+        return kind === 'cars' || kind === 'motorcycles';
+      });
       life.property.owned.push(makeOwnership({ id: listing.id, year: life.year, source: 'purchase', city: life.character.city, acquisition }, life.property.owned.length));
-      recordNotice(life, 'finance', 'Purchase Complete', `I bought ${listing.name}.`, { bank: -acquisition.price }, 'shopping');
+      const purchaseStory = listing.kind === 'houses' && !hadHomeBefore
+        ? `I bought my first home, ${listing.name}. Holding the keys felt like a real turning point.`
+        : (listing.kind === 'cars' || listing.kind === 'motorcycles') && !hadVehicleBefore
+          ? `I bought my first ${listing.kind === 'motorcycles' ? 'motorcycle' : 'car'}, a ${listing.name}.`
+          : `I bought ${listing.name}.`;
+      recordNotice(life, 'finance', 'Purchase Complete', purchaseStory, { bank: -acquisition.price }, 'shopping');
       break;
     }
-    case 'rent-home':
+    case 'rent-home': {
+      const firstPlace = life.property.residence === 'family' &&
+        !life.property.owned.some((item) => assetById.get(item.id)?.kind === 'houses') &&
+        !life.journal.some((entry) => /moved into (a rented place|my first place of my own)/i.test(entry.text));
       life.property.residence = 'rent';
-      recordNotice(life, 'life', 'A Place of My Own', `I moved into a rented place.${familyMove()}`, { bank: -rentMovingFee(life), happiness: 3 }, 'housing');
+      const rentStory = firstPlace
+        ? `I moved into my first place of my own. For the first time, I was responsible for keeping everything running.${familyMove()}`
+        : `I moved into a rented place.${familyMove()}`;
+      recordNotice(life, 'life', 'A Place of My Own', rentStory, { bank: -rentMovingFee(life), happiness: 3 }, 'housing');
       break;
+    }
     case 'move-into-home': {
       const asset = activeAsset(life, action.id)!;
       life.property.residence = asset.ownershipId;

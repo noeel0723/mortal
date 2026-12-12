@@ -301,12 +301,20 @@ export function repayLoan(life: Life, id: string, amount: number) {
     loan.missed = 0;
   }
   life.usedActions.push(`repay:${id}`);
+  const otherActiveLoans = life.wealth.loans.some((entry) => entry.id !== loan.id && entry.status !== 'paid');
+  const paidText = loan.student
+    ? otherActiveLoans
+      ? 'I finally paid off my student loan in full. Clearing that balance took a real weight off my shoulders.'
+      : 'I finally paid off my student loan. It was a relief knowing that the balance was no longer hanging over me.'
+    : otherActiveLoans
+      ? `I repaid my ${loanName(loan).toLowerCase()} in full, crossing one more balance off my list.`
+      : `I paid off my ${loanName(loan).toLowerCase()} in full. It felt good knowing I didn’t owe anything more on it.`;
   recordNotice(
     life,
     'finance',
     loan.status === 'paid' ? `${loanName(loan)} Repaid` : recovered ? 'Loan Returned to Good Standing' : 'Early Loan Payment',
     loan.status === 'paid'
-      ? `I repaid my ${loanName(loan).toLowerCase()} in full.`
+      ? paidText
       : recovered
         ? `I cleared all overdue principal and interest on my ${loanName(loan).toLowerCase()}.`
         : loan.student ? 'I made an early payment on my student loan.' : 'I made an early payment on my personal loan.',

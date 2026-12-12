@@ -252,7 +252,8 @@ export function decodeLife(json: string): Life {
       integer(entry.age, 0, age) && typeof entry.text === 'string' && categories.some((category) => category === entry.category) && effects(entry.changes) &&
       (entry.event === undefined || typeof entry.event === 'string' && eventById.has(entry.event)) &&
       (entry.participant === undefined || typeof entry.participant === 'string' && !!entry.participant && entry.event !== undefined) &&
-      (entry.consequenceId === undefined || entry.category === 'decision' && validConsequenceId(entry.consequenceId))) ||
+      (entry.consequenceId === undefined || entry.category === 'decision' && validConsequenceId(entry.consequenceId)) &&
+      (entry.templateId === undefined || (typeof entry.templateId === 'string' && /^[a-z0-9][a-z0-9._:-]{1,95}$/.test(entry.templateId)))) ||
     !strings(seen) || !strings(usedActions) ||
     (pending !== null && (typeof pending !== 'string' || !eventById.get(pending)?.choices?.length || !seen.includes(pending))) ||
     !Array.isArray(scheduled) || !scheduled.every((entry: unknown) => record(entry) &&

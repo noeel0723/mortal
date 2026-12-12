@@ -2,6 +2,7 @@ import { recordNotice } from './eventNotices.ts';
 import { record } from './journal.ts';
 import { settleHousehold } from './household.ts';
 import { hasMetPlayer } from './introductions.ts';
+import { yearsKnown } from './narrativeContext.ts';
 import { archivePatientCases } from './medicalRecords.ts';
 import { relationshipMemory, relationshipSatisfaction, relationshipState, stateFor } from './relationships.ts';
 import { ensureNpc, isFamily, npcProfile } from './npcs.ts';
@@ -94,8 +95,10 @@ export function recordContactDeath(life: Life, person: Contact, cause: string, c
   if (!hasMetPlayer(life, person.id)) return;
   if (!romance && !isFamily(life, person.id) && (!('friend' in person) || !person.friend) &&
     life.year - profile.lastInteraction > 3) return;
-  const text = romance ? `I lost ${person.name} this year. They died at age ${person.age} from ${cause.toLowerCase()}.` :
-    `I learned that ${person.name} died at age ${person.age}. The cause of death was ${cause.toLowerCase()}.`;
+  const known = yearsKnown(life, person);
+  const longevity = known !== null && known >= 10 ? ` We had known each other for ${known} years.` : '';
+  const text = romance ? `I lost ${person.name} this year. They died at age ${person.age} from ${cause.toLowerCase()}.${longevity}` :
+    `I learned that ${person.name} passed away at age ${person.age} from ${cause.toLowerCase()}.${longevity}`;
   if (loss >= 26) stateFor(life, person.id).grief = { since: life.year, intensity: loss };
   if (loss >= 26) relationshipMemory(life, person.id, 'bereavement', -loss, true, { text, source: 'reported' });
   const notice = recordNotice(life, category, 'Death', text, loss >= 26 && !life.character.causeOfDeath ?

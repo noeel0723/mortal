@@ -3,6 +3,7 @@ import { libraryEvents } from './libraryEvents.ts';
 import { socialEventCatalog } from './socialEvents.ts';
 import { activeCaseLimit, eyeCase, patientCaseLimit, playerPatient } from '../engine/healthTypes.ts';
 import { careerEvents, fullyRetired } from './careerEvents.ts';
+import { expandedLifeEvents } from './expandedLifeEvents.ts';
 import { academicEvents } from './academicEvents.ts';
 import { professionalEventDefinition } from './professionalEvents.ts';
 import { travelEvent } from '../engine/travelTypes.ts';
@@ -231,6 +232,7 @@ export const events: readonly LifeEvent[] = [
       'I set aside part of the week for a hobby and enjoyed being able to pick it up whenever I felt like it.',
     ]), effects: { stress: -1 } },
   ...careerEvents,
+  ...expandedLifeEvents,
 ];
 
 const vacationEvent: LifeEvent = {

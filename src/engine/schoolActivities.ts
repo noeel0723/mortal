@@ -16,6 +16,8 @@ import { communicationCapacity, ensureNpc, makeNpc, npcProfile, npcRandom } from
 import { activeClubMembership, currentClass, enrollmentCity, findContact, isPeer, isSchoolStage, schoolClubMemberIds } from './school.ts';
 import { relationshipMemory, successfulContact } from './relationships.ts';
 import { incidentalPractice, skillAt } from './skills.ts';
+import { pickStoryTemplate } from './stories.ts';
+import type { StoryTemplate } from './stories.ts';
 import type { AcademicAction, AcademicLevel, Enrollment, SchoolClubMembership } from './academicTypes.ts';
 import type { Contact, Effect, Life, SchoolContact } from './types.ts';
 
@@ -266,6 +268,80 @@ export function schoolClubPerformance(life: Life, enrollment: Enrollment) {
   return Math.max(25, Math.min(70, Math.round(activityReadiness(life, enrollment.extracurricular, enrollment) * .72)));
 }
 
+function clubPracticeStory(life: Life, club: SchoolClubId, displayName: string, fatigued: boolean) {
+  const tpl = (id: string, text: string): StoryTemplate => ({ id, text });
+  const freshPools: Record<SchoolClubId, readonly StoryTemplate[]> = {
+    football: [
+      tpl('club.prac.football.01', `I spent extra time practicing my passing and off-the-ball movement during ${displayName} training.`),
+      tpl('club.prac.football.02', `I stayed after ${displayName} drills to sharpen my first touch and finishing under pressure.`),
+    ],
+    basketball: [
+      tpl('club.prac.basketball.01', `I stayed late in the gym working on free throws and footwork for ${displayName}.`),
+      tpl('club.prac.basketball.02', `I put in extra ball-handling and defensive spacing drills with ${displayName}.`),
+    ],
+    volleyball: [
+      tpl('club.prac.volleyball.01', `I worked on timing my serves and cleaner passes during extra ${displayName} drills.`),
+      tpl('club.prac.volleyball.02', `I spent extra court time practicing rotations and net coverage for ${displayName}.`),
+    ],
+    swimming: [
+      tpl('club.prac.swimming.01', `I put in extra laps focusing on cleaner turns and steadier breathing for ${displayName}.`),
+      tpl('club.prac.swimming.02', `I worked on my stroke pacing in the pool until my splits felt more consistent.`),
+    ],
+    track: [
+      tpl('club.prac.track.01', `I ran extra interval sets and practiced cleaner starts on the track for ${displayName}.`),
+      tpl('club.prac.track.02', `I worked on pacing and stride form during an extra ${displayName} training session.`),
+    ],
+    science: [
+      tpl('club.prac.science.01', `I helped set up an experiment in ${displayName} and worked out why our results differed from what we expected.`),
+      tpl('club.prac.science.02', `I stayed after ${displayName} to double-check our lab measurements and refine the procedure.`),
+    ],
+    mathematics: [
+      tpl('club.prac.math.01', `I worked through a challenging set of problem-solving puzzles with ${displayName}.`),
+      tpl('club.prac.math.02', `I stayed for an extra ${displayName} session comparing faster ways to crack competition-style problems.`),
+    ],
+    debate: [
+      tpl('club.prac.debate.01', `I practiced answering counterarguments in ${displayName} without losing track of my main point.`),
+      tpl('club.prac.debate.02', `I ran timed rebuttal drills in ${displayName} and tightened up how I framed my opening case.`),
+    ],
+    computer: [
+      tpl('club.prac.computer.01', `I stayed late in ${displayName} debugging a tricky script until the whole demo ran cleanly.`),
+      tpl('club.prac.computer.02', `I spent extra time in ${displayName} testing a small project and learning a cleaner way to structure it.`),
+    ],
+    art: [
+      tpl('club.prac.art.01', `I stayed in the studio for ${displayName}, reworking shading and composition until a piece finally came together.`),
+      tpl('club.prac.art.02', `I experimented with a new medium during an extra ${displayName} session and liked where it was heading.`),
+    ],
+    music: [
+      tpl('club.prac.music.01', `I worked slowly through a difficult section of the piece in ${displayName} until the rhythm held steady.`),
+      tpl('club.prac.music.02', `I put in extra rehearsal time with ${displayName}, focusing on cleaner dynamics and timing.`),
+    ],
+    band: [
+      tpl('club.prac.band.01', `I rehearsed a tricky transition with ${displayName} until our section locked into the tempo.`),
+      tpl('club.prac.band.02', `I stayed after ${displayName} rehearsal to polish the toughest bars of our upcoming set.`),
+    ],
+    drama: [
+      tpl('club.prac.drama.01', `I rehearsed a tough scene in ${displayName} several times until my delivery felt natural rather than forced.`),
+      tpl('club.prac.drama.02', `I spent extra time in ${displayName} running lines and working on stage blocking with the cast.`),
+    ],
+    dance: [
+      tpl('club.prac.dance.01', `I ran through the choreography for ${displayName} again until the footwork transitions smoothed out.`),
+      tpl('club.prac.dance.02', `I spent extra studio time sharpening my timing and balance for ${displayName}.`),
+    ],
+    council: [
+      tpl('club.prac.council.01', `I stayed late with ${displayName} organizing student feedback and ironing out plans for the next event.`),
+      tpl('club.prac.council.02', `I put in extra coordination work for ${displayName} so our proposals were ready before the meeting.`),
+    ],
+  };
+  const tiredPool: StoryTemplate[] = club === 'council' ? [
+    tpl('club.prac.tired.council.01', `I put in another round of work for ${displayName}, though fatigue made it harder to stay sharp.`),
+    tpl('club.prac.tired.council.02', `I pushed through extra ${displayName} planning despite feeling worn down from the pace.`),
+  ] : [
+    tpl('club.prac.tired.gen.01', `I pushed through another extra session for ${displayName}, though tiredness slowed my progress this time.`),
+    tpl('club.prac.tired.gen.02', `I kept practicing for ${displayName} even while fatigue crept in, focusing on keeping my form steady.`),
+  ];
+  return pickStoryTemplate(life, `club-prac:${club}:${fatigued ? 'tired' : 'fresh'}`, fatigued ? tiredPool : freshPools[club]);
+}
+
 export function performSchoolClubAction(life: Life, { action, club }: ClubAction) {
   const enrollment = life.academic.enrollment!;
   const item = schoolClub(club);
@@ -281,8 +357,12 @@ export function performSchoolClubAction(life: Life, { action, club }: ClubAction
     const leaveTitle = mode === 'tryout' ? 'Left Team' : mode === 'application' ? 'Left Council' :
       club === 'band' ? 'Left Band' : item.category === 'Sports' ? 'Activity Left' : 'Club Left';
     const leaveStory = mode === 'tryout'
-      ? `I left the ${institution} ${displayName.toLowerCase()} team.`
-      : `I left ${displayName}.`;
+      ? `I stepped away from the ${institution} ${displayName.toLowerCase()} team to free up my schedule.`
+      : mode === 'application'
+        ? `I stepped down from ${displayName} and handed off my remaining responsibilities.`
+        : club === 'band'
+          ? `I left ${displayName} and turned in my sheet music for the year.`
+          : `I decided to step away from ${displayName} for now.`;
     recordNotice(life, 'school', leaveTitle, leaveStory);
     return;
   }
@@ -301,11 +381,7 @@ export function performSchoolClubAction(life: Life, { action, club }: ClubAction
     incidentalPractice(life, item.skill, Math.max(1, 3 - totalCount), 60);
     populateClub(life, enrollment, club);
     const title = club === 'council' ? 'Extra Council Work' : 'Extra Practice';
-    const story = club === 'council'
-      ? (totalCount ? `I put in extra work for ${displayName} again, though fatigue slowed my focus.`
-        : `I put in extra work for ${displayName}.`)
-      : (totalCount ? `I practiced ${displayName} again. Fatigue made it harder to improve this time.`
-        : `I put in extra practice for ${displayName}.`);
+    const story = clubPracticeStory(life, club, displayName, totalCount > 0);
     const notice = recordNotice(life, 'school', title, story,
       { stress: 2 + totalCount, ...(physical ? { energy: -3, ...(totalCount === 2 ? { health: -1 } : {}) } : {}) });
     notice.meter = resultMeter('Performance', before, enrollment.clubPerformance);

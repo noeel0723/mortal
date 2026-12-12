@@ -2,6 +2,7 @@ import { stats } from './types.ts';
 import type { Category, Effect, JournalEntry, Life, LifeEvent } from './types.ts';
 import type { CountryId } from '../data/geography.ts';
 import type { IncomeSource, TransactionCategory, TransactionDetail } from './financeTypes.ts';
+import { consumePendingTemplate } from './stories.ts';
 
 export const clamp = (value: number) => Math.max(0, Math.min(100, value));
 
@@ -34,7 +35,8 @@ export function record(life: Life, category: Category, text: string, effects: Ef
   }
   const delta = postTransaction(life, text, effects.bank ?? 0, moneyCategory, detail, source);
   if (delta !== 0) changes.bank = delta;
-  life.journal.push({ age: character.age, category, text, changes });
+  const templateId = consumePendingTemplate(life, text);
+  life.journal.push({ age: character.age, category, text, changes, ...(templateId ? { templateId } : {}) });
 }
 
 export function recordLifeEvent(life: Life, event: Pick<LifeEvent, 'id' | 'category' | 'effects'>, text: string, participant?: string) {

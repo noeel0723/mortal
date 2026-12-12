@@ -15,7 +15,8 @@ import { conditioning, physicalHealthMarkers, physicalTrainingLoad, trainingFati
 import { localExpense } from './pricing.ts';
 import { openingIssue, skillRandom } from './skills.ts';
 import { skillLimits } from './skillTypes.ts';
-import { pickStory } from './stories.ts';
+import { pickStoryTemplate } from './stories.ts';
+import type { StoryTemplate } from './stories.ts';
 import type { Effect, Life, Stat } from './types.ts';
 import { cinemaInterests, cinemaListing, cinemaMinAge, cinemaParticipationIssue, screeningPrice } from './cinema.ts';
 import { buildCinemaNarrative } from './entertainmentNarratives.ts';
@@ -149,7 +150,8 @@ function experience(life: Life, id: WellbeingId, film: string, repeat: number, w
   const pressure = personalPressure(life);
   const session = id === 'movie' || id === 'park' ? recreationSequence(life) : repeat;
   const random = skillRandom(life.seed, `wellbeing:${life.year}:${id}:${session}${id === 'movie' ? `:${film}` : ''}`);
-  const story = (options: readonly string[]) => pickStory(life, `wellbeing:${id}`, options);
+  const tpl = (templateId: string, text: string): StoryTemplate => ({ id: templateId, text });
+  const story = (prefix: string, options: readonly StoryTemplate[]) => pickStoryTemplate(life, `wellbeing:${prefix}`, options);
   const relieve = (base: number) => -Math.min(stress, Math.max(0, Math.ceil(base / (repeat + 1))));
   const mayImproveHealth = !physicalHealthMarkers.some((marker) => life.usedActions.includes(marker));
 
@@ -160,14 +162,34 @@ function experience(life: Life, id: WellbeingId, film: string, repeat: number, w
       const strain = demanding && (energy < 65 || effort >= 3 || (life.lifestyle?.strain ?? 0) >= 28);
       const routineBenefit = repeat < wellbeingActivities.walk.limit;
       const gain = Number(routineBenefit && mayImproveHealth && !strain && energy >= 25 && health >= 30 && health < 100 && illness < 2);
-      const detail = strain ? ['My legs felt heavy by the time I finished.', 'The walk took more out of me than I expected.'] :
-        illness ? ['I kept the effort manageable while I was recovering.', 'I paid attention to how I felt and kept the effort under control.'] :
-          age < 13 ? ['I took some time to look around on the way.', 'It was good to get out and move for a while.'] :
-            stress >= 40 ? ['Having time to myself made the day feel less crowded.', 'For a while I could leave the rest of the day behind.'] :
-              ['I used the time to think through the day.', 'I enjoyed having a reason to step away from what I was doing.'];
+      const injury = needsInjuryRest(life);
       const paceWord = pace.toLowerCase();
-      const text = pickStory(life, 'wellbeing:walk', detail, { preferred: detail });
-      return { text: `I walked for ${minutes} minutes at ${pace === 'Easy' ? 'an' : 'a'} ${paceWord} pace. ${text}`,
+      const article = pace === 'Easy' ? 'an' : 'a';
+      const detail: StoryTemplate[] = strain ? [
+        tpl('wellbeing.walk.strain.01', 'My legs felt heavier than expected by the time I headed back.'),
+        tpl('wellbeing.walk.strain.02', 'The pace took more out of me than I had planned, and I was glad to sit down afterward.'),
+      ] : injury || illness ? [
+        tpl('wellbeing.walk.recovery.01', 'I kept my pace comfortable and gave myself time to rest whenever I needed it.'),
+        tpl('wellbeing.walk.recovery.02', 'I paid close attention to how my body felt and kept the effort manageable while recovering.'),
+      ] : pressure.grief >= 35 ? [
+        tpl('wellbeing.walk.grief.01', 'I walked without any particular destination, giving myself quiet time alone with my thoughts.'),
+        tpl('wellbeing.walk.grief.02', 'Getting outside didn’t fix the weight I was carrying, though the fresh air gave me room to breathe.'),
+      ] : age < 13 ? [
+        tpl('wellbeing.walk.child.01', 'I kept stopping to look at interesting things along the sidewalk on the way.'),
+        tpl('wellbeing.walk.child.02', 'It felt good to get outside, stretch my legs, and explore the block for a while.'),
+      ] : stress >= 40 ? [
+        tpl('wellbeing.walk.stress.01', 'I needed a break from everything demanding my attention, and the walk made the day feel less crowded.'),
+        tpl('wellbeing.walk.stress.02', 'For a little while I left the rest of the day’s pressure behind and just focused on the street ahead.'),
+      ] : age >= 68 ? [
+        tpl('wellbeing.walk.elder.01', 'I took my time along familiar streets and enjoyed getting some fresh air at my own rhythm.'),
+        tpl('wellbeing.walk.elder.02', 'A steady stroll through the neighborhood left the afternoon feeling unhurried and clear.'),
+      ] : [
+        tpl('wellbeing.walk.ordinary.01', 'I wandered around the neighborhood and enjoyed getting some fresh air.'),
+        tpl('wellbeing.walk.ordinary.02', 'I used the time to clear my head and think through the rest of the day.'),
+        tpl('wellbeing.walk.ordinary.03', 'It was nice having a simple reason to step away from what I was doing.'),
+      ];
+      const suffix = pickStoryTemplate(life, 'wellbeing:walk', detail, { embedded: true });
+      return { text: `I walked for ${minutes} minutes at ${article} ${paceWord} pace. ${suffix}`,
         effects: { health: gain, stress: routineBenefit ? relieve((stress >= 45 ? 3 : 2) + Number(minutes >= 30 && !strain)) : 0,
           energy: strain ? -3 : demanding ? -1 : 0, happiness: Number(!illness && !strain && happiness < 55 && repeat === 0) },
         meter: gain ? 'health' : 'stress', ...(gain ? { marker: walkHealthMarker } : {}) };
@@ -176,13 +198,30 @@ function experience(life: Life, id: WellbeingId, film: string, repeat: number, w
       const injury = needsInjuryRest(life);
       const recoveryAvailable = repeat < wellbeingActivities.rest.limit;
       const recovered = (effort >= 3 || (life.lifestyle?.strain ?? 0) >= 8) && !life.usedActions.includes(recoveryMarker);
-      const text = story(injury ? ['I gave my injury time to rest.', 'I took it easy to give my injury a chance to settle.'] :
-        illness ? ['I put things aside and rested while I was still dealing with symptoms.', 'I made room for a break while I was recovering.'] :
-          recovered ? ['I gave myself time to recover from the effort I’d put in.', 'I rested my body after doing more than usual.'] :
-            Math.max(pressure.grief, pressure.relationship) >= 40 ? ['I gave myself a little space to process how I was feeling.', 'I took a quiet break from everything that had been weighing on me.'] :
-              pressure.work >= 45 && pressure.work >= pressure.school ? ['I set work aside for a while and took a proper break.', 'I let my work wait while I took some time to rest.'] :
-                pressure.school >= 40 ? ['I put my schoolwork away and took a break.', 'I paused my studies and gave myself the rest of the afternoon.'] :
-                  ['I turned down the noise around me and rested for a while.', 'I left a few things for later and took a quiet break.']);
+      const restPool: StoryTemplate[] = injury ? [
+        tpl('wellbeing.rest.injury.01', 'I stayed off my feet and gave my injury quiet time to settle.'),
+        tpl('wellbeing.rest.injury.02', 'I slowed everything down so my body had a proper chance to recover from the injury.'),
+      ] : illness ? [
+        tpl('wellbeing.rest.illness.01', 'I put my plans aside and rested while my body was still fighting off symptoms.'),
+        tpl('wellbeing.rest.illness.02', 'I made room for a slow, quiet break while I was still recovering.'),
+      ] : recovered ? [
+        tpl('wellbeing.rest.recovery.01', 'I gave myself proper downtime to recover from all the physical effort I had put in.'),
+        tpl('wellbeing.rest.recovery.02', 'My muscles appreciated an unhurried break after pushing harder than usual.'),
+      ] : Math.max(pressure.grief, pressure.relationship) >= 40 ? [
+        tpl('wellbeing.rest.emotion.01', 'I gave myself quiet space to process what had been weighing on me.'),
+        tpl('wellbeing.rest.emotion.02', 'Stepping back for an hour gave me room to breathe through everything on my mind.'),
+      ] : pressure.work >= 45 && pressure.work >= pressure.school ? [
+        tpl('wellbeing.rest.work.01', 'I set work completely aside for a while and took a real break without checking the clock.'),
+        tpl('wellbeing.rest.work.02', 'I let my workload wait while I took a quiet afternoon to recharge.'),
+      ] : pressure.school >= 40 ? [
+        tpl('wellbeing.rest.school.01', 'I closed my notebooks, stepped away from studying, and gave my brain a breather.'),
+        tpl('wellbeing.rest.school.02', 'I paused my coursework and let myself have the rest of the afternoon off.'),
+      ] : [
+        tpl('wellbeing.rest.ordinary.01', 'I turned down the noise around me and rested quietly for a while.'),
+        tpl('wellbeing.rest.ordinary.02', 'I left a few small chores for later and took a slow, unhurried break.'),
+        tpl('wellbeing.rest.ordinary.03', 'An hour of doing nothing in particular left me feeling steadier.'),
+      ];
+      const text = story('rest', restPool);
       return { text, effects: { stress: recoveryAvailable ? relieve(illness || recovered || stress >= 40 ? 4 : 2) : 0,
         energy: recoveryAvailable ? Math.min(Math.max(0, 94 - energy), Math.floor((injury || illness || recovered ? 12 : 8) / (repeat + 1))) : 0 },
         meter: 'energy', ...(recovered ? { marker: recoveryMarker } : {}) };
@@ -192,25 +231,57 @@ function experience(life: Life, id: WellbeingId, film: string, repeat: number, w
       const productive = !light && readiness >= 30;
       const gain = Number(productive && health >= 44 && health <= 86 && repeat === 0 && mayImproveHealth && training < 3);
       const conditioning = Number(productive && training < 2 && athleticism < 76 && repeat === 0);
-      return { text: productive ? ['I finished a short circuit at a steady pace.', 'I picked a manageable routine and finished feeling refreshed.'][random.integer(0, 1)]! :
-        readiness < 18 && effort >= 4 ? 'I stopped early when I realized I had done too much already.' :
-          light ? 'I kept to gentle movement and took breaks when I needed them.' : 'I tried a short routine and kept the session easy.',
+      const exercisePool: StoryTemplate[] = productive ? [
+        tpl('wellbeing.ex.prod.01', 'I finished a focused workout circuit at a steady pace and felt energized afterward.'),
+        tpl('wellbeing.ex.prod.02', 'I picked a solid routine, kept my form clean, and wrapped up feeling stronger.'),
+        tpl('wellbeing.ex.prod.03', 'A disciplined workout shook off the stiffness and cleared my head.'),
+      ] : readiness < 18 && effort >= 4 ? [
+        tpl('wellbeing.ex.tired.01', 'I cut the workout short once I realized I had already pushed my body hard enough.'),
+        tpl('wellbeing.ex.tired.02', 'My energy ran dry partway through, so I cooled down early instead of forcing it.'),
+      ] : light ? [
+        tpl('wellbeing.ex.light.01', 'I kept to gentle movement and stretching, pausing whenever I needed a breather.'),
+        tpl('wellbeing.ex.light.02', 'I chose a low-impact session and kept the effort comfortably within my limits.'),
+      ] : [
+        tpl('wellbeing.ex.easy.01', 'I ran through a short routine and kept the intensity modest.'),
+        tpl('wellbeing.ex.easy.02', 'I got moving with a brief session that felt manageable without draining me.'),
+      ];
+      return { text: story('exercise', exercisePool),
       effects: { health: gain, athleticism: conditioning, stress: relieve(readiness < 18 ? 0 : 2), energy: light ? -2 : -4 },
       meter: gain ? 'health' : conditioning ? 'athleticism' : 'stress', ...(gain ? { marker: physicalGainMarker } : {}) };
     }
     case 'balanced-meal': {
-      return { text: illness ? 'I chose a balanced meal I felt up to eating and took my time with it.' :
-        ['I made time for a meal with vegetables, grains, and something filling.', 'I sat down for a varied meal instead of skipping it.'][random.integer(0, 1)]!,
+      const mealPool: StoryTemplate[] = illness ? [
+        tpl('wellbeing.meal.ill.01', 'I chose a gentle, balanced meal I felt up to eating and took my time with it.'),
+        tpl('wellbeing.meal.ill.02', 'I ate something warm and simple to keep my strength up while recovering.'),
+      ] : [
+        tpl('wellbeing.meal.ord.01', 'I made time for a proper meal with fresh vegetables, grains, and something filling.'),
+        tpl('wellbeing.meal.ord.02', 'I sat down for a balanced, unhurried meal instead of grabbing whatever was quickest.'),
+        tpl('wellbeing.meal.ord.03', 'Putting together a well-rounded plate made the middle of the day feel much steadier.'),
+      ];
+      return { text: story('balanced-meal', mealPool),
       effects: { happiness: Number(repeat === 0 && happiness < 76 && illness < 2) }, meter: 'happiness',
       marker: nutritionMarker };
     }
     case 'meditate': {
       const strongest = Math.max(pressure.grief, pressure.relationship, pressure.work, pressure.school);
-      const text = story(strongest >= 40 ? strongest === pressure.grief ? ['I sat quietly and made room for what I was feeling.', 'I let myself think about the person I’d lost for a while.'] :
-        strongest === pressure.relationship ? ['I stepped back from the tension and took a moment to breathe.', 'I gave myself some quiet space to reflect on what had happened.'] :
-          strongest === pressure.work ? ['I made a little time to think about something other than work.', 'I paused and gave my attention to my breathing instead of my workload.'] :
-            ['I gave my mind a break from schoolwork and focused on breathing.', 'I set aside my studies for a few quiet minutes.'] :
-        ['I sat quietly and followed my breathing for a few minutes.', 'I took a moment to notice the sounds around me.', 'I sat still and let my thoughts pass without following them.']);
+      const medPool: StoryTemplate[] = strongest >= 40 ? strongest === pressure.grief ? [
+        tpl('wellbeing.med.grief.01', 'I sat quietly and gave myself room to feel the grief without trying to push it away.'),
+        tpl('wellbeing.med.grief.02', 'I spent a still few minutes remembering the person I had lost and steadying my breathing.'),
+      ] : strongest === pressure.relationship ? [
+        tpl('wellbeing.med.rel.01', 'I stepped back from the tension and gave myself quiet space to breathe before reacting.'),
+        tpl('wellbeing.med.rel.02', 'Sitting in silence helped me untangle what had happened without letting frustration take over.'),
+      ] : strongest === pressure.work ? [
+        tpl('wellbeing.med.work.01', 'I put my attention on steady breathing instead of replaying my workload in my head.'),
+        tpl('wellbeing.med.work.02', 'For a few quiet minutes I let the pressure of work fade into the background.'),
+      ] : [
+        tpl('wellbeing.med.school.01', 'I gave my mind a break from exams and coursework, focusing simply on slow breaths.'),
+        tpl('wellbeing.med.school.02', 'I set my studies aside for a few still minutes until my thoughts stopped racing.'),
+      ] : [
+        tpl('wellbeing.med.ord.01', 'I sat quietly and followed my breathing until the noise in my head settled.'),
+        tpl('wellbeing.med.ord.02', 'I took a few calm minutes to notice the sounds around me without rushing anywhere.'),
+        tpl('wellbeing.med.ord.03', 'I sat still and let stray thoughts pass without chasing any of them.'),
+      ];
+      const text = story('meditate', medPool);
       return { text, effects: { stress: repeat < wellbeingActivities.meditate.limit ? relieve(stress >= 35 ? 4 : stress >= 12 ? 2 : 1) : 0,
         energy: repeat < 2 && stress > 0 ? Math.min(Math.max(0, 88 - energy), repeat === 0 && stress >= 30 ? 2 : 1) : 0 }, meter: 'stress' };
     }
@@ -244,11 +315,30 @@ function experience(life: Life, id: WellbeingId, film: string, repeat: number, w
       const illness = illnessSeverity(life);
       const creative = life.skills.hobbies.some((skill) => skill === 'photography' || skill === 'drawing' || skill === 'painting');
       const comfortable = (personality === 'outgoing' && stress < 50) || (personality !== 'outgoing' && (stress >= 30 || creative));
-      const text = health < 45 || illness >= 2 ? 'I sat near the park entrance and kept the outing short.' : age < 13 ?
-        'I found a spot to watch the ducks from the edge of the park.' : creative ? 'I stopped to notice the light and colors among the trees.' :
-          personality === 'outgoing' && stress < 50 ? 'I watched a pickup game and enjoyed the sound of people cheering.' :
-            age >= 70 ? 'I picked a bench near the gardens and watched the afternoon go by.' :
-              ['I found a quiet bench away from the busy paths.', 'I sat under the trees and watched the afternoon go by.'][random.integer(0, 1)]!;
+      const parkPool: StoryTemplate[] = health < 45 || illness >= 2 ? [
+        tpl('wellbeing.park.low.01', 'I found a bench near the park entrance and kept the outing short and easy.'),
+        tpl('wellbeing.park.low.02', 'I sat out in the fresh air for a brief spell before heading back home to rest.'),
+      ] : pressure.grief >= 35 ? [
+        tpl('wellbeing.park.grief.01', 'I sat quietly under the trees and let the park’s ordinary sounds keep me company for a while.'),
+        tpl('wellbeing.park.grief.02', 'Spending a quiet spell on a shaded bench gave me space to sit with my thoughts.'),
+      ] : age < 13 ? [
+        tpl('wellbeing.park.child.01', 'I found a spot by the water to watch the ducks paddle across the park pond.'),
+        tpl('wellbeing.park.child.02', 'I spent a happy stretch exploring the grass and spotting squirrels in the trees.'),
+      ] : creative ? [
+        tpl('wellbeing.park.creative.01', 'I lingered under the trees noticing how the afternoon light shifted across the paths.'),
+        tpl('wellbeing.park.creative.02', 'Watching the colors and movement around the park gave me a few quiet ideas to sketch later.'),
+      ] : personality === 'outgoing' && stress < 50 ? [
+        tpl('wellbeing.park.out.01', 'I watched a lively pickup game on the grass and enjoyed the energy around the park.'),
+        tpl('wellbeing.park.out.02', 'I sat near the busy paths and enjoyed watching neighbors and dogs stream past.'),
+      ] : age >= 70 ? [
+        tpl('wellbeing.park.elder.01', 'I picked a comfortable bench near the gardens and watched the afternoon drift by.'),
+        tpl('wellbeing.park.elder.02', 'I enjoyed a unhurried hour in the park listening to the birds and watching families pass.'),
+      ] : [
+        tpl('wellbeing.park.ord.01', 'I found a quiet bench tucked away from the busy paths and let my shoulders drop.'),
+        tpl('wellbeing.park.ord.02', 'I sat under the trees for a while and watched the afternoon go by at an easy pace.'),
+        tpl('wellbeing.park.ord.03', 'Getting out into the greenery for a short break made the day feel noticeably calmer.'),
+      ];
+      const text = story('park', parkPool);
       const happiness = comfortable && health >= 45 ? Math.floor(2 / (repeat + 1)) : Number(repeat === 0 && illness < 2);
       return { text, effects: { happiness: Math.ceil(happiness * benefit),
         stress: relieve(Math.ceil((comfortable ? 3 : 1) * benefit)) }, meter: 'happiness' };

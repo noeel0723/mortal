@@ -1,4 +1,5 @@
 import { familyRelation } from './kinship.ts';
+import { isFormerRomance } from './narrativeContext.ts';
 import { activeFor } from './relationships.ts';
 import { isWorkContact } from './workplace.ts';
 import type { Contact, Life } from './types.ts';
@@ -90,6 +91,7 @@ export function conversationContext(life: Life, person: Contact) {
   if (isWorkContact(person)) return 'work';
   if (person.role === 'Teacher' || person.role === 'Professor') return 'educator';
   if (person.role === 'Classmate' || person.role === 'Student') return 'classmate';
+  if (isFormerRomance(life, person.id)) return 'former-romance';
   return 'friend' in person && person.friend ? 'friend' : 'acquaintance';
 }
 
@@ -100,6 +102,7 @@ const conversationReactions = {
   sibling: ['We fell into an old habit of interrupting each other.', 'We traded updates before turning back to what we were doing.', 'It was easy to laugh with someone who already knew the backstory.'],
   'extended-family': ['I felt put on the spot when the subject turned back to family.', 'We filled in a few gaps about what had been happening in the family.', 'It was nice to learn something about them beyond the usual family news.'],
   partner: ['I wanted us to listen to each other, but we both got caught up in making our point.', 'We touched base about how things had been lately.', 'Having a little uninterrupted time together made me feel closer to them.'],
+  'former-romance': ['Old tension surfaced faster than either of us expected.', 'We kept the conversation polite and stayed on safe ground.', 'It was a relief to talk without letting the past take over the whole conversation.'],
   work: ['We struggled to talk through our different approaches without getting defensive.', 'We compared notes and left the next step for another day.', 'I came away with a better sense of how they approach a problem.'],
   educator: ['I struggled to ask a follow-up when I still didn’t understand.', 'I got a quick answer and let them get on with their day.', 'They made room for a follow-up question I hadn’t expected to ask.'],
   classmate: ['We had a hard time agreeing, and I was ready to change the subject.', 'We swapped a few thoughts about class and moved on.', 'It was reassuring to hear that someone else in class had wondered the same thing.'],

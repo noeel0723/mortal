@@ -119,6 +119,7 @@ export type JournalEntry = {
   event?: string;
   participant?: string;
   consequenceId?: string;
+  templateId?: string;
 };
 export type ResultMeter = { label: string; value: number; change: number };
 export type RelationshipResult = { person: string; before: number; after: number;
