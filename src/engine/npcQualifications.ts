@@ -86,7 +86,8 @@ export function npcSpecialtyCredentials(age: number, profile: NpcProfile) {
 }
 
 export function qualifiedNpc(lifeAge: number, profile: NpcProfile, job: Job, legacyBackground = false) {
-  const experience = legacyBackground ? profile.experience : profile.industryExperience?.[job.industry] ?? 0;
+  const experience = legacyBackground ? profile.experience + (profile.experienceHalf ?? 0) / 2 :
+    (profile.industryExperience?.[job.industry] ?? 0) + (profile.industryExperienceHalf?.[job.industry] ?? 0) / 2;
   const profession = professionForJob(job.id);
   const unqualified = job.certified && (!profession || (profile.professionalYears?.[profession] ?? 0) < job.experience ||
     !hasProfessionalCertificate(job.id, profile.professionalTraining));

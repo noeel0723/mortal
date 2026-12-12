@@ -797,7 +797,8 @@ export function advanceCareer(life: Life, random: ReturnType<typeof seededRandom
   if (!promoted) annualPayReview(life, current, job, score);
 }
 
-function creditExperienceHalves(career: CareerState, industry: Industry, halves: number) {
+export function creditExperienceHalves(career: Pick<CareerState, 'experience' | 'experienceHalf' | 'industryExperienceHalf'> &
+  Partial<Pick<CareerState, 'industryExperience'>>, industry: Industry, halves: number) {
   if (halves <= 0) return;
   const generalTotal = (career.experienceHalf ?? 0) + halves;
   const generalYears = Math.floor(generalTotal / 2);
@@ -806,16 +807,17 @@ function creditExperienceHalves(career: CareerState, industry: Industry, halves:
   if (generalRemainder > 0) career.experienceHalf = 1;
   else delete career.experienceHalf;
 
-  const halvesMap = (career.industryExperienceHalf ??= {});
+  const halvesMap = { ...career.industryExperienceHalf };
   const industryTotal = (halvesMap[industry] ?? 0) + halves;
   const industryYears = Math.floor(industryTotal / 2);
   const industryRemainder = industryTotal % 2;
   if (industryYears > 0) {
-    career.industryExperience[industry] = (career.industryExperience[industry] ?? 0) + industryYears;
+    career.industryExperience = { ...career.industryExperience, [industry]: (career.industryExperience?.[industry] ?? 0) + industryYears };
   }
   if (industryRemainder > 0) halvesMap[industry] = 1;
   else delete halvesMap[industry];
-  if (!Object.keys(halvesMap).length) delete career.industryExperienceHalf;
+  if (Object.keys(halvesMap).length) career.industryExperienceHalf = halvesMap;
+  else delete career.industryExperienceHalf;
 }
 
 export function closeCareerYear(life: Life) {

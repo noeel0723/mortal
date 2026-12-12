@@ -12,7 +12,8 @@ import { specialtyAllowance } from './professionalDevelopment.ts';
 import { employmentPeriod, overtimePay } from './career.ts';
 import { annualChildcare } from './familyLife.ts';
 import { activePrison } from './prisonState.ts';
-import { householdCosts, householdMembers, settleIncomingChildSupport, settleOutgoingChildSupport } from './household.ts';
+import { householdCosts, householdFinancialContext, householdMembers, settleIncomingChildSupport, settleOutgoingChildSupport } from './household.ts';
+import type { NpcPeriodIncome } from './household.ts';
 import { caregiverAvailable } from './legalStatus.ts';
 import { ensureNpc, isParent, npcProfile } from './npcs.ts';
 import { settleAssets, ownedAssets } from './property.ts';
@@ -295,17 +296,30 @@ export function projectedSalary(life: Life, settlementYear = life.year + 1, age 
   return { departure, departurePay, paidWork, currentPay, allowance, overtime, total: departurePay + currentPay };
 }
 
-function settleParentHomeSupport(life: Life, rent: number, paidHousing: number) {
-  if (life.property.residence !== 'family' || life.career.current || householdMembers(life).length > 0) return;
-  const parents = localSupportiveParents(life);
-  if (!parents.length) return;
-  const absorbed = Math.max(0, Math.round(rent * .15) - paidHousing);
-  if (!absorbed) return;
-  const perParent = Math.round(absorbed / parents.length);
+export function captureAnnualFinances(life: Life, incarcerated = !!activePrison(life), settlementYear = life.year + 1,
+  elapsedAge = life.character.age) {
+  const city = life.character.city;
+  const household = householdFinancialContext(life);
+  const bills = livingBudget(life, incarcerated);
+  const childcare = localExpense(life.world, city, annualChildcare(life, household));
+  const parents = !incarcerated && life.property.residence === 'family' && !life.career.current && !householdMembers(life).length ?
+    localSupportiveParents(life) : [];
+  const parentHousingShare = parents.length ?
+    Math.round(Math.max(0, Math.round(residentialRent(life.world, city) * .15) - bills.housing) / parents.length) : 0;
+  return { city, bills, childcare, household, parents, parentHousingShare, salary: projectedSalary(life, settlementYear, elapsedAge) };
+}
+
+function settleParentHomeSupport(life: Life, { parents, parentHousingShare }: ReturnType<typeof captureAnnualFinances>,
+  npcIncome?: ReadonlyMap<string, NpcPeriodIncome>) {
+  if (!parentHousingShare) return;
   for (const parent of parents) {
     const profile = ensureNpc(life, parent);
-    const spare = Math.max(0, profile.savings - profile.commitments);
-    profile.savings -= Math.min(spare, perParent);
+    const period = npcIncome?.get(parent.id);
+    const spare = Math.max(0, Math.min(profile.savings, period?.availableSavings ?? profile.savings) -
+      (period?.commitments ?? profile.commitments));
+    const paid = Math.min(spare, parentHousingShare);
+    profile.savings -= paid;
+    if (period) period.availableSavings -= paid;
   }
 }
 
@@ -313,28 +327,29 @@ export type AnnualSettlementContext = {
   settled: boolean;
   adult: boolean;
   actualIncome: number;
-  elapsedPlacements?: ReadonlyMap<string, string>;
+  household?: ReturnType<typeof householdFinancialContext>;
+  npcIncome?: ReadonlyMap<string, NpcPeriodIncome>;
 };
 
 /**
  * Tiers 1–3 of Annual Financial Settlement:
  * 1. Income Settlement (salary, rental, pension, savings interest, bond income, public & family support)
  * 2. Mandatory Deductions (employee pension contribution, foreign & resident income tax, employee social)
- * 3. Essential Expenses (current-year housing, food & utilities, transport, personal, childcare)
+ * 3. Essential Expenses (elapsed housing, food & utilities, transport, personal, childcare)
  */
 export function settleAnnualCore(life: Life, elapsedAge: number, incarcerated = !!activePrison(life),
-  npcIncome?: ReadonlyMap<string, number>, elapsedPlacements?: ReadonlyMap<string, string>): AnnualSettlementContext {
+  npcIncome?: ReadonlyMap<string, NpcPeriodIncome>, elapsed = captureAnnualFinances(life, incarcerated, life.year, elapsedAge)): AnnualSettlementContext {
   if ((life.finance.lastSettledYear ?? -Infinity) >= life.year) {
     return { settled: false, adult: elapsedAge >= 18, actualIncome: 0 };
   }
-  const { departure, departurePay, paidWork, currentPay, allowance, overtime } = projectedSalary(life, life.year, elapsedAge);
+  const { departure, departurePay, paidWork, currentPay, allowance, overtime } = elapsed.salary;
   const priorReceipts = life.transactions.filter(({ year, category }) => year === life.year - 1 && carriedIncome(category));
   if (elapsedAge < 18 && !paidWork && !departure && !priorReceipts.some(({ category }) => category === 'freelance-income')) {
     return { settled: false, adult: false, actualIncome: 0 };
   }
   life.finance.lastSettledYear = life.year;
   const firstReceipt = life.transactions.length;
-  const policy = policyForCity(life.character.city);
+  const policy = policyForCity(elapsed.city);
 
   // Tier 1 — Income Settlement
   if (departure && departurePay) {
@@ -351,16 +366,16 @@ export function settleAnnualCore(life: Life, elapsedAge: number, incarcerated = 
 
   let pensionBenefit = 0;
   let salaryGross = 0;
-  let primaryCountry = countryOf(life.character.city);
+  let primaryCountry = countryOf(elapsed.city);
   const salarySlices: PensionEarningsSlice[] = [];
 
   if (elapsedAge >= 18) {
     const pay = life.transactions.slice(firstReceipt).filter(({ category }) => category === 'salary');
     const primaryPay = pay.reduce<Transaction | undefined>((largest, receipt) => !largest || receipt.amount > largest.amount ? receipt : largest, undefined);
     salaryGross = periodIncome(pay).earnings;
-    primaryCountry = primaryPay?.incomeSources?.[0]?.country ?? countryOf(life.character.city);
+    primaryCountry = primaryPay?.incomeSources?.[0]?.country ?? countryOf(elapsed.city);
     for (const receipt of pay) {
-      for (const source of receipt.incomeSources ?? [{ country: countryOf(life.character.city), amount: receipt.amount }]) {
+      for (const source of receipt.incomeSources ?? [{ country: countryOf(elapsed.city), amount: receipt.amount }]) {
         salarySlices.push({ country: source.country, amount: source.amount });
       }
     }
@@ -395,17 +410,16 @@ export function settleAnnualCore(life: Life, elapsedAge: number, incarcerated = 
   if (elapsedAge < 18) return { settled: true, adult: false, actualIncome };
 
   // Public support & household contributions before charging essential living costs
-  const bills = livingBudget(life, incarcerated);
-  const childcare = localExpense(life.world, life.character.city, annualChildcare(life));
+  const { bills, childcare, household } = elapsed;
   const childcareSupport = childcare && policy.family.childcareSupport
     ? postTransaction(life, 'Public childcare support', Math.round(childcare * policy.family.childcareSupport / 100), 'family-support')
     : 0;
   const netChildcare = Math.max(0, childcare - childcareSupport);
-  householdCosts(life, bills.housing, bills['food-utilities'], netChildcare, actualIncome, npcIncome);
-  settleIncomingChildSupport(life, npcIncome, elapsedPlacements);
-  if (!incarcerated) settleParentHomeSupport(life, residentialRent(life.world, life.character.city), bills.housing);
+  householdCosts(life, bills.housing, bills['food-utilities'], netChildcare, actualIncome, npcIncome, household);
+  settleIncomingChildSupport(life, npcIncome, household);
+  settleParentHomeSupport(life, elapsed, npcIncome);
 
-  // Tier 3 — Essential Expenses (current year)
+  // Tier 3 — Essential expenses for the elapsed period
   for (const category of livingCategories) {
     if (!bills[category]) continue;
     const paid = -postTransaction(life, financeLabels[category], -bills[category], category);
@@ -416,7 +430,7 @@ export function settleAnnualCore(life: Life, elapsedAge: number, incarcerated = 
     life.finance.arrears.personal += childcare - paidChildcare;
   }
 
-  return { settled: true, adult: true, actualIncome, elapsedPlacements };
+  return { settled: true, adult: true, actualIncome, household, npcIncome };
 }
 
 /**
@@ -451,7 +465,7 @@ export function settleAnnualObligations(life: Life, context: AnnualSettlementCon
   }
 
   // Current year outgoing child support
-  const support = settleOutgoingChildSupport(life, context.actualIncome, context.elapsedPlacements);
+  const support = settleOutgoingChildSupport(life, context.actualIncome, context.household, context.npcIncome);
   if (support.due > support.paid) {
     record(life, 'finance', support.paid > 0
       ? 'I could only cover part of my child support this year; the remaining balance carried forward.'

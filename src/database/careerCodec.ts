@@ -28,6 +28,50 @@ const earliestRetirementAge = Math.min(retirementAge, ...countryIds.map((id) => 
 const salaryWithin = (salary: unknown, job: Job, factor: unknown) =>
   (factor === undefined || int(factor, ...salaryFactorBounds)) && int(salary, ...salaryBand(job, factor));
 
+export function migrateLegacyCareerExperience(value: unknown, year: number, birthYear: number) {
+  const earliest = birthYear + partTimeWorkAge;
+  if (!object(value) || value.experienceHalf !== undefined || !int(value.experience, 0, Math.max(0, year - earliest)) ||
+    !object(value.industryExperience) || !object(value.industryExperienceHalf) || !Array.isArray(value.history)) return;
+  const years = value.industryExperience;
+  const halves = value.industryExperienceHalf;
+  const remainders = Object.entries(halves);
+  if (!remainders.length || !remainders.every(([industry, half]) => industries.some((id) => id === industry) && half === 1) ||
+    !Object.entries(years).every(([industry, count]) => industries.some((id) => id === industry) && int(count, 0, 115)) ||
+    Object.values(years).reduce<number>((total, count) => total + Number(count), 0) !== value.experience) return;
+
+  // Legacy saves incremented general experience only when an individual industry's remainder reached a full year.
+  const total = value.experience * 2 + remainders.length;
+  if (total > (year - earliest) * 2) return;
+  const activeByYear = new Map<number, Job['industry']>();
+  const departures = new Map<number, Job['industry']>();
+  for (const [index, entry] of [...value.history, ...(value.current === null ? [] : [value.current])].entries()) {
+    const current = index === value.history.length;
+    if (!object(entry) || !int(entry.startedYear, earliest, year) || typeof entry.jobId !== 'string') return;
+    const job = jobById.get(entry.jobId);
+    if (!job) return;
+    const end = current ? year : entry.endedYear;
+    if (!int(end, entry.startedYear, year)) return;
+    for (let settled = entry.startedYear + 1; settled <= end; settled++) {
+      if (activeByYear.has(settled)) return;
+      activeByYear.set(settled, job.industry);
+    }
+    if (!current && end < year && entry.finalPay !== undefined) {
+      if (!int(entry.finalPay, 1, Number.MAX_SAFE_INTEGER) || departures.has(end + 1)) return;
+      departures.set(end + 1, job.industry);
+    }
+  }
+  const capacity = new Map<Job['industry'], number>();
+  for (let settled = earliest + 1; settled <= year; settled++) {
+    const active = activeByYear.get(settled);
+    const departure = departures.get(settled);
+    if (departure) capacity.set(departure, (capacity.get(departure) ?? 0) + 1);
+    if (active) capacity.set(active, (capacity.get(active) ?? 0) + (departure ? 1 : 2));
+  }
+  if (industries.some((id) => Number(years[id] ?? 0) * 2 + Number(halves[id] ?? 0) > (capacity.get(id) ?? 0))) return;
+  value.experience = Math.floor(total / 2);
+  if (total % 2) value.experienceHalf = 1;
+}
+
 function workContactId(id: string, employerId: string) {
   return [0, 1, 2, 3, 4].some((slot) => {
     const stem = `work-${employerId}-${slot}`;

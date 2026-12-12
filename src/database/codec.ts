@@ -30,7 +30,7 @@ import { birthLocation, countryOf, isCity, isCountryId, residenceLocation } from
 import { policyForCountry } from '../data/nationalPolicies.ts';
 import { identityGenders, sexualities } from '../engine/identity.ts';
 import { validAcademicDecision, validAcademicState, validSchoolClubHistory } from './academicCodec.ts';
-import { validateCareer, validateFinance, validateProfessionalDecision, validateRecruitment, validateWorkplaceDecision, validateWorkplaceEmployment } from './careerCodec.ts';
+import { migrateLegacyCareerExperience, validateCareer, validateFinance, validateProfessionalDecision, validateRecruitment, validateWorkplaceDecision, validateWorkplaceEmployment } from './careerCodec.ts';
 import { allContacts, isParent, newSocial, syncNpcs } from '../engine/npcs.ts';
 import { refreshLegacyNpcOutfit } from '../engine/npcAppearance.ts';
 import { reconcileLegacyWorkplace } from '../engine/workplace.ts';
@@ -274,6 +274,7 @@ export function decodeLife(json: string): Life {
       Object.assign(person, contactIdentity(life.seed, person.id, person.name, person.role));
     }
   }
+  if (version >= 4) migrateLegacyCareerExperience(value.career, year, Number(character.birthYear));
   if (version < 4) {
     life.career = initialCareer();
     life.finance = initialFinance();

@@ -39,6 +39,8 @@ export type NpcProfile = {
   professionalTraining?: ProfessionalTraining[];
   professionalSpecialty?: string;
   industryExperience?: Partial<Record<Industry, number>>;
+  experienceHalf?: 1;
+  industryExperienceHalf?: Partial<Record<Industry, number>>;
   jobSkills?: Partial<Record<SkillId, number>>;
   born: number; met: number; friendsSince: number | null; lastInteraction: number; formerFriend: boolean;
   memories: { year: number; text: string }[]; conflicts: number;

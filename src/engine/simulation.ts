@@ -27,7 +27,7 @@ import { advanceConnections, applyConnection } from './connectionActions.ts';
 import { discoveryEvent, searchDatingPool, updateDatingProfile } from './datingDiscovery.ts';
 import { answerCasualFollowup } from './casualConnections.ts';
 import { recordContactDeath, recordPlayerDeath, respondToDeath } from './death.ts';
-import { settleAnnualCore, settleAnnualObligations } from './finance.ts';
+import { captureAnnualFinances, settleAnnualCore, settleAnnualObligations } from './finance.ts';
 import { postFreelanceAd } from './freelance.ts';
 import { enqueueNotice, eventTitle, recordNotice, resultMeter } from './eventNotices.ts';
 import { recordStudyPractice, studyPracticeBenefit } from './academicFeedback.ts';
@@ -53,7 +53,6 @@ import { exertionInjury, restAnInjury } from './medicalFunction.ts';
 import { archivePatientCases } from './medicalRecords.ts';
 import { playerPatient } from './healthTypes.ts';
 import { applyHousehold, reconcileCustody } from './household.ts';
-import { childPlacement } from './legalStatus.ts';
 import { sharedHobbies, spendTimeOnHobby } from './hobbies.ts';
 import { physicalSkill, skills, type SkillId } from '../data/skills.ts';
 import { contactIssue, performRelationshipActivity, relationshipIssue } from './interactions.ts';
@@ -69,7 +68,7 @@ import { activityAgingOffset, doWellbeing, recoverAnnualStress, wellbeingIssue }
 import { advanceClubMemberships, advanceNeighborhood, performLocalSocial } from './localSocial.ts';
 import { applyLove } from './love.ts';
 import { changeIdentity } from './identity.ts';
-import { advanceNpcLives, ageNewPeople, archiveInactiveNpcs, cloneSocial, closeChildDependency, isFamily, remember, syncNpcs } from './npcs.ts';
+import { advanceNpcLives, ageNewPeople, archiveInactiveNpcs, cloneSocial, closeChildDependency, isFamily, remember, settleNpcYear, syncNpcs } from './npcs.ts';
 import { expireAfterparty, performNightlife } from './nightlife.ts';
 import { selectPassport, startVacation, updatePassport } from './vacations.ts';
 import { advanceImmigration, applyForImmigration, emigrate, reviewImmigration } from './migration.ts';
@@ -156,19 +155,18 @@ function ageUp(life: Life) {
   const random = seededRandom(life.random);
   const character = life.character;
   const elapsedAge = character.age;
-  const elapsedPlacements = new Map<string, string>();
-  for (const { id, age, alive } of life.social.people) {
-    if (!alive || age !== 17 || !life.social.children[id]) continue;
-    const placement = childPlacement(life, id);
-    if (placement) elapsedPlacements.set(id, placement);
-  }
   const incarceratedYear = !!activePrison(life);
+  const elapsedFinances = captureAnnualFinances(life, incarceratedYear);
+  const elapsedWorld = life.world;
+  const elapsedCountries = { ...life.international?.archivedWorlds };
   const lifestyleContext = elapsedLifestyleContext(life);
   const physicalSessions = (Object.keys(life.skills.annual.sessions) as SkillId[]).reduce((count, skill) =>
     count + (physicalSkill(skill) ? life.skills.annual.sessions[skill] ?? 0 : 0), 0);
   recoverNightlifeEnergy(life);
   character.age += 1;
   life.year += 1;
+  // Close the NPC period before aging or death. Final earnings stay in the NPC's balance; joint savings still close through the household settlement.
+  const npcPeriod = settleNpcYear(life, elapsedWorld, elapsedCountries, elapsedFinances.household);
   const employmentLeave = onMedicalLeave(life);
   recoverAnnualStress(life);
   const { health, stress, energy } = character.attributes;
@@ -223,17 +221,13 @@ function ageUp(life: Life) {
     settlePrisonYear(life);
   }
   reconcileCustody(life);
-  const elapsedWorld = life.world;
-  const elapsedCountries = { ...life.international?.archivedWorlds };
-  progressWorlds(life);
-  // Settle NPC finances first so household contributions and child support reflect the elapsed period's actual balances.
-  const npcIncome = advanceNpcLives(life, elapsedWorld, elapsedCountries, elapsedPlacements);
   advanceNpcJustice(life, false);
   reassessLegalCare(life);
   if (incarceratedYear) reconcilePrisonCare(life);
   // Annual Financial Settlement — Tiers 1–3: Income → Mandatory Deductions → Essential Expenses.
-  const annualSettlement = settleAnnualCore(life, elapsedAge, incarceratedYear, npcIncome, elapsedPlacements);
+  const annualSettlement = settleAnnualCore(life, elapsedAge, incarceratedYear, npcPeriod.income, elapsedFinances);
   closeCareerYear(life);
+  progressWorlds(life);
   // Tier 4 — Essential Care (medical treatment plans/coverage & pet care) before non-essential obligations.
   const medicalCause = advanceIllnesses(life, age < maxAge);
   reassessLegalCare(life);
@@ -242,7 +236,8 @@ function ageUp(life: Life) {
   advancePets(life, elapsedWorld, elapsedCountries);
   // Tier 5 — Financial Obligations (unpaid taxes, living arrears, child support, loans).
   settleAnnualObligations(life, annualSettlement);
-  closeChildDependency(life, elapsedPlacements);
+  advanceNpcLives(life, npcPeriod);
+  closeChildDependency(life, elapsedFinances.household);
   reconcileCustody(life);
   archiveInactiveNpcs(life);
   advanceNeighborhood(life);

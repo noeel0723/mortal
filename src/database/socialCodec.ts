@@ -231,8 +231,12 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
           !!profile.professionalTraining?.some((course) => course.id === id && course.completedYear !== undefined);
       })()) ||
       (profile.industryExperience !== undefined && (!record(profile.industryExperience) ||
-        !Object.entries(profile.industryExperience).every(([industry, years]) => industries.some((item) => item === industry) && integer(years, 0, profile.experience)) ||
-        Object.values(profile.industryExperience).reduce((total, years) => total + Number(years), 0) > profile.experience)) ||
+        !Object.entries(profile.industryExperience).every(([industry, years]) => industries.some((item) => item === industry) && integer(years, 0, profile.experience)))) ||
+      (profile.experienceHalf !== undefined && profile.experienceHalf !== 1) ||
+      (profile.industryExperienceHalf !== undefined && (!record(profile.industryExperienceHalf) ||
+        !Object.entries(profile.industryExperienceHalf).every(([industry, half]) => industries.some((item) => item === industry) && half === 1))) ||
+      Object.values(profile.industryExperience ?? {}).reduce((total, years) => total + Number(years) * 2, 0) +
+        Object.keys(profile.industryExperienceHalf ?? {}).length > profile.experience * 2 + (profile.experienceHalf ?? 0) ||
       (profile.jobSkills !== undefined && (!record(profile.jobSkills) ||
         !Object.entries(profile.jobSkills).every(([skill, value]) => isSkillId(skill) && integer(value, 0, 100)))) ||
       ![profile.income, profile.expenses, profile.savings, profile.commitments, profile.experience, profile.conflicts].every(amount) ||

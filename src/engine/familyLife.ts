@@ -4,7 +4,7 @@ import { relationshipResult, relationshipSnapshot, socialMood } from './activity
 import { adoptionCandidates, adoptionIssue, adoptChild } from './adoption.ts';
 import { supportChildHobby } from './childSkills.ts';
 import { advanceFamilyNetwork } from './familyNetwork.ts';
-import { childStaysWithPlayer, familyPlanningWillingness } from './household.ts';
+import { familyPlanningWillingness, householdFinancialContext } from './household.ts';
 import { recordFirstMeeting } from './introductions.ts';
 import { giveFamilyBirthSurname, parentSurname, setSurname } from './familyNames.ts';
 import { clamp } from './journal.ts';
@@ -62,10 +62,8 @@ export function ageFamilyOpportunities(life: Life) {
   recordNotice(life, 'family', 'A New Sibling', `${sibling.name} was born and joined our family.`);
 }
 
-export function annualChildcare(life: Life) {
-  const children = life.social.people.filter((person) =>
-    person.alive && person.age < 18 && Object.hasOwn(life.social.children, person.id) && childStaysWithPlayer(life, person.id));
-  return children.reduce((total, child) => total + (child.age <= 5 ? 7600 : 5300), 0);
+export function annualChildcare(life: Life, { children } = householdFinancialContext(life)) {
+  return children.reduce((total, child) => total + (child.atHome ? child.age <= 5 ? 7600 : 5300 : 0), 0);
 }
 
 export function roomForChild(life: Life) {
