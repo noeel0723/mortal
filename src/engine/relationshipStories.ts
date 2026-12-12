@@ -88,16 +88,20 @@ export function connectionStory(life: Life, person: Contact, kind: ConnectionKin
       tpl('conn.visit.01', `${visit} We flipped through old photos and traded stories about the people in them.`),
       tpl('conn.visit.02', `${visit} Over tea and snacks, they shared a story from when they were younger.`),
       tpl('conn.visit.03', `${visit} We spent an unhurried afternoon catching up and sorting through a few old keepsakes.`),
+      tpl('conn.visit.04', `${visit} The kitchen smelled warm, and an hour passed before either of us noticed the clock.`),
+      tpl('conn.visit.05', `${visit} We sat near the window trading family news and laughing over small updates.`),
     ],
     invite: [
       tpl('conn.invite.01', `${name} came over for the afternoon, and we took our time catching up over snacks.`),
       tpl('conn.invite.02', `I invited ${name} over and put the kettle on while we settled into an easy conversation.`),
       tpl('conn.invite.03', `${name} stopped by for a visit that stretched much longer than either of us had planned.`),
+      tpl('conn.invite.04', `Having ${name} over made the whole home feel livelier, even though we mostly sat around talking.`),
     ],
     comfort: [
       tpl('conn.comfort.01', `I told ${name} what had been weighing on me. They listened without rushing to fix it.`),
       tpl('conn.comfort.02', `I sat with ${name} while I tried to find the words, and they stayed patient until I was ready.`),
       tpl('conn.comfort.03', `Talking things through with ${name} didn’t erase the problem, but it made the day feel lighter.`),
+      tpl('conn.comfort.04', `${name} let me vent without interrupting, and just being heard helped steady my nerves.`),
     ],
     help: [
       tpl('conn.help.01', `I asked ${name} for a hand. We broke the problem into smaller pieces and tackled the first step together.`),
@@ -139,6 +143,7 @@ export function connectionStory(life: Life, person: Contact, kind: ConnectionKin
       tpl('conn.family_time.01', `I set aside the afternoon for ${name} and let the day unfold without a strict schedule.`),
       tpl('conn.family_time.02', `I cleared my calendar to spend an unhurried afternoon with ${name}.`),
       tpl('conn.family_time.03', `${name} and I kept things simple and enjoyed a relaxed day together.`),
+      tpl('conn.family_time.04', `We left our phones in the other room and gave the afternoon over to good company with ${name}.`),
     ],
     wedding: [tpl('conn.wedding.01', `I joined ${name} to celebrate their wedding and heard what stood out most to them about the day.`)],
     grandchildren: [tpl('conn.grandchildren.01', `I spent time with ${name}’s children and let them pick what we did together.`)],
@@ -189,6 +194,7 @@ function parentConversationTemplates(life: Life, parent: Person): StoryTemplate[
       tpl('conv.parent.child.02', `${parent.name} showed me a small job around the house while we talked about the week ahead.`),
       tpl('conv.parent.child.03', `We talked about what our neighborhood used to look like before I was born.`),
       tpl('conv.parent.child.04', `I asked ${label}, if we could try cooking a favorite meal together soon.`),
+      tpl('conv.parent.child.05', `${parent.name} sat beside me after dinner and listened while I explained a new idea I had come up with.`),
     );
   } else if (stage === 'teen') {
     list.push(
@@ -196,6 +202,7 @@ function parentConversationTemplates(life: Life, parent: Person): StoryTemplate[
       tpl('conv.parent.teen.02', `${parent.name} asked how I was handling the pressure of my classes and gave me space to vent.`),
       tpl('conv.parent.teen.03', `We compared notes on what I was like as a kid, and I realized we remembered a few moments differently.`),
       tpl('conv.parent.teen.04', `I talked with ${label}, about wanting a little more independence and what that meant at home.`),
+      tpl('conv.parent.teen.05', `My ${role} shared a story about a mistake they had made as a teenager, which made them feel more relatable.`),
     );
   } else {
     list.push(
@@ -203,6 +210,7 @@ function parentConversationTemplates(life: Life, parent: Person): StoryTemplate[
       tpl('conv.parent.adult.02', `${parent.name} and I caught up on family news and traded a few practical suggestions for the week.`),
       tpl('conv.parent.adult.03', `We lingered over a quiet talk with ${label}, shifting easily from everyday errands to older family memories.`),
       tpl('conv.parent.adult.04', `I checked in with ${label}, to hear how they were feeling and what had been keeping them busy.`),
+      tpl('conv.parent.adult.05', `${parent.name} asked what I was looking forward to this year, and we ended up comparing our schedules.`),
     );
   }
 
@@ -374,6 +382,8 @@ export function conversationStory(life: Life, person: Contact, remote = false) {
       tpl('conv.friend.01', `${name} and I traded ideas about what we would actually do with a completely free weekend.`),
       tpl('conv.friend.02', `Our conversation with ${name} jumped from everyday errands to the goals we were quietly working toward.`),
       tpl('conv.friend.03', `${name} brought up a small observation from their week that turned into a surprisingly good talk.`),
+      tpl('conv.friend.04', `I told ${name} about a minor annoyance from my week, and somehow we ended up laughing about it instead.`),
+      tpl('conv.friend.05', `${name} asked how I had really been holding up lately, and we talked candidly without rushing.`),
       ...(duration === 'long-term' && known !== null && known >= 8 ? [
         tpl('conv.friend.long.01', `After ${known} years of knowing ${name}, our conversation slipped effortlessly into the same easy rhythm.`),
       ] : []),
@@ -390,6 +400,7 @@ export function conversationStory(life: Life, person: Contact, remote = false) {
       tpl('conv.acq.01', `We were still getting to know each other, though talking with ${name} felt easier than I had expected.`),
       tpl('conv.acq.02', `${name} and I traded small recommendations around the neighborhood and kept the conversation light.`),
       tpl('conv.acq.03', `I asked ${name} what had been keeping them busy lately, and we found a bit of common ground.`),
+      tpl('conv.acq.04', `A brief chat with ${name} wandered onto local spots worth trying when the weather clears up.`),
       ...(duration === 'distant' ? [
         tpl('conv.acq.distant.01', `Running into ${name} after a quiet stretch gave us a chance to exchange a few quick updates.`),
       ] : []),

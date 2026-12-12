@@ -71,18 +71,24 @@ const studyByField: Record<StudyField, readonly StoryTemplate[]> = {
     tpl('edu.study.primary.02', 'I worked through a sheet of math problems and checked my answers twice before putting my pencil down.'),
     tpl('edu.study.primary.03', 'I reviewed a simple science worksheet and drew neat little diagrams to remember how it worked.'),
     tpl('edu.study.primary.04', 'I copied out my spelling words carefully until I could write the hardest ones without peeking.'),
+    tpl('edu.study.primary.05', 'I used colored pencils to organize my notebook pages so I could find every lesson quickly.'),
+    tpl('edu.study.primary.06', 'I finished my homework early and practiced a few extra number puzzles for fun.'),
   ],
   secondary: [
     tpl('edu.study.secondary.01', 'I went back over my class notes and worked through a stubborn set of practice questions.'),
     tpl('edu.study.secondary.02', 'I rewrote a rough draft for an assignment until the paragraphs actually connected cleanly.'),
     tpl('edu.study.secondary.03', 'I quizzed myself on key terms from science and history until the ones I kept forgetting stuck.'),
     tpl('edu.study.secondary.04', 'I spread my textbooks across the desk and finished the hardest homework subject first.'),
+    tpl('edu.study.secondary.05', 'I made a quick set of flashcards for a tough chapter and drilled through them twice.'),
+    tpl('edu.study.secondary.06', 'I redid the trickiest problems from last week’s worksheet until I didn’t hesitate on the steps.'),
   ],
   high: [
     tpl('edu.study.high.01', 'I put my phone out of reach and worked through a dense set of review questions for my upcoming tests.'),
     tpl('edu.study.high.02', 'I condensed a week of lectures into a single page of clear notes so I could spot the weak areas fast.'),
     tpl('edu.study.high.03', 'I talked through a difficult topic out loud until I could explain every step without checking the textbook.'),
     tpl('edu.study.high.04', 'I stayed focused on my toughest subject, pushing through the parts that usually made me lose patience.'),
+    tpl('edu.study.high.05', 'I practiced writing timed short-answer responses so I wouldn’t freeze up on test day.'),
+    tpl('edu.study.high.06', 'I mapped out how two separate chapters connected, and the bigger picture finally clicked.'),
   ],
   equivalency: [
     tpl('edu.study.equiv.01', 'I carved out a quiet hour to review practice passages and sharpen my reading comprehension.'),
@@ -207,16 +213,21 @@ export function activityStory(life: Life, activity: keyof typeof activities, adv
       tpl('edu.lib.primary.01', 'I picked out a colorful picture encyclopedia in the school library and read through the animal pages.'),
       tpl('edu.lib.primary.02', 'I found a quiet chair in the school library and finished my reading log without distractions.'),
       tpl('edu.lib.primary.03', 'I asked the school librarian for a book about a topic from class and read two chapters before the bell.'),
+      tpl('edu.lib.primary.04', 'I sat by the low bookshelves in the school library and finished a short adventure book in one sitting.'),
     ] : isHigher ? [
       tpl('edu.lib.higher.01', 'I claimed a quiet carrel in the campus library and dug into reference texts that filled the gaps in my lecture notes.'),
       tpl('edu.lib.higher.02', 'I spread my readings across a library table and worked through the densest chapter first.'),
       tpl('edu.lib.higher.03', 'I pulled two scholarly guides from the stacks and compared how each framed the same question.'),
       tpl('edu.lib.higher.04', 'A couple of uninterrupted hours in the university library helped me catch up on assigned research.'),
+      tpl('edu.lib.higher.05', 'I tracked down a cited article in the library archives and left with far stronger notes for my next paper.'),
+      tpl('edu.lib.higher.06', 'Studying on the quiet top floor of the campus library kept me focused long after I would have quit at home.'),
     ] : [
       tpl('edu.lib.school.01', 'I used the school library to look up a question we had left unanswered in class.'),
       tpl('edu.lib.school.02', 'I found a reference book in the school library and used it to fill a gap in my notes.'),
       tpl('edu.lib.school.03', 'I tucked myself into a quiet corner of the school library and caught up on assigned reading.'),
       tpl('edu.lib.school.04', 'I pulled two study guides off the shelves and compared how they explained the same topic.'),
+      tpl('edu.lib.school.05', 'I used a free period in the school library to outline my upcoming assignment cleanly.'),
+      tpl('edu.lib.school.06', 'Working at a long library table away from hallway noise helped me finish my reading ahead of schedule.'),
     ];
     return pickStoryTemplate(life, `library:${level ?? 'gen'}`, templates);
   }
@@ -275,5 +286,6 @@ export function activityStory(life: Life, activity: keyof typeof activities, adv
     tpl('edu.publib.03', 'I found a quiet table at the library and lost track of time in a collection of short stories.'),
     tpl('edu.publib.04', 'I asked the librarian for a recommendation and ended up enjoying something I would never have picked alone.'),
     tpl('edu.publib.05', 'I spent a quiet hour in the reading room flipping through essays and local magazines.'),
+    tpl('edu.publib.06', 'I sat near the sunlit windows at the public library and read steadily until closing time approached.'),
   ]);
 }

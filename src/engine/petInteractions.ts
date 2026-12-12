@@ -111,9 +111,10 @@ function interactionResult(life: Life, pet: Pet, interaction: Exclude<PetInterac
         `${name} started wheeking eagerly as soon as I brought over fresh vegetables and hay.`,
       ] : [
         `I prepared a meal for ${name} and made sure ${pronoun} had fresh water.`,
-        `I set out ${name}’s usual food and checked on ${objectPronoun} before I left.`,
+        `I set out ${name}’s usual food and checked on ${objectPronoun} before heading back to my day.`,
+        `${name} trotted over as soon as the food bowl clinked against the floor.`,
         status === 'Critical' || status === 'Serious' ? `I brought food closer so ${name} didn’t have to leave the resting spot.` :
-          `I made time for ${name}’s meal before getting back to my own routine.`,
+          `I refilled ${name}’s bowls on schedule and paused a moment to watch ${objectPronoun} eat.`,
       ];
       return { needs: { nutrition: 22, attention: 2 }, happiness: status === 'Critical' ? 0 : 1, bond: 1, stories };
     }
@@ -147,9 +148,10 @@ function interactionResult(life: Life, pet: Pet, interaction: Exclude<PetInterac
         playful ? `${name} was still batting at the toy just as I put it away.` :
           `I set up a cozy spot for ${name} to explore and let ${pronoun} decide when playtime was over.`,
       ] : [
-        `I played with ${name} using a favorite toy.`,
-        `${name} brought a toy over, and we spent a while playing together.`,
-        playful ? `${name} was ready to start another round just as I put the toy away.` : `I let ${name} choose when we were done playing.`,
+        `I tossed a favorite toy across the room for ${name} to chase down.`,
+        `${name} nudged a toy into my hand, and we spent a lively spell playing together.`,
+        `We turned an ordinary break into a playful round of tug and fetch with ${name}.`,
+        playful ? `${name} was still ready for another round just as I put the toy away.` : `I let ${name} set the pace and decide when playtime was done.`,
       ];
       return {
         needs: { stimulation, attention: 7 },
@@ -196,10 +198,15 @@ function interactionResult(life: Life, pet: Pet, interaction: Exclude<PetInterac
     case 'walk': return { needs: { stimulation: gentle ? 15 : 17 + Math.round(energy / 8), attention: 8 },
       happiness: gentle ? 2 : 3 + Number(playful), bond: 2, player: gentle ? { stress: -1 } : { athleticism: 1 },
       stories: gentle ?
-        [`I took ${name} on a short, slow walk with plenty of breaks.`, `I walked ${name} along a quiet route and let ${pronoun} set the pace.`]
+        [
+          `I took ${name} on a short, slow walk with plenty of breaks along the shade.`,
+          `I walked ${name} along a quiet route and let ${pronoun} set the pace.`,
+          `We kept the walk brief and easy so ${name} could enjoy the fresh air without tiring out.`,
+        ]
         : [
             `I took ${name} out for a walk, and we stayed outside a little longer than usual while ${pronoun} explored.`,
             `I followed a different neighborhood route with ${name} today, letting ${objectPronoun} sniff every corner.`,
+            `${name} bounded eagerly down the block while we made a full loop around the park.`,
             ...(longTerm ? [`${name} already knew every turn on our usual walk, trotting ahead with easy confidence.`] : []),
           ] };
     case 'enrichment': return { needs: { stimulation: 15 + Math.round((energy + pet.intelligence) / 17), attention: 5 },

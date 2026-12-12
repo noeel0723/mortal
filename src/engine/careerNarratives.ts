@@ -444,42 +444,52 @@ const industryReviewGood: Record<Industry, readonly string[]> = {
   Technology: [
     'My annual review highlighted the steady progress I had made in tackling harder technical problems.',
     'The review praised my reliability in shipping clean work without creating surprises for the team.',
+    'My evaluation noted that colleagues could count on my troubleshooting when tricky issues surfaced.',
   ],
   Healthcare: [
     'My annual review noted my calm judgment and steady attention to patients during demanding stretches.',
     'The evaluation recognized my dependability and thorough follow-through on clinical duties.',
+    'My review commended how consistently I kept patient care organized even on crowded shifts.',
   ],
   Finance: [
     'My annual review commended the accuracy of my figures and my consistency around reporting deadlines.',
     'The review noted that colleagues could rely on my numbers even during the busiest close cycles.',
+    'My evaluation praised the discipline I brought to reconciling accounts and flagging discrepancies early.',
   ],
   Education: [
     'My annual review acknowledged the consistency of my teaching and how clearly I supported learners.',
     'The evaluation praised my preparation and patience across a demanding academic year.',
+    'My review noted how well my lesson planning kept students engaged through tougher material.',
   ],
   Engineering: [
     'My annual review highlighted the care I brought to technical specifications and project milestones.',
     'The evaluation praised my methodical approach to spotting problems before they slowed the build.',
+    'My review commended the precision of my documentation and steady execution across projects.',
   ],
   Administration: [
     'My annual review praised how smoothly I kept schedules, records, and day-to-day coordination moving.',
     'The evaluation noted that my organization took real pressure off the rest of the office.',
+    'My review highlighted how reliably I kept routine operations on track without needing reminders.',
   ],
   Hospitality: [
     'My annual review recognized how composed and reliable I stayed through the busiest service rushes.',
     'The evaluation noted my steady pace and positive attitude with guests and teammates alike.',
+    'My review praised how smoothly I kept service moving during peak hours.',
   ],
   Retail: [
     'My supervisor noted in my annual review that I had become dependable during busy shifts on the floor.',
     'My annual review praised my consistency with customers and keeping the store running smoothly.',
+    'The evaluation highlighted my reliability at the register and willingness to pitch in across the floor.',
   ],
   Legal: [
     'My annual review praised the care I brought to case preparation and tight filing deadlines.',
     'The evaluation highlighted my thorough research and steady judgment on complex matters.',
+    'My review commended the clarity of my briefs and attention to procedural detail.',
   ],
   'Creative & Media': [
     'My annual review praised the originality and reliability I brought to tight creative turnarounds.',
     'The evaluation noted that my work consistently landed on brief without losing its spark.',
+    'My review highlighted how smoothly I incorporated feedback while keeping the work cohesive.',
   ],
 };
 
@@ -501,14 +511,20 @@ export function annualReviewStory(life: Life, job: Job, employerName: string, ra
       `My annual review at ${employerName} was satisfactory (${score}%). I met the core expectations for ${job.title}.`,
       `${employerName} rated my year satisfactory (${score}%), saying my work as ${job.title} stayed on track.`,
       `My yearly evaluation at ${employerName} landed at satisfactory (${score}%), with clear room to push further next year.`,
+      `At ${employerName}, my annual review came back satisfactory (${score}%) — steady enough, though nothing stood out dramatically.`,
+      `${employerName} signed off on a satisfactory (${score}%) year in my role as ${job.title}.`,
     ],
     'Needs Improvement': [
       `My annual review at ${employerName} fell to needs improvement (${score}%), with concerns about my consistency as ${job.title}.`,
       `${employerName} rated my performance needs improvement (${score}%) and asked me to tighten up my output as ${job.title}.`,
+      `My evaluation at ${employerName} came back needs improvement (${score}%), flagging uneven follow-through this year.`,
+      `${employerName} gave me a needs improvement review (${score}%) and made clear they expected steadier work next cycle.`,
     ],
     Poor: [
       `My annual review at ${employerName} came back poor (${score}%), leaving my standing as ${job.title} under close scrutiny.`,
       `${employerName} gave me a poor annual review (${score}%), citing serious gaps in my work as ${job.title}.`,
+      `My yearly review at ${employerName} dropped to poor (${score}%), putting real pressure on my position as ${job.title}.`,
+      `${employerName} handed down a poor evaluation (${score}%), warning that my output fell well short of expectations.`,
     ],
   };
   const ratingKey = rating.toLowerCase().replace(/\s+/g, '_');

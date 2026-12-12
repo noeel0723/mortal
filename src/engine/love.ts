@@ -348,20 +348,25 @@ export function loveIssue(life: Life, action: LoveAction, checkPartnerPrice = tr
 function partnerConversationStory(life: Life, person: Contact, action: 'support' | 'future' | 'apologize') {
   const { name } = person;
   const current = romanceFor(life, person.id);
-  const longTerm = current && (current.status === 'married' || current.status === 'engaged' || current.status === 'committed');
+  const married = current?.status === 'married';
+  const engaged = current?.status === 'engaged';
+  const committed = current?.status === 'committed';
   const tpl = (id: string, text: string): StoryTemplate => ({ id, text });
   const stories: Record<typeof action, StoryTemplate[]> = {
     support: [
       tpl('love.support.01', `I listened to ${name} after a draining day and asked what would actually take pressure off.`),
       tpl('love.support.02', `I stepped in to handle a few errands so ${name} could have a calmer evening.`),
       tpl('love.support.03', `I checked in with ${name} about what had been weighing on them and stayed present while they talked it out.`),
-      ...(longTerm ? [tpl('love.support.long.01', `After everything ${name} and I had already weathered together, I made sure they knew they didn’t have to carry this alone.`)] : []),
+      ...(married ? [tpl('love.support.married.01', `Being married to ${name} means noticing when a week is quietly wearing them down, so I cleared the evening for them.`)]
+        : engaged || committed ? [tpl('love.support.committed.01', `I reminded ${name} that we were in this together and helped take a few things off their plate.`)] : []),
     ],
     future: [
       tpl('love.future.01', `I asked ${name} what they hoped life would look like a few years from now, and we compared notes honestly.`),
-      tpl('love.future.02', `${name} and I talked through which plans we wanted to prioritize together over the coming years.`),
+      tpl('love.future.02', `${name} and I talked through which plans we wanted to prioritize over the coming years.`),
       tpl('love.future.03', `Talking openly with ${name} helped us line up our expectations and spot a goal we both cared about.`),
-      ...(longTerm ? [tpl('love.future.long.01', `${name} and I sat down over a quiet evening to talk about the next chapter we wanted to build together.`)] : []),
+      ...(married ? [tpl('love.future.married.01', `${name} and I sat down over a quiet evening to talk about the next chapter of our married life.`)]
+        : engaged ? [tpl('love.future.engaged.01', `${name} and I talked through how we pictured life together after the wedding.`)]
+          : committed ? [tpl('love.future.committed.01', `${name} and I checked in on where we saw our relationship heading over the next few years.`)] : []),
     ],
     apologize: [
       tpl('love.apologize.01', `I apologized to ${name} for not listening closely enough and gave them space to say how it felt.`),

@@ -274,70 +274,102 @@ function clubPracticeStory(life: Life, club: SchoolClubId, displayName: string, 
     football: [
       tpl('club.prac.football.01', `I spent extra time practicing my passing and off-the-ball movement during ${displayName} training.`),
       tpl('club.prac.football.02', `I stayed after ${displayName} drills to sharpen my first touch and finishing under pressure.`),
+      tpl('club.prac.football.03', `I ran extra agility cones and short scrimmage drills with ${displayName} until my timing felt sharper.`),
+      tpl('club.prac.football.04', `I worked on weaker-foot passes and set-piece positioning during an extra ${displayName} session.`),
     ],
     basketball: [
       tpl('club.prac.basketball.01', `I stayed late in the gym working on free throws and footwork for ${displayName}.`),
       tpl('club.prac.basketball.02', `I put in extra ball-handling and defensive spacing drills with ${displayName}.`),
+      tpl('club.prac.basketball.03', `I practiced pull-up jumpers and fast-break passes until my rhythm locked in for ${displayName}.`),
+      tpl('club.prac.basketball.04', `I spent an extra gym session working on rebounding angles and screening for ${displayName}.`),
     ],
     volleyball: [
       tpl('club.prac.volleyball.01', `I worked on timing my serves and cleaner passes during extra ${displayName} drills.`),
       tpl('club.prac.volleyball.02', `I spent extra court time practicing rotations and net coverage for ${displayName}.`),
+      tpl('club.prac.volleyball.03', `I drilled defensive digs and quick court communication with teammates in ${displayName}.`),
+      tpl('club.prac.volleyball.04', `I stayed after ${displayName} practice to steady my approach and spike timing.`),
     ],
     swimming: [
       tpl('club.prac.swimming.01', `I put in extra laps focusing on cleaner turns and steadier breathing for ${displayName}.`),
       tpl('club.prac.swimming.02', `I worked on my stroke pacing in the pool until my splits felt more consistent.`),
+      tpl('club.prac.swimming.03', `I drilled streamline starts and kick endurance during an extra ${displayName} pool session.`),
+      tpl('club.prac.swimming.04', `I spent extra time refining my stroke efficiency in the lane for ${displayName}.`),
     ],
     track: [
       tpl('club.prac.track.01', `I ran extra interval sets and practiced cleaner starts on the track for ${displayName}.`),
       tpl('club.prac.track.02', `I worked on pacing and stride form during an extra ${displayName} training session.`),
+      tpl('club.prac.track.03', `I stayed on the track for extra acceleration drills and cooldown stretches with ${displayName}.`),
+      tpl('club.prac.track.04', `I timed repeat laps to keep my finishing kick steady for ${displayName}.`),
     ],
     science: [
       tpl('club.prac.science.01', `I helped set up an experiment in ${displayName} and worked out why our results differed from what we expected.`),
       tpl('club.prac.science.02', `I stayed after ${displayName} to double-check our lab measurements and refine the procedure.`),
+      tpl('club.prac.science.03', `I tested a new hypothesis with equipment in ${displayName} and logged every trial carefully.`),
+      tpl('club.prac.science.04', `I organized our group’s data charts in ${displayName} so our next demonstration would run smoothly.`),
     ],
     mathematics: [
       tpl('club.prac.math.01', `I worked through a challenging set of problem-solving puzzles with ${displayName}.`),
       tpl('club.prac.math.02', `I stayed for an extra ${displayName} session comparing faster ways to crack competition-style problems.`),
+      tpl('club.prac.math.03', `I broke down a stubborn geometry proof on the board during an extra ${displayName} meeting.`),
+      tpl('club.prac.math.04', `I timed myself on a tricky logic set in ${displayName} and reviewed every step I missed.`),
     ],
     debate: [
       tpl('club.prac.debate.01', `I practiced answering counterarguments in ${displayName} without losing track of my main point.`),
       tpl('club.prac.debate.02', `I ran timed rebuttal drills in ${displayName} and tightened up how I framed my opening case.`),
+      tpl('club.prac.debate.03', `I researched evidence cards and tested cross-examination questions during extra ${displayName} prep.`),
+      tpl('club.prac.debate.04', `I practiced pacing my delivery in ${displayName} so my closing summary landed clearly.`),
     ],
     computer: [
       tpl('club.prac.computer.01', `I stayed late in ${displayName} debugging a tricky script until the whole demo ran cleanly.`),
       tpl('club.prac.computer.02', `I spent extra time in ${displayName} testing a small project and learning a cleaner way to structure it.`),
+      tpl('club.prac.computer.03', `I worked through a logic puzzle and refactored a messy function during extra ${displayName} lab time.`),
+      tpl('club.prac.computer.04', `I helped troubleshoot a peer’s build in ${displayName} and picked up a neat shortcut myself.`),
     ],
     art: [
       tpl('club.prac.art.01', `I stayed in the studio for ${displayName}, reworking shading and composition until a piece finally came together.`),
       tpl('club.prac.art.02', `I experimented with a new medium during an extra ${displayName} session and liked where it was heading.`),
+      tpl('club.prac.art.03', `I filled several sketch pages testing perspective and brushwork for ${displayName}.`),
+      tpl('club.prac.art.04', `I spent extra quiet time in ${displayName} layering color and refining fine details on my canvas.`),
     ],
     music: [
       tpl('club.prac.music.01', `I worked slowly through a difficult section of the piece in ${displayName} until the rhythm held steady.`),
       tpl('club.prac.music.02', `I put in extra rehearsal time with ${displayName}, focusing on cleaner dynamics and timing.`),
+      tpl('club.prac.music.03', `I practiced scales and phrasing at a slower tempo for ${displayName} before bringing it back up to speed.`),
+      tpl('club.prac.music.04', `I stayed in the practice room working out a tricky key change for ${displayName}.`),
     ],
     band: [
       tpl('club.prac.band.01', `I rehearsed a tricky transition with ${displayName} until our section locked into the tempo.`),
       tpl('club.prac.band.02', `I stayed after ${displayName} rehearsal to polish the toughest bars of our upcoming set.`),
+      tpl('club.prac.band.03', `I worked on blending dynamics and cue timing with the rest of ${displayName}.`),
+      tpl('club.prac.band.04', `I ran through our concert arrangement twice more so every entrance felt automatic in ${displayName}.`),
     ],
     drama: [
       tpl('club.prac.drama.01', `I rehearsed a tough scene in ${displayName} several times until my delivery felt natural rather than forced.`),
       tpl('club.prac.drama.02', `I spent extra time in ${displayName} running lines and working on stage blocking with the cast.`),
+      tpl('club.prac.drama.03', `I practiced vocal projection and timing cues on stage during extra ${displayName} rehearsal.`),
+      tpl('club.prac.drama.04', `I worked through character pacing and quick scene changes with ${displayName}.`),
     ],
     dance: [
       tpl('club.prac.dance.01', `I ran through the choreography for ${displayName} again until the footwork transitions smoothed out.`),
       tpl('club.prac.dance.02', `I spent extra studio time sharpening my timing and balance for ${displayName}.`),
+      tpl('club.prac.dance.03', `I practiced synchronization in front of the studio mirror during an extra ${displayName} session.`),
+      tpl('club.prac.dance.04', `I drilled a demanding turn sequence for ${displayName} until my landings felt light and controlled.`),
     ],
     council: [
       tpl('club.prac.council.01', `I stayed late with ${displayName} organizing student feedback and ironing out plans for the next event.`),
       tpl('club.prac.council.02', `I put in extra coordination work for ${displayName} so our proposals were ready before the meeting.`),
+      tpl('club.prac.council.03', `I drafted clear meeting notes and checked in with other committees for ${displayName}.`),
+      tpl('club.prac.council.04', `I helped coordinate logistics and volunteer schedules during an extra ${displayName} planning session.`),
     ],
   };
   const tiredPool: StoryTemplate[] = club === 'council' ? [
     tpl('club.prac.tired.council.01', `I put in another round of work for ${displayName}, though fatigue made it harder to stay sharp.`),
     tpl('club.prac.tired.council.02', `I pushed through extra ${displayName} planning despite feeling worn down from the pace.`),
+    tpl('club.prac.tired.council.03', `I wrapped up a few leftover items for ${displayName}, knowing I needed to rest before taking on more.`),
   ] : [
     tpl('club.prac.tired.gen.01', `I pushed through another extra session for ${displayName}, though tiredness slowed my progress this time.`),
     tpl('club.prac.tired.gen.02', `I kept practicing for ${displayName} even while fatigue crept in, focusing on keeping my form steady.`),
+    tpl('club.prac.tired.gen.03', `My focus dipped during the extra ${displayName} session, so I kept things simple rather than overdoing it.`),
   ];
   return pickStoryTemplate(life, `club-prac:${club}:${fatigued ? 'tired' : 'fresh'}`, fatigued ? tiredPool : freshPools[club]);
 }

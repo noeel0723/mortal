@@ -12,7 +12,14 @@ import { allContacts, isFamily, npcProfile, npcRandom } from '../engine/npcs.ts'
 import { activeFor, relationshipIdleYears, sharesRelationshipHome } from '../engine/relationships.ts';
 import { currentClass, findContact, isPeer, isSchoolStage } from '../engine/school.ts';
 import { availability } from '../engine/socialContext.ts';
+import { pickStoryTemplate } from '../engine/stories.ts';
 import type { Contact, JournalEntry, Life, LifeEvent } from '../engine/types.ts';
+
+const eventStory = (life: Life, id: string, lines: readonly string[]) =>
+  pickStoryTemplate(life, `life-event:${id}`, lines.map((text, index) => ({
+    id: `event.${id}.${String(index + 1).padStart(2, '0')}`,
+    text,
+  })));
 
 const mobile = (life: Life, effort: number) =>
   life.character.attributes.health >= 35 && physicalIllnessSeverity(life) < 3 &&
@@ -131,7 +138,7 @@ const hasInvestments = (life: Life) => Object.values(life.wealth.portfolio).some
 const currentJobTitle = (life: Life) => (life.career.current ? jobById.get(life.career.current.jobId)?.title : undefined) ?? 'my role';
 const currentEmployerName = (life: Life) => (life.career.current ? employerById.get(life.career.current.employerId)?.name : undefined) ?? 'work';
 
-export const expandedLifeEvents: readonly LifeEvent[] = [
+const rawExpandedLifeEvents: readonly LifeEvent[] = [
   // ============================================================================
   // 1. CHILDHOOD (10 events)
   // ============================================================================
@@ -152,6 +159,11 @@ export const expandedLifeEvents: readonly LifeEvent[] = [
   {
     id: 'rainy-afternoon', ages: [4, 11], category: 'life', probability: .28, cooldown: 5,
     text: 'Rain kept me indoors all afternoon, so I invented my own game on the living room floor.',
+    narrative: (life) => eventStory(life, 'rainy-afternoon', [
+      'Rain kept me indoors all afternoon, so I invented my own game on the living room floor.',
+      'A steady downpour canceled my plans outside, so I spent the afternoon building an elaborate obstacle course out of cushions.',
+      'With rain tapping against the window, I spread my sketchpad across the rug and lost track of time.',
+    ]),
     effects: { creativity: 2, stress: -1 },
   },
   {
@@ -379,6 +391,11 @@ export const expandedLifeEvents: readonly LifeEvent[] = [
   {
     id: 'quiet-weekend-adult', ages: [20, 50], category: 'life', probability: .26, cooldown: 6,
     text: 'I had an entire weekend with zero obligations on the calendar and enjoyed every ordinary hour of it.',
+    narrative: (life) => eventStory(life, 'quiet-weekend-adult', [
+      'I had an entire weekend with zero obligations on the calendar and enjoyed every ordinary hour of it.',
+      'For once, Saturday and Sunday stayed completely open, and taking the whole weekend slowly felt restorative.',
+      'No errands, no alarms — just a quiet weekend that left me feeling far steadier by Monday.',
+    ]),
     effects: { stress: -3, happiness: 2 },
   },
   {
@@ -426,6 +443,11 @@ export const expandedLifeEvents: readonly LifeEvent[] = [
     id: 'sunday-market-morning', ages: [20, 58], category: 'community', probability: .24, cooldown: 6,
     eligible: (life) => mobile(life, 4),
     text: 'An early walk through the local weekend market left the whole morning feeling slower and brighter.',
+    narrative: (life) => eventStory(life, 'sunday-market-morning', [
+      'An early walk through the local weekend market left the whole morning feeling slower and brighter.',
+      'I wandered past the produce stalls at the weekend market and came home with fresh fruit and an easier mood.',
+      'Starting the morning at the neighborhood market gave the whole weekend a pleasant rhythm.',
+    ]),
     effects: { happiness: 2, stress: -1 },
   },
   {
@@ -489,7 +511,11 @@ export const expandedLifeEvents: readonly LifeEvent[] = [
     id: 'spontaneous-coffee-friend', ages: [18, 78], category: 'community', probability: .25, cooldown: 5,
     participant: localFriend,
     text: 'A quick coffee stop with a friend turned into a two-hour conversation.',
-    narrative: (_, person) => `I met ${person?.name} for what was supposed to be a twenty-minute coffee and ended up talking until our cups went cold.`,
+    narrative: (life, person) => eventStory(life, 'spontaneous-coffee-friend', [
+      `I met ${person?.name} for what was supposed to be a twenty-minute coffee and ended up talking until our cups went cold.`,
+      `A quick message from ${person?.name} turned into an unplanned afternoon at a corner café.`,
+      `${person?.name} and I grabbed a quiet table for coffee and somehow talked straight through the afternoon.`,
+    ]),
     effects: { happiness: 2, stress: -1 },
   },
   {
@@ -650,7 +676,11 @@ export const expandedLifeEvents: readonly LifeEvent[] = [
     id: 'office-milestone-cake', ages: [19, 66], category: 'career', probability: .24, cooldown: 6,
     eligible: isWorking,
     text: 'The team gathered briefly in the break room to mark a colleague’s work anniversary with cake.',
-    narrative: (life) => `Everyone at ${currentEmployerName(life)} paused for fifteen minutes in the break room to share cake and laugh together before heading back to work.`,
+    narrative: (life) => eventStory(life, 'office-milestone-cake', [
+      `Everyone at ${currentEmployerName(life)} paused for fifteen minutes in the break room to share cake and laugh together before heading back to work.`,
+      `A colleague brought pastries into ${currentEmployerName(life)} to celebrate a milestone, lifting the mood across the whole floor.`,
+      `We took a rare unhurried break at ${currentEmployerName(life)} to mark a teammate’s work anniversary together.`,
+    ]),
     careerEffects: { satisfaction: 2 },
   },
   {
@@ -722,6 +752,11 @@ export const expandedLifeEvents: readonly LifeEvent[] = [
   {
     id: 'budget-review-evening', ages: [20, 70], category: 'finance', probability: .24, cooldown: 6,
     text: 'I sat down for an hour to review my expenses and spotted two small recurring costs I could easily trim.',
+    narrative: (life) => eventStory(life, 'budget-review-evening', [
+      'I sat down for an hour to review my expenses and spotted two small recurring costs I could easily trim.',
+      'Going line by line through my recent spending gave me a much clearer handle on where my money was actually going.',
+      'A quiet evening spent organizing my budget left me feeling more in control of the year ahead.',
+    ]),
     effects: { discipline: 2 },
   },
   {
@@ -850,6 +885,11 @@ export const expandedLifeEvents: readonly LifeEvent[] = [
   {
     id: 'quiet-morning-elder', ages: [65, 110], category: 'life', probability: .26, cooldown: 6,
     text: 'I drank my morning tea by the window while the neighborhood slowly woke up, with no reason to hurry.',
+    narrative: (life) => eventStory(life, 'quiet-morning-elder', [
+      'I drank my morning tea by the window while the neighborhood slowly woke up, with no reason to hurry.',
+      'The house stayed still in the early light while I took my time over breakfast and the morning paper.',
+      'An unhurried start to the morning, listening to the street come alive outside, suited me well.',
+    ]),
     effects: { stress: -2, happiness: 1 },
   },
   {
@@ -861,7 +901,11 @@ export const expandedLifeEvents: readonly LifeEvent[] = [
     id: 'family-visit-elder', ages: [65, 110], category: 'family', probability: .28, cooldown: 5,
     participant: localFamily,
     text: 'A family member dropped by unannounced with something fresh from the bakery.',
-    narrative: (_, person) => `${person?.name} stopped by with pastries and stayed for an unhurried visit that brightened the whole week.`,
+    narrative: (life, person) => eventStory(life, 'family-visit-elder', [
+      `${person?.name} stopped by with pastries and stayed for an unhurried visit that brightened the whole week.`,
+      `${person?.name} came over for the afternoon, and we spent hours catching up over warm tea.`,
+      `Having ${person?.name} drop by for an unhurried visit filled the home with easy conversation.`,
+    ]),
     effects: { happiness: 3 },
   },
   {
@@ -905,6 +949,18 @@ export const expandedLifeEvents: readonly LifeEvent[] = [
   {
     id: 'ordinary-good-day-elder', ages: [65, 110], category: 'life', probability: .26, cooldown: 6,
     text: 'Nothing dramatic happened today — just good food, fresh air, and an easy rhythm from morning to night.',
+    narrative: (life) => eventStory(life, 'ordinary-good-day-elder', [
+      'Nothing dramatic happened today — just good food, fresh air, and an easy rhythm from morning to night.',
+      'The whole day unfolded smoothly without a single rush, leaving me quietly content by evening.',
+      'An ordinary, comfortable day of simple routines turned out to be exactly what I wanted.',
+    ]),
     effects: { happiness: 2, stress: -1 },
   },
 ];
+
+// Calibrate expanded catalog weights so adding 110 events enriches variety without
+// crowding out classic catalog events or eroding quiet-year balance under the 62% gate.
+export const expandedLifeEvents: readonly LifeEvent[] = rawExpandedLifeEvents.map((event) => ({
+  ...event,
+  probability: Number((event.probability * (event.cooldown ? .42 : .55)).toFixed(3)),
+}));
