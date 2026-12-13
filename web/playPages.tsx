@@ -645,8 +645,14 @@ function IdentityPage({ life }: { life: Life }) {
         }} />)}
     </FlatDirectory>
     {selection && !life.pending && !life.notices.length &&
-      <DetailDialog title={identityMenu[selection].title}
-        description={selection === 'sexuality' ? 'Choose how you describe your sexual orientation. Your current dating interest is shown below.' : selection === 'gender' ? 'Choose how your gender identity appears on your profile.' : 'Enter the name you want to use on your profile and in future records.'} question={selection === 'sexuality' ? 'How do you identify?' : undefined} eventCategory="Identity" titleIcon={<Icon name={identityMenu[selection].icon} />} variant="identity"
+      <DetailDialog title={identityMenu[selection].title} mode="decision"
+        description={selection === 'sexuality' ? 'Your dating preferences help determine who can appear as a potential match.' : selection === 'gender' ? 'Choose how your gender identity appears on your profile.' : 'Enter the name you want to use on your profile and in future records.'}
+        question={selection === 'sexuality' ? 'How do you identify?' : undefined}
+        eventCategory="Identity" titleIcon={<Icon name={identityMenu[selection].icon} />} variant="identity"
+        actions={selection !== 'name' && <div className="identity-choices">
+          {identityOptions(life, selection).map(({ value, label, selected, action }) => <Button key={value}
+            kind={selected ? 'primary' : 'plain'} aria-pressed={selected} disabled={busy} onClick={() => void save(action)}>{label}</Button>)}
+        </div>}
         dismissDisabled={busy} onDismiss={() => { if (!busy) { clearMessage(); select(undefined); } }}>
         {selection === 'name' ? <form className="field-grid identity-name-form" onSubmit={(event) => {
           event.preventDefault();
@@ -658,22 +664,19 @@ function IdentityPage({ life }: { life: Life }) {
             onChange={(event) => editName({ ...name, lastName: event.target.value })} /></label>
           {issue && <p>{issue}</p>}
           <Button type="submit" kind="primary" disabled={busy || !!issue}>Save Name</Button>
-        </form> : <div className="identity-choices">
-          {selection === 'sexuality' && <Rows items={[{ label: 'Current dating interest', value: loveInterestLabel(life) }]} />}
-          {identityOptions(life, selection).map(({ value, label, selected, action }) => <Button key={value}
-            kind={selected ? 'primary' : 'plain'} aria-pressed={selected} disabled={busy} onClick={() => void save(action)}>{label}</Button>)}
-        </div>}
+        </form> : selection === 'sexuality' && <Rows items={[{ label: 'Current dating interest', value: loveInterestLabel(life) }]} />}
         <Feedback error={problem} />
       </DetailDialog>}
   </>;
 }
 
-function AppointmentDialog({ title, description, icon, appointments, close, children }: {
+function AppointmentDialog({ title, description, icon, appointments, close, children, mode = 'selection' }: {
   title: string; description: string; icon: Emoji; appointments: Appointment[]; close: () => void; children?: ReactNode;
+  mode?: 'details' | 'selection';
 }) {
   const { busy, problem, dispatch } = useGame();
   return <DetailDialog title={title}
-    description={description} mode="selection" eventCategory="Healthcare" titleIcon={<Icon name={icon} />} variant="healthcare" dismissDisabled={busy} onDismiss={() => { if (!busy) close(); }}>
+    description={description} mode={mode} eventCategory="Healthcare" titleIcon={<Icon name={icon} />} variant="healthcare" dismissDisabled={busy} onDismiss={() => { if (!busy) close(); }}>
     <div className="healthcare-dialog-body">
       <Feedback error={problem} />
       {children}
@@ -759,7 +762,8 @@ function MedicalRecordsPage({ life }: { life: Life }) {
         onClick={() => { clearMessage(); setSelection(item); }} />)}
     </FlatDirectory>
     {selection && view && !life.pending && !life.notices.length &&
-      <AppointmentDialog {...sections[selection]} description={sections[selection].detail} appointments={view.options.map(clinicalAppointment)} close={() => setSelection(undefined)}>
+      <AppointmentDialog {...sections[selection]} description={sections[selection].detail} mode={selection === 'history' ? 'details' : 'selection'}
+        appointments={view.options.map(clinicalAppointment)} close={() => setSelection(undefined)}>
         <Rows items={view.rows} />
       </AppointmentDialog>}
   </>;
@@ -2195,22 +2199,20 @@ function GymPage({ life }: { life: Life }) {
 
 function MindAndBodyPage({ life, go, fromStatistics }: { life: Life; go: Navigate; fromStatistics: boolean }) {
   const { busy, dispatch, problem, clearMessage } = useGame();
-  const [selection, select] = useState<'walk' | 'meditate'>();
+  const [choosingWalk, chooseWalk] = useState(false);
   const [walk, setWalk] = useState(defaultWalk);
-  const walking = selection === 'walk';
   const firstWalkIssue = walkIssue(life, defaultWalk);
   const meditationIssue = wellbeingIssue(life, 'meditate');
-  const issue = walking ? walkIssue(life, walk) : meditationIssue;
-  const action: Action = walking ? { type: 'walk-session', plan: walk } : { type: 'lifestyle', activity: 'meditate' };
+  const issue = choosingWalk ? walkIssue(life, walk) : null;
   const { rest, yoga } = mindAndBodyQuickActions(life);
   const origin = fromStatistics ? 'statistics' : undefined;
   const returnRoute = fromStatistics ? 'mind-body~statistics' : 'mind-body';
   return <>
     <FlatDirectory label="Mind & Body menu">
       <MenuRow title="Walk" detail={firstWalkIssue ?? 'Choose a pace and duration'} icon="walk" opensDialog
-        disabled={busy || !!firstWalkIssue} onClick={() => { clearMessage(); setWalk(defaultWalk); select('walk'); }} />
-      <MenuRow title="Meditate" detail={meditationIssue ?? 'Take a quiet moment'} icon="meditation" opensDialog
-        disabled={busy || !!meditationIssue} onClick={() => { clearMessage(); select('meditate'); }} />
+        disabled={busy || !!firstWalkIssue} onClick={() => { clearMessage(); setWalk(defaultWalk); chooseWalk(true); }} />
+      <MenuRow title="Meditate" detail={meditationIssue ?? 'Take a quiet moment'} icon="meditation"
+        disabled={busy || !!meditationIssue} onClick={() => { clearMessage(); void dispatch({ type: 'lifestyle', activity: 'meditate' }); }} />
       <MenuRow title="Library" detail="Visit the public library" icon="library" chevron onClick={() => go('local-library', returnRoute)} />
       <MenuRow title="Gym" detail="Work out or manage your membership" icon="fitness" chevron onClick={() => go('gym', origin)} />
       <MenuRow title="Diet" detail="Choose how you eat" icon="food" chevron onClick={() => go('diet', origin)} />
@@ -2218,33 +2220,31 @@ function MindAndBodyPage({ life, go, fromStatistics }: { life: Life; go: Navigat
       <LifestyleRows items={[yoga]} life={life} confirm />
       <MenuRow title="Therapy" detail="View mental health appointments" icon="thoughts" chevron onClick={() => go('doctor', returnRoute)} />
     </FlatDirectory>
-    {selection && !life.pending && !life.notices.length && <DetailDialog title={walking ? 'Walk' : 'Meditate'}
-      description={walking ? `Choose a pace and duration for a walk in ${life.character.city}.` : 'Take a few quiet minutes to settle your thoughts.'} mode="confirmation"
+    {choosingWalk && !life.pending && !life.notices.length && <DetailDialog title="Walk"
+      description={`Choose a pace and duration for a walk in ${life.character.city}.`} mode="selection"
       eventCategory="Mind & Body"
-      titleIcon={<Icon name={walking ? 'walk' : 'meditation'} />} variant="activity" dismissDisabled={busy} onDismiss={() => { if (!busy) select(undefined); }}>
+      titleIcon={<Icon name="walk" />} variant="activity" dismissDisabled={busy} onDismiss={() => chooseWalk(false)}>
       <form className="activity-form field-grid" onSubmit={(event) => {
         event.preventDefault();
-        if (!busy && !issue) void dispatch(action).then((ok) => { if (ok) select(undefined); });
+        if (!busy && !issue) void dispatch({ type: 'walk-session', plan: walk }).then((ok) => { if (ok) chooseWalk(false); });
       }}>
-        {walking && <>
-          <label>Pace<select value={walk.pace} onChange={(event) => {
-            const pace = walkPaces.find((option) => option === event.target.value);
-            if (!pace) return;
-            const minutes = !walkIssue(life, { ...walk, pace }) ? walk.minutes : walkMinutes.find((minutes) => !walkIssue(life, { pace, minutes }));
-            if (minutes) setWalk({ pace, minutes });
-          }}>
-            {walkPaces.map((pace) => <option key={pace} disabled={!walkMinutes.some((minutes) => !walkIssue(life, { pace, minutes }))}>{pace}</option>)}
-          </select></label>
-          <label>Duration<select value={walk.minutes} onChange={(event) => {
-            const minutes = walkMinutes.find((option) => option === Number(event.target.value));
-            if (minutes) setWalk({ ...walk, minutes });
-          }}>
-            {walkMinutes.map((minutes) => <option key={minutes} value={minutes} disabled={!!walkIssue(life, { ...walk, minutes })}>{minutes} minutes</option>)}
-          </select></label>
-        </>}
+        <label>Pace<select value={walk.pace} onChange={(event) => {
+          const pace = walkPaces.find((option) => option === event.target.value);
+          if (!pace) return;
+          const minutes = !walkIssue(life, { ...walk, pace }) ? walk.minutes : walkMinutes.find((minutes) => !walkIssue(life, { pace, minutes }));
+          if (minutes) setWalk({ pace, minutes });
+        }}>
+          {walkPaces.map((pace) => <option key={pace} disabled={!walkMinutes.some((minutes) => !walkIssue(life, { pace, minutes }))}>{pace}</option>)}
+        </select></label>
+        <label>Duration<select value={walk.minutes} onChange={(event) => {
+          const minutes = walkMinutes.find((option) => option === Number(event.target.value));
+          if (minutes) setWalk({ ...walk, minutes });
+        }}>
+          {walkMinutes.map((minutes) => <option key={minutes} value={minutes} disabled={!!walkIssue(life, { ...walk, minutes })}>{minutes} minutes</option>)}
+        </select></label>
         {issue && <p className="healthcare-hint" role="status">{issue}</p>}
         <Feedback error={problem} />
-        <Button type="submit" kind="primary" disabled={busy || !!issue}>{walking ? 'Start Walk' : 'Meditate'}</Button>
+        <Button type="submit" kind="primary" disabled={busy || !!issue}>Start Walk</Button>
       </form>
     </DetailDialog>}
   </>;

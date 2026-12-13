@@ -97,7 +97,7 @@ function CrimePage({ life, go }: { life: Life; go: Navigate }) {
       </div>
     </DetailDialog>}
     {outcome && <DetailDialog title={outcome.incident.outcome === 'failed' ? 'Attempt Unsuccessful' : 'Incident Recorded'}
-      description={incidentStory(outcome.incident)} mode="outcome" eventCategory="Crime" titleIcon={<Icon name={crimeIcons[outcome.incident.offense]} />}
+      description={incidentStory(outcome.incident)} mode="outcome" eventCategory="Crime"
       onDismiss={() => setOutcome(undefined)}>
       <ResultDialogBars bars={outcome.bars} />
     </DetailDialog>}

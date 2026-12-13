@@ -24,45 +24,42 @@ export function ResultDialogBars({ bars }: { bars?: readonly ActivityResultBar[]
   </div>;
 }
 
-export function DetailDialog({
-  title,
-  description,
-  question,
-  mode = 'selection',
-  onDismiss,
-  dismissDisabled = false,
-  children,
-  eventKey,
-  eventCategory,
-  special,
-  identity,
-  variant,
-  titleIcon,
-  heroIcon,
-  actions,
-  footer,
-}: {
+type DialogContent = {
   title: string;
   description: string;
-  question?: string;
-  mode?: 'decision' | 'confirmation' | 'outcome' | 'selection' | 'details';
-  onDismiss?: () => void;
   dismissDisabled?: boolean;
-  children: ReactNode;
+  children?: ReactNode;
   eventKey?: string;
-  special?: PopupSpecial;
-  identity?: ReactNode;
   eventCategory: string;
+  special?: PopupSpecial;
   variant?: PopupVariant;
+};
+
+type OutcomeDialog = {
+  mode: 'outcome';
+  onDismiss: () => void;
+};
+
+type DecisionDialog = {
+  mode?: 'decision' | 'confirmation' | 'selection' | 'details';
+  onDismiss?: () => void;
+  question?: string;
+  identity?: ReactNode;
   titleIcon?: ReactNode;
   heroIcon?: ReactNode;
   actions?: ReactNode;
   footer?: ReactNode;
-}) {
+};
+
+export function DetailDialog(props: DialogContent & (OutcomeDialog | DecisionDialog)) {
+  const { title, description, children, eventKey, eventCategory, special, variant, onDismiss, dismissDisabled } = props;
+  const mode = props.mode ?? 'selection';
+  const decision = props.mode === 'outcome' ? undefined : props;
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const id = useId();
   const descriptionId = `${id}-description`;
+  const dismissalId = `${id}-dismissal`;
   const dismiss = dismissDisabled ? undefined : onDismiss;
 
   useEffect(() => {
@@ -79,7 +76,7 @@ export function DetailDialog({
 
   const categoryLabel = resolvePopupCategory(eventCategory, variant, special);
   const theme = resolvePopupTheme(categoryLabel, variant, special);
-  const showFloatingClose = Boolean(onDismiss && special !== 'death');
+  const showFloatingClose = Boolean(decision && onDismiss && special !== 'death');
   const cancel = mode === 'confirmation' && onDismiss &&
     <Button kind="plain" disabled={dismissDisabled} onClick={dismiss}>Cancel</Button>;
   const style = {
@@ -97,9 +94,13 @@ export function DetailDialog({
     data-event-kind={special}
     data-popup-mode={mode}
     aria-labelledby={id}
-    aria-describedby={descriptionId}
+    aria-describedby={decision ? descriptionId : `${descriptionId} ${dismissalId}`}
     onCancel={(event) => { event.preventDefault(); dismiss?.(); }}
     onClick={(event) => {
+      if (!decision) {
+        dismiss?.();
+        return;
+      }
       if (event.target !== event.currentTarget) return;
       const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
       if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) dismiss?.();
@@ -111,32 +112,32 @@ export function DetailDialog({
       disabled={dismissDisabled}
       onClick={dismiss}>×</button>}
     <div className="popup-shell">
-      {categoryLabel && <div className="popup-banner-wrap">
+      {decision && categoryLabel && <div className="popup-banner-wrap">
         <p className="popup-category-banner">{categoryLabel}</p>
       </div>}
       <div className="popup-main">
         <header className="detail-dialog-header popup-header">
-          {heroIcon && <span className="popup-hero-icon" aria-hidden="true">{heroIcon}</span>}
+          {decision?.heroIcon && <span className="popup-hero-icon" aria-hidden="true">{decision.heroIcon}</span>}
           <h2 id={id} ref={heading} tabIndex={-1} className="popup-title">
-            {titleIcon && <span className="popup-title-icon" aria-hidden="true">{titleIcon}</span>}
+            {decision?.titleIcon && <span className="popup-title-icon" aria-hidden="true">{decision.titleIcon}</span>}
             <span>{title}</span>
           </h2>
           <p id={descriptionId} className="popup-description">{description}</p>
-          {question && !actions && <p className="popup-question">{question}</p>}
+          {!decision && <span id={dismissalId} hidden>Press Escape or click to dismiss.</span>}
+          {decision?.question && !decision.actions && <p className="popup-question">{decision.question}</p>}
         </header>
-        {identity}
+        {decision?.identity}
         <div className="detail-dialog-body popup-body">
           {children}
-          {(actions || (mode === 'outcome' && onDismiss) || (cancel && !footer)) && <div className="popup-actions">
-            {question && actions && <p className="popup-question">{question}</p>}
-            {actions ?? (mode === 'outcome' && onDismiss &&
-              <Button kind="primary" disabled={dismissDisabled} onClick={dismiss}>Continue</Button>)}
-            {!footer && cancel}
+          {decision && (decision.actions || (cancel && !decision.footer)) && <div className="popup-actions">
+            {decision.question && decision.actions && <p className="popup-question">{decision.question}</p>}
+            {decision.actions}
+            {!decision.footer && cancel}
           </div>}
         </div>
       </div>
-      {footer}
-      {footer && cancel && <div className="popup-footer-actions">{cancel}</div>}
+      {decision?.footer}
+      {decision?.footer && cancel && <div className="popup-footer-actions">{cancel}</div>}
     </div>
   </dialog>;
 }

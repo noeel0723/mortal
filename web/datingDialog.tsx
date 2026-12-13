@@ -14,8 +14,8 @@ export function DatingDialog({ source, life, busy, onClose, search }: {
 }) {
   const [preferences, setPreferences] = useState<DatingPreferences>(defaultDatingPreferences);
   return <DetailDialog title={datingApps[source].label}
-    description={`Set your preferences before searching for a match in ${life.character.city}.`} question="What kind of person are you looking for?" eventCategory="Love" variant="activity"
-    titleIcon={<Icon name={datingApps[source].icon} />} onDismiss={onClose}>
+    description={`Set your preferences before searching for a match in ${life.character.city}.`} eventCategory="Love" variant="activity"
+    titleIcon={<Icon name={datingApps[source].icon} />} dismissDisabled={busy} onDismiss={onClose}>
     <form className="activity-form field-grid" onSubmit={(event) => {
       event.preventDefault();
       if (!busy) search(preferences);
