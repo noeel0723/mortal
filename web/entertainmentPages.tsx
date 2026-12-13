@@ -224,13 +224,13 @@ export function EntertainmentPageView({ life, page, detail, go }: { life: Life; 
     {cinema && options.length > 0 && <p className="play-empty">{cinemaVenue(life.character.city)} · {life.character.city}</p>}
     {selected && !outingModal && !life.pending && !life.notices.length && <DetailDialog
       title={selected.title}
+      description={selected.description} mode="confirmation"
       eventCategory={cinema ? 'Cinema' : 'Entertainment'}
       variant="recreation"
       heroIcon={<Icon name={selected.icon} />}
-      onDismiss={() => { if (!busy) setSelected(undefined); }}>
+      dismissDisabled={busy} onDismiss={() => { if (!busy) setSelected(undefined); }}>
       <div className="ent-confirm">
         {selected.subtitle && <p className="ent-confirm-subtitle">{selected.subtitle}</p>}
-        <p className="recreation-subtitle">{selected.description}</p>
         <div className="recreation-cost-box">
           <p className="recreation-cost-main">
             <span className="recreation-cost-label">{selected.priceLabel}: </span>

@@ -82,10 +82,10 @@ function VictimPage({ life, entry, go }: { life: Life; entry: VictimIncident; go
       offender && civilClaimAmount(entry) > 0 && <Button kind="primary" disabled={busy || blocked(life) || !!issue}
         onClick={() => { clearMessage(); setConfirm(true); }}>File a Civil Claim</Button>}
     {offender && !claim && issue && <Feedback notice={issue} />}
-    {confirm && <DetailDialog title="File a Civil Claim" titleIcon={<Icon name="court" />}
-      eventCategory="Justice" variant="crime" onDismiss={() => { if (!busy) setConfirm(false); }}>
+    {confirm && <DetailDialog title="File a Civil Claim"
+      description="You can ask the civil court to review the documented loss from this incident." mode="confirmation" titleIcon={<Icon name="court" />}
+      eventCategory="Justice" variant="crime" dismissDisabled={busy} onDismiss={() => { if (!busy) setConfirm(false); }}>
       <div className="crime-confirm">
-        <p className="crime-description">File a civil claim for the outstanding documented loss from this incident.</p>
         <div className="recreation-cost-box">
           <p className="recreation-cost-main">
             <span className="recreation-cost-label">Claim amount: </span>
@@ -150,6 +150,7 @@ function CivilPage({ life, entry }: { life: Life; entry: CivilCase }) {
       key: String(index), label: `Payment · ${year}`, value: money(amount),
     }))} />}
     {dialog && <DetailDialog title={dialog === 'payment' ? 'Pay Civil Award' : dialog === 'counsel' ? 'Confirm Representation' : 'Confirm Settlement'}
+      description={dialog === 'payment' ? 'Choose how much to pay toward the outstanding civil award.' : dialog === 'counsel' ? 'Review the fee for having a representative handle this civil case.' : 'Review the proposed amount before settling this civil dispute.'} mode="confirmation"
       titleIcon={<Icon name={dialog === 'payment' ? 'bank' : dialog === 'counsel' ? 'support' : 'court'} />}
       eventCategory="Justice" variant="crime" onDismiss={close}>
       <div className="crime-confirm">

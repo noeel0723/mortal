@@ -55,7 +55,8 @@ function VetDialog({ life, pet, service, diagnosis, severity, chronic, close, do
   const condition = (service === 'procedure' || service === 'treatment') && active ? { id: active.id, onsetYear: active.onsetYear } : undefined;
   const payer = quote.payer === 'self' ? 'You' : findContact(life, quote.payer)?.name ?? 'Caregiver';
   const heading = serviceTitle(service, quote.title, severity, chronic);
-  return <DetailDialog title={heading} eventCategory="Pets" titleIcon={<Icon name="medical" />} variant="activity" onDismiss={close}>
+  return <DetailDialog title={heading}
+    description={`Review veterinary care for ${pet.name}. ${service === 'procedure' && quote.procedure ? quote.procedure.benefit : veterinaryCatalog[service].detail}`} eventCategory="Pets" titleIcon={<Icon name="medical" />} variant="activity" onDismiss={close}>
     <form className="activity-form field-grid" onSubmit={(event) => {
       event.preventDefault();
       if (busy || quote.issue) return;
@@ -66,7 +67,6 @@ function VetDialog({ life, pet, service, diagnosis, severity, chronic, close, do
           close();
         });
     }}>
-      <p>{service === 'procedure' && quote.procedure ? quote.procedure.benefit : veterinaryCatalog[service].detail}</p>
       {service === 'procedure' && <p>{Math.round(quote.procedureRisk * 100)}% in-game chance of a temporary health setback.</p>}
       <label>Clinic<select value={provider} onChange={(event) => choose(event.target.value)}>
         {clinics.map((clinic) => <option key={clinic.id} value={clinic.id}>

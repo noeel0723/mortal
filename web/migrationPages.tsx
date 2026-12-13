@@ -31,50 +31,72 @@ import { Button, Feedback, Icon, Rows } from './ui';
 type MigrationPageId = 'emigrate' | 'move-abroad' | 'immigration-applications' | 'residency' | 'citizenship' | 'migration-history';
 const titleCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-function ApplyDialog({ life, destination, returning, close }: { life: Life; destination: City; returning: boolean; close: () => void }) {
+function MoveAbroadDialog({ life, returning, close }: { life: Life; returning: boolean; close: () => void }) {
   const { dispatch, busy, problem } = useGame();
-  const [pathway, setPathway] = useState<MigrationPath>(returning && isCitizen(life, countryOf(destination)) ? 'returning' : 'employment');
+  const regions = countryIds.filter((id) => id !== countryOf(life.character.city));
+  const defaultCountry = (returning ? regions.find((id) => isCitizen(life, id)) : undefined) ?? regions[0];
+  const [selectedCountry, setSelectedCountry] = useState<CountryId | undefined>(defaultCountry);
+  const country = selectedCountry && regions.includes(selectedCountry) ? selectedCountry : defaultCountry;
+  const cities = country ? countryCities(country) : [];
+  const [selectedCity, setSelectedCity] = useState<City | undefined>(cities[0]);
+  const destination = selectedCity && cities.includes(selectedCity) ? selectedCity : cities[0];
+  const [pathway, setPathway] = useState<MigrationPath>(
+    returning && country && isCitizen(life, country) ? 'returning' : 'employment',
+  );
+  if (!country || !destination) return null;
   const quote = immigrationQuote(life, destination, pathway);
-  return <DetailDialog title={`Move to ${destination}`} eventCategory="Immigration" titleIcon={<Icon name="world" />} variant="activity" onDismiss={close}>
+  return <DetailDialog
+    title={returning ? 'Plan a Voluntary Return' : 'Move Abroad'}
+    description={returning ? 'Choose where to return and how you’ll apply to live there.' : `Plan a move from ${life.character.city} and choose the basis for your application.`}
+    eventCategory="Immigration"
+    titleIcon={<Icon name="world" />}
+    variant="activity"
+    dismissDisabled={busy} onDismiss={() => { if (!busy) close(); }}
+  >
     <form className="activity-form field-grid" onSubmit={(event) => {
       event.preventDefault();
       if (!busy && !quote.issue) void dispatch({ type: 'immigration-apply', city: destination, pathway }).then((ok) => { if (ok) close(); });
     }}>
-      <label>Immigration pathway<select value={pathway} onChange={(event) => setPathway(event.target.value as MigrationPath)}>
-        {migrationPaths.map((path) => <option key={path} value={path}>{migrationPathLabels[path]}</option>)}
-      </select></label>
+      <label>Destination country
+        <select value={country} onChange={(event) => {
+          const nextCountry = regions.find((id) => id === event.target.value);
+          if (!nextCountry) return;
+          setSelectedCountry(nextCountry);
+          setSelectedCity(countryCities(nextCountry)[0]);
+          if (returning && isCitizen(life, nextCountry)) setPathway('returning');
+          else if (pathway === 'returning' && !isCitizen(life, nextCountry)) setPathway('employment');
+        }}>
+          {regions.map((id) => <option key={id} value={id}>{countries[id].name}</option>)}
+        </select>
+      </label>
+      <label>Destination city
+        <select value={destination} onChange={(event) => {
+          const nextCity = cities.find((item) => item === event.target.value);
+          if (nextCity) setSelectedCity(nextCity);
+        }}>
+          {cities.map((item) => <option key={item} value={item}>{item}</option>)}
+        </select>
+        <small>{cityInfo(destination).description}</small>
+      </label>
+      <label>Immigration pathway
+        <select value={pathway} onChange={(event) => setPathway(event.target.value as MigrationPath)}>
+          {migrationPaths.map((path) => <option key={path} value={path}>{migrationPathLabels[path]}</option>)}
+        </select>
+      </label>
       <Rows items={[
-        { label: 'Destination', value: countries[quote.country].name }, { label: 'Application fee', value: money(quote.fee) },
+        { label: 'Application fee', value: money(quote.fee) },
         { label: 'Minimum reserves after fees', value: money(quote.funds) },
         ...(quote.family ? [{ label: 'Sponsor', value: quote.family.name }] : []),
         ...(quote.prospect ? [{ label: pathway === 'education' ? 'Eligible program' : 'Matching vacancy', value: quote.prospect }] : []),
       ]} />
-      {requiresEvidence({ pathway }) && <p>{pathway === 'employment' ?
+      {requiresEvidence({ pathway }) && <p className="healthcare-hint">{pathway === 'employment' ?
         'Secure a conditional job offer and any required credential recognition before moving.' :
         'Secure an admission offer and verify your tuition funding before moving.'}</p>}
-      {quote.issue && <p role="status">{quote.issue}</p>}
+      {quote.issue && <p className="healthcare-hint" role="status">{quote.issue}</p>}
       <Feedback error={problem} />
-      <Button type="submit" kind="primary" disabled={busy || !!quote.issue}>Submit Application</Button>
+      <Button type="submit" icon="world" kind="primary" disabled={busy || !!quote.issue}>Submit Application</Button>
     </form>
   </DetailDialog>;
-}
-
-function MoveAbroad({ life, returning }: { life: Life; returning: boolean }) {
-  const [country, setCountry] = useState<CountryId>();
-  const [city, setCity] = useState<City>();
-  const regions = countryIds.filter((id) => id !== countryOf(life.character.city));
-  return <>
-    <div className="migration-form field-grid"><label>Destination country
-      <select value={country ?? ''} onChange={(event) => { setCountry(regions.find((id) => id === event.target.value)); setCity(undefined); }}>
-        <option value="">Choose a country</option>
-        {regions.map((id) => <option key={id} value={id}>{countries[id].name}</option>)}
-      </select></label></div>
-    {country && <FlatDirectory label="Destination cities">
-      {countryCities(country).map((destination) => <MenuRow key={destination} icon="location" title={destination}
-        detail={cityInfo(destination).description} opensDialog onClick={() => setCity(destination)} />)}
-    </FlatDirectory>}
-    {city && !life.notices.length && !life.pending && <ApplyDialog life={life} destination={city} returning={returning} close={() => setCity(undefined)} />}
-  </>;
 }
 
 function ConfirmMove({ life, application, close }: { life: Life; application: ImmigrationApplication; close: () => void }) {
@@ -86,7 +108,8 @@ function ConfirmMove({ life, application, close }: { life: Life; application: Im
   const pets = fullQuote.pets.items.filter(({ pet }) => !excludedPets.includes(pet.id)).map(({ pet }) => pet.id);
   const quote = excludedPets.length ? emigrationQuote(life, application, members, vehicles, pets) : fullQuote;
   const pick = (ids: string[], id: string, checked: boolean) => checked ? [...ids, id] : ids.filter((entry) => entry !== id);
-  return <DetailDialog title={`Confirm Move to ${application.city}`} eventCategory="Immigration" titleIcon={<Icon name="world" />} variant="activity" onDismiss={close}>
+  return <DetailDialog title={`Confirm Move to ${application.city}`}
+    description={`Review the cost of moving to ${application.city} and who or what can come with you.`} mode="confirmation" eventCategory="Immigration" titleIcon={<Icon name="world" />} variant="activity" onDismiss={close}>
     <form className="activity-form field-grid" onSubmit={(event) => {
       event.preventDefault();
       if (!quote.issue && !busy) void dispatch({ type: 'emigrate', id: application.id, members, vehicles, pets }).then((ok) => { if (ok) close(); });
@@ -145,6 +168,7 @@ function EvidenceDialog({ life, entry, close }: { life: Life; entry: Immigration
   const program = programs.find((item) => item.id === id);
   const destination = policyForCity(entry.city).education;
   return <DetailDialog title={employment ? 'Interview for a Conditional Offer' : 'Admission & Tuition Funding'}
+    description={employment ? `Choose a vacancy in ${entry.city} and review its interview question.` : `Choose a program in ${entry.city} and check how you could fund your tuition after moving.`}
     eventCategory={employment ? 'Career' : 'Education'}
     titleIcon={<Icon name={employment ? 'work' : 'university'} />} variant="activity" onDismiss={close}>
     <form className="activity-form field-grid" onSubmit={(event) => {
@@ -259,31 +283,66 @@ function Applications({ life }: { life: Life }) {
   </>;
 }
 
-function ResidencyPage({ life, go }: { life: Life; go: Navigate }) {
-  const { busy, dispatch } = useGame();
+function ResidencyDialog({ life, close, openReturn }: { life: Life; close: () => void; openReturn: () => void }) {
+  const { busy, dispatch, problem } = useGame();
   const current = currentResidency(life);
   const residentOptions = (['renew', 'permanent'] as const).map((service) => ({ service, ...residenceServiceQuote(life, service) }));
   const dependents = allContacts(life).filter((person) => life.social.parents[person.id]?.includes('self'))
     .map((person) => ({ person, ...dependentResidenceQuote(life, person) })).filter(({ eligible }) => eligible);
-  return <>
-    <section className="play-group"><h2>{countries[current.country].name}</h2><div className="play-group-content"><Rows items={[
-      { label: 'Status', value: current.type }, { label: 'Continuous residence', value: `${current.years} years` },
-      { label: 'Arrival year', value: current.residence?.arrived ?? life.character.birthYear },
-      ...(current.residence?.expires ? [{ label: 'Permit expires', value: current.residence.expires }] : []),
-    ]} />
-    {current.residence?.type === 'temporary' && current.type !== 'Citizen' && residentOptions.map(({ service, fee, issue }) =>
-      <MenuRow key={service} title={service === 'renew' ? 'Renew or Regularize Permit' : 'Apply for Permanent Residency'} icon="passport"
-        detail={issue ?? `Fee ${money(fee)}`} disabled={busy || !!issue} onClick={() => void dispatch({ type: 'residency-service', service })} />)}
-    {current.type === 'Expired Residency' && <MenuRow title="Plan a Voluntary Return" icon="world" chevron onClick={() => go('move-abroad', 'residency')} />}
-    {current.type === 'Expired Residency' && <p className="play-empty">Renew to restore public resident coverage and eligibility for a new job or university program.</p>}
-    </div></section>
-    {dependents.length > 0 && <section className="play-group"><h2>Dependent Permits</h2><div className="play-group-content">
-      {dependents.map(({ person, fee, issue, residence }) => <MenuRow key={person.id} title={`Renew ${person.name}’s Permit`}
-        icon="passport" detail={`${residence?.status} · ${issue ?? `Pay ${money(fee)} to renew`}`} disabled={busy || !!issue}
-        onClick={() => void dispatch({ type: 'residency-service', service: 'renew', member: person.id })} />)}
-    </div></section>}
-    <RecognitionChoices life={life} />
-  </>;
+  const recognitions = regulatedProfessions.flatMap((profession) => life.academic.qualifications.flatMap(({ programId }) => {
+    const quote = recognitionQuote(life, profession, programId);
+    return quote.relevant ? [{ ...quote, profession, programId }] : [];
+  }));
+  const showTempServices = current.residence?.type === 'temporary' && current.type !== 'Citizen';
+  return <DetailDialog
+    title="Residency"
+    description={`Review your current status in ${countries[current.country].name} and any residency options available to you.`} mode="details"
+    eventCategory="Immigration"
+    titleIcon={<Icon name="home" />}
+    variant="activity"
+    dismissDisabled={busy} onDismiss={() => { if (!busy) close(); }}
+  >
+    <div className="activity-form field-grid">
+      <Rows items={[
+        { label: 'Country', value: countries[current.country].name },
+        { label: 'Status', value: current.type },
+        { label: 'Continuous residence', value: `${current.years} ${current.years === 1 ? 'year' : 'years'}` },
+        { label: 'Arrival year', value: current.residence?.arrived ?? life.character.birthYear },
+        ...(current.residence?.expires ? [{ label: 'Permit expires', value: current.residence.expires }] : []),
+      ]} />
+      {current.type === 'Expired Residency' && (
+        <p className="healthcare-hint">Renew to restore public resident coverage and eligibility for a new job or university program.</p>
+      )}
+      {(showTempServices || current.type === 'Expired Residency' || dependents.length > 0 || recognitions.length > 0) && (
+        <div className="event-options">
+          {showTempServices && residentOptions.map(({ service, fee, issue }) => (
+            <Button key={service} icon="passport" kind="primary" disabled={busy || !!issue}
+              onClick={() => void dispatch({ type: 'residency-service', service }).then((ok) => { if (ok) close(); })}>
+              {`${service === 'renew' ? 'Renew or Regularize Permit' : 'Apply for Permanent Residency'} · ${money(fee)}`}
+            </Button>
+          ))}
+          {current.type === 'Expired Residency' && (
+            <Button icon="world" kind="primary" disabled={busy} onClick={openReturn}>Plan a Voluntary Return</Button>
+          )}
+          {dependents.map(({ person, fee, issue }) => (
+            <Button key={person.id} icon="passport" kind="primary" disabled={busy || !!issue}
+              onClick={() => void dispatch({ type: 'residency-service', service: 'renew', member: person.id }).then((ok) => { if (ok) close(); })}>
+              {`Renew ${person.name}’s Permit · ${money(fee)}`}
+            </Button>
+          ))}
+          {recognitions.map(({ profession, programId, credential, fee, issue, recognized }) => (
+            <Button key={`${profession}-${programId}`} icon="university" kind="primary" disabled={busy || !!issue}
+              onClick={() => void dispatch({ type: 'recognize-qualification', profession, credential: programId }).then((ok) => { if (ok) close(); })}>
+              {recognized
+                ? `${professions[profession].title} · Recognized`
+                : `${professions[profession].title} · ${credential?.title} · ${money(fee)}`}
+            </Button>
+          ))}
+        </div>
+      )}
+      <Feedback error={problem} />
+    </div>
+  </DetailDialog>;
 }
 
 function CitizenshipPage({ life, go }: { life: Life; go: Navigate }) {
@@ -301,7 +360,8 @@ function CitizenshipPage({ life, go }: { life: Life; go: Navigate }) {
       <MenuRow title="Manage Passports" detail={passportStatus(life) === 'Valid' ? undefined : `Selected passport · ${passportStatus(life)}`}
         icon="passport" chevron onClick={() => go('passport', 'citizenship')} />
     </div></section>
-    {open && !life.notices.length && <DetailDialog title={`Citizenship in ${countries[quote.country].name}`} eventCategory="Immigration" titleIcon={<Icon name="world" />} variant="activity" onDismiss={() => show(false)}>
+    {open && !life.notices.length && <DetailDialog title={`Citizenship in ${countries[quote.country].name}`}
+      description={`Review the application fee and eligibility for citizenship in ${countries[quote.country].name}.`} mode="confirmation" eventCategory="Immigration" titleIcon={<Icon name="world" />} variant="activity" onDismiss={() => show(false)}>
       <form className="activity-form field-grid" onSubmit={(event) => {
         event.preventDefault();
         if (!busy && !quote.issue) void dispatch({ type: 'naturalize', release }).then((ok) => { if (ok) show(false); });
@@ -349,19 +409,44 @@ function MigrationHistory({ life }: { life: Life }) {
   </>;
 }
 
-export function MigrationPage({ life, page, detail, go }: { life: Life; page: MigrationPageId; detail?: string; go: Navigate }) {
-  switch (page) {
-    case 'move-abroad': return <MoveAbroad life={life} returning={detail === 'residency'} />;
-    case 'immigration-applications': return <Applications life={life} />;
-    case 'residency': return <ResidencyPage life={life} go={go} />;
-    case 'citizenship': return <CitizenshipPage life={life} go={go} />;
-    case 'migration-history': return <MigrationHistory life={life} />;
-    case 'emigrate': return <FlatDirectory label="Emigrate menu">
-      <MenuRow title="Move Abroad" detail="Choose a country, city, and immigration pathway" icon="world" chevron onClick={() => go('move-abroad')} />
+type EmigratePopup = 'move-abroad' | 'voluntary-return' | 'residency';
+
+function EmigrateMenu({ life, go, initialPopup, onClosePopup }: {
+  life: Life; go: Navigate; initialPopup?: EmigratePopup; onClosePopup?: () => void;
+}) {
+  const [popup, setPopup] = useState<EmigratePopup | undefined>(initialPopup);
+  const closePopup = () => {
+    setPopup(undefined);
+    onClosePopup?.();
+  };
+  return <>
+    <FlatDirectory label="Emigrate menu">
+      <MenuRow title="Move Abroad" detail="Choose a country, city, and immigration pathway" icon="world" opensDialog onClick={() => setPopup('move-abroad')} />
       <MenuRow title="Immigration Applications" detail="Review decisions and complete an approved move" icon="files" chevron onClick={() => go('immigration-applications')} />
-      <MenuRow title="Residency" detail={currentResidency(life).type} icon="home" chevron onClick={() => go('residency')} />
+      <MenuRow title="Residency" detail={currentResidency(life).type} icon="home" opensDialog onClick={() => setPopup('residency')} />
       <MenuRow title="Citizenship" detail="Review nationality records and naturalization" icon="passport" chevron onClick={() => go('citizenship')} />
       <MenuRow title="Migration History" detail="Review moves between countries" icon="history" chevron onClick={() => go('migration-history')} />
-    </FlatDirectory>;
+    </FlatDirectory>
+    {(popup === 'move-abroad' || popup === 'voluntary-return') && !life.notices.length && !life.pending && (
+      <MoveAbroadDialog life={life} returning={popup === 'voluntary-return'} close={closePopup} />
+    )}
+    {popup === 'residency' && !life.notices.length && !life.pending && (
+      <ResidencyDialog life={life} close={closePopup} openReturn={() => setPopup('voluntary-return')} />
+    )}
+  </>;
+}
+
+export function MigrationPage({ life, page, detail, go }: { life: Life; page: MigrationPageId; detail?: string; go: Navigate }) {
+  switch (page) {
+    case 'move-abroad':
+      return <EmigrateMenu life={life} go={go}
+        initialPopup={detail === 'residency' ? 'voluntary-return' : 'move-abroad'}
+        onClosePopup={() => go('emigrate', undefined, true)} />;
+    case 'residency':
+      return <EmigrateMenu life={life} go={go} initialPopup="residency" onClosePopup={() => go('emigrate', undefined, true)} />;
+    case 'immigration-applications': return <Applications life={life} />;
+    case 'citizenship': return <CitizenshipPage life={life} go={go} />;
+    case 'migration-history': return <MigrationHistory life={life} />;
+    case 'emigrate': return <EmigrateMenu life={life} go={go} />;
   }
 }

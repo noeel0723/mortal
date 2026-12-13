@@ -260,10 +260,11 @@ export function RecreationTogetherDialog({ life, onDismiss, person, initialActiv
   if (life.pending || life.notices.length > 0) return null;
   return <DetailDialog
     title="Recreation Together"
+    description={person ? `Plan something to do with ${person.name} and check the cost before sending an invitation.` : 'Pick something to do together, then choose whom to invite.'}
     eventCategory="Entertainment"
     variant="recreation"
     titleIcon={<Icon name="together" />}
-    onDismiss={() => { if (!busy) onDismiss(); }}>
+    dismissDisabled={busy} onDismiss={() => { if (!busy) onDismiss(); }}>
     <SharedOutingForm
       life={life}
       person={person}
@@ -339,12 +340,12 @@ export function RecreationInvitationDialog({ life, onDismiss }: { life: Life; on
 
   return <DetailDialog
     title="Recreation Invitation"
+    description={invitationNarrative(life, invitation)} mode="decision"
     eventCategory="Entertainment"
     variant="recreation"
     titleIcon={<Icon name="loveLetter" />}
-    onDismiss={() => { if (!busy) onDismiss(); }}>
+    dismissDisabled={busy} onDismiss={() => { if (!busy) onDismiss(); }}>
     <div className="ent-confirm">
-      <p className="recreation-invite-text">{invitationNarrative(life, invitation)}</p>
       <div className="recreation-cost-box" aria-live="polite">
         <p className="recreation-cost-main">
           <span className="recreation-cost-label">Cost: </span>
@@ -409,7 +410,8 @@ export function ProjectShareDialog({ life, onDismiss, project, person }: {
   const selectedGuest = person ?? guests.find(({ id }) => id === selection) ??
     guests.find((guest) => project && !projectSharingIssue(life, project, guest)) ?? guests[0];
   const issue = selectedProject && selectedGuest ? projectSharingIssue(life, selectedProject, selectedGuest) : 'Choose a completed project and a contact.';
-  return <DetailDialog title="Share a Creative Project" eventCategory="Relationships" titleIcon={<Icon name="art" />} variant="activity" onDismiss={onDismiss}>
+  return <DetailDialog title="Share a Creative Project"
+    description={person ? `Choose a finished project to show ${person.name}.` : project ? `Choose someone to show “${project.title}” to.` : 'Choose a finished project and someone you’d like to show it to.'} eventCategory="Relationships" titleIcon={<Icon name="art" />} variant="activity" onDismiss={onDismiss}>
     <form className="activity-form field-grid" onSubmit={(event) => {
       event.preventDefault();
       if (!busy && !issue && selectedGuest && selectedProject) void dispatch({
@@ -449,18 +451,18 @@ export function ContactActivities({ life, person, timeOptions, children }: {
           onClick={() => { clearMessage(); setDialog('project'); }} />}
       </FlatDirectory>
     </section>}
-    {dialog === 'time' && !life.pending && !life.notices.length && <DetailDialog title="Spend Time Together" eventCategory={category}
+    {dialog === 'time' && !life.pending && !life.notices.length && <DetailDialog title="Spend Time Together"
+      description={`Choose how you’d like to spend time with ${person.name}.`} eventCategory={category}
       titleIcon={<Icon name="together" />} variant="activity" onDismiss={() => setDialog(undefined)}
       identity={<div className="detail-identity gift-identity">
         <Portrait appearance={person.appearance} age={person.age} gender={person.gender} focusFace label={`Portrait of ${person.name}`} />
         <div><strong>{person.name}</strong><p>{contactRole(person, life)}</p></div>
       </div>}>
       <div className="event-options">
-        {timeOptions.map(({ label, icon, detail, action }) => <div key={label} className="relationship-choice">
-          <Button icon={icon} kind="primary" disabled={busy}
+        {timeOptions.map(({ label, icon, action }) => (
+          <Button key={label} icon={icon} kind="primary" disabled={busy}
             onClick={() => void dispatch(action).then((saved) => { if (saved) setDialog(undefined); })}>{label}</Button>
-          {detail && <small>{detail}</small>}
-        </div>)}
+        ))}
         {outing && <Button icon="together" kind="primary" disabled={busy} onClick={() => setDialog('outing')}>Choose an Outing</Button>}
       </div>
     </DetailDialog>}

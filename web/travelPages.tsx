@@ -81,12 +81,12 @@ function BookingDialog({ life, city, close }: { life: Life; city: City; close: (
     candidates.length ? 'Select who you want to invite.' : 'No eligible companions are available in your city.' : null;
   const issue = selectionIssue ?? quote.issue;
   const alone = plan.group === 'solo';
-  return <DetailDialog title={`Vacation in ${city}`} eventCategory="Travel" titleIcon={<Icon name="vacation" />} variant="activity" onDismiss={() => { if (!busy) close(); }}>
+  return <DetailDialog title={`Vacation in ${city}`}
+    description={`Plan your trip from ${life.character.city} to ${city}, ${countries[countryOf(city)].name}. Review the fare and who can come before booking.`} eventCategory="Travel" titleIcon={<Icon name="vacation" />} variant="activity" dismissDisabled={busy} onDismiss={() => { if (!busy) close(); }}>
     <form className="activity-form field-grid" onSubmit={(event) => {
       event.preventDefault();
       if (!busy && !issue) void dispatch({ type: 'book-vacation', booking, plan }).then((ok) => { if (ok) close(); });
     }}>
-      <p>{life.character.city} → {city}, {countries[countryOf(city)].name}</p>
       <label>Transportation<select value={plan.transport} onChange={(event) => {
         const transport = event.target.value as VacationPlan['transport'];
         setPlan({ ...plan, transport, flightClass: transport === 'flight' ? 'economy' : undefined });

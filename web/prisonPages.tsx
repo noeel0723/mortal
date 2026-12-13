@@ -141,7 +141,8 @@ function PrisonDetail({ life, entry, page, detail, go }: {
           }} />;
       })}
     </FlatDirectory>
-    {dialog === 'socialize' && <DetailDialog title="Socialize" eventCategory="Prison" titleIcon={<Icon name="talk" />} onDismiss={dismiss} variant="activity">
+    {dialog === 'socialize' && <DetailDialog title="Socialize"
+      description={roster.length ? 'Choose someone available in your facility to spend time with.' : 'There is no one available to socialize with in your facility right now.'} eventCategory="Prison" titleIcon={<Icon name="talk" />} onDismiss={dismiss} variant="activity">
       {roster.length ? <div className="event-options"><label>Spend time with
         <select value={socialTarget} onChange={(event) => setSocialTarget(event.target.value)}>
           {roster.map(({ person }) => <option key={person.id} value={person.id}>{person.name}</option>)}
@@ -180,7 +181,8 @@ function PrisonDetail({ life, entry, page, detail, go }: {
     {entry.visits.length > 0 && <div className="prison-detail"><Rows items={entry.visits.slice(-4).reverse().map((visit, index) => ({
       key: String(index), label: `${visit.year} · ${findContact(life, visit.person)?.name ?? 'Outside contact'}`, value: visit.outcome,
     }))} /></div>}
-    {selectedContact && <DetailDialog title={selectedContact.name} eventCategory="Prison" titleIcon={<Icon name="court" />} variant="activity" onDismiss={dismiss}>
+    {selectedContact && <DetailDialog title={selectedContact.name}
+      description={`Review the ways you can contact ${selectedContact.name} from this facility.`} eventCategory="Prison" titleIcon={<Icon name="court" />} variant="activity" onDismiss={dismiss}>
       <FlatDirectory label="Contact options">{visitMethods.map((method) => {
         const issue = prisonVisitIssue(life, entry, selectedContact, method);
         return <MenuRow key={method} title={visitTitles[method]} detail={issue} disabled={blocked || !!issue}
@@ -220,8 +222,8 @@ function PrisonDetail({ life, entry, page, detail, go }: {
         {entry.reviews.slice().reverse().map(({ year, outcome, reason }) => <MenuRow key={year} title={`${year} · ${outcome}`} detail={reason} />)}
         {!entry.reviews.length && <p className="play-empty">No parole reviews have taken place.</p>}
       </FlatDirectory>
-      {dialog === 'parole' && <DetailDialog title="Parole Review" eventCategory="Prison" titleIcon={<Icon name="court" />} variant="activity" onDismiss={dismiss}>
-        <p>The panel will review your time served, conduct, and progress toward release.</p>
+      {dialog === 'parole' && <DetailDialog title="Parole Review"
+        description="The panel will review your time served, conduct, and progress toward release." mode="confirmation" eventCategory="Prison" titleIcon={<Icon name="court" />} variant="activity" onDismiss={dismiss}>
         <Button kind="primary" disabled={blocked || !!issue}
           onClick={() => void send({ type: 'prison-parole', sentence })}>Submit Request</Button>
         <Feedback error={problem} />

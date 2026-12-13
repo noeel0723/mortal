@@ -32,7 +32,8 @@ function ScheduleDialog({ life, close }: { life: Life; close: () => void }) {
   const work = job?.hours ?? 0;
   const hoursWorked = freelanceHours(life);
   const career = careerCard(life);
-  return <DetailDialog title="Schedule" eventCategory="Career" titleIcon={<Icon name="calendar" />} onDismiss={close}>
+  return <DetailDialog title="Schedule"
+    description={enrollment && job ? 'See how your work and studies divide your time each week.' : enrollment ? 'See your estimated study time and how your current enrollment affects stress.' : `Review the hours and workload of your current job.`} mode="details" eventCategory="Career" titleIcon={<Icon name="calendar" />} onDismiss={close}>
     <div className="detail-identity">
       <Portrait appearance={character.appearance} age={character.age} gender={character.gender} focusFace />
       <strong>{characterName(character)}</strong>
@@ -114,12 +115,12 @@ function FreelanceDialog({ life, gig, close }: { life: Life; gig: FreelanceGig; 
   const rates = freelanceRates(life, gig);
   const rate = rates[rateIndex] ?? rates[0]!;
   const issue = freelanceIssue(life, gig);
-  return <DetailDialog title={gig.title} eventCategory="Career" titleIcon={<Icon name={gig.icon} />} variant="activity" onDismiss={close}>
+  return <DetailDialog title={gig.title}
+    description={gig.detail} eventCategory="Career" titleIcon={<Icon name={gig.icon} />} variant="activity" onDismiss={close}>
     <form className="activity-form field-grid" onSubmit={(event) => {
       event.preventDefault();
       if (!busy && !issue) void dispatch({ type: 'post-freelance-ad', gig: gig.id, rate }).then((saved) => { if (saved) close(); });
     }}>
-      <p>{gig.detail}</p>
       <label>Hourly rate
         <select value={rateIndex} onChange={(event) => setRateIndex(Number(event.target.value))}>
           {rates.map((amount, index) => <option key={amount} value={index}>{money(amount)} / hour</option>)}

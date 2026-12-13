@@ -20,7 +20,8 @@ export function GiftPicker({ life, person, round, busy, onCancel, onGive }: {
   const romance = romanceFor(life, person.id);
   const romanticContext = isActiveRomance(romance) || romance?.status === 'getting-to-know' || romance?.status === 'interest';
 
-  return <DetailDialog title="Give a Gift" eventCategory={romanticContext ? 'Love' : 'Relationships'} titleIcon={<Icon name="gift" />} onDismiss={onCancel} identity={
+  return <DetailDialog title="Give a Gift"
+    description={`Pick something to give ${person.name}. You can see the price before sending it.`} eventCategory={romanticContext ? 'Love' : 'Relationships'} titleIcon={<Icon name="gift" />} onDismiss={onCancel} identity={
     <div className="detail-identity gift-identity">
       <Portrait appearance={person.appearance} age={person.age} gender={person.gender} focusFace label={`Portrait of ${person.name}`} />
       <div><strong>{person.name}</strong><p>{contactRole(person, life)}</p></div>

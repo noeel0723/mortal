@@ -246,13 +246,13 @@
     "adult-male::preview:wardrobe:adult-male:manchester-united-jersey": {
       "assetId": "preview:wardrobe:adult-male:manchester-united-jersey",
       "templateId": "adult-male",
-      "offsetX": 0,
-      "offsetY": 21,
-      "scaleX": 1.015,
-      "scaleY": 1.015,
+      "offsetX": 3,
+      "offsetY": 53,
+      "scaleX": 1.18,
+      "scaleY": 1.18,
       "pivotX": 626,
       "pivotY": 1011,
-      "updatedAt": "2026-12-09T23:02:45.718Z"
+      "updatedAt": "2026-12-13T01:19:00.512Z"
     },
     "adult-male::preview:wardrobe:adult-male:planet-jacket": {
       "assetId": "preview:wardrobe:adult-male:planet-jacket",

@@ -90,19 +90,7 @@ const Journal = memo(function Journal({ life, go }: { life: Life; go: Navigate }
             <h2>{en.age(age)}</h2>
             {entries.map((entry) => (
               <article className={`timeline-event timeline-event--${entry.significance}`} key={entry.index}>
-                <p>
-                  <span className="timeline-text">{entry.text}</span>
-                  {entry.changes.length > 0 && (
-                    <span className="event-changes">
-                      {' · '}
-                      {entry.changes.map((change, index) => (
-                        <span key={change.key} className={`event-change event-change--${change.tone}`}>
-                          {index > 0 ? ' · ' : ''}{change.text}
-                        </span>
-                      ))}
-                    </span>
-                  )}
-                </p>
+                <p><span className="timeline-text">{entry.text}</span></p>
               </article>
             ))}
           </section>
@@ -225,6 +213,31 @@ export function Play({ life, page, personId, go, home, newLife }: {
   };
   const careOrigin = incarcerated ? 'prison' : visiblePage === 'school-nurse' || visiblePage === 'player-profile' ||
     visiblePage === 'plastic-surgery' || visiblePage === 'style-care' ? [visiblePage, personId].filter(Boolean).join('~') : 'journal';
+  const popupActions = popup && !isSimpleResult && <div className="event-options">{popup.actions.map(({ label, icon, action, tone, destination, disabled }) =>
+    <Button key={label} icon={icon} kind={tone ?? 'primary'} disabled={busy || disabled}
+      onClick={() => void dispatch(action).then((saved) => { if (saved && destination) go(destination); })}>{label}</Button>)}
+    {canOpenDoctors && <Button icon="medical" disabled={busy}
+      onClick={() => void dispatch(dismiss).then((saved) => { if (saved) go('doctor', careOrigin); })}>Open Doctors</Button>}
+    {hasPendingRecreationInvite && <Button disabled={busy}
+      onClick={() => {
+        const inviteId = life.socialRecreation?.invitation?.id;
+        void dispatch(dismiss).then((saved) => {
+          if (saved && inviteId) {
+            clearMessage();
+            setReviewingInvitationId(inviteId);
+          }
+        });
+      }}>Review Invitation</Button>}
+    {dismiss && isPrisonAdmission && <Button icon="court" disabled={busy}
+      onClick={() => void dispatch(dismiss).then((saved) => { if (saved) go('prison'); })}>Open Prison</Button>}
+    {dismiss && isJusticeNotice && <Button icon="court" disabled={busy}
+      onClick={() => void dispatch(dismiss).then((saved) => {
+        if (saved) go(popup.title === 'Civil Dispute' ? 'civil-disputes' : 'victim-history');
+      })}>Open Justice Records</Button>}
+    {managePrescription && <Button icon="glasses" disabled={busy} onClick={openPrescription}>Manage Prescription Frames</Button>}
+    {prenatalCare && <Button icon="medical" disabled={busy}
+      onClick={() => void dispatch(dismiss).then((saved) => { if (saved) go('reproductive-care', 'journal'); })}>Open Prenatal Care</Button>}
+  </div>;
   return (
     <main className="game" id="main">
       <Profile life={life} open={() => go('player-profile')} />
@@ -263,21 +276,10 @@ export function Play({ life, page, personId, go, home, newLife }: {
         })}
       </nav>}
       {isJournal && <LifeStats character={life.character} go={go} />}
-      {popup && isSimpleResult && dismiss && <DetailDialog key={popup.key} eventKey={popup.key} title={popup.title} variant="result"
-        onDismiss={() => { if (!busy) void dispatch(dismiss); }}>
-        <p className="result-dialog-story">{popup.text}</p>
-        {popup.resultContext?.kind === 'money' && <div className={`result-dialog-money result-dialog-money--${popup.resultContext.tone}`}>
-          <strong className="result-dialog-money-amount">{popup.resultContext.amount}</strong>
-          <span className="result-dialog-money-label">{popup.resultContext.label}</span>
-        </div>}
-        {popup.resultContext?.kind === 'note' && <p className="result-dialog-context-note">{popup.resultContext.text}</p>}
-        {!!medicalResult.length && <Rows items={medicalResult} />}
-        <ResultDialogBars bars={popup.resultBars} />
-        {managePrescription && <Button icon="glasses" disabled={busy} onKeyDown={(event) => event.stopPropagation()}
-          onClick={(event) => { event.stopPropagation(); openPrescription(); }}>Manage Prescription Frames</Button>}
-        <Feedback error={problem} />
-      </DetailDialog>}
-      {popup && !isSimpleResult && <DetailDialog key={popup.key} eventKey={popup.key} eventCategory={popup.category.label} title={popup.title} special={popup.special}
+      {popup && <DetailDialog key={popup.key} eventKey={popup.key} eventCategory={popup.category.label} title={popup.title} special={popup.special}
+        description={popup.text} actions={popupActions || undefined} dismissDisabled={busy}
+        mode={popup.actions.some(({ action }) => action.type !== 'acknowledge-event') ? 'decision' : 'outcome'}
+        question={!dismiss && popup.actions.length > 1 ? 'What will you do?' : undefined}
         titleIcon={<Icon name={popup.titleIcon ?? popup.category.icon} />}
         onDismiss={dismiss ? () => { if (!busy) void dispatch(dismiss); } : undefined}>
         {eventIdentities}
@@ -287,79 +289,62 @@ export function Play({ life, page, personId, go, home, newLife }: {
             size="compact" label={`Portrait of ${popup.petIdentity.name}`} />
           <div><strong>{popup.petIdentity.name}</strong><span>{popup.petIdentity.role}</span></div>
         </div>}
-        <p className="event-story">{popup.text}</p>
-        {popup.vehicleGift && (() => {
-          const listing = assetById.get(popup.vehicleGift.listingId);
-          return <div className="event-vehicle-gift">
-            {listing && <VehicleArtwork listing={listing} large />}
-            <Rows items={[
-              { label: 'Vehicle', value: popup.vehicleGift.name },
-              { label: 'Estimated value', value: popup.vehicleGift.value },
-              { label: 'Condition', value: `${popup.vehicleGift.condition}% · Excellent` },
-              { label: 'From', value: popup.vehicleGift.giver },
-            ]} />
-          </div>;
-        })()}
-        {popup.cause && <p className="event-death-cause"><span>Cause of death</span><strong>{popup.cause}</strong></p>}
-        {popup.match?.netWorth && <div className="event-match-stat">
-          <Rows items={[{ label: 'Net Worth', value: popup.match.netWorth }]} />
-        </div>}
-        {popup.profileRows && <div className="event-match-stat"><Rows items={popup.profileRows} /></div>}
-        {popup.match?.looks !== undefined && <div className="event-result-meter">
-          <PageMeter label="Looks" value={popup.match.looks} />
-        </div>}
-        {popup.profileMeters && <div className="detail-bond meeting-stats">{popup.profileMeters.map((row) => <PageMeter key={row.label} {...row} />)}</div>}
-        {popup.enjoyment && <div className="event-enjoyment">
-          {popup.enjoyment.map(({ key, label, value }) => <PageMeter key={key} label={label} value={value} />)}
-        </div>}
-        {popup.relationships?.map(({ id, name, before, after }) => {
-          const result = <><PageMeter label="Relationship" value={after} />
-            {before !== after && <p className="event-result-change">{before}% → {after}% ({resultChange(after - before)})</p>}</>;
-          return popup.relationships!.length === 1 ? <div key={id} className="event-result-meter">{result}</div> :
-            <details key={id} className="event-result-meter"><summary>{name} · {resultChange(after - before)}</summary>{result}</details>;
-        })}
-        {popup.petResult && <div className="event-result-meter">
-          <PageMeter label="Relationship" value={popup.petResult.relationship.after} />
-          <p className="event-result-change">
-            {popup.petResult.relationship.after !== popup.petResult.relationship.before
-              ? `${popup.petResult.relationship.before}% → ${popup.petResult.relationship.after}% (${resultChange(popup.petResult.relationship.after - popup.petResult.relationship.before)})`
-              : `No change (${popup.petResult.relationship.after}%)`}
-          </p>
-          {popup.petResult.rows.length > 0 && <Rows items={popup.petResult.rows} />}
-        </div>}
-        {!!popup.playerChanges?.length && <div className="event-result-meter"><Rows items={popup.playerChanges} /></div>}
-        {!!medicalResult.length && <div className="event-result-meter"><Rows items={medicalResult} /></div>}
-        {popup.meter && <div className="event-result-meter">
-          <PageMeter label={popup.meter.label} value={popup.meter.value} />
-          <p className="event-result-change">{resultChange(popup.meter.change)}</p>
-        </div>}
-        {!dismiss && popup.actions.length > 1 && <p className="event-question">What will you do?</p>}
-        <div className="event-options">{popup.actions.map(({ label, icon, action, tone, destination, disabled }) =>
-          <Button key={label} icon={icon} kind={tone ?? 'primary'} disabled={busy || disabled}
-            onClick={() => void dispatch(action).then((saved) => { if (saved && destination) go(destination); })}>{label}</Button>)}
-          {canOpenDoctors && <Button icon="medical" disabled={busy}
-            onClick={() => void dispatch(dismiss).then((saved) => { if (saved) go('doctor', careOrigin); })}>Open Doctors</Button>}
-          {dismiss?.type === 'acknowledge-event' && life.socialRecreation?.invitation?.status === 'pending' &&
-            life.socialRecreation.invitation.entry === dismiss.entry && <Button disabled={busy}
-            onClick={() => {
-              const inviteId = life.socialRecreation?.invitation?.id;
-              void dispatch(dismiss).then((saved) => {
-                if (saved && inviteId) {
-                  clearMessage();
-                  setReviewingInvitationId(inviteId);
-                }
-              });
-            }}>Review Invitation</Button>}
-          {dismiss && incarcerated && popup.title === 'Prison Admission' && <Button icon="court" disabled={busy}
-            onClick={() => void dispatch(dismiss).then((saved) => { if (saved) go('prison'); })}>Open Prison</Button>}
-          {dismiss && (popup.title === 'Victim Incident' || popup.title === 'Civil Dispute') && <Button icon="court" disabled={busy}
-            onClick={() => void dispatch(dismiss).then((saved) => {
-              if (saved) go(popup.title === 'Civil Dispute' ? 'civil-disputes' : 'victim-history');
-            })}>Open Justice Records</Button>}
+        {isSimpleResult ? <>
+          {popup.resultContext?.kind === 'money' && <div className={`result-dialog-money result-dialog-money--${popup.resultContext.tone}`}>
+            <strong className="result-dialog-money-amount">{popup.resultContext.amount}</strong>
+            <span className="result-dialog-money-label">{popup.resultContext.label}</span>
+          </div>}
+          {popup.resultContext?.kind === 'note' && <p className="result-dialog-context-note">{popup.resultContext.text}</p>}
+          {!!medicalResult.length && <Rows items={medicalResult} />}
+          <ResultDialogBars bars={popup.resultBars} />
           {managePrescription && <Button icon="glasses" disabled={busy} onClick={openPrescription}>Manage Prescription Frames</Button>}
-          {prenatalCare && <Button icon="medical" disabled={busy}
-            onClick={() => void dispatch(dismiss).then((saved) => { if (saved) go('reproductive-care', 'journal'); })}>Open Prenatal Care</Button>}
-        </div>
+        </> : <>
+          {popup.vehicleGift && (() => {
+            const listing = assetById.get(popup.vehicleGift.listingId);
+            return <div className="event-vehicle-gift">
+              {listing && <VehicleArtwork listing={listing} large />}
+              <Rows items={[
+                { label: 'Vehicle', value: popup.vehicleGift.name },
+                { label: 'Estimated value', value: popup.vehicleGift.value },
+                { label: 'Condition', value: `${popup.vehicleGift.condition}% · Excellent` },
+                { label: 'From', value: popup.vehicleGift.giver },
+              ]} />
+            </div>;
+          })()}
+          {popup.cause && <p className="event-death-cause"><span>Cause of death</span><strong>{popup.cause}</strong></p>}
+          {popup.match?.netWorth && <div className="event-match-stat">
+            <Rows items={[{ label: 'Net Worth', value: popup.match.netWorth }]} />
+          </div>}
+          {popup.profileRows && <div className="event-match-stat"><Rows items={popup.profileRows} /></div>}
+          {popup.match?.looks !== undefined && <div className="event-result-meter">
+            <PageMeter label="Looks" value={popup.match.looks} />
+          </div>}
+          {popup.profileMeters && <div className="detail-bond meeting-stats">{popup.profileMeters.map((row) => <PageMeter key={row.label} {...row} />)}</div>}
+          {popup.enjoyment && <div className="event-enjoyment">
+            {popup.enjoyment.map(({ key, label, value }) => <PageMeter key={key} label={label} value={value} />)}
+          </div>}
+          {popup.relationships?.map(({ id, name, before, after }) => {
+            const result = <><PageMeter label="Relationship" value={after} />
+              {before !== after && <p className="event-result-change">{before}% → {after}% ({resultChange(after - before)})</p>}</>;
+            return popup.relationships!.length === 1 ? <div key={id} className="event-result-meter">{result}</div> :
+              <details key={id} className="event-result-meter"><summary>{name} · {resultChange(after - before)}</summary>{result}</details>;
+          })}
+          {popup.petResult && <div className="event-result-meter">
+            <PageMeter label="Relationship" value={popup.petResult.relationship.after} />
+            <p className="event-result-change">
+              {popup.petResult.relationship.after !== popup.petResult.relationship.before
+                ? `${popup.petResult.relationship.before}% → ${popup.petResult.relationship.after}% (${resultChange(popup.petResult.relationship.after - popup.petResult.relationship.before)})`
+                : `No change (${popup.petResult.relationship.after}%)`}
+            </p>
+            {popup.petResult.rows.length > 0 && <Rows items={popup.petResult.rows} />}
+          </div>}
+          {!!popup.playerChanges?.length && <div className="event-result-meter"><Rows items={popup.playerChanges} /></div>}
+          {!!medicalResult.length && <div className="event-result-meter"><Rows items={medicalResult} /></div>}
+          {popup.meter && <div className="event-result-meter">
+            <PageMeter label={popup.meter.label} value={popup.meter.value} />
+            <p className="event-result-change">{resultChange(popup.meter.change)}</p>
+          </div>}
+        </>}
         <Feedback error={problem} />
       </DetailDialog>}
       {reviewingInvitationId && life.socialRecreation?.invitation?.id === reviewingInvitationId &&

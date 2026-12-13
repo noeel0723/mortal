@@ -13,13 +13,13 @@ export function DatingDialog({ source, life, busy, onClose, search }: {
   source: DatingAppSource; life: Life; busy: boolean; onClose: () => void; search: (preferences: DatingPreferences) => void;
 }) {
   const [preferences, setPreferences] = useState<DatingPreferences>(defaultDatingPreferences);
-  return <DetailDialog title={datingApps[source].label} eventCategory="Love" variant="activity"
+  return <DetailDialog title={datingApps[source].label}
+    description={`Set your preferences before searching for a match in ${life.character.city}.`} question="What kind of person are you looking for?" eventCategory="Love" variant="activity"
     titleIcon={<Icon name={datingApps[source].icon} />} onDismiss={onClose}>
     <form className="activity-form field-grid" onSubmit={(event) => {
       event.preventDefault();
       if (!busy) search(preferences);
     }}>
-      <p>What kind of person are you looking for?</p>
       <Rows items={[{ label: 'Dating interest', value: loveInterestLabel(life) },
         { label: 'Your Net Worth', value: money(estate(life).total) }]} />
       <label>Preferred Age

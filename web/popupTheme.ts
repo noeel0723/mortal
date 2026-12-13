@@ -35,8 +35,7 @@ export type PopupVariant =
   | 'activity'
   | 'recreation'
   | 'crime'
-  | 'school'
-  | 'result';
+  | 'school';
 
 const categoryMap: Readonly<Record<string, PopupTheme>> = {
   'life event': themes.blue,
@@ -64,6 +63,7 @@ const categoryMap: Readonly<Record<string, PopupTheme>> = {
   cinema: themes.purple,
   hobbies: themes.purple,
   'mind & body': themes.tealGreen,
+  activities: themes.blue,
   lifestyle: themes.tealGreen,
   nightlife: themes.indigo,
   healthcare: themes.orange,
@@ -74,6 +74,7 @@ const categoryMap: Readonly<Record<string, PopupTheme>> = {
   'plastic surgery': themes.redOrange,
   crime: themes.darkRed,
   justice: themes.burgundy,
+  'crime & justice': themes.burgundy,
   prison: themes.darkGray,
   finances: themes.green,
   finance: themes.green,

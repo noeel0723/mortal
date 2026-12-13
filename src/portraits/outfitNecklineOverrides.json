@@ -3909,6 +3909,324 @@
       ],
       "frontCollarStrokes": [],
       "updatedAt": "2026-12-10T03:55:24.718Z"
+    },
+    "adult-male::preview:wardrobe:adult-male:brown-jacket": {
+      "assetId": "preview:wardrobe:adult-male:brown-jacket",
+      "templateId": "adult-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 112,
+      "neckTaper": 36,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          488.2,
+          818.9
+        ],
+        [
+          556.3,
+          944
+        ],
+        [
+          576.5,
+          982.7
+        ],
+        [
+          615.2,
+          1005.8
+        ],
+        [
+          637.3,
+          1039.7
+        ],
+        [
+          681.4,
+          980
+        ],
+        [
+          709,
+          927.5
+        ],
+        [
+          751.3,
+          858.6
+        ],
+        [
+          839,
+          962
+        ],
+        [
+          865,
+          1202
+        ],
+        [
+          403,
+          1202
+        ],
+        [
+          346.6,
+          984.5
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-13T01:16:45.244Z"
+    },
+    "adult-male::preview:wardrobe:adult-male:manchester-united-jersey": {
+      "assetId": "preview:wardrobe:adult-male:manchester-united-jersey",
+      "templateId": "adult-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 112,
+      "neckTaper": 36,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          424.03,
+          970.61
+        ],
+        [
+          415.71,
+          858.31
+        ],
+        [
+          598.41,
+          741.84
+        ],
+        [
+          481.19,
+          783.98
+        ],
+        [
+          1206.48,
+          787.54
+        ],
+        [
+          727.48,
+          1010.01
+        ],
+        [
+          827.97,
+          970.61
+        ],
+        [
+          853.59,
+          1207.06
+        ],
+        [
+          398.41,
+          1207.06
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-13T01:18:21.384Z"
+    },
+    "adult-male::preview:wardrobe:adult-male:planet-jacket": {
+      "assetId": "preview:wardrobe:adult-male:planet-jacket",
+      "templateId": "adult-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 112,
+      "neckTaper": 36,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          468.97,
+          1008.66
+        ],
+        [
+          526.7,
+          968.11
+        ],
+        [
+          704.98,
+          985.38
+        ],
+        [
+          773.97,
+          950.84
+        ],
+        [
+          789.28,
+          1008.66
+        ],
+        [
+          809.59,
+          1196.16
+        ],
+        [
+          448.66,
+          1196.16
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-13T01:19:20.532Z"
+    },
+    "adult-male::preview:wardrobe:adult-male:polo-ralph-lauren": {
+      "assetId": "preview:wardrobe:adult-male:polo-ralph-lauren",
+      "templateId": "adult-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 112,
+      "neckTaper": 36,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          440.48,
+          1004.67
+        ],
+        [
+          499.03,
+          954.35
+        ],
+        [
+          626,
+          1080.68
+        ],
+        [
+          707.18,
+          995.34
+        ],
+        [
+          803.74,
+          907.74
+        ],
+        [
+          835.05,
+          1221.86
+        ],
+        [
+          416.95,
+          1221.86
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-13T01:19:50.689Z"
+    },
+    "adult-male::preview:wardrobe:adult-male:ucurse-jacket": {
+      "assetId": "preview:wardrobe:adult-male:ucurse-jacket",
+      "templateId": "adult-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 112,
+      "neckTaper": 36,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          434.23,
+          1059.06
+        ],
+        [
+          502.53,
+          1047.21
+        ],
+        [
+          582.61,
+          1130.35
+        ],
+        [
+          615.27,
+          1149.79
+        ],
+        [
+          716.16,
+          1103.82
+        ],
+        [
+          791.32,
+          1047.29
+        ],
+        [
+          812.29,
+          1240.84
+        ],
+        [
+          439.71,
+          1240.84
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-13T01:21:15.451Z"
+    },
+    "adult-male::preview:wardrobe:adult-male:winter-jacket": {
+      "assetId": "preview:wardrobe:adult-male:winter-jacket",
+      "templateId": "adult-male",
+      "neckExtensionEnabled": false,
+      "neckOffsetX": 0,
+      "neckOffsetY": 0,
+      "neckWidth": 1,
+      "neckDepth": 112,
+      "neckTaper": 36,
+      "necklineMaskEnabled": false,
+      "necklineMaskPoints": [],
+      "frontCollarMaskEnabled": true,
+      "frontCollarPolygon": [
+        [
+          434.7,
+          999.41
+        ],
+        [
+          477.81,
+          992.27
+        ],
+        [
+          552.33,
+          1096.15
+        ],
+        [
+          583.38,
+          1138
+        ],
+        [
+          625.32,
+          1193.95
+        ],
+        [
+          682.79,
+          1122.48
+        ],
+        [
+          718.49,
+          1071.42
+        ],
+        [
+          782.12,
+          965.68
+        ],
+        [
+          830.83,
+          999.41
+        ],
+        [
+          855.95,
+          1231.29
+        ],
+        [
+          409.57,
+          1231.29
+        ]
+      ],
+      "frontCollarStrokes": [],
+      "updatedAt": "2026-12-13T01:22:51.092Z"
     }
   }
 }

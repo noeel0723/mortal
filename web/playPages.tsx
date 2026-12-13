@@ -1,6 +1,6 @@
 import { careClinicalLink, defaultChoice, salonSpaMenu, styleGroups, styleScreen, styleScreens, type StyleRow, type StyleScreen } from '../src/styleView';
 import { journeyTurningPoints } from '../src/journeyView';
-import { stylePreview, styleQuote } from '../src/engine/personalStyle';
+import { stylePreview, styleQuote, type StyleAction } from '../src/engine/personalStyle';
 import { characterName } from '../src/engine/personNames';
 import { styleItems } from '../src/data/personalStyle';
 import { webAppearanceCatalog } from './appearanceCatalog';
@@ -56,7 +56,6 @@ import { spendTimeAllIssue } from '../src/engine/relationshipTime';
 import { giftIssue } from '../src/engine/gifts';
 import { intimacyGuests, intimacyIssue } from '../src/engine/intimacy';
 import { romanceFor, weddingCost, weddingPlans } from '../src/engine/love';
-import { annualLoveSearches, loveSearchCount } from '../src/engine/loveSearch';
 import { nameChangeIssue, playerGender } from '../src/engine/identity';
 import { isDatingApp } from '../src/engine/dating';
 import type { DatingAppSource } from '../src/engine/dating';
@@ -646,8 +645,9 @@ function IdentityPage({ life }: { life: Life }) {
         }} />)}
     </FlatDirectory>
     {selection && !life.pending && !life.notices.length &&
-      <DetailDialog title={identityMenu[selection].title} eventCategory="Identity" titleIcon={<Icon name={identityMenu[selection].icon} />} variant="identity"
-        onDismiss={() => { if (!busy) { clearMessage(); select(undefined); } }}>
+      <DetailDialog title={identityMenu[selection].title}
+        description={selection === 'sexuality' ? 'Choose how you describe your sexual orientation. Your current dating interest is shown below.' : selection === 'gender' ? 'Choose how your gender identity appears on your profile.' : 'Enter the name you want to use on your profile and in future records.'} question={selection === 'sexuality' ? 'How do you identify?' : undefined} eventCategory="Identity" titleIcon={<Icon name={identityMenu[selection].icon} />} variant="identity"
+        dismissDisabled={busy} onDismiss={() => { if (!busy) { clearMessage(); select(undefined); } }}>
         {selection === 'name' ? <form className="field-grid identity-name-form" onSubmit={(event) => {
           event.preventDefault();
           if (!busy && !issue) void save({ type: 'change-name', ...name });
@@ -659,8 +659,7 @@ function IdentityPage({ life }: { life: Life }) {
           {issue && <p>{issue}</p>}
           <Button type="submit" kind="primary" disabled={busy || !!issue}>Save Name</Button>
         </form> : <div className="identity-choices">
-          {selection === 'sexuality' ? <p>Choose who you’re interested in dating. <strong>Current interest: {loveInterestLabel(life)}.</strong></p> :
-            <p>Choose the gender listed on your profile.</p>}
+          {selection === 'sexuality' && <Rows items={[{ label: 'Current dating interest', value: loveInterestLabel(life) }]} />}
           {identityOptions(life, selection).map(({ value, label, selected, action }) => <Button key={value}
             kind={selected ? 'primary' : 'plain'} aria-pressed={selected} disabled={busy} onClick={() => void save(action)}>{label}</Button>)}
         </div>}
@@ -669,11 +668,12 @@ function IdentityPage({ life }: { life: Life }) {
   </>;
 }
 
-function AppointmentDialog({ title, icon, appointments, close, children }: {
-  title: string; icon: Emoji; appointments: Appointment[]; close: () => void; children?: ReactNode;
+function AppointmentDialog({ title, description, icon, appointments, close, children }: {
+  title: string; description: string; icon: Emoji; appointments: Appointment[]; close: () => void; children?: ReactNode;
 }) {
   const { busy, problem, dispatch } = useGame();
-  return <DetailDialog title={title} eventCategory="Healthcare" titleIcon={<Icon name={icon} />} variant="healthcare" onDismiss={() => { if (!busy) close(); }}>
+  return <DetailDialog title={title}
+    description={description} mode="selection" eventCategory="Healthcare" titleIcon={<Icon name={icon} />} variant="healthcare" dismissDisabled={busy} onDismiss={() => { if (!busy) close(); }}>
     <div className="healthcare-dialog-body">
       <Feedback error={problem} />
       {children}
@@ -703,6 +703,14 @@ function DoctorsPage({ life, detail, go }: { life: Life; detail?: string; go: Na
   const name = patient === playerPatient ? 'You' : cases.length ? findContact(life, patient)?.name : undefined;
   const view = selection && doctorAppointments(life, selection.service, patient, selection.caseId);
   const info = selection && (selection.service === 'emergency' ? emergencyDoctorService : doctorServices[selection.service]);
+  let description = view?.summary ?? (view?.appointments.length ? info?.detail : 'There is no appointment available for this patient here.');
+  if (view?.current) {
+    const condition = illnessName(view.current);
+    const concern = view.current.diagnosis === 'diagnosed' ? condition : `${condition.charAt(0).toLowerCase()}${condition.slice(1)}`;
+    description = name && patient !== playerPatient
+      ? `Discuss care for ${name} and find out what can help with ${concern}.`
+      : `Ask a clinician what can help with ${concern}.`;
+  }
   return <>
     <FlatDirectory label="Doctor services">
       {cases.some(({ urgent }) => urgent) && <MenuRow {...emergencyDoctorService} opensDialog onClick={() => {
@@ -713,7 +721,7 @@ function DoctorsPage({ life, detail, go }: { life: Life; detail?: string; go: Na
         onClick={() => { clearMessage(); setSelection({ service }); }} />)}
     </FlatDirectory>
     {selection && info && view && !life.pending && !life.notices.length &&
-      <AppointmentDialog title={info.title} icon={info.icon} appointments={view.appointments} close={() => setSelection(undefined)}>
+      <AppointmentDialog title={info.title} description={description ?? info.detail} icon={info.icon} appointments={view.appointments} close={() => setSelection(undefined)}>
         {view.current && <div className="healthcare-patient">
           {patient !== playerPatient && <strong>{name}</strong>}
           {view.caseLabels.length > 1 && <label>Condition
@@ -728,7 +736,7 @@ function DoctorsPage({ life, detail, go }: { life: Life; detail?: string; go: Na
             { label: 'Current status', value: illnessStatus(view.current) },
           ]} />
         </div>}
-        {view.summary ? <p>{view.summary}</p> : !view.appointments.length && <p>There is no appointment available for this patient here.</p>}
+        {view.current && (view.summary ? <p>{view.summary}</p> : !view.appointments.length && <p>There is no appointment available for this patient here.</p>)}
         {view.prescription && <>
           <p>{view.prescription}</p>
           <Button icon="glasses" onClick={() => go('accessories', detail ? `doctor~${detail}` : 'doctor')}>Manage Prescription Frames</Button>
@@ -751,7 +759,7 @@ function MedicalRecordsPage({ life }: { life: Life }) {
         onClick={() => { clearMessage(); setSelection(item); }} />)}
     </FlatDirectory>
     {selection && view && !life.pending && !life.notices.length &&
-      <AppointmentDialog {...sections[selection]} appointments={view.options.map(clinicalAppointment)} close={() => setSelection(undefined)}>
+      <AppointmentDialog {...sections[selection]} description={sections[selection].detail} appointments={view.options.map(clinicalAppointment)} close={() => setSelection(undefined)}>
         <Rows items={view.rows} />
       </AppointmentDialog>}
   </>;
@@ -772,9 +780,7 @@ function ReproductiveCarePage({ life }: { life: Life }) {
         onClick={() => { clearMessage(); setSelection(item); }} />)}
     </FlatDirectory>
     {info && options && !life.pending && !life.notices.length &&
-      <AppointmentDialog {...info} appointments={options} close={() => setSelection(undefined)}>
-        {'prompt' in info && <p>{info.prompt}</p>}
-      </AppointmentDialog>}
+      <AppointmentDialog {...info} description={'prompt' in info ? info.prompt : info.detail} appointments={options} close={() => setSelection(undefined)} />}
   </>;
 }
 
@@ -804,10 +810,10 @@ function FertilityPage({ life }: { life: Life }) {
       })}
     </FlatDirectory>
     {selection && service && quote && !life.pending && !life.notices.length &&
-      <DetailDialog title={service.title} eventCategory="Healthcare" titleIcon={<Icon name={service.icon} />} variant="activity"
-        onDismiss={() => { if (!busy) select(undefined); }}>
+      <DetailDialog title={service.title}
+        description={fertilityPrompts[selection]} mode="confirmation" eventCategory="Healthcare" titleIcon={<Icon name={service.icon} />} variant="activity"
+        dismissDisabled={busy} onDismiss={() => { if (!busy) select(undefined); }}>
         <div className="healthcare-dialog-body">
-          <p>{fertilityPrompts[selection]}</p>
           <Rows items={[{ label: 'Clinic', value: venueFor(life.character.city, 'clinic').name },
             ...(quote.payment ? medicalCostRows(quote.payment) : [{ label: 'Clinic payment', value: money(quote.fee) }])]} />
           {quote.issue && <p className="healthcare-hint" role="status">{quote.issue}</p>}
@@ -925,13 +931,13 @@ function ExtracurricularsCatalog({ life, enrollment, initialClub, go }: {
     {activeDialogClub && dialogClub && joinControl && !life.pending && !life.notices.length && (
       <DetailDialog
         title={clubDisplayName(activeDialogClub, stage)}
+        description={clubJoinDescription(activeDialogClub)} mode="confirmation" dismissDisabled={busy}
         titleIcon={<Icon name={dialogClub.icon} />}
-        eventCategory="Extracurricular"
+        eventCategory={institutionLabel}
         variant="school"
         onDismiss={() => { if (!busy) closeClubDialog(); }}
       >
         <div className="school-confirm">
-          <p className="school-confirm-description">{clubJoinDescription(activeDialogClub)}</p>
           <div className="school-club-info-box">
             <p className="school-club-info-main">
               <span className="school-club-info-label">Develops: </span>
@@ -994,7 +1000,8 @@ function SchoolPage({ life, go, showingDetails }: { life: Life; go: Navigate; sh
       {life.character.age >= policies.education.leaving && <MenuRow icon="decline" title="Drop Out" detail="Leave your current school enrollment." chevron onClick={() => go('withdraw')} />}
     </FlatDirectory>
     {enrollment.tuition > 0 && fees.length > 0 && <PageGroup title="Funding"><ControlRows controls={fees} go={go} /></PageGroup>}
-    {showingDetails && <DetailDialog title="Institution Details" eventCategory="Education" titleIcon={<Icon name="school" />} onDismiss={() => go('education', undefined, true)}>
+    {showingDetails && <DetailDialog title="Institution Details"
+      description={`Review your current enrollment and academic progress at ${name}.`} mode="details" eventCategory="Education" titleIcon={<Icon name="school" />} onDismiss={() => go('education', undefined, true)}>
       <div className="detail-identity"><span className="play-row-icon"><Icon name="school" /></span>
         <div><strong>{name}</strong><p>{stage}</p></div>
       </div>
@@ -1281,8 +1288,9 @@ function ThreesomeDialog({ life, onClose }: { life: Life; onClose: () => void })
   const action = first && second ? { type: 'intimacy', encounter: 'threesome', first: first.id, second: second.id } as const : undefined;
   const issue = action ? intimacyIssue(life, action) : intimacyIssue(life, { encounter: 'threesome' });
 
-  return <DetailDialog title="Threesome" eventCategory="Love" variant="activity"
-    titleIcon={<Icon name="blackHeart" />} onDismiss={() => { if (!busy) onClose(); }}>
+  return <DetailDialog title="Threesome"
+    description="Choose two eligible adults in your city to invite for a private evening together. Everyone must agree before continuing." mode="selection" eventCategory="Love" variant="activity"
+    titleIcon={<Icon name="blackHeart" />} dismissDisabled={busy} onDismiss={() => { if (!busy) onClose(); }}>
     <form className="activity-form field-grid" onSubmit={(event) => {
       event.preventDefault();
       if (!busy && action && !issue) {
@@ -1290,7 +1298,6 @@ function ThreesomeDialog({ life, onClose }: { life: Life; onClose: () => void })
         void dispatch(action);
       }
     }}>
-      <p>Choose two eligible adults in your city to invite for a private evening together. Everyone must agree before continuing.</p>
       {first && <div className="event-identity">
         <Portrait appearance={first.appearance} age={first.age} gender={first.gender} focusFace label={`Portrait of ${first.name}`} />
         <div><strong>{first.name}</strong><span>{en.age(first.age)} · {contactRole(first, life)}</span></div>
@@ -1329,10 +1336,10 @@ function LoveSearchDialog({ kind, life, onClose }: { kind: 'date' | 'hookup'; li
   const action: Action = isDate ? { type: 'dating-match', source: 'date' } : { type: 'intimacy', encounter: 'hookup' };
   const control = isDate ? datingControls(life).find((item) => item.action.type === 'dating-match' && item.action.source === 'date') : hookupControl(life);
   const issue = control?.issue ?? null;
-  const remaining = Math.max(0, annualLoveSearches - loveSearchCount(life, kind));
 
-  return <DetailDialog title={isDate ? 'Find a Date' : 'Hook Up'} eventCategory="Love" variant="activity"
-    titleIcon={<Icon name={isDate ? 'rose' : 'blackHeart'} />} onDismiss={() => { if (!busy) onClose(); }}>
+  return <DetailDialog title={isDate ? 'Find a Date' : 'Hook Up'}
+    description={isDate ? 'Attend a local singles event to meet someone new.' : 'Look for a consenting adult interested in a casual one-night encounter.'} mode="confirmation" eventCategory="Love" variant="activity"
+    titleIcon={<Icon name={isDate ? 'rose' : 'blackHeart'} />} dismissDisabled={busy} onDismiss={() => { if (!busy) onClose(); }}>
     <form className="activity-form field-grid" onSubmit={(event) => {
       event.preventDefault();
       if (!busy && !issue) {
@@ -1340,11 +1347,9 @@ function LoveSearchDialog({ kind, life, onClose }: { kind: 'date' | 'hookup'; li
         void dispatch(action);
       }
     }}>
-      <p>{isDate ? 'Attend a local singles event to meet someone new.' : 'Look for a consenting adult interested in a casual one-night encounter.'}</p>
       <Rows items={[
         { label: 'Location', value: life.character.city },
         { label: 'Dating interest', value: loveInterestLabel(life) },
-        { label: 'Searches left this year', value: `${remaining} of ${annualLoveSearches}` },
       ]} />
       {issue && <p className="healthcare-hint" role="status">{issue}</p>}
       <Feedback error={problem} />
@@ -1446,8 +1451,9 @@ function JobListings({ life, go, type, filters, setFilters }: {
         value={money(listing.salary)} opensDialog onClick={() => setSelectedId(listing.id)} />) :
         <p className="play-empty">No jobs match these filters.</p>}
     </FlatDirectory>
-    {selected && !life.pending && !life.notices.length && <DetailDialog title={selected.job.title} eventCategory="Career" variant="activity"
-      titleIcon={<Icon name={jobIcon(selected.job)} />} onDismiss={() => { if (!busy) setSelectedId(undefined); }}>
+    {selected && !life.pending && !life.notices.length && <DetailDialog title={selected.job.title}
+      description={`${selected.employer.name} is hiring in ${selected.employer.city}. Review the pay and requirements for this position.`} mode="decision" eventCategory="Career" variant="activity"
+      titleIcon={<Icon name={jobIcon(selected.job)} />} dismissDisabled={busy} onDismiss={() => { if (!busy) setSelectedId(undefined); }}>
       <div className="activity-form field-grid">
         <Rows items={vacancyRows(selected, life)} />
         <Feedback error={problem} />
@@ -1678,7 +1684,8 @@ function AssetsPage({ life, go }: { life: Life; go: Navigate }) {
     {!custody && <div className="assets-shopping">
       <Button icon="cart" kind="primary" onClick={() => go('shopping')}>Go Shopping...</Button>
     </div>}
-    {finances && <DetailDialog title="Finances" eventCategory="Finances" variant="finances" titleIcon={<Icon name="bank" />} onDismiss={() => setFinances(false)}
+    {finances && <DetailDialog title="Finances"
+      description="Review this year’s income and spending, along with any payments you still owe." mode="details" eventCategory="Finances" variant="finances" titleIcon={<Icon name="bank" />} onDismiss={() => setFinances(false)}
       identity={<div className="finance-identity">
         <Portrait appearance={appearance} age={age} gender={gender} context={custody ? 'incarcerated' : undefined} />
         <div><strong>{characterName(life.character)}</strong><span>Annual Financial Summary</span></div>
@@ -1725,9 +1732,53 @@ function OwnedInventory({ life, page, origin, go }: {
   </>;
 }
 
-function FinanceConfirm({ selection, close }: { selection: { label: string; detail?: string; action: Action }; close: () => void }) {
+type FinanceSelection = Pick<FinanceControl, 'label' | 'detail'> & { action: FinanceControl['action'] | { type: 'retire' } };
+
+function financeConfirmationDescription(life: Life, action: FinanceSelection['action']) {
+  switch (action.type) {
+    case 'savings-transfer':
+      return action.direction === 'deposit' ? 'Move money from your available balance into savings.' : 'Move money out of savings into your available balance.';
+    case 'request-loan':
+      return 'Send the lender an application under the terms shown below.';
+    case 'respond-loan':
+      return action.accept ? 'Accept the principal now and take on annual repayments.' : 'Decline the offer and let it close without taking on debt.';
+    case 'repay-loan':
+      return 'Use your available balance to pay down this loan early.';
+    case 'trade-fund':
+      return action.side === 'buy' ? `Add units of ${investmentName(life, action.instrument)} to your holdings.`
+        : `Sell units of ${investmentName(life, action.instrument)} from your holdings.`;
+    case 'retire':
+      return 'Retirement opens pension payments once you qualify.';
+  }
+}
+
+function assetConfirmationDescription(life: Life, name: string, action: Action) {
+  if (action.type === 'move-into-home') return `Make ${name} your primary residence.`;
+  if (action.type === 'family-driving') {
+    const person = findContact(life, action.person);
+    return `Let ${person?.name ?? 'your child'} take your ${name} out for a short trip.`;
+  }
+  if (action.type === 'manage-asset') {
+    switch (action.operation) {
+      case 'maintain': return `Pay for routine upkeep on ${name}.`;
+      case 'renovate': return `Pay for renovations to improve the condition of ${name}.`;
+      case 'offer-rental': return `Put ${name} on the rental market. It earns rent in years with a tenant.`;
+      case 'end-rental': return `Take ${name} off the rental market and stop receiving rent from it.`;
+      case 'sell': return `Transfer ownership of ${name} for the proceeds shown below.`;
+    }
+  }
+}
+
+function TransactionConfirm({ selection, description, asset, close }: {
+  selection: { label: string; detail?: string; action: Action };
+  description: string;
+  asset?: { category: 'Properties' | 'Vehicles'; icon: Emoji };
+  close: () => void;
+}) {
   const { busy, dispatch } = useGame();
-  return <DetailDialog title={selection.label} eventCategory="Banking" titleIcon={<Icon name="bank" />} onDismiss={close}>
+  return <DetailDialog title={selection.label}
+    description={description} mode="confirmation" eventCategory={asset?.category ?? 'Finances'} titleIcon={<Icon name={asset?.icon ?? 'bank'} />}
+    dismissDisabled={busy} onDismiss={close}>
     {selection.detail && <p>{selection.detail}</p>}
     <div className="vehicle-confirm-actions">
       <Button icon="accept" kind="primary" disabled={busy} onClick={() => {
@@ -1738,18 +1789,18 @@ function FinanceConfirm({ selection, close }: { selection: { label: string; deta
   </DetailDialog>;
 }
 
-function VehicleConfirmDialog({ vehicleName, control, close, onConfirm }: {
-  vehicleName: string; control: AssetControl; close: () => void; onConfirm: (action: Action) => void;
+function VehicleConfirmDialog({ vehicleName, icon, control, close, onConfirm }: {
+  vehicleName: string; icon: 'car' | 'motorcycle'; control: AssetControl; close: () => void; onConfirm: (action: Action) => void;
 }) {
   const { busy } = useGame();
   const info = control.confirm!;
-  return <DetailDialog title={info.title} eventCategory="Vehicles" titleIcon={<Icon name="car" />} onDismiss={close}>
+  return <DetailDialog title={info.title}
+    description={info.summary} mode="confirmation" eventCategory="Vehicles" titleIcon={<Icon name={icon} />} onDismiss={close}>
     <Rows items={[
       { label: 'Vehicle', value: vehicleName },
       ...(info.conditionText ? [{ label: 'Current condition', value: info.conditionText }] : []),
       ...(info.costLabel && info.costValue ? [{ label: info.costLabel, value: info.costValue }] : []),
     ]} />
-    <p className="pet-hint">{info.summary}</p>
     <div className="vehicle-confirm-actions">
       <Button icon="accept" kind="primary" disabled={busy} onClick={() => {
         close();
@@ -1761,14 +1812,16 @@ function VehicleConfirmDialog({ vehicleName, control, close, onConfirm }: {
 
 function WealthPage({ life, page, detail, go }: { life: Life; page: 'banking' | 'loans' | 'retirement' | 'investments' | 'fund'; detail?: string; go: Navigate }) {
   const [amount, setAmount] = useState('');
-  const [selected, select] = useState<{ label: string; detail?: string; action: Action } | null>(null);
+  const [selected, select] = useState<FinanceSelection | null>(null);
   const busy = useGame((state) => state.busy);
   const rows = (controls: FinanceControl[]) => controls.map((item) => {
     const issue = item.issue ?? incarcerationIssue(life, item.action);
     return <MenuRow key={item.label} title={item.label} icon={item.icon}
       detail={issue ?? item.detail} disabled={busy || !!issue} opensDialog onClick={() => select(item)} />;
   });
-  const modal = selected && <FinanceConfirm selection={selected} close={() => select(null)} />;
+  const modal = selected && <TransactionConfirm selection={selected}
+    description={financeConfirmationDescription(life, selected.action)}
+    close={() => select(null)} />;
   if (page === 'banking') {
     const history = savingsHistory(life);
     return <>
@@ -1820,11 +1873,20 @@ function WealthPage({ life, page, detail, go }: { life: Life; page: 'banking' | 
 
 function OwnedDetail({ life, id }: { life: Life; id?: string }) {
   const [selected, select] = useState<AssetControl | { label: string; detail?: string; action: Action } | null>(null);
+  const [showVehicleInfo, setShowVehicleInfo] = useState(false);
   const [result, setResult] = useState<string>();
   const { busy, dispatch } = useGame();
   const item = ownedListings(life, true).find(({ ownershipId }) => ownershipId === id);
   if (!item) return <p className="play-empty">This ownership record is unavailable.</p>;
   const details = assetDetails(life, item);
+  const isMotorcycle = item.listing.kind === 'motorcycles';
+  const yearsOwned = Math.max(0, (item.sale?.year ?? life.year) - item.year);
+  const yearsLabel = `${yearsOwned} ${yearsOwned === 1 ? 'year' : 'years'}`;
+  const vehicleSummary = [
+    item.sale ? `Sold in ${item.sale.year}` : money(currentAssetValue(life, item)),
+    item.needsRepair ? 'Needs repair' : details.conditionInfo.label,
+    yearsLabel,
+  ].filter(Boolean).join(' · ');
   const runAction = (action: Action) => {
     setResult(undefined);
     void dispatch(action).then((ok) => {
@@ -1836,14 +1898,25 @@ function OwnedDetail({ life, id }: { life: Life; id?: string }) {
     });
   };
   return <>
-    <PageGroup title={item.listing.name}>
-      <div className="asset-preview"><AssetImage listing={item.listing} large /></div>
-      <Rows items={details.displayRows} />
-      {!details.house && <div className="vehicle-detail-condition">
-        <VehicleConditionBar value={details.conditionInfo.value} />
-      </div>}
-    </PageGroup>
-    {!!details.household.length && <PageGroup title="Household"><Rows items={details.household} /></PageGroup>}
+    {details.house ? (
+      <PageGroup title={item.listing.name}>
+        <div className="asset-preview"><AssetImage listing={item.listing} large /></div>
+        <Rows items={details.displayRows} />
+      </PageGroup>
+    ) : (
+      <PageGroup title={isMotorcycle ? 'Motorcycle' : 'Vehicle'}>
+        <MenuRow
+          avatar={<AssetImage listing={item.listing} />}
+          title={item.listing.name}
+          detail={vehicleSummary}
+          opensDialog
+          onClick={() => setShowVehicleInfo(true)}
+        >
+          {!item.sale && <PageMeter label="Condition" value={details.conditionInfo.value} />}
+        </MenuRow>
+      </PageGroup>
+    )}
+    {details.house && !!details.household.length && <PageGroup title="Household"><Rows items={details.household} /></PageGroup>}
     {!!details.controls.length && <PageGroup title={details.house ? 'Manage' : 'Actions'}>
       {details.controls.map((control) => {
         const immediate = control.action.type === 'drive-vehicle';
@@ -1853,7 +1926,7 @@ function OwnedDetail({ life, id }: { life: Life; id?: string }) {
       })}
       {result && <div className="vehicle-action-feedback"><Feedback notice={result} /></div>}
     </PageGroup>}
-    {!!details.driving.length && <PageGroup title={item.listing.kind === 'motorcycles' ? 'Family Riders' : 'Family Drivers'}>{details.driving.map((control) => <MenuRow key={control.action.person}
+    {!!details.driving.length && <PageGroup title={isMotorcycle ? 'Family Riders' : 'Family Drivers'}>{details.driving.map((control) => <MenuRow key={control.action.person}
       title={control.label} icon={control.icon} detail={control.issue ?? control.detail} disabled={busy || !!control.issue}
       opensDialog onClick={() => control.action.mode === 'teach' ? void dispatch(control.action) : select(control)} />)}</PageGroup>}
     {!!details.rentalRows.length && <PageGroup title="Rental"><Rows items={details.rentalRows} /></PageGroup>}
@@ -1863,9 +1936,29 @@ function OwnedDetail({ life, id }: { life: Life; id?: string }) {
         <summary>Ownership History ({details.history.length})</summary>
         <Rows items={details.history} />
       </details>)}
+    {!details.house && showVehicleInfo && !life.pending && !life.notices.length && (
+      <DetailDialog
+        title={item.listing.name}
+        description={item.sale ? `See the ownership record for the vehicle you sold in ${item.sale.year}.` : `Review the condition and ownership record of your ${item.listing.name}.`} mode="details"
+        eventCategory="Vehicles"
+        titleIcon={<Icon name={isMotorcycle ? 'motorcycle' : 'car'} />}
+        onDismiss={() => setShowVehicleInfo(false)}
+      >
+        <div className="asset-preview vehicle-dialog-preview"><AssetImage listing={item.listing} large /></div>
+        <Rows items={details.displayRows} />
+        <div className="vehicle-dialog-condition">
+          <VehicleConditionBar value={details.conditionInfo.value} />
+        </div>
+        {!!details.household.length && <Rows items={details.household} />}
+      </DetailDialog>
+    )}
     {selected && ('confirm' in selected && selected.confirm ?
-      <VehicleConfirmDialog vehicleName={item.listing.name} control={selected} close={() => select(null)} onConfirm={runAction} /> :
-      <FinanceConfirm selection={selected} close={() => select(null)} />)}
+      <VehicleConfirmDialog vehicleName={item.listing.name} icon={isMotorcycle ? 'motorcycle' : 'car'}
+        control={selected} close={() => select(null)} onConfirm={runAction} /> :
+      <TransactionConfirm selection={selected}
+        description={assetConfirmationDescription(life, item.listing.name, selected.action) ?? selected.detail ?? `Review the terms before making changes to ${item.listing.name}.`}
+        asset={{ category: details.house ? 'Properties' : 'Vehicles', icon: details.house ? 'home' : isMotorcycle ? 'motorcycle' : 'car' }}
+        close={() => select(null)} />)}
   </>;
 }
 
@@ -1884,8 +1977,8 @@ function WorldCity({ life, city }: { life: Life; city: City }) {
     {report.places.filter(({ names }) => names.length).map(({ title, names }) => <PageGroup key={title} title={title}>
       {names.map((name) => <MenuRow key={name} title={name} />)}
     </PageGroup>)}
-    {confirm && <DetailDialog title="Confirm Relocation" eventCategory="Properties" titleIcon={<Icon name="home" />} onDismiss={() => setConfirm(false)}>
-      <p>{relocationDescription}</p>
+    {confirm && <DetailDialog title="Confirm Relocation"
+      description={relocationDescription} mode="confirmation" eventCategory="Properties" titleIcon={<Icon name="home" />} onDismiss={() => setConfirm(false)}>
       {petHousingWarning(life, 'rent', true) && <p role="status">{petHousingWarning(life, 'rent', true)}</p>}
       <Rows items={[{ label: 'Moving cost', value: report.fee }]} />
       <Button kind="primary" icon="accept" disabled={busy || !!report.issue} onClick={() => {
@@ -1896,6 +1989,19 @@ function WorldCity({ life, city }: { life: Life; city: City }) {
   </>;
 }
 
+
+function stylePopupDescription(action: StyleAction, row: StyleRow) {
+  switch (action.change) {
+    case 'buy': return `Add ${styleItems[action.item].name} to your wardrobe. Preview the fit and review the price before buying.`;
+    case 'wear': return action.item ? `Preview how ${styleItems[action.item].name} looks on your character.` : `See how your character looks without ${row.title} equipped.`;
+    case 'outfit': return 'Preview the basic outfits that fit your current appearance.';
+    case 'routine': return 'Choose a personal care habit. It continues until you change or end it.';
+    case 'salon': return row.detail;
+    case 'beard': return 'Preview how a different facial hair style would look on your character.';
+    case 'tattoo': return action.design ? 'Preview this tattoo and review the cost of getting it.' : 'Preview how your character would look after removing the current tattoo.';
+    case 'piercing': return action.design ? 'Preview this piercing and review the cost of getting it.' : 'Preview how your character would look after removing the current piercing.';
+  }
+}
 
 function StyleCarePage({ life, screen, go }: { life: Life; screen: StyleScreen; go: Navigate }) {
   const { busy, dispatch } = useGame();
@@ -1930,11 +2036,14 @@ function StyleCarePage({ life, screen, go }: { life: Life; screen: StyleScreen; 
         onClick={() => go('doctor', `style-care~${screen}`)} />
     </PageGroup>}
     {selection && choice && quote && !life.notices.length && !life.pending &&
-      <DetailDialog title={selection.row.title} eventCategory="Wardrobe" titleIcon={<Icon name={selection.row.icon} />} onDismiss={() => { if (!busy) select(undefined); }}>
+      <DetailDialog title={selection.row.title}
+        description={stylePopupDescription(choice.action, selection.row)} mode={choice.action.change === 'buy' ? 'confirmation' : 'selection'}
+        eventCategory={choice.action.change === 'buy' ? 'Shopping' : 'Wardrobe'}
+        titleIcon={<Icon name={selection.row.icon} />} dismissDisabled={busy} onDismiss={() => { if (!busy) select(undefined); }}>
+        {choice.action.change !== 'salon' && <p className="healthcare-hint">{selection.row.detail}</p>}
         {selection.row.visual && <div className="profile-art">
           <Portrait appearance={stylePreview(life, choice.action)} age={life.character.age} gender={life.character.gender} label="Style preview" large />
         </div>}
-        <p className="healthcare-hint">{selection.row.detail}</p>
         {(selection.row.choices.length > 1 || choice.action.change === 'outfit') && <div className="field-grid style-selection">
           <label>Selection<select value={selection.index} onChange={(event) => select({ ...selection, index: Number(event.target.value) })}>
             {selection.row.choices.map((item, index) => <option key={item.label} value={index}>{item.label}</option>)}
@@ -2012,14 +2121,42 @@ function AccessoriesDirectory({ life, go }: { life: Life; go: Navigate }) {
       <MenuRow title="Outfit" detail="Change your outfit" icon="shirt" chevron onClick={() => go('accessories', 'outfit')} />
     </FlatDirectory>
     {field && !life.pending && !life.notices.length &&
-      <DetailDialog title={field.title} eventCategory="Wardrobe" titleIcon={<Icon name={field.icon} />} variant="accessories"
-        onDismiss={() => { if (!busy) { clearMessage(); select(undefined); } }}>
+      <DetailDialog title={field.title}
+        description={field.key === 'glasses' ? 'Preview the available frames and choose which glasses to wear.' : 'Preview the available hats and choose which one to wear.'} mode="selection" eventCategory="Wardrobe" titleIcon={<Icon name={field.icon} />} variant="accessories"
+        dismissDisabled={busy} onDismiss={() => { if (!busy) { clearMessage(); select(undefined); } }}>
         <AccessoryEditor key={field.key} life={life} field={field} go={go} onSaved={() => select(undefined)} />
       </DetailDialog>}
   </>;
 }
 
 const defaultWalk: WalkPlan = { pace: 'Easy', minutes: 15 };
+
+function lifestylePopupDescription(life: Life, { action, detail, label }: ActivityControl) {
+  if (action.type === 'lifestyle-routine') return action.choice
+    ? 'Follow this diet until you change it. Any price difference applies to your annual food expenses.'
+    : 'Stop following your current diet and return to your usual food expenses.';
+  if (action.type === 'gym') {
+    switch (action.change) {
+      case 'join': return `Review what this plan includes at ${venueFor(life.character.city, 'gym').name} before paying.`;
+      case 'renew': return 'Pay to restore access to your current gym membership.';
+      case 'cancel': return 'End your current gym membership and stop future automatic payments.';
+      case 'toggle': return life.lifestyle?.gym?.auto
+        ? 'Keep this membership for the paid period and handle future renewals yourself.'
+        : 'Allow the membership to renew automatically at the price shown below.';
+    }
+  }
+  if (action.type === 'train-skill') return 'Work with a fitness coach for one session.';
+  if (action.type === 'fitness-session') {
+    switch (action.session) {
+      case 'home': return 'Exercise at home to build strength without using a gym.';
+      case 'cardio': return 'Set aside time for a workout focused on endurance.';
+      case 'strength': return 'Work on building strength with a focused exercise session.';
+      case 'swimming': return 'Use a pool session to work on your endurance.';
+      case 'yoga': return 'Take time to stretch and work on your mobility.';
+    }
+  }
+  return detail ?? label;
+}
 
 function LifestyleRows({ items, life, confirm = false }: { items: ActivityControl[]; life: Life; confirm?: boolean }) {
   const { busy, dispatch, problem, clearMessage } = useGame();
@@ -2031,8 +2168,9 @@ function LifestyleRows({ items, life, confirm = false }: { items: ActivityContro
         if (confirm) { clearMessage(); select(label); }
         else void dispatch(action);
       }} />)}
-    {selected && !life.pending && !life.notices.length && <DetailDialog title={selected.label} eventCategory="Mind & Body"
-      titleIcon={<Icon name={selected.icon} />} variant="activity" onDismiss={() => { if (!busy) select(undefined); }}>
+    {selected && !life.pending && !life.notices.length && <DetailDialog title={selected.label}
+      description={lifestylePopupDescription(life, selected)} mode="confirmation" eventCategory="Mind & Body"
+      titleIcon={<Icon name={selected.icon} />} variant="activity" dismissDisabled={busy} onDismiss={() => { if (!busy) select(undefined); }}>
       <div className="activity-form">
         {selected.detail && <p>{selected.detail}</p>}
         {selected.issue && <p className="healthcare-hint" role="status">{selected.issue}</p>}
@@ -2081,14 +2219,14 @@ function MindAndBodyPage({ life, go, fromStatistics }: { life: Life; go: Navigat
       <MenuRow title="Therapy" detail="View mental health appointments" icon="thoughts" chevron onClick={() => go('doctor', returnRoute)} />
     </FlatDirectory>
     {selection && !life.pending && !life.notices.length && <DetailDialog title={walking ? 'Walk' : 'Meditate'}
+      description={walking ? `Choose a pace and duration for a walk in ${life.character.city}.` : 'Take a few quiet minutes to settle your thoughts.'} mode="confirmation"
       eventCategory="Mind & Body"
-      titleIcon={<Icon name={walking ? 'walk' : 'meditation'} />} variant="activity" onDismiss={() => { if (!busy) select(undefined); }}>
+      titleIcon={<Icon name={walking ? 'walk' : 'meditation'} />} variant="activity" dismissDisabled={busy} onDismiss={() => { if (!busy) select(undefined); }}>
       <form className="activity-form field-grid" onSubmit={(event) => {
         event.preventDefault();
         if (!busy && !issue) void dispatch(action).then((ok) => { if (ok) select(undefined); });
       }}>
-        {walking ? <>
-          <p>How would you like to go for a walk?</p>
+        {walking && <>
           <label>Pace<select value={walk.pace} onChange={(event) => {
             const pace = walkPaces.find((option) => option === event.target.value);
             if (!pace) return;
@@ -2103,7 +2241,7 @@ function MindAndBodyPage({ life, go, fromStatistics }: { life: Life; go: Navigat
           }}>
             {walkMinutes.map((minutes) => <option key={minutes} value={minutes} disabled={!!walkIssue(life, { ...walk, minutes })}>{minutes} minutes</option>)}
           </select></label>
-        </> : <p>Take a few quiet minutes to settle your thoughts.</p>}
+        </>}
         {issue && <p className="healthcare-hint" role="status">{issue}</p>}
         <Feedback error={problem} />
         <Button type="submit" kind="primary" disabled={busy || !!issue}>{walking ? 'Start Walk' : 'Meditate'}</Button>
@@ -2148,13 +2286,13 @@ function NightlifePage({ life }: { life: Life }) {
       })}
     </FlatDirectory>
     {selection && option && !life.pending && !life.notices.length && <DetailDialog title={option.title}
+      description={venue ? `You’re considering a night out at ${venue.name}. ${note ?? option.description}` : note ?? option.description} mode="selection"
       eventCategory="Nightlife"
-      titleIcon={<Icon name={option.icon} />} variant="activity" onDismiss={() => { if (!busy) select(undefined); }}>
+      titleIcon={<Icon name={option.icon} />} variant="activity" dismissDisabled={busy} onDismiss={() => { if (!busy) select(undefined); }}>
       <form className="activity-form field-grid" onSubmit={(event) => {
         event.preventDefault();
         if (!busy && !issue) void dispatch(selection).then((ok) => { if (ok) select(undefined); });
       }}>
-        <p>{note}</p>
         {companions.length > 0 && <label>{selection.outing === 'house-party' ? 'Host' : 'Company'}
           <select value={selection.person ?? ''} onChange={(event) => select({ ...selection, person: event.target.value || undefined })}>
             <option value="">{selection.outing === 'afterparty' ? 'Meet someone new' :
@@ -2195,8 +2333,10 @@ function SalonSpaPage({ life }: { life: Life }) {
         }} />)}
     </FlatDirectory>
     {selection && !life.pending && !life.notices.length &&
-      <DetailDialog title={selection.service.title} eventCategory="Wardrobe" titleIcon={<Icon name={selection.service.icon} />} variant="activity"
-        onDismiss={() => { if (!busy) select(undefined); }}>
+      <DetailDialog title={selection.service.title}
+        description={`${selection.service.detail.replace(/\.$/, '')} at ${venueFor(life.character.city, 'salon').name}. The cost depends on the service you choose.`}
+        eventCategory="Wardrobe" titleIcon={<Icon name={selection.service.icon} />} variant="activity"
+        dismissDisabled={busy} onDismiss={() => { if (!busy) select(undefined); }}>
         {choice && quote ? <form className="activity-form field-grid" onSubmit={(event) => {
           event.preventDefault();
           if (!busy && !quote.issue) void dispatch(choice.action).then((ok) => { if (ok) select(undefined); });
@@ -2236,8 +2376,9 @@ function AdoptionPage({ life }: { life: Life }) {
           <PageMeter label="Behavior" value={behavior} />
         </MenuRow>)}
     </FlatDirectory>
-    {candidate && profile && !life.pending && !life.notices.length && <DetailDialog title="Adoption Profile" eventCategory="Family" titleIcon={<Icon name="adoption" />} variant="activity"
-      onDismiss={() => { if (!busy) { clearMessage(); setSelected(undefined); } }} footer={<footer className="adoption-footer">
+    {candidate && profile && !life.pending && !life.notices.length && <DetailDialog title="Adoption Profile"
+      description={`Review ${candidate.person.name}’s family background, needs, and adoption requirements before making a decision.`} mode="confirmation" eventCategory="Family" titleIcon={<Icon name="adoption" />} variant="activity"
+      dismissDisabled={busy} onDismiss={() => { if (!busy) { clearMessage(); setSelected(undefined); } }} footer={<footer className="adoption-footer">
         <section className="adoption-requirements">
           <h3>Adoption Requirement</h3>
           <p>{adoptionHousingRequirement(life)} <strong>{adoptionResidenceEligible(life) ? 'Met' : 'Not met'}</strong></p>
@@ -2295,10 +2436,10 @@ function SurgeryPage({ life, go }: { life: Life; go: Navigate }) {
       })}
     </FlatDirectory>
     {!!history.length && <PageGroup title="Procedure History"><Rows items={history.map(({ key, ...row }) => ({ key: String(key), ...row }))} /></PageGroup>}
-    {details && selection && !life.pending && !life.notices.length && <DetailDialog title={details.procedure.title} eventCategory="Surgery" titleIcon={<Icon name="surgery" />} variant="activity"
-      onDismiss={() => { if (!busy) setSelection(undefined); }}>
+    {details && selection && !life.pending && !life.notices.length && <DetailDialog title={details.procedure.title}
+      description="Compare the available surgeons before booking a consultation." mode="selection" eventCategory="Surgery" titleIcon={<Icon name="surgery" />} variant="activity"
+      dismissDisabled={busy} onDismiss={() => { if (!busy) setSelection(undefined); }}>
       <div className="healthcare-dialog-body">
-        <p>Choose a surgeon for your consultation.</p>
         <p>{details.prediction}</p>
         {!!details.targets.length && <div className="healthcare-patient">
           <Portrait appearance={details.portrait} age={life.character.age} gender={life.character.gender} label="Requested shape preview" />
@@ -2332,6 +2473,30 @@ function SurgeryPage({ life, go }: { life: Life; go: Navigate }) {
   </>;
 }
 
+function relationshipPaymentDescription(life: Life, contact: Contact, action: Action) {
+  switch (action.type) {
+    case 'relationship-care':
+      return action.action === 'counseling'
+        ? `Book a counseling session with ${contact.name} to discuss your relationship.`
+        : `Travel to spend time with ${contact.name}.`;
+    case 'parent-child':
+      return `Pay for hobby lessons to help ${contact.name} develop their interests.`;
+    case 'connection':
+      return action.action === 'support-university'
+        ? `Use your own money to help cover ${contact.name}’s education costs.`
+        : `Give ${contact.name} financial support from your balance.`;
+    case 'household':
+      if (action.action === 'deposit') return `Move money from your balance into the savings you share with ${contact.name}.`;
+      if (action.action === 'custody-visit') {
+        const child = findContact(life, action.child);
+        return `Pay the travel costs for a visit with ${child?.name ?? 'your child'}.`;
+      }
+      return `Put money toward a family vacation with ${contact.name}.`;
+    default:
+      return `Review the cost and your available balance before continuing with ${contact.name}.`;
+  }
+}
+
 export function PlayPage({ life, page, person, detail, go, home, newLife }: {
   life: Life; page: DetailPage; person?: Contact; detail?: string; go: Navigate; home: () => void; newLife: () => void;
 }) {
@@ -2349,7 +2514,8 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
   const [expandedHousehold, setExpandedHousehold] = useState<{ person: string; title: string }>();
   const [jobFilters, setJobFilters] = useState<Record<EmploymentType, JobFilters>>({ 'full-time': defaultJobFilters, 'part-time': defaultJobFilters });
   const [jobDetailsOpen, setJobDetailsOpen] = useState(false);
-  const [careerPopup, setCareerPopup] = useState<'raise' | 'promotion' | 'hours' | 'resign' | 'retire'>();
+  const [clubDetailsOpen, setClubDetailsOpen] = useState(false);
+  const [careerPopup, setCareerPopup] = useState<'summary' | 'raise' | 'promotion' | 'hours' | 'resign' | 'retire'>();
   const [specialtyChoice, setSpecialtyChoice] = useState<{ id: string; training: boolean }>();
   const { character } = life;
   const canOpenLoveLife = character.age >= 18;
@@ -2403,7 +2569,8 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       const details = careerRows(life);
       return <>
         <OccupationPage life={life} go={go} />
-        {page === 'career-info' && <DetailDialog title="Career Details" eventCategory="Career" titleIcon={<Icon name="career" />} onDismiss={() => go('career', undefined, true)}>
+        {page === 'career-info' && <DetailDialog title="Career Details"
+          description={job ? `Review your work performance and education while employed as ${career.title}.` : 'Review your education and current employment status.'} mode="details" eventCategory="Career" titleIcon={<Icon name="career" />} onDismiss={() => go('career', undefined, true)}>
           <div className="detail-identity"><span className="play-row-icon"><Icon name={career.icon} /></span>
             <div><strong>{career.title}</strong>{career.detail && <p>{career.detail}</p>}</div>
           </div>
@@ -2442,24 +2609,27 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       const contracted = contractedWorkHours(life, jobDef, employer.city);
       const hourOptions = availableWorkHours(life, jobDef, employer.city);
       const canShowCareerPopup = !!careerPopup && !life.pending && !life.notices.length;
+      const roleSummary = [
+        employer.name,
+        money(jobAnnualSalary(life)),
+        `${roleYears} ${roleYears === 1 ? 'year' : 'years'}`,
+      ].filter(Boolean).join(' · ');
       return <>
-        <section className="job-summary-card" aria-label="Current job summary">
-          <div className="job-summary-header">
-            <span className="play-row-icon" aria-hidden="true"><Icon name={career.icon} /></span>
-            <div>
-              <strong>{career.title}</strong>
-              {career.detail && <p>{career.detail}</p>}
-            </div>
-          </div>
-          <Rows items={jobPrimaryRows(life)} />
-          <div className="job-summary-meters">
-            {jobPrimaryRatings(life).map((row) => <PageMeter key={row.label} {...row} />)}
-          </div>
-        </section>
+        <PageGroup title="Current Job">
+          <MenuRow
+            icon={career.icon}
+            title={career.title}
+            detail={roleSummary}
+            opensDialog
+            onClick={() => setCareerPopup('summary')}
+          >
+            <PageMeter label="Performance" value={job.performance} />
+          </MenuRow>
+        </PageGroup>
         {warnings.length > 0 && <section className="job-warnings" role="status" aria-label="Workplace warnings">
           {warnings.map((item) => <p key={item.label}><strong>{item.label}:</strong> {item.detail}</p>)}
         </section>}
-        <FlatDirectory label="Job actions">
+        <PageGroup title="Actions">
           <ControlRows go={go} controls={[
             careerControl(life, { type: 'work-harder' }, 'Work Harder', 'harder', 'Put in extra effort this year.'),
           ]} />
@@ -2483,11 +2653,22 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
           <MenuRow icon="career" title="Career Details" detail="View reputation, stress, and full job stats." opensDialog onClick={() => setJobDetailsOpen(true)} />
           <MenuRow icon="exit" title="Resign" detail="End your current contract." opensDialog onClick={() => setCareerPopup('resign')} />
           {canShowRetirement(life) && <MenuRow icon="retire" title="Retirement" detail="Leave the workforce." opensDialog onClick={() => setCareerPopup('retire')} />}
-        </FlatDirectory>
-        {canShowCareerPopup && careerPopup === 'raise' && <DetailDialog title="Request a Raise" eventCategory="Career" variant="activity"
-          titleIcon={<Icon name="bank" />} onDismiss={() => { if (!busy) setCareerPopup(undefined); }}>
+        </PageGroup>
+        {canShowCareerPopup && careerPopup === 'summary' && <DetailDialog title={career.title}
+          description={`Review your current role at ${employer.name}, including your weekly schedule and performance.`} mode="details" eventCategory="Career" variant="activity"
+          titleIcon={<Icon name={career.icon} />} onDismiss={() => setCareerPopup(undefined)}>
           <div className="activity-form field-grid">
-            <p>Ask {employer.name} to review your salary as {jobDef.title}.</p>
+            {career.detail && <p>{career.detail}</p>}
+            <Rows items={jobPrimaryRows(life)} />
+            <div className="job-summary-meters">
+              {jobPrimaryRatings(life).map((row) => <PageMeter key={row.label} {...row} />)}
+            </div>
+          </div>
+        </DetailDialog>}
+        {canShowCareerPopup && careerPopup === 'raise' && <DetailDialog title="Request a Raise"
+          description={`Ask ${employer.name} to review your salary as ${jobDef.title}.`} mode="confirmation" eventCategory="Career" variant="activity"
+          titleIcon={<Icon name="bank" />} dismissDisabled={busy} onDismiss={() => { if (!busy) setCareerPopup(undefined); }}>
+          <div className="activity-form field-grid">
             <Rows items={[
               { label: 'Employer', value: employer.name },
               { label: 'Current salary', value: money(jobAnnualSalary(life)) },
@@ -2504,9 +2685,9 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
           </div>
         </DetailDialog>}
         {canShowCareerPopup && careerPopup === 'promotion' && nextPosition && promotionControl && <DetailDialog title="Request a Promotion"
-          eventCategory="Career" variant="activity" titleIcon={<Icon name="harder" />} onDismiss={() => { if (!busy) setCareerPopup(undefined); }}>
+          description={`Ask ${employer.name} to consider you for ${nextPosition.title}. Approval depends on performance, experience, and internal openings.`} mode="confirmation"
+          eventCategory="Career" variant="activity" titleIcon={<Icon name="harder" />} dismissDisabled={busy} onDismiss={() => { if (!busy) setCareerPopup(undefined); }}>
           <div className="activity-form field-grid">
-            <p>Ask {employer.name} to consider you for {nextPosition.title}. Approval depends on performance, experience, and internal openings.</p>
             <Rows items={[
               { label: 'Current position', value: jobDef.title },
               { label: 'Next position', value: nextPosition.title },
@@ -2522,10 +2703,10 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
             }}>Request a Promotion</Button>
           </div>
         </DetailDialog>}
-        {canShowCareerPopup && careerPopup === 'hours' && <DetailDialog title="Working Hours" eventCategory="Career" variant="activity"
-          titleIcon={<Icon name="hours" />} onDismiss={() => { if (!busy) setCareerPopup(undefined); }}>
+        {canShowCareerPopup && careerPopup === 'hours' && <DetailDialog title="Working Hours"
+          description={`Adjust your weekly schedule at ${employer.name}. Extra hours can increase overtime pay and workload stress.`} mode="selection" eventCategory="Career" variant="activity"
+          titleIcon={<Icon name="hours" />} dismissDisabled={busy} onDismiss={() => { if (!busy) setCareerPopup(undefined); }}>
           <div className="activity-form field-grid">
-            <p>Adjust your weekly schedule at {employer.name}. Extra hours can increase overtime pay and workload stress.</p>
             <Rows items={[
               { label: 'Current schedule', value: `${job.hours} hrs/week` },
               { label: 'Standard schedule', value: `${contracted} hrs/week` },
@@ -2542,10 +2723,10 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
             })}
           </div>
         </DetailDialog>}
-        {canShowCareerPopup && careerPopup === 'resign' && <DetailDialog title="Resign" eventCategory="Career" variant="activity"
-          titleIcon={<Icon name="exit" />} onDismiss={() => { if (!busy) setCareerPopup(undefined); }}>
+        {canShowCareerPopup && careerPopup === 'resign' && <DetailDialog title="Resign"
+          description={`Ending your contract as ${jobDef.title} at ${employer.name} will leave you out of this position immediately.`} mode="confirmation" eventCategory="Career" variant="activity"
+          titleIcon={<Icon name="exit" />} dismissDisabled={busy} onDismiss={() => { if (!busy) setCareerPopup(undefined); }}>
           <div className="activity-form field-grid">
-            <p>End your contract as {jobDef.title} at {employer.name}? You will leave the position immediately.</p>
             <Rows items={[
               { label: 'Position', value: jobDef.title },
               { label: 'Employer', value: employer.name },
@@ -2559,10 +2740,10 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
             <Button kind="plain" disabled={busy} onClick={() => setCareerPopup(undefined)}>Stay in Role</Button>
           </div>
         </DetailDialog>}
-        {canShowCareerPopup && careerPopup === 'retire' && canShowRetirement(life) && <DetailDialog title="Retirement" eventCategory="Career"
-          variant="activity" titleIcon={<Icon name="retire" />} onDismiss={() => { if (!busy) setCareerPopup(undefined); }}>
+        {canShowCareerPopup && careerPopup === 'retire' && canShowRetirement(life) && <DetailDialog title="Retirement"
+          description="Retiring ends your current job and permanently closes access to job listings." mode="confirmation" eventCategory="Career"
+          variant="activity" titleIcon={<Icon name="retire" />} dismissDisabled={busy} onDismiss={() => { if (!busy) setCareerPopup(undefined); }}>
           <div className="activity-form field-grid">
-            <p>Retire from the workforce? This ends your current job and permanently closes access to job listings.</p>
             <Rows items={retirementView(life).rows.slice(0, 3)} />
             {retireControl.issue && <p role="status">{retireControl.issue}</p>}
             <Feedback error={problem} />
@@ -2573,7 +2754,8 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
             <Button kind="plain" disabled={busy} onClick={() => setCareerPopup(undefined)}>Keep Working</Button>
           </div>
         </DetailDialog>}
-        {jobDetailsOpen && !life.pending && !life.notices.length && <DetailDialog title="Career Details" eventCategory="Career" titleIcon={<Icon name="career" />} onDismiss={() => setJobDetailsOpen(false)}>
+        {jobDetailsOpen && !life.pending && !life.notices.length && <DetailDialog title="Career Details"
+          description={`Review your performance at ${employer.name} alongside your education records.`} mode="details" eventCategory="Career" titleIcon={<Icon name="career" />} onDismiss={() => setJobDetailsOpen(false)}>
           <div className="detail-identity"><span className="play-row-icon"><Icon name={career.icon} /></span>
             <div><strong>{career.title}</strong>{career.detail && <p>{career.detail}</p>}</div>
           </div>
@@ -2614,12 +2796,10 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
               opensDialog onClick={() => setSpecialtyChoice({ id, training })} />;
           })}
         </FlatDirectory>
-        {chosenEntry && chosenControl && !life.pending && !life.notices.length && <DetailDialog title={chosenEntry.title} eventCategory="Career"
-          variant="activity" titleIcon={<Icon name={chosenControl.icon} />} onDismiss={() => { if (!busy) setSpecialtyChoice(undefined); }}>
+        {chosenEntry && chosenControl && !life.pending && !life.notices.length && <DetailDialog title={chosenEntry.title}
+          description={training ? `Enroll in a 1-year continuing education course to earn certification in ${chosenEntry.title}.` : `Take on the ${chosenEntry.title} specialty assignment in your current role.`} mode="confirmation" eventCategory="Career"
+          variant="activity" titleIcon={<Icon name={chosenControl.icon} />} dismissDisabled={busy} onDismiss={() => { if (!busy) setSpecialtyChoice(undefined); }}>
           <div className="activity-form field-grid">
-            <p>{training
-              ? `Enroll in a 1-year continuing education course to earn certification in ${chosenEntry.title}.`
-              : `Take on the ${chosenEntry.title} specialty assignment in your current role.`}</p>
             <Rows items={training ? [
               { label: 'Course fee', value: money(trainingPrice(life, chosenEntry)) },
               { label: 'Your balance', value: money(character.bank) },
@@ -2718,7 +2898,8 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
             </MenuRow>
           </PageGroup>
           <ActiveSchoolClub enrollment={enrollment} go={go} />
-          {page === 'institution-info' && <DetailDialog title="Institution Details" eventCategory="Education" titleIcon={<Icon name={institution.icon} />} onDismiss={() => go('education', undefined, true)}>
+          {page === 'institution-info' && <DetailDialog title="Institution Details"
+            description={`See your academic progress and enrollment details for ${institution.name}.`} mode="details" eventCategory="Education" titleIcon={<Icon name={institution.icon} />} onDismiss={() => go('education', undefined, true)}>
             <div className="detail-identity"><span className="play-row-icon"><Icon name={institution.icon} /></span>
               <div><strong>{institution.name}</strong>{institution.detail && <p>{institution.detail}</p>}</div>
             </div>
@@ -2837,30 +3018,58 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
           const practice = academicControl(life, { type: 'school-club', action: 'practice', club: id }, practiceLabel, 'study');
           const clubDetail = `${id}~${origin}`;
           const membersTitle = club.category === 'Sports' ? 'Teammates & Coach' : 'Members & Adviser';
-          return <><PageGroup title="Your membership">
-            <div className="school-club-overview">
-              <Icon name={club.icon} />
-              <div>
-                <p>{clubDescription(id, enrollment.level, enrollment.programId)}</p>
-                <PageMeter label="Performance" value={schoolClubPerformance(life, enrollment)} />
-              </div>
-            </div>
-            <Rows items={[
-              { label: 'Develops', value: skills[club.skill].name },
-              { label: 'Current Role', value: enrollment.clubLeader ? clubLeadershipTitle(id) : 'Member' },
-              { label: 'Years Active', value: enrollment.clubYears ?? 0 },
-            ]} />
-          </PageGroup><FlatDirectory label="Activity options">
-            <MenuRow icon={practice.icon} title={practice.label}
-              detail={practice.issue ?? practiceDetail}
-              disabled={busy || !!practice.issue} onClick={() => void dispatch(practice.action)} />
-            <MenuRow icon="classroom" title={membersTitle} chevron onClick={() => go('school-club', `${clubDetail}~members`)} />
-            <MenuRow icon="trophy" title="Achievements" chevron onClick={() => go('school-club', `${clubDetail}~achievements`)} />
-            <MenuRow icon={item.icon} title={item.label} detail={item.issue ?? undefined} disabled={busy || !!item.issue}
-              onClick={() => void dispatch(item.action).then((saved) => {
-                if (saved) go(origin === 'education' ? 'education' : 'extracurriculars', undefined, true);
-              })} />
-          </FlatDirectory></>;
+          const clubTitle = clubDisplayName(id, enrollment.level);
+          const clubRole = enrollment.clubLeader ? clubLeadershipTitle(id) : 'Member';
+          const clubYears = enrollment.clubYears ?? 0;
+          const clubPerformance = schoolClubPerformance(life, enrollment);
+          const clubSummary = [
+            clubRole,
+            `${clubYears} ${clubYears === 1 ? 'year' : 'years'}`,
+            skills[club.skill].name,
+          ].join(' · ');
+          return <>
+            <PageGroup title="Your Membership">
+              <MenuRow
+                icon={club.icon}
+                title={clubTitle}
+                detail={clubSummary}
+                opensDialog
+                onClick={() => setClubDetailsOpen(true)}
+              >
+                <PageMeter label="Performance" value={clubPerformance} />
+              </MenuRow>
+            </PageGroup>
+            <PageGroup title="Actions">
+              <MenuRow icon={practice.icon} title={practice.label}
+                detail={practice.issue ?? practiceDetail}
+                disabled={busy || !!practice.issue} onClick={() => void dispatch(practice.action)} />
+              <MenuRow icon="classroom" title={membersTitle} chevron onClick={() => go('school-club', `${clubDetail}~members`)} />
+              <MenuRow icon="trophy" title="Achievements" chevron onClick={() => go('school-club', `${clubDetail}~achievements`)} />
+              <MenuRow icon={item.icon} title={item.label} detail={item.issue ?? undefined} disabled={busy || !!item.issue}
+                onClick={() => void dispatch(item.action).then((saved) => {
+                  if (saved) go(origin === 'education' ? 'education' : 'extracurriculars', undefined, true);
+                })} />
+            </PageGroup>
+            {clubDetailsOpen && !life.pending && !life.notices.length && (
+              <DetailDialog
+                title={clubTitle}
+                description={clubDescription(id, enrollment.level, enrollment.programId)} mode="details"
+                eventCategory="Extracurricular"
+                titleIcon={<Icon name={club.icon} />}
+                variant="activity"
+                onDismiss={() => setClubDetailsOpen(false)}
+              >
+                <div className="activity-form field-grid">
+                  <Rows items={[
+                    { label: 'Develops', value: skills[club.skill].name },
+                    { label: 'Current Role', value: clubRole },
+                    { label: 'Years Active', value: clubYears },
+                  ]} />
+                  <PageMeter label="Performance" value={clubPerformance} />
+                </div>
+              </DetailDialog>
+            )}
+          </>;
         }
         return <ExtracurricularsCatalog life={life} enrollment={enrollment} initialClub={id} go={go} />;
       }
@@ -3139,26 +3348,31 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
             `Choose how you’d like to reach out to ${contact.name}.`;
           const showsBalance = relationshipSelection.kind === 'first-date' || relationshipSelection.kind === 'date' ||
             relationshipSelection.kind === 'dinner' || relationshipSelection.kind === 'movie';
-          return <DetailDialog title={dialog.title} eventCategory={isLoveDialog ? 'Love' : 'Relationships'}
+          return <DetailDialog title={dialog.title}
+            description={dialogPrompt} mode="selection" eventCategory={isLoveDialog ? 'Love' : 'Relationships'}
             titleIcon={<Icon name={dialogIcon} />} onDismiss={() => setRelationshipSelection(undefined)}
             identity={<div className="detail-identity gift-identity">
               <Portrait appearance={contact.appearance} age={contact.age} gender={contact.gender} focusFace label={`Portrait of ${contact.name}`} />
               <div><strong>{contact.name}</strong><p>{contactRole(contact, life)}</p></div>
             </div>}>
-            <p className="love-dialog-prompt">{dialogPrompt}</p>
             {showsBalance && <div className="dating-dialog-summary">
               <Rows items={[{ label: 'Your Balance', value: money(character.bank) }]} />
             </div>}
             <div className="event-options">
-              {dialog.options.map((item) => <div key={item.label} className="relationship-choice">
-                <Button icon={item.icon} kind="primary" disabled={busy || !!item.issue}
-                  onClick={() => { setRelationshipSelection(undefined); void dispatch(item.action); }}>{item.label}</Button>
-                {(item.detail || item.issue) && <small>{[item.detail, item.issue].filter(Boolean).join(' · ')}</small>}
-              </div>)}
+              {dialog.options.map((item) => {
+                const priceMatch = showsBalance ? item.detail?.match(/\$[\d,]+(?:\.\d{2})?/)?.[0] : undefined;
+                const buttonLabel = priceMatch && !item.label.includes(priceMatch) ? `${item.label} · ${priceMatch}` : item.label;
+                return <div key={item.label}>
+                  <Button icon={item.icon} kind="primary" disabled={busy || !!item.issue}
+                    onClick={() => { setRelationshipSelection(undefined); void dispatch(item.action); }}>{buttonLabel}</Button>
+                  {item.issue && <p className="healthcare-hint">{item.issue}</p>}
+                </div>;
+              })}
             </div>
           </DetailDialog>;
         })()}
         {activeCareConfirm && payment !== undefined && !life.pending && !life.notices.length && <DetailDialog title={activeCareConfirm.label}
+          description={relationshipPaymentDescription(life, contact, activeCareConfirm.action)} mode="confirmation"
           eventCategory={activeCareConfirm.action.type === 'relationship-care' ? 'Relationships' : 'Family'}
           titleIcon={<Icon name={activeCareConfirm.icon} />} onDismiss={() => setCareConfirm(undefined)}
           identity={<div className="detail-identity gift-identity">
@@ -3198,12 +3412,12 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
           const confirmLabel = isWedding ? 'Get Married' : isPropose ? 'Propose Marriage' :
             isDivorce ? 'Confirm Divorce' : isBreakup ? 'End Relationship' : 'Discuss the Future';
           return <DetailDialog title={isWedding ? label : isDivorce ? 'Divorce' : isBreakup ? 'Break Up' : label}
+            description={prompt} mode="confirmation"
             eventCategory="Love" titleIcon={<Icon name={icon} />} onDismiss={() => setLoveConfirm(undefined)}
             identity={<div className="detail-identity gift-identity">
               <Portrait appearance={contact.appearance} age={contact.age} gender={contact.gender} focusFace label={`Portrait of ${contact.name}`} />
               <div><strong>{contact.name}</strong><p>{contactRole(contact, life)}</p></div>
             </div>}>
-            <p className="love-dialog-prompt">{prompt}</p>
             {rows.length > 0 && <div className="dating-dialog-summary"><Rows items={rows} /></div>}
             <div className="vehicle-confirm-actions">
               <Button icon={icon} kind={isBreakup || isDivorce ? 'danger' : 'primary'} disabled={busy} onClick={() => {
@@ -3218,7 +3432,8 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
             setGiftShop(undefined);
             void dispatch({ type: 'give-gift', person: contact.id, gift });
           }} />}
-        {showingProfile && <DetailDialog title="More Details" eventCategory="Relationships" titleIcon={<Icon name="relationships" />} onDismiss={() => go(base, profileDetail, true)}>
+        {showingProfile && <DetailDialog title="More Details"
+          description={`See what you know about ${contact.name}, including their background and interests.`} mode="details" eventCategory="Relationships" titleIcon={<Icon name="relationships" />} onDismiss={() => go(base, profileDetail, true)}>
           <div className="detail-identity contact-profile-identity"><Portrait appearance={contact.appearance} age={contact.age} gender={contact.gender}
             headOnly label={`Portrait of ${contact.name}`} />
             <div><strong>{contact.name}</strong><p>{contactRole(contact, life)}</p></div>

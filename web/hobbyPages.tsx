@@ -8,6 +8,8 @@ import { hobbyParticipationCount, hobbyTimeIssue, personalProjects, projectManag
 import { projectCatalog, projectStatuses } from '../src/engine/personalHobbyTypes';
 import type { PersonalProject, PersonalHobbyAction, ProjectKind, ProjectStatus } from '../src/engine/personalHobbyTypes';
 import { hobbyIssue, skillAt, skillTier } from '../src/engine/skills';
+import { skillDetails } from '../src/skillView';
+import { money } from '../src/i18n/en';
 import type { Action, Life } from '../src/engine/types';
 import { useGame } from './browserStore';
 import { DetailDialog } from './detailDialog';
@@ -30,9 +32,12 @@ const projectKinds = Object.keys(projectCatalog) as ProjectKind[];
 const statusTitles = { 'in-progress': 'In Progress', paused: 'Paused', completed: 'Completed', abandoned: 'Abandoned' } as const;
 
 export function hobbyPageTitle(life: Life, page: HobbyPage, detail?: string) {
-  const id = detail?.split('~')[0];
+  const [id, origin] = detail?.split('~') ?? [];
   if (page === 'hobby-category') return categoryTitles[categories.find((category) => category === id) ?? 'creative'];
-  if (page === 'hobby-profile' && isSkillId(id)) return skills[id].name;
+  if (page === 'hobby-profile') {
+    const category = categories.find((item) => item === origin);
+    return category ? categoryTitles[category] : hobbyPages['my-hobbies'];
+  }
   if (page === 'creative-project') return personalProjects(life).find((project) => project.id === id)?.title ?? hobbyPages[page];
   return hobbyPages[page];
 }
@@ -62,17 +67,34 @@ const achievementNotes: Readonly<Record<string, string>> = {
   'exceptional-project': 'Finished a project with exceptional quality.',
 };
 
+type HobbyDialogState = { skill: SkillId; origin: string; view: 'actions' | 'practice' | 'records' };
+
 export function HobbyPageView({ life, page, detail, go }: { life: Life; page: HobbyPage; detail?: string; go: Navigate }) {
   const { busy, dispatch, problem, clearMessage } = useGame();
   const [interest, setInterest] = useState<string>();
   const [draft, setDraft] = useState<ProjectDraft>();
   const [sharing, setSharing] = useState(false);
+  const [id, origin] = detail?.split('~') ?? [];
+  const [hobbyModal, setHobbyModal] = useState<HobbyDialogState | undefined>(() =>
+    page === 'hobby-profile' && isSkillId(id) ? { skill: id, origin: origin ?? 'my', view: 'actions' } : undefined,
+  );
   const state = life.personalHobbies;
   const projects = personalProjects(life);
-  const [id, origin] = detail?.split('~') ?? [];
   const send = (action: Action) => void dispatch(action);
+  const closeHobbyModal = () => {
+    setHobbyModal(undefined);
+    if (page === 'hobby-profile') {
+      const category = categories.find((item) => item === origin);
+      if (category) go('hobby-category', category, true);
+      else go('my-hobbies', undefined, true);
+    }
+  };
+  const openHobbyModal = (skill: SkillId, from: string) => {
+    clearMessage();
+    setHobbyModal({ skill, origin: from, view: 'actions' });
+  };
   const linkHobby = (skill: SkillId, from: string) => <MenuRow key={skill} title={skills[skill].name} icon={skills[skill].icon}
-    detail={detailFor(life, skill)} chevron onClick={() => go('hobby-profile', `${skill}~${from}`)} />;
+    detail={detailFor(life, skill)} opensDialog onClick={() => openHobbyModal(skill, from)} />;
   const openProject = (kind: ProjectKind, skill: SkillId) => {
     clearMessage();
     setDraft({ kind, skill, title: projectCatalog[kind].title });
@@ -83,15 +105,18 @@ export function HobbyPageView({ life, page, detail, go }: { life: Life; page: Ho
       .filter(Boolean).join(' · ')} chevron onClick={() => go('creative-project', item.id)} />;
   const choicesForProject = (kind: ProjectKind): readonly SkillId[] => projectCatalog[kind].skills;
   const draftIssue = draft && projectStartIssue(life, draft.kind, draft.skill, draft.title.trim());
-  const creation = draft && <DetailDialog title={projectCatalog[draft.kind].name} eventCategory="Hobbies" titleIcon={<Icon name={skills[draft.skill].icon} />} variant="activity" onDismiss={() => { if (!busy) setDraft(undefined); }}>
+  const creation = draft && !life.notices.length && !life.pending && <DetailDialog title={projectCatalog[draft.kind].name}
+    description={`Give your new project a name before you start working with your ${skills[draft.skill].name.toLowerCase()} skill.`} eventCategory="Hobbies" titleIcon={<Icon name={skills[draft.skill].icon} />} variant="activity" dismissDisabled={busy} onDismiss={() => { if (!busy) setDraft(undefined); }}>
     <form className="activity-form field-grid" onSubmit={(event) => {
       event.preventDefault();
       if (!busy && !draftIssue) void dispatch({ type: 'start-project', kind: draft.kind, skill: draft.skill, title: draft.title,
         expected: projects.length }).then((saved) => {
         if (saved) {
+          const returnTarget = hobbyModal;
           setDraft(undefined);
+          setHobbyModal(undefined);
           const projectId = `project-${projects.length + 1}`;
-          go('creative-project', page === 'hobby-profile' ? `${projectId}~hobby-profile~${id}~${origin ?? 'my'}` : projectId);
+          go('creative-project', returnTarget ? `${projectId}~hobby-profile~${returnTarget.skill}~${returnTarget.origin}` : projectId);
         }
       });
     }}>
@@ -104,6 +129,159 @@ export function HobbyPageView({ life, page, detail, go }: { life: Life; page: Ho
       <Button type="submit" kind="primary" disabled={busy || !!draftIssue}>Start Project</Button>
     </form>
   </DetailDialog>;
+
+  const hobbyDialogs = (() => {
+    if (!hobbyModal || draft || life.notices.length || life.pending) return null;
+    const { skill, origin: modalOrigin, view } = hobbyModal;
+    const active = life.skills.hobbies.includes(skill);
+    const progress = skillAt(life, skill);
+    const hobby = state?.hobbies[skill];
+    const selectionIssue = hobbyIssue(life, skill, !active);
+    const spendMode: 'try' | 'spend' | null = progress.firstYear === null ? 'try' : active ? 'spend' : null;
+    const spendIssue = spendMode ? hobbyTimeIssue(life, skill, spendMode) : null;
+    const availableProjects = projectKinds.filter((kind) => choicesForProject(kind).includes(skill));
+    const linkedProjects = projects.filter((project) => project.skill === skill && project.status === 'completed');
+    const achievements = Object.entries(state?.milestones ?? {}).filter(([key, item]) => item.ref === skill && (key === 'first-hobby' || key.startsWith('hobby-years:')));
+
+    if (view === 'practice') {
+      const details = skillDetails(life, skill);
+      const sessionsRow = details.rows.find(({ label }) => label === 'Sessions this year');
+      return <DetailDialog
+        title={`Practice ${skills[skill].name}`}
+        description={`Choose a way to develop your ${skills[skill].name.toLowerCase()} skill. Some sessions charge a fee.`}
+        eventCategory="Hobbies"
+        titleIcon={<Icon name={skills[skill].icon} />}
+        variant="activity"
+        dismissDisabled={busy} onDismiss={() => { if (!busy) closeHobbyModal(); }}
+      >
+        <div className="activity-form field-grid">
+          <Rows items={[
+            { label: 'Tier', value: skillTier(details.proficiency) },
+            ...(sessionsRow ? [sessionsRow] : []),
+            { label: 'Your balance', value: money(life.character.bank) },
+          ]} />
+          <PageMeter label="Proficiency" value={details.proficiency} />
+          <div className="event-options">
+            {details.controls.map((control, index) => (
+              <Button
+                key={control.label}
+                icon={control.icon}
+                kind={index === 0 ? 'primary' : 'plain'}
+                disabled={busy || !!control.issue}
+                onClick={() => {
+                  void dispatch(control.action).then((saved) => { if (saved) closeHobbyModal(); });
+                }}
+              >
+                {control.detail ? `${control.label} · ${control.detail.split(' · ')[0]}` : control.label}
+              </Button>
+            ))}
+            <Button icon={skills[skill].icon} kind="quiet" disabled={busy}
+              onClick={() => setHobbyModal({ skill, origin: modalOrigin, view: 'actions' })}>
+              Back to {skills[skill].name}
+            </Button>
+          </div>
+          <Feedback error={problem} />
+        </div>
+      </DetailDialog>;
+    }
+
+    if (view === 'records') {
+      return <DetailDialog
+        title={`${skills[skill].name} · Records`}
+        description={`See the sessions and milestones you’ve recorded for ${skills[skill].name}.`} mode="details"
+        eventCategory="Hobbies"
+        titleIcon={<Icon name="history" />}
+        variant="activity"
+        dismissDisabled={busy} onDismiss={() => { if (!busy) closeHobbyModal(); }}
+      >
+        <div className="activity-form field-grid">
+          <Rows items={[
+            { label: 'Skill tier', value: `${skillTier(progress.proficiency)} (${progress.proficiency}%)` },
+            { label: 'First recorded start', value: hobby?.firstStarted ?? '—' },
+            ...(hobby?.activeSince ? [{ label: 'Active since', value: hobby.activeSince }] : []),
+            { label: 'Years pursued', value: hobby?.years ?? 0 },
+            { label: 'Lifetime sessions', value: hobby?.lifetime ?? 0 },
+            ...(hobby?.streak ? [{ label: 'Current streak', value: hobby.streak }] : []),
+            ...(hobby?.best ? [{ label: 'Best streak', value: hobby.best }] : []),
+            ...(hobby?.lastPractice ? [{ label: 'Last session', value: hobby.lastPractice }] : []),
+          ]} />
+          <div className="event-options">
+            {linkedProjects.length > 0 && (
+              <Button icon="custom" kind="plain" disabled={busy} onClick={() => {
+                setHobbyModal(undefined);
+                if (linkedProjects.length === 1) {
+                  go('creative-project', `${linkedProjects[0]!.id}~hobby-profile~${skill}~${modalOrigin}`);
+                } else {
+                  go('creative-projects');
+                }
+              }}>
+                Completed Projects ({linkedProjects.length})
+              </Button>
+            )}
+            {achievements.length > 0 && (
+              <Button icon="star" kind="plain" disabled={busy} onClick={() => {
+                setHobbyModal(undefined);
+                go('personal-achievements');
+              }}>
+                Hobby Achievements ({achievements.length})
+              </Button>
+            )}
+            <Button icon={skills[skill].icon} kind="quiet" disabled={busy}
+              onClick={() => setHobbyModal({ skill, origin: modalOrigin, view: 'actions' })}>
+              Back to {skills[skill].name}
+            </Button>
+          </div>
+        </div>
+      </DetailDialog>;
+    }
+
+    return <DetailDialog
+      title={skills[skill].name}
+      description={active ? `Keep up with ${skills[skill].name} or work on a related project.` : `Explore ways to try ${skills[skill].name} and decide whether to make time for it as a hobby.`} mode="selection"
+      eventCategory="Hobbies"
+      titleIcon={<Icon name={skills[skill].icon} />}
+      variant="activity"
+      dismissDisabled={busy} onDismiss={() => { if (!busy) closeHobbyModal(); }}
+    >
+      <div className="activity-form field-grid">
+        <Rows items={[
+          { label: 'Status', value: active ? 'Active' : hobby ? 'Inactive' : 'Exploring' },
+          { label: 'Interest', value: interestLabel(interestAffinity(life, `hobby:${skill}`)) },
+          { label: 'Category', value: categoryTitles[skills[skill].category] },
+        ]} />
+        <PageMeter label="Skill" value={progress.proficiency} />
+        <div className="event-options">
+          {spendMode && (
+            <Button icon={skills[skill].icon} kind="primary" disabled={busy || !!spendIssue} onClick={() => {
+              void dispatch({ type: 'hobby-time', skill, mode: spendMode, expected: hobbyParticipationCount(life, skill) })
+                .then((saved) => { if (saved) closeHobbyModal(); });
+            }}>
+              {spendMode === 'try' ? 'Try Hobby' : 'Spend Time on Hobby'}
+            </Button>
+          )}
+          <Button icon="study" kind={spendMode ? 'plain' : 'primary'} disabled={busy}
+            onClick={() => setHobbyModal({ skill, origin: modalOrigin, view: 'practice' })}>
+            Practice Skill
+          </Button>
+          {availableProjects.map((kind) => {
+            const issue = projectStartIssue(life, kind, skill);
+            return <Button key={kind} icon="custom" kind="plain" disabled={busy || !!issue} onClick={() => openProject(kind, skill)}>
+              Start {projectCatalog[kind].name}
+            </Button>;
+          })}
+          <Button icon={active ? 'close' : 'accept'} kind="plain" disabled={busy || !!selectionIssue}
+            onClick={() => send({ type: 'set-hobby', skill, enabled: !active })}>
+            {active ? 'Remove Hobby' : hobby ? 'Resume Hobby' : 'Add as Hobby'}
+          </Button>
+          <Button icon="history" kind="quiet" disabled={busy}
+            onClick={() => setHobbyModal({ skill, origin: modalOrigin, view: 'records' })}>
+            Progress &amp; Records
+          </Button>
+        </div>
+        <Feedback error={problem} />
+      </div>
+    </DetailDialog>;
+  })();
 
   if (page === 'hobbies') {
     const activeCount = life.skills.hobbies.length;
@@ -143,7 +321,8 @@ export function HobbyPageView({ life, page, detail, go }: { life: Life; page: Ho
           </MenuRow>)}
         </Section> : null;
       })}
-      {interest && definition && entry && <DetailDialog title={definition.title} eventCategory="Hobbies" titleIcon={<Icon name={interestIcon(interest)} />}
+      {interest && definition && entry && <DetailDialog title={definition.title}
+        description={entry.pinned ? `${definition.title} is pinned to your interests. Review how you’ve explored it so far.` : `See how ${definition.title} became part of your recorded interests.`} mode="details" eventCategory="Hobbies" titleIcon={<Icon name={interestIcon(interest)} />}
         onDismiss={() => setInterest(undefined)}>
         <Rows items={[{ label: 'Affinity', value: interestLabel(entry.affinity) }, { label: 'Discovered', value: entry.discovered ?? '—' },
           { label: 'Last explored', value: entry.lastYear }, { label: 'Recorded experiences', value: entry.exposures }]} />
@@ -154,7 +333,7 @@ export function HobbyPageView({ life, page, detail, go }: { life: Life; page: Ho
     </>;
   }
 
-  if (page === 'my-hobbies') {
+  const renderMyHobbies = () => {
     const active = life.skills.hobbies;
     const old = skillIds.filter((skill) => state?.hobbies[skill] && !active.includes(skill));
     const suggestions = suggestedHobbies(life).filter((skill) => !old.includes(skill));
@@ -165,62 +344,30 @@ export function HobbyPageView({ life, page, detail, go }: { life: Life; page: Ho
       </Section>
       {!!suggestions.length && <Section title="Suggested by Your Interests">{suggestions.map((skill) => linkHobby(skill, 'my'))}</Section>}
       {!!old.length && <Section title="Previous Hobbies">{old.map((skill) => linkHobby(skill, 'my'))}</Section>}
-    </>;
-  }
-
-  if (page === 'hobby-category') {
-    const category = categories.find((item) => item === id);
-    if (!category) return <p className="play-empty">Choose a hobby category.</p>;
-    return <FlatDirectory label={categoryTitles[category]}>
-      {skillIds.filter((skill) => skills[skill].category === category).map((skill) => linkHobby(skill, category))}
-    </FlatDirectory>;
-  }
-
-  if (page === 'hobby-profile' && isSkillId(id)) {
-    const active = life.skills.hobbies.includes(id);
-    const progress = skillAt(life, id);
-    const hobby = state?.hobbies[id];
-    const selectionIssue = hobbyIssue(life, id, !active);
-    const hobbyAction = (mode: 'try' | 'spend') => {
-      const issue = hobbyTimeIssue(life, id, mode);
-      return <MenuRow icon={skills[id].icon} title={mode === 'try' ? 'Try Hobby' : 'Spend Time on Hobby'} detail={issue ?? 'Free session'}
-        disabled={busy || !!issue} onClick={() => send({ type: 'hobby-time', skill: id, mode, expected: hobbyParticipationCount(life, id) })} />;
-    };
-    const linkedProjects = projects.filter((project) => project.skill === id && project.status === 'completed');
-    const achievements = Object.entries(state?.milestones ?? {}).filter(([key, item]) => item.ref === id && (key === 'first-hobby' || key.startsWith('hobby-years:')));
-    return <>
-      <div className="hobby-details"><Rows items={[
-        { label: 'Category', value: categoryTitles[skills[id].category] },
-        { label: 'Interest', value: interestLabel(interestAffinity(life, `hobby:${id}`)) },
-        { label: 'Skill', value: `${progress.proficiency}% · ${skillTier(progress.proficiency)}` },
-        { label: 'Status', value: active ? 'Active' : hobby ? 'Inactive' : 'Exploring' },
-        { label: 'First recorded start', value: hobby?.firstStarted ?? '—' },
-        ...(hobby?.activeSince ? [{ label: 'Active since', value: hobby.activeSince }] : []),
-        { label: 'Years pursued', value: hobby?.years ?? 0 },
-        { label: 'Lifetime sessions', value: hobby?.lifetime ?? 0 },
-        ...(hobby?.streak ? [{ label: 'Current streak', value: hobby.streak }] : []),
-        ...(hobby?.best ? [{ label: 'Best streak', value: hobby.best }] : []),
-        ...(hobby?.lastPractice ? [{ label: 'Last session', value: hobby.lastPractice }] : []),
-      ]} /></div>
-      <Section title="Hobby Actions">
-        {progress.firstYear === null && hobbyAction('try')}
-        <MenuRow title={active ? 'Remove Hobby' : hobby ? 'Resume Hobby' : 'Add as Hobby'} icon={active ? 'close' : 'accept'}
-          detail={selectionIssue ?? undefined} disabled={busy || !!selectionIssue}
-          onClick={() => send({ type: 'set-hobby', skill: id, enabled: !active })} />
-        {active && hobbyAction('spend')}
-        <MenuRow title="Practice Skill" icon="study" chevron onClick={() => go('skill', `${id}~hobby-profile~${origin ?? 'my'}`)} />
-        {projectKinds.filter((kind) => choicesForProject(kind).includes(id)).map((kind) => {
-          const issue = projectStartIssue(life, kind, id);
-          return <MenuRow key={kind} title={`Start ${projectCatalog[kind].name}`} icon="custom" detail={issue ?? undefined} opensDialog
-            disabled={busy || !!issue} onClick={() => openProject(kind, id)} />;
-        })}
-      </Section>
-      {!!linkedProjects.length && <Section title="Completed Projects">{linkedProjects.map((project) => <MenuRow key={project.id}
-        title={project.title} icon="custom" chevron onClick={() => go('creative-project', `${project.id}~hobby-profile~${id}~${origin ?? 'my'}`)} />)}</Section>}
-      {!!achievements.length && <Section title="Hobby Achievements">{achievements.map(([key, item]) =>
-        <MenuRow key={key} title={personalMilestoneTitle(life, key, item.ref)} detail={String(item.year)} icon="star" />)}</Section>}
+      {hobbyDialogs}
       {creation}
     </>;
+  };
+
+  const renderCategory = (categoryId?: string) => {
+    const category = categories.find((item) => item === categoryId);
+    if (!category) return <p className="play-empty">Choose a hobby category.</p>;
+    return <>
+      <FlatDirectory label={categoryTitles[category]}>
+        {skillIds.filter((skill) => skills[skill].category === category).map((skill) => linkHobby(skill, category))}
+      </FlatDirectory>
+      {hobbyDialogs}
+      {creation}
+    </>;
+  };
+
+  if (page === 'my-hobbies') return renderMyHobbies();
+
+  if (page === 'hobby-category') return renderCategory(id);
+
+  if (page === 'hobby-profile' && isSkillId(id)) {
+    const category = categories.find((item) => item === origin);
+    return category ? renderCategory(category) : renderMyHobbies();
   }
 
   if (page === 'creative-projects') return <>

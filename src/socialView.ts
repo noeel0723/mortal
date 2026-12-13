@@ -15,7 +15,6 @@ import { friendshipLabel, lostContact, relationshipGroups } from './engine/relat
 import { familyRelation, familyRole } from './engine/kinship.ts';
 import { allContacts, isFamily, npcProfile } from './engine/npcs.ts';
 import { intimacyIssue, isIntimacyContact } from './engine/intimacy.ts';
-import { annualLoveSearches, loveSearchCount } from './engine/loveSearch.ts';
 import { activeFor, agreementFor, agreementLabels, canMeetRecreationally, careIssue, casualConnection, communicationEnded, concernLabels, counselingFee, earlyConnection, knownRelationship, relationshipCondition,
   relationshipSatisfaction, relationshipState, togetherInPerson, visibleConcerns, visitFee } from './engine/relationships.ts';
 import type { MemoryKind, RelationshipCareAction } from './engine/relationshipTypes.ts';
@@ -24,7 +23,7 @@ import { hasMetPlayer } from './engine/introductions.ts';
 import { isWorkAcquaintance } from './engine/workplace.ts';
 import type { DatingAppSource } from './engine/dating.ts';
 import { dateTiers } from './engine/socialTypes.ts';
-import type { DatingSource, IntimacyAction, PaidRomanticActivity, SocialAction } from './engine/socialTypes.ts';
+import type { IntimacyAction, PaidRomanticActivity, SocialAction } from './engine/socialTypes.ts';
 import type { Contact, Life } from './engine/types.ts';
 import { en, money } from './i18n/en.ts';
 import type { Emoji } from './theme/tokens.ts';
@@ -285,26 +284,22 @@ export const datingApps: Record<DatingAppSource, { label: string; icon: Emoji }>
   lgbtq: { label: 'LGBTQ+ Dating', icon: 'pride' },
 };
 
-function searchDetail(life: Life, source: DatingSource | 'hookup', detail: string) {
-  return `${detail} · ${Math.max(0, annualLoveSearches - loveSearchCount(life, source))} left this year`;
-}
-
 function datingAppControls(life: Life) {
   return (['app', 'lgbtq'] as const).map((source) => {
     const { label, icon } = datingApps[source];
-    return love(life, { type: 'dating-match', source }, label, icon, searchDetail(life, source, 'Search by age and net worth'));
+    return love(life, { type: 'dating-match', source }, label, icon, 'Search by age and net worth');
   });
 }
 
 export function datingControls(life: Life) {
   return [
-    love(life, { type: 'dating-match', source: 'date' }, 'Find a Date', 'health', searchDetail(life, 'date', 'Meet someone at a singles event')),
+    love(life, { type: 'dating-match', source: 'date' }, 'Find a Date', 'health', 'Meet someone at a singles event'),
     ...datingAppControls(life),
   ];
 }
 
 export function hookupControl(life: Life) {
-  return intimacy(life, { type: 'intimacy', encounter: 'hookup' }, 'Hook Up', 'blackHeart', searchDetail(life, 'hookup', 'Find a one-night match'));
+  return intimacy(life, { type: 'intimacy', encounter: 'hookup' }, 'Hook Up', 'blackHeart', 'Find a one-night match');
 }
 
 export function firstDateControls(life: Life, person: Contact) {

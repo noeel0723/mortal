@@ -3331,171 +3331,8 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
     "bodyAsset": "Base head only",
     "neckExtensionStatus": "not-needed",
     "advisory": "ready-for-review",
-    "basisFit": "initial-auto",
-    "chinClearance": 111,
-    "gapPxBefore": 18,
-    "gapPxRemaining": 0,
-    "neckAperture": [
-      [
-        0,
-        0
-      ],
-      [
-        1254,
-        0
-      ],
-      [
-        1254,
-        959
-      ],
-      [
-        1254,
-        959
-      ],
-      [
-        1254,
-        979
-      ],
-      [
-        722,
-        979
-      ],
-      [
-        722,
-        983
-      ],
-      [
-        714,
-        983
-      ],
-      [
-        714,
-        987
-      ],
-      [
-        706,
-        987
-      ],
-      [
-        706,
-        991
-      ],
-      [
-        696,
-        991
-      ],
-      [
-        696,
-        995
-      ],
-      [
-        682,
-        995
-      ],
-      [
-        682,
-        999
-      ],
-      [
-        666,
-        999
-      ],
-      [
-        666,
-        1003
-      ],
-      [
-        632,
-        1003
-      ],
-      [
-        632,
-        1009
-      ],
-      [
-        626,
-        1009
-      ],
-      [
-        626,
-        1003
-      ],
-      [
-        592,
-        1003
-      ],
-      [
-        592,
-        999
-      ],
-      [
-        576,
-        999
-      ],
-      [
-        576,
-        995
-      ],
-      [
-        562,
-        995
-      ],
-      [
-        562,
-        991
-      ],
-      [
-        552,
-        991
-      ],
-      [
-        552,
-        987
-      ],
-      [
-        544,
-        987
-      ],
-      [
-        544,
-        983
-      ],
-      [
-        536,
-        983
-      ],
-      [
-        536,
-        979
-      ],
-      [
-        0,
-        979
-      ],
-      [
-        0,
-        959
-      ],
-      [
-        0,
-        959
-      ]
-    ],
-    "notes": [
-      "Verify warm tan fabric vs. stray skin pixels visually."
-    ]
-  },
-  "child-female::preview:basic:child-female:white-tee": {
-    "key": "child-female::preview:basic:child-female:white-tee",
-    "assetId": "preview:basic:child-female:white-tee",
-    "templateId": "child-female",
-    "fitGroup": "child-female",
-    "detectedNeckline": "closed",
-    "bodyAsset": "Base head only",
-    "neckExtensionStatus": "not-needed",
-    "advisory": "ready-for-review",
-    "basisFit": "initial-auto",
-    "chinClearance": 117,
+    "basisFit": "saved-manual",
+    "chinClearance": 161,
     "gapPxBefore": 0,
     "gapPxRemaining": 0,
     "neckAperture": [
@@ -3517,155 +3354,27 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
       ],
       [
         1254,
-        979
-      ],
-      [
-        722,
-        979
-      ],
-      [
-        722,
         983
       ],
       [
-        716,
+        734,
         983
       ],
       [
-        716,
-        987
+        734,
+        1017
       ],
       [
-        710,
-        987
+        524,
+        1017
       ],
       [
-        710,
-        991
-      ],
-      [
-        702,
-        991
-      ],
-      [
-        702,
-        995
-      ],
-      [
-        694,
-        995
-      ],
-      [
-        694,
-        999
-      ],
-      [
-        684,
-        999
-      ],
-      [
-        684,
-        1003
-      ],
-      [
-        674,
-        1003
-      ],
-      [
-        674,
-        1007
-      ],
-      [
-        658,
-        1007
-      ],
-      [
-        658,
-        1011
-      ],
-      [
-        632,
-        1011
-      ],
-      [
-        632,
-        1015
-      ],
-      [
-        626,
-        1015
-      ],
-      [
-        626,
-        1011
-      ],
-      [
-        602,
-        1011
-      ],
-      [
-        602,
-        1007
-      ],
-      [
-        584,
-        1007
-      ],
-      [
-        584,
-        1003
-      ],
-      [
-        574,
-        1003
-      ],
-      [
-        574,
-        999
-      ],
-      [
-        564,
-        999
-      ],
-      [
-        564,
-        995
-      ],
-      [
-        556,
-        995
-      ],
-      [
-        556,
-        991
-      ],
-      [
-        548,
-        991
-      ],
-      [
-        548,
-        987
-      ],
-      [
-        542,
-        987
-      ],
-      [
-        542,
+        524,
         983
-      ],
-      [
-        536,
-        983
-      ],
-      [
-        536,
-        979
       ],
       [
         0,
-        979
+        983
       ],
       [
         0,
@@ -3676,20 +3385,23 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         959
       ]
     ],
-    "notes": []
+    "notes": [
+      "Verify warm tan fabric vs. stray skin pixels visually.",
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
+    ]
   },
-  "child-female::preview:basic:child-female:white-tee2": {
-    "key": "child-female::preview:basic:child-female:white-tee2",
-    "assetId": "preview:basic:child-female:white-tee2",
+  "child-female::preview:basic:child-female:white-tee": {
+    "key": "child-female::preview:basic:child-female:white-tee",
+    "assetId": "preview:basic:child-female:white-tee",
     "templateId": "child-female",
     "fitGroup": "child-female",
     "detectedNeckline": "closed",
     "bodyAsset": "Base head only",
-    "neckExtensionStatus": "active",
+    "neckExtensionStatus": "not-needed",
     "advisory": "ready-for-review",
-    "basisFit": "initial-auto",
-    "chinClearance": 151,
-    "gapPxBefore": 4437,
+    "basisFit": "saved-manual",
+    "chinClearance": 209,
+    "gapPxBefore": 0,
     "gapPxRemaining": 0,
     "neckAperture": [
       [
@@ -3705,27 +3417,11 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         959
       ],
       [
-        752,
+        1254,
         959
       ],
       [
-        752,
-        963
-      ],
-      [
-        744,
-        963
-      ],
-      [
-        744,
-        975
-      ],
-      [
-        738,
-        975
-      ],
-      [
-        738,
+        1254,
         983
       ],
       [
@@ -3734,102 +3430,22 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
       ],
       [
         734,
-        991
-      ],
-      [
-        730,
-        991
-      ],
-      [
-        730,
-        999
-      ],
-      [
-        724,
-        999
-      ],
-      [
-        724,
-        1011
-      ],
-      [
-        712,
-        1011
-      ],
-      [
-        712,
-        1015
-      ],
-      [
-        704,
-        1015
-      ],
-      [
-        704,
         1017
-      ],
-      [
-        552,
-        1017
-      ],
-      [
-        552,
-        1015
-      ],
-      [
-        544,
-        1015
-      ],
-      [
-        544,
-        1011
-      ],
-      [
-        534,
-        1011
-      ],
-      [
-        534,
-        999
-      ],
-      [
-        528,
-        999
-      ],
-      [
-        528,
-        991
       ],
       [
         524,
-        991
+        1017
       ],
       [
         524,
         983
       ],
       [
-        520,
+        0,
         983
       ],
       [
-        520,
-        975
-      ],
-      [
-        512,
-        975
-      ],
-      [
-        512,
-        963
-      ],
-      [
-        504,
-        963
-      ],
-      [
-        504,
+        0,
         959
       ],
       [
@@ -3837,204 +3453,171 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         959
       ]
     ],
-    "neckExtension": {
-      "fitGroup": "child-female",
-      "frame": [
-        490,
-        954,
-        278,
-        95
-      ],
-      "clipShape": [
-        [
-          513,
-          965
-        ],
-        [
-          513,
-          979
-        ],
-        [
-          513,
-          982
-        ],
-        [
-          516,
-          985
-        ],
-        [
-          522,
-          988
-        ],
-        [
-          522,
-          991
-        ],
-        [
-          522,
-          994
-        ],
-        [
-          522,
-          997
-        ],
-        [
-          528,
-          1000
-        ],
-        [
-          528,
-          1003
-        ],
-        [
-          528,
-          1006
-        ],
-        [
-          531,
-          1009
-        ],
-        [
-          540,
-          1012
-        ],
-        [
-          546,
-          1015
-        ],
-        [
-          546,
-          1018
-        ],
-        [
-          546,
-          1021
-        ],
-        [
-          555,
-          1024
-        ],
-        [
-          568,
-          1027
-        ],
-        [
-          568,
-          1030
-        ],
-        [
-          589,
-          1033
-        ],
-        [
-          589,
-          1036
-        ],
-        [
-          589,
-          1039
-        ],
-        [
-          589,
-          1049
-        ],
-        [
-          667,
-          1049
-        ],
-        [
-          667,
-          1039
-        ],
-        [
-          667,
-          1036
-        ],
-        [
-          667,
-          1033
-        ],
-        [
-          691,
-          1030
-        ],
-        [
-          691,
-          1027
-        ],
-        [
-          702,
-          1024
-        ],
-        [
-          711,
-          1021
-        ],
-        [
-          711,
-          1018
-        ],
-        [
-          711,
-          1015
-        ],
-        [
-          717,
-          1012
-        ],
-        [
-          726,
-          1009
-        ],
-        [
-          729,
-          1006
-        ],
-        [
-          729,
-          1003
-        ],
-        [
-          729,
-          1000
-        ],
-        [
-          735,
-          997
-        ],
-        [
-          735,
-          994
-        ],
-        [
-          735,
-          991
-        ],
-        [
-          738,
-          988
-        ],
-        [
-          741,
-          985
-        ],
-        [
-          744,
-          982
-        ],
-        [
-          744,
-          979
-        ],
-        [
-          744,
-          965
-        ]
-      ],
-      "coveredGapPx": 4437
-    },
     "notes": [
-      "Non-destructive child-female neck extension bridges 4437px interior neckline gap."
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
+    ]
+  },
+  "child-female::preview:basic:child-female:white-tee2": {
+    "key": "child-female::preview:basic:child-female:white-tee2",
+    "assetId": "preview:basic:child-female:white-tee2",
+    "templateId": "child-female",
+    "fitGroup": "child-female",
+    "detectedNeckline": "closed",
+    "bodyAsset": "Base head only",
+    "neckExtensionStatus": "not-needed",
+    "advisory": "ready-for-review",
+    "basisFit": "saved-manual",
+    "chinClearance": 109,
+    "gapPxBefore": 0,
+    "gapPxRemaining": 0,
+    "neckAperture": [
+      [
+        0,
+        0
+      ],
+      [
+        1254,
+        0
+      ],
+      [
+        1254,
+        959
+      ],
+      [
+        704,
+        959
+      ],
+      [
+        704,
+        963
+      ],
+      [
+        700,
+        963
+      ],
+      [
+        700,
+        971
+      ],
+      [
+        696,
+        971
+      ],
+      [
+        696,
+        979
+      ],
+      [
+        686,
+        979
+      ],
+      [
+        686,
+        983
+      ],
+      [
+        682,
+        983
+      ],
+      [
+        682,
+        991
+      ],
+      [
+        668,
+        991
+      ],
+      [
+        668,
+        995
+      ],
+      [
+        652,
+        995
+      ],
+      [
+        652,
+        1003
+      ],
+      [
+        632,
+        1003
+      ],
+      [
+        632,
+        1007
+      ],
+      [
+        626,
+        1007
+      ],
+      [
+        626,
+        1003
+      ],
+      [
+        606,
+        1003
+      ],
+      [
+        606,
+        995
+      ],
+      [
+        590,
+        995
+      ],
+      [
+        590,
+        991
+      ],
+      [
+        576,
+        991
+      ],
+      [
+        576,
+        983
+      ],
+      [
+        572,
+        983
+      ],
+      [
+        572,
+        979
+      ],
+      [
+        562,
+        979
+      ],
+      [
+        562,
+        971
+      ],
+      [
+        558,
+        971
+      ],
+      [
+        558,
+        963
+      ],
+      [
+        554,
+        963
+      ],
+      [
+        554,
+        959
+      ],
+      [
+        0,
+        959
+      ]
+    ],
+    "notes": [
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
     ]
   },
   "child-male::preview:basic:child-male:black-tee": {
@@ -4043,13 +3626,13 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
     "templateId": "child-male",
     "fitGroup": "child-male",
     "detectedNeckline": "closed",
-    "bodyAsset": "Requires Body Asset",
-    "neckExtensionStatus": "partial-needs-body-asset",
-    "advisory": "requires-body-asset",
-    "basisFit": "initial-auto",
-    "chinClearance": 175,
-    "gapPxBefore": 14625,
-    "gapPxRemaining": 3519,
+    "bodyAsset": "Base head only",
+    "neckExtensionStatus": "not-needed",
+    "advisory": "ready-for-review",
+    "basisFit": "saved-manual",
+    "chinClearance": 99,
+    "gapPxBefore": 0,
+    "gapPxRemaining": 0,
     "neckAperture": [
       [
         0,
@@ -4064,35 +3647,115 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         936
       ],
       [
-        1254,
+        718,
         936
       ],
       [
-        1254,
+        718,
+        940
+      ],
+      [
+        710,
+        940
+      ],
+      [
+        710,
+        952
+      ],
+      [
+        704,
+        952
+      ],
+      [
+        704,
         960
       ],
       [
-        729,
+        700,
         960
       ],
       [
-        729,
+        700,
+        968
+      ],
+      [
+        686,
+        968
+      ],
+      [
+        686,
+        976
+      ],
+      [
+        662,
+        976
+      ],
+      [
+        662,
+        984
+      ],
+      [
+        632,
+        984
+      ],
+      [
+        632,
         987
       ],
       [
-        529,
+        626,
         987
       ],
       [
-        529,
+        626,
+        984
+      ],
+      [
+        594,
+        984
+      ],
+      [
+        594,
+        976
+      ],
+      [
+        570,
+        976
+      ],
+      [
+        570,
+        968
+      ],
+      [
+        558,
+        968
+      ],
+      [
+        558,
         960
       ],
       [
-        0,
+        552,
         960
       ],
       [
-        0,
+        552,
+        952
+      ],
+      [
+        546,
+        952
+      ],
+      [
+        546,
+        940
+      ],
+      [
+        538,
+        940
+      ],
+      [
+        538,
         936
       ],
       [
@@ -4100,189 +3763,8 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         936
       ]
     ],
-    "neckExtension": {
-      "fitGroup": "child-male",
-      "frame": [
-        494,
-        936,
-        272,
-        95
-      ],
-      "clipShape": [
-        [
-          502,
-          960
-        ],
-        [
-          502,
-          974
-        ],
-        [
-          501,
-          977
-        ],
-        [
-          501,
-          980
-        ],
-        [
-          501,
-          983
-        ],
-        [
-          501,
-          986
-        ],
-        [
-          501,
-          989
-        ],
-        [
-          501,
-          992
-        ],
-        [
-          501,
-          995
-        ],
-        [
-          513,
-          998
-        ],
-        [
-          513,
-          1001
-        ],
-        [
-          513,
-          1004
-        ],
-        [
-          513,
-          1007
-        ],
-        [
-          513,
-          1010
-        ],
-        [
-          519,
-          1013
-        ],
-        [
-          519,
-          1016
-        ],
-        [
-          519,
-          1019
-        ],
-        [
-          519,
-          1022
-        ],
-        [
-          528,
-          1025
-        ],
-        [
-          528,
-          1028
-        ],
-        [
-          528,
-          1038
-        ],
-        [
-          729,
-          1038
-        ],
-        [
-          729,
-          1028
-        ],
-        [
-          729,
-          1025
-        ],
-        [
-          735,
-          1022
-        ],
-        [
-          735,
-          1019
-        ],
-        [
-          735,
-          1016
-        ],
-        [
-          735,
-          1013
-        ],
-        [
-          744,
-          1010
-        ],
-        [
-          744,
-          1007
-        ],
-        [
-          744,
-          1004
-        ],
-        [
-          744,
-          1001
-        ],
-        [
-          744,
-          998
-        ],
-        [
-          753,
-          995
-        ],
-        [
-          753,
-          992
-        ],
-        [
-          753,
-          989
-        ],
-        [
-          753,
-          986
-        ],
-        [
-          753,
-          983
-        ],
-        [
-          753,
-          980
-        ],
-        [
-          753,
-          977
-        ],
-        [
-          753,
-          974
-        ],
-        [
-          753,
-          960
-        ]
-      ],
-      "coveredGapPx": 11106
-    },
     "notes": [
-      "Non-destructive child-male neck extension bridges 11106px interior neckline gap.",
-      "Wide neckline/chest opening (3519px remaining beyond natural child-male neck); dedicated body asset required."
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
     ]
   },
   "child-male::preview:basic:child-male:gray-hoodie": {
@@ -4291,13 +3773,13 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
     "templateId": "child-male",
     "fitGroup": "child-male",
     "detectedNeckline": "closed",
-    "bodyAsset": "Requires Body Asset",
-    "neckExtensionStatus": "partial-needs-body-asset",
-    "advisory": "requires-body-asset",
-    "basisFit": "initial-auto",
-    "chinClearance": 189,
-    "gapPxBefore": 13599,
-    "gapPxRemaining": 3366,
+    "bodyAsset": "Base head only",
+    "neckExtensionStatus": "not-needed",
+    "advisory": "ready-for-review",
+    "basisFit": "saved-manual",
+    "chinClearance": 77,
+    "gapPxBefore": 0,
+    "gapPxRemaining": 0,
     "neckAperture": [
       [
         0,
@@ -4312,99 +3794,67 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         936
       ],
       [
-        750,
+        670,
         936
       ],
       [
-        750,
-        940
+        670,
+        944
       ],
       [
-        736,
-        940
+        664,
+        944
       ],
       [
-        736,
-        948
-      ],
-      [
-        730,
-        948
-      ],
-      [
-        730,
+        664,
         952
       ],
       [
-        726,
+        648,
         952
       ],
       [
-        726,
-        956
+        648,
+        960
       ],
       [
-        722,
-        956
+        638,
+        960
       ],
       [
-        722,
-        972
+        638,
+        966
       ],
       [
-        728,
-        972
+        620,
+        966
       ],
       [
-        728,
-        987
+        620,
+        960
       ],
       [
-        529,
-        987
+        610,
+        960
       ],
       [
-        529,
-        972
-      ],
-      [
-        534,
-        972
-      ],
-      [
-        534,
-        956
-      ],
-      [
-        530,
-        956
-      ],
-      [
-        530,
+        610,
         952
       ],
       [
-        526,
+        594,
         952
       ],
       [
-        526,
-        948
+        594,
+        944
       ],
       [
-        520,
-        948
+        588,
+        944
       ],
       [
-        520,
-        940
-      ],
-      [
-        508,
-        940
-      ],
-      [
-        508,
+        588,
         936
       ],
       [
@@ -4412,229 +3862,8 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         936
       ]
     ],
-    "neckExtension": {
-      "fitGroup": "child-male",
-      "frame": [
-        494,
-        936,
-        272,
-        95
-      ],
-      "clipShape": [
-        [
-          528,
-          945
-        ],
-        [
-          528,
-          959
-        ],
-        [
-          528,
-          962
-        ],
-        [
-          528,
-          965
-        ],
-        [
-          528,
-          968
-        ],
-        [
-          522,
-          971
-        ],
-        [
-          522,
-          974
-        ],
-        [
-          522,
-          977
-        ],
-        [
-          522,
-          980
-        ],
-        [
-          513,
-          983
-        ],
-        [
-          513,
-          986
-        ],
-        [
-          513,
-          989
-        ],
-        [
-          513,
-          992
-        ],
-        [
-          513,
-          995
-        ],
-        [
-          513,
-          998
-        ],
-        [
-          513,
-          1001
-        ],
-        [
-          519,
-          1004
-        ],
-        [
-          522,
-          1007
-        ],
-        [
-          522,
-          1010
-        ],
-        [
-          522,
-          1013
-        ],
-        [
-          528,
-          1016
-        ],
-        [
-          528,
-          1019
-        ],
-        [
-          528,
-          1022
-        ],
-        [
-          537,
-          1025
-        ],
-        [
-          537,
-          1028
-        ],
-        [
-          537,
-          1038
-        ],
-        [
-          720,
-          1038
-        ],
-        [
-          720,
-          1028
-        ],
-        [
-          720,
-          1025
-        ],
-        [
-          726,
-          1022
-        ],
-        [
-          726,
-          1019
-        ],
-        [
-          726,
-          1016
-        ],
-        [
-          735,
-          1013
-        ],
-        [
-          735,
-          1010
-        ],
-        [
-          735,
-          1007
-        ],
-        [
-          735,
-          1004
-        ],
-        [
-          741,
-          1001
-        ],
-        [
-          744,
-          998
-        ],
-        [
-          744,
-          995
-        ],
-        [
-          744,
-          992
-        ],
-        [
-          744,
-          989
-        ],
-        [
-          744,
-          986
-        ],
-        [
-          744,
-          983
-        ],
-        [
-          735,
-          980
-        ],
-        [
-          735,
-          977
-        ],
-        [
-          735,
-          974
-        ],
-        [
-          735,
-          971
-        ],
-        [
-          726,
-          968
-        ],
-        [
-          726,
-          965
-        ],
-        [
-          552,
-          962
-        ],
-        [
-          552,
-          959
-        ],
-        [
-          552,
-          945
-        ]
-      ],
-      "coveredGapPx": 10233
-    },
     "notes": [
-      "Non-destructive child-male neck extension bridges 10233px interior neckline gap.",
-      "Wide neckline/chest opening (3366px remaining beyond natural child-male neck); dedicated body asset required."
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
     ]
   },
   "child-male::preview:basic:child-male:jacket": {
@@ -4643,13 +3872,13 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
     "templateId": "child-male",
     "fitGroup": "child-male",
     "detectedNeckline": "closed",
-    "bodyAsset": "Requires Body Asset",
-    "neckExtensionStatus": "partial-needs-body-asset",
-    "advisory": "requires-body-asset",
-    "basisFit": "initial-auto",
-    "chinClearance": 159,
-    "gapPxBefore": 9738,
-    "gapPxRemaining": 846,
+    "bodyAsset": "Base head only",
+    "neckExtensionStatus": "not-needed",
+    "advisory": "ready-for-review",
+    "basisFit": "saved-manual",
+    "chinClearance": 99,
+    "gapPxBefore": 0,
+    "gapPxRemaining": 0,
     "neckAperture": [
       [
         0,
@@ -4664,51 +3893,107 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         936
       ],
       [
-        744,
+        708,
         936
       ],
       [
-        744,
-        952
+        708,
+        944
       ],
       [
-        736,
-        952
+        704,
+        944
       ],
       [
-        736,
-        960
+        704,
+        948
       ],
       [
-        729,
-        960
+        700,
+        948
       ],
       [
-        729,
+        700,
+        956
+      ],
+      [
+        694,
+        956
+      ],
+      [
+        694,
+        968
+      ],
+      [
+        674,
+        968
+      ],
+      [
+        674,
+        976
+      ],
+      [
+        658,
+        976
+      ],
+      [
+        658,
+        984
+      ],
+      [
+        632,
+        984
+      ],
+      [
+        632,
         987
       ],
       [
-        529,
+        626,
         987
       ],
       [
-        529,
-        960
+        626,
+        984
       ],
       [
-        522,
-        960
+        602,
+        984
       ],
       [
-        522,
-        952
+        602,
+        976
       ],
       [
-        514,
-        952
+        586,
+        976
       ],
       [
-        514,
+        586,
+        968
+      ],
+      [
+        568,
+        968
+      ],
+      [
+        568,
+        956
+      ],
+      [
+        560,
+        956
+      ],
+      [
+        560,
+        948
+      ],
+      [
+        552,
+        948
+      ],
+      [
+        552,
         936
       ],
       [
@@ -4716,237 +4001,8 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         936
       ]
     ],
-    "neckExtension": {
-      "fitGroup": "child-male",
-      "frame": [
-        494,
-        936,
-        272,
-        95
-      ],
-      "clipShape": [
-        [
-          516,
-          942
-        ],
-        [
-          516,
-          956
-        ],
-        [
-          516,
-          959
-        ],
-        [
-          516,
-          962
-        ],
-        [
-          516,
-          965
-        ],
-        [
-          516,
-          968
-        ],
-        [
-          522,
-          971
-        ],
-        [
-          525,
-          974
-        ],
-        [
-          525,
-          977
-        ],
-        [
-          525,
-          980
-        ],
-        [
-          525,
-          983
-        ],
-        [
-          525,
-          986
-        ],
-        [
-          525,
-          989
-        ],
-        [
-          525,
-          992
-        ],
-        [
-          531,
-          995
-        ],
-        [
-          534,
-          998
-        ],
-        [
-          534,
-          1001
-        ],
-        [
-          534,
-          1004
-        ],
-        [
-          534,
-          1007
-        ],
-        [
-          543,
-          1010
-        ],
-        [
-          546,
-          1013
-        ],
-        [
-          546,
-          1016
-        ],
-        [
-          546,
-          1019
-        ],
-        [
-          546,
-          1022
-        ],
-        [
-          567,
-          1025
-        ],
-        [
-          567,
-          1028
-        ],
-        [
-          567,
-          1038
-        ],
-        [
-          690,
-          1038
-        ],
-        [
-          690,
-          1028
-        ],
-        [
-          690,
-          1025
-        ],
-        [
-          711,
-          1022
-        ],
-        [
-          711,
-          1019
-        ],
-        [
-          711,
-          1016
-        ],
-        [
-          711,
-          1013
-        ],
-        [
-          714,
-          1010
-        ],
-        [
-          723,
-          1007
-        ],
-        [
-          723,
-          1004
-        ],
-        [
-          723,
-          1001
-        ],
-        [
-          723,
-          998
-        ],
-        [
-          726,
-          995
-        ],
-        [
-          732,
-          992
-        ],
-        [
-          732,
-          989
-        ],
-        [
-          732,
-          986
-        ],
-        [
-          732,
-          983
-        ],
-        [
-          732,
-          980
-        ],
-        [
-          732,
-          977
-        ],
-        [
-          732,
-          974
-        ],
-        [
-          735,
-          971
-        ],
-        [
-          741,
-          968
-        ],
-        [
-          741,
-          965
-        ],
-        [
-          741,
-          962
-        ],
-        [
-          741,
-          959
-        ],
-        [
-          741,
-          956
-        ],
-        [
-          741,
-          942
-        ]
-      ],
-      "coveredGapPx": 8892
-    },
     "notes": [
-      "Non-destructive child-male neck extension bridges 8892px interior neckline gap.",
-      "Wide neckline/chest opening (846px remaining beyond natural child-male neck); dedicated body asset required."
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
     ]
   },
   "child-male::preview:basic:child-male:star-tee": {
@@ -4955,13 +4011,13 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
     "templateId": "child-male",
     "fitGroup": "child-male",
     "detectedNeckline": "closed",
-    "bodyAsset": "Requires Body Asset",
-    "neckExtensionStatus": "partial-needs-body-asset",
-    "advisory": "requires-body-asset",
-    "basisFit": "initial-auto",
-    "chinClearance": 163,
-    "gapPxBefore": 11214,
-    "gapPxRemaining": 1710,
+    "bodyAsset": "Base head only",
+    "neckExtensionStatus": "active",
+    "advisory": "ready-for-review",
+    "basisFit": "saved-manual",
+    "chinClearance": 105,
+    "gapPxBefore": 585,
+    "gapPxRemaining": 0,
     "neckAperture": [
       [
         0,
@@ -4976,35 +4032,99 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         936
       ],
       [
-        1254,
+        730,
         936
       ],
       [
-        1254,
+        730,
+        940
+      ],
+      [
+        722,
+        940
+      ],
+      [
+        722,
+        956
+      ],
+      [
+        718,
+        956
+      ],
+      [
+        718,
         960
       ],
       [
-        729,
+        710,
         960
       ],
       [
-        729,
+        710,
+        972
+      ],
+      [
+        696,
+        972
+      ],
+      [
+        696,
+        980
+      ],
+      [
+        676,
+        980
+      ],
+      [
+        676,
         987
       ],
       [
-        529,
+        582,
         987
       ],
       [
-        529,
+        582,
+        980
+      ],
+      [
+        560,
+        980
+      ],
+      [
+        560,
+        972
+      ],
+      [
+        548,
+        972
+      ],
+      [
+        548,
+        968
+      ],
+      [
+        544,
+        968
+      ],
+      [
+        544,
         960
       ],
       [
-        0,
+        536,
         960
       ],
       [
-        0,
+        536,
+        944
+      ],
+      [
+        526,
+        944
+      ],
+      [
+        526,
         936
       ],
       [
@@ -5022,163 +4142,67 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
       ],
       "clipShape": [
         [
-          511,
-          966
+          540,
+          954
         ],
         [
-          511,
+          540,
+          968
+        ],
+        [
+          555,
+          977
+        ],
+        [
+          576,
           980
         ],
         [
-          510,
+          576,
           983
         ],
         [
-          510,
+          576,
           986
         ],
         [
-          510,
-          989
+          576,
+          996
         ],
         [
-          510,
-          992
+          681,
+          996
         ],
         [
-          510,
-          995
-        ],
-        [
-          519,
-          998
-        ],
-        [
-          519,
-          1001
-        ],
-        [
-          519,
-          1004
-        ],
-        [
-          519,
-          1007
-        ],
-        [
-          519,
-          1010
-        ],
-        [
-          522,
-          1013
-        ],
-        [
-          528,
-          1016
-        ],
-        [
-          528,
-          1019
-        ],
-        [
-          528,
-          1022
-        ],
-        [
-          528,
-          1025
-        ],
-        [
-          546,
-          1028
-        ],
-        [
-          546,
-          1038
-        ],
-        [
-          708,
-          1038
-        ],
-        [
-          708,
-          1028
-        ],
-        [
-          723,
-          1025
-        ],
-        [
-          726,
-          1022
-        ],
-        [
-          726,
-          1019
-        ],
-        [
-          726,
-          1016
-        ],
-        [
-          732,
-          1013
-        ],
-        [
-          735,
-          1010
-        ],
-        [
-          735,
-          1007
-        ],
-        [
-          735,
-          1004
-        ],
-        [
-          735,
-          1001
-        ],
-        [
-          735,
-          998
-        ],
-        [
-          735,
-          995
-        ],
-        [
-          747,
-          992
-        ],
-        [
-          747,
-          989
-        ],
-        [
-          747,
+          681,
           986
         ],
         [
-          747,
+          681,
           983
         ],
         [
-          747,
+          684,
           980
         ],
         [
-          747,
-          966
+          702,
+          977
+        ],
+        [
+          717,
+          968
+        ],
+        [
+          717,
+          954
         ]
       ],
-      "coveredGapPx": 9504
+      "coveredGapPx": 585
     },
     "notes": [
-      "Non-destructive child-male neck extension bridges 9504px interior neckline gap.",
-      "Wide neckline/chest opening (1710px remaining beyond natural child-male neck); dedicated body asset required."
+      "Non-destructive child-male neck extension bridges 585px interior neckline gap.",
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
     ]
   },
   "elder-female::preview:basic:elder-female:basic-formal-suit": {
@@ -10959,11 +9983,11 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
     "fitGroup": "teen-female",
     "detectedNeckline": "closed",
     "bodyAsset": "Base head only",
-    "neckExtensionStatus": "active",
+    "neckExtensionStatus": "not-needed",
     "advisory": "ready-for-review",
-    "basisFit": "initial-auto",
-    "chinClearance": 158,
-    "gapPxBefore": 117,
+    "basisFit": "saved-manual",
+    "chinClearance": 142,
+    "gapPxBefore": 0,
     "gapPxRemaining": 0,
     "neckAperture": [
       [
@@ -10979,203 +10003,179 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         898
       ],
       [
-        731,
+        725,
         898
       ],
       [
-        731,
-        906
-      ],
-      [
-        727,
-        906
-      ],
-      [
-        727,
-        918
-      ],
-      [
-        723,
-        918
-      ],
-      [
-        723,
-        926
-      ],
-      [
-        719,
-        926
-      ],
-      [
-        719,
-        934
-      ],
-      [
-        711,
-        934
-      ],
-      [
-        711,
-        942
-      ],
-      [
-        699,
-        942
-      ],
-      [
-        699,
-        950
-      ],
-      [
-        687,
-        950
-      ],
-      [
-        687,
-        958
-      ],
-      [
-        677,
-        958
-      ],
-      [
-        677,
-        966
-      ],
-      [
-        671,
-        966
-      ],
-      [
-        671,
-        974
-      ],
-      [
-        661,
-        974
-      ],
-      [
-        661,
-        982
-      ],
-      [
-        653,
-        982
-      ],
-      [
-        653,
-        990
-      ],
-      [
-        645,
-        990
-      ],
-      [
-        645,
-        998
-      ],
-      [
-        639,
-        998
-      ],
-      [
-        639,
-        1007
-      ],
-      [
-        613,
-        1007
-      ],
-      [
-        613,
-        998
-      ],
-      [
-        607,
-        998
-      ],
-      [
-        607,
-        990
-      ],
-      [
-        599,
-        990
-      ],
-      [
-        599,
-        982
-      ],
-      [
-        591,
-        982
-      ],
-      [
-        591,
-        974
-      ],
-      [
-        583,
-        974
-      ],
-      [
-        583,
-        966
-      ],
-      [
-        575,
-        966
-      ],
-      [
-        575,
-        958
-      ],
-      [
-        565,
-        958
-      ],
-      [
-        565,
-        950
-      ],
-      [
-        553,
-        950
-      ],
-      [
-        553,
-        942
-      ],
-      [
-        543,
-        942
-      ],
-      [
-        543,
-        934
-      ],
-      [
-        535,
-        934
-      ],
-      [
-        535,
-        926
-      ],
-      [
-        529,
-        926
-      ],
-      [
-        529,
+        725,
         910
       ],
       [
-        523,
+        719,
         910
       ],
       [
-        523,
+        719,
+        918
+      ],
+      [
+        711,
+        918
+      ],
+      [
+        711,
+        926
+      ],
+      [
+        699,
+        926
+      ],
+      [
+        699,
+        934
+      ],
+      [
+        687,
+        934
+      ],
+      [
+        687,
+        942
+      ],
+      [
+        677,
+        942
+      ],
+      [
+        677,
+        950
+      ],
+      [
+        671,
+        950
+      ],
+      [
+        671,
+        958
+      ],
+      [
+        661,
+        958
+      ],
+      [
+        661,
+        966
+      ],
+      [
+        653,
+        966
+      ],
+      [
+        653,
+        974
+      ],
+      [
+        645,
+        974
+      ],
+      [
+        645,
+        982
+      ],
+      [
+        639,
+        982
+      ],
+      [
+        639,
+        994
+      ],
+      [
+        615,
+        994
+      ],
+      [
+        615,
+        982
+      ],
+      [
+        607,
+        982
+      ],
+      [
+        607,
+        974
+      ],
+      [
+        599,
+        974
+      ],
+      [
+        599,
+        966
+      ],
+      [
+        591,
+        966
+      ],
+      [
+        591,
+        958
+      ],
+      [
+        583,
+        958
+      ],
+      [
+        583,
+        950
+      ],
+      [
+        575,
+        950
+      ],
+      [
+        575,
+        942
+      ],
+      [
+        567,
+        942
+      ],
+      [
+        567,
+        934
+      ],
+      [
+        555,
+        934
+      ],
+      [
+        555,
+        926
+      ],
+      [
+        543,
+        926
+      ],
+      [
+        543,
+        918
+      ],
+      [
+        535,
+        918
+      ],
+      [
+        535,
+        910
+      ],
+      [
+        531,
+        910
+      ],
+      [
+        531,
         898
       ],
       [
@@ -11183,60 +10183,8 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         898
       ]
     ],
-    "neckExtension": {
-      "fitGroup": "teen-female",
-      "frame": [
-        425,
-        932,
-        404,
-        105
-      ],
-      "clipShape": [
-        [
-          607,
-          990
-        ],
-        [
-          607,
-          1004
-        ],
-        [
-          610,
-          1007
-        ],
-        [
-          610,
-          1010
-        ],
-        [
-          610,
-          1020
-        ],
-        [
-          643,
-          1020
-        ],
-        [
-          643,
-          1010
-        ],
-        [
-          643,
-          1007
-        ],
-        [
-          643,
-          1004
-        ],
-        [
-          643,
-          990
-        ]
-      ],
-      "coveredGapPx": 117
-    },
     "notes": [
-      "Non-destructive teen-female neck extension bridges 117px interior neckline gap."
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
     ]
   },
   "teen-female::preview:basic:teen-female:shirt-cat": {
@@ -11248,8 +10196,8 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
     "bodyAsset": "Base head only",
     "neckExtensionStatus": "not-needed",
     "advisory": "ready-for-review",
-    "basisFit": "initial-auto",
-    "chinClearance": 156,
+    "basisFit": "saved-manual",
+    "chinClearance": 172,
     "gapPxBefore": 0,
     "gapPxRemaining": 0,
     "neckAperture": [
@@ -11279,251 +10227,155 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
       ],
       [
         736,
-        938
+        966
       ],
       [
-        723,
-        938
+        707,
+        966
       ],
       [
-        723,
-        946
-      ],
-      [
-        717,
-        946
-      ],
-      [
-        717,
-        954
-      ],
-      [
-        711,
-        954
-      ],
-      [
-        711,
-        962
-      ],
-      [
-        703,
-        962
-      ],
-      [
-        703,
-        970
-      ],
-      [
-        697,
-        970
-      ],
-      [
-        697,
+        707,
         974
       ],
       [
-        691,
+        701,
         974
       ],
       [
+        701,
+        978
+      ],
+      [
+        697,
+        978
+      ],
+      [
+        697,
+        986
+      ],
+      [
         691,
-        978
+        986
+      ],
+      [
+        691,
+        990
       ],
       [
         687,
-        978
+        990
       ],
       [
         687,
-        982
+        994
       ],
       [
         683,
-        982
+        994
       ],
       [
         683,
-        986
-      ],
-      [
-        677,
-        986
-      ],
-      [
-        677,
-        990
-      ],
-      [
-        671,
-        990
-      ],
-      [
-        671,
-        994
-      ],
-      [
-        663,
-        994
-      ],
-      [
-        663,
         998
       ],
       [
-        655,
+        679,
         998
       ],
       [
-        655,
+        679,
         1002
       ],
       [
-        629,
+        673,
         1002
       ],
       [
-        629,
+        673,
         1006
       ],
       [
-        736,
+        667,
         1006
       ],
       [
-        736,
+        667,
         1007
       ],
       [
-        516,
+        591,
         1007
       ],
       [
-        516,
+        591,
         1006
       ],
       [
-        623,
+        585,
         1006
       ],
       [
-        623,
+        585,
         1002
       ],
       [
-        599,
+        581,
         1002
       ],
       [
-        599,
+        581,
         998
       ],
       [
-        589,
+        577,
         998
       ],
       [
-        589,
+        577,
         994
       ],
       [
-        581,
+        571,
         994
       ],
       [
-        581,
+        571,
         990
       ],
       [
-        575,
+        565,
         990
-      ],
-      [
-        575,
-        986
-      ],
-      [
-        569,
-        986
-      ],
-      [
-        569,
-        982
       ],
       [
         565,
         982
       ],
       [
-        565,
-        978
+        559,
+        982
       ],
       [
-        561,
-        978
-      ],
-      [
-        561,
+        559,
         974
       ],
       [
-        557,
+        555,
         974
       ],
       [
-        557,
+        555,
         970
       ],
       [
-        553,
+        551,
         970
       ],
       [
-        553,
+        551,
         966
-      ],
-      [
-        549,
-        966
-      ],
-      [
-        549,
-        962
-      ],
-      [
-        545,
-        962
-      ],
-      [
-        545,
-        958
-      ],
-      [
-        541,
-        958
-      ],
-      [
-        541,
-        954
-      ],
-      [
-        535,
-        954
-      ],
-      [
-        535,
-        946
-      ],
-      [
-        529,
-        946
-      ],
-      [
-        529,
-        938
       ],
       [
         516,
-        938
+        966
       ],
       [
         516,
@@ -11543,7 +10395,8 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
       ]
     ],
     "notes": [
-      "Verify warm tan fabric vs. stray skin pixels visually."
+      "Verify warm tan fabric vs. stray skin pixels visually.",
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
     ]
   },
   "teen-female::preview:basic:teen-female:white-tee": {
@@ -11555,8 +10408,139 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
     "bodyAsset": "Base head only",
     "neckExtensionStatus": "not-needed",
     "advisory": "ready-for-review",
-    "basisFit": "initial-auto",
-    "chinClearance": 154,
+    "basisFit": "saved-manual",
+    "chinClearance": 204,
+    "gapPxBefore": 45,
+    "gapPxRemaining": 45,
+    "neckAperture": [
+      [
+        0,
+        0
+      ],
+      [
+        1254,
+        0
+      ],
+      [
+        1254,
+        898
+      ],
+      [
+        1254,
+        898
+      ],
+      [
+        1254,
+        922
+      ],
+      [
+        736,
+        922
+      ],
+      [
+        736,
+        986
+      ],
+      [
+        711,
+        986
+      ],
+      [
+        711,
+        994
+      ],
+      [
+        705,
+        994
+      ],
+      [
+        705,
+        1002
+      ],
+      [
+        701,
+        1002
+      ],
+      [
+        701,
+        1006
+      ],
+      [
+        697,
+        1006
+      ],
+      [
+        697,
+        1007
+      ],
+      [
+        565,
+        1007
+      ],
+      [
+        565,
+        1006
+      ],
+      [
+        559,
+        1006
+      ],
+      [
+        559,
+        998
+      ],
+      [
+        555,
+        998
+      ],
+      [
+        555,
+        994
+      ],
+      [
+        551,
+        994
+      ],
+      [
+        551,
+        986
+      ],
+      [
+        516,
+        986
+      ],
+      [
+        516,
+        922
+      ],
+      [
+        0,
+        922
+      ],
+      [
+        0,
+        898
+      ],
+      [
+        0,
+        898
+      ]
+    ],
+    "notes": [
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
+    ]
+  },
+  "teen-female::preview:basic:teen-female:white-tee2": {
+    "key": "teen-female::preview:basic:teen-female:white-tee2",
+    "assetId": "preview:basic:teen-female:white-tee2",
+    "templateId": "teen-female",
+    "fitGroup": "teen-female",
+    "detectedNeckline": "closed",
+    "bodyAsset": "Base head only",
+    "neckExtensionStatus": "not-needed",
+    "advisory": "ready-for-review",
+    "basisFit": "saved-manual",
+    "chinClearance": 144,
     "gapPxBefore": 0,
     "gapPxRemaining": 0,
     "neckAperture": [
@@ -11573,291 +10557,179 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         898
       ],
       [
-        1254,
+        737,
         898
       ],
       [
-        1254,
-        918
+        737,
+        902
       ],
       [
-        725,
-        918
+        733,
+        902
       ],
       [
-        725,
+        733,
         926
       ],
       [
-        721,
+        729,
         926
       ],
       [
-        721,
-        930
-      ],
-      [
-        717,
-        930
-      ],
-      [
-        717,
-        938
-      ],
-      [
-        713,
-        938
-      ],
-      [
-        713,
+        729,
         942
       ],
       [
-        709,
+        723,
         942
       ],
       [
-        709,
-        950
+        723,
+        946
       ],
       [
-        703,
-        950
+        719,
+        946
       ],
       [
-        703,
-        958
+        719,
+        954
       ],
       [
-        697,
-        958
+        715,
+        954
       ],
       [
-        697,
-        966
+        715,
+        962
       ],
       [
-        691,
-        966
+        707,
+        962
+      ],
+      [
+        707,
+        970
       ],
       [
         691,
         970
       ],
       [
-        687,
-        970
-      ],
-      [
-        687,
+        691,
         974
       ],
       [
-        683,
+        675,
         974
       ],
       [
-        683,
-        978
-      ],
-      [
-        679,
-        978
-      ],
-      [
-        679,
+        675,
         982
       ],
       [
-        673,
+        655,
         982
       ],
       [
-        673,
-        986
-      ],
-      [
-        669,
-        986
-      ],
-      [
-        669,
-        990
-      ],
-      [
-        663,
-        990
-      ],
-      [
-        663,
-        994
-      ],
-      [
         655,
-        994
-      ],
-      [
-        655,
-        998
-      ],
-      [
-        641,
-        998
-      ],
-      [
-        641,
-        1002
+        990
       ],
       [
         629,
-        1002
+        990
       ],
       [
         629,
-        1006
+        996
       ],
       [
         623,
-        1006
+        996
       ],
       [
         623,
-        1002
-      ],
-      [
-        611,
-        1002
-      ],
-      [
-        611,
-        998
-      ],
-      [
-        599,
-        998
-      ],
-      [
-        599,
-        994
-      ],
-      [
-        591,
-        994
-      ],
-      [
-        591,
         990
       ],
       [
-        583,
+        597,
         990
       ],
       [
-        583,
-        986
-      ],
-      [
-        579,
-        986
+        597,
+        982
       ],
       [
         579,
         982
       ],
       [
-        573,
-        982
-      ],
-      [
-        573,
+        579,
         978
       ],
       [
-        569,
+        575,
         978
       ],
       [
-        569,
+        575,
         974
       ],
       [
-        565,
+        561,
         974
       ],
       [
-        565,
+        561,
         970
       ],
       [
-        559,
+        545,
         970
       ],
       [
-        559,
+        545,
         962
       ],
       [
-        553,
+        537,
         962
       ],
       [
-        553,
+        537,
         954
       ],
       [
-        547,
+        533,
         954
       ],
       [
-        547,
+        533,
         946
       ],
       [
-        543,
+        529,
         946
       ],
       [
-        543,
+        529,
         942
       ],
       [
-        539,
+        523,
         942
       ],
       [
-        539,
-        938
-      ],
-      [
-        535,
-        938
-      ],
-      [
-        535,
-        930
-      ],
-      [
-        531,
-        930
-      ],
-      [
-        531,
+        523,
         926
       ],
       [
-        527,
+        517,
         926
       ],
       [
-        527,
-        918
-      ],
-      [
-        0,
-        918
-      ],
-      [
-        0,
+        517,
         898
       ],
       [
@@ -11865,270 +10737,8 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         898
       ]
     ],
-    "notes": []
-  },
-  "teen-female::preview:basic:teen-female:white-tee2": {
-    "key": "teen-female::preview:basic:teen-female:white-tee2",
-    "assetId": "preview:basic:teen-female:white-tee2",
-    "templateId": "teen-female",
-    "fitGroup": "teen-female",
-    "detectedNeckline": "closed",
-    "bodyAsset": "Base head only",
-    "neckExtensionStatus": "active",
-    "advisory": "requires-neckline-correction",
-    "basisFit": "initial-auto",
-    "chinClearance": 198,
-    "gapPxBefore": 6669,
-    "gapPxRemaining": 342,
-    "neckAperture": [
-      [
-        0,
-        0
-      ],
-      [
-        1254,
-        0
-      ],
-      [
-        1254,
-        898
-      ],
-      [
-        1254,
-        898
-      ],
-      [
-        1254,
-        922
-      ],
-      [
-        736,
-        922
-      ],
-      [
-        736,
-        1002
-      ],
-      [
-        729,
-        1002
-      ],
-      [
-        729,
-        1007
-      ],
-      [
-        523,
-        1007
-      ],
-      [
-        523,
-        1002
-      ],
-      [
-        516,
-        1002
-      ],
-      [
-        516,
-        922
-      ],
-      [
-        0,
-        922
-      ],
-      [
-        0,
-        898
-      ],
-      [
-        0,
-        898
-      ]
-    ],
-    "neckExtension": {
-      "fitGroup": "teen-female",
-      "frame": [
-        425,
-        932,
-        404,
-        105
-      ],
-      "clipShape": [
-        [
-          504,
-          966
-        ],
-        [
-          504,
-          980
-        ],
-        [
-          504,
-          983
-        ],
-        [
-          504,
-          986
-        ],
-        [
-          510,
-          989
-        ],
-        [
-          510,
-          992
-        ],
-        [
-          510,
-          995
-        ],
-        [
-          510,
-          998
-        ],
-        [
-          516,
-          1001
-        ],
-        [
-          519,
-          1004
-        ],
-        [
-          519,
-          1007
-        ],
-        [
-          525,
-          1010
-        ],
-        [
-          525,
-          1013
-        ],
-        [
-          525,
-          1016
-        ],
-        [
-          544,
-          1019
-        ],
-        [
-          544,
-          1022
-        ],
-        [
-          562,
-          1025
-        ],
-        [
-          565,
-          1028
-        ],
-        [
-          565,
-          1031
-        ],
-        [
-          586,
-          1034
-        ],
-        [
-          586,
-          1044
-        ],
-        [
-          664,
-          1044
-        ],
-        [
-          664,
-          1034
-        ],
-        [
-          688,
-          1031
-        ],
-        [
-          688,
-          1028
-        ],
-        [
-          688,
-          1025
-        ],
-        [
-          706,
-          1022
-        ],
-        [
-          706,
-          1019
-        ],
-        [
-          726,
-          1016
-        ],
-        [
-          726,
-          1013
-        ],
-        [
-          726,
-          1010
-        ],
-        [
-          732,
-          1007
-        ],
-        [
-          732,
-          1004
-        ],
-        [
-          738,
-          1001
-        ],
-        [
-          741,
-          998
-        ],
-        [
-          741,
-          995
-        ],
-        [
-          741,
-          992
-        ],
-        [
-          741,
-          989
-        ],
-        [
-          747,
-          986
-        ],
-        [
-          747,
-          983
-        ],
-        [
-          747,
-          980
-        ],
-        [
-          747,
-          966
-        ]
-      ],
-      "coveredGapPx": 6327
-    },
     "notes": [
-      "Non-destructive teen-female neck extension bridges 6327px interior neckline gap.",
-      "Minor residual neckline gap (342px) after neck extension; inspect manually."
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
     ]
   },
   "teen-male::preview:basic:teen-male:black-tee": {
@@ -12137,13 +10747,13 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
     "templateId": "teen-male",
     "fitGroup": "teen-male",
     "detectedNeckline": "closed",
-    "bodyAsset": "Requires Body Asset",
-    "neckExtensionStatus": "partial-needs-body-asset",
-    "advisory": "requires-body-asset",
-    "basisFit": "initial-auto",
-    "chinClearance": 211,
-    "gapPxBefore": 10890,
-    "gapPxRemaining": 2439,
+    "bodyAsset": "Base head only",
+    "neckExtensionStatus": "not-needed",
+    "advisory": "ready-for-review",
+    "basisFit": "saved-manual",
+    "chinClearance": 135,
+    "gapPxBefore": 0,
+    "gapPxRemaining": 0,
     "neckAperture": [
       [
         0,
@@ -12163,35 +10773,131 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
       ],
       [
         1254,
-        921
-      ],
-      [
-        751,
-        921
-      ],
-      [
-        751,
-        989
+        909
       ],
       [
         744,
-        989
+        909
       ],
       [
         744,
-        1007
+        933
       ],
       [
-        503,
-        1007
+        734,
+        933
       ],
       [
-        503,
-        921
+        734,
+        945
+      ],
+      [
+        726,
+        945
+      ],
+      [
+        726,
+        953
+      ],
+      [
+        720,
+        953
+      ],
+      [
+        720,
+        961
+      ],
+      [
+        702,
+        961
+      ],
+      [
+        702,
+        973
+      ],
+      [
+        670,
+        973
+      ],
+      [
+        670,
+        981
+      ],
+      [
+        630,
+        981
+      ],
+      [
+        630,
+        987
+      ],
+      [
+        624,
+        987
+      ],
+      [
+        624,
+        981
+      ],
+      [
+        582,
+        981
+      ],
+      [
+        582,
+        973
+      ],
+      [
+        550,
+        973
+      ],
+      [
+        550,
+        961
+      ],
+      [
+        534,
+        961
+      ],
+      [
+        534,
+        953
+      ],
+      [
+        526,
+        953
+      ],
+      [
+        526,
+        945
+      ],
+      [
+        518,
+        945
+      ],
+      [
+        518,
+        933
+      ],
+      [
+        508,
+        933
+      ],
+      [
+        508,
+        913
+      ],
+      [
+        504,
+        913
+      ],
+      [
+        504,
+        909
       ],
       [
         0,
-        921
+        909
       ],
       [
         0,
@@ -12202,173 +10908,8 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         897
       ]
     ],
-    "neckExtension": {
-      "fitGroup": "teen-male",
-      "frame": [
-        440,
-        932,
-        374,
-        105
-      ],
-      "clipShape": [
-        [
-          498,
-          972
-        ],
-        [
-          498,
-          986
-        ],
-        [
-          498,
-          989
-        ],
-        [
-          498,
-          992
-        ],
-        [
-          498,
-          995
-        ],
-        [
-          498,
-          998
-        ],
-        [
-          498,
-          1001
-        ],
-        [
-          498,
-          1004
-        ],
-        [
-          510,
-          1007
-        ],
-        [
-          510,
-          1010
-        ],
-        [
-          510,
-          1013
-        ],
-        [
-          510,
-          1016
-        ],
-        [
-          516,
-          1019
-        ],
-        [
-          516,
-          1022
-        ],
-        [
-          516,
-          1025
-        ],
-        [
-          525,
-          1028
-        ],
-        [
-          525,
-          1031
-        ],
-        [
-          525,
-          1034
-        ],
-        [
-          525,
-          1044
-        ],
-        [
-          726,
-          1044
-        ],
-        [
-          726,
-          1034
-        ],
-        [
-          726,
-          1031
-        ],
-        [
-          726,
-          1028
-        ],
-        [
-          735,
-          1025
-        ],
-        [
-          735,
-          1022
-        ],
-        [
-          735,
-          1019
-        ],
-        [
-          741,
-          1016
-        ],
-        [
-          741,
-          1013
-        ],
-        [
-          741,
-          1010
-        ],
-        [
-          741,
-          1007
-        ],
-        [
-          750,
-          1004
-        ],
-        [
-          750,
-          1001
-        ],
-        [
-          750,
-          998
-        ],
-        [
-          750,
-          995
-        ],
-        [
-          750,
-          992
-        ],
-        [
-          750,
-          989
-        ],
-        [
-          750,
-          986
-        ],
-        [
-          750,
-          972
-        ]
-      ],
-      "coveredGapPx": 8451
-    },
     "notes": [
-      "Non-destructive teen-male neck extension bridges 8451px interior neckline gap.",
-      "Wide neckline/chest opening (2439px remaining beyond natural teen-male neck); dedicated body asset required."
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
     ]
   },
   "teen-male::preview:basic:teen-male:gray-hoodie": {
@@ -12377,13 +10918,13 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
     "templateId": "teen-male",
     "fitGroup": "teen-male",
     "detectedNeckline": "closed",
-    "bodyAsset": "Requires Body Asset",
-    "neckExtensionStatus": "partial-needs-body-asset",
-    "advisory": "requires-body-asset",
-    "basisFit": "initial-auto",
-    "chinClearance": 227,
-    "gapPxBefore": 9801,
-    "gapPxRemaining": 2583,
+    "bodyAsset": "Base head only",
+    "neckExtensionStatus": "not-needed",
+    "advisory": "ready-for-review",
+    "basisFit": "saved-manual",
+    "chinClearance": 143,
+    "gapPxBefore": 0,
+    "gapPxRemaining": 0,
     "neckAperture": [
       [
         0,
@@ -12398,115 +10939,179 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         897
       ],
       [
-        1254,
+        736,
         897
       ],
       [
-        1254,
+        736,
+        905
+      ],
+      [
+        746,
+        905
+      ],
+      [
+        746,
         921
       ],
       [
-        751,
+        738,
         921
       ],
       [
-        751,
+        738,
+        933
+      ],
+      [
+        728,
+        933
+      ],
+      [
+        728,
+        937
+      ],
+      [
+        722,
+        937
+      ],
+      [
+        722,
+        945
+      ],
+      [
+        702,
+        945
+      ],
+      [
+        702,
+        953
+      ],
+      [
+        690,
+        953
+      ],
+      [
+        690,
         961
       ],
       [
-        734,
+        670,
         961
       ],
       [
-        734,
-        965
+        670,
+        973
       ],
       [
-        726,
-        965
+        662,
+        973
       ],
       [
-        726,
-        969
+        662,
+        981
       ],
       [
-        720,
-        969
+        646,
+        981
       ],
       [
-        720,
-        985
+        646,
+        989
       ],
       [
-        726,
-        985
+        636,
+        989
       ],
       [
-        726,
-        997
+        636,
+        995
       ],
       [
-        734,
-        997
+        618,
+        995
       ],
       [
-        734,
-        1007
+        618,
+        989
       ],
       [
-        518,
-        1007
+        608,
+        989
       ],
       [
-        518,
-        997
+        608,
+        981
       ],
       [
-        526,
-        997
+        592,
+        981
       ],
       [
-        526,
-        985
+        592,
+        973
+      ],
+      [
+        586,
+        973
+      ],
+      [
+        586,
+        961
+      ],
+      [
+        566,
+        961
+      ],
+      [
+        566,
+        953
+      ],
+      [
+        550,
+        953
+      ],
+      [
+        550,
+        945
       ],
       [
         532,
-        985
+        945
       ],
       [
         532,
-        969
+        937
       ],
       [
         526,
-        969
+        937
       ],
       [
         526,
-        965
+        933
       ],
       [
-        518,
-        965
+        516,
+        933
       ],
       [
-        518,
-        961
-      ],
-      [
-        503,
-        961
-      ],
-      [
-        503,
+        516,
         921
       ],
       [
-        0,
+        508,
         921
       ],
       [
-        0,
+        508,
+        905
+      ],
+      [
+        516,
+        905
+      ],
+      [
+        516,
         897
       ],
       [
@@ -12514,181 +11119,8 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         897
       ]
     ],
-    "neckExtension": {
-      "fitGroup": "teen-male",
-      "frame": [
-        440,
-        932,
-        374,
-        105
-      ],
-      "clipShape": [
-        [
-          519,
-          969
-        ],
-        [
-          519,
-          983
-        ],
-        [
-          519,
-          986
-        ],
-        [
-          519,
-          989
-        ],
-        [
-          519,
-          992
-        ],
-        [
-          519,
-          995
-        ],
-        [
-          513,
-          998
-        ],
-        [
-          513,
-          1001
-        ],
-        [
-          513,
-          1004
-        ],
-        [
-          513,
-          1007
-        ],
-        [
-          513,
-          1010
-        ],
-        [
-          519,
-          1013
-        ],
-        [
-          519,
-          1016
-        ],
-        [
-          522,
-          1019
-        ],
-        [
-          528,
-          1022
-        ],
-        [
-          528,
-          1025
-        ],
-        [
-          534,
-          1028
-        ],
-        [
-          549,
-          1031
-        ],
-        [
-          549,
-          1034
-        ],
-        [
-          549,
-          1044
-        ],
-        [
-          702,
-          1044
-        ],
-        [
-          702,
-          1034
-        ],
-        [
-          702,
-          1031
-        ],
-        [
-          717,
-          1028
-        ],
-        [
-          726,
-          1025
-        ],
-        [
-          726,
-          1022
-        ],
-        [
-          729,
-          1019
-        ],
-        [
-          732,
-          1016
-        ],
-        [
-          732,
-          1013
-        ],
-        [
-          741,
-          1010
-        ],
-        [
-          741,
-          1007
-        ],
-        [
-          741,
-          1004
-        ],
-        [
-          741,
-          1001
-        ],
-        [
-          741,
-          998
-        ],
-        [
-          732,
-          995
-        ],
-        [
-          732,
-          992
-        ],
-        [
-          732,
-          989
-        ],
-        [
-          732,
-          986
-        ],
-        [
-          732,
-          983
-        ],
-        [
-          732,
-          969
-        ]
-      ],
-      "coveredGapPx": 7218
-    },
     "notes": [
-      "Non-destructive teen-male neck extension bridges 7218px interior neckline gap.",
-      "Wide neckline/chest opening (2583px remaining beyond natural teen-male neck); dedicated body asset required."
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
     ]
   },
   "teen-male::preview:basic:teen-male:jacket": {
@@ -12698,12 +11130,12 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
     "fitGroup": "teen-male",
     "detectedNeckline": "closed",
     "bodyAsset": "Base head only",
-    "neckExtensionStatus": "active",
-    "advisory": "requires-neckline-correction",
-    "basisFit": "initial-auto",
-    "chinClearance": 197,
-    "gapPxBefore": 5769,
-    "gapPxRemaining": 360,
+    "neckExtensionStatus": "not-needed",
+    "advisory": "ready-for-review",
+    "basisFit": "saved-manual",
+    "chinClearance": 153,
+    "gapPxBefore": 0,
+    "gapPxRemaining": 0,
     "neckAperture": [
       [
         0,
@@ -12723,91 +11155,139 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
       ],
       [
         1254,
-        921
+        901
       ],
       [
-        751,
-        921
+        738,
+        901
       ],
       [
-        751,
+        738,
+        929
+      ],
+      [
+        730,
+        929
+      ],
+      [
+        730,
         941
       ],
       [
-        742,
+        720,
         941
       ],
       [
-        742,
+        720,
+        961
+      ],
+      [
+        710,
+        961
+      ],
+      [
+        710,
         973
       ],
       [
-        734,
+        700,
         973
       ],
       [
-        734,
-        985
+        700,
+        981
       ],
       [
-        724,
-        985
+        678,
+        981
       ],
       [
-        724,
+        678,
+        993
+      ],
+      [
+        656,
+        993
+      ],
+      [
+        656,
+        1001
+      ],
+      [
+        630,
+        1001
+      ],
+      [
+        630,
         1005
       ],
       [
-        714,
+        624,
         1005
       ],
       [
-        714,
-        1007
+        624,
+        1001
       ],
       [
-        540,
-        1007
+        590,
+        1001
       ],
       [
-        540,
-        1005
+        590,
+        993
       ],
       [
-        530,
-        1005
+        568,
+        993
       ],
       [
-        530,
-        985
+        568,
+        981
       ],
       [
-        520,
-        985
+        544,
+        981
       ],
       [
-        520,
-        973
+        544,
+        969
       ],
       [
-        510,
-        973
+        536,
+        969
       ],
       [
-        510,
+        536,
+        961
+      ],
+      [
+        526,
+        961
+      ],
+      [
+        526,
         941
       ],
       [
-        503,
+        516,
         941
       ],
       [
-        503,
-        921
+        516,
+        929
+      ],
+      [
+        506,
+        929
+      ],
+      [
+        506,
+        901
       ],
       [
         0,
-        921
+        901
       ],
       [
         0,
@@ -12818,181 +11298,8 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         897
       ]
     ],
-    "neckExtension": {
-      "fitGroup": "teen-male",
-      "frame": [
-        440,
-        932,
-        374,
-        105
-      ],
-      "clipShape": [
-        [
-          513,
-          969
-        ],
-        [
-          513,
-          983
-        ],
-        [
-          525,
-          986
-        ],
-        [
-          525,
-          989
-        ],
-        [
-          525,
-          992
-        ],
-        [
-          525,
-          995
-        ],
-        [
-          525,
-          998
-        ],
-        [
-          525,
-          1001
-        ],
-        [
-          534,
-          1004
-        ],
-        [
-          534,
-          1007
-        ],
-        [
-          534,
-          1010
-        ],
-        [
-          543,
-          1013
-        ],
-        [
-          543,
-          1016
-        ],
-        [
-          543,
-          1019
-        ],
-        [
-          543,
-          1022
-        ],
-        [
-          567,
-          1025
-        ],
-        [
-          567,
-          1028
-        ],
-        [
-          567,
-          1031
-        ],
-        [
-          586,
-          1034
-        ],
-        [
-          586,
-          1044
-        ],
-        [
-          667,
-          1044
-        ],
-        [
-          667,
-          1034
-        ],
-        [
-          687,
-          1031
-        ],
-        [
-          687,
-          1028
-        ],
-        [
-          687,
-          1025
-        ],
-        [
-          711,
-          1022
-        ],
-        [
-          711,
-          1019
-        ],
-        [
-          711,
-          1016
-        ],
-        [
-          711,
-          1013
-        ],
-        [
-          720,
-          1010
-        ],
-        [
-          720,
-          1007
-        ],
-        [
-          720,
-          1004
-        ],
-        [
-          729,
-          1001
-        ],
-        [
-          729,
-          998
-        ],
-        [
-          729,
-          995
-        ],
-        [
-          729,
-          992
-        ],
-        [
-          729,
-          989
-        ],
-        [
-          729,
-          986
-        ],
-        [
-          738,
-          983
-        ],
-        [
-          738,
-          969
-        ]
-      ],
-      "coveredGapPx": 5409
-    },
     "notes": [
-      "Non-destructive teen-male neck extension bridges 5409px interior neckline gap.",
-      "Minor residual neckline gap (360px) after neck extension; inspect manually."
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
     ]
   },
   "teen-male::preview:basic:teen-male:star-tee": {
@@ -13001,13 +11308,13 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
     "templateId": "teen-male",
     "fitGroup": "teen-male",
     "detectedNeckline": "closed",
-    "bodyAsset": "Requires Body Asset",
-    "neckExtensionStatus": "partial-needs-body-asset",
-    "advisory": "requires-body-asset",
-    "basisFit": "initial-auto",
-    "chinClearance": 201,
-    "gapPxBefore": 7956,
-    "gapPxRemaining": 846,
+    "bodyAsset": "Base head only",
+    "neckExtensionStatus": "not-needed",
+    "advisory": "ready-for-review",
+    "basisFit": "saved-manual",
+    "chinClearance": 131,
+    "gapPxBefore": 0,
+    "gapPxRemaining": 0,
     "neckAperture": [
       [
         0,
@@ -13035,35 +11342,107 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
       ],
       [
         751,
-        993
+        925
       ],
       [
         738,
-        993
+        925
       ],
       [
         738,
-        1005
+        937
       ],
       [
         728,
-        1005
+        937
       ],
       [
         728,
-        1007
+        949
+      ],
+      [
+        716,
+        949
+      ],
+      [
+        716,
+        961
+      ],
+      [
+        700,
+        961
+      ],
+      [
+        700,
+        969
+      ],
+      [
+        678,
+        969
+      ],
+      [
+        678,
+        977
+      ],
+      [
+        630,
+        977
+      ],
+      [
+        630,
+        983
+      ],
+      [
+        624,
+        983
+      ],
+      [
+        624,
+        977
+      ],
+      [
+        576,
+        977
+      ],
+      [
+        576,
+        969
+      ],
+      [
+        550,
+        969
+      ],
+      [
+        550,
+        961
+      ],
+      [
+        534,
+        961
+      ],
+      [
+        534,
+        949
+      ],
+      [
+        524,
+        949
+      ],
+      [
+        524,
+        937
       ],
       [
         514,
-        1007
+        937
       ],
       [
         514,
-        993
+        925
       ],
       [
         503,
-        993
+        925
       ],
       [
         503,
@@ -13082,157 +11461,8 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         897
       ]
     ],
-    "neckExtension": {
-      "fitGroup": "teen-male",
-      "frame": [
-        440,
-        932,
-        374,
-        105
-      ],
-      "clipShape": [
-        [
-          507,
-          978
-        ],
-        [
-          507,
-          992
-        ],
-        [
-          507,
-          995
-        ],
-        [
-          507,
-          998
-        ],
-        [
-          507,
-          1001
-        ],
-        [
-          507,
-          1004
-        ],
-        [
-          516,
-          1007
-        ],
-        [
-          516,
-          1010
-        ],
-        [
-          516,
-          1013
-        ],
-        [
-          516,
-          1016
-        ],
-        [
-          528,
-          1019
-        ],
-        [
-          528,
-          1022
-        ],
-        [
-          528,
-          1025
-        ],
-        [
-          537,
-          1028
-        ],
-        [
-          543,
-          1031
-        ],
-        [
-          546,
-          1034
-        ],
-        [
-          546,
-          1044
-        ],
-        [
-          708,
-          1044
-        ],
-        [
-          708,
-          1034
-        ],
-        [
-          708,
-          1031
-        ],
-        [
-          708,
-          1028
-        ],
-        [
-          723,
-          1025
-        ],
-        [
-          723,
-          1022
-        ],
-        [
-          723,
-          1019
-        ],
-        [
-          732,
-          1016
-        ],
-        [
-          732,
-          1013
-        ],
-        [
-          735,
-          1010
-        ],
-        [
-          735,
-          1007
-        ],
-        [
-          735,
-          1004
-        ],
-        [
-          744,
-          1001
-        ],
-        [
-          744,
-          998
-        ],
-        [
-          744,
-          995
-        ],
-        [
-          744,
-          992
-        ],
-        [
-          744,
-          978
-        ]
-      ],
-      "coveredGapPx": 7110
-    },
     "notes": [
-      "Non-destructive teen-male neck extension bridges 7110px interior neckline gap.",
-      "Wide neckline/chest opening (846px remaining beyond natural teen-male neck); dedicated body asset required."
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
     ]
   },
   "adult-female::preview:uniforms:adult-female:judge-robe": {
@@ -21977,7 +20207,7 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
     "neckExtensionStatus": "not-needed",
     "advisory": "ready-for-review",
     "basisFit": "saved-manual",
-    "chinClearance": 120,
+    "chinClearance": 150,
     "gapPxBefore": 0,
     "gapPxRemaining": 0,
     "neckAperture": [
@@ -21999,123 +20229,139 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
       ],
       [
         1254,
-        969
+        973
       ],
       [
-        685,
-        969
+        773,
+        973
       ],
       [
-        685,
-        977
+        773,
+        993
+      ],
+      [
+        697,
+        993
+      ],
+      [
+        697,
+        997
+      ],
+      [
+        687,
+        997
+      ],
+      [
+        687,
+        1009
       ],
       [
         677,
-        977
+        1009
       ],
       [
         677,
-        985
+        1021
       ],
       [
-        669,
-        985
+        661,
+        1021
       ],
       [
-        669,
-        993
+        661,
+        1029
       ],
       [
         655,
-        993
+        1029
       ],
       [
         655,
-        1001
+        1037
       ],
       [
-        649,
-        1001
+        643,
+        1037
       ],
       [
-        649,
-        1009
-      ],
-      [
-        639,
-        1009
-      ],
-      [
-        639,
-        1021
+        643,
+        1049
       ],
       [
         629,
-        1021
+        1049
       ],
       [
         629,
-        1025
+        1055
       ],
       [
         623,
-        1025
+        1055
       ],
       [
         623,
-        1021
+        1049
       ],
       [
-        613,
-        1021
+        615,
+        1049
       ],
       [
-        613,
-        1009
+        615,
+        1037
       ],
       [
-        603,
-        1009
+        605,
+        1037
       ],
       [
-        603,
-        1001
-      ],
-      [
-        597,
-        1001
+        605,
+        1029
       ],
       [
         597,
+        1029
+      ],
+      [
+        597,
+        1021
+      ],
+      [
+        585,
+        1021
+      ],
+      [
+        585,
+        1009
+      ],
+      [
+        571,
+        1009
+      ],
+      [
+        571,
+        997
+      ],
+      [
+        563,
+        997
+      ],
+      [
+        563,
         993
       ],
       [
-        587,
+        479,
         993
       ],
       [
-        587,
-        985
-      ],
-      [
-        577,
-        985
-      ],
-      [
-        577,
-        977
-      ],
-      [
-        569,
-        977
-      ],
-      [
-        569,
-        969
+        479,
+        973
       ],
       [
         0,
-        969
+        973
       ],
       [
         0,
@@ -23680,8 +21926,8 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
     "bodyAsset": "Base head only",
     "neckExtensionStatus": "not-needed",
     "advisory": "ready-for-review",
-    "basisFit": "initial-auto",
-    "chinClearance": 119,
+    "basisFit": "saved-manual",
+    "chinClearance": 117,
     "gapPxBefore": 0,
     "gapPxRemaining": 0,
     "neckAperture": [
@@ -23706,67 +21952,67 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         979
       ],
       [
-        722,
+        718,
         979
       ],
       [
-        722,
-        983
-      ],
-      [
         718,
         983
       ],
       [
-        718,
+        712,
+        983
+      ],
+      [
+        712,
         987
       ],
       [
-        710,
+        706,
         987
       ],
       [
-        710,
+        706,
         991
       ],
       [
-        704,
+        698,
         991
       ],
       [
-        704,
+        698,
         995
       ],
       [
-        696,
+        690,
         995
       ],
       [
-        696,
+        690,
         999
       ],
       [
-        688,
+        680,
         999
       ],
       [
-        688,
+        680,
         1003
       ],
       [
-        678,
+        668,
         1003
       ],
       [
-        678,
+        668,
         1007
       ],
       [
-        664,
+        648,
         1007
       ],
       [
-        664,
+        648,
         1011
       ],
       [
@@ -23778,22 +22024,6 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         1015
       ],
       [
-        734,
-        1015
-      ],
-      [
-        734,
-        1017
-      ],
-      [
-        524,
-        1017
-      ],
-      [
-        524,
-        1015
-      ],
-      [
         626,
         1015
       ],
@@ -23802,67 +22032,67 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         1011
       ],
       [
-        594,
+        610,
         1011
       ],
       [
-        594,
+        610,
         1007
       ],
       [
-        580,
+        590,
         1007
       ],
       [
-        580,
+        590,
         1003
       ],
       [
-        570,
+        578,
         1003
       ],
       [
-        570,
+        578,
         999
       ],
       [
-        562,
+        568,
         999
       ],
       [
-        562,
+        568,
         995
       ],
       [
-        554,
+        560,
         995
       ],
       [
-        554,
+        560,
         991
       ],
       [
-        548,
+        552,
         991
       ],
       [
-        548,
+        552,
         987
       ],
       [
-        540,
+        546,
         987
+      ],
+      [
+        546,
+        983
       ],
       [
         540,
         983
       ],
       [
-        536,
-        983
-      ],
-      [
-        536,
+        540,
         979
       ],
       [
@@ -23878,7 +22108,9 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         959
       ]
     ],
-    "notes": []
+    "notes": [
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
+    ]
   },
   "child-female::preview:wardrobe:child-female:hoodie-dogpatch": {
     "key": "child-female::preview:wardrobe:child-female:hoodie-dogpatch",
@@ -23889,8 +22121,8 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
     "bodyAsset": "Base head only",
     "neckExtensionStatus": "not-needed",
     "advisory": "ready-for-review",
-    "basisFit": "initial-auto",
-    "chinClearance": 107,
+    "basisFit": "saved-manual",
+    "chinClearance": 83,
     "gapPxBefore": 0,
     "gapPxRemaining": 0,
     "neckAperture": [
@@ -23907,115 +22139,83 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         959
       ],
       [
-        1254,
+        710,
         959
       ],
       [
-        1254,
-        979
+        710,
+        963
       ],
       [
-        722,
-        979
+        700,
+        963
       ],
       [
-        722,
-        983
+        700,
+        967
       ],
       [
-        714,
-        983
+        686,
+        967
       ],
       [
-        714,
-        987
+        686,
+        971
       ],
       [
-        702,
-        987
+        668,
+        971
       ],
       [
-        702,
-        991
-      ],
-      [
-        690,
-        991
-      ],
-      [
-        690,
-        995
-      ],
-      [
-        674,
-        995
-      ],
-      [
-        674,
-        999
+        668,
+        975
       ],
       [
         632,
-        999
+        975
       ],
       [
         632,
-        1005
+        981
       ],
       [
         626,
-        1005
+        981
       ],
       [
         626,
-        999
+        975
       ],
       [
-        584,
-        999
+        590,
+        975
       ],
       [
-        584,
-        995
+        590,
+        971
       ],
       [
-        568,
-        995
+        572,
+        971
       ],
       [
-        568,
-        991
+        572,
+        967
       ],
       [
-        556,
-        991
+        558,
+        967
       ],
       [
-        556,
-        987
+        558,
+        963
       ],
       [
-        544,
-        987
+        548,
+        963
       ],
       [
-        544,
-        983
-      ],
-      [
-        536,
-        983
-      ],
-      [
-        536,
-        979
-      ],
-      [
-        0,
-        979
-      ],
-      [
-        0,
+        548,
         959
       ],
       [
@@ -24023,7 +22223,9 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         959
       ]
     ],
-    "notes": []
+    "notes": [
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
+    ]
   },
   "child-female::preview:wardrobe:child-female:hoodie-spidergwen": {
     "key": "child-female::preview:wardrobe:child-female:hoodie-spidergwen",
@@ -24032,12 +22234,12 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
     "fitGroup": "child-female",
     "detectedNeckline": "closed",
     "bodyAsset": "Base head only",
-    "neckExtensionStatus": "active",
-    "advisory": "requires-neckline-correction",
-    "basisFit": "initial-auto",
-    "chinClearance": 167,
-    "gapPxBefore": 3942,
-    "gapPxRemaining": 261,
+    "neckExtensionStatus": "not-needed",
+    "advisory": "ready-for-review",
+    "basisFit": "saved-manual",
+    "chinClearance": 121,
+    "gapPxBefore": 0,
+    "gapPxRemaining": 0,
     "neckAperture": [
       [
         0,
@@ -24052,131 +22254,171 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         959
       ],
       [
-        712,
+        706,
         959
       ],
       [
-        712,
-        971
+        706,
+        963
       ],
       [
-        722,
-        971
+        702,
+        963
       ],
       [
-        722,
-        975
-      ],
-      [
-        728,
-        975
-      ],
-      [
-        728,
-        983
-      ],
-      [
-        724,
-        983
-      ],
-      [
-        724,
-        987
-      ],
-      [
-        720,
-        987
-      ],
-      [
-        720,
-        991
-      ],
-      [
-        714,
-        991
-      ],
-      [
-        714,
-        1003
-      ],
-      [
-        704,
-        1003
-      ],
-      [
-        704,
-        1015
-      ],
-      [
-        694,
-        1015
-      ],
-      [
-        694,
-        1017
-      ],
-      [
-        550,
-        1017
-      ],
-      [
-        550,
-        1015
-      ],
-      [
-        546,
-        1015
-      ],
-      [
-        546,
-        1007
-      ],
-      [
-        540,
-        1007
-      ],
-      [
-        540,
-        999
-      ],
-      [
-        530,
-        999
-      ],
-      [
-        530,
-        987
-      ],
-      [
-        526,
-        987
-      ],
-      [
-        526,
-        983
-      ],
-      [
-        520,
-        983
-      ],
-      [
-        520,
-        971
-      ],
-      [
-        526,
-        971
-      ],
-      [
-        526,
+        702,
         967
       ],
       [
-        534,
+        698,
         967
       ],
       [
-        534,
+        698,
+        975
+      ],
+      [
+        690,
+        975
+      ],
+      [
+        690,
+        979
+      ],
+      [
+        682,
+        979
+      ],
+      [
+        682,
+        987
+      ],
+      [
+        670,
+        987
+      ],
+      [
+        670,
+        991
+      ],
+      [
+        662,
+        991
+      ],
+      [
+        662,
+        995
+      ],
+      [
+        652,
+        995
+      ],
+      [
+        652,
+        1003
+      ],
+      [
+        646,
+        1003
+      ],
+      [
+        646,
+        1007
+      ],
+      [
+        638,
+        1007
+      ],
+      [
+        638,
+        1015
+      ],
+      [
+        632,
+        1015
+      ],
+      [
+        632,
+        1017
+      ],
+      [
+        626,
+        1017
+      ],
+      [
+        626,
+        1015
+      ],
+      [
+        616,
+        1015
+      ],
+      [
+        616,
+        1007
+      ],
+      [
+        610,
+        1007
+      ],
+      [
+        610,
+        1003
+      ],
+      [
+        604,
+        1003
+      ],
+      [
+        604,
+        995
+      ],
+      [
+        594,
+        995
+      ],
+      [
+        594,
+        991
+      ],
+      [
+        586,
+        991
+      ],
+      [
+        586,
+        987
+      ],
+      [
+        572,
+        987
+      ],
+      [
+        572,
+        979
+      ],
+      [
+        564,
+        979
+      ],
+      [
+        564,
+        971
+      ],
+      [
+        556,
+        971
+      ],
+      [
+        556,
+        963
+      ],
+      [
+        552,
+        963
+      ],
+      [
+        552,
         959
       ],
       [
@@ -24184,221 +22426,8 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         959
       ]
     ],
-    "neckExtension": {
-      "fitGroup": "child-female",
-      "frame": [
-        490,
-        954,
-        278,
-        95
-      ],
-      "clipShape": [
-        [
-          516,
-          965
-        ],
-        [
-          516,
-          979
-        ],
-        [
-          519,
-          982
-        ],
-        [
-          522,
-          985
-        ],
-        [
-          525,
-          988
-        ],
-        [
-          525,
-          991
-        ],
-        [
-          528,
-          994
-        ],
-        [
-          531,
-          997
-        ],
-        [
-          534,
-          1000
-        ],
-        [
-          534,
-          1003
-        ],
-        [
-          537,
-          1006
-        ],
-        [
-          543,
-          1009
-        ],
-        [
-          543,
-          1012
-        ],
-        [
-          546,
-          1015
-        ],
-        [
-          552,
-          1018
-        ],
-        [
-          552,
-          1021
-        ],
-        [
-          555,
-          1024
-        ],
-        [
-          570,
-          1027
-        ],
-        [
-          570,
-          1030
-        ],
-        [
-          576,
-          1033
-        ],
-        [
-          576,
-          1036
-        ],
-        [
-          588,
-          1039
-        ],
-        [
-          588,
-          1042
-        ],
-        [
-          597,
-          1045
-        ],
-        [
-          597,
-          1055
-        ],
-        [
-          651,
-          1055
-        ],
-        [
-          651,
-          1045
-        ],
-        [
-          657,
-          1042
-        ],
-        [
-          657,
-          1039
-        ],
-        [
-          666,
-          1036
-        ],
-        [
-          669,
-          1033
-        ],
-        [
-          675,
-          1030
-        ],
-        [
-          675,
-          1027
-        ],
-        [
-          684,
-          1024
-        ],
-        [
-          690,
-          1021
-        ],
-        [
-          696,
-          1018
-        ],
-        [
-          699,
-          1015
-        ],
-        [
-          705,
-          1012
-        ],
-        [
-          708,
-          1009
-        ],
-        [
-          708,
-          1006
-        ],
-        [
-          711,
-          1003
-        ],
-        [
-          720,
-          1000
-        ],
-        [
-          561,
-          997
-        ],
-        [
-          558,
-          994
-        ],
-        [
-          558,
-          991
-        ],
-        [
-          549,
-          988
-        ],
-        [
-          546,
-          985
-        ],
-        [
-          546,
-          982
-        ],
-        [
-          546,
-          979
-        ],
-        [
-          546,
-          965
-        ]
-      ],
-      "coveredGapPx": 3681
-    },
     "notes": [
-      "Non-destructive child-female neck extension bridges 3681px interior neckline gap.",
-      "Minor residual neckline gap (261px) after neck extension; inspect manually."
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
     ]
   },
   "child-female::preview:wardrobe:child-female:jacket": {
@@ -24410,10 +22439,10 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
     "bodyAsset": "Base head only",
     "neckExtensionStatus": "not-needed",
     "advisory": "ready-for-review",
-    "basisFit": "initial-auto",
-    "chinClearance": 107,
+    "basisFit": "saved-manual",
+    "chinClearance": 167,
     "gapPxBefore": 9,
-    "gapPxRemaining": 0,
+    "gapPxRemaining": 9,
     "neckAperture": [
       [
         0,
@@ -24433,107 +22462,27 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
       ],
       [
         1254,
-        979
-      ],
-      [
-        722,
-        979
-      ],
-      [
-        722,
         983
       ],
       [
-        712,
+        734,
         983
       ],
       [
-        712,
-        987
+        734,
+        1017
       ],
       [
-        702,
-        987
+        524,
+        1017
       ],
       [
-        702,
-        991
-      ],
-      [
-        688,
-        991
-      ],
-      [
-        688,
-        995
-      ],
-      [
-        668,
-        995
-      ],
-      [
-        668,
-        999
-      ],
-      [
-        632,
-        999
-      ],
-      [
-        632,
-        1005
-      ],
-      [
-        626,
-        1005
-      ],
-      [
-        626,
-        999
-      ],
-      [
-        590,
-        999
-      ],
-      [
-        590,
-        995
-      ],
-      [
-        570,
-        995
-      ],
-      [
-        570,
-        991
-      ],
-      [
-        556,
-        991
-      ],
-      [
-        556,
-        987
-      ],
-      [
-        546,
-        987
-      ],
-      [
-        546,
+        524,
         983
-      ],
-      [
-        536,
-        983
-      ],
-      [
-        536,
-        979
       ],
       [
         0,
-        979
+        983
       ],
       [
         0,
@@ -24544,7 +22493,9 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         959
       ]
     ],
-    "notes": []
+    "notes": [
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
+    ]
   },
   "child-female::preview:wardrobe:child-female:newjeans-jersey": {
     "key": "child-female::preview:wardrobe:child-female:newjeans-jersey",
@@ -24553,11 +22504,11 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
     "fitGroup": "child-female",
     "detectedNeckline": "closed",
     "bodyAsset": "Base head only",
-    "neckExtensionStatus": "active",
+    "neckExtensionStatus": "not-needed",
     "advisory": "ready-for-review",
-    "basisFit": "initial-auto",
-    "chinClearance": 145,
-    "gapPxBefore": 2205,
+    "basisFit": "saved-manual",
+    "chinClearance": 113,
+    "gapPxBefore": 0,
     "gapPxRemaining": 0,
     "neckAperture": [
       [
@@ -24573,147 +22524,115 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         959
       ],
       [
-        1254,
+        704,
         959
       ],
       [
-        1254,
-        963
-      ],
-      [
-        732,
-        963
-      ],
-      [
-        732,
+        704,
         967
-      ],
-      [
-        724,
-        967
-      ],
-      [
-        724,
-        971
-      ],
-      [
-        716,
-        971
-      ],
-      [
-        716,
-        979
-      ],
-      [
-        712,
-        979
-      ],
-      [
-        712,
-        987
-      ],
-      [
-        708,
-        987
-      ],
-      [
-        708,
-        999
-      ],
-      [
-        700,
-        999
-      ],
-      [
-        700,
-        1011
       ],
       [
         696,
-        1011
+        967
       ],
       [
         696,
-        1015
+        979
       ],
       [
         692,
-        1015
+        979
       ],
       [
         692,
-        1017
+        983
       ],
       [
-        566,
-        1017
+        688,
+        983
       ],
       [
-        566,
-        1015
-      ],
-      [
-        562,
-        1015
-      ],
-      [
-        562,
-        1011
-      ],
-      [
-        558,
-        1011
-      ],
-      [
-        558,
-        999
-      ],
-      [
-        548,
-        999
-      ],
-      [
-        548,
+        688,
         987
       ],
       [
-        544,
+        672,
         987
       ],
       [
-        544,
-        975
+        672,
+        999
       ],
       [
-        540,
-        975
+        652,
+        999
       ],
       [
-        540,
-        971
+        652,
+        1007
       ],
       [
-        534,
-        971
+        632,
+        1007
       ],
       [
-        534,
+        632,
+        1011
+      ],
+      [
+        626,
+        1011
+      ],
+      [
+        626,
+        1007
+      ],
+      [
+        598,
+        1007
+      ],
+      [
+        598,
+        999
+      ],
+      [
+        578,
+        999
+      ],
+      [
+        578,
+        987
+      ],
+      [
+        562,
+        987
+      ],
+      [
+        562,
+        983
+      ],
+      [
+        558,
+        983
+      ],
+      [
+        558,
+        979
+      ],
+      [
+        554,
+        979
+      ],
+      [
+        554,
         967
       ],
       [
-        524,
+        546,
         967
       ],
       [
-        524,
-        963
-      ],
-      [
-        0,
-        963
-      ],
-      [
-        0,
+        546,
         959
       ],
       [
@@ -24721,132 +22640,8 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         959
       ]
     ],
-    "neckExtension": {
-      "fitGroup": "child-female",
-      "frame": [
-        490,
-        954,
-        278,
-        95
-      ],
-      "clipShape": [
-        [
-          552,
-          986
-        ],
-        [
-          552,
-          1000
-        ],
-        [
-          552,
-          1003
-        ],
-        [
-          552,
-          1006
-        ],
-        [
-          552,
-          1009
-        ],
-        [
-          558,
-          1012
-        ],
-        [
-          558,
-          1015
-        ],
-        [
-          558,
-          1018
-        ],
-        [
-          576,
-          1021
-        ],
-        [
-          576,
-          1024
-        ],
-        [
-          576,
-          1027
-        ],
-        [
-          594,
-          1030
-        ],
-        [
-          597,
-          1033
-        ],
-        [
-          597,
-          1043
-        ],
-        [
-          663,
-          1043
-        ],
-        [
-          663,
-          1033
-        ],
-        [
-          663,
-          1030
-        ],
-        [
-          681,
-          1027
-        ],
-        [
-          681,
-          1024
-        ],
-        [
-          681,
-          1021
-        ],
-        [
-          699,
-          1018
-        ],
-        [
-          699,
-          1015
-        ],
-        [
-          699,
-          1012
-        ],
-        [
-          705,
-          1009
-        ],
-        [
-          705,
-          1006
-        ],
-        [
-          576,
-          1003
-        ],
-        [
-          576,
-          1000
-        ],
-        [
-          576,
-          986
-        ]
-      ],
-      "coveredGapPx": 2205
-    },
     "notes": [
-      "Non-destructive child-female neck extension bridges 2205px interior neckline gap."
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
     ]
   },
   "child-female::preview:wardrobe:child-female:puffer-jacket": {
@@ -25178,209 +22973,10 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
     "fitGroup": "child-male",
     "detectedNeckline": "closed",
     "bodyAsset": "Base head only",
-    "neckExtensionStatus": "active",
-    "advisory": "ready-for-review",
-    "basisFit": "initial-auto",
-    "chinClearance": 91,
-    "gapPxBefore": 216,
-    "gapPxRemaining": 0,
-    "neckAperture": [
-      [
-        0,
-        0
-      ],
-      [
-        1254,
-        0
-      ],
-      [
-        1254,
-        936
-      ],
-      [
-        1254,
-        936
-      ],
-      [
-        1254,
-        956
-      ],
-      [
-        718,
-        956
-      ],
-      [
-        718,
-        960
-      ],
-      [
-        708,
-        960
-      ],
-      [
-        708,
-        964
-      ],
-      [
-        694,
-        964
-      ],
-      [
-        694,
-        968
-      ],
-      [
-        680,
-        968
-      ],
-      [
-        680,
-        972
-      ],
-      [
-        654,
-        972
-      ],
-      [
-        654,
-        976
-      ],
-      [
-        632,
-        976
-      ],
-      [
-        632,
-        980
-      ],
-      [
-        626,
-        980
-      ],
-      [
-        626,
-        976
-      ],
-      [
-        604,
-        976
-      ],
-      [
-        604,
-        972
-      ],
-      [
-        578,
-        972
-      ],
-      [
-        578,
-        968
-      ],
-      [
-        564,
-        968
-      ],
-      [
-        564,
-        964
-      ],
-      [
-        550,
-        964
-      ],
-      [
-        550,
-        960
-      ],
-      [
-        540,
-        960
-      ],
-      [
-        540,
-        956
-      ],
-      [
-        0,
-        956
-      ],
-      [
-        0,
-        936
-      ],
-      [
-        0,
-        936
-      ]
-    ],
-    "neckExtension": {
-      "fitGroup": "child-male",
-      "frame": [
-        494,
-        936,
-        272,
-        95
-      ],
-      "clipShape": [
-        [
-          711,
-          942
-        ],
-        [
-          711,
-          956
-        ],
-        [
-          705,
-          962
-        ],
-        [
-          549,
-          977
-        ],
-        [
-          549,
-          987
-        ],
-        [
-          708,
-          987
-        ],
-        [
-          708,
-          977
-        ],
-        [
-          729,
-          962
-        ],
-        [
-          735,
-          956
-        ],
-        [
-          735,
-          942
-        ]
-      ],
-      "coveredGapPx": 216
-    },
-    "notes": [
-      "Non-destructive child-male neck extension bridges 216px interior neckline gap."
-    ]
-  },
-  "child-male::preview:wardrobe:child-male:hoodie-dogpatch": {
-    "key": "child-male::preview:wardrobe:child-male:hoodie-dogpatch",
-    "assetId": "preview:wardrobe:child-male:hoodie-dogpatch",
-    "templateId": "child-male",
-    "fitGroup": "child-male",
-    "detectedNeckline": "closed",
-    "bodyAsset": "Base head only",
     "neckExtensionStatus": "not-needed",
     "advisory": "ready-for-review",
-    "basisFit": "initial-auto",
-    "chinClearance": 93,
+    "basisFit": "saved-manual",
+    "chinClearance": 123,
     "gapPxBefore": 0,
     "gapPxRemaining": 0,
     "neckAperture": [
@@ -25402,107 +22998,27 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
       ],
       [
         1254,
-        956
-      ],
-      [
-        718,
-        956
-      ],
-      [
-        718,
         960
       ],
       [
-        708,
+        729,
         960
       ],
       [
-        708,
-        964
+        729,
+        987
       ],
       [
-        698,
-        964
+        529,
+        987
       ],
       [
-        698,
-        968
-      ],
-      [
-        684,
-        968
-      ],
-      [
-        684,
-        972
-      ],
-      [
-        668,
-        972
-      ],
-      [
-        668,
-        976
-      ],
-      [
-        632,
-        976
-      ],
-      [
-        632,
-        982
-      ],
-      [
-        626,
-        982
-      ],
-      [
-        626,
-        976
-      ],
-      [
-        592,
-        976
-      ],
-      [
-        592,
-        972
-      ],
-      [
-        574,
-        972
-      ],
-      [
-        574,
-        968
-      ],
-      [
-        560,
-        968
-      ],
-      [
-        560,
-        964
-      ],
-      [
-        550,
-        964
-      ],
-      [
-        550,
+        529,
         960
-      ],
-      [
-        540,
-        960
-      ],
-      [
-        540,
-        956
       ],
       [
         0,
-        956
+        960
       ],
       [
         0,
@@ -25513,20 +23029,22 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         936
       ]
     ],
-    "notes": []
+    "notes": [
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
+    ]
   },
-  "child-male::preview:wardrobe:child-male:hoodie-miles": {
-    "key": "child-male::preview:wardrobe:child-male:hoodie-miles",
-    "assetId": "preview:wardrobe:child-male:hoodie-miles",
+  "child-male::preview:wardrobe:child-male:hoodie-dogpatch": {
+    "key": "child-male::preview:wardrobe:child-male:hoodie-dogpatch",
+    "assetId": "preview:wardrobe:child-male:hoodie-dogpatch",
     "templateId": "child-male",
     "fitGroup": "child-male",
     "detectedNeckline": "closed",
     "bodyAsset": "Base head only",
-    "neckExtensionStatus": "active",
+    "neckExtensionStatus": "not-needed",
     "advisory": "ready-for-review",
-    "basisFit": "initial-auto",
-    "chinClearance": 141,
-    "gapPxBefore": 3456,
+    "basisFit": "saved-manual",
+    "chinClearance": 73,
+    "gapPxBefore": 0,
     "gapPxRemaining": 0,
     "neckAperture": [
       [
@@ -25542,115 +23060,99 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         936
       ],
       [
-        728,
+        1254,
         936
       ],
       [
-        728,
+        1254,
         940
       ],
       [
-        722,
+        712,
         940
       ],
       [
-        722,
-        956
-      ],
-      [
-        716,
-        956
-      ],
-      [
-        716,
-        964
-      ],
-      [
         712,
-        964
-      ],
-      [
-        712,
-        968
-      ],
-      [
-        708,
-        968
-      ],
-      [
-        708,
-        980
-      ],
-      [
-        700,
-        980
-      ],
-      [
-        700,
-        984
-      ],
-      [
-        694,
-        984
-      ],
-      [
-        694,
-        987
-      ],
-      [
-        564,
-        987
-      ],
-      [
-        564,
-        984
-      ],
-      [
-        556,
-        984
-      ],
-      [
-        556,
-        980
-      ],
-      [
-        550,
-        980
-      ],
-      [
-        550,
-        968
-      ],
-      [
-        546,
-        968
-      ],
-      [
-        546,
-        964
-      ],
-      [
-        540,
-        964
-      ],
-      [
-        540,
-        956
-      ],
-      [
-        536,
-        956
-      ],
-      [
-        536,
         944
       ],
       [
-        530,
+        700,
         944
       ],
       [
-        530,
+        700,
+        948
+      ],
+      [
+        688,
+        948
+      ],
+      [
+        688,
+        952
+      ],
+      [
+        672,
+        952
+      ],
+      [
+        672,
+        956
+      ],
+      [
+        632,
+        956
+      ],
+      [
+        632,
+        962
+      ],
+      [
+        626,
+        962
+      ],
+      [
+        626,
+        956
+      ],
+      [
+        586,
+        956
+      ],
+      [
+        586,
+        952
+      ],
+      [
+        570,
+        952
+      ],
+      [
+        570,
+        948
+      ],
+      [
+        558,
+        948
+      ],
+      [
+        558,
+        944
+      ],
+      [
+        546,
+        944
+      ],
+      [
+        546,
+        940
+      ],
+      [
+        0,
+        940
+      ],
+      [
+        0,
         936
       ],
       [
@@ -25658,188 +23160,123 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         936
       ]
     ],
-    "neckExtension": {
-      "fitGroup": "child-male",
-      "frame": [
-        494,
-        936,
-        272,
-        95
-      ],
-      "clipShape": [
-        [
-          543,
-          954
-        ],
-        [
-          543,
-          968
-        ],
-        [
-          543,
-          971
-        ],
-        [
-          543,
-          974
-        ],
-        [
-          543,
-          977
-        ],
-        [
-          552,
-          980
-        ],
-        [
-          558,
-          983
-        ],
-        [
-          558,
-          986
-        ],
-        [
-          558,
-          989
-        ],
-        [
-          558,
-          992
-        ],
-        [
-          570,
-          995
-        ],
-        [
-          570,
-          998
-        ],
-        [
-          585,
-          1001
-        ],
-        [
-          585,
-          1004
-        ],
-        [
-          585,
-          1007
-        ],
-        [
-          585,
-          1010
-        ],
-        [
-          606,
-          1013
-        ],
-        [
-          606,
-          1016
-        ],
-        [
-          606,
-          1019
-        ],
-        [
-          606,
-          1022
-        ],
-        [
-          606,
-          1032
-        ],
-        [
-          651,
-          1032
-        ],
-        [
-          651,
-          1022
-        ],
-        [
-          651,
-          1019
-        ],
-        [
-          651,
-          1016
-        ],
-        [
-          654,
-          1013
-        ],
-        [
-          672,
-          1010
-        ],
-        [
-          672,
-          1007
-        ],
-        [
-          672,
-          1004
-        ],
-        [
-          675,
-          1001
-        ],
-        [
-          690,
-          998
-        ],
-        [
-          690,
-          995
-        ],
-        [
-          699,
-          992
-        ],
-        [
-          699,
-          989
-        ],
-        [
-          699,
-          986
-        ],
-        [
-          699,
-          983
-        ],
-        [
-          705,
-          980
-        ],
-        [
-          714,
-          977
-        ],
-        [
-          714,
-          974
-        ],
-        [
-          714,
-          971
-        ],
-        [
-          714,
-          968
-        ],
-        [
-          714,
-          954
-        ]
-      ],
-      "coveredGapPx": 3456
-    },
     "notes": [
-      "Non-destructive child-male neck extension bridges 3456px interior neckline gap."
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
+    ]
+  },
+  "child-male::preview:wardrobe:child-male:hoodie-miles": {
+    "key": "child-male::preview:wardrobe:child-male:hoodie-miles",
+    "assetId": "preview:wardrobe:child-male:hoodie-miles",
+    "templateId": "child-male",
+    "fitGroup": "child-male",
+    "detectedNeckline": "closed",
+    "bodyAsset": "Base head only",
+    "neckExtensionStatus": "not-needed",
+    "advisory": "ready-for-review",
+    "basisFit": "saved-manual",
+    "chinClearance": 85,
+    "gapPxBefore": 0,
+    "gapPxRemaining": 0,
+    "neckAperture": [
+      [
+        0,
+        0
+      ],
+      [
+        1254,
+        0
+      ],
+      [
+        1254,
+        936
+      ],
+      [
+        684,
+        936
+      ],
+      [
+        684,
+        944
+      ],
+      [
+        674,
+        944
+      ],
+      [
+        674,
+        948
+      ],
+      [
+        662,
+        948
+      ],
+      [
+        662,
+        960
+      ],
+      [
+        644,
+        960
+      ],
+      [
+        644,
+        968
+      ],
+      [
+        632,
+        968
+      ],
+      [
+        632,
+        974
+      ],
+      [
+        626,
+        974
+      ],
+      [
+        626,
+        968
+      ],
+      [
+        614,
+        968
+      ],
+      [
+        614,
+        960
+      ],
+      [
+        596,
+        960
+      ],
+      [
+        596,
+        948
+      ],
+      [
+        584,
+        948
+      ],
+      [
+        584,
+        944
+      ],
+      [
+        574,
+        944
+      ],
+      [
+        574,
+        936
+      ],
+      [
+        0,
+        936
+      ]
+    ],
+    "notes": [
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
     ]
   },
   "child-male::preview:wardrobe:child-male:jacket": {
@@ -25851,7 +23288,7 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
     "bodyAsset": "Base head only",
     "neckExtensionStatus": "not-needed",
     "advisory": "ready-for-review",
-    "basisFit": "initial-auto",
+    "basisFit": "saved-manual",
     "chinClearance": 92,
     "gapPxBefore": 0,
     "gapPxRemaining": 0,
@@ -25874,123 +23311,59 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
       ],
       [
         1254,
-        956
-      ],
-      [
-        718,
-        956
-      ],
-      [
-        718,
         960
-      ],
-      [
-        712,
-        960
-      ],
-      [
-        712,
-        964
-      ],
-      [
-        706,
-        964
-      ],
-      [
-        706,
-        968
-      ],
-      [
-        698,
-        968
-      ],
-      [
-        698,
-        972
-      ],
-      [
-        692,
-        972
-      ],
-      [
-        692,
-        976
-      ],
-      [
-        682,
-        976
-      ],
-      [
-        682,
-        980
       ],
       [
         729,
-        980
+        960
       ],
       [
         729,
-        981
-      ],
-      [
-        529,
-        981
-      ],
-      [
-        529,
-        980
-      ],
-      [
-        576,
-        980
-      ],
-      [
-        576,
         976
       ],
       [
-        566,
+        712,
         976
       ],
       [
-        566,
-        972
+        712,
+        980
       ],
       [
-        560,
-        972
+        706,
+        980
       ],
       [
-        560,
-        968
+        706,
+        981
       ],
       [
-        552,
-        968
+        538,
+        981
       ],
       [
-        552,
-        964
+        538,
+        980
       ],
       [
-        546,
-        964
+        534,
+        980
       ],
       [
-        546,
+        534,
+        976
+      ],
+      [
+        529,
+        976
+      ],
+      [
+        529,
         960
-      ],
-      [
-        540,
-        960
-      ],
-      [
-        540,
-        956
       ],
       [
         0,
-        956
+        960
       ],
       [
         0,
@@ -26001,7 +23374,9 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         936
       ]
     ],
-    "notes": []
+    "notes": [
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
+    ]
   },
   "child-male::preview:wardrobe:child-male:jersey-football": {
     "key": "child-male::preview:wardrobe:child-male:jersey-football",
@@ -26009,13 +23384,13 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
     "templateId": "child-male",
     "fitGroup": "child-male",
     "detectedNeckline": "closed",
-    "bodyAsset": "Requires Body Asset",
-    "neckExtensionStatus": "partial-needs-body-asset",
-    "advisory": "requires-body-asset",
-    "basisFit": "initial-auto",
-    "chinClearance": 171,
-    "gapPxBefore": 10350,
-    "gapPxRemaining": 1323,
+    "bodyAsset": "Base head only",
+    "neckExtensionStatus": "not-needed",
+    "advisory": "ready-for-review",
+    "basisFit": "saved-manual",
+    "chinClearance": 89,
+    "gapPxBefore": 0,
+    "gapPxRemaining": 0,
     "neckAperture": [
       [
         0,
@@ -26030,59 +23405,99 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         936
       ],
       [
-        1254,
+        696,
         936
       ],
       [
-        1254,
+        696,
         940
       ],
       [
-        742,
+        684,
         940
       ],
       [
-        742,
-        960
+        684,
+        948
       ],
       [
-        729,
-        960
+        672,
+        948
       ],
       [
-        729,
-        984
+        672,
+        956
       ],
       [
-        722,
-        984
+        656,
+        956
       ],
       [
-        722,
-        987
+        656,
+        964
       ],
       [
-        529,
-        987
+        642,
+        964
       ],
       [
-        529,
-        960
+        642,
+        972
       ],
       [
-        508,
-        960
+        632,
+        972
       ],
       [
-        508,
-        944
+        632,
+        978
       ],
       [
-        0,
-        944
+        626,
+        978
       ],
       [
-        0,
+        626,
+        972
+      ],
+      [
+        614,
+        972
+      ],
+      [
+        614,
+        964
+      ],
+      [
+        598,
+        964
+      ],
+      [
+        598,
+        956
+      ],
+      [
+        582,
+        956
+      ],
+      [
+        582,
+        948
+      ],
+      [
+        572,
+        948
+      ],
+      [
+        572,
+        940
+      ],
+      [
+        560,
+        940
+      ],
+      [
+        560,
         936
       ],
       [
@@ -26090,237 +23505,8 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         936
       ]
     ],
-    "neckExtension": {
-      "fitGroup": "child-male",
-      "frame": [
-        494,
-        936,
-        272,
-        95
-      ],
-      "clipShape": [
-        [
-          513,
-          942
-        ],
-        [
-          513,
-          956
-        ],
-        [
-          510,
-          959
-        ],
-        [
-          510,
-          962
-        ],
-        [
-          510,
-          965
-        ],
-        [
-          510,
-          968
-        ],
-        [
-          510,
-          971
-        ],
-        [
-          510,
-          974
-        ],
-        [
-          513,
-          977
-        ],
-        [
-          519,
-          980
-        ],
-        [
-          519,
-          983
-        ],
-        [
-          519,
-          986
-        ],
-        [
-          519,
-          989
-        ],
-        [
-          522,
-          992
-        ],
-        [
-          528,
-          995
-        ],
-        [
-          528,
-          998
-        ],
-        [
-          531,
-          1001
-        ],
-        [
-          537,
-          1004
-        ],
-        [
-          537,
-          1007
-        ],
-        [
-          537,
-          1010
-        ],
-        [
-          537,
-          1013
-        ],
-        [
-          546,
-          1016
-        ],
-        [
-          552,
-          1019
-        ],
-        [
-          552,
-          1022
-        ],
-        [
-          552,
-          1025
-        ],
-        [
-          567,
-          1028
-        ],
-        [
-          567,
-          1038
-        ],
-        [
-          681,
-          1038
-        ],
-        [
-          681,
-          1028
-        ],
-        [
-          696,
-          1025
-        ],
-        [
-          696,
-          1022
-        ],
-        [
-          696,
-          1019
-        ],
-        [
-          705,
-          1016
-        ],
-        [
-          708,
-          1013
-        ],
-        [
-          708,
-          1010
-        ],
-        [
-          708,
-          1007
-        ],
-        [
-          717,
-          1004
-        ],
-        [
-          717,
-          1001
-        ],
-        [
-          717,
-          998
-        ],
-        [
-          726,
-          995
-        ],
-        [
-          729,
-          992
-        ],
-        [
-          729,
-          989
-        ],
-        [
-          729,
-          986
-        ],
-        [
-          729,
-          983
-        ],
-        [
-          735,
-          980
-        ],
-        [
-          738,
-          977
-        ],
-        [
-          738,
-          974
-        ],
-        [
-          738,
-          971
-        ],
-        [
-          738,
-          968
-        ],
-        [
-          738,
-          965
-        ],
-        [
-          741,
-          962
-        ],
-        [
-          747,
-          959
-        ],
-        [
-          747,
-          956
-        ],
-        [
-          747,
-          942
-        ]
-      ],
-      "coveredGapPx": 9027
-    },
     "notes": [
-      "Non-destructive child-male neck extension bridges 9027px interior neckline gap.",
-      "Wide neckline/chest opening (1323px remaining beyond natural child-male neck); dedicated body asset required."
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
     ]
   },
   "elder-female::preview:wardrobe:elder-female:wardrobe-brown-jacket": {
@@ -30994,8 +28180,785 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
     "bodyAsset": "Base head only",
     "neckExtensionStatus": "not-needed",
     "advisory": "ready-for-review",
-    "basisFit": "initial-auto",
+    "basisFit": "saved-manual",
     "chinClearance": 153,
+    "gapPxBefore": 0,
+    "gapPxRemaining": 0,
+    "neckAperture": [
+      [
+        0,
+        0
+      ],
+      [
+        1254,
+        0
+      ],
+      [
+        1254,
+        898
+      ],
+      [
+        699,
+        898
+      ],
+      [
+        699,
+        906
+      ],
+      [
+        693,
+        906
+      ],
+      [
+        693,
+        914
+      ],
+      [
+        687,
+        914
+      ],
+      [
+        687,
+        922
+      ],
+      [
+        679,
+        922
+      ],
+      [
+        679,
+        926
+      ],
+      [
+        675,
+        926
+      ],
+      [
+        675,
+        930
+      ],
+      [
+        671,
+        930
+      ],
+      [
+        671,
+        934
+      ],
+      [
+        667,
+        934
+      ],
+      [
+        667,
+        938
+      ],
+      [
+        659,
+        938
+      ],
+      [
+        659,
+        942
+      ],
+      [
+        736,
+        942
+      ],
+      [
+        736,
+        1005
+      ],
+      [
+        516,
+        1005
+      ],
+      [
+        516,
+        942
+      ],
+      [
+        593,
+        942
+      ],
+      [
+        593,
+        938
+      ],
+      [
+        587,
+        938
+      ],
+      [
+        587,
+        934
+      ],
+      [
+        583,
+        934
+      ],
+      [
+        583,
+        930
+      ],
+      [
+        579,
+        930
+      ],
+      [
+        579,
+        926
+      ],
+      [
+        573,
+        926
+      ],
+      [
+        573,
+        922
+      ],
+      [
+        569,
+        922
+      ],
+      [
+        569,
+        918
+      ],
+      [
+        565,
+        918
+      ],
+      [
+        565,
+        914
+      ],
+      [
+        561,
+        914
+      ],
+      [
+        561,
+        910
+      ],
+      [
+        557,
+        910
+      ],
+      [
+        557,
+        902
+      ],
+      [
+        553,
+        902
+      ],
+      [
+        553,
+        898
+      ],
+      [
+        0,
+        898
+      ]
+    ],
+    "notes": [
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
+    ]
+  },
+  "teen-female::preview:wardrobe:teen-female:hoodie-dogpatch": {
+    "key": "teen-female::preview:wardrobe:teen-female:hoodie-dogpatch",
+    "assetId": "preview:wardrobe:teen-female:hoodie-dogpatch",
+    "templateId": "teen-female",
+    "fitGroup": "teen-female",
+    "detectedNeckline": "closed",
+    "bodyAsset": "Base head only",
+    "neckExtensionStatus": "not-needed",
+    "advisory": "ready-for-review",
+    "basisFit": "saved-manual",
+    "chinClearance": 142,
+    "gapPxBefore": 0,
+    "gapPxRemaining": 0,
+    "neckAperture": [
+      [
+        0,
+        0
+      ],
+      [
+        1254,
+        0
+      ],
+      [
+        1254,
+        898
+      ],
+      [
+        1254,
+        898
+      ],
+      [
+        1254,
+        906
+      ],
+      [
+        725,
+        906
+      ],
+      [
+        725,
+        914
+      ],
+      [
+        721,
+        914
+      ],
+      [
+        721,
+        918
+      ],
+      [
+        717,
+        918
+      ],
+      [
+        717,
+        926
+      ],
+      [
+        713,
+        926
+      ],
+      [
+        713,
+        930
+      ],
+      [
+        709,
+        930
+      ],
+      [
+        709,
+        938
+      ],
+      [
+        703,
+        938
+      ],
+      [
+        703,
+        946
+      ],
+      [
+        697,
+        946
+      ],
+      [
+        697,
+        954
+      ],
+      [
+        691,
+        954
+      ],
+      [
+        691,
+        958
+      ],
+      [
+        687,
+        958
+      ],
+      [
+        687,
+        962
+      ],
+      [
+        683,
+        962
+      ],
+      [
+        683,
+        966
+      ],
+      [
+        679,
+        966
+      ],
+      [
+        679,
+        970
+      ],
+      [
+        673,
+        970
+      ],
+      [
+        673,
+        974
+      ],
+      [
+        669,
+        974
+      ],
+      [
+        669,
+        978
+      ],
+      [
+        663,
+        978
+      ],
+      [
+        663,
+        982
+      ],
+      [
+        655,
+        982
+      ],
+      [
+        655,
+        986
+      ],
+      [
+        641,
+        986
+      ],
+      [
+        641,
+        990
+      ],
+      [
+        629,
+        990
+      ],
+      [
+        629,
+        994
+      ],
+      [
+        623,
+        994
+      ],
+      [
+        623,
+        990
+      ],
+      [
+        611,
+        990
+      ],
+      [
+        611,
+        986
+      ],
+      [
+        599,
+        986
+      ],
+      [
+        599,
+        982
+      ],
+      [
+        591,
+        982
+      ],
+      [
+        591,
+        978
+      ],
+      [
+        583,
+        978
+      ],
+      [
+        583,
+        974
+      ],
+      [
+        579,
+        974
+      ],
+      [
+        579,
+        970
+      ],
+      [
+        573,
+        970
+      ],
+      [
+        573,
+        966
+      ],
+      [
+        569,
+        966
+      ],
+      [
+        569,
+        962
+      ],
+      [
+        565,
+        962
+      ],
+      [
+        565,
+        958
+      ],
+      [
+        559,
+        958
+      ],
+      [
+        559,
+        950
+      ],
+      [
+        553,
+        950
+      ],
+      [
+        553,
+        942
+      ],
+      [
+        547,
+        942
+      ],
+      [
+        547,
+        934
+      ],
+      [
+        543,
+        934
+      ],
+      [
+        543,
+        930
+      ],
+      [
+        539,
+        930
+      ],
+      [
+        539,
+        926
+      ],
+      [
+        535,
+        926
+      ],
+      [
+        535,
+        918
+      ],
+      [
+        531,
+        918
+      ],
+      [
+        531,
+        914
+      ],
+      [
+        527,
+        914
+      ],
+      [
+        527,
+        906
+      ],
+      [
+        0,
+        906
+      ],
+      [
+        0,
+        898
+      ],
+      [
+        0,
+        898
+      ]
+    ],
+    "notes": [
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
+    ]
+  },
+  "teen-female::preview:wardrobe:teen-female:hoodie-spidergwen": {
+    "key": "teen-female::preview:wardrobe:teen-female:hoodie-spidergwen",
+    "assetId": "preview:wardrobe:teen-female:hoodie-spidergwen",
+    "templateId": "teen-female",
+    "fitGroup": "teen-female",
+    "detectedNeckline": "closed",
+    "bodyAsset": "Base head only",
+    "neckExtensionStatus": "not-needed",
+    "advisory": "ready-for-review",
+    "basisFit": "saved-manual",
+    "chinClearance": 150,
+    "gapPxBefore": 0,
+    "gapPxRemaining": 0,
+    "neckAperture": [
+      [
+        0,
+        0
+      ],
+      [
+        1254,
+        0
+      ],
+      [
+        1254,
+        898
+      ],
+      [
+        719,
+        898
+      ],
+      [
+        719,
+        910
+      ],
+      [
+        723,
+        910
+      ],
+      [
+        723,
+        914
+      ],
+      [
+        729,
+        914
+      ],
+      [
+        729,
+        918
+      ],
+      [
+        735,
+        918
+      ],
+      [
+        735,
+        930
+      ],
+      [
+        729,
+        930
+      ],
+      [
+        729,
+        934
+      ],
+      [
+        719,
+        934
+      ],
+      [
+        719,
+        942
+      ],
+      [
+        709,
+        942
+      ],
+      [
+        709,
+        950
+      ],
+      [
+        699,
+        950
+      ],
+      [
+        699,
+        954
+      ],
+      [
+        687,
+        954
+      ],
+      [
+        687,
+        962
+      ],
+      [
+        671,
+        962
+      ],
+      [
+        671,
+        966
+      ],
+      [
+        663,
+        966
+      ],
+      [
+        663,
+        974
+      ],
+      [
+        649,
+        974
+      ],
+      [
+        649,
+        982
+      ],
+      [
+        643,
+        982
+      ],
+      [
+        643,
+        990
+      ],
+      [
+        633,
+        990
+      ],
+      [
+        633,
+        998
+      ],
+      [
+        629,
+        998
+      ],
+      [
+        629,
+        1002
+      ],
+      [
+        623,
+        1002
+      ],
+      [
+        623,
+        998
+      ],
+      [
+        607,
+        998
+      ],
+      [
+        607,
+        990
+      ],
+      [
+        597,
+        990
+      ],
+      [
+        597,
+        982
+      ],
+      [
+        589,
+        982
+      ],
+      [
+        589,
+        974
+      ],
+      [
+        575,
+        974
+      ],
+      [
+        575,
+        966
+      ],
+      [
+        567,
+        966
+      ],
+      [
+        567,
+        962
+      ],
+      [
+        549,
+        962
+      ],
+      [
+        549,
+        954
+      ],
+      [
+        537,
+        954
+      ],
+      [
+        537,
+        946
+      ],
+      [
+        529,
+        946
+      ],
+      [
+        529,
+        942
+      ],
+      [
+        516,
+        942
+      ],
+      [
+        516,
+        922
+      ],
+      [
+        505,
+        922
+      ],
+      [
+        505,
+        914
+      ],
+      [
+        513,
+        914
+      ],
+      [
+        513,
+        910
+      ],
+      [
+        523,
+        910
+      ],
+      [
+        523,
+        898
+      ],
+      [
+        0,
+        898
+      ]
+    ],
+    "notes": [
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
+    ]
+  },
+  "teen-female::preview:wardrobe:teen-female:jacket": {
+    "key": "teen-female::preview:wardrobe:teen-female:jacket",
+    "assetId": "preview:wardrobe:teen-female:jacket",
+    "templateId": "teen-female",
+    "fitGroup": "teen-female",
+    "detectedNeckline": "closed",
+    "bodyAsset": "Base head only",
+    "neckExtensionStatus": "not-needed",
+    "advisory": "ready-for-review",
+    "basisFit": "saved-manual",
+    "chinClearance": 164,
     "gapPxBefore": 36,
     "gapPxRemaining": 0,
     "neckAperture": [
@@ -31017,94 +28980,94 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
       ],
       [
         1254,
-        918
+        922
       ],
       [
-        725,
-        918
+        736,
+        922
       ],
       [
-        725,
-        926
-      ],
-      [
-        721,
-        926
+        736,
+        938
       ],
       [
         721,
-        934
+        938
       ],
       [
-        717,
-        934
+        721,
+        942
       ],
       [
         717,
         942
       ],
       [
-        711,
-        942
+        717,
+        950
       ],
       [
         711,
         950
       ],
       [
-        707,
-        950
+        711,
+        958
       ],
       [
         707,
         958
       ],
       [
-        701,
-        958
+        707,
+        962
       ],
       [
-        701,
-        966
+        703,
+        962
       ],
       [
-        697,
-        966
+        703,
+        970
       ],
       [
         697,
         970
       ],
       [
-        693,
-        970
+        697,
+        974
       ],
       [
         693,
         974
       ],
       [
+        693,
+        978
+      ],
+      [
         689,
-        974
+        978
       ],
       [
         689,
         982
       ],
       [
-        683,
+        685,
         982
       ],
       [
-        683,
+        685,
         986
       ],
       [
-        679,
+        681,
         986
       ],
       [
-        679,
+        681,
         990
       ],
       [
@@ -31132,27 +29095,43 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         1002
       ],
       [
-        661,
+        659,
         1002
       ],
       [
-        661,
-        1005
+        659,
+        1006
+      ],
+      [
+        647,
+        1006
+      ],
+      [
+        647,
+        1007
+      ],
+      [
+        603,
+        1007
+      ],
+      [
+        603,
+        1006
       ],
       [
         593,
-        1005
+        1006
       ],
       [
         593,
         1002
       ],
       [
-        587,
+        585,
         1002
       ],
       [
-        587,
+        585,
         998
       ],
       [
@@ -31164,586 +29143,88 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         994
       ],
       [
-        577,
+        575,
         994
       ],
       [
-        577,
+        575,
         990
       ],
       [
-        573,
+        571,
         990
       ],
       [
-        573,
+        571,
         986
       ],
       [
-        569,
+        567,
         986
       ],
       [
-        569,
+        567,
         982
       ],
       [
-        563,
+        561,
         982
       ],
       [
-        563,
+        561,
+        978
+      ],
+      [
+        557,
+        978
+      ],
+      [
+        557,
         974
-      ],
-      [
-        559,
-        974
-      ],
-      [
-        559,
-        970
-      ],
-      [
-        555,
-        970
-      ],
-      [
-        555,
-        962
       ],
       [
         551,
-        962
+        974
       ],
       [
         551,
-        958
-      ],
-      [
-        547,
-        958
-      ],
-      [
-        547,
-        950
-      ],
-      [
-        541,
-        950
-      ],
-      [
-        541,
-        942
-      ],
-      [
-        535,
-        942
-      ],
-      [
-        535,
-        934
-      ],
-      [
-        531,
-        934
-      ],
-      [
-        531,
-        926
-      ],
-      [
-        527,
-        926
-      ],
-      [
-        527,
-        918
-      ],
-      [
-        0,
-        918
-      ],
-      [
-        0,
-        898
-      ],
-      [
-        0,
-        898
-      ]
-    ],
-    "notes": []
-  },
-  "teen-female::preview:wardrobe:teen-female:hoodie-dogpatch": {
-    "key": "teen-female::preview:wardrobe:teen-female:hoodie-dogpatch",
-    "assetId": "preview:wardrobe:teen-female:hoodie-dogpatch",
-    "templateId": "teen-female",
-    "fitGroup": "teen-female",
-    "detectedNeckline": "closed",
-    "bodyAsset": "Base head only",
-    "neckExtensionStatus": "not-needed",
-    "advisory": "ready-for-review",
-    "basisFit": "initial-auto",
-    "chinClearance": 154,
-    "gapPxBefore": 0,
-    "gapPxRemaining": 0,
-    "neckAperture": [
-      [
-        0,
-        0
-      ],
-      [
-        1254,
-        0
-      ],
-      [
-        1254,
-        898
-      ],
-      [
-        1254,
-        898
-      ],
-      [
-        1254,
-        918
-      ],
-      [
-        725,
-        918
-      ],
-      [
-        725,
-        926
-      ],
-      [
-        721,
-        926
-      ],
-      [
-        721,
-        930
-      ],
-      [
-        717,
-        930
-      ],
-      [
-        717,
-        938
-      ],
-      [
-        713,
-        938
-      ],
-      [
-        713,
-        942
-      ],
-      [
-        709,
-        942
-      ],
-      [
-        709,
-        950
-      ],
-      [
-        703,
-        950
-      ],
-      [
-        703,
-        958
-      ],
-      [
-        697,
-        958
-      ],
-      [
-        697,
         966
       ],
       [
-        691,
+        547,
         966
       ],
       [
-        691,
-        970
-      ],
-      [
-        687,
-        970
-      ],
-      [
-        687,
-        974
-      ],
-      [
-        683,
-        974
-      ],
-      [
-        683,
-        978
-      ],
-      [
-        679,
-        978
-      ],
-      [
-        679,
-        982
-      ],
-      [
-        673,
-        982
-      ],
-      [
-        673,
-        986
-      ],
-      [
-        669,
-        986
-      ],
-      [
-        669,
-        990
-      ],
-      [
-        663,
-        990
-      ],
-      [
-        663,
-        994
-      ],
-      [
-        655,
-        994
-      ],
-      [
-        655,
-        998
-      ],
-      [
-        641,
-        998
-      ],
-      [
-        641,
-        1002
-      ],
-      [
-        629,
-        1002
-      ],
-      [
-        629,
-        1006
-      ],
-      [
-        623,
-        1006
-      ],
-      [
-        623,
-        1002
-      ],
-      [
-        611,
-        1002
-      ],
-      [
-        611,
-        998
-      ],
-      [
-        599,
-        998
-      ],
-      [
-        599,
-        994
-      ],
-      [
-        591,
-        994
-      ],
-      [
-        591,
-        990
-      ],
-      [
-        583,
-        990
-      ],
-      [
-        583,
-        986
-      ],
-      [
-        579,
-        986
-      ],
-      [
-        579,
-        982
-      ],
-      [
-        573,
-        982
-      ],
-      [
-        573,
-        978
-      ],
-      [
-        569,
-        978
-      ],
-      [
-        569,
-        974
-      ],
-      [
-        565,
-        974
-      ],
-      [
-        565,
-        970
-      ],
-      [
-        559,
-        970
-      ],
-      [
-        559,
+        547,
         962
       ],
       [
-        553,
+        541,
         962
       ],
       [
-        553,
+        541,
         954
       ],
       [
-        547,
+        537,
         954
       ],
       [
-        547,
+        537,
         946
       ],
       [
-        543,
+        531,
         946
       ],
       [
-        543,
-        942
-      ],
-      [
-        539,
-        942
-      ],
-      [
-        539,
+        531,
         938
-      ],
-      [
-        535,
-        938
-      ],
-      [
-        535,
-        930
-      ],
-      [
-        531,
-        930
-      ],
-      [
-        531,
-        926
-      ],
-      [
-        527,
-        926
-      ],
-      [
-        527,
-        918
-      ],
-      [
-        0,
-        918
-      ],
-      [
-        0,
-        898
-      ],
-      [
-        0,
-        898
-      ]
-    ],
-    "notes": []
-  },
-  "teen-female::preview:wardrobe:teen-female:hoodie-spidergwen": {
-    "key": "teen-female::preview:wardrobe:teen-female:hoodie-spidergwen",
-    "assetId": "preview:wardrobe:teen-female:hoodie-spidergwen",
-    "templateId": "teen-female",
-    "fitGroup": "teen-female",
-    "detectedNeckline": "closed",
-    "bodyAsset": "Requires Body Asset",
-    "neckExtensionStatus": "partial-needs-body-asset",
-    "advisory": "requires-body-asset",
-    "basisFit": "initial-auto",
-    "chinClearance": 212,
-    "gapPxBefore": 5715,
-    "gapPxRemaining": 738,
-    "neckAperture": [
-      [
-        0,
-        0
-      ],
-      [
-        1254,
-        0
-      ],
-      [
-        1254,
-        898
-      ],
-      [
-        1254,
-        898
-      ],
-      [
-        1254,
-        922
-      ],
-      [
-        736,
-        922
-      ],
-      [
-        736,
-        950
-      ],
-      [
-        729,
-        950
-      ],
-      [
-        729,
-        954
-      ],
-      [
-        725,
-        954
-      ],
-      [
-        725,
-        962
-      ],
-      [
-        709,
-        962
-      ],
-      [
-        709,
-        982
-      ],
-      [
-        719,
-        982
-      ],
-      [
-        719,
-        990
-      ],
-      [
-        725,
-        990
-      ],
-      [
-        725,
-        998
-      ],
-      [
-        719,
-        998
-      ],
-      [
-        719,
-        1002
-      ],
-      [
-        709,
-        1002
-      ],
-      [
-        709,
-        1007
-      ],
-      [
-        527,
-        1007
-      ],
-      [
-        527,
-        1002
-      ],
-      [
-        523,
-        1002
-      ],
-      [
-        523,
-        998
-      ],
-      [
-        517,
-        998
-      ],
-      [
-        517,
-        986
-      ],
-      [
-        523,
-        986
-      ],
-      [
-        523,
-        982
-      ],
-      [
-        531,
-        982
-      ],
-      [
-        531,
-        962
-      ],
-      [
-        523,
-        962
-      ],
-      [
-        523,
-        958
       ],
       [
         516,
-        958
+        938
       ],
       [
         516,
@@ -31762,495 +29243,9 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         898
       ]
     ],
-    "neckExtension": {
-      "fitGroup": "teen-female",
-      "frame": [
-        425,
-        932,
-        404,
-        105
-      ],
-      "clipShape": [
-        [
-          516,
-          966
-        ],
-        [
-          516,
-          980
-        ],
-        [
-          510,
-          983
-        ],
-        [
-          510,
-          986
-        ],
-        [
-          510,
-          989
-        ],
-        [
-          510,
-          992
-        ],
-        [
-          513,
-          995
-        ],
-        [
-          516,
-          998
-        ],
-        [
-          522,
-          1001
-        ],
-        [
-          522,
-          1004
-        ],
-        [
-          531,
-          1007
-        ],
-        [
-          531,
-          1010
-        ],
-        [
-          537,
-          1013
-        ],
-        [
-          540,
-          1016
-        ],
-        [
-          549,
-          1019
-        ],
-        [
-          549,
-          1022
-        ],
-        [
-          567,
-          1025
-        ],
-        [
-          567,
-          1028
-        ],
-        [
-          573,
-          1031
-        ],
-        [
-          573,
-          1034
-        ],
-        [
-          573,
-          1044
-        ],
-        [
-          666,
-          1044
-        ],
-        [
-          666,
-          1034
-        ],
-        [
-          666,
-          1031
-        ],
-        [
-          672,
-          1028
-        ],
-        [
-          672,
-          1025
-        ],
-        [
-          687,
-          1022
-        ],
-        [
-          687,
-          1019
-        ],
-        [
-          696,
-          1016
-        ],
-        [
-          702,
-          1013
-        ],
-        [
-          705,
-          1010
-        ],
-        [
-          708,
-          1007
-        ],
-        [
-          717,
-          1004
-        ],
-        [
-          717,
-          1001
-        ],
-        [
-          723,
-          998
-        ],
-        [
-          729,
-          995
-        ],
-        [
-          729,
-          992
-        ],
-        [
-          729,
-          989
-        ],
-        [
-          546,
-          986
-        ],
-        [
-          546,
-          983
-        ],
-        [
-          540,
-          980
-        ],
-        [
-          540,
-          966
-        ]
-      ],
-      "coveredGapPx": 4977
-    },
     "notes": [
-      "Non-destructive teen-female neck extension bridges 4977px interior neckline gap.",
-      "Wide neckline/chest opening (738px remaining beyond natural teen-female neck); dedicated body asset required."
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
     ]
-  },
-  "teen-female::preview:wardrobe:teen-female:jacket": {
-    "key": "teen-female::preview:wardrobe:teen-female:jacket",
-    "assetId": "preview:wardrobe:teen-female:jacket",
-    "templateId": "teen-female",
-    "fitGroup": "teen-female",
-    "detectedNeckline": "closed",
-    "bodyAsset": "Base head only",
-    "neckExtensionStatus": "not-needed",
-    "advisory": "ready-for-review",
-    "basisFit": "initial-auto",
-    "chinClearance": 148,
-    "gapPxBefore": 0,
-    "gapPxRemaining": 0,
-    "neckAperture": [
-      [
-        0,
-        0
-      ],
-      [
-        1254,
-        0
-      ],
-      [
-        1254,
-        898
-      ],
-      [
-        1254,
-        898
-      ],
-      [
-        1254,
-        918
-      ],
-      [
-        725,
-        918
-      ],
-      [
-        725,
-        926
-      ],
-      [
-        719,
-        926
-      ],
-      [
-        719,
-        934
-      ],
-      [
-        715,
-        934
-      ],
-      [
-        715,
-        938
-      ],
-      [
-        711,
-        938
-      ],
-      [
-        711,
-        946
-      ],
-      [
-        705,
-        946
-      ],
-      [
-        705,
-        950
-      ],
-      [
-        701,
-        950
-      ],
-      [
-        701,
-        958
-      ],
-      [
-        695,
-        958
-      ],
-      [
-        695,
-        962
-      ],
-      [
-        691,
-        962
-      ],
-      [
-        691,
-        966
-      ],
-      [
-        687,
-        966
-      ],
-      [
-        687,
-        970
-      ],
-      [
-        683,
-        970
-      ],
-      [
-        683,
-        974
-      ],
-      [
-        677,
-        974
-      ],
-      [
-        677,
-        978
-      ],
-      [
-        673,
-        978
-      ],
-      [
-        673,
-        982
-      ],
-      [
-        667,
-        982
-      ],
-      [
-        667,
-        986
-      ],
-      [
-        661,
-        986
-      ],
-      [
-        661,
-        990
-      ],
-      [
-        649,
-        990
-      ],
-      [
-        649,
-        994
-      ],
-      [
-        629,
-        994
-      ],
-      [
-        629,
-        1000
-      ],
-      [
-        623,
-        1000
-      ],
-      [
-        623,
-        994
-      ],
-      [
-        603,
-        994
-      ],
-      [
-        603,
-        990
-      ],
-      [
-        593,
-        990
-      ],
-      [
-        593,
-        986
-      ],
-      [
-        585,
-        986
-      ],
-      [
-        585,
-        982
-      ],
-      [
-        579,
-        982
-      ],
-      [
-        579,
-        978
-      ],
-      [
-        575,
-        978
-      ],
-      [
-        575,
-        974
-      ],
-      [
-        569,
-        974
-      ],
-      [
-        569,
-        970
-      ],
-      [
-        565,
-        970
-      ],
-      [
-        565,
-        966
-      ],
-      [
-        559,
-        966
-      ],
-      [
-        559,
-        958
-      ],
-      [
-        555,
-        958
-      ],
-      [
-        555,
-        954
-      ],
-      [
-        551,
-        954
-      ],
-      [
-        551,
-        950
-      ],
-      [
-        545,
-        950
-      ],
-      [
-        545,
-        942
-      ],
-      [
-        541,
-        942
-      ],
-      [
-        541,
-        938
-      ],
-      [
-        537,
-        938
-      ],
-      [
-        537,
-        934
-      ],
-      [
-        533,
-        934
-      ],
-      [
-        533,
-        926
-      ],
-      [
-        527,
-        926
-      ],
-      [
-        527,
-        918
-      ],
-      [
-        0,
-        918
-      ],
-      [
-        0,
-        898
-      ],
-      [
-        0,
-        898
-      ]
-    ],
-    "notes": []
   },
   "teen-female::preview:wardrobe:teen-female:newjeans-jersey": {
     "key": "teen-female::preview:wardrobe:teen-female:newjeans-jersey",
@@ -32259,11 +29254,11 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
     "fitGroup": "teen-female",
     "detectedNeckline": "closed",
     "bodyAsset": "Base head only",
-    "neckExtensionStatus": "active",
+    "neckExtensionStatus": "not-needed",
     "advisory": "ready-for-review",
-    "basisFit": "initial-auto",
-    "chinClearance": 191,
-    "gapPxBefore": 3690,
+    "basisFit": "saved-manual",
+    "chinClearance": 153,
+    "gapPxBefore": 0,
     "gapPxRemaining": 0,
     "neckAperture": [
       [
@@ -32292,11 +29287,43 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
       ],
       [
         736,
-        1007
+        938
+      ],
+      [
+        725,
+        938
+      ],
+      [
+        725,
+        942
+      ],
+      [
+        736,
+        942
+      ],
+      [
+        736,
+        1005
       ],
       [
         516,
-        1007
+        1005
+      ],
+      [
+        516,
+        942
+      ],
+      [
+        523,
+        942
+      ],
+      [
+        523,
+        938
+      ],
+      [
+        516,
+        938
       ],
       [
         516,
@@ -32315,180 +29342,8 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         898
       ]
     ],
-    "neckExtension": {
-      "fitGroup": "teen-female",
-      "frame": [
-        425,
-        932,
-        404,
-        105
-      ],
-      "clipShape": [
-        [
-          502,
-          957
-        ],
-        [
-          502,
-          971
-        ],
-        [
-          502,
-          974
-        ],
-        [
-          493,
-          977
-        ],
-        [
-          516,
-          980
-        ],
-        [
-          540,
-          995
-        ],
-        [
-          540,
-          998
-        ],
-        [
-          540,
-          1001
-        ],
-        [
-          549,
-          1004
-        ],
-        [
-          549,
-          1007
-        ],
-        [
-          549,
-          1010
-        ],
-        [
-          555,
-          1013
-        ],
-        [
-          555,
-          1016
-        ],
-        [
-          573,
-          1019
-        ],
-        [
-          573,
-          1022
-        ],
-        [
-          573,
-          1025
-        ],
-        [
-          591,
-          1028
-        ],
-        [
-          594,
-          1031
-        ],
-        [
-          594,
-          1034
-        ],
-        [
-          594,
-          1044
-        ],
-        [
-          660,
-          1044
-        ],
-        [
-          660,
-          1034
-        ],
-        [
-          660,
-          1031
-        ],
-        [
-          660,
-          1028
-        ],
-        [
-          678,
-          1025
-        ],
-        [
-          678,
-          1022
-        ],
-        [
-          678,
-          1019
-        ],
-        [
-          696,
-          1016
-        ],
-        [
-          696,
-          1013
-        ],
-        [
-          702,
-          1010
-        ],
-        [
-          702,
-          1007
-        ],
-        [
-          702,
-          1004
-        ],
-        [
-          708,
-          1001
-        ],
-        [
-          711,
-          998
-        ],
-        [
-          711,
-          995
-        ],
-        [
-          735,
-          980
-        ],
-        [
-          759,
-          977
-        ],
-        [
-          516,
-          974
-        ],
-        [
-          516,
-          971
-        ],
-        [
-          516,
-          957
-        ]
-      ],
-      "coveredGapPx": 3690
-    },
     "notes": [
-      "Non-destructive teen-female neck extension bridges 3690px interior neckline gap."
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
     ]
   },
   "teen-female::preview:wardrobe:teen-female:puffer-jacket": {
@@ -32805,7 +29660,7 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
     "bodyAsset": "Base head only",
     "neckExtensionStatus": "not-needed",
     "advisory": "ready-for-review",
-    "basisFit": "initial-auto",
+    "basisFit": "saved-manual",
     "chinClearance": 153,
     "gapPxBefore": 0,
     "gapPxRemaining": 0,
@@ -32823,259 +29678,259 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         897
       ],
       [
-        1254,
+        740,
         897
       ],
       [
-        1254,
-        917
-      ],
-      [
         740,
-        917
-      ],
-      [
-        740,
-        925
+        905
       ],
       [
         736,
-        925
+        905
       ],
       [
         736,
-        929
+        909
       ],
       [
         732,
-        929
+        909
       ],
       [
         732,
-        937
-      ],
-      [
-        728,
-        937
-      ],
-      [
-        728,
-        945
-      ],
-      [
-        722,
-        945
-      ],
-      [
-        722,
-        953
-      ],
-      [
-        716,
-        953
-      ],
-      [
-        716,
-        961
-      ],
-      [
-        710,
-        961
-      ],
-      [
-        710,
-        969
-      ],
-      [
-        704,
-        969
-      ],
-      [
-        704,
-        973
-      ],
-      [
-        700,
-        973
-      ],
-      [
-        700,
-        981
-      ],
-      [
-        692,
-        981
-      ],
-      [
-        692,
-        985
-      ],
-      [
-        688,
-        985
-      ],
-      [
-        688,
-        989
-      ],
-      [
-        684,
-        989
-      ],
-      [
-        684,
-        993
-      ],
-      [
-        751,
-        993
-      ],
-      [
-        751,
-        997
-      ],
-      [
-        674,
-        997
-      ],
-      [
-        674,
-        1001
-      ],
-      [
-        666,
-        1001
-      ],
-      [
-        666,
-        1005
-      ],
-      [
-        588,
-        1005
-      ],
-      [
-        588,
-        1001
-      ],
-      [
-        580,
-        1001
-      ],
-      [
-        580,
-        997
-      ],
-      [
-        503,
-        997
-      ],
-      [
-        503,
-        993
-      ],
-      [
-        572,
-        993
-      ],
-      [
-        572,
-        989
-      ],
-      [
-        566,
-        989
-      ],
-      [
-        566,
-        985
-      ],
-      [
-        562,
-        985
-      ],
-      [
-        562,
-        981
-      ],
-      [
-        554,
-        981
-      ],
-      [
-        554,
-        973
-      ],
-      [
-        550,
-        973
-      ],
-      [
-        550,
-        969
-      ],
-      [
-        544,
-        969
-      ],
-      [
-        544,
-        961
-      ],
-      [
-        538,
-        961
-      ],
-      [
-        538,
-        953
-      ],
-      [
-        532,
-        953
-      ],
-      [
-        532,
-        945
-      ],
-      [
-        526,
-        945
-      ],
-      [
-        526,
-        937
-      ],
-      [
-        522,
-        937
-      ],
-      [
-        522,
-        929
-      ],
-      [
-        518,
-        929
-      ],
-      [
-        518,
-        925
-      ],
-      [
-        514,
-        925
-      ],
-      [
-        514,
         917
       ],
       [
-        0,
+        728,
         917
       ],
       [
-        0,
+        728,
+        925
+      ],
+      [
+        722,
+        925
+      ],
+      [
+        722,
+        933
+      ],
+      [
+        716,
+        933
+      ],
+      [
+        716,
+        941
+      ],
+      [
+        710,
+        941
+      ],
+      [
+        710,
+        949
+      ],
+      [
+        704,
+        949
+      ],
+      [
+        704,
+        953
+      ],
+      [
+        700,
+        953
+      ],
+      [
+        700,
+        961
+      ],
+      [
+        692,
+        961
+      ],
+      [
+        692,
+        965
+      ],
+      [
+        688,
+        965
+      ],
+      [
+        688,
+        969
+      ],
+      [
+        684,
+        969
+      ],
+      [
+        684,
+        973
+      ],
+      [
+        751,
+        973
+      ],
+      [
+        751,
+        977
+      ],
+      [
+        674,
+        977
+      ],
+      [
+        674,
+        981
+      ],
+      [
+        666,
+        981
+      ],
+      [
+        666,
+        985
+      ],
+      [
+        751,
+        985
+      ],
+      [
+        751,
+        1005
+      ],
+      [
+        503,
+        1005
+      ],
+      [
+        503,
+        985
+      ],
+      [
+        588,
+        985
+      ],
+      [
+        588,
+        981
+      ],
+      [
+        580,
+        981
+      ],
+      [
+        580,
+        977
+      ],
+      [
+        503,
+        977
+      ],
+      [
+        503,
+        973
+      ],
+      [
+        572,
+        973
+      ],
+      [
+        572,
+        969
+      ],
+      [
+        566,
+        969
+      ],
+      [
+        566,
+        965
+      ],
+      [
+        562,
+        965
+      ],
+      [
+        562,
+        961
+      ],
+      [
+        554,
+        961
+      ],
+      [
+        554,
+        953
+      ],
+      [
+        550,
+        953
+      ],
+      [
+        550,
+        949
+      ],
+      [
+        544,
+        949
+      ],
+      [
+        544,
+        941
+      ],
+      [
+        538,
+        941
+      ],
+      [
+        538,
+        933
+      ],
+      [
+        532,
+        933
+      ],
+      [
+        532,
+        925
+      ],
+      [
+        526,
+        925
+      ],
+      [
+        526,
+        917
+      ],
+      [
+        522,
+        917
+      ],
+      [
+        522,
+        909
+      ],
+      [
+        518,
+        909
+      ],
+      [
+        518,
+        905
+      ],
+      [
+        514,
+        905
+      ],
+      [
+        514,
         897
       ],
       [
@@ -33083,7 +29938,9 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         897
       ]
     ],
-    "notes": []
+    "notes": [
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
+    ]
   },
   "teen-male::preview:wardrobe:teen-male:ferrari-jacket": {
     "key": "teen-male::preview:wardrobe:teen-male:ferrari-jacket",
@@ -33399,8 +30256,430 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
     "bodyAsset": "Base head only",
     "neckExtensionStatus": "not-needed",
     "advisory": "ready-for-review",
-    "basisFit": "initial-auto",
+    "basisFit": "saved-manual",
+    "chinClearance": 141,
+    "gapPxBefore": 0,
+    "gapPxRemaining": 0,
+    "neckAperture": [
+      [
+        0,
+        0
+      ],
+      [
+        1254,
+        0
+      ],
+      [
+        1254,
+        897
+      ],
+      [
+        1254,
+        897
+      ],
+      [
+        1254,
+        905
+      ],
+      [
+        740,
+        905
+      ],
+      [
+        740,
+        913
+      ],
+      [
+        734,
+        913
+      ],
+      [
+        734,
+        921
+      ],
+      [
+        728,
+        921
+      ],
+      [
+        728,
+        929
+      ],
+      [
+        722,
+        929
+      ],
+      [
+        722,
+        937
+      ],
+      [
+        716,
+        937
+      ],
+      [
+        716,
+        941
+      ],
+      [
+        712,
+        941
+      ],
+      [
+        712,
+        949
+      ],
+      [
+        706,
+        949
+      ],
+      [
+        706,
+        953
+      ],
+      [
+        702,
+        953
+      ],
+      [
+        702,
+        957
+      ],
+      [
+        696,
+        957
+      ],
+      [
+        696,
+        961
+      ],
+      [
+        692,
+        961
+      ],
+      [
+        692,
+        965
+      ],
+      [
+        688,
+        965
+      ],
+      [
+        688,
+        969
+      ],
+      [
+        682,
+        969
+      ],
+      [
+        682,
+        973
+      ],
+      [
+        676,
+        973
+      ],
+      [
+        676,
+        977
+      ],
+      [
+        670,
+        977
+      ],
+      [
+        670,
+        981
+      ],
+      [
+        660,
+        981
+      ],
+      [
+        660,
+        985
+      ],
+      [
+        648,
+        985
+      ],
+      [
+        648,
+        989
+      ],
+      [
+        630,
+        989
+      ],
+      [
+        630,
+        993
+      ],
+      [
+        624,
+        993
+      ],
+      [
+        624,
+        989
+      ],
+      [
+        606,
+        989
+      ],
+      [
+        606,
+        985
+      ],
+      [
+        594,
+        985
+      ],
+      [
+        594,
+        981
+      ],
+      [
+        584,
+        981
+      ],
+      [
+        584,
+        977
+      ],
+      [
+        578,
+        977
+      ],
+      [
+        578,
+        973
+      ],
+      [
+        572,
+        973
+      ],
+      [
+        572,
+        969
+      ],
+      [
+        566,
+        969
+      ],
+      [
+        566,
+        965
+      ],
+      [
+        562,
+        965
+      ],
+      [
+        562,
+        961
+      ],
+      [
+        558,
+        961
+      ],
+      [
+        558,
+        957
+      ],
+      [
+        552,
+        957
+      ],
+      [
+        552,
+        953
+      ],
+      [
+        548,
+        953
+      ],
+      [
+        548,
+        949
+      ],
+      [
+        542,
+        949
+      ],
+      [
+        542,
+        941
+      ],
+      [
+        538,
+        941
+      ],
+      [
+        538,
+        937
+      ],
+      [
+        532,
+        937
+      ],
+      [
+        532,
+        929
+      ],
+      [
+        526,
+        929
+      ],
+      [
+        526,
+        921
+      ],
+      [
+        520,
+        921
+      ],
+      [
+        520,
+        913
+      ],
+      [
+        514,
+        913
+      ],
+      [
+        514,
+        905
+      ],
+      [
+        0,
+        905
+      ],
+      [
+        0,
+        897
+      ],
+      [
+        0,
+        897
+      ]
+    ],
+    "notes": [
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
+    ]
+  },
+  "teen-male::preview:wardrobe:teen-male:hoodie-miles": {
+    "key": "teen-male::preview:wardrobe:teen-male:hoodie-miles",
+    "assetId": "preview:wardrobe:teen-male:hoodie-miles",
+    "templateId": "teen-male",
+    "fitGroup": "teen-male",
+    "detectedNeckline": "closed",
+    "bodyAsset": "Base head only",
+    "neckExtensionStatus": "not-needed",
+    "advisory": "ready-for-review",
+    "basisFit": "saved-manual",
     "chinClearance": 153,
+    "gapPxBefore": 0,
+    "gapPxRemaining": 0,
+    "neckAperture": [
+      [
+        0,
+        0
+      ],
+      [
+        1254,
+        0
+      ],
+      [
+        1254,
+        897
+      ],
+      [
+        1254,
+        897
+      ],
+      [
+        1254,
+        921
+      ],
+      [
+        751,
+        921
+      ],
+      [
+        751,
+        957
+      ],
+      [
+        668,
+        957
+      ],
+      [
+        668,
+        961
+      ],
+      [
+        751,
+        961
+      ],
+      [
+        751,
+        1005
+      ],
+      [
+        503,
+        1005
+      ],
+      [
+        503,
+        961
+      ],
+      [
+        588,
+        961
+      ],
+      [
+        588,
+        957
+      ],
+      [
+        503,
+        957
+      ],
+      [
+        503,
+        921
+      ],
+      [
+        0,
+        921
+      ],
+      [
+        0,
+        897
+      ],
+      [
+        0,
+        897
+      ]
+    ],
+    "notes": [
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
+    ]
+  },
+  "teen-male::preview:wardrobe:teen-male:jacket": {
+    "key": "teen-male::preview:wardrobe:teen-male:jacket",
+    "assetId": "preview:wardrobe:teen-male:jacket",
+    "templateId": "teen-male",
+    "fitGroup": "teen-male",
+    "detectedNeckline": "closed",
+    "bodyAsset": "Base head only",
+    "neckExtensionStatus": "not-needed",
+    "advisory": "ready-for-review",
+    "basisFit": "saved-manual",
+    "chinClearance": 147,
     "gapPxBefore": 0,
     "gapPxRemaining": 0,
     "neckAperture": [
@@ -33425,195 +30704,179 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         917
       ],
       [
-        740,
+        738,
         917
       ],
       [
-        740,
+        738,
         925
       ],
       [
-        734,
+        732,
         925
       ],
       [
-        734,
-        933
+        732,
+        929
       ],
       [
         728,
-        933
+        929
       ],
       [
         728,
-        941
+        937
       ],
       [
         722,
-        941
+        937
       ],
       [
         722,
-        949
+        945
+      ],
+      [
+        716,
+        945
       ],
       [
         716,
         949
       ],
       [
-        716,
-        953
+        712,
+        949
       ],
       [
         712,
         953
       ],
       [
-        712,
+        708,
+        953
+      ],
+      [
+        708,
+        957
+      ],
+      [
+        704,
+        957
+      ],
+      [
+        704,
         961
       ],
       [
-        706,
+        700,
         961
       ],
       [
-        706,
+        700,
         965
       ],
       [
-        702,
+        696,
         965
-      ],
-      [
-        702,
-        969
       ],
       [
         696,
         969
       ],
       [
-        696,
+        690,
+        969
+      ],
+      [
+        690,
         973
       ],
       [
-        692,
+        684,
         973
       ],
       [
-        692,
+        684,
         977
       ],
       [
-        688,
+        680,
         977
       ],
       [
-        688,
+        680,
         981
       ],
       [
-        682,
+        672,
         981
       ],
       [
-        682,
+        672,
         985
       ],
       [
-        676,
+        664,
         985
       ],
       [
-        676,
+        664,
         989
       ],
       [
-        670,
+        654,
         989
       ],
       [
-        670,
+        654,
         993
       ],
       [
-        660,
+        630,
         993
       ],
       [
-        660,
-        997
-      ],
-      [
-        648,
-        997
-      ],
-      [
-        648,
-        1001
-      ],
-      [
         630,
-        1001
-      ],
-      [
-        630,
-        1005
+        999
       ],
       [
         624,
-        1005
+        999
       ],
       [
         624,
-        1001
-      ],
-      [
-        606,
-        1001
-      ],
-      [
-        606,
-        997
-      ],
-      [
-        594,
-        997
+        993
       ],
       [
         594,
         993
       ],
       [
-        584,
-        993
-      ],
-      [
-        584,
+        594,
         989
       ],
       [
-        578,
+        582,
         989
       ],
       [
-        578,
+        582,
         985
       ],
       [
-        572,
+        574,
         985
       ],
       [
-        572,
+        574,
         981
       ],
       [
-        566,
+        568,
         981
       ],
       [
-        566,
+        568,
         977
       ],
       [
@@ -33625,11 +30888,11 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         973
       ],
       [
-        558,
+        556,
         973
       ],
       [
-        558,
+        556,
         969
       ],
       [
@@ -33649,19 +30912,19 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         961
       ],
       [
-        542,
+        544,
         961
       ],
       [
-        542,
-        953
+        544,
+        957
       ],
       [
-        538,
-        953
+        536,
+        957
       ],
       [
-        538,
+        536,
         949
       ],
       [
@@ -33670,30 +30933,46 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
       ],
       [
         532,
+        945
+      ],
+      [
+        528,
+        945
+      ],
+      [
+        528,
         941
       ],
       [
-        526,
+        524,
         941
       ],
       [
-        526,
-        933
+        524,
+        937
       ],
       [
-        520,
-        933
+        518,
+        937
       ],
       [
-        520,
-        925
+        518,
+        929
       ],
       [
-        514,
-        925
+        512,
+        929
       ],
       [
-        514,
+        512,
+        921
+      ],
+      [
+        508,
+        921
+      ],
+      [
+        508,
         917
       ],
       [
@@ -33709,527 +30988,9 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         897
       ]
     ],
-    "notes": []
-  },
-  "teen-male::preview:wardrobe:teen-male:hoodie-miles": {
-    "key": "teen-male::preview:wardrobe:teen-male:hoodie-miles",
-    "assetId": "preview:wardrobe:teen-male:hoodie-miles",
-    "templateId": "teen-male",
-    "fitGroup": "teen-male",
-    "detectedNeckline": "closed",
-    "bodyAsset": "Base head only",
-    "neckExtensionStatus": "active",
-    "advisory": "ready-for-review",
-    "basisFit": "initial-auto",
-    "chinClearance": 179,
-    "gapPxBefore": 936,
-    "gapPxRemaining": 0,
-    "neckAperture": [
-      [
-        0,
-        0
-      ],
-      [
-        1254,
-        0
-      ],
-      [
-        1254,
-        897
-      ],
-      [
-        1254,
-        897
-      ],
-      [
-        1254,
-        921
-      ],
-      [
-        751,
-        921
-      ],
-      [
-        751,
-        1001
-      ],
-      [
-        668,
-        1001
-      ],
-      [
-        668,
-        1005
-      ],
-      [
-        751,
-        1005
-      ],
-      [
-        751,
-        1007
-      ],
-      [
-        503,
-        1007
-      ],
-      [
-        503,
-        1005
-      ],
-      [
-        588,
-        1005
-      ],
-      [
-        588,
-        1001
-      ],
-      [
-        503,
-        1001
-      ],
-      [
-        503,
-        921
-      ],
-      [
-        0,
-        921
-      ],
-      [
-        0,
-        897
-      ],
-      [
-        0,
-        897
-      ]
-    ],
-    "neckExtension": {
-      "fitGroup": "teen-male",
-      "frame": [
-        440,
-        932,
-        374,
-        105
-      ],
-      "clipShape": [
-        [
-          567,
-          981
-        ],
-        [
-          567,
-          995
-        ],
-        [
-          567,
-          998
-        ],
-        [
-          585,
-          1004
-        ],
-        [
-          582,
-          1007
-        ],
-        [
-          585,
-          1010
-        ],
-        [
-          603,
-          1013
-        ],
-        [
-          603,
-          1016
-        ],
-        [
-          603,
-          1019
-        ],
-        [
-          603,
-          1022
-        ],
-        [
-          603,
-          1032
-        ],
-        [
-          648,
-          1032
-        ],
-        [
-          648,
-          1022
-        ],
-        [
-          648,
-          1019
-        ],
-        [
-          648,
-          1016
-        ],
-        [
-          651,
-          1013
-        ],
-        [
-          672,
-          1010
-        ],
-        [
-          672,
-          1007
-        ],
-        [
-          672,
-          1004
-        ],
-        [
-          687,
-          998
-        ],
-        [
-          687,
-          995
-        ],
-        [
-          687,
-          981
-        ]
-      ],
-      "coveredGapPx": 936
-    },
     "notes": [
-      "Non-destructive teen-male neck extension bridges 936px interior neckline gap."
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
     ]
-  },
-  "teen-male::preview:wardrobe:teen-male:jacket": {
-    "key": "teen-male::preview:wardrobe:teen-male:jacket",
-    "assetId": "preview:wardrobe:teen-male:jacket",
-    "templateId": "teen-male",
-    "fitGroup": "teen-male",
-    "detectedNeckline": "closed",
-    "bodyAsset": "Base head only",
-    "neckExtensionStatus": "not-needed",
-    "advisory": "ready-for-review",
-    "basisFit": "initial-auto",
-    "chinClearance": 147,
-    "gapPxBefore": 36,
-    "gapPxRemaining": 0,
-    "neckAperture": [
-      [
-        0,
-        0
-      ],
-      [
-        1254,
-        0
-      ],
-      [
-        1254,
-        897
-      ],
-      [
-        1254,
-        897
-      ],
-      [
-        1254,
-        917
-      ],
-      [
-        740,
-        917
-      ],
-      [
-        740,
-        925
-      ],
-      [
-        734,
-        925
-      ],
-      [
-        734,
-        933
-      ],
-      [
-        728,
-        933
-      ],
-      [
-        728,
-        937
-      ],
-      [
-        724,
-        937
-      ],
-      [
-        724,
-        945
-      ],
-      [
-        718,
-        945
-      ],
-      [
-        718,
-        949
-      ],
-      [
-        714,
-        949
-      ],
-      [
-        714,
-        953
-      ],
-      [
-        710,
-        953
-      ],
-      [
-        710,
-        957
-      ],
-      [
-        706,
-        957
-      ],
-      [
-        706,
-        961
-      ],
-      [
-        702,
-        961
-      ],
-      [
-        702,
-        965
-      ],
-      [
-        698,
-        965
-      ],
-      [
-        698,
-        969
-      ],
-      [
-        692,
-        969
-      ],
-      [
-        692,
-        973
-      ],
-      [
-        686,
-        973
-      ],
-      [
-        686,
-        977
-      ],
-      [
-        682,
-        977
-      ],
-      [
-        682,
-        981
-      ],
-      [
-        674,
-        981
-      ],
-      [
-        674,
-        985
-      ],
-      [
-        666,
-        985
-      ],
-      [
-        666,
-        989
-      ],
-      [
-        656,
-        989
-      ],
-      [
-        656,
-        993
-      ],
-      [
-        630,
-        993
-      ],
-      [
-        630,
-        999
-      ],
-      [
-        624,
-        999
-      ],
-      [
-        624,
-        993
-      ],
-      [
-        598,
-        993
-      ],
-      [
-        598,
-        989
-      ],
-      [
-        588,
-        989
-      ],
-      [
-        588,
-        985
-      ],
-      [
-        580,
-        985
-      ],
-      [
-        580,
-        981
-      ],
-      [
-        572,
-        981
-      ],
-      [
-        572,
-        977
-      ],
-      [
-        568,
-        977
-      ],
-      [
-        568,
-        973
-      ],
-      [
-        562,
-        973
-      ],
-      [
-        562,
-        969
-      ],
-      [
-        556,
-        969
-      ],
-      [
-        556,
-        965
-      ],
-      [
-        552,
-        965
-      ],
-      [
-        552,
-        961
-      ],
-      [
-        548,
-        961
-      ],
-      [
-        548,
-        957
-      ],
-      [
-        544,
-        957
-      ],
-      [
-        544,
-        953
-      ],
-      [
-        540,
-        953
-      ],
-      [
-        540,
-        949
-      ],
-      [
-        536,
-        949
-      ],
-      [
-        536,
-        945
-      ],
-      [
-        530,
-        945
-      ],
-      [
-        530,
-        937
-      ],
-      [
-        526,
-        937
-      ],
-      [
-        526,
-        933
-      ],
-      [
-        520,
-        933
-      ],
-      [
-        520,
-        925
-      ],
-      [
-        514,
-        925
-      ],
-      [
-        514,
-        917
-      ],
-      [
-        0,
-        917
-      ],
-      [
-        0,
-        897
-      ],
-      [
-        0,
-        897
-      ]
-    ],
-    "notes": []
   },
   "teen-male::preview:wardrobe:teen-male:jersey-football": {
     "key": "teen-male::preview:wardrobe:teen-male:jersey-football",
@@ -34237,13 +30998,13 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
     "templateId": "teen-male",
     "fitGroup": "teen-male",
     "detectedNeckline": "closed",
-    "bodyAsset": "Requires Body Asset",
-    "neckExtensionStatus": "partial-needs-body-asset",
-    "advisory": "requires-body-asset",
-    "basisFit": "initial-auto",
-    "chinClearance": 209,
-    "gapPxBefore": 6282,
-    "gapPxRemaining": 729,
+    "bodyAsset": "Base head only",
+    "neckExtensionStatus": "not-needed",
+    "advisory": "ready-for-review",
+    "basisFit": "saved-manual",
+    "chinClearance": 159,
+    "gapPxBefore": 0,
+    "gapPxRemaining": 0,
     "neckAperture": [
       [
         0,
@@ -34263,83 +31024,179 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
       ],
       [
         1254,
-        921
+        905
       ],
       [
-        751,
-        921
+        744,
+        905
       ],
       [
-        751,
-        957
+        744,
+        929
       ],
       [
-        740,
-        957
+        732,
+        929
       ],
       [
-        740,
-        981
+        732,
+        941
       ],
       [
-        730,
-        981
+        722,
+        941
       ],
       [
-        730,
-        993
-      ],
-      [
-        720,
-        993
-      ],
-      [
-        720,
-        1005
+        722,
+        953
       ],
       [
         712,
-        1005
+        953
       ],
       [
         712,
-        1007
+        957
       ],
       [
-        534,
-        1007
+        702,
+        957
       ],
       [
-        534,
+        702,
+        969
+      ],
+      [
+        690,
+        969
+      ],
+      [
+        690,
+        977
+      ],
+      [
+        672,
+        977
+      ],
+      [
+        672,
+        985
+      ],
+      [
+        654,
+        985
+      ],
+      [
+        654,
+        997
+      ],
+      [
+        638,
+        997
+      ],
+      [
+        638,
         1005
       ],
       [
-        524,
+        630,
         1005
       ],
       [
+        630,
+        1007
+      ],
+      [
+        624,
+        1007
+      ],
+      [
+        624,
+        1005
+      ],
+      [
+        606,
+        1005
+      ],
+      [
+        606,
+        997
+      ],
+      [
+        588,
+        997
+      ],
+      [
+        588,
+        985
+      ],
+      [
+        568,
+        985
+      ],
+      [
+        568,
+        977
+      ],
+      [
+        556,
+        977
+      ],
+      [
+        556,
+        969
+      ],
+      [
+        540,
+        969
+      ],
+      [
+        540,
+        957
+      ],
+      [
+        532,
+        957
+      ],
+      [
+        532,
+        953
+      ],
+      [
         524,
-        993
+        953
       ],
       [
-        516,
-        993
+        524,
+        941
       ],
       [
-        516,
-        981
+        514,
+        941
       ],
       [
-        503,
-        981
+        514,
+        929
       ],
       [
-        503,
-        921
+        504,
+        929
+      ],
+      [
+        504,
+        909
+      ],
+      [
+        494,
+        909
+      ],
+      [
+        494,
+        905
       ],
       [
         0,
-        921
+        905
       ],
       [
         0,
@@ -34350,181 +31207,8 @@ export const outfitAnatomyProfiles: Readonly<Record<string, OutfitAnatomyProfile
         897
       ]
     ],
-    "neckExtension": {
-      "fitGroup": "teen-male",
-      "frame": [
-        440,
-        932,
-        374,
-        105
-      ],
-      "clipShape": [
-        [
-          510,
-          969
-        ],
-        [
-          510,
-          983
-        ],
-        [
-          510,
-          986
-        ],
-        [
-          510,
-          989
-        ],
-        [
-          519,
-          992
-        ],
-        [
-          519,
-          995
-        ],
-        [
-          519,
-          998
-        ],
-        [
-          519,
-          1001
-        ],
-        [
-          528,
-          1004
-        ],
-        [
-          528,
-          1007
-        ],
-        [
-          537,
-          1010
-        ],
-        [
-          537,
-          1013
-        ],
-        [
-          537,
-          1016
-        ],
-        [
-          549,
-          1019
-        ],
-        [
-          549,
-          1022
-        ],
-        [
-          549,
-          1025
-        ],
-        [
-          564,
-          1028
-        ],
-        [
-          564,
-          1031
-        ],
-        [
-          564,
-          1034
-        ],
-        [
-          564,
-          1044
-        ],
-        [
-          678,
-          1044
-        ],
-        [
-          678,
-          1034
-        ],
-        [
-          678,
-          1031
-        ],
-        [
-          678,
-          1028
-        ],
-        [
-          693,
-          1025
-        ],
-        [
-          693,
-          1022
-        ],
-        [
-          693,
-          1019
-        ],
-        [
-          708,
-          1016
-        ],
-        [
-          708,
-          1013
-        ],
-        [
-          708,
-          1010
-        ],
-        [
-          717,
-          1007
-        ],
-        [
-          717,
-          1004
-        ],
-        [
-          726,
-          1001
-        ],
-        [
-          726,
-          998
-        ],
-        [
-          726,
-          995
-        ],
-        [
-          726,
-          992
-        ],
-        [
-          735,
-          989
-        ],
-        [
-          735,
-          986
-        ],
-        [
-          735,
-          983
-        ],
-        [
-          735,
-          969
-        ]
-      ],
-      "coveredGapPx": 5553
-    },
     "notes": [
-      "Non-destructive teen-male neck extension bridges 5553px interior neckline gap.",
-      "Wide neckline/chest opening (729px remaining beyond natural teen-male neck); dedicated body asset required."
+      "Preserves user-saved manual fit from src/portraits/outfitFitOverrides.json."
     ]
   }
 };

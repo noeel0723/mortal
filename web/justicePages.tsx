@@ -80,10 +80,10 @@ function CrimePage({ life, go }: { life: Life; go: Navigate }) {
       <MenuRow icon="court" title="Justice" detail={acting ? 'Review your active case and records' : 'Review legal obligations and records'}
         onClick={() => go('justice')} chevron />
     </FlatDirectory>
-    {selection && offense && <DetailDialog title={offense.title} titleIcon={<Icon name={crimeIcons[offense.id]} />}
-      eventCategory="Crime" variant="crime" onDismiss={() => { if (!busy) setSelection(undefined); }}>
+    {selection && offense && <DetailDialog title={offense.title}
+      description={offense.description} mode="confirmation" titleIcon={<Icon name={crimeIcons[offense.id]} />}
+      eventCategory="Crime" variant="crime" dismissDisabled={busy} onDismiss={() => { if (!busy) setSelection(undefined); }}>
       <div className="crime-confirm">
-        <p className="crime-description">{offense.description}</p>
         <div className="crime-consequence-box">
           <p>Police involvement and legal costs are possible depending on your age and jurisdiction.</p>
           {custodialRange(offense) && <p className="crime-consequence-alert">An adult conviction can lead to a prison sentence.</p>}
@@ -96,9 +96,9 @@ function CrimePage({ life, go }: { life: Life; go: Navigate }) {
         </div>
       </div>
     </DetailDialog>}
-    {outcome && <DetailDialog title={outcome.incident.outcome === 'failed' ? 'Attempt Unsuccessful' : 'Incident Recorded'} variant="result"
+    {outcome && <DetailDialog title={outcome.incident.outcome === 'failed' ? 'Attempt Unsuccessful' : 'Incident Recorded'}
+      description={incidentStory(outcome.incident)} mode="outcome" eventCategory="Crime" titleIcon={<Icon name={crimeIcons[outcome.incident.offense]} />}
       onDismiss={() => setOutcome(undefined)}>
-      <p className="result-dialog-story">{incidentStory(outcome.incident)}</p>
       <ResultDialogBars bars={outcome.bars} />
     </DetailDialog>}
   </>;
@@ -249,10 +249,10 @@ function CasePage({ life, legalCase, incident, go }: { life: Life; legalCase: Le
           onClick={canReview ? () => { clearMessage(); setSelection({ kind: 'payment', obligation: obligation.id }); } : undefined} />;
       })}
     </FlatDirectory>}
-    {selection?.kind === 'representation' && <DetailDialog title="Legal Representation" titleIcon={<Icon name="support" />}
+    {selection?.kind === 'representation' && <DetailDialog title="Legal Representation"
+      description={`Review who can represent you through ${legalInstitution(incident.city, 'aid')}. Fees depend on the option you choose.`} titleIcon={<Icon name="support" />}
       eventCategory="Justice" variant="crime" onDismiss={dismiss}>
       <div className="crime-confirm">
-        <p className="crime-description">{legalInstitution(incident.city, 'aid')}</p>
         <div className="recreation-cost-box">
           <p className="recreation-cost-main">
             <span className="recreation-cost-label">Available balance: </span>
@@ -274,10 +274,10 @@ function CasePage({ life, legalCase, incident, go }: { life: Life; legalCase: Le
         {problem && <p className="recreation-notice recreation-notice--error" role="alert">{problem}</p>}
       </div>
     </DetailDialog>}
-    {selection?.kind === 'hearing' && <DetailDialog title="Court Hearing" eventCategory="Justice" variant="crime"
+    {selection?.kind === 'hearing' && <DetailDialog title="Court Hearing"
+      description={`The court in ${incident.city} will review the ${offense.title.toLowerCase()} charge before deciding the case.`} mode="confirmation" eventCategory="Justice" variant="crime"
       titleIcon={<Icon name="court" />} onDismiss={dismiss}>
       <div className="crime-confirm">
-        <p className="crime-description">The court will review the charge and issue its decision.</p>
         <div className="crime-consequence-box">
           <p>{legalInstitution(incident.city, 'court')}</p>
           <p className="crime-consequence-meta">Charge: {offense.title}</p>
@@ -289,6 +289,7 @@ function CasePage({ life, legalCase, incident, go }: { life: Life; legalCase: Le
       </div>
     </DetailDialog>}
     {payment && <DetailDialog title={`${obligationRemaining(payment) > 0 && !life.character.causeOfDeath ? 'Pay ' : ''}${penaltyTitle[payment.kind]}`}
+      description={obligationRemaining(payment) > 0 ? `${money(obligationRemaining(payment))} remains on this legal obligation.` : 'This obligation has no remaining balance. You can review its payment record.'} mode="selection"
       titleIcon={<Icon name="bank" />} eventCategory="Justice" variant="crime" onDismiss={dismiss}>
       <LegalPayment life={life} legalCase={legalCase} obligation={payment} close={dismiss} />
     </DetailDialog>}
