@@ -45,6 +45,7 @@ type OutcomeDialog = {
 
 type DecisionDialog = {
   mode?: 'decision' | 'confirmation' | 'selection' | 'details';
+  showCategory?: boolean;
   onDismiss?: () => void;
   question?: string;
   identity?: ReactNode;
@@ -115,7 +116,7 @@ export function DetailDialog(props: DialogContent & (OutcomeDialog | DecisionDia
       disabled={dismissDisabled}
       onClick={dismiss}>×</button>}
     <div className="popup-shell">
-      {decision && categoryLabel && <div className="popup-banner-wrap">
+      {decision && categoryLabel && (mode !== 'details' || decision.showCategory !== false) && <div className="popup-banner-wrap">
         <p className="popup-category-banner">{categoryLabel}</p>
       </div>}
       <div className="popup-main">

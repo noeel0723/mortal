@@ -10,7 +10,7 @@ import type { Life } from '../src/engine/types';
 import { money } from '../src/i18n/en';
 import { useGame } from './browserStore';
 import { DetailDialog } from './detailDialog';
-import { FlatDirectory, MenuRow, PageMeter } from './playDirectory';
+import { canOpenCatalogDetails, CatalogProfile, FlatDirectory, MenuRow, PageMeter } from './playDirectory';
 import type { Navigate } from './playPages';
 import { Portrait } from './portraits';
 import { Button, Feedback, Icon, Rows } from './ui';
@@ -72,8 +72,12 @@ function PrisonDetail({ life, entry, page, detail, go }: {
   }
   const sentence = entry.sentence;
   const feedbackLine = <Feedback error={problem} notice={feedback} />;
-  if (page === 'prison-sentence') return <div className="prison-detail">
-    <Rows items={prisonSentenceRows(life, entry)} />
+  const sentenceProfile = <CatalogProfile life={life} label="Sentence profile" title={entry.facility.name} icon="court"
+    detail={entry.exit ? releaseTitles[entry.exit.reason] : 'In custody'} category="Prison"
+    description="Review your sentence, time served, and release status."
+    details={<Rows items={prisonSentenceRows(life, entry)} />} />;
+  if (page === 'prison-sentence') return <>
+    {sentenceProfile}
     <FlatDirectory label="Sentence records">
       <MenuRow title="Legal Case" icon="court" chevron onClick={() => go('legal-case', `${entry.caseId}~prison-sentence~${sentence}`)} />
       <MenuRow title="Inmate Records" detail="People from this facility" icon="classroom" chevron
@@ -84,7 +88,7 @@ function PrisonDetail({ life, entry, page, detail, go }: {
         <MenuRow title="Continue Education" icon="study" chevron onClick={() => go('education')} />
       </>}
     </FlatDirectory>
-  </div>;
+  </>;
   if (page === 'prison-inmates') {
     const history = !active || detail?.split('~')[1] === 'history';
     const visible = history ? entry.inmates : roster;
@@ -214,22 +218,24 @@ function PrisonDetail({ life, entry, page, detail, go }: {
   </>;
   if (page === 'prison-parole') {
     const issue = paroleIssue(life, entry);
-    return <div className="prison-detail">
-      <Rows items={prisonSentenceRows(life, entry)} />
-      <Button kind="primary" disabled={blocked || !!issue} onClick={() => setDialog('parole')}>Request Parole Review</Button>
-      <Feedback notice={issue} />
+    return <>
+      {sentenceProfile}
+      <FlatDirectory label="Parole actions">
+        <MenuRow icon="court" title="Request Parole Review" detail={issue ?? undefined} opensDialog
+          disabled={blocked || !!issue} onClick={() => setDialog('parole')} />
+      </FlatDirectory>
       <FlatDirectory label="Parole reviews">
         {entry.reviews.slice().reverse().map(({ year, outcome, reason }) => <MenuRow key={year} title={`${year} · ${outcome}`} detail={reason} />)}
         {!entry.reviews.length && <p className="play-empty">No parole reviews have taken place.</p>}
       </FlatDirectory>
-      {dialog === 'parole' && <DetailDialog title="Parole Review"
+      {dialog === 'parole' && canOpenCatalogDetails(life) && <DetailDialog title="Parole Review"
         description="The panel will review your time served, conduct, and progress toward release." mode="confirmation" eventCategory="Prison" titleIcon={<Icon name="court" />} variant="activity" onDismiss={dismiss}>
         <Button kind="primary" disabled={blocked || !!issue}
           onClick={() => void send({ type: 'prison-parole', sentence })}>Submit Request</Button>
         <Feedback error={problem} />
       </DetailDialog>}
       {feedbackLine}
-    </div>;
+    </>;
   }
   if (page === 'prison-pet-care') return <FlatDirectory label="Temporary pet care">
     {ownedPets(life).map((pet) => <MenuRow key={pet.id} title={pet.name}
@@ -237,8 +243,8 @@ function PrisonDetail({ life, entry, page, detail, go }: {
       onClick={() => go('veterinarian', `${pet.id}~prison-pet-care`)} />)}
     {!ownedPets(life).length && <p className="play-empty">You have no pets in temporary care.</p>}
   </FlatDirectory>;
-  return <div className="prison-detail">
-    <Rows items={prisonSentenceRows(life, entry)} />
+  return <>
+    {sentenceProfile}
     <FlatDirectory label="Prison directory">
       <MenuRow title="Inmates" icon="classroom" chevron onClick={() => go('prison-inmates', sentence)} />
       <MenuRow title="Prison Activities" icon="activities" chevron onClick={() => go('prison-activities')} />
@@ -250,7 +256,7 @@ function PrisonDetail({ life, entry, page, detail, go }: {
       <MenuRow title="Sentence Details" icon="court" chevron onClick={() => go('prison-sentence', `${sentence}~prison`)} />
       {Object.keys(entry.petCare).length > 0 && <MenuRow title="Temporary Pet Care" icon="pet" chevron onClick={() => go('prison-pet-care')} />}
     </FlatDirectory>
-  </div>;
+  </>;
 }
 
 export function PrisonPageView({ life, page, detail, go }: { life: Life; page: PrisonPage; detail?: string; go: Navigate }) {

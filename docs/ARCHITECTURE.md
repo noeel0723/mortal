@@ -43,6 +43,21 @@ The job and employer catalogs in `src/data/` define salaries, requirements, hour
 
 Engine and store tests use the Node test runner. Persistence tests use a real on-disk or in-memory SQLite database through a Node adapter that implements the same repository boundary as Expo SQLite. Browser smoke tests exercise the app through its real IndexedDB store.
 
+## Catalog-first gameplay pages
+
+Use the existing Vehicles directory and owned vehicle pages as the web reference for catalog rows, compact summaries, and details on demand.
+
+1. Use `FlatDirectory` and `MenuRow` for browsing multiple entities or categories. Keep each row focused on the information needed to choose an entry.
+2. Start an entity management page with a `PrimaryCatalog` row. Make the entire row interactive and show the existing icon or portrait, the entity name, relevant status, and a useful meter or value when available. Use `CatalogProfile` when the row opens a compact read-only profile.
+3. Place the main gameplay actions immediately below the primary row. Add secondary groups and history navigation as needed. Keep eligibility, warnings, costs, and limits visible where they affect a choice.
+4. Use `DetailDialog` in `details` mode for compact supporting information. Use existing view models for rows and meters. Keep a close control and allow the content to scroll. Viewing details is a presentation operation with no simulation writes.
+5. Use the existing Decision popup for choosing, accepting, purchasing, or confirming an action.
+6. Use the existing tap-to-dismiss Outcome popup for resolved gameplay results.
+7. Keep dedicated pages for substantial records, large catalogs, complex forms, and specialized editors. A compact individual record can open in a Detail popup from its list.
+8. Move small, passive information-only pages into Detail popups where practical. Preserve existing linked routes and keep the originating page, selected entity, and scroll position when opening or closing a popup.
+9. Reuse shared typography, spacing, icons, controls, and focus handling. Keep rows readable at narrow widths and defer local popups to pending gameplay decisions, notices, and offers.
+10. Preserve meaningful information, existing routes to gameplay actions, and the restrictions enforced by the current engine.
+
 ## Personal development
 
 `src/data/skills.ts` defines stable skill IDs, categories, training methods, age gates, and attribute and talent associations. `src/data/skillLinks.ts` maps existing academic labels and job tags to those IDs. Both clients use `src/skillView.ts` for availability and presentation and dispatch the same actions to the shared engine.

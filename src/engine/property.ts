@@ -5,7 +5,7 @@ import { assetById, starterHome } from '../data/shops.ts';
 import type { AssetListing } from '../data/shops.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
 import { jointTitle, moveHousehold, settleJointAsset } from './household.ts';
-import { clamp, postTransaction, record } from './journal.ts';
+import { clamp, postTransaction } from './journal.ts';
 import { ensureNpc, isParent, npcProfile, npcRandom } from './npcs.ts';
 import { indexedCents, localExpense } from './pricing.ts';
 import { national } from './world.ts';
@@ -235,7 +235,7 @@ function manageAsset(life: Life, id: string, operation: AssetOperation) {
   asset.history = [...asset.history, { year: life.year, action: operation, amount, condition: asset.condition }].slice(-40);
   life.property.owned = life.property.owned.map((entry) => entry.ownershipId === asset.ownershipId ? asset : entry);
   if (operation === 'service' || operation === 'repair') {
-    record(life, 'finance', story);
+    recordNotice(life, 'finance', operation === 'repair' ? 'Vehicle repaired' : 'Vehicle serviced', story);
   } else {
     const notice = recordNotice(life, 'finance', operation === 'sell' ? 'Asset Sold' : assetActionLabels[operation], story);
     if (operation === 'maintain' || operation === 'renovate') {

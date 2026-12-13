@@ -13,7 +13,7 @@ import type { Life } from '../src/engine/types';
 import { money } from '../src/i18n/en';
 import { useGame } from './browserStore';
 import { DetailDialog } from './detailDialog';
-import { FlatDirectory, MenuRow } from './playDirectory';
+import { CatalogProfile, FlatDirectory, MenuRow } from './playDirectory';
 import type { Navigate } from './playPages';
 import { Button, Feedback, Icon, Rows } from './ui';
 
@@ -33,36 +33,37 @@ function PassportPage({ life }: { life: Life }) {
   const change = !passport ? 'apply' : status === 'Name update required' ? 'update' : 'renew';
   const quote = passportQuote(life, change, displayed);
   const title = { apply: 'Apply for Passport', renew: 'Renew Passport', update: 'Update Passport Name' }[change];
-  return <section className="play-group" aria-label="Passport details">
-    <div className="play-group-content">
+  return <>
+    <CatalogProfile key={displayed} life={life} label="Passport profile" title={`${countries[displayed].name} Passport`} icon="passport"
+      detail={`${status}${displayed === selected ? ' · Selected for travel' : ''}`} category="Travel"
+      description="Review your passport details, validity, and administrative requirements."
+      details={<Rows items={[
+        { label: 'Full name', value: passport?.fullName ?? characterName(life.character) },
+        ...(status === 'Name update required' ? [{ label: 'Current legal name', value: characterName(life.character) }] : []),
+        { label: 'Issuing country', value: countries[quote.nationality].name },
+        { label: 'Place of birth', value: `${life.character.birthCity}, ${countries[countryOf(life.character.birthCity)].name}` },
+        { label: 'Issued', value: passport?.issued ?? '—' }, { label: 'Expires', value: passport?.expires ?? '—' },
+        { label: 'Status', value: status }, { label: 'Validity', value: `${quote.years} years` },
+        ...(isCitizen(life, displayed) ? [{ label: 'Administrative fee', value: money(quote.fee) }] : []),
+        { label: 'Selected for travel', value: `${countries[selected].name} · ${selectedStatus}` },
+        ...(quote.guardian ? [{ label: 'Guardian approval', value: quote.guardian.name }] : []),
+      ]} />} />
     {options.length > 1 && <div className="migration-form field-grid"><label>Issuing country
       <select value={displayed} onChange={(event) => { if (isCountryId(event.target.value)) setCountry(event.target.value); }}>
         {options.map((id) => <option key={id} value={id}>{countries[id].name}{isCitizen(life, id) ? '' : ' (former citizenship)'}</option>)}
       </select></label></div>}
-    <Rows items={[
-      { label: 'Full name', value: passport?.fullName ?? characterName(life.character) },
-      ...(status === 'Name update required' ? [{ label: 'Current legal name', value: characterName(life.character) }] : []),
-      { label: 'Issuing country', value: countries[quote.nationality].name },
-      { label: 'Place of birth', value: `${life.character.birthCity}, ${countries[countryOf(life.character.birthCity)].name}` },
-      { label: 'Issued', value: passport?.issued ?? '—' }, { label: 'Expires', value: passport?.expires ?? '—' },
-      { label: 'Status', value: status }, { label: 'Validity', value: `${quote.years} years` },
-      ...(isCitizen(life, displayed) ? [{ label: 'Administrative fee', value: money(quote.fee) }] : []),
-      { label: 'Selected for travel', value: `${countries[selected].name} · ${selectedStatus}` },
-      ...(quote.guardian ? [{ label: 'Guardian approval', value: quote.guardian.name }] : []),
-    ]} />
     {selectedStatus !== 'Valid' && options.length > 1 && <p className="play-empty" role="status">
       Choose an active citizenship above, then select a valid passport for travel.
     </p>}
-    {isCitizen(life, displayed) && <MenuRow title={title} icon="passport" detail={quote.issue ?? undefined} disabled={busy || !!quote.issue}
+    {isCitizen(life, displayed) && <MenuRow title={title} icon="passport" detail={quote.issue ?? money(quote.fee)} disabled={busy || !!quote.issue}
       onClick={() => void dispatch({ type: 'passport', change, country: displayed })} />}
     {activeCitizenships(life).some(({ country: id }) => id === displayed) && displayed !== selected && status === 'Valid' &&
       <MenuRow title="Use This Passport" icon="vacation" disabled={busy} onClick={() => void dispatch({ type: 'select-passport', country: displayed })} />}
-    {!!life.travel?.passportHistory?.length && <details className="migration-form"><summary>Previous documents</summary>
+    {!!life.travel?.passportHistory?.length && <details className="catalog-history"><summary>Previous Documents</summary>
       <Rows items={life.travel.passportHistory.map((entry, index) => ({ key: String(index), label: countries[entry.nationality].name,
         value: `${entry.fullName} · ${entry.issued}–${entry.expires}` }))} />
     </details>}
-    </div>
-  </section>;
+  </>;
 }
 
 function BookingDialog({ life, city, close }: { life: Life; city: City; close: () => void }) {

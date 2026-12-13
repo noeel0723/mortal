@@ -1,6 +1,8 @@
-import { useId } from 'react';
-import type { ReactNode } from 'react';
+import { useId, useState } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
+import type { Life } from '../src/engine/types';
 import type { Emoji } from '../src/theme/tokens';
+import { DetailDialog } from './detailDialog';
 import { Icon } from './ui';
 
 export function FlatDirectory({ label, children }: { label: string; children: ReactNode }) {
@@ -23,7 +25,8 @@ export function MenuRow({ title, detail, icon, avatar, value, children, onClick,
   const titleId = `${id}-title`;
   const detailId = `${id}-detail`;
   const extraId = `${id}-extra`;
-  const description = [detail && detailId, children && extraId].filter(Boolean).join(' ');
+  const valueId = `${id}-value`;
+  const description = [detail && detailId, children && extraId, value && valueId].filter(Boolean).join(' ');
   const content = <>
     {avatar ? <span className="play-row-avatar" aria-hidden="true">{avatar}</span> :
       icon ? <span className="play-row-icon"><Icon name={icon} /></span> : null}
@@ -32,7 +35,7 @@ export function MenuRow({ title, detail, icon, avatar, value, children, onClick,
       {detail && <span id={detailId} className="play-row-detail">{detail}</span>}
       {children && <span id={extraId}>{children}</span>}
     </span>
-    {value && <span className="play-row-value">{value}</span>}
+    {value && <span className="play-row-value" id={valueId}>{value}</span>}
     {opensDialog && <span className="play-row-info" aria-hidden="true">i</span>}
     {chevron && <span className="play-row-chevron" aria-hidden="true">›</span>}
   </>;
@@ -41,4 +44,45 @@ export function MenuRow({ title, detail, icon, avatar, value, children, onClick,
     ? <button type="button" className={className} disabled={disabled} onClick={onClick} aria-labelledby={titleId}
         aria-describedby={description || undefined} aria-haspopup={opensDialog ? 'dialog' : undefined} aria-pressed={pressed}>{content}</button>
     : <div className={className}>{content}</div>;
+}
+
+export function PrimaryCatalog({ label, ...row }: ComponentProps<typeof MenuRow> & {
+  label: string;
+  onClick: () => void;
+}) {
+  return <FlatDirectory label={label}><MenuRow {...row} /></FlatDirectory>;
+}
+
+export function canOpenCatalogDetails(life: Pick<Life, 'pending' | 'notices' | 'sports'>) {
+  return !life.pending && !life.notices.length && !life.sports?.offer && !life.sports?.football?.academyOffer;
+}
+
+export function CatalogProfile({
+  life, label, title, detail, value, icon, avatar, children, popupTitle = title, category, description, details,
+}: {
+  life: Life;
+  label: string;
+  title: string;
+  detail?: string;
+  value?: string;
+  icon: Emoji;
+  avatar?: ReactNode;
+  children?: ReactNode;
+  popupTitle?: string;
+  category: string;
+  description: string;
+  details: ReactNode;
+}) {
+  const [open, show] = useState(false);
+  const available = canOpenCatalogDetails(life);
+  return <>
+    <PrimaryCatalog label={label} title={title} detail={detail} value={value} icon={icon} avatar={avatar}
+      opensDialog disabled={!available} onClick={() => show(true)}>
+      {children}
+    </PrimaryCatalog>
+    {open && available && <DetailDialog mode="details" showCategory={false} title={popupTitle} description={description}
+      eventCategory={category} titleIcon={<Icon name={icon} />} onDismiss={() => show(false)}>
+      {details}
+    </DetailDialog>}
+  </>;
 }

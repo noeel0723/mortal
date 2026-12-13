@@ -11,7 +11,7 @@ import type { Life } from '../src/engine/types';
 import { money } from '../src/i18n/en';
 import { useGame } from './browserStore';
 import { DetailDialog } from './detailDialog';
-import { FlatDirectory, MenuRow, PageMeter } from './playDirectory';
+import { canOpenCatalogDetails, CatalogProfile, FlatDirectory, MenuRow, PageMeter } from './playDirectory';
 import type { Navigate } from './playPages';
 import { PetPortrait } from './petPortrait';
 import { Button, Feedback, Icon, Rows } from './ui';
@@ -109,43 +109,35 @@ export function VeterinaryPage({ life, detail, go }: { life: Life; detail?: stri
   const plan = veterinaryRecommendation(life, pet);
   const options = [plan.recommended, ...(plan.alternative ? [plan.alternative] : [])];
   const recordsBack = origin === 'treatment' ? [id, 'profile', ...(detail?.split('~').slice(2) ?? [])].join('~') : detail;
-  return <div className="pet-profile">
-    <div className="pet-dialog-profile">
-      <PetPortrait species={pet.species} breedId={pet.breedId} sex={pet.sex} variant={pet.variant} />
-      <div>
-        <strong>{pet.name}</strong>
-        <p>{petHealthStatus(pet)} · {petCity(pet)} · {payer === 'self' ? 'You pay' : `${findContact(life, payer)?.name ?? 'Caregiver'} pays`}</p>
-      </div>
-    </div>
-    <div className="pet-meters">
-      <Rows items={[
+  return <>
+    <CatalogProfile key={pet.id} life={life} label="Veterinary patient" title={pet.name} icon="medical"
+      avatar={<PetPortrait species={pet.species} breedId={pet.breedId} sex={pet.sex} variant={pet.variant} size="compact" />}
+      detail={`${petHealthStatus(pet)} · ${petCity(pet)}`} category="Pets" description={plan.summary}
+      details={<Rows items={[
         { label: 'Diagnosis', value: plan.diagnosis },
+        { label: 'Payer', value: payer === 'self' ? 'You' : findContact(life, payer)?.name ?? 'Caregiver' },
         ...(plan.condition ? [{ label: 'Severity', value: petSeverityLabels[plan.severity as 1 | 2 | 3] }] : []),
         ...(petSpecies[pet.species].preventiveEligible && !plan.condition && preventive !== undefined && preventive > life.year ? [{ label: 'Vaccination', value: `Valid until ${preventive}` }] : []),
-      ]} />
+      ]} />}>
       {plan.condition && <PageMeter label="Recovery" value={plan.condition.recovery} />}
-      <p className="pet-hint">{plan.summary}</p>
-    </div>
-    <section className="pet-profile-section">
-      <h2>Recommended care</h2>
-      <div className="pet-interactions">
-        {options.map((type) => {
-          const quotes = clinics.map(({ id: clinicId }) => veterinaryQuote(life, pet, clinicId, type)).sort((a, b) => a.price - b.price);
-          const quote = quotes[0]!;
-          const available = quotes.some(({ issue }) => !issue);
-          const title = serviceTitle(type, quote.title, plan.severity, plan.chronic);
-          return <MenuRow key={type} icon="medical" title={title}
-            detail={available ? `From ${money(quote.price)} · ${type === 'procedure' && quote.procedure ? quote.procedure.benefit : veterinaryCatalog[type].detail}` :
-              quote.issue ?? veterinaryCatalog[type].detail}
-            opensDialog={available} disabled={!available} onClick={() => chooseService(type)} />;
-        })}
-        <MenuRow icon="files" title="Medical Records" chevron
-          onClick={() => go('pet-medical', `${pet.id}~veterinarian${recordsBack?.includes('~') ? `~${recordsBack}` : ''}`)} />
-      </div>
-    </section>
+    </CatalogProfile>
+    <FlatDirectory label="Recommended veterinary care">
+      {options.map((type) => {
+        const quotes = clinics.map(({ id: clinicId }) => veterinaryQuote(life, pet, clinicId, type)).sort((a, b) => a.price - b.price);
+        const quote = quotes[0]!;
+        const available = quotes.some(({ issue }) => !issue);
+        const title = serviceTitle(type, quote.title, plan.severity, plan.chronic);
+        return <MenuRow key={type} icon="medical" title={title}
+          detail={available ? `From ${money(quote.price)} · ${type === 'procedure' && quote.procedure ? quote.procedure.benefit : veterinaryCatalog[type].detail}` :
+            quote.issue ?? veterinaryCatalog[type].detail}
+          opensDialog={available} disabled={!available} onClick={() => chooseService(type)} />;
+      })}
+      <MenuRow icon="files" title="Medical Records" chevron
+        onClick={() => go('pet-medical', `${pet.id}~veterinarian${recordsBack?.includes('~') ? `~${recordsBack}` : ''}`)} />
+    </FlatDirectory>
     <Feedback notice={message} />
-    {service && !life.pending && !life.notices.length && <VetDialog life={life} pet={pet} service={service}
+    {service && canOpenCatalogDetails(life) && <VetDialog life={life} pet={pet} service={service}
       diagnosis={plan.diagnosis} severity={plan.severity} chronic={plan.chronic}
       close={() => chooseService(undefined)} done={setMessage} />}
-  </div>;
+  </>;
 }

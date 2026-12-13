@@ -9,7 +9,8 @@ import { adoptChild, advanceAdoption } from './adoption.ts';
 import { accessoryIssue, applyAccessories, appearanceChanged, appearanceIssue, mergeAppearance, validFace, validHair } from './appearance.ts';
 import { customizeBirthGenetics } from './geneticInheritance.ts';
 import { advanceCareer, answerRecruitment, applyCareerEffect, closeCareerYear, endEmployment, performCareerAction, studyWorkload } from './career.ts';
-import { endSportsOnDeath, performSportsAction, sportsSeasonTitle } from './sportsCareer.ts';
+import { endSportsOnDeath, performSportsAction, sportsEntryIssues, sportsSeasonTitle } from './sportsCareer.ts';
+import { academyParticipationIssue, advanceFootballDevelopment, reconcileFootballLocation } from './footballDevelopment.ts';
 import { performPetAction } from './pets.ts';
 import { activeCaseIssue, closeJusticeOnDeath, performJusticeAction } from './justice.ts';
 import { closePrisonBoundary, performPrisonAction, reconcilePrisonCare, settlePrisonYear } from './prison.ts';
@@ -135,6 +136,7 @@ const importantYearlyNotices = new Set([
   'A Family Wedding', 'Co-parenting Adjustment',
   'Adoption Application Closed', 'A Friendship Ended', 'Conditional Immigration Approval', 'Immigration Application Approved',
   'Their Decision',
+  'Academy graduation', 'Academy place lost', 'Academy evaluation', 'Professional trial invitation', 'Scouting interest',
 ]);
 
 function showYearlyNotice(life: Life, notice: LifeNotice) {
@@ -286,6 +288,7 @@ function ageUp(life: Life) {
   const elapsedAge = character.age;
   const incarceratedYear = !!activePrison(life);
   const employmentLeave = onMedicalLeave(life);
+  const couldAttendAcademy = !!life.sports?.football?.academy && !academyParticipationIssue(life);
   const elapsedFinances = captureAnnualFinances(life, incarceratedYear);
   const elapsedWorld = life.world;
   const elapsedCountries = { ...life.international?.archivedWorlds };
@@ -399,6 +402,7 @@ function ageUp(life: Life) {
     return;
   }
   advanceImmigration(life);
+  advanceFootballDevelopment(life, couldAttendAcademy, sportsEntryIssues(life, 'football', false).length === 0);
   advanceWorkplace(life);
   if (age === movingAge && !incarceratedYear) {
     record(life, 'life', 'I reached the age when I could start looking for a place of my own under Housing.');
@@ -509,17 +513,24 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
   if (previous.sports?.offer && (action.type === 'age' || (!previous.pending && !previous.notices.length && action.type !== 'sports-offer'))) {
     return { error: 'Respond to the sports contract offer first.' };
   }
+  if (previous.sports?.football?.academyOffer &&
+      (action.type === 'age' || (!previous.notices.length && action.type !== 'football-academy-offer' && action.type !== 'choose'))) {
+    return { error: 'Respond to the academy offer first.' };
+  }
   if (action.type === 'age' && action.expectedYear !== undefined && action.expectedYear !== previous.year) {
     return { error: 'This year has already been processed.' };
   }
-  const custodyIssue = action.type === 'sports-offer' && !action.accept ? undefined :
+  const decliningSportsOffer = (action.type === 'sports-offer' || action.type === 'football-academy-offer') && !action.accept;
+  const custodyIssue = decliningSportsOffer || action.type === 'football-academy-leave' ? undefined :
     incarcerationIssue(previous, action) ?? hospitalizationIssue(previous, action);
   if (custodyIssue) return { error: custodyIssue };
   const compatibilityIssue = appearanceIssueFor?.(previous, action);
   if (compatibilityIssue) return { error: compatibilityIssue };
   const life = structuredCloneLife(previous);
   switch (action.type) {
-    case 'sports-trial': case 'sports-offer': case 'sports-train': case 'sports-leave': {
+    case 'sports-trial': case 'sports-offer': case 'sports-train': case 'sports-leave':
+    case 'football-position': case 'football-academy-trial': case 'football-academy-offer':
+    case 'football-academy-train': case 'football-academy-leave': {
       const issue = performSportsAction(life, action);
       if (issue) return { error: issue };
       break;
@@ -1025,6 +1036,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
   if (action.type !== 'nightlife') expireAfterparty(life);
   if (life.character.causeOfDeath) {
     if (action.type !== 'age') {
+      endSportsOnDeath(life);
       closeJusticeOnDeath(life);
       closeUnavailableCivil(life);
       closePrisonBoundary(life);
@@ -1035,6 +1047,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
   syncPetOwners(life);
   expireRecreationInvitation(life);
   noteHouseholdPetChanges(previous, life);
+  if (life.character.city !== previous.character.city) reconcileFootballLocation(life);
   return { life };
 }
 
@@ -1063,7 +1076,10 @@ function structuredCloneLife(life: Life): Life {
     property: { ...life.property, owned: [...life.property.owned] },
     wealth: cloneWealth(life.wealth),
     ...(life.sports && { sports: { ...life.sports, contracts: life.sports.contracts.map((contract) => ({ ...contract })),
-      seasons: [...life.sports.seasons] } }),
+      seasons: [...life.sports.seasons],
+      ...(life.sports.football && { football: { ...life.sports.football,
+        ...(life.sports.football.academy && { academy: { ...life.sports.football.academy } }) } }),
+    } }),
     career: {
       ...life.career,
       current: life.career.current ? { ...life.career.current, salaryHistory: [...life.career.current.salaryHistory], promotions: [...life.career.current.promotions] } : null,

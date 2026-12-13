@@ -619,21 +619,26 @@ export function loanView(life: Life) {
       action: { type: 'respond-loan', accept: true } }, lendingIssue(life, offer, true)), encodedControl(life, { label: 'Decline Loan Offer', icon: 'decline',
       action: { type: 'respond-loan', accept: false } })] } : null,
     applications,
-    loans: [...life.wealth.loans].reverse().map((loan) => ({ title: `${loanName(loan)} · ${loan.year}`,
-      rows: [{ label: 'Status', value: loan.status === 'defaulted' ? 'In default' : loan.status === 'paid' ? 'Paid in full' : 'Active' },
-        { label: 'Original principal', value: money(loan.principal) }, { label: 'Outstanding principal', value: money(loan.balance) },
-        { label: 'Unpaid interest', value: money(loan.interestDue) }, { label: 'Overdue principal', value: money(loan.overduePrincipal) },
-        { label: 'Fixed annual interest', value: rate(loan.rate) }, { label: 'Scheduled installment', value: money(loan.installment) },
-        { label: 'Missed installments', value: loan.missedLifetime },
-        { label: 'Due by year', value: loanFirstDue(loan) === null ? 'Deferred until studies end' : loanFirstDue(loan)! + loan.term - 1 }],
-      history: [...loan.history.slice(-6)].reverse().map(({ year, kind, principal, interest, shortfall }, index) => ({
-        key: String(index), label: `${year} · ${kind === 'early' ? 'Early payment' : 'Annual installment'}`,
-        value: `${money(principal)} principal · ${money(interest)} interest${shortfall ? ` · ${money(shortfall)} missed` : ''}`,
-      })),
-      controls: loan.status === 'paid' ? [] : [...new Set([Math.min(5000, loanBalance(loan)), loanBalance(loan)])].map((amount) =>
-        encodedControl(life, { label: amount === loanBalance(loan) ? 'Repay in Full' : 'Make Early Payment', detail: full(amount), icon: 'bank',
-          action: { type: 'repay-loan', id: loan.id, amount } }, repaymentIssue(life, loan.id, amount))),
-    })),
+    loans: [...life.wealth.loans].reverse().map((loan) => {
+      const status = loan.status === 'defaulted' ? 'In default' : loan.status === 'paid' ? 'Paid in full' : 'Active';
+      const balance = loanBalance(loan);
+      return {
+        id: loan.id, title: `${loanName(loan)} · ${loan.year}`, status, balance,
+        rows: [{ label: 'Status', value: status },
+          { label: 'Original principal', value: money(loan.principal) }, { label: 'Outstanding principal', value: money(loan.balance) },
+          { label: 'Unpaid interest', value: money(loan.interestDue) }, { label: 'Overdue principal', value: money(loan.overduePrincipal) },
+          { label: 'Fixed annual interest', value: rate(loan.rate) }, { label: 'Scheduled installment', value: money(loan.installment) },
+          { label: 'Missed installments', value: loan.missedLifetime },
+          { label: 'Due by year', value: loanFirstDue(loan) === null ? 'Deferred until studies end' : loanFirstDue(loan)! + loan.term - 1 }],
+        history: [...loan.history.slice(-6)].reverse().map(({ year, kind, principal, interest, shortfall }, index) => ({
+          key: String(index), label: `${year} · ${kind === 'early' ? 'Early payment' : 'Annual installment'}`,
+          value: `${money(principal)} principal · ${money(interest)} interest${shortfall ? ` · ${money(shortfall)} missed` : ''}`,
+        })),
+        controls: loan.status === 'paid' ? [] : [...new Set([Math.min(5000, balance), balance])].map((amount) =>
+          encodedControl(life, { label: amount === balance ? 'Repay in Full' : 'Make Early Payment', detail: full(amount), icon: 'bank',
+            action: { type: 'repay-loan', id: loan.id, amount } }, repaymentIssue(life, loan.id, amount))),
+      };
+    }),
   };
 }
 
@@ -644,7 +649,7 @@ export function retirementView(life: Life) {
   const eligible = credits.length >= policy.minimumYears || credits.filter(({ country }) => country === undefined).length >= pensionMinimumYears;
   const status = !eligible ? `Requires ${policy.minimumYears} contribution years` : life.career.retiredYear === null ?
     `Available after retirement from pension age ${age}` : life.character.age < age ? `Payments start from age ${age}` : 'Retired and eligible';
-  return { rows: [{ label: 'Eligibility', value: status }, { label: 'Contribution years', value: credits.length },
+  return { status, rows: [{ label: 'Eligibility', value: status }, { label: 'Contribution years', value: credits.length },
     { label: 'Annual benefit estimate', value: money(pensionEntitlement(life)) }, { label: 'Latest payment', value: money(lastBenefit) },
     { label: 'Lifetime pension income', value: money(benefitsPaid) }],
   history: [...credits.slice(-12)].reverse().map(({ year, employee, employer }) => ({ label: String(year), value: `${money(employee)} employee · ${money(employer)} employer` })) };
@@ -659,16 +664,17 @@ export function funds(life: Life) {
 export function fundView(life: Life, id: InstrumentId) {
   const price = investmentPrice(life, id);
   const holding = life.wealth.portfolio[id] ?? { units: 0, basis: 0, realized: 0 };
+  const value = holding.units * price;
   const rows = [{ label: 'Price per unit', value: money(price) }, { label: 'Units held', value: holding.units },
-    { label: 'Current value', value: money(holding.units * price) }, { label: 'Cost basis', value: money(holding.basis) },
-    { label: 'Realized gain or loss', value: money(holding.realized) }, { label: 'Unrealized gain or loss', value: money(holding.units * price - holding.basis) }];
+    { label: 'Current value', value: money(value) }, { label: 'Cost basis', value: money(holding.basis) },
+    { label: 'Realized gain or loss', value: money(holding.realized) }, { label: 'Unrealized gain or loss', value: money(value - holding.basis) }];
   const trade = (side: 'buy' | 'sell', units: number) => {
     const action = { type: 'trade-fund', instrument: id, side, units } as const;
     const gross = price * units;
     return encodedControl(life, { icon: side === 'buy' ? 'cart' : 'bank', label: `${side === 'buy' ? 'Buy' : 'Sell'} ${units} ${units === 1 ? 'unit' : 'units'}`,
       detail: money(side === 'buy' ? gross : saleInvestmentQuote(gross)), action }, investmentIssue(life, action));
   };
-  return { rows, buy: [1, 5, 20, 100].map((units) => trade('buy', units)),
+  return { rows, price, units: holding.units, value, buy: [1, 5, 20, 100].map((units) => trade('buy', units)),
     sell: holding.units ? [...new Set([1, Math.min(5, holding.units), Math.min(100, holding.units)])].map((units) => trade('sell', units)) : [] };
 }
 

@@ -42,8 +42,9 @@ export function skillDetails(life: Life, id: SkillId) {
   const progress = skillAt(life, id);
   const favorite = life.skills.hobbies.includes(id);
   const change = progress.lastChange;
+  const tier = skillTier(progress.proficiency);
   const rows = [
-    { label: 'Tier', value: skillTier(progress.proficiency) },
+    { label: 'Tier', value: tier },
     { label: 'Experience', value: `${progress.experience} XP` },
     { label: 'Sessions this year', value: `${life.skills.annual.sessions[id] ?? 0} / ${skillLimits.yearlyPerSkill}` },
     { label: 'Last practiced', value: progress.lastYear ?? 'Never' },
@@ -66,5 +67,5 @@ export function skillDetails(life: Life, id: SkillId) {
     ...(progress.awards ? [{ label: 'Awards earned', value: progress.awards }] : []),
     ...[...progress.showcases].reverse().map(({ year, outcome, score }) => ({ label: `${outcome} · ${year}`, value: `${score} / 100` })),
   ];
-  return { rows, controls, hobby, achievements, proficiency: progress.proficiency };
+  return { rows, controls, hobby, achievements, tier, proficiency: progress.proficiency };
 }

@@ -1,7 +1,9 @@
 import { eventById } from './data/events.ts';
 import { petBreedDisplayName, petBreedFor } from './data/petBreeds.ts';
 import { professionalSports, sportsOrganization } from './data/professionalSports.ts';
+import { footballClub, footballLeague, footballPositionLabel } from './data/footballWorld.ts';
 import { sportsOfferIssue } from './engine/sportsCareer.ts';
+import { academyOfferIssue } from './engine/footballDevelopment.ts';
 import type { PetBreedId, PetCoatVariant, PetSpecies } from './data/petBreeds.ts';
 import { isSkillId, skills } from './data/skills.ts';
 import { assetById } from './data/shops.ts';
@@ -199,7 +201,8 @@ type EventPopup = {
   titleIcon?: Emoji;
   text: string;
   category: { label: string; icon: Emoji };
-  actions: { label: string; icon: Emoji; action: Action; disabled?: boolean; tone?: 'primary' | 'quiet'; destination?: 'summary' | 'journal' | 'programs' | 'jobs' | 'career' | 'football-career' }[];
+  actions: { label: string; icon: Emoji; action: Action; disabled?: boolean; tone?: 'primary' | 'quiet';
+    destination?: 'summary' | 'journal' | 'programs' | 'jobs' | 'career' | 'football-career' | 'football-academy' }[];
   resultContext?: ActivityResultContext;
   resultBars?: ActivityResultBar[];
   meter?: ResultMeter;
@@ -461,10 +464,30 @@ export function eventPopup(life: Life): EventPopup | undefined {
   }
 
   const notice = life.notices[0];
+  const academyOffer = life.sports?.football?.academyOffer;
+  if (!notice && !life.pending && academyOffer?.year === life.year) {
+    const club = footballClub(academyOffer.club)!;
+    const issue = academyOfferIssue(life);
+    const respond = (accept: boolean): Action => ({
+      type: 'football-academy-offer', club: club.id, year: academyOffer.year, accept,
+    });
+    return {
+      presentation: 'decision', key: `football-academy-offer-${academyOffer.year}-${club.id}`, title: 'Youth Academy Offer',
+      category: { label: 'Professional Sports', icon: professionalSports.football.icon },
+      text: `${club.name} offered you a place in its youth academy in ${club.city}. You can train alongside school and continue your studies.`,
+      profileRows: [{ label: 'Academy', value: `${club.name} Youth Academy` },
+        ...(issue ? [{ label: 'Availability', value: issue }] : [])],
+      actions: [
+        { label: 'Join Academy', icon: 'accept', action: respond(true), disabled: !!issue, destination: 'football-academy' },
+        { label: 'Decline Place', icon: 'decline', tone: 'quiet', action: respond(false) },
+      ],
+    };
+  }
   const offer = life.sports?.offer;
   if (!notice && !life.pending && offer && offer.start === life.year) {
     const sport = professionalSports[offer.sport];
     const club = sportsOrganization(offer.organization)!;
+    const league = footballLeague(club.league)!;
     const issue = sportsOfferIssue(life, offer);
     return {
       presentation: 'decision', key: `sports-offer-${offer.start}`, title: offer.renewal ? 'Contract Renewal' : 'Professional Contract Offer',
@@ -473,6 +496,9 @@ export function eventPopup(life: Life): EventPopup | undefined {
         `${club.name} offered you a full-time professional contract in ${club.city}.` +
         (life.career.current ? ' Accepting ends your current job. Its record and any final pay stay in your career history.' : ''),
       profileRows: [
+        { label: 'Club', value: `${club.name} · ${club.city}` },
+        { label: 'League', value: `${league.name} · ${league.division}` },
+        { label: 'Position', value: offer.position ? footballPositionLabel(offer.position) : 'Unassigned' },
         { label: 'Annual salary', value: money(offer.salary) },
         { label: 'Term', value: `${offer.end - offer.start} years · ${offer.start}–${offer.end}` },
         { label: 'Weekly commitment', value: `${sport.contract.weeklyHours} hours` },

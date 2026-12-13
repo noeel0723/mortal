@@ -13,7 +13,7 @@ import type { Life } from '../src/engine/types';
 import { money } from '../src/i18n/en';
 import { useGame } from './browserStore';
 import { DetailDialog } from './detailDialog';
-import { FlatDirectory, MenuRow } from './playDirectory';
+import { canOpenCatalogDetails, CatalogProfile, FlatDirectory, MenuRow } from './playDirectory';
 import type { Navigate } from './playPages';
 import { Button, Feedback, Icon, Rows } from './ui';
 
@@ -60,8 +60,11 @@ function VictimPage({ life, entry, go }: { life: Life; entry: VictimIncident; go
   const repair = entry.repairReceipt === undefined ? undefined : life.transactions[entry.repairReceipt];
   const received = claim?.payments.reduce((total, payment) => total + payment.amount, 0) ?? 0;
   const remainingLoss = civilClaimAmount(entry) - received;
-  return <div className="prison-detail">
-    <Rows items={[{ label: 'Incident', value: victimTitles[entry.kind] }, { label: 'Year', value: entry.year },
+  return <section aria-label="Incident">
+    <CatalogProfile key={entry.id} life={life} label="Incident profile" title={victimTitles[entry.kind]} icon="files"
+      detail={report ? reportTitles[report.status] : 'Awaiting your decision'} category="Justice"
+      description="Review the incident, financial losses, and the report or recovery record."
+      details={<Rows items={[{ label: 'Incident', value: victimTitles[entry.kind] }, { label: 'Year', value: entry.year },
       { label: 'Location', value: `${entry.city}, ${countries[entry.country].name}` },
       { label: 'Financial loss', value: money(entry.loss) },
       ...(entry.damage ? [{ label: 'Property condition', value: `−${entry.damage} points` }] : []),
@@ -71,7 +74,7 @@ function VictimPage({ life, entry, go }: { life: Life; entry: VictimIncident; go
       ...(report?.recovered ? [{ label: 'Recovered', value: money(report.recovered) }] : []),
       ...(received ? [{ label: 'Civil payments received', value: money(received) }] : []),
       ...(entry.loss || entry.damageEstimate ? [{ label: 'Uncompensated loss', value: money(remainingLoss) }] : []),
-      ...(offender ? [{ label: 'Identified party', value: offender.name }] : [])]} />
+      ...(offender ? [{ label: 'Identified party', value: offender.name }] : [])]} />} />
     {!report && <FlatDirectory label="Report decision">
       <MenuRow title="Report to Police" detail="Open an inquiry into this incident." icon="files" disabled={busy || blocked(life)}
         onClick={() => void dispatch({ type: 'victim-report', id: entry.id, choice: 'report' })} />
@@ -82,7 +85,7 @@ function VictimPage({ life, entry, go }: { life: Life; entry: VictimIncident; go
       offender && civilClaimAmount(entry) > 0 && <Button kind="primary" disabled={busy || blocked(life) || !!issue}
         onClick={() => { clearMessage(); setConfirm(true); }}>File a Civil Claim</Button>}
     {offender && !claim && issue && <Feedback notice={issue} />}
-    {confirm && <DetailDialog title="File a Civil Claim"
+    {confirm && canOpenCatalogDetails(life) && <DetailDialog title="File a Civil Claim"
       description="You can ask the civil court to review the documented loss from this incident." mode="confirmation" titleIcon={<Icon name="court" />}
       eventCategory="Justice" variant="crime" dismissDisabled={busy} onDismiss={() => { if (!busy) setConfirm(false); }}>
       <div className="crime-confirm">
@@ -103,7 +106,7 @@ function VictimPage({ life, entry, go }: { life: Life; entry: VictimIncident; go
         </div>
       </div>
     </DetailDialog>}
-  </div>;
+  </section>;
 }
 
 function CivilPage({ life, entry }: { life: Life; entry: CivilCase }) {
@@ -118,8 +121,10 @@ function CivilPage({ life, entry }: { life: Life; entry: CivilCase }) {
   const disabled = blocked(life) || busy || !!entry.terminal || !person?.alive;
   const close = () => { if (!busy) setDialog(undefined); };
   const send = (action: LivingLawAction) => void dispatch(action).then((saved) => { if (saved) setDialog(undefined); });
-  return <div className="prison-detail">
-    <Rows items={[{ label: 'Case', value: entry.id }, { label: 'Your role', value: entry.direction === 'claimant' ? 'Claimant' : 'Respondent' },
+  return <section aria-label="Civil case">
+    <CatalogProfile key={entry.id} life={life} label="Civil case profile" title={person?.name ?? 'Civil Case'} icon="court"
+      detail={civilStatus(entry)} category="Justice" description="Review the parties, claim, and latest case outcome."
+      details={<Rows items={[{ label: 'Case', value: entry.id }, { label: 'Your role', value: entry.direction === 'claimant' ? 'Claimant' : 'Respondent' },
       { label: 'Other party', value: person?.name ?? 'Recorded party' },
       { label: 'Jurisdiction', value: `${entry.city}, ${countries[entry.country].name}` },
       { label: 'Status', value: civilStatus(entry) }, { label: 'Claimed loss', value: money(entry.amount) },
@@ -128,7 +133,7 @@ function CivilPage({ life, entry }: { life: Life; entry: CivilCase }) {
       ...(entry.counsel ? [{ label: 'Representation fee', value: money(entry.counsel.fee) }] : []),
       ...(entry.result ? [{ label: 'Outcome', value: entry.result.outcome }, { label: 'Award', value: money(entry.result.award) },
         { label: 'Paid', value: money(entry.result.award - remaining) },
-        ...(remaining > 0 ? [{ label: entry.terminal ? 'Uncollected' : 'Outstanding', value: money(remaining) }] : [])] : [])]} />
+        ...(remaining > 0 ? [{ label: entry.terminal ? 'Uncollected' : 'Outstanding', value: money(remaining) }] : [])] : [])]} />} />
     {entry.stage === 'settlement' && <FlatDirectory label="Settlement options">
       <MenuRow title="Accept Settlement" detail={money(entry.proposal)} opensDialog disabled={disabled} onClick={() => { clearMessage(); setDialog('settlement'); }} />
       <MenuRow title="Decline Settlement" detail="Continue to a civil hearing." disabled={disabled}
@@ -146,10 +151,12 @@ function CivilPage({ life, entry }: { life: Life; entry: CivilCase }) {
       setExpected(entry.payments.length);
       setDialog('payment');
     }}>Pay Civil Award</Button>}
-    {entry.payments.length > 0 && <Rows items={entry.payments.map(({ year, amount }, index) => ({
-      key: String(index), label: `Payment · ${year}`, value: money(amount),
-    }))} />}
-    {dialog && <DetailDialog title={dialog === 'payment' ? 'Pay Civil Award' : dialog === 'counsel' ? 'Confirm Representation' : 'Confirm Settlement'}
+    {entry.payments.length > 0 && <details className="catalog-history"><summary>Payment History</summary>
+      <Rows items={entry.payments.map(({ year, amount }, index) => ({
+        key: String(index), label: `Payment · ${year}`, value: money(amount),
+      }))} />
+    </details>}
+    {dialog && canOpenCatalogDetails(life) && <DetailDialog title={dialog === 'payment' ? 'Pay Civil Award' : dialog === 'counsel' ? 'Confirm Representation' : 'Confirm Settlement'}
       description={dialog === 'payment' ? 'Choose how much to pay toward the outstanding civil award.' : dialog === 'counsel' ? 'Review the fee for having a representative handle this civil case.' : 'Review the proposed amount before settling this civil dispute.'} mode="confirmation"
       titleIcon={<Icon name={dialog === 'payment' ? 'bank' : dialog === 'counsel' ? 'support' : 'court'} />}
       eventCategory="Justice" variant="crime" onDismiss={close}>
@@ -193,7 +200,7 @@ function CivilPage({ life, entry }: { life: Life; entry: CivilCase }) {
         </>}
       </div>
     </DetailDialog>}
-  </div>;
+  </section>;
 }
 
 export function NpcLegalPanel({ life, person, controls = true }: { life: Life; person: string; controls?: boolean }) {

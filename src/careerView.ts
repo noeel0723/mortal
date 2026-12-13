@@ -47,7 +47,8 @@ export function jobIcon(job: Job): Emoji {
 
 export function careerCard(life: Life): { title: string; detail?: string; icon: Emoji } {
   const sports = currentSportsContract(life);
-  if (sports) return { title: 'Professional Footballer', detail: sportsOrganization(sports.organization)?.name,
+  if (sports) return { title: 'Professional Footballer',
+    detail: [sportsOrganization(sports.organization)?.name, sports.position].filter(Boolean).join(' · '),
     icon: professionalSports[sports.sport].icon };
   const current = life.career.current;
   if (current) {

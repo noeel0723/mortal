@@ -13,7 +13,7 @@ import { money } from '../src/i18n/en';
 import type { Action, Life } from '../src/engine/types';
 import { useGame } from './browserStore';
 import { DetailDialog } from './detailDialog';
-import { FlatDirectory, MenuRow, PageMeter } from './playDirectory';
+import { canOpenCatalogDetails, CatalogProfile, FlatDirectory, MenuRow, PageMeter } from './playDirectory';
 import type { Navigate } from './playPages';
 import { Button, Feedback, Icon, Rows } from './ui';
 import { ProjectShareDialog } from './socialRecreation';
@@ -395,14 +395,15 @@ export function HobbyPageView({ life, page, detail, go }: { life: Life; page: Ho
     const status: ProjectStatus = item.status;
     const presentations = life.socialRecreation?.presentations.filter(({ project }) => project === item.id) ?? [];
     return <>
-      <div className="hobby-details">
-        <Rows items={[{ label: 'Project', value: projectCatalog[item.kind].name }, { label: 'Skill', value: skills[item.skill].name },
+      <CatalogProfile key={item.id} life={life} label="Project profile" title={item.title} icon={skills[item.skill].icon}
+        detail={statusTitles[status]} category="Hobbies" description="Review this project’s progress and work history."
+        details={<Rows items={[{ label: 'Project', value: projectCatalog[item.kind].name }, { label: 'Skill', value: skills[item.skill].name },
           { label: 'Status', value: statusTitles[status] }, { label: 'Started', value: item.started },
           ...(detailed ? [{ label: 'Work sessions', value: detailed.sessions }] : []),
           ...(item.ended === undefined ? [] : [{ label: status === 'completed' ? 'Completed' : 'Abandoned', value: item.ended }]),
-          ...(item.quality === undefined ? [] : [{ label: 'Final quality', value: projectQuality(item.quality) }])]} />
+          ...(item.quality === undefined ? [] : [{ label: 'Final quality', value: projectQuality(item.quality) }])]} />}>
         {detailed && <PageMeter label="Progress" value={detailed.progress} />}
-      </div>
+      </CatalogProfile>
       {detailed && !!actions.length && <Section title="Project Actions">
         {actions.map((choice) => {
           const issue = projectManageIssue(life, detailed, choice);
@@ -414,7 +415,7 @@ export function HobbyPageView({ life, page, detail, go }: { life: Life; page: Ho
         <MenuRow title="Share a Creative Project" icon="art" opensDialog onClick={() => { clearMessage(); setSharing(true); }} />
         {presentations.map(({ guest, year, reaction }) => <MenuRow key={guest.id} title={guest.name} detail={`${year} · ${reaction}`} />)}
       </Section>}
-      {sharing && <ProjectShareDialog life={life} project={item} onDismiss={() => setSharing(false)} />}
+      {sharing && canOpenCatalogDetails(life) && <ProjectShareDialog life={life} project={item} onDismiss={() => setSharing(false)} />}
     </>;
   }
 

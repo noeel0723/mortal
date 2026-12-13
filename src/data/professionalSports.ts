@@ -1,4 +1,4 @@
-import { cityCatalog, cityIdFor, cityIds } from './geography.ts';
+import { footballClub, legacyFootballClub } from './footballWorld.ts';
 import type { City } from './geography.ts';
 import { skills } from './skills.ts';
 import type { SkillId } from './skills.ts';
@@ -21,7 +21,10 @@ const football = {
   weights: { skill: .53, athleticism: .20, discipline: .13, health: .14 },
   prime: { from: 24, to: 30, variation: 2, decline: 1.15 },
   competition: 'team',
-  contract: { years: 2, annualSalary: 3_200_000, weeklyHours: 40 },
+  // `years` is the Phase 1 default and renewal term. New club offers vary between min and max years.
+  contract: { years: 2, minYears: 1, maxYears: 3, weeklyHours: 40 },
+  academy: { minAge: 12, maxAge: 17, minimumSkill: 20, minimumHealth: 40, trainingLimit: 3, historyLimit: 8 },
+  scouting: { minAge: 15, minimumSkill: 30, maxInterests: 3 },
 } as const;
 
 // Only the team-contract model is playable. Future individual or combat
@@ -29,13 +32,6 @@ const football = {
 export const professionalSports = { football } as const;
 export type ProfessionalSport = keyof typeof professionalSports;
 
-const organizations = new Map(cityIds.map((id) => {
-  const { name: city, identity, countryId: country } = cityCatalog[id];
-  const name = country === 'id' ? `PS ${identity}` :
-    country === 'veyra' || country === 'gb' ? `${identity} Athletic` : `${identity} FC`;
-  const organization = { id: `football:${id}`, sport: football.id, city, country, name };
-  return [organization.id, organization] as const;
-}));
-
-export const sportsOrganization = (id: string) => organizations.get(id);
-export const localFootballClub = (city: City) => organizations.get(`football:${cityIdFor(city)}`)!;
+// Phase 1 organizations (`football:<cityId>`) resolve through the football world catalog.
+export const sportsOrganization = (id: string) => footballClub(id);
+export const localFootballClub = (city: City) => legacyFootballClub(city);

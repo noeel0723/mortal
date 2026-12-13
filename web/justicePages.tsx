@@ -18,7 +18,7 @@ import { formatOutcomeDescription, formatOutcomeTitle } from '../src/outcomePres
 import type { Emoji } from '../src/theme/tokens';
 import { useGame } from './browserStore';
 import { DetailDialog, ResultDialogBars } from './detailDialog';
-import { FlatDirectory, MenuRow } from './playDirectory';
+import { canOpenCatalogDetails, CatalogProfile, FlatDirectory, MenuRow } from './playDirectory';
 import { Portrait } from './portraits';
 import { prisonSentenceRows } from './prisonPages';
 import { LivingLawDirectory } from './livingLawPages';
@@ -191,31 +191,35 @@ function CasePage({ life, legalCase, incident, go }: { life: Life; legalCase: Le
   const duty = stage === 'encounter' ? 'police-duty' : stage === 'court' ? 'judicial-duty' : undefined;
   const official = useMemo(() => duty && makeNpc(life, `${legalCase.id}-${duty}`, 41, 'Acquaintance', undefined, { city: incident.city }),
     [duty, incident.city, legalCase.id, life]);
-  return <section className="legal-case-profile" aria-label="Legal case details">
-    {official && <div className="legal-official detail-identity">
-      <Portrait appearance={official.appearance} age={official.age} gender={official.gender} context={duty} />
-      <div><strong>{official.name}</strong><div>{duty === 'police-duty' ? 'Police Officer' : 'Presiding Judge'}</div></div>
-    </div>}
-    <Rows items={[
-      { label: 'Case', value: legalCase.id },
-      { label: 'Offense', value: offense.title },
-      { label: 'Severity', value: offenseSeverity[offense.severity] },
-      { label: 'Jurisdiction', value: location(incident) },
-      { label: 'Incident', value: `${incident.year} · Age ${incident.age}` },
-      { label: 'Legal process', value: legalCase.track === 'adult' ? 'Adult' : legalCase.track === 'juvenile' ? 'Juvenile' : 'Child and caregiver review' },
-      { label: 'Status', value: stageTitles[stage] },
-      ...((stage === 'charged' || stage === 'court' || plea) ? [{ label: 'Charge', value: offense.title }] : []),
-      ...(result && !plea && result.verdict !== 'ended' ? [{ label: 'Charge', value: 'No formal charge' }] : []),
-      ...(stage === 'encounter' ? [{ label: 'Police office', value: legalInstitution(incident.city, 'police') }] : []),
-      ...((stage === 'charged' || stage === 'court' || plea) ? [{ label: 'Court', value: legalInstitution(incident.city, 'court') }] : []),
-      ...(counsel ? [{ label: 'Representation', value: counselTitles[counsel.tier] }, { label: 'Legal fee', value: money(counsel.fee) }] : []),
-      ...(plea ? [{ label: 'Response to charge', value: plea === 'accept' ? 'Accepted' : 'Contested' }] : []),
-      ...(result ? [{ label: 'Verdict', value: verdictTitles[result.verdict] }, { label: 'Resolution year', value: result.year },
-        { label: 'Disposition', value: sentenceTitles[result.sentence] }] : []),
-      ...(relief ? [{ label: 'Disclosure relief', value: `${relief.granted ? 'Granted' : 'Declined'} in ${relief.year}` }] : []),
-    ]} />
+  return <section aria-label="Legal case">
+    <CatalogProfile key={legalCase.id} life={life} label="Case profile" title={offense.title} icon="court"
+      detail={`${caseOutcome(legalCase)} · ${incident.city}`} category="Justice"
+      description="Review the incident, your current legal status, and any decision already recorded." details={<>
+        {official && <div className="legal-official detail-identity">
+          <Portrait appearance={official.appearance} age={official.age} gender={official.gender} context={duty} />
+          <div><strong>{official.name}</strong><div>{duty === 'police-duty' ? 'Police Officer' : 'Presiding Judge'}</div></div>
+        </div>}
+        <Rows items={[
+          { label: 'Case', value: legalCase.id },
+          { label: 'Offense', value: offense.title },
+          { label: 'Severity', value: offenseSeverity[offense.severity] },
+          { label: 'Jurisdiction', value: location(incident) },
+          { label: 'Incident', value: `${incident.year} · Age ${incident.age}` },
+          { label: 'Legal process', value: legalCase.track === 'adult' ? 'Adult' : legalCase.track === 'juvenile' ? 'Juvenile' : 'Child and caregiver review' },
+          { label: 'Status', value: stageTitles[stage] },
+          ...((stage === 'charged' || stage === 'court' || plea) ? [{ label: 'Charge', value: offense.title }] : []),
+          ...(result && !plea && result.verdict !== 'ended' ? [{ label: 'Charge', value: 'No formal charge' }] : []),
+          ...(stage === 'encounter' ? [{ label: 'Police office', value: legalInstitution(incident.city, 'police') }] : []),
+          ...((stage === 'charged' || stage === 'court' || plea) ? [{ label: 'Court', value: legalInstitution(incident.city, 'court') }] : []),
+          ...(counsel ? [{ label: 'Representation', value: counselTitles[counsel.tier] }, { label: 'Legal fee', value: money(counsel.fee) }] : []),
+          ...(plea ? [{ label: 'Response to charge', value: plea === 'accept' ? 'Accepted' : 'Contested' }] : []),
+          ...(result ? [{ label: 'Verdict', value: verdictTitles[result.verdict] }, { label: 'Resolution year', value: result.year },
+            { label: 'Disposition', value: sentenceTitles[result.sentence] }] : []),
+          ...(relief ? [{ label: 'Disclosure relief', value: `${relief.granted ? 'Granted' : 'Declined'} in ${relief.year}` }] : []),
+        ]} />
+        {prison && <section className="detail-bond"><h3>Sentence</h3><Rows items={prisonSentenceRows(life, prison)} /></section>}
+      </>} />
     {prison && <>
-      <Rows items={prisonSentenceRows(life, prison)} />
       <FlatDirectory label="Incarceration details">
         <MenuRow title={prison.exit ? 'Sentence Details' : 'Open Prison'} icon="court" chevron onClick={() =>
           prison.exit ? go('prison-sentence', `${prison.sentence}~case~${legalCase.id}`) : go('prison')} />
@@ -252,7 +256,7 @@ function CasePage({ life, legalCase, incident, go }: { life: Life; legalCase: Le
           onClick={canReview ? () => { clearMessage(); setSelection({ kind: 'payment', obligation: obligation.id }); } : undefined} />;
       })}
     </FlatDirectory>}
-    {selection?.kind === 'representation' && <DetailDialog title="Legal Representation"
+    {canOpenCatalogDetails(life) && selection?.kind === 'representation' && <DetailDialog title="Legal Representation"
       description={`Review who can represent you through ${legalInstitution(incident.city, 'aid')}. Fees depend on the option you choose.`} titleIcon={<Icon name="support" />}
       eventCategory="Justice" variant="crime" onDismiss={dismiss}>
       <div className="crime-confirm">
@@ -277,7 +281,7 @@ function CasePage({ life, legalCase, incident, go }: { life: Life; legalCase: Le
         {problem && <p className="recreation-notice recreation-notice--error" role="alert">{problem}</p>}
       </div>
     </DetailDialog>}
-    {selection?.kind === 'hearing' && <DetailDialog title="Court Hearing"
+    {canOpenCatalogDetails(life) && selection?.kind === 'hearing' && <DetailDialog title="Court Hearing"
       description={`The court in ${incident.city} will review the ${offense.title.toLowerCase()} charge before deciding the case.`} mode="confirmation" eventCategory="Justice" variant="crime"
       titleIcon={<Icon name="court" />} onDismiss={dismiss}>
       <div className="crime-confirm">
@@ -291,7 +295,7 @@ function CasePage({ life, legalCase, incident, go }: { life: Life; legalCase: Le
         </div>
       </div>
     </DetailDialog>}
-    {payment && <DetailDialog title={`${obligationRemaining(payment) > 0 && !life.character.causeOfDeath ? 'Pay ' : ''}${penaltyTitle[payment.kind]}`}
+    {payment && canOpenCatalogDetails(life) && <DetailDialog title={`${obligationRemaining(payment) > 0 && !life.character.causeOfDeath ? 'Pay ' : ''}${penaltyTitle[payment.kind]}`}
       description={obligationRemaining(payment) > 0 ? `${money(obligationRemaining(payment))} remains on this legal obligation.` : 'This obligation has no remaining balance. You can review its payment record.'} mode="selection"
       titleIcon={<Icon name="bank" />} eventCategory="Justice" variant="crime" onDismiss={dismiss}>
       <LegalPayment life={life} legalCase={legalCase} obligation={payment} close={dismiss} />

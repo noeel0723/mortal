@@ -21,7 +21,7 @@ import { money } from '../src/i18n/en';
 import { useGame } from './browserStore';
 import { DetailDialog } from './detailDialog';
 import { PetPortrait } from './petPortrait';
-import { FlatDirectory, MenuRow, PageMeter } from './playDirectory';
+import { canOpenCatalogDetails, FlatDirectory, MenuRow, PageMeter, PrimaryCatalog } from './playDirectory';
 import type { Navigate } from './playPages';
 import { Button, Feedback, Icon, Rows } from './ui';
 import { VeterinaryPage, VeterinaryRecords } from './veterinaryPages';
@@ -411,17 +411,17 @@ function OwnedPetProfile({ life, pet, detail, go }: { life: Life; pet: Pet; deta
     : undefined;
 
   return <>
-    <PetSection title="Pet">
-      <MenuRow
-        title={pet.name}
-        detail={summaryDetail}
-        avatar={<PetPortrait species={pet.species} breedId={pet.breedId} sex={pet.sex} variant={pet.variant} size="compact" label={`Portrait of ${pet.name}`} />}
-        opensDialog
-        onClick={() => setDialog('details')}>
-        {owned && <PageMeter label="Relationship" value={pet.relationship} />}
-      </MenuRow>
-      {urgentHealthNote && <p className="pet-profile-alert" role="status">{urgentHealthNote}</p>}
-    </PetSection>
+    <PrimaryCatalog
+      label="Pet profile"
+      title={pet.name}
+      detail={summaryDetail}
+      avatar={<PetPortrait species={pet.species} breedId={pet.breedId} sex={pet.sex} variant={pet.variant} size="compact" label={`Portrait of ${pet.name}`} />}
+      opensDialog
+      disabled={!canOpenCatalogDetails(life)}
+      onClick={() => setDialog('details')}>
+      {owned && <PageMeter label="Relationship" value={pet.relationship} />}
+    </PrimaryCatalog>
+    {urgentHealthNote && <p className="pet-profile-alert" role="status">{urgentHealthNote}</p>}
 
     {owned && actionable && local && allowedActions.length > 0 && <PetSection title={exotic ? 'Sanctuary Visits' : 'Interactions'}>
       {allowedActions.map((interaction) => {
@@ -441,10 +441,6 @@ function OwnedPetProfile({ life, pet, detail, go }: { life: Life; pet: Pet; deta
 
     {showVeterinarySection && <PetSection title={exotic ? 'Managed Sanctuary Care' : 'Veterinary Care'}>
       {exotic && <p className="pet-profile-note">Food, habitat maintenance, enrichment, and veterinary care are handled automatically by the licensed wildlife sanctuary.</p>}
-      {conditions.map((condition) => <div className="pet-condition-banner" key={condition.id}>
-        <span className="pet-hint">{petConditions[condition.id].label} · {petSeverityLabels[petConditionSeverity(condition)]} · Since {condition.onsetYear}</span>
-        <PageMeter label="Recovery" value={condition.recovery} />
-      </div>)}
       {!exotic && veterinary && <MenuRow icon="medical" title="Veterinarian"
         detail={conditions.length > 0 ? 'Get diagnosis and recommended treatment' : 'Checkup and routine care'}
         chevron onClick={() => go('veterinarian', `${pet.id}~profile~${detail}`)} />}
@@ -467,7 +463,7 @@ function OwnedPetProfile({ life, pet, detail, go }: { life: Life; pet: Pet; deta
         disabled={busy} opensDialog onClick={() => setDialog('rehome')} />}
     </PetSection>}
 
-    {dialog === 'details' && <DetailDialog title="More Details"
+    {dialog === 'details' && canOpenCatalogDetails(life) && <DetailDialog title={`${pet.name} · Profile`}
       description={`Review ${pet.name}’s care, ownership, and history.`} mode="details" eventCategory="Pets" titleIcon={<Icon name="pet" />} onDismiss={close}>
       <div className="detail-identity contact-profile-identity">
         <PetPortrait species={pet.species} breedId={pet.breedId} sex={pet.sex} variant={pet.variant} size="standard" label={`Portrait of ${pet.name}`} />
@@ -498,6 +494,13 @@ function OwnedPetProfile({ life, pet, detail, go }: { life: Life; pet: Pet; deta
         <PageMeter label="Happiness" value={pet.happiness} />
         <PageMeter label={`Relationship · ${petBond(pet.relationship)}`} value={pet.relationship} />
       </section>
+      {!!conditions.length && <section className="detail-bond">
+        <h3>Current Conditions</h3>
+        {conditions.map((condition) => <div className="pet-condition-banner" key={condition.id}>
+          <span className="pet-hint">{petConditions[condition.id].label} · {petSeverityLabels[petConditionSeverity(condition)]} · Since {condition.onsetYear}</span>
+          <PageMeter label="Recovery" value={condition.recovery} />
+        </div>)}
+      </section>}
       {owned && <section className="detail-bond">
         <h3>Care Needs</h3>
         {(Object.keys(petNeeds) as (keyof typeof petNeeds)[]).map((need) =>
@@ -533,7 +536,7 @@ function OwnedPetProfile({ life, pet, detail, go }: { life: Life; pet: Pet; deta
       </section>
     </DetailDialog>}
 
-    {transfer && dialog === 'transfer' && <DetailDialog title={`Transfer ownership of ${pet.name}?`}
+    {transfer && dialog === 'transfer' && canOpenCatalogDetails(life) && <DetailDialog title={`Transfer ownership of ${pet.name}?`}
       description={owner === 'self' ? 'Your chosen family member will become the owner and pay for future care.' : `${petOwnerName(life, pet)} will transfer ownership to you. You’ll be responsible for future care costs.`} mode="confirmation" eventCategory="Pets" titleIcon={<Icon name="pet" />} onDismiss={close}>
       {owner === 'self' && <label className="pet-recipient">New owner<select value={recipient} onChange={(event) => setRecipient(event.target.value)}>
         {recipients.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
@@ -543,9 +546,9 @@ function OwnedPetProfile({ life, pet, detail, go }: { life: Life; pet: Pet; deta
         void dispatch({ type: 'transfer-pet', pet: pet.id, recipient, confirmed: true }).then((ok) => { if (ok) close(); });
       }}>Confirm Transfer</Button>
     </DetailDialog>}
-    {manage && dialog === 'rename' && <RenamePetDialog pet={pet} close={close} />}
-    {manage && dialog === 'rehome' && <RehomePetDialog pet={pet} close={close} />}
-    {actionable && dialog === 'train' && <TrainPetDialog life={life} pet={pet} close={close} act={act} />}
+    {manage && dialog === 'rename' && canOpenCatalogDetails(life) && <RenamePetDialog pet={pet} close={close} />}
+    {manage && dialog === 'rehome' && canOpenCatalogDetails(life) && <RehomePetDialog pet={pet} close={close} />}
+    {actionable && dialog === 'train' && canOpenCatalogDetails(life) && <TrainPetDialog life={life} pet={pet} close={close} act={act} />}
   </>;
 }
 

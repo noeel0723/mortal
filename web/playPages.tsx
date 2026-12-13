@@ -108,13 +108,14 @@ import { AppearancePage, Portrait, webFittedOutfitLabels } from './portraits';
 import { GiftPicker } from './giftPicker';
 import { DetailDialog } from './detailDialog';
 import { FootballCareerPage, ProfessionalSportsPage, SpecialCareersPage, SportsHistoryPage } from './sportsPages';
+import { FootballAcademyPage, FootballClubsPage } from './footballDevelopmentPages';
 import { currentSportsContract } from '../src/engine/sportsTypes';
 import { basicAppointment, clinicalAppointment, doctorAppointments, doctorCases, doctorRoute, doctorServiceIds, doctorServices,
   emergencyDoctorService, medicalCostRows } from './doctorCare';
 import type { Appointment, DoctorSelection } from './doctorCare';
 import { DatingDialog } from './datingDialog';
 import { Button, Feedback, Icon, Rows } from './ui';
-import { FlatDirectory, MenuRow, PageMeter } from './playDirectory';
+import { canOpenCatalogDetails, CatalogProfile, FlatDirectory, MenuRow, PageMeter, PrimaryCatalog } from './playDirectory';
 import { FreelanceGigsPage, OccupationPage } from './occupationPages';
 import { VacationPage } from './travelPages';
 import { MigrationPage } from './migrationPages';
@@ -137,6 +138,8 @@ export const pageTitles = {
   'special-careers': 'Special Careers',
   'professional-sports': 'Professional Sports',
   'football-career': 'Football',
+  'football-clubs': 'Football Clubs',
+  'football-academy': 'Youth Academy',
   'sports-history': 'Sports Career History',
   'freelance-gigs': 'Freelance Gigs',
   'career-info': 'Career Details',
@@ -257,6 +260,15 @@ export type GamePage = keyof typeof pageTitles;
 export type Navigate = (page: GamePage, detail?: string, replace?: boolean) => void;
 type DetailPage = Exclude<GamePage, 'journal'>;
 
+const isAcademyHistory = (detail?: string) =>
+  detail === 'academy-overview' || detail === 'football-academy' || detail === 'football-academy~career';
+
+type CompactPolicyTopic = 'policy-tax' | 'policy-employment' | 'policy-pension';
+
+function isCompactPolicyTopic(page: GamePage): page is CompactPolicyTopic {
+  return page === 'policy-tax' || page === 'policy-employment' || page === 'policy-pension';
+}
+
 export function backgroundPage(page: GamePage): GamePage {
   if (page === 'career-info') return 'career';
   if (page === 'person-info') return 'person';
@@ -264,6 +276,7 @@ export function backgroundPage(page: GamePage): GamePage {
   if (page === 'class-person-info') return 'class-person';
   if (page === 'work-person-info') return 'work-person';
   if (page === 'institution-info') return 'education';
+  if (isCompactPolicyTopic(page)) return 'national-policies';
   return page;
 }
 
@@ -295,6 +308,8 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'special-careers': 'career',
   'professional-sports': 'special-careers',
   'football-career': 'professional-sports',
+  'football-clubs': 'football-career',
+  'football-academy': 'football-career',
   'sports-history': 'football-career',
   jobs: 'career',
   'part-time-jobs': 'career',
@@ -465,7 +480,9 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if (page === 'reproductive-care' && (detail === 'journal' || detail === 'player-profile')) parent = detail;
   const [detailId, origin, subpage, clubOrigin] = detail?.split('~') ?? [];
   if (page === 'football-career' && (detail === 'career' || currentSportsContract(life))) parent = 'career';
+  if (page === 'football-academy' && detail === 'career') parent = 'career';
   if (page === 'sports-history' && detail === 'career-history') parent = 'career-history';
+  if (page === 'sports-history' && detailId === 'football-academy') parent = 'football-academy';
   if (page === 'skill' && origin === 'football-career') parent = 'football-career';
   let hobbyBackDetail: string | undefined;
   if (page === 'hobby-profile' && origin && origin !== 'my') {
@@ -549,7 +566,8 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if (trainingCategory) parent = 'skill-training';
   const wellbeingBackDetail = ((page === 'gym' || page === 'diet') && detail === 'statistics') ||
     (page === 'local-library' && detail === 'mind-body~statistics') ? 'statistics' : undefined;
-  const parentDetail = hobbyBackDetail ?? petBackDetail ?? wellbeingBackDetail ?? (page === 'pet-breed' ? petBreedFor(detail)?.species :
+  const footballBackDetail = page === 'sports-history' && detail === 'football-academy~career' ? 'career' : undefined;
+  const parentDetail = hobbyBackDetail ?? petBackDetail ?? wellbeingBackDetail ?? footballBackDetail ?? (page === 'pet-breed' ? petBreedFor(detail)?.species :
     vacationFromWorld ? 'world' : doctorBack ? doctorBack.returnDetail : accessoriesBack ? detail?.slice(7) :
     page === 'world-city' && origin === 'job' ? [subpage, clubOrigin].filter(Boolean).join('~') :
     clubMember ? `${subpage}~${clubOrigin}~members` : clubTab ? `${detailId}~${origin}` :
@@ -562,6 +580,10 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
           page === 'acquaintance-group' ? detailId === 'travel' ? origin?.split(':')[0] : acquaintanceSource(detailId) :
           acquaintanceParent ? [acquaintanceParent, subpage].filter(Boolean).join('~') : trainingCategory);
   const titleFor = (target: GamePage, value?: string) => {
+    if (target === 'football-clubs' && value === 'trials') return 'Professional Trials';
+    if (target === 'football-clubs' && value === 'scouting') return 'Scouting Interest';
+    if (target === 'sports-history' && value === 'seasons') return 'Season Records';
+    if (target === 'sports-history' && isAcademyHistory(value)) return 'Academy History';
     const petTitle = petPageTitle(life, target, value);
     if (petTitle) return petTitle;
     if (target === 'accessories' && value === 'outfit') return 'Outfit';
@@ -998,11 +1020,10 @@ function SchoolPage({ life, go, showingDetails }: { life: Life; go: Navigate; sh
   const originalCampus = isSchoolStage(enrollment.level) && enrollment.institutionId === schoolCampuses(life.character.city, enrollment.level)[0].id;
   const name = originalCampus ? institutionCard(life, enrollment).name : institutionName(enrollment.institutionId);
   return <>
-    <div className="school-summary">
-      <MenuRow icon="school" title={name} detail={stage} opensDialog onClick={() => go('institution-info')}>
-        {enrollment.performanceRecorded ? <PageMeter label="Grades" value={enrollment.performance} /> : gradeLabel(enrollment)}
-      </MenuRow>
-    </div>
+    <PrimaryCatalog label="Current school" icon="school" title={name} detail={stage} opensDialog
+      disabled={!canOpenCatalogDetails(life)} onClick={() => go('institution-info')}>
+      {enrollment.performanceRecorded ? <PageMeter label="Grades" value={enrollment.performance} /> : gradeLabel(enrollment)}
+    </PrimaryCatalog>
     <ActiveSchoolClub enrollment={enrollment} go={go} />
     <h2 className="school-section-title">School Actions</h2>
     <FlatDirectory label="School actions">
@@ -1017,7 +1038,7 @@ function SchoolPage({ life, go, showingDetails }: { life: Life; go: Navigate; sh
       {life.character.age >= policies.education.leaving && <MenuRow icon="decline" title="Drop Out" detail="Leave your current school enrollment." chevron onClick={() => go('withdraw')} />}
     </FlatDirectory>
     {enrollment.tuition > 0 && fees.length > 0 && <PageGroup title="Funding"><ControlRows controls={fees} go={go} /></PageGroup>}
-    {showingDetails && <DetailDialog title="Institution Details"
+    {showingDetails && canOpenCatalogDetails(life) && <DetailDialog title="Institution Details"
       description={`Review your current enrollment and academic progress at ${name}.`} mode="details" eventCategory="Education" titleIcon={<Icon name="school" />} onDismiss={() => go('education', undefined, true)}>
       <div className="detail-identity"><span className="play-row-icon"><Icon name="school" /></span>
         <div><strong>{name}</strong><p>{stage}</p></div>
@@ -1806,10 +1827,10 @@ function TransactionConfirm({ selection, description, asset, close }: {
   </DetailDialog>;
 }
 
-function VehicleConfirmDialog({ vehicleName, icon, control, close, onConfirm }: {
-  vehicleName: string; icon: 'car' | 'motorcycle'; control: AssetControl; close: () => void; onConfirm: (action: Action) => void;
+function VehicleConfirmDialog({ vehicleName, icon, control, close }: {
+  vehicleName: string; icon: 'car' | 'motorcycle'; control: AssetControl; close: () => void;
 }) {
-  const { busy } = useGame();
+  const { busy, dispatch } = useGame();
   const info = control.confirm!;
   return <DetailDialog title={info.title}
     description={info.summary} mode="confirmation" eventCategory="Vehicles" titleIcon={<Icon name={icon} />} onDismiss={close}>
@@ -1821,7 +1842,7 @@ function VehicleConfirmDialog({ vehicleName, icon, control, close, onConfirm }: 
     <div className="vehicle-confirm-actions">
       <Button icon="accept" kind="primary" disabled={busy} onClick={() => {
         close();
-        onConfirm(control.action);
+        void dispatch(control.action);
       }}>Confirm</Button>
     </div>
   </DetailDialog>;
@@ -1836,31 +1857,42 @@ function WealthPage({ life, page, detail, go }: { life: Life; page: 'banking' | 
     return <MenuRow key={item.label} title={item.label} icon={item.icon}
       detail={issue ?? item.detail} disabled={busy || !!issue} opensDialog onClick={() => select(item)} />;
   });
-  const modal = selected && <TransactionConfirm selection={selected}
+  const modal = selected && canOpenCatalogDetails(life) && <TransactionConfirm selection={selected}
     description={financeConfirmationDescription(life, selected.action)}
     close={() => select(null)} />;
   if (page === 'banking') {
     const history = savingsHistory(life);
     return <>
-      <PageGroup title="Account"><Rows items={savingsRows(life)} /></PageGroup>
+      <CatalogProfile key={page} life={life} label="Savings account" title="Savings Account" icon="bank"
+        detail={`${money(life.character.bank)} available to transfer`} value={money(life.wealth.savings)} category="Banking"
+        description="Review your savings balance, interest rate, and lifetime interest." details={<Rows items={savingsRows(life)} />} />
       <PageGroup title="Transfer">
         <div className="play-group-inset field-grid"><label>Amount in dollars<input type="text" inputMode="numeric" maxLength={11} placeholder="0"
           value={amount} disabled={busy} onChange={(event) => setAmount(event.target.value)} /></label></div>
         {rows(savingsControls(life, parseCashAmount(amount)))}
       </PageGroup>
-      {history.length > 0 && <PageGroup title="Savings History"><Rows items={history} /></PageGroup>}
+      {history.length > 0 && <details className="catalog-history"><summary>Savings History</summary><Rows items={history} /></details>}
       {modal}
     </>;
   }
   if (page === 'loans') {
     const model = loanView(life);
     return <>
-      <PageGroup title="Credit"><Rows items={model.credit} /></PageGroup>
-      {model.offer ? <PageGroup title="Fixed-Rate Loan Offer"><Rows items={model.offer.rows} />{rows(model.offer.controls)}</PageGroup> :
+      <CatalogProfile key={page} life={life} label="Credit profile" title="Credit Profile" icon="bank"
+        value={model.credit[0]?.value} category="Finances" description="Review your credit score and unpaid obligations."
+        details={<Rows items={model.credit} />} />
+      {model.offer ? <>
+        <CatalogProfile life={life} label="Current loan offer" title="Fixed-Rate Loan Offer" icon="work" category="Finances"
+          description="Review the current rate, term, and repayment schedule." details={<Rows items={model.offer.rows} />} />
+        <FlatDirectory label="Loan offer actions">{rows(model.offer.controls)}</FlatDirectory>
+      </> :
         <PageGroup title="Apply for a Personal Loan">{rows(model.applications)}</PageGroup>}
-      {model.loans.map((item) => <PageGroup key={item.title} title={item.title}>
-        <Rows items={item.rows} />{rows(item.controls)}{!!item.history.length && <Rows items={item.history} />}
-      </PageGroup>)}
+      {model.loans.map((item) => <section key={item.id} aria-label={item.title}>
+        <CatalogProfile life={life} label="Loan details" title={item.title} icon="receipt" detail={item.status} value={money(item.balance)}
+          category="Finances" description="Review this loan’s balance, terms, and upcoming obligations." details={<Rows items={item.rows} />} />
+        {!!item.controls.length && <FlatDirectory label="Loan payments">{rows(item.controls)}</FlatDirectory>}
+        {!!item.history.length && <details className="catalog-history"><summary>Payment History</summary><Rows items={item.history} /></details>}
+      </section>)}
       {modal}
     </>;
   }
@@ -1869,11 +1901,14 @@ function WealthPage({ life, page, detail, go }: { life: Life; page: 'banking' | 
     const action = { type: 'retire' } as const;
     const control = careerControl(life, action, 'Retire', 'retire');
     return <>
-      <PageGroup title={`${life.world.country} Pension`}><Rows items={model.rows} />
-        {life.career.retiredYear === null && !activePrison(life) && <MenuRow title="Retire" icon="retire" detail={control.issue ?? 'Ends employment and opens eligible pension payments.'}
-          disabled={busy || !!control.issue} opensDialog onClick={() => select({ label: 'Retire', detail: 'This ends employment permanently.', action })} />}
-      </PageGroup>
-      {model.history.length > 0 && <PageGroup title="Contribution History"><Rows items={model.history} /></PageGroup>}
+      <CatalogProfile key={page} life={life} label="Pension profile" title={`${life.world.country} Pension`} icon="retire"
+        detail={model.status} category="Finances" description="Review your contributions, estimated pension, and payments."
+        details={<Rows items={model.rows} />} />
+      {life.career.retiredYear === null && !activePrison(life) && <FlatDirectory label="Retirement actions">
+        <MenuRow title="Retire" icon="retire" detail={control.issue ?? 'Ends employment and opens eligible pension payments.'}
+          disabled={busy || !!control.issue} opensDialog onClick={() => select({ label: 'Retire', detail: 'This ends employment permanently.', action })} />
+      </FlatDirectory>}
+      {model.history.length > 0 && <details className="catalog-history"><summary>Contribution History</summary><Rows items={model.history} /></details>}
       {modal}
     </>;
   }
@@ -1881,7 +1916,12 @@ function WealthPage({ life, page, detail, go }: { life: Life; page: 'banking' | 
     const instrument = findFund(detail);
     if (!instrument) return <p className="play-empty">This fund is unavailable.</p>;
     const model = fundView(life, instrument);
-    return <><PageGroup title="Holding"><Rows items={model.rows} /></PageGroup><PageGroup title="Buy Units">{rows(model.buy)}</PageGroup>
+    return <>
+      <CatalogProfile key={instrument} life={life} label="Investment holding" title={investmentName(life, instrument)}
+        icon={instrument === 'government-bonds' ? 'bonds' : 'harder'} detail={`${model.units} held · ${money(model.price)}/unit`}
+        value={money(model.value)} category="Finances" description="Review your position, purchase costs, and gains or losses."
+        details={<Rows items={model.rows} />} />
+      <PageGroup title="Buy Units">{rows(model.buy)}</PageGroup>
       {!!model.sell.length && <PageGroup title="Sell Units">{rows(model.sell)}</PageGroup>}{modal}</>;
   }
   return <PageGroup title={`${life.world.country} Funds`}>{funds(life).map((item) => <MenuRow key={item.id} title={item.name} icon={item.icon}
@@ -1891,7 +1931,6 @@ function WealthPage({ life, page, detail, go }: { life: Life; page: 'banking' | 
 function OwnedDetail({ life, id }: { life: Life; id?: string }) {
   const [selected, select] = useState<AssetControl | { label: string; detail?: string; action: Action } | null>(null);
   const [showVehicleInfo, setShowVehicleInfo] = useState(false);
-  const [result, setResult] = useState<string>();
   const { busy, dispatch } = useGame();
   const item = ownedListings(life, true).find(({ ownershipId }) => ownershipId === id);
   if (!item) return <p className="play-empty">This ownership record is unavailable.</p>;
@@ -1904,22 +1943,20 @@ function OwnedDetail({ life, id }: { life: Life; id?: string }) {
     item.needsRepair ? 'Needs repair' : details.conditionInfo.label,
     yearsLabel,
   ].filter(Boolean).join(' · ');
-  const runAction = (action: Action) => {
-    setResult(undefined);
-    void dispatch(action).then((ok) => {
-      if (!ok) return;
-      const current = useGame.getState().slot?.life;
-      if (current && current.notices.length === 0) {
-        setResult(current.journal.at(-1)?.text);
-      }
-    });
-  };
   return <>
     {details.house ? (
-      <PageGroup title={item.listing.name}>
-        <div className="asset-preview"><AssetImage listing={item.listing} large /></div>
-        <Rows items={details.displayRows} />
-      </PageGroup>
+      <CatalogProfile key={item.ownershipId} life={life} label="Property profile" title={item.listing.name}
+        detail={item.sale ? `Sold in ${item.sale.year}` : item.city} icon="home"
+        avatar={<AssetImage listing={item.listing} />} category="Properties"
+        description={`Review the condition, ownership, and household details for ${item.listing.name}.`}
+        details={<>
+          <div className="asset-preview vehicle-dialog-preview"><AssetImage listing={item.listing} large /></div>
+          <Rows items={details.displayRows} />
+          {!!details.household.length && <section className="detail-bond"><h3>Household</h3><Rows items={details.household} /></section>}
+          {!!details.rentalRows.length && <section className="detail-bond"><h3>Rental</h3><Rows items={details.rentalRows} /></section>}
+        </>}>
+        {!item.sale && <PageMeter label="Condition" value={details.conditionInfo.value} />}
+      </CatalogProfile>
     ) : (
       <PageGroup title={isMotorcycle ? 'Motorcycle' : 'Vehicle'}>
         <MenuRow
@@ -1933,27 +1970,23 @@ function OwnedDetail({ life, id }: { life: Life; id?: string }) {
         </MenuRow>
       </PageGroup>
     )}
-    {details.house && !!details.household.length && <PageGroup title="Household"><Rows items={details.household} /></PageGroup>}
     {!!details.controls.length && <PageGroup title={details.house ? 'Manage' : 'Actions'}>
       {details.controls.map((control) => {
         const immediate = control.action.type === 'drive-vehicle';
         return <MenuRow key={control.label} title={control.label} icon={control.icon}
           detail={control.issue ?? control.detail} disabled={busy || !!control.issue} opensDialog={!immediate}
-          onClick={() => immediate ? runAction(control.action) : select(control)} />;
+          onClick={() => immediate ? void dispatch(control.action) : select(control)} />;
       })}
-      {result && <div className="vehicle-action-feedback"><Feedback notice={result} /></div>}
     </PageGroup>}
     {!!details.driving.length && <PageGroup title={isMotorcycle ? 'Family Riders' : 'Family Drivers'}>{details.driving.map((control) => <MenuRow key={control.action.person}
       title={control.label} icon={control.icon} detail={control.issue ?? control.detail} disabled={busy || !!control.issue}
       opensDialog onClick={() => control.action.mode === 'teach' ? void dispatch(control.action) : select(control)} />)}</PageGroup>}
-    {!!details.rentalRows.length && <PageGroup title="Rental"><Rows items={details.rentalRows} /></PageGroup>}
-    {!!details.history.length && (details.house ?
-      <PageGroup title="Ownership History"><Rows items={details.history} /></PageGroup> :
+    {!!details.history.length &&
       <details className="vehicle-history-disclosure">
         <summary>Ownership History ({details.history.length})</summary>
         <Rows items={details.history} />
-      </details>)}
-    {!details.house && showVehicleInfo && !life.pending && !life.notices.length && (
+      </details>}
+    {!details.house && showVehicleInfo && canOpenCatalogDetails(life) && (
       <DetailDialog
         title={item.listing.name}
         description={item.sale ? `See the ownership record for the vehicle you sold in ${item.sale.year}.` : `Review the condition and ownership record of your ${item.listing.name}.`} mode="details"
@@ -1969,9 +2002,9 @@ function OwnedDetail({ life, id }: { life: Life; id?: string }) {
         {!!details.household.length && <Rows items={details.household} />}
       </DetailDialog>
     )}
-    {selected && ('confirm' in selected && selected.confirm ?
+    {selected && canOpenCatalogDetails(life) && ('confirm' in selected && selected.confirm ?
       <VehicleConfirmDialog vehicleName={item.listing.name} icon={isMotorcycle ? 'motorcycle' : 'car'}
-        control={selected} close={() => select(null)} onConfirm={runAction} /> :
+        control={selected} close={() => select(null)} /> :
       <TransactionConfirm selection={selected}
         description={assetConfirmationDescription(life, item.listing.name, selected.action) ?? selected.detail ?? `Review the terms before making changes to ${item.listing.name}.`}
         asset={{ category: details.house ? 'Properties' : 'Vehicles', icon: details.house ? 'home' : isMotorcycle ? 'motorcycle' : 'car' }}
@@ -1984,9 +2017,12 @@ function WorldCity({ life, city }: { life: Life; city: City }) {
   const { busy, dispatch } = useGame();
   const report = cityReport(life, city);
   return <>
-    <p className="play-empty">{report.description}</p>
-    <PageGroup title="City Indicators"><Rows items={report.rows} /></PageGroup>
-    <PageGroup title="Local Industry Demand"><Rows items={report.industries} /></PageGroup>
+    <CatalogProfile key={city} life={life} label="City profile" title={city} icon="world"
+      detail={report.current ? 'Current city' : countries[countryOf(city)].name} category="World"
+      description={report.description} details={<>
+        <Rows items={report.rows} />
+        <section className="detail-bond"><h3>Local Industry Demand</h3><Rows items={report.industries} /></section>
+      </>} />
     {!report.current && <PageGroup title="Relocation">
       <MenuRow title={`Move to ${city}`} icon="train" detail={report.issue ?? `Moving cost ${report.fee}`} opensDialog
         disabled={busy || !!report.issue} onClick={() => setConfirm(true)} />
@@ -1994,7 +2030,7 @@ function WorldCity({ life, city }: { life: Life; city: City }) {
     {report.places.filter(({ names }) => names.length).map(({ title, names }) => <PageGroup key={title} title={title}>
       {names.map((name) => <MenuRow key={name} title={name} />)}
     </PageGroup>)}
-    {confirm && <DetailDialog title="Confirm Relocation"
+    {confirm && canOpenCatalogDetails(life) && <DetailDialog title="Confirm Relocation"
       description={relocationDescription} mode="confirmation" eventCategory="Properties" titleIcon={<Icon name="home" />} onDismiss={() => setConfirm(false)}>
       {petHousingWarning(life, 'rent', true) && <p role="status">{petHousingWarning(life, 'rent', true)}</p>}
       <Rows items={[{ label: 'Moving cost', value: report.fee }]} />
@@ -2202,7 +2238,9 @@ function LifestyleRows({ items, life, confirm = false }: { items: ActivityContro
 function GymPage({ life }: { life: Life }) {
   const { workouts, plans, management, membership } = gymControls(life);
   return <>
-    {membership && <PageGroup title="Current Membership"><Rows items={[membership]} /></PageGroup>}
+    {membership && <CatalogProfile life={life} label="Gym membership" title={membership.label} icon="fitness"
+      detail="Current membership" category="Mind & Body"
+      description="Review where your membership is valid and when you pay for it." details={<Rows items={[membership]} />} />}
     <PageGroup title="Workouts"><LifestyleRows items={workouts} life={life} confirm /></PageGroup>
     <PageGroup title={membership ? 'Manage Membership' : 'Join a Gym'}>
       <LifestyleRows items={[...management, ...plans]} life={life} confirm />
@@ -2510,6 +2548,32 @@ function relationshipPaymentDescription(life: Life, contact: Contact, action: Ac
   }
 }
 
+function NationalPoliciesPage({ life, go, initialTopic }: { life: Life; go: Navigate; initialTopic?: CompactPolicyTopic }) {
+  const [selected, setSelected] = useState<CompactPolicyTopic>();
+  const topic = initialTopic ?? selected;
+  const showDetails = canOpenCatalogDetails(life);
+  const { city, country } = life.character;
+
+  return <>
+    <FlatDirectory label={`National policies for ${country}`}>
+      {(Object.keys(nationalPolicyPages) as NationalPolicyPage[]).map((section) => {
+        const opensDialog = isCompactPolicyTopic(section);
+        return <MenuRow key={section} title={nationalPolicyPages[section]} icon={policyIcons[section]}
+          chevron={!opensDialog} opensDialog={opensDialog} disabled={opensDialog && !showDetails}
+          onClick={() => isCompactPolicyTopic(section) ? setSelected(section) : go(section)} />;
+      })}
+    </FlatDirectory>
+    {topic && showDetails && <DetailDialog title={nationalPolicyPages[topic]} titleIcon={<Icon name={policyIcons[topic]} />}
+      eventCategory="National Policies" mode="details" showCategory={false} description={country}
+      onDismiss={() => {
+        setSelected(undefined);
+        if (initialTopic) go('national-policies', undefined, true);
+      }}>
+      <Rows items={nationalPolicyRows(city, topic)} />
+    </DetailDialog>}
+  </>;
+}
+
 export function PlayPage({ life, page, person, detail, go, home, newLife }: {
   life: Life; page: DetailPage; person?: Contact; detail?: string; go: Navigate; home: () => void; newLife: () => void;
 }) {
@@ -2584,8 +2648,15 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       return <ProfessionalSportsPage go={go} />;
     case 'football-career':
       return <FootballCareerPage life={life} go={go} />;
+    case 'football-clubs': {
+      const mode = detail === 'trials' || detail === 'scouting' ? detail : 'browse';
+      return <FootballClubsPage key={mode} life={life} mode={mode} />;
+    }
+    case 'football-academy':
+      return <FootballAcademyPage life={life} go={go} fromOccupation={detail === 'career'} />;
     case 'sports-history':
-      return <SportsHistoryPage life={life} />;
+      return <SportsHistoryPage key={detail} life={life}
+        scope={detail === 'seasons' ? 'seasons' : isAcademyHistory(detail) ? 'academy' : 'all'} />;
     case 'career-info': {
       const career = careerCard(life);
       const details = careerRows(life);
@@ -2630,24 +2701,24 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       const changedRole = roleStartedYear(job) > job.startedYear;
       const contracted = contractedWorkHours(life, jobDef, employer.city);
       const hourOptions = availableWorkHours(life, jobDef, employer.city);
-      const canShowCareerPopup = !!careerPopup && !life.pending && !life.notices.length;
+      const canShowCareerPopup = !!careerPopup && canOpenCatalogDetails(life);
       const roleSummary = [
         employer.name,
         money(jobAnnualSalary(life)),
         `${roleYears} ${roleYears === 1 ? 'year' : 'years'}`,
       ].filter(Boolean).join(' · ');
       return <>
-        <PageGroup title="Current Job">
-          <MenuRow
+          <PrimaryCatalog
+            label="Current job"
             icon={career.icon}
             title={career.title}
             detail={roleSummary}
             opensDialog
+            disabled={!canOpenCatalogDetails(life)}
             onClick={() => setCareerPopup('summary')}
           >
             <PageMeter label="Performance" value={job.performance} />
-          </MenuRow>
-        </PageGroup>
+          </PrimaryCatalog>
         {warnings.length > 0 && <section className="job-warnings" role="status" aria-label="Workplace warnings">
           {warnings.map((item) => <p key={item.label}><strong>{item.label}:</strong> {item.detail}</p>)}
         </section>}
@@ -2776,7 +2847,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
             <Button kind="plain" disabled={busy} onClick={() => setCareerPopup(undefined)}>Keep Working</Button>
           </div>
         </DetailDialog>}
-        {jobDetailsOpen && !life.pending && !life.notices.length && <DetailDialog title="Career Details"
+        {jobDetailsOpen && canOpenCatalogDetails(life) && <DetailDialog title="Career Details"
           description={`Review your performance at ${employer.name} alongside your education records.`} mode="details" eventCategory="Career" titleIcon={<Icon name="career" />} onDismiss={() => setJobDetailsOpen(false)}>
           <div className="detail-identity"><span className="play-row-icon"><Icon name={career.icon} /></span>
             <div><strong>{career.title}</strong>{career.detail && <p>{career.detail}</p>}</div>
@@ -2855,7 +2926,10 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       if (!listing) return <p className="play-empty">This vacancy is no longer available.</p>;
       const controls = vacancyActions(life, listing);
       return <>
-        <PageGroup title={listing.job.title}><Rows items={vacancyRows(listing, life)} /></PageGroup>
+        <CatalogProfile key={listing.id} life={life} label="Vacancy profile" title={listing.job.title} icon={jobIcon(listing.job)}
+          detail={`${listing.employer.name} · ${listing.employer.city}`} value={money(listing.salary)}
+          category="Career" description="Review the pay, work schedule, and qualifications for this opening."
+          details={<Rows items={vacancyRows(listing, life)} />} />
         {controls.length > 0 && <PageGroup title="Application"><ControlRows controls={controls} go={go} /></PageGroup>}
         {listing.employer.city !== character.city && character.age >= policies.legal.adulthood && <FlatDirectory label="Work location">
           <MenuRow icon="train" title="View Relocation Options" detail={`See costs and requirements for moving to ${listing.employer.city}.`} chevron
@@ -2890,7 +2964,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       return <>
         <PageGroup title="Career totals"><Rows items={[{ label: 'Lifetime gross earnings', value: money(lifetimeEarnings(life)) },
           { label: 'General experience', value: life.career.experience === 1 ? '1 year' : `${life.career.experience} years` }]} /></PageGroup>
-        {!!life.sports?.contracts.length && <FlatDirectory label="Sports career records">
+        {(!!life.sports?.contracts.length || !!life.sports?.football?.academyHistory?.length) && <FlatDirectory label="Sports career records">
           <MenuRow icon="trophy" title="Sports Career History" chevron onClick={() => go('sports-history', 'career-history')} />
         </FlatDirectory>}
         {credentials.length > 0 && <PageGroup title="Professional Credentials"><Rows items={credentials} /></PageGroup>}
@@ -2917,13 +2991,12 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       const institution = enrollment && institutionCard(life, enrollment);
       return <>
         {enrollment && institution ? <>
-          <PageGroup title="Enrollment">
-            <MenuRow icon={institution.icon} title={institution.name} detail={institution.detail} opensDialog onClick={() => go('institution-info')}>
+          <PrimaryCatalog label="Current enrollment" icon={institution.icon} title={institution.name} detail={institution.detail}
+            opensDialog disabled={!canOpenCatalogDetails(life)} onClick={() => go('institution-info')}>
               {enrollment.performanceRecorded ? <PageMeter label="Grades" value={enrollment.performance} /> : gradeLabel(enrollment)}
-            </MenuRow>
-          </PageGroup>
+          </PrimaryCatalog>
           <ActiveSchoolClub enrollment={enrollment} go={go} />
-          {page === 'institution-info' && <DetailDialog title="Institution Details"
+          {page === 'institution-info' && canOpenCatalogDetails(life) && <DetailDialog title="Institution Details"
             description={`See your academic progress and enrollment details for ${institution.name}.`} mode="details" eventCategory="Education" titleIcon={<Icon name={institution.icon} />} onDismiss={() => go('education', undefined, true)}>
             <div className="detail-identity"><span className="play-row-icon"><Icon name={institution.icon} /></span>
               <div><strong>{institution.name}</strong>{institution.detail && <p>{institution.detail}</p>}</div>
@@ -2941,7 +3014,9 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
             <MenuRow icon="medical" title="School Nurse" detail="Review your health and find campus care." chevron onClick={() => go('school-nurse')} />
           </PageGroup>
           {fees.length > 0 && <PageGroup title="Funding"><ControlRows controls={fees} go={go} /></PageGroup>}
-        </> : <PageGroup title="Education status"><Rows items={educationOverview(life)} /></PageGroup>}
+        </> : <CatalogProfile life={life} label="Education profile" title="Education Status" icon="school"
+          detail={educationOverview(life)[0]?.value} category="Education"
+          description="Review your highest qualification and chosen education path." details={<Rows items={educationOverview(life)} />} />}
         <PageGroup title="Academic options">
           {enrollment && character.age >= policies.employment.partTimeAge && <MenuRow icon="career" title="View Occupation" onClick={() => go('career', 'education')} />}
           {!enrollment && character.age >= Math.min(18, policies.education.higherAge) && <MenuRow icon="university" title="Browse Programs" onClick={() => go('programs')} />}
@@ -2963,8 +3038,13 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'program': {
       const program = programById.get(detail ?? '');
       if (!program) return <p className="play-empty">This program is unavailable.</p>;
+      const rows = programRows(life, program);
       return <>
-        <PageGroup title={program.title}><Rows items={programRows(life, program)} /></PageGroup>
+        <CatalogProfile key={program.id} life={life} label="Program profile" title={program.title} icon="university"
+          detail={[institutionName(program.institutionId), rows.find(({ label }) => label === 'Latest application')?.value].filter(Boolean).join(' · ')}
+          value={rows.find(({ label }) => label === 'Annual tuition')?.value}
+          category="Education" description="Review tuition, entry requirements, and the qualification you can earn."
+          details={<Rows items={rows} />} />
         <PageGroup title="Application"><ControlRows controls={programControls(life, program)} go={go} /></PageGroup>
       </>;
     }
@@ -2988,10 +3068,14 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'school-nurse':
       if (!life.academic.enrollment) return <p className="play-empty">The school nurse is available while enrolled.</p>;
       return <>
-        <PageGroup title="Health"><Rows items={[
-          { label: 'Health', value: `${character.attributes.health}%` },
-          { label: 'Active conditions', value: String(life.illnesses.filter(({ patient }) => patient === playerPatient).length) },
-        ]} /></PageGroup>
+        <CatalogProfile life={life} label="Student health profile" title="Student Health" icon="medical" category="Healthcare"
+          description="Review your current health and the number of active conditions."
+          details={<Rows items={[
+            { label: 'Health', value: `${character.attributes.health}%` },
+            { label: 'Active conditions', value: life.illnesses.filter(({ patient }) => patient === playerPatient).length },
+          ]} />}>
+          <PageMeter label="Health" value={character.attributes.health} />
+        </CatalogProfile>
         <FlatDirectory label="School nurse options">
           <MenuRow icon="medical" title="Open Doctors" detail="Review conditions and appointment options." chevron onClick={() => go('doctor', 'school-nurse')} />
         </FlatDirectory>
@@ -3053,17 +3137,17 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
             skills[club.skill].name,
           ].join(' · ');
           return <>
-            <PageGroup title="Your Membership">
-              <MenuRow
+              <PrimaryCatalog
+                label="Current membership"
                 icon={club.icon}
                 title={clubTitle}
                 detail={clubSummary}
                 opensDialog
+                disabled={!canOpenCatalogDetails(life)}
                 onClick={() => setClubDetailsOpen(true)}
               >
                 <PageMeter label="Performance" value={clubPerformance} />
-              </MenuRow>
-            </PageGroup>
+              </PrimaryCatalog>
             <PageGroup title="Actions">
               <MenuRow icon={practice.icon} title={practice.label}
                 detail={practice.issue ?? practiceDetail}
@@ -3075,7 +3159,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
                   if (saved) go(origin === 'education' ? 'education' : 'extracurriculars', undefined, true);
                 })} />
             </PageGroup>
-            {clubDetailsOpen && !life.pending && !life.notices.length && (
+            {clubDetailsOpen && canOpenCatalogDetails(life) && (
               <DetailDialog
                 title={clubTitle}
                 description={clubDescription(id, enrollment.level, enrollment.programId)} mode="details"
@@ -3488,8 +3572,9 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'housing': {
       const household = householdRows(life);
       return <>
-        <PageGroup title="Where you live"><MenuRow icon="home" title={residenceLabel(life)} /></PageGroup>
-        {!!household.length && <PageGroup title="Household"><Rows items={household} /></PageGroup>}
+        <CatalogProfile life={life} label="Current residence" title={residenceLabel(life)} icon="home"
+          detail={character.city} category="Properties" description="Review your current residence and household arrangements."
+          details={household.length > 0 ? <Rows items={household} /> : undefined} />
         <PageGroup title="Moving Out">{housingControls(life).map((item) => <MenuRow key={item.label} icon={item.icon}
           title={item.label} detail={item.issue ?? item.detail} disabled={busy || !!item.issue}
           onClick={() => void dispatch(item.action)} />)}</PageGroup>
@@ -3631,21 +3716,28 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       return <SurgeryPage life={life} go={go} />;
     case 'appearance':
       return <AppearancePage life={life} back={() => go('activities')} />;
-    case 'statistics':
+    case 'statistics': {
+      const wellbeing = lifestyleFacts(life);
+      const healthcare = healthcareFacts(life);
       return <>
-        <PageGroup title="Personal Growth"><MenuRow icon="study" title="My Skills" onClick={() => go('skills')} /></PageGroup>
-        <PageGroup title="Lifestyle">
+        <CatalogProfile life={life} label="Character statistics" title={characterName(character)} icon="stats"
+          detail="Attributes and background" category="Life Event" description="Review your attributes, traits, and family background."
+          details={<Rows items={[
+            ...stats.map((stat) => ({ label: statLabels[stat], value: `${character.attributes[stat]}%` })),
+            { label: 'Personality', value: character.personality },
+            { label: 'Natural talent', value: character.talent ? talentLabels[character.talent] : 'None' },
+            { label: 'Family background', value: backgroundLabels[character.background] },
+          ]} />} />
+        <FlatDirectory label="Personal development">
+          <MenuRow icon="study" title="My Skills" chevron onClick={() => go('skills')} />
           <MenuRow icon="health" title="Mind & Body" onClick={() => go('mind-body', 'statistics')} />
-          <Rows items={lifestyleFacts(life)} />
-        </PageGroup>
-        {!!healthcareFacts(life).length && <PageGroup title="Healthcare"><Rows items={healthcareFacts(life)} /></PageGroup>}
-        <PageGroup title="Attributes"><Rows items={stats.map((stat) => ({ label: statLabels[stat], value: `${character.attributes[stat]}%` }))} /></PageGroup>
-        <PageGroup title="Background"><Rows items={[
-          { label: 'Personality', value: character.personality },
-          { label: 'Natural talent', value: character.talent ? talentLabels[character.talent] : 'None' },
-          { label: 'Family background', value: backgroundLabels[character.background] },
-        ]} /></PageGroup>
+        </FlatDirectory>
+        {!!wellbeing.length && <CatalogProfile life={life} label="Wellbeing statistics" title="Wellbeing" icon="fitness"
+          category="Mind & Body" description="Review your conditioning, sleep, and nutrition." details={<Rows items={wellbeing} />} />}
+        {!!healthcare.length && <CatalogProfile life={life} label="Healthcare statistics" title="Healthcare" icon="medical"
+          category="Healthcare" description="Review your current health and care information." details={<Rows items={healthcare} />} />}
       </>;
+    }
     case 'skills': case 'skill-training': {
       const category = page === 'skill-training' ? skillCategory(detail) : undefined;
       return <>
@@ -3664,14 +3756,22 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       const id = detail?.split('~')[0];
       if (!isSkillId(id)) return <p className="play-empty">This skill is unavailable.</p>;
       const details = skillDetails(life, id);
+      const skill = skills[id];
+      const [best, ...records] = details.achievements;
       return <>
-        <PageGroup title="Progress">
-          <div className="play-group-inset"><PageMeter label="Proficiency" value={details.proficiency} /></div>
-          <Rows items={details.rows} />
-        </PageGroup>
-        <PageGroup title="Training">{details.controls.map(activityRow)}</PageGroup>
-        <PageGroup title="Achievements"><Rows items={details.achievements} /></PageGroup>
-        <PageGroup title="Hobby">{activityRow(details.hobby)}</PageGroup>
+        <CatalogProfile key={id} life={life} label="Skill profile" title={skill.name} detail={details.tier} icon={skill.icon}
+          popupTitle={`${skill.name} Skill Profile`} category="Skills" description={`Review your progress in ${skill.name}.`}
+          details={<>
+            <PageMeter label="Proficiency" value={details.proficiency} />
+            <Rows items={best ? [...details.rows, best] : details.rows} />
+          </>}>
+          <PageMeter label="Proficiency" value={details.proficiency} />
+        </CatalogProfile>
+        <FlatDirectory label="Skill activities">{details.controls.map(activityRow)}{activityRow(details.hobby)}</FlatDirectory>
+        {records.length > 0 && <details className="catalog-history">
+          <summary>Skill Records</summary>
+          <Rows items={records} />
+        </details>}
       </>;
     }
     case 'world': {
@@ -3705,18 +3805,12 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       </>;
     }
     case 'national-policies':
-      return <>
-        <p className="play-empty">{character.country} uses simplified rules for the Mortal simulation.</p>
-        <FlatDirectory label="National policies">
-          {(Object.keys(nationalPolicyPages) as NationalPolicyPage[]).map((section) =>
-            <MenuRow key={section} title={nationalPolicyPages[section]} icon={policyIcons[section]} chevron onClick={() => go(section)} />)}
-        </FlatDirectory>
-      </>;
     case 'policy-tax':
-    case 'policy-education':
-    case 'policy-healthcare':
     case 'policy-employment':
     case 'policy-pension':
+      return <NationalPoliciesPage life={life} go={go} initialTopic={isCompactPolicyTopic(page) ? page : undefined} />;
+    case 'policy-education':
+    case 'policy-healthcare':
     case 'policy-family':
     case 'policy-legal':
       return <PageGroup title={character.country}><Rows items={nationalPolicyRows(character.city, page)} /></PageGroup>;
