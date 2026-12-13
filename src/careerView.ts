@@ -3,6 +3,8 @@ import { jobById } from './data/jobs.ts';
 import type { Job } from './data/jobs.ts';
 import { professionForJob, professions, specialties, workplaceSupportsSpecialty } from './data/professions.ts';
 import { professionalScenarios } from './data/professionalEvents.ts';
+import { professionalSports, sportsOrganization } from './data/professionalSports.ts';
+import { currentSportsContract } from './engine/sportsTypes.ts';
 import { skills } from './data/skills.ts';
 import { activeJobOffer, careerActionIssue, contractedWorkHours, employmentStatus, jobMinimumAge, overtimePay, roleStartedYear, timeInCurrentRole, vacancyIssue, vacancyIssues, vacancies, yearsEmployed } from './engine/career.ts';
 import { policyForCity } from './data/nationalPolicies.ts';
@@ -44,6 +46,9 @@ export function jobIcon(job: Job): Emoji {
 }
 
 export function careerCard(life: Life): { title: string; detail?: string; icon: Emoji } {
+  const sports = currentSportsContract(life);
+  if (sports) return { title: 'Professional Footballer', detail: sportsOrganization(sports.organization)?.name,
+    icon: professionalSports[sports.sport].icon };
   const current = life.career.current;
   if (current) {
     const job = jobById.get(current.jobId)!;

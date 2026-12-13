@@ -1041,20 +1041,52 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
 .popup-actions > .popup-question { justify-self: center; }
 .popup-footer-actions { flex: none; display: grid; padding: 0 1.15rem .95rem; background: #f4f7fb; }
 .popup-dialog[data-popup-mode="outcome"] {
-  width: min(calc(100vw - 2.4rem), 20.5rem);
-  width: min(calc(100cqw - 2.15rem), 20.5rem);
+  --outcome-font: "Nunito", "Nunito Sans", "DM Sans Variable", ui-rounded, "Segoe UI", system-ui, sans-serif;
+  width: min(82vw, 23rem);
+  width: min(82cqw, 23rem);
+  font-family: var(--outcome-font);
   cursor: pointer;
+}
+.popup-dialog[data-popup-mode="outcome"]::backdrop {
+  background: rgba(14, 28, 46, .64);
+}
+.popup-dialog[data-popup-mode="outcome"] .popup-shell {
+  border: 3.5px solid #1685C5;
+  border-radius: 1.0625rem;
+  background: #F6F5F1;
+  color: #183D66;
+  box-shadow: 0 .85rem 2.2rem rgba(13, 30, 54, .34), 0 .2rem .55rem rgba(13, 30, 54, .18);
 }
 .popup-dialog[data-popup-mode="outcome"] .popup-main {
   display: grid;
-  gap: .64rem;
-  padding: 1rem 1.08rem;
+  gap: 1.25rem;
+  padding: 1.65rem 1.35rem;
 }
-.popup-dialog[data-popup-mode="outcome"] .popup-header { padding: 0; gap: .42rem; }
-.popup-dialog[data-popup-mode="outcome"] .popup-title { color: var(--popup-accent-dark); }
+.popup-dialog[data-popup-mode="outcome"] .popup-header {
+  padding: 0;
+  gap: 1.1rem;
+}
+.popup-dialog[data-popup-mode="outcome"] .popup-title {
+  color: #2478BD;
+  font-family: var(--outcome-font);
+  font-size: clamp(1.25rem, 5.2cqi, 1.375rem);
+  font-weight: 850;
+  letter-spacing: -.012em;
+  line-height: 1.2;
+}
+.popup-dialog[data-popup-mode="outcome"] .popup-description {
+  max-width: none;
+  color: #183D66;
+  font-family: var(--outcome-font);
+  font-size: clamp(.9375rem, 3.9cqi, 1rem);
+  font-weight: 550;
+  line-height: 1.4;
+  text-align: center;
+  overflow-wrap: break-word;
+}
 .popup-dialog[data-popup-mode="outcome"] .popup-body {
   display: grid;
-  gap: .56rem;
+  gap: .9rem;
   padding: 0;
   text-align: center;
 }
@@ -2191,39 +2223,40 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
 .interest-status--high { color: var(--green-text); }
 .interest-status--low { color: #9c3a44; }
 
-.result-dialog-facts .rows { margin: 0; border-top: 1px solid var(--line); }
-.detail-dialog .result-dialog-facts .data-row { padding-block: .3rem; font-size: .8rem; }
+.result-dialog-facts .rows { margin: 0; border-top: 1px solid rgba(24, 61, 102, .12); }
+.detail-dialog .result-dialog-facts .data-row { padding-block: .34rem; color: #183D66; font-size: .85rem; }
 .result-dialog-amount--positive { color: var(--green-text); }
 .result-dialog-amount--negative { color: #9c3a44; }
 .result-dialog-context-note {
   margin: 0;
-  color: var(--muted);
-  font-size: clamp(.75rem, 3.2cqi, .8125rem);
-  font-weight: 700;
-  line-height: 1.25;
+  color: #183D66;
+  font-size: clamp(.8125rem, 3.3cqi, .875rem);
+  font-weight: 600;
+  line-height: 1.35;
   text-align: center;
+  opacity: .84;
 }
 .result-dialog-bars {
   display: grid;
   grid-template-columns: fit-content(46%) minmax(0, 1fr);
   align-items: center;
-  gap: .48rem .52rem;
+  gap: .58rem .68rem;
   text-align: left;
 }
 .result-dialog-bars--with-delta { grid-template-columns: fit-content(46%) minmax(0, 1fr) max-content; }
 .result-dialog-bar-row { display: contents; }
 .result-dialog-bar-label {
-  color: var(--ink);
-  font-size: clamp(.8125rem, 3.5cqi, .875rem);
-  font-weight: 800;
+  color: #183D66;
+  font-size: clamp(.875rem, 3.6cqi, .9375rem);
+  font-weight: 750;
   line-height: 1.2;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .result-dialog-bar-track {
   display: block;
   inline-size: 100%;
-  block-size: .7rem;
-  border-radius: .2rem;
+  block-size: .875rem;
+  border-radius: 2px;
   background: #d8dee6;
   overflow: hidden;
 }
@@ -2236,14 +2269,14 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
 .result-dialog-bar-fill--mid { background: #e89c24; }
 .result-dialog-bar-fill--low { background: #dc4848; }
 .result-dialog-bar-delta {
-  font-size: clamp(.75rem, 3.2cqi, .8125rem);
+  font-size: clamp(.78rem, 3.2cqi, .84rem);
   font-weight: 800;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
-  color: var(--muted);
+  color: #4f647d;
 }
 .result-dialog-bar-delta--positive { color: #279647; }
 .result-dialog-bar-delta--negative { color: #d63d42; }
-.result-dialog-bar-delta--neutral { color: var(--muted); }
+.result-dialog-bar-delta--neutral { color: #4f647d; }

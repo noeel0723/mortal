@@ -1,3 +1,4 @@
+import { currentSportsContract } from './sportsTypes.ts';
 import { schoolCampuses } from '../data/academics.ts';
 import { employerById } from '../data/employers.ts';
 import { countries, countryOf, isCity, residenceLocation } from '../data/geography.ts';
@@ -213,6 +214,7 @@ export function emigrationQuote(life: Life, application: ImmigrationApplication,
     application.origin !== countryOf(current) || terms.country === countryOf(current) ? 'This approval is no longer valid.' :
     life.international?.moves.at(-1)?.year === life.year ? 'You already moved countries this year.' :
     life.career.current ? 'Resign from your current job first. Your employment history will remain available.' :
+    currentSportsContract(life) ? 'End your professional sports contract before moving abroad.' :
     life.academic.enrollment ? 'Finish or withdraw from your current program first.' :
     passportStatus(life) !== 'Valid' ? 'Select a valid passport in your legal name first.' :
     members.length !== memberIds.length || members.some(({ reason }) => reason) ? 'One or more selected relatives are unable to move.' :

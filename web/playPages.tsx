@@ -107,6 +107,8 @@ import { Achievements, Settings } from './menu';
 import { AppearancePage, Portrait, webFittedOutfitLabels } from './portraits';
 import { GiftPicker } from './giftPicker';
 import { DetailDialog } from './detailDialog';
+import { FootballCareerPage, ProfessionalSportsPage, SpecialCareersPage, SportsHistoryPage } from './sportsPages';
+import { currentSportsContract } from '../src/engine/sportsTypes';
 import { basicAppointment, clinicalAppointment, doctorAppointments, doctorCases, doctorRoute, doctorServiceIds, doctorServices,
   emergencyDoctorService, medicalCostRows } from './doctorCare';
 import type { Appointment, DoctorSelection } from './doctorCare';
@@ -132,6 +134,10 @@ import { HobbyPageView, hobbyPages, hobbyPageTitle, isHobbyPage } from './hobbyP
 export const pageTitles = {
   journal: en.lifeJournal,
   career: 'Occupation',
+  'special-careers': 'Special Careers',
+  'professional-sports': 'Professional Sports',
+  'football-career': 'Football',
+  'sports-history': 'Sports Career History',
   'freelance-gigs': 'Freelance Gigs',
   'career-info': 'Career Details',
   jobs: 'Jobs',
@@ -286,6 +292,10 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   veterinarian: 'pets',
   'pet-medical': 'pet-profile',
   'freelance-gigs': 'career',
+  'special-careers': 'career',
+  'professional-sports': 'special-careers',
+  'football-career': 'professional-sports',
+  'sports-history': 'football-career',
   jobs: 'career',
   'part-time-jobs': 'career',
   'current-job': 'career',
@@ -454,6 +464,9 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if (page === 'records' && detail === 'player-profile') parent = 'player-profile';
   if (page === 'reproductive-care' && (detail === 'journal' || detail === 'player-profile')) parent = detail;
   const [detailId, origin, subpage, clubOrigin] = detail?.split('~') ?? [];
+  if (page === 'football-career' && (detail === 'career' || currentSportsContract(life))) parent = 'career';
+  if (page === 'sports-history' && detail === 'career-history') parent = 'career-history';
+  if (page === 'skill' && origin === 'football-career') parent = 'football-career';
   let hobbyBackDetail: string | undefined;
   if (page === 'hobby-profile' && origin && origin !== 'my') {
     parent = 'hobby-category';
@@ -1039,7 +1052,7 @@ function PlayerProfilePage({ life, go }: { life: Life; go: Navigate }) {
   const roleShowsEducation = !incarcerated && !hospitalized && !(life.career.current && !life.academic.enrollment);
   const roleLabel = incarcerated ? 'In custody'
     : hospitalized ? 'Hospitalized'
-    : life.career.current && !life.academic.enrollment ? careerCard(life).title
+    : (life.career.current || currentSportsContract(life)) && !life.academic.enrollment ? careerCard(life).title
     : isSchoolStage(life.academic.enrollment?.level) ? `${education} student` : education;
   const birthCountry = character.birthCountry ?? countries[countryOf(character.birthCity)].name;
   const nationality = countries[character.nationality ?? countryOf(character.birthCity)].name;
@@ -2564,6 +2577,15 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
 
   switch (page) {
     case 'career':
+      return <OccupationPage life={life} go={go} />;
+    case 'special-careers':
+      return <SpecialCareersPage go={go} />;
+    case 'professional-sports':
+      return <ProfessionalSportsPage go={go} />;
+    case 'football-career':
+      return <FootballCareerPage life={life} go={go} />;
+    case 'sports-history':
+      return <SportsHistoryPage life={life} />;
     case 'career-info': {
       const career = careerCard(life);
       const details = careerRows(life);
@@ -2868,6 +2890,9 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       return <>
         <PageGroup title="Career totals"><Rows items={[{ label: 'Lifetime gross earnings', value: money(lifetimeEarnings(life)) },
           { label: 'General experience', value: life.career.experience === 1 ? '1 year' : `${life.career.experience} years` }]} /></PageGroup>
+        {!!life.sports?.contracts.length && <FlatDirectory label="Sports career records">
+          <MenuRow icon="trophy" title="Sports Career History" chevron onClick={() => go('sports-history', 'career-history')} />
+        </FlatDirectory>}
         {credentials.length > 0 && <PageGroup title="Professional Credentials"><Rows items={credentials} /></PageGroup>}
         {timeline.length ? timeline.map((entry, index) => <PageGroup key={index} title={entry.title}><Rows items={entry.rows} /></PageGroup>) :
           <p className="play-empty">No employment records yet.</p>}

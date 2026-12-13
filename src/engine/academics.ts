@@ -1,3 +1,4 @@
+import { currentSportsContract } from './sportsTypes.ts';
 import { institutionById, programAdmissionAge, programById, schoolCampusById, schoolCampuses, schoolCohortId } from '../data/academics.ts';
 import { countryOf } from '../data/geography.ts';
 import { policyForCity, policyForCountry, schoolStartAges } from '../data/nationalPolicies.ts';
@@ -362,6 +363,7 @@ export function academicActionIssue(life: Life, action: AcademicAction, immigrat
     return null;
   }
   if (!offer) return 'Apply and receive an offer before enrolling.';
+  if (!immigration && currentSportsContract(life)) return 'End your professional sports contract before enrolling full time.';
   if (life.career.current && jobById.get(life.career.current.jobId)?.type === 'full-time') return 'Switch to part-time work or resign before enrolling.';
   const aid = scholarshipFor(life, offer.id)?.annualAmount ?? 0;
   return tuitionIssue(life, offer.id, (offer.tuition ?? program.tuition) - aid, action.funding ?? 'cash');
@@ -746,7 +748,7 @@ export function advanceAcademics(life: Life, random: ReturnType<typeof seededRan
             : character.age >= policy.entry && nextStage !== 'completed'
               ? 'primary'
               : nextStage;
-  if (!academic.enrollment && !academic.leftSchool && isSchoolStage(entering)) {
+  if (!academic.enrollment && !academic.leftSchool && !currentSportsContract(life) && isSchoolStage(entering)) {
     academic.enrollment = schoolEnrollment(character, entering, life.year);
     if (completedSchool && enrollment) {
       academic.enrollment.performance = Math.round(enrollment.performance * .6 + academic.enrollment.performance * .4);

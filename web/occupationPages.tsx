@@ -10,6 +10,7 @@ import type { AcademicLevel } from '../src/engine/academicTypes';
 import { careerActionIssue } from '../src/engine/career';
 import { freelanceHourLimit, freelanceHours, freelanceIssue, freelanceRates } from '../src/engine/freelance';
 import { characterName } from '../src/engine/personNames';
+import { currentSportsContract, sportsWorkHours } from '../src/engine/sportsTypes';
 import { isSchoolStage } from '../src/engine/school';
 import type { Life } from '../src/engine/types';
 import { money } from '../src/i18n/en';
@@ -29,11 +30,11 @@ function ScheduleDialog({ life, close }: { life: Life; close: () => void }) {
   const enrollment = life.academic.enrollment;
   const job = life.career.current;
   const study = enrollment ? studyHours[enrollment.level] : 0;
-  const work = job?.hours ?? 0;
+  const work = job?.hours ?? sportsWorkHours(life);
   const hoursWorked = freelanceHours(life);
   const career = careerCard(life);
   return <DetailDialog title="Schedule"
-    description={enrollment && job ? 'See how your work and studies divide your time each week.' : enrollment ? 'See your estimated study time and how your current enrollment affects stress.' : `Review the hours and workload of your current job.`} mode="details" eventCategory="Career" titleIcon={<Icon name="calendar" />} onDismiss={close}>
+    description={enrollment && job ? 'See how your work and studies divide your time each week.' : enrollment ? 'See your estimated study time and how your current enrollment affects stress.' : 'Review your weekly work commitments and current stress.'} mode="details" eventCategory="Career" titleIcon={<Icon name="calendar" />} onDismiss={close}>
     <div className="detail-identity">
       <Portrait appearance={character.appearance} age={character.age} gender={character.gender} focusFace />
       <strong>{characterName(character)}</strong>
@@ -41,7 +42,7 @@ function ScheduleDialog({ life, close }: { life: Life; close: () => void }) {
     <Rows items={[
       { label: 'Weekly hours', value: `${study + work} hr` },
       ...(enrollment ? [{ label: educationTab(life), value: `${study} hr · estimated study time` }] : []),
-      ...(job ? [{ label: career.title, value: `${work} hr · contracted work` }] : []),
+      ...(work ? [{ label: career.title, value: `${work} hr · contracted work` }] : []),
       ...(hoursWorked ? [{ label: 'Freelance hours this year', value: `${hoursWorked} hr` }] : []),
     ]} />
     <section className="detail-bond occupation-stress" aria-label="Stress breakdown">
@@ -57,7 +58,8 @@ export function OccupationPage({ life, go }: { life: Life; go: Navigate }) {
   const [scheduleOpen, showSchedule] = useState(false);
   const enrollment = life.academic.enrollment;
   const job = life.career.current;
-  const hasSchedule = !!(enrollment || job);
+  const athlete = currentSportsContract(life);
+  const hasSchedule = !!(enrollment || job || athlete);
   const career = careerCard(life);
   const institution = enrollment && institutionCard(life, enrollment);
   const school = enrollment && isSchoolStage(enrollment.level);
@@ -68,7 +70,7 @@ export function OccupationPage({ life, go }: { life: Life; go: Navigate }) {
   const browse = async (page: 'jobs' | 'part-time-jobs') => {
     if (job || life.career.seeking || await dispatch({ type: 'seek-work' })) go(page);
   };
-  const jobIssue = (age: number) => life.character.age < age ? `Available from age ${age}.` :
+  const jobIssue = (age: number) => athlete ? 'End your sports contract before pursuing another job.' : life.character.age < age ? `Available from age ${age}.` :
     !job && !life.career.seeking ? seekIssue : life.career.retiredYear !== null ? 'You have retired.' : null;
   const fullTimeIssue = jobIssue(fullTimeAge);
   const partTimeIssue = jobIssue(partTimeAge);
@@ -85,6 +87,9 @@ export function OccupationPage({ life, go }: { life: Life; go: Navigate }) {
         {job && <MenuRow icon={career.icon} title={career.title} detail={career.detail} chevron onClick={() => go('current-job')}>
           <PageMeter label="Performance" value={job.performance} />
         </MenuRow>}
+        {athlete && <MenuRow icon={career.icon} title={career.title} detail={career.detail} chevron onClick={() => go('football-career', 'career')}>
+          <PageMeter label="Performance" value={athlete.performance} />
+        </MenuRow>}
         {!hasSchedule && <MenuRow icon={career.icon} title={career.title} opensDialog onClick={() => go('career-info')} />}
         {hasSchedule && <MenuRow icon="calendar" title="Schedule" opensDialog onClick={() => showSchedule(true)}>
           <span className="occupation-stress"><PageMeter label="Stress" value={life.character.attributes.stress} /></span>
@@ -94,6 +99,7 @@ export function OccupationPage({ life, go }: { life: Life; go: Navigate }) {
     <section className="occupation-group">
       <h2>Work and education</h2>
       <FlatDirectory label="Work and education options">
+        <MenuRow icon="trophy" title="Special Careers" detail="Explore professional sports." chevron onClick={() => go('special-careers')} />
         <MenuRow icon="hat" title="Freelance Gigs" detail="Find short jobs that pay by the hour." chevron onClick={() => go('freelance-gigs')} />
         <MenuRow icon="search" title="Jobs" detail={fullTimeIssue ?? 'Browse full-time positions.'} chevron
           disabled={busy || !!fullTimeIssue} onClick={() => void browse('jobs')} />

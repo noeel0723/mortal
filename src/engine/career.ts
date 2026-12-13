@@ -1,3 +1,4 @@
+import { currentSportsContract } from './sportsTypes.ts';
 import { contextualStyle } from './personalStyle.ts';
 import { meetsJobQualification } from './academicRequirements.ts';
 import { needsRecognition } from './qualificationRecognition.ts';
@@ -50,6 +51,7 @@ export function employmentStatus(life: Life) {
   const career = life.career;
   if (life.character.age < policyForCity(life.character.city).employment.partTimeAge) return 'Not eligible';
   if (career.retiredYear !== null) return 'Retired';
+  if (currentSportsContract(life)) return 'Professional athlete';
   if (career.current) return jobById.get(career.current.jobId)?.type === 'part-time' ? 'Part-time employee' : 'Full-time employee';
   if (career.seeking) return 'Job seeker';
   return 'Unemployed';
@@ -122,6 +124,7 @@ export function jobRequirementIssues(life: Life, job: Job, immigrationProspect =
   if (!immigrationProspect && currentResidency(life).type === 'Expired Residency') {
     reasons.push('Renew your residence permit before taking up a new role.');
   }
+  if (!immigrationProspect && currentSportsContract(life)) reasons.push('End your professional sports contract before taking another job.');
   if (job.type === 'full-time' && life.academic.enrollment) reasons.push('Only part-time work fits your current enrollment.');
   if ((job.qualification || job.tags.length) && !matchingQualifications(life, job).length) {
     const label = job.qualification ? `a ${qualificationNames[job.qualification]} qualification` : 'a relevant qualification';
@@ -240,6 +243,9 @@ export function careerActionIssue(life: Life, action: CareerAction) {
   const policies = policyForCity(character.city);
   if (character.age < policies.employment.partTimeAge) return `Part-time work becomes available at age ${policies.employment.partTimeAge}.`;
   if (career.retiredYear !== null) return 'You have retired.';
+  if (currentSportsContract(life) && (action.type === 'seek-work' || action.type === 'apply-job' || action.type === 'accept-job' || action.type === 'retire')) {
+    return 'End your professional sports contract first.';
+  }
   if (currentResidency(life).type === 'Expired Residency' &&
     (action.type === 'seek-work' || action.type === 'apply-job' || action.type === 'accept-job' || action.type === 'request-promotion')) {
     return 'Renew your residence permit before taking up new employment or applying for promotion.';

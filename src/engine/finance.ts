@@ -1,3 +1,5 @@
+import { projectedSportsSeason, settleSportsSeason } from './sportsCareer.ts';
+import { currentSportsContract } from './sportsTypes.ts';
 import { carById } from '../data/cars.ts';
 import { employerById } from '../data/employers.ts';
 import { jobById } from '../data/jobs.ts';
@@ -224,7 +226,7 @@ function familyHousingContributionRate(life: Life, rent: number, incarcerated: b
     const profile = npcProfile(life, person);
     return Math.max(0, profile.savings - profile.commitments) < rent;
   });
-  if (jobType === 'full-time') return hasDependentsOrPartner ? .36 : familyStrained ? .32 : .26;
+  if (jobType === 'full-time' || currentSportsContract(life)) return hasDependentsOrPartner ? .36 : familyStrained ? .32 : .26;
   if (jobType === 'part-time') return hasDependentsOrPartner ? .22 : familyStrained ? .20 : .15;
   if (life.career.retiredYear !== null) return life.wealth.pension.lastBenefit > 0 || life.wealth.savings > rent * 2 ? .15 : .10;
   // Adult student or unemployed living with family
@@ -255,7 +257,7 @@ export function annualFoodUtilities(life: Life, factor = foodLifestyleFactor(lif
   if (life.character.age < 18) return 0;
   if (incarcerated) return localExpense(life.world, life.character.city, 1800);
   const base = localExpense(life.world, life.character.city, Math.round(9600 * factor));
-  const livingWithFamilyDependent = life.property.residence === 'family' && !life.career.current &&
+  const livingWithFamilyDependent = life.property.residence === 'family' && !life.career.current && !currentSportsContract(life) &&
     householdMembers(life).length === 0 && localSupportiveParents(life).length > 0;
   return livingWithFamilyDependent ? Math.round(base * .72) : base;
 }
@@ -265,6 +267,7 @@ export function livingBudget(life: Life, incarcerated = !!activePrison(life)): R
   if (character.age < 18) return { housing: 0, 'food-utilities': 0, transport: 0, personal: 0 };
   const city = character.city;
   const job = career.current;
+  const athlete = currentSportsContract(life);
   const rent = residentialRent(world, city);
   const ownsResidence = property.residence !== 'family' && property.residence !== 'rent' &&
     ownedAssets(life).some((asset) => asset.ownershipId === property.residence);
@@ -280,9 +283,9 @@ export function livingBudget(life: Life, incarcerated = !!activePrison(life)): R
     return { housing, 'food-utilities': food, transport: 0, personal: localExpense(world, city, 600) };
   }
   const commute = !!job && employerById.get(job.employerId)?.city !== city;
-  const baseTransport = job ? (commute ? 4200 : 3400) : 1800;
+  const baseTransport = job || athlete ? (commute ? 4200 : 3400) : 1800;
   const transport = localExpense(world, city, Math.max(900, baseTransport + vehicleTransportAdjustment(life, commute)));
-  const dependentAtHome = property.residence === 'family' && !job && householdMembers(life).length === 0;
+  const dependentAtHome = property.residence === 'family' && !job && !athlete && householdMembers(life).length === 0;
   const personal = localExpense(world, city, dependentAtHome ? 1600 : 2800);
   return { housing, 'food-utilities': food, transport, personal };
 }
@@ -293,7 +296,9 @@ export function projectedSalary(life: Life, settlementYear = life.year + 1, age 
   const allowance = paidWork ? specialtyAllowance(paidWork) : 0;
   const overtime = paidWork ? overtimePay(life, paidWork, age) : 0;
   const currentPay = paidWork ? Math.round((paidWork.salary + allowance + overtime) * (activeHalves / 2)) : 0;
-  return { departure, departurePay, paidWork, currentPay, allowance, overtime, total: departurePay + currentPay };
+  const sports = paidWork ? undefined : projectedSportsSeason(life, settlementYear, !!departure);
+  return { departure, departurePay, paidWork, currentPay, allowance, overtime, sports,
+    total: departurePay + currentPay + (sports?.earnings ?? 0) };
 }
 
 export function captureAnnualFinances(life: Life, incarcerated = !!activePrison(life), settlementYear = life.year + 1,
@@ -302,7 +307,7 @@ export function captureAnnualFinances(life: Life, incarcerated = !!activePrison(
   const household = householdFinancialContext(life);
   const bills = livingBudget(life, incarcerated);
   const childcare = localExpense(life.world, city, annualChildcare(life, household));
-  const parents = !incarcerated && life.property.residence === 'family' && !life.career.current && !householdMembers(life).length ?
+  const parents = !incarcerated && life.property.residence === 'family' && !life.career.current && !currentSportsContract(life) && !householdMembers(life).length ?
     localSupportiveParents(life) : [];
   const parentHousingShare = parents.length ?
     Math.round(Math.max(0, Math.round(residentialRent(life.world, city) * .15) - bills.housing) / parents.length) : 0;
@@ -342,7 +347,7 @@ export function settleAnnualCore(life: Life, elapsedAge: number, incarcerated = 
   if ((life.finance.lastSettledYear ?? -Infinity) >= life.year) {
     return { settled: false, adult: elapsedAge >= 18, actualIncome: 0 };
   }
-  const { departure, departurePay, paidWork, currentPay, allowance, overtime } = elapsed.salary;
+  const { departure, departurePay, paidWork, currentPay, allowance, overtime, sports } = elapsed.salary;
   const priorReceipts = life.transactions.filter(({ year, category }) => year === life.year - 1 && carriedIncome(category));
   if (elapsedAge < 18 && !paidWork && !departure && !priorReceipts.some(({ category }) => category === 'freelance-income')) {
     return { settled: false, adult: false, actualIncome: 0 };
@@ -363,6 +368,7 @@ export function settleAnnualCore(life: Life, elapsedAge: number, incarcerated = 
       (allowance ? ' It included my specialty allowance.' : '') + (overtime ? ' I was paid for overtime.' : ''),
     { bank: currentPay }, 'salary', countryOf(employer.city));
   }
+  if (sports) settleSportsSeason(life, sports);
 
   let pensionBenefit = 0;
   let salaryGross = 0;

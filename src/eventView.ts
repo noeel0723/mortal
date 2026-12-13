@@ -1,5 +1,7 @@
 import { eventById } from './data/events.ts';
 import { petBreedDisplayName, petBreedFor } from './data/petBreeds.ts';
+import { professionalSports, sportsOrganization } from './data/professionalSports.ts';
+import { sportsOfferIssue } from './engine/sportsCareer.ts';
 import type { PetBreedId, PetCoatVariant, PetSpecies } from './data/petBreeds.ts';
 import { isSkillId, skills } from './data/skills.ts';
 import { assetById } from './data/shops.ts';
@@ -63,9 +65,12 @@ const formatInterest = (interest: string) => isSkillId(interest) ? skills[intere
 
 type EventPortrait = Pick<Contact, 'appearance' | 'name' | 'age' | 'gender'> & { role: string };
 
+export type ActivityResultBarKind = 'score' | 'attribute';
+
 export type ActivityResultBar = {
   key: string;
   label: string;
+  kind: ActivityResultBarKind;
   value: number;
   tone: 'high' | 'mid' | 'low';
   delta?: number;
@@ -77,6 +82,8 @@ export type ActivityResultContext =
   | { kind: 'note'; text: string };
 
 const invertedBarTerms = /\b(stress|fatigue|strain|pain|resentment)\b/i;
+const absoluteScoreTerms = /\b(enjoyment|appreciation|quality|satisfaction|performance|progress|condition|grades)\b/i;
+const showcaseNoticeTitles = new Set(['Amateur Champion', 'Local Recognition', 'A Public Performance']);
 const resultStatOrder = ['health', 'happiness', 'smarts', 'looks', 'athleticism', 'discipline', 'stress', 'creativity', 'charisma', 'reputation'] as const;
 const bodyResultTitles = new Set(['A Walk Outside', 'Time to Rest', 'Meditate', 'Exercise', 'Yoga', ...Object.values(trainingActivities).map(({ label }) => label)]);
 const bondKeySet = new Set(['affection', 'trust', 'resentment', 'respect', 'familiarity', 'compatibility']);
@@ -90,8 +97,9 @@ function makeResultBar(
   key: string,
   label: string,
   value: number,
-  options?: { inverted?: boolean; delta?: number },
+  options?: { kind?: ActivityResultBarKind; inverted?: boolean; delta?: number },
 ): ActivityResultBar {
+  const kind: ActivityResultBarKind = options?.kind ?? (absoluteScoreTerms.test(label) ? 'score' : 'attribute');
   const inverted = options?.inverted ?? invertedBarTerms.test(label);
   const clamped = Math.max(0, Math.min(100, Math.round(value)));
   const rawDelta = options?.delta !== undefined ? Math.round(options.delta) : undefined;
@@ -104,6 +112,7 @@ function makeResultBar(
   return {
     key,
     label,
+    kind,
     value: clamped,
     tone: resultBarTone(clamped, inverted),
     ...(delta !== undefined ? { delta, deltaTone } : {}),
@@ -119,7 +128,7 @@ export function statResultBars(life: Life, changes?: Effect, limit = 3): Activit
     if (typeof delta !== 'number' || delta === 0) continue;
     const actual = life.character.attributes[stat];
     if (typeof actual !== 'number') continue;
-    bars.push(makeResultBar(`stat-${stat}`, statLabels[stat], actual, { inverted: stat === 'stress', delta }));
+    bars.push(makeResultBar(`stat-${stat}`, statLabels[stat], actual, { kind: 'attribute', inverted: stat === 'stress', delta }));
   }
   return bars;
 }
@@ -190,7 +199,7 @@ type EventPopup = {
   titleIcon?: Emoji;
   text: string;
   category: { label: string; icon: Emoji };
-  actions: { label: string; icon: Emoji; action: Action; disabled?: boolean; tone?: 'primary' | 'quiet'; destination?: 'summary' | 'journal' | 'programs' | 'jobs' | 'career' }[];
+  actions: { label: string; icon: Emoji; action: Action; disabled?: boolean; tone?: 'primary' | 'quiet'; destination?: 'summary' | 'journal' | 'programs' | 'jobs' | 'career' | 'football-career' }[];
   resultContext?: ActivityResultContext;
   resultBars?: ActivityResultBar[];
   meter?: ResultMeter;
@@ -452,6 +461,31 @@ export function eventPopup(life: Life): EventPopup | undefined {
   }
 
   const notice = life.notices[0];
+  const offer = life.sports?.offer;
+  if (!notice && !life.pending && offer && offer.start === life.year) {
+    const sport = professionalSports[offer.sport];
+    const club = sportsOrganization(offer.organization)!;
+    const issue = sportsOfferIssue(life, offer);
+    return {
+      presentation: 'decision', key: `sports-offer-${offer.start}`, title: offer.renewal ? 'Contract Renewal' : 'Professional Contract Offer',
+      category: { label: 'Professional Sports', icon: sport.icon },
+      text: offer.renewal ? `${club.name} offered to keep you for another term.` :
+        `${club.name} offered you a full-time professional contract in ${club.city}.` +
+        (life.career.current ? ' Accepting ends your current job. Its record and any final pay stay in your career history.' : ''),
+      profileRows: [
+        { label: 'Annual salary', value: money(offer.salary) },
+        { label: 'Term', value: `${offer.end - offer.start} years · ${offer.start}–${offer.end}` },
+        { label: 'Weekly commitment', value: `${sport.contract.weeklyHours} hours` },
+        { label: 'Payment', value: 'Paid after each season. Medical leave reduces pay.' },
+        ...(issue ? [{ label: 'Availability', value: issue }] : []),
+      ],
+      actions: [
+        { label: 'Accept Offer', icon: 'accept', action: { type: 'sports-offer', start: offer.start, accept: true },
+          disabled: !!issue, destination: 'football-career' },
+        { label: 'Decline Offer', icon: 'decline', tone: 'quiet', action: { type: 'sports-offer', start: offer.start, accept: false } },
+      ],
+    };
+  }
   if (!notice) return;
   const entry = life.journal[notice.entry]!;
   const dismiss = { type: 'acknowledge-event', entry: notice.entry } as const;
@@ -539,7 +573,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
         : person === 'self'
           ? 'Your Enjoyment'
           : `${findContact(life, person)?.name.split(' ')[0] ?? 'Guest'}’s Enjoyment`;
-      return makeResultBar(person, shortLabel, value);
+      return makeResultBar(person, shortLabel, value, { kind: 'score' });
     });
     const resultContext = resolveResultContext(notice, entry);
     return {
@@ -582,20 +616,25 @@ export function eventPopup(life: Life): EventPopup | undefined {
         : { label: statLabels[key as Stat], value: resultChange(amount) });
     const resultBars: ActivityResultBar[] = [];
     const seenPetLabels = new Set<string>();
-    const pushPetBar = (key: string, label: string, value: number, options?: { inverted?: boolean; delta?: number }) => {
+    const pushPetBar = (
+      key: string,
+      label: string,
+      value: number,
+      options?: { kind?: ActivityResultBarKind; inverted?: boolean; delta?: number },
+    ) => {
       const normalized = label.toLowerCase();
       if (seenPetLabels.has(normalized)) return;
       seenPetLabels.add(normalized);
       resultBars.push(makeResultBar(key, label, value, options));
     };
     if (detail.training && detail.training.after !== detail.training.before) {
-      pushPetBar('training', 'Training', detail.training.after, { delta: detail.training.after - detail.training.before });
+      pushPetBar('training', 'Training', detail.training.after, { kind: 'attribute', delta: detail.training.after - detail.training.before });
     }
     if (detail.relationship.after !== detail.relationship.before || resultBars.length === 0) {
-      pushPetBar('relationship', 'Relationship', detail.relationship.after, { delta: detail.relationship.after - detail.relationship.before });
+      pushPetBar('relationship', 'Relationship', detail.relationship.after, { kind: 'score', delta: detail.relationship.after - detail.relationship.before });
     }
     if (detail.happiness && detail.happiness.after !== detail.happiness.before && resultBars.length < 3) {
-      pushPetBar('happiness', 'Happiness', detail.happiness.after, { delta: detail.happiness.after - detail.happiness.before });
+      pushPetBar('happiness', 'Happiness', detail.happiness.after, { kind: 'attribute', delta: detail.happiness.after - detail.happiness.before });
     }
     for (const stat of resultStatOrder) {
       if (resultBars.length >= 3) break;
@@ -603,7 +642,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
       if (typeof delta !== 'number' || delta === 0) continue;
       const actual = life.character.attributes[stat];
       if (typeof actual !== 'number') continue;
-      pushPetBar(`stat-${stat}`, statLabels[stat], actual, { inverted: stat === 'stress', delta });
+      pushPetBar(`stat-${stat}`, statLabels[stat], actual, { kind: 'attribute', inverted: stat === 'stress', delta });
     }
     const resultContext = resolveResultContext(notice, entry);
     return {
@@ -699,28 +738,37 @@ export function eventPopup(life: Life): EventPopup | undefined {
   const bodyResult = entry.category === 'life' && bodyResultTitles.has(notice.title);
   const resultBars: ActivityResultBar[] = [];
   const seenLabels = new Set<string>();
-  const pushBar = (key: string, label: string, value: number, options?: { inverted?: boolean; delta?: number }) => {
+  const pushBar = (
+    key: string,
+    label: string,
+    value: number,
+    options?: { kind?: ActivityResultBarKind; inverted?: boolean; delta?: number },
+  ) => {
     const normalized = label.toLowerCase();
     if (seenLabels.has(normalized)) return;
     seenLabels.add(normalized);
     resultBars.push(makeResultBar(key, label, value, options));
   };
-  const activeMeter = notice.meter && notice.meter.label !== 'Energy' && (!bodyResult || notice.meter.change !== 0) ? notice.meter : undefined;
+  const rawMeter = notice.meter && notice.meter.label !== 'Energy' && (!bodyResult || notice.meter.change !== 0) ? notice.meter : undefined;
+  const meterKind: ActivityResultBarKind | undefined = rawMeter
+    ? (absoluteScoreTerms.test(rawMeter.label) || showcaseNoticeTitles.has(notice.title) ? 'score' : 'attribute')
+    : undefined;
+  const activeMeter = rawMeter && (meterKind === 'score' || rawMeter.change !== 0) ? rawMeter : undefined;
   const meterKey = activeMeter?.label.toLowerCase();
   if (notice.title === 'Time With Everyone') {
     for (const rel of notice.relationships ?? []) {
       const label = findContact(life, rel.person)?.name ?? 'Relationship';
-      resultBars.push(makeResultBar(rel.person, label, rel.after, { delta: rel.after - rel.before || undefined }));
+      resultBars.push(makeResultBar(rel.person, label, rel.after, { kind: 'score', delta: rel.after - rel.before || undefined }));
     }
   } else if (notice.relationships?.length === 1) {
     const rel = notice.relationships[0]!;
     if (activeMeter && !bondKeySet.has(meterKey!)) {
-      pushBar('meter', activeMeter.label, activeMeter.value, { delta: activeMeter.change });
+      pushBar('meter', activeMeter.label, activeMeter.value, { kind: meterKind, delta: activeMeter.change });
     }
-    pushBar(rel.person, 'Relationship', rel.after, { delta: rel.after - rel.before });
+    pushBar(rel.person, 'Relationship', rel.after, { kind: 'score', delta: rel.after - rel.before });
   } else if (notice.relationships && notice.relationships.length > 1) {
     if (activeMeter) {
-      pushBar('meter', activeMeter.label, activeMeter.value, { delta: activeMeter.change });
+      pushBar('meter', activeMeter.label, activeMeter.value, { kind: meterKind, delta: activeMeter.change });
     }
     const ordered = [...notice.relationships].sort((a, b) => Math.abs(b.after - b.before) - Math.abs(a.after - a.before));
     for (const rel of ordered.slice(0, 2)) {
@@ -728,10 +776,10 @@ export function eventPopup(life: Life): EventPopup | undefined {
       const contact = findContact(life, rel.person);
       const firstName = contact?.name.split(' ')[0] ?? 'Relationship';
       const label = seenLabels.has(firstName.toLowerCase()) && contact ? contact.name : firstName;
-      pushBar(rel.person, label, rel.after, { delta: rel.after - rel.before });
+      pushBar(rel.person, label, rel.after, { kind: 'score', delta: rel.after - rel.before });
     }
   } else if (activeMeter) {
-    pushBar('meter', activeMeter.label, activeMeter.value, { delta: activeMeter.change });
+    pushBar('meter', activeMeter.label, activeMeter.value, { kind: meterKind, delta: activeMeter.change });
   }
   if (resultBars.length < 3) {
     for (const stat of bodyResult ? [...resultStatOrder, 'energy'] as const : resultStatOrder) {
@@ -740,7 +788,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
       if (typeof delta !== 'number' || delta === 0) continue;
       const actual = life.character.attributes[stat];
       if (typeof actual !== 'number') continue;
-      pushBar(`stat-${stat}`, statLabels[stat], actual, { inverted: stat === 'stress', delta });
+      pushBar(`stat-${stat}`, statLabels[stat], actual, { kind: 'attribute', inverted: stat === 'stress', delta });
     }
   }
   const resultContext = resolveResultContext(notice, entry);

@@ -9,6 +9,7 @@ import { adoptChild, advanceAdoption } from './adoption.ts';
 import { accessoryIssue, applyAccessories, appearanceChanged, appearanceIssue, mergeAppearance, validFace, validHair } from './appearance.ts';
 import { customizeBirthGenetics } from './geneticInheritance.ts';
 import { advanceCareer, answerRecruitment, applyCareerEffect, closeCareerYear, endEmployment, performCareerAction, studyWorkload } from './career.ts';
+import { endSportsOnDeath, performSportsAction, sportsSeasonTitle } from './sportsCareer.ts';
 import { performPetAction } from './pets.ts';
 import { activeCaseIssue, closeJusticeOnDeath, performJusticeAction } from './justice.ts';
 import { closePrisonBoundary, performPrisonAction, reconcilePrisonCare, settlePrisonYear } from './prison.ts';
@@ -148,7 +149,8 @@ function showYearlyNotice(life: Life, notice: LifeNotice) {
   }
   if (detail && detail.kind !== 'enjoyment') return true;
   const invitation = life.socialRecreation?.invitation;
-  return importantYearlyNotices.has(notice.title) || (invitation?.status === 'pending' && invitation.entry === notice.entry);
+  return notice.title === sportsSeasonTitle || importantYearlyNotices.has(notice.title) ||
+    (invitation?.status === 'pending' && invitation.entry === notice.entry);
 }
 
 function catalogContextValid(life: Life, event: LifeEvent, participant?: Contact) {
@@ -267,6 +269,7 @@ function finishLifeYear(life: Life, cause: string) {
   delete life.academic.decision;
   life.scheduled = [];
   endEmployment(life, 'died');
+  endSportsOnDeath(life);
   deliverPregnancies(life);
   advanceAdoption(life);
   syncPetOwners(life);
@@ -503,15 +506,24 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
   }
   if (previous.character.causeOfDeath) return { error: 'This life has already ended.' };
   if (previous.pending && action.type !== 'choose') return { error: 'Resolve the pending decision first.' };
+  if (previous.sports?.offer && (action.type === 'age' || (!previous.pending && !previous.notices.length && action.type !== 'sports-offer'))) {
+    return { error: 'Respond to the sports contract offer first.' };
+  }
   if (action.type === 'age' && action.expectedYear !== undefined && action.expectedYear !== previous.year) {
     return { error: 'This year has already been processed.' };
   }
-  const custodyIssue = incarcerationIssue(previous, action) ?? hospitalizationIssue(previous, action);
+  const custodyIssue = action.type === 'sports-offer' && !action.accept ? undefined :
+    incarcerationIssue(previous, action) ?? hospitalizationIssue(previous, action);
   if (custodyIssue) return { error: custodyIssue };
   const compatibilityIssue = appearanceIssueFor?.(previous, action);
   if (compatibilityIssue) return { error: compatibilityIssue };
   const life = structuredCloneLife(previous);
   switch (action.type) {
+    case 'sports-trial': case 'sports-offer': case 'sports-train': case 'sports-leave': {
+      const issue = performSportsAction(life, action);
+      if (issue) return { error: issue };
+      break;
+    }
     case 'victim-report': case 'civil-file': case 'civil-settlement': case 'civil-counsel':
     case 'civil-hearing': case 'civil-payment': case 'npc-legal-contact': case 'record-relief': {
       const issue = performLivingLaw(life, action);
@@ -1050,6 +1062,8 @@ function structuredCloneLife(life: Life): Life {
     social: cloneSocial(life.social),
     property: { ...life.property, owned: [...life.property.owned] },
     wealth: cloneWealth(life.wealth),
+    ...(life.sports && { sports: { ...life.sports, contracts: life.sports.contracts.map((contract) => ({ ...contract })),
+      seasons: [...life.sports.seasons] } }),
     career: {
       ...life.career,
       current: life.career.current ? { ...life.career.current, salaryHistory: [...life.career.current.salaryHistory], promotions: [...life.career.current.promotions] } : null,

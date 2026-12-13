@@ -26,6 +26,7 @@ const themes = {
   skyBlue: { accent: '#0284c7', dark: '#0369a1', tint: 'rgba(2, 132, 199, 0.16)', soft: '#f0f9ff' },
 } as const satisfies Record<string, PopupTheme>;
 
+export type PopupMode = 'outcome' | 'decision' | 'confirmation' | 'selection' | 'details';
 export type PopupSpecial = 'enjoyment' | 'death' | 'match' | 'family' | 'friendship';
 export type PopupVariant =
   | 'finances'
@@ -36,6 +37,13 @@ export type PopupVariant =
   | 'recreation'
   | 'crime'
   | 'school';
+
+const outcomeTheme: PopupTheme = {
+  accent: '#1685C5',
+  dark: '#2478BD',
+  tint: 'rgba(22, 133, 197, 0.14)',
+  soft: '#edf6fc',
+};
 
 const categoryMap: Readonly<Record<string, PopupTheme>> = {
   'life event': themes.blue,
@@ -48,6 +56,7 @@ const categoryMap: Readonly<Record<string, PopupTheme>> = {
   extracurricular: themes.teal,
   career: themes.navy,
   occupation: themes.navy,
+  'professional sports': themes.green,
   work: themes.navy,
   workplace: themes.navy,
   relationships: themes.pink,
@@ -119,7 +128,9 @@ export function resolvePopupTheme(
   category?: string,
   variant?: PopupVariant,
   special?: PopupSpecial,
+  mode?: PopupMode,
 ): PopupTheme {
+  if (mode === 'outcome') return outcomeTheme;
   if (special === 'death') return themes.darkGray;
   if (special === 'match') return themes.rose;
   if (category) {

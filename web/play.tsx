@@ -2,12 +2,14 @@ import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { assetById } from '../src/data/shops';
 import { eventPopup } from '../src/eventView';
 import { buildJourneyTimeline } from '../src/journeyView';
+import { formatOutcomeDescription, formatOutcomeTitle } from '../src/outcomePresentation';
 import { VehicleArtwork } from './vehicleArtwork';
 import { activeCase, stageTitles } from '../src/engine/justice';
 import { activeCivilCase } from '../src/engine/civilJustice';
 import { activePrison } from '../src/engine/prisonState';
 import { educationStatus } from '../src/engine/academics';
 import { careerCard } from '../src/careerView';
+import { currentSportsContract } from '../src/engine/sportsTypes';
 import { hasVisionPrescription, visionCorrected } from '../src/engine/appearance';
 import { isHospitalized } from '../src/engine/medicalFunction';
 import { hasMetPlayer } from '../src/engine/introductions';
@@ -15,7 +17,7 @@ import { caseVisibleToPlayer } from '../src/engine/health';
 import { playerPatient } from '../src/engine/healthTypes';
 import { characterName } from '../src/engine/personNames';
 import { findContact, isSchoolStage } from '../src/engine/school';
-import type { Character, JournalEntry, Life, ResultMeter } from '../src/engine/types';
+import type { Character, Life } from '../src/engine/types';
 import { educationTab } from '../src/educationView';
 import { en, money, statLabels } from '../src/i18n/en';
 import type { Emoji } from '../src/theme/tokens';
@@ -31,31 +33,14 @@ import { RecreationInvitationDialog } from './socialRecreation';
 
 const primaryStats = ['happiness', 'health', 'smarts', 'looks'] as const;
 
-function outcomeTitle(title: string, entry: JournalEntry | undefined, meter?: ResultMeter) {
-  switch (title) {
-    case 'Library Visit':
-      if (entry?.category !== 'life') return 'At the Library';
-      if (entry.templateId === 'edu.publib.03') return 'Lost Between the Pages';
-      if (entry.templateId === 'edu.publib.05') return 'A Quiet Read';
-      return (entry.changes.smarts ?? 0) > 0 ? 'Hungry for Knowledge' : 'Time Among the Shelves';
-    case 'School Library Visit':
-      return 'Among the School Shelves';
-    case 'Study Session':
-      return (meter?.change ?? 0) > 0 ? 'Dedicated Student' : 'Time with the Books';
-    case 'Meditate':
-      return (entry?.changes.stress ?? 0) < 0 ? 'Peace of Mind' : 'A Moment to Meditate';
-    default:
-      return title;
-  }
-}
-
 function Profile({ life, open }: { life: Life; open: () => void }) {
   const { character } = life;
   const name = characterName(character);
   const education = educationStatus(life);
   const incarcerated = !!activePrison(life);
   const hospitalized = !incarcerated && isHospitalized(life);
-  const status = incarcerated ? 'In custody' : hospitalized ? 'Hospitalized' : life.career.current && !life.academic.enrollment ? careerCard(life).title :
+  const status = incarcerated ? 'In custody' : hospitalized ? 'Hospitalized' :
+    (life.career.current || currentSportsContract(life)) && !life.academic.enrollment ? careerCard(life).title :
     isSchoolStage(life.academic.enrollment?.level) ? `${education} student` : education;
   return (
     <section className="character" aria-label="Life overview">
@@ -263,7 +248,7 @@ export function Play({ life, page, personId, go, home, newLife }: {
       ? [{ label: resultContext.label, value: <strong className={`result-dialog-amount--${resultContext.tone}`}>{resultContext.amount}</strong> }] : []),
   ];
   const outcomeDetails = outcome && <>
-    <ResultDialogBars bars={outcome.resultBars?.filter(({ key, delta }) => key !== 'meter' || delta !== undefined)} />
+    <ResultDialogBars bars={outcome.resultBars} />
     {!!outcomeRows.length && <div className="result-dialog-facts"><Rows items={outcomeRows} /></div>}
     {resultContext?.kind === 'note' && <p className="result-dialog-context-note">{resultContext.text}</p>}
   </>;
@@ -307,7 +292,8 @@ export function Play({ life, page, personId, go, home, newLife }: {
       {isJournal && <LifeStats character={life.character} go={go} />}
       {outcome && !showNoticeActions && <DetailDialog key={outcome.key} eventKey={outcome.key}
         mode="outcome" eventCategory={outcome.category.label}
-        title={outcomeTitle(outcome.title, life.journal[outcome.dismiss.entry], outcome.meter)} description={outcome.text}
+        title={formatOutcomeTitle(outcome.title, life.journal[outcome.dismiss.entry], outcome.meter, outcome.resultBars)}
+        description={formatOutcomeDescription(outcome.text)}
         dismissDisabled={busy} onDismiss={() => void dispatch(outcome.dismiss)}>
         {outcomeDetails}
         <Feedback error={problem} />

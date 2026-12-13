@@ -9,6 +9,8 @@ import type { PensionEarningsSlice } from './engine/pension.ts';
 import { ownedAssets, rentalQuote, rentalTurnover } from './engine/property.ts';
 import { annualChildcare } from './engine/familyLife.ts';
 import { carriedIncome, estimateIncomeTaxes, livingBudget, outstandingLiving, projectedSalary } from './engine/finance.ts';
+import { currentSportsContract } from './engine/sportsTypes.ts';
+import { sportsOrganization } from './data/professionalSports.ts';
 import type { Transaction } from './engine/financeTypes.ts';
 import { playerPatient } from './engine/healthTypes.ts';
 import { worldForCity } from './engine/internationalWorld.ts';
@@ -68,6 +70,10 @@ export function annualFinanceProjection(life: Life) {
   const policy = policyForCity(life.character.city);
   const salaryPlan = projectedSalary(life, life.year + 1, life.character.age);
   const salary = salaryPlan.total;
+  const sportsContract = currentSportsContract(life);
+  const sportsClub = sportsContract && sportsOrganization(sportsContract.organization);
+  const sportsPay = salaryPlan.sports?.earnings ?? 0;
+  const sportsIncome = sportsClub && sportsPay > 0 ? { country: sportsClub.country, amount: sportsPay } : undefined;
   const prison = activePrison(life);
   const prisonWork = prison?.job && prison.job.since <= life.year ? prison.job.pay : 0;
 
@@ -129,7 +135,7 @@ export function annualFinanceProjection(life: Life) {
       if (placement) {
         const caregiver = findContact(life, placement);
         if (placement === 'family-services' || caregiverAvailable(life, caregiver)) {
-          const baseIncome = life.career.current?.salary ?? (pension + prisonWork);
+          const baseIncome = sportsContract ? sportsPay + prisonWork : life.career.current?.salary ?? (pension + prisonWork);
           childSupportPaid += Math.max(0, Math.min(3600, Math.round(baseIncome * .09)));
         }
         continue;
@@ -138,7 +144,7 @@ export function annualFinanceProjection(life: Life) {
       const other = findContact(life, custody?.other);
       if (!custody || !other?.alive || activeNpcCustody(life, other.id)) continue;
       if (custody.residence === 'other') {
-        const baseIncome = life.career.current?.salary ?? pension;
+        const baseIncome = sportsContract ? sportsPay : life.career.current?.salary ?? pension;
         childSupportPaid += childSupportDue(life, baseIncome, child.id);
       } else {
         const profile = npcProfile(life, other);
@@ -168,6 +174,7 @@ export function annualFinanceProjection(life: Life) {
       if (salaryPlan.paidWork && salaryPlan.currentPay > 0) {
         slices.push({ country: countryOf(employerById.get(salaryPlan.paidWork.employerId)!.city), amount: salaryPlan.currentPay });
       }
+      if (sportsIncome) slices.push(sportsIncome);
       if (slices.length > 0) {
         const resolved = multiCountryPensionRates(slices, countryOf(life.character.city));
         employeePension = indexedCents(resolved.gross, resolved.employeeRate);
@@ -232,6 +239,8 @@ export function annualFinanceProjection(life: Life) {
       incomeSources: [{ country: countryOf(employerById.get(salaryPlan.paidWork.employerId)!.city), amount: salaryPlan.currentPay }],
     });
   }
+  if (sportsIncome) projectedReceipts.push({ year: life.year + 1, label: 'Estimated sports salary',
+    amount: sportsIncome.amount, category: 'salary', incomeSources: [sportsIncome] });
   if (bondIncomeAmount > 0) {
     projectedReceipts.push({ year: life.year + 1, label: 'Estimated bond income', amount: bondIncomeAmount, category: 'investment-income' });
   }
@@ -258,7 +267,7 @@ export function annualFinanceProjection(life: Life) {
   const annualSurplus = annualIncome - annualExpenses;
 
   return {
-    salary, departurePay: salaryPlan.departurePay, currentPay: salaryPlan.currentPay,
+    salary, departurePay: salaryPlan.departurePay, currentPay: salaryPlan.currentPay, ...(sportsPay > 0 && { sportsPay }),
     prisonWork, pension, rent, savingsInterest: savingsInterestAmount, bondIncome: bondIncomeAmount, childSupportReceived,
     annualIncome,
     housing, foodUtilities, transport, personal, netChildcare, sharedBillsOffset,
@@ -321,7 +330,10 @@ export function financeSummaryRows(life: Life) {
 export function financeProjectionRows(life: Life) {
   const p = annualFinanceProjection(life);
   const income: { label: string; value: string }[] = [];
-  if (p.departurePay > 0 && p.currentPay > 0) {
+  if ('sportsPay' in p && p.sportsPay) {
+    if (p.departurePay > 0) income.push({ label: 'Prorated final salary (previous job)', value: money(p.departurePay) });
+    income.push({ label: 'Estimated sports salary', value: money(p.sportsPay) });
+  } else if (p.departurePay > 0 && p.currentPay > 0) {
     income.push(
       { label: 'Prorated final salary (previous job)', value: money(p.departurePay) },
       { label: 'Prorated salary (current job)', value: money(p.currentPay) },

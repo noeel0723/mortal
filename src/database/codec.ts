@@ -6,6 +6,7 @@ import { assetById, starterHome } from '../data/shops.ts';
 import { academicStateAtBirth, migrateAcademics } from '../engine/academics.ts';
 import { academicLevels } from '../engine/academicTypes.ts';
 import { initialCareer } from '../engine/career.ts';
+import { validateSportsCareer } from './sportsCodec.ts';
 import { initialFinance } from '../engine/finance.ts';
 import { transactionCategories } from '../engine/financeTypes.ts';
 import { caseId, playerPatient } from '../engine/healthTypes.ts';
@@ -354,6 +355,7 @@ export function decodeLife(json: string): Life {
   const region = countryOf(life.character.city);
   const contacts = allContacts(life);
   if (!validateInternational(life, contacts)) throw new Error('This saved life has invalid immigration or residency data.');
+  if (!validateSportsCareer(life)) throw new Error('This saved life has invalid professional sports data.');
   if (!validateJustice(life, contacts)) throw new Error('This saved life has invalid incidents, legal cases or payments.');
   if (!validatePets(life, contacts)) throw new Error('This saved life has invalid pet ownership, care or acquisition data.');
   if (!validatePrison(life, savedPerson)) throw new Error('This saved life has invalid custodial sentences, prison records, or work receipts.');

@@ -9,18 +9,21 @@ export function ResultDialogBars({ bars }: { bars?: readonly ActivityResultBar[]
   if (!bars?.length) return null;
   const hasDelta = bars.some((bar) => bar.delta !== undefined);
   return <div className={`result-dialog-bars${hasDelta ? ' result-dialog-bars--with-delta' : ''}`}>
-    {bars.map((bar) => (
-      <div className="result-dialog-bar-row" key={bar.key}>
-        <span className="result-dialog-bar-label">{bar.label}</span>
-        <span className="result-dialog-bar-track" role="progressbar" aria-label={bar.label}
-          aria-valuenow={bar.value} aria-valuemin={0} aria-valuemax={100}>
-          <span className={`result-dialog-bar-fill result-dialog-bar-fill--${bar.tone}`} style={{ width: `${bar.value}%` }} />
-        </span>
-        {hasDelta && <span className={`result-dialog-bar-delta${bar.deltaTone ? ` result-dialog-bar-delta--${bar.deltaTone}` : ''}`}>
-          {bar.delta !== undefined ? `${bar.delta > 0 ? '+' : '-'}${Math.abs(bar.delta)}` : ''}
-        </span>}
-      </div>
-    ))}
+    {bars.map((bar) => {
+      const value = Math.max(0, Math.min(100, Math.round(bar.value)));
+      return (
+        <div className="result-dialog-bar-row" key={bar.key}>
+          <span className="result-dialog-bar-label">{bar.label}</span>
+          <span className="result-dialog-bar-track" role="progressbar" aria-label={bar.label}
+            aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
+            <span className={`result-dialog-bar-fill result-dialog-bar-fill--${bar.tone}`} style={{ width: `${value}%` }} />
+          </span>
+          {hasDelta && <span className={`result-dialog-bar-delta${bar.deltaTone ? ` result-dialog-bar-delta--${bar.deltaTone}` : ''}`}>
+            {bar.delta !== undefined ? `${bar.delta > 0 ? '+' : '−'}${Math.abs(bar.delta)}` : ''}
+          </span>}
+        </div>
+      );
+    })}
   </div>;
 }
 
@@ -75,7 +78,7 @@ export function DetailDialog(props: DialogContent & (OutcomeDialog | DecisionDia
   }, []);
 
   const categoryLabel = resolvePopupCategory(eventCategory, variant, special);
-  const theme = resolvePopupTheme(categoryLabel, variant, special);
+  const theme = resolvePopupTheme(categoryLabel, variant, special, mode);
   const showFloatingClose = Boolean(decision && onDismiss && special !== 'death');
   const cancel = mode === 'confirmation' && onDismiss &&
     <Button kind="plain" disabled={dismissDisabled} onClick={dismiss}>Cancel</Button>;
@@ -89,9 +92,9 @@ export function DetailDialog(props: DialogContent & (OutcomeDialog | DecisionDia
   return <dialog
     ref={dialog}
     style={style}
-    className={`detail-dialog popup-dialog${eventKey ? ' event-dialog' : ''}${special ? ` event-dialog--${special}` : ''}${variant ? ` detail-dialog--${variant}` : ''}`}
+    className={`detail-dialog popup-dialog${eventKey ? ' event-dialog' : ''}${decision && special ? ` event-dialog--${special}` : ''}${decision && variant ? ` detail-dialog--${variant}` : ''}`}
     data-life-event={eventKey}
-    data-event-kind={special}
+    data-event-kind={decision ? special : undefined}
     data-popup-mode={mode}
     aria-labelledby={id}
     aria-describedby={decision ? descriptionId : `${descriptionId} ${dismissalId}`}

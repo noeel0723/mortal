@@ -14,6 +14,7 @@ import type { Life } from '../src/engine/types';
 import { money } from '../src/i18n/en';
 import { statResultBars } from '../src/eventView';
 import type { ActivityResultBar } from '../src/eventView';
+import { formatOutcomeDescription, formatOutcomeTitle } from '../src/outcomePresentation';
 import type { Emoji } from '../src/theme/tokens';
 import { useGame } from './browserStore';
 import { DetailDialog, ResultDialogBars } from './detailDialog';
@@ -96,8 +97,10 @@ function CrimePage({ life, go }: { life: Life; go: Navigate }) {
         </div>
       </div>
     </DetailDialog>}
-    {outcome && <DetailDialog title={outcome.incident.outcome === 'failed' ? 'Attempt Unsuccessful' : 'Incident Recorded'}
-      description={incidentStory(outcome.incident)} mode="outcome" eventCategory="Crime"
+    {outcome && <DetailDialog
+      title={formatOutcomeTitle(outcome.incident.outcome === 'failed' ? 'Attempt Unsuccessful' : 'Incident Recorded')}
+      description={formatOutcomeDescription(incidentStory(outcome.incident))}
+      mode="outcome" eventCategory="Crime" dismissDisabled={busy}
       onDismiss={() => setOutcome(undefined)}>
       <ResultDialogBars bars={outcome.bars} />
     </DetailDialog>}

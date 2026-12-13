@@ -1,3 +1,4 @@
+import { currentSportsContract } from './sportsTypes.ts';
 import { countryOf, isCity, residenceLocation } from '../data/geography.ts';
 import { recordNotice } from './eventNotices.ts';
 import { moveHousehold } from './household.ts';
@@ -22,6 +23,7 @@ export function relocationIssue(life: Life, city: City) {
   if (life.character.city === city) return 'You already live here.';
   if (life.academic.enrollment) return 'Finish or withdraw from your current program before moving.';
   if (life.career.current) return 'Resign from your current job before moving.';
+  if (currentSportsContract(life)) return 'End your professional sports contract before moving.';
   if (life.usedActions.includes('relocate')) return 'You already relocated this year.';
   if (life.character.bank < relocationQuote(life, city)) return 'Your balance does not cover relocation.';
   return null;

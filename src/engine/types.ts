@@ -193,6 +193,7 @@ export type Life = {
   property: PropertyState;
   academic: AcademicState;
   career: CareerState;
+  sports?: import('./sportsTypes.ts').SportsCareer;
   finance: FinanceState;
   skills: SkillState;
   lifestyle?: LifestyleState;
@@ -221,6 +222,7 @@ export type Life = {
 };
 
 export type Action =
+  | import('./sportsTypes.ts').SportsAction
   | SocialRecreationAction
   | IdentityAction
   | NightlifeAction

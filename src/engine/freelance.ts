@@ -1,3 +1,4 @@
+import { sportsWorkHours } from './sportsTypes.ts';
 import { freelanceGigFor, freelanceRateFactors } from '../data/freelanceGigs.ts';
 import type { FreelanceGig } from '../data/freelanceGigs.ts';
 import { countryOf } from '../data/geography.ts';
@@ -26,7 +27,7 @@ export function freelanceHourLimit(life: Life) {
   const { age } = life.character;
   const capacity = age < 16 ? 32 : age < 18 ? 44 : age >= 65 ? 60 : 80;
   const schoolHours = life.academic.enrollment ? 12 : 0;
-  const contractedHours = life.career.current?.hours ?? 0;
+  const contractedHours = life.career.current?.hours ?? sportsWorkHours(life);
   return Math.max(16, capacity - schoolHours - Math.ceil(contractedHours * .8));
 }
 
