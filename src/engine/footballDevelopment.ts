@@ -1,4 +1,4 @@
-import { cityFootballClubs, clubPositionNeed, footballClub, footballPositions, isFootballPosition } from '../data/footballWorld.ts';
+import { cityFootballClubs, clubPositionNeed, footballClub, footballPositionForGroup, footballPositions, isFootballPosition } from '../data/footballWorld.ts';
 import type { FootballClub } from '../data/footballWorld.ts';
 import { professionalSports } from '../data/professionalSports.ts';
 import type { ProfessionalSport } from '../data/professionalSports.ts';
@@ -16,7 +16,6 @@ import type { AcademyRecord, FootballDevelopment, FootballDevelopmentAction, Foo
 import type { Life } from './types.ts';
 
 const football = professionalSports.football;
-const positionByGroup = { goalkeeper: 'GK', defender: 'CB', midfielder: 'CM', forward: 'ST' } as const;
 
 export const footballInterestLabels: Record<FootballInterest['level'], string> = {
   monitoring: 'Monitoring', interested: 'Interested', invited: 'Trial invitation',
@@ -77,7 +76,7 @@ export function footballRecruitment(life: Life, club: FootballClub) {
   const pathway = life.sports?.contracts.length ? 'Free agent' : academy ? 'Academy' :
     form.schoolYears || form.schoolAwards || life.academic.enrollment?.extracurricular === football.schoolClub ? 'School football' :
       'Independent training';
-  return { rating, threshold, need, position: position ?? positionByGroup[need], experience, pathway };
+  return { rating, threshold, need, position: position ?? footballPositionForGroup[need], experience, pathway };
 }
 
 export function footballInterest(life: Life, club: string) {
@@ -283,7 +282,7 @@ function advanceScouting(life: Life, canAttendProfessionalTrial: boolean) {
   if (life.sports?.football?.scouting?.year === life.year) return;
   const { age, attributes } = life.character;
   if (age < football.scouting.minAge || life.sports?.retired || life.career.retiredYear !== null ||
-      currentSportsContract(life) || life.sports?.offer || attributes.health < football.academy.minimumHealth ||
+      currentSportsContract(life) || life.sports?.offer || life.sports?.market || attributes.health < football.academy.minimumHealth ||
       activePrison(life) || life.travel?.active || medicalMobilityIssue(life, 12) || currentResidency(life).type === 'Expired Residency' ||
       sportsReadiness(life, football.id).skill < football.scouting.minimumSkill) {
     if (life.sports?.football) delete life.sports.football.scouting;

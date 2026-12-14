@@ -1,24 +1,30 @@
 import { policyForCity } from '../data/nationalPolicies.ts';
+import { money } from '../i18n/en.ts';
 import { localFootballClub, professionalSports, sportsOrganization } from '../data/professionalSports.ts';
 import type { ProfessionalSport } from '../data/professionalSports.ts';
 import { footballPositions } from '../data/footballWorld.ts';
-import type { FootballClub } from '../data/footballWorld.ts';
-import { developmentRating, endFootballDevelopmentOnDeath, footballInterest, footballRecruitment, performFootballDevelopment, sportsReadiness } from './footballDevelopment.ts';
+import { endFootballDevelopmentOnDeath, footballInterest, footballRecruitment, performFootballDevelopment, sportsReadiness } from './footballDevelopment.ts';
+import { footballOfferRevision, footballSalaryRange, negotiateFootballTerms } from './footballContracts.ts';
+import {
+  closeFootballDevelopmentYear, footballContractPosition, improveTechnicalAbility, positionAttributes,
+  projectFootballPerformance, registerFootballPlayer, squadRoleLabels,
+} from './footballPerformance.ts';
 import { endEmployment } from './career.ts';
 import { enqueueNotice, recordNotice, resultMeter } from './eventNotices.ts';
 import { clamp, record } from './journal.ts';
 import { activeCaseIssue } from './justice.ts';
 import { medicalMobilityIssue, medicalWorkIssue, onMedicalLeave } from './medicalFunction.ts';
-import { indexedCents, residentEarningsFactor } from './pricing.ts';
 import { activePrison } from './prisonState.ts';
+import { relocate, relocationIssue } from './relocation.ts';
 import { currentResidency } from './residency.ts';
 import { skillRandom, trainSkill, trainingIssue } from './skills.ts';
-import { currentSportsContract, sportsTrainingLimit } from './sportsTypes.ts';
-import type { SportsAction, SportsAvailability, SportsContract, SportsOffer, SportsSeason } from './sportsTypes.ts';
+import { currentSportsContract, footballOfferId, sportsTrainingLimit } from './sportsTypes.ts';
+import type { FootballAttributes, FootballMarketOffer, SportsAction, SportsAvailability, SportsContract, SportsOffer, SportsSeason } from './sportsTypes.ts';
 import type { Life } from './types.ts';
 
 export const sportsSeasonTitle = 'Professional Season Complete';
 export { sportsReadiness } from './footballDevelopment.ts';
+export { footballSalaryRange } from './footballContracts.ts';
 
 function availability(life: Life, sport: ProfessionalSport): { status: SportsAvailability; issue?: string } {
   if (activePrison(life)) return { status: 'unavailable', issue: 'You cannot play while incarcerated.' };
@@ -55,11 +61,6 @@ export function sportsEntryIssues(life: Life, sport: ProfessionalSport, trial = 
   ];
 }
 
-export function footballSalaryRange(life: Life, club: FootballClub) {
-  const regional = residentEarningsFactor(life.world, club.city);
-  return { min: indexedCents(club.salary.min, regional), max: indexedCents(club.salary.max, regional) };
-}
-
 export function sportsTrialIssue(life: Life, sport: ProfessionalSport, clubId?: string) {
   if (!Object.hasOwn(professionalSports, sport)) return 'This sport is not available yet.';
   const club = clubId === undefined ? localFootballClub(life.character.city) : sportsOrganization(clubId);
@@ -84,10 +85,30 @@ export function sportsOfferIssue(life: Life, offer: SportsOffer) {
   return activeCaseIssue(life) ?? sportsParticipation(life, offer.sport).issue ?? null;
 }
 
+export function footballMarketOfferIssue(life: Life, offer: FootballMarketOffer) {
+  const career = life.sports;
+  const source = career?.contracts.at(-1);
+  const club = sportsOrganization(offer.organization);
+  if (!club || !source || !career || career.market?.year !== life.year || offer.start !== life.year || source.start !== offer.sourceStart ||
+      career.seasons.at(-1)?.contractStart !== source.start || career.seasons.at(-1)?.year !== life.year - 1) {
+    return 'This offer has expired.';
+  }
+  const formerClub = sportsOrganization(source.organization)!;
+  if (career.retired || life.career.retiredYear !== null || life.character.causeOfDeath || life.academic.enrollment ||
+      life.character.city !== formerClub.city || formerClub.country !== club.country) return 'You are unavailable for this contract.';
+  if (!source.ended && !offer.release) return 'Your current club has not agreed to a release.';
+  if (source.ended && (source.ended.reason !== 'expired' || source.ended.year !== life.year)) return 'The previous contract is no longer eligible.';
+  if (offer.kind === 'renewal' && (!source.ended || source.organization !== club.id)) return 'This renewal is unavailable.';
+  const restriction = activeCaseIssue(life) ?? sportsParticipation(life, offer.sport).issue;
+  if (restriction) return restriction;
+  return club.city === life.character.city ? null : relocationIssue(life, club.city, offer.release ? source.start : undefined);
+}
+
 export function sportsTrainingIssue(life: Life) {
   const contract = currentSportsContract(life);
   if (!contract) return 'You need a current sports contract.';
   if (life.notices.length || life.sports?.offer) return 'Finish the current event first.';
+  if (life.character.attributes.energy < professionalSports[contract.sport].minimum.energy) return 'Rest before taking part in club training.';
   if ((life.sports?.training?.year === life.year ? life.sports.training.sessions : 0) >= sportsTrainingLimit) {
     return 'You have completed your club training sessions for this season.';
   }
@@ -100,13 +121,42 @@ function closeContract(life: Life, reason: NonNullable<SportsContract['ended']>[
   if (life.sports) {
     delete life.sports.offer;
     delete life.sports.training;
+    if (life.sports.professional) delete life.sports.professional.manager;
   }
   return contract;
 }
 
 export function endSportsOnDeath(life: Life) {
   closeContract(life, 'died');
+  if (life.sports) delete life.sports.market;
   endFootballDevelopmentOnDeath(life);
+}
+
+function signSportsOffer(life: Life, offer: SportsOffer, transfer = false) {
+  const career = life.sports!;
+  const club = sportsOrganization(offer.organization)!;
+  const previousJob = !!life.career.current;
+  if (previousJob) endEmployment(life, 'changed jobs');
+  life.career.seeking = false;
+  const first = !career.contracts.length;
+  const contract: SportsContract = {
+    sport: offer.sport, organization: offer.organization, start: offer.start, end: offer.end,
+    salary: offer.salary, ...(offer.position && { position: offer.position }), performance: offer.performance,
+  };
+  const previous = career.seasons.at(-1);
+  career.contracts.push(contract);
+  registerFootballPlayer(life, contract);
+  if (offer.renewal && previous?.football && previous.year === life.year - 1) {
+    career.professional!.manager = { contractStart: contract.start, trust: previous.football.trust, role: previous.football.nextRole };
+  }
+  if (career.football) delete career.football.scouting;
+  delete career.offer;
+  delete career.market;
+  const position = footballPositions[contract.position!].name.toLowerCase();
+  recordNotice(life, 'career', transfer ? 'Domestic transfer completed' : offer.renewal ? 'Contract renewed' :
+    first ? 'Professional Debut' : 'Back in Professional Football',
+    `I ${transfer ? 'joined' : offer.renewal ? 'renewed my contract with' : 'signed with'} ${club.name} in ${club.city} as a ${position} on a ${contract.end - contract.start}-year deal at ${money(contract.salary)} a year.` +
+    (previousJob ? ' I left my previous job to take the full-time contract.' : ''));
 }
 
 export function performSportsAction(life: Life, action: SportsAction) {
@@ -142,7 +192,8 @@ export function performSportsAction(life: Life, action: SportsAction) {
     case 'sports-offer': {
       const career = life.sports;
       const offer = career?.offer;
-      if (!career || !offer || offer.start !== action.start || offer.start !== life.year || life.notices.length) {
+      if (!career || !offer || offer.start !== action.start || offer.start !== life.year || life.notices.length ||
+          (action.revision ?? 0) !== footballOfferRevision(offer)) {
         return 'This offer is no longer available.';
       }
       const club = sportsOrganization(offer.organization)!;
@@ -153,18 +204,55 @@ export function performSportsAction(life: Life, action: SportsAction) {
       }
       const issue = sportsOfferIssue(life, offer);
       if (issue) return issue;
-      const previousJob = !!life.career.current;
-      if (previousJob) endEmployment(life, 'changed jobs');
-      life.career.seeking = false;
-      const first = !career.contracts.length;
-      const { renewal, ...contract } = offer;
-      career.contracts.push(contract);
-      if (career.football) delete career.football.scouting;
-      delete career.offer;
-      const position = contract.position ? ` as a ${footballPositions[contract.position].name.toLowerCase()}` : '';
-      recordNotice(life, 'career', renewal ? 'Contract Renewed' : first ? 'Professional Debut' : 'Back in Professional Football',
-        `I ${renewal ? 'renewed my professional contract with' : 'signed a professional contract with'} ${club.name} in ${club.city}${position}.` +
-        (previousJob ? ' I left my previous job to take the full-time contract.' : ''));
+      signSportsOffer(life, offer);
+      return null;
+    }
+    case 'sports-negotiate': {
+      const career = life.sports;
+      if (!career || life.notices.length || life.pending) return 'Finish the current event first.';
+      const global = career.offer;
+      const market = career.market;
+      const listed = market?.offers.find((offer) => offer.id === action.offer);
+      const current = global && footballOfferId(global.organization, global.start) === action.offer ? global : undefined;
+      if (!current && !listed) return 'This offer is no longer available.';
+      if (action.revision !== 0 || (current ?? listed)?.negotiated) return 'You already negotiated this offer.';
+      if (current) {
+        const issue = sportsOfferIssue(life, current);
+        if (issue) return issue;
+        const result = negotiateFootballTerms(life, current, action);
+        if (result.issue) return result.issue;
+        if (result.revised) career.offer = result.revised;
+        else delete career.offer;
+      } else if (listed && market) {
+        const issue = footballMarketOfferIssue(life, listed);
+        if (issue) return issue;
+        const result = negotiateFootballTerms(life, listed, action);
+        if (result.issue) return result.issue;
+        market.offers = market.offers.flatMap((offer) => offer === listed ? result.revised ? [result.revised] : [] : [offer]);
+      }
+      return null;
+    }
+    case 'football-market-offer': {
+      const career = life.sports;
+      const market = career?.market;
+      const offer = market?.offers.find((item) => item.id === action.offer);
+      if (!career || !market || market.year !== life.year || !offer || action.revision !== footballOfferRevision(offer) ||
+          life.pending || life.notices.length || career.offer) return 'This offer is no longer available.';
+      const club = sportsOrganization(offer.organization)!;
+      if (!action.accept) {
+        market.offers = market.offers.filter((item) => item !== offer);
+        recordNotice(life, 'career', 'Contract declined', `I turned down the offer from ${club.name}.`);
+        return null;
+      }
+      const issue = footballMarketOfferIssue(life, offer);
+      if (issue) return issue;
+      // The caller mutates a cloned turn. A relocation error discards the entire transition.
+      if (offer.release) closeContract(life, 'transferred');
+      if (club.city !== life.character.city) {
+        const moveIssue = relocate(life, club.city);
+        if (moveIssue) return moveIssue;
+      }
+      signSportsOffer(life, offer, offer.kind === 'transfer');
       return null;
     }
     case 'sports-train': {
@@ -172,8 +260,22 @@ export function performSportsAction(life: Life, action: SportsAction) {
       if (issue) return issue;
       const contract = currentSportsContract(life)!;
       const club = sportsOrganization(contract.organization)!;
+      const focus = action.focus;
+      if (focus && !(positionAttributes(footballContractPosition(life, contract)) as readonly string[]).includes(focus)) {
+        return 'Choose a training focus for your position.';
+      }
+      if (!life.sports?.professional) registerFootballPlayer(life, contract);
       const failed = trainSkill(life, professionalSports[contract.sport].skill, 'practice', club.name);
       if (failed) return failed;
+      const technical = improveTechnicalAbility(life, contract, focus);
+      const notice = life.notices.at(-1)!;
+      const base = life.journal[notice.entry]!;
+      const gain = technical.after - technical.before;
+      notice.title = gain > 0 ? `${technical.label} improved` : 'A demanding training session';
+      notice.meter = resultMeter(technical.label, technical.before, technical.after);
+      const detail = gain > 0 ? `I improved my ${technical.label.toLowerCase()} during club training with ${club.name}.` :
+        `I worked on my ${technical.label.toLowerCase()} at ${club.name}. The session gave me practice, but my technical rating stayed the same.`;
+      life.journal[notice.entry] = { ...base, text: detail };
       const career = life.sports!;
       const sessions = career.training?.year === life.year ? career.training.sessions : 0;
       career.training = { year: life.year, sessions: sessions + 1 };
@@ -183,6 +285,7 @@ export function performSportsAction(life: Life, action: SportsAction) {
       if (life.notices.length || life.sports?.offer) return 'Finish the current event first.';
       const contract = closeContract(life, action.retire ? 'retired' : 'left');
       if (!contract) return 'You need a current sports contract.';
+      delete life.sports!.market;
       if (action.retire) life.sports!.retired = { sport: contract.sport, year: life.year };
       const club = sportsOrganization(contract.organization)!;
       recordNotice(life, 'career', action.retire ? 'Retired from Football' : 'Left Professional Football',
@@ -203,30 +306,24 @@ export function projectedSportsSeason(life: Life, settlementYear: number, depart
     (life.sports?.seasons.at(-1)?.year ?? -Infinity) >= year) return;
   const status = availability(life, contract.sport).status;
   const sessions = life.sports?.training?.year === year ? life.sports.training.sessions : 0;
-  const { prime } = professionalSports[contract.sport];
-  const random = skillRandom(life.seed, `professional-season:${contract.sport}:${year}`);
-  const peakShift = skillRandom(life.seed, `athletic-prime:${contract.sport}`).integer(-prime.variation, prime.variation);
-  const age = year - life.character.birthYear;
-  const ageEffect = age < prime.from + peakShift ? 1.5 :
-    age > prime.to + peakShift ? -Math.min(7, (age - prime.to - peakShift) * prime.decline) : 0;
-  const gain = status === 'available' ? (developmentRating(life, contract.sport) - contract.performance) * .18 +
-    ageEffect + ([0, 2, 3.5, 4.5][sessions] ?? 0) + random.integer(-4, 3) : status === 'medical' ? -2 : -3;
+  const projection = projectFootballPerformance(life, contract, status, sessions, year);
   return {
-    year, contractStart: contract.start, performance: Math.round(clamp(contract.performance + gain)),
+    year, contractStart: contract.start, ...projection,
     availability: status, sessions,
     earnings: Math.round(contract.salary * (departedJob ? .5 : 1) * (status === 'available' ? 1 : status === 'medical' ? .5 : 0)),
-  } satisfies SportsSeason;
+  } satisfies SportsSeason & { initialAttributes?: FootballAttributes };
 }
 
 // Called once by the income tier, before deductions and household bills.
-export function settleSportsSeason(life: Life, season: SportsSeason) {
+export function settleSportsSeason(life: Life, { initialAttributes, ...season }: SportsSeason & { initialAttributes?: FootballAttributes }) {
   const career = life.sports;
   const contract = currentSportsContract(life);
   if (!career || !contract || contract.start !== season.contractStart || season.year + 1 !== life.year ||
     (career.seasons.at(-1)?.year ?? -Infinity) >= season.year) return;
   const club = sportsOrganization(contract.organization)!;
   const expires = life.year >= contract.end;
-  const renew = expires && season.availability !== 'unavailable' && season.performance >= 60;
+  const stats = season.football;
+  if (stats) closeFootballDevelopmentYear(life, contract, stats, initialAttributes);
   const participation = season.availability === 'available' ? season.earnings < contract.salary ?
     'I played the season and received prorated club pay' : 'I played the season and received my contract salary' :
     season.availability === 'medical' ? 'I missed play on medical leave and received reduced contract pay' :
@@ -234,9 +331,15 @@ export function settleSportsSeason(life: Life, season: SportsSeason) {
   const before = contract.performance;
   const receipt = life.transactions.length;
   const balance = life.character.bank;
+  const leagueResult = stats ? stats.finish === 1 ? ` ${club.name} won the domestic league.` :
+    ` ${club.name} finished ${stats.finish} of ${stats.leagueTeams}.` : '';
+  const playerResult = stats && stats.appearances > 0 ?
+    ` I made ${stats.appearances} appearances${stats.position === 'GK' ? ` and kept ${stats.cleanSheets} clean sheets` :
+      `, with ${stats.goals} goals and ${stats.assists} assists`}.` : '';
+  const roleUpdate = stats && !expires && stats.role !== stats.nextRole ? ` The manager assigned me the ${squadRoleLabels[stats.nextRole].toLowerCase()} role for next season.` : '';
   record(life, 'career',
     `My ${season.year} season with ${club.name} ended. ${participation}.` +
-    (expires ? renew ? ' My contract expired, and the club offered a renewal.' : ' My contract expired without a renewal offer.' : ''),
+    leagueResult + playerResult + roleUpdate,
     { bank: season.earnings }, 'salary', club.country);
   const earnings = life.character.bank - balance;
   const notice = enqueueNotice(life, sportsSeasonTitle, resultMeter('Performance', before, season.performance));
@@ -244,12 +347,5 @@ export function settleSportsSeason(life: Life, season: SportsSeason) {
   career.seasons.push({ ...season, earnings, ...(earnings > 0 ? { receipt } : {}) });
   contract.performance = season.performance;
   delete career.training;
-  if (expires) {
-    closeContract(life, 'expired');
-    if (renew) {
-      career.offer = { sport: contract.sport, organization: contract.organization, start: life.year,
-        end: life.year + professionalSports[contract.sport].contract.years, salary: contract.salary,
-        position: contract.position ?? footballRecruitment(life, club).position, performance: season.performance, renewal: true };
-    }
-  }
+  if (expires) closeContract(life, 'expired');
 }

@@ -4,6 +4,7 @@ import { professionalSports, sportsDirectory, sportsOrganization } from '../src/
 import { skills } from '../src/data/skills';
 import { sportsEntryIssues, sportsParticipation, sportsReadiness, sportsTrainingIssue, sportsTrialIssue } from '../src/engine/sportsCareer';
 import { academyEndLabels, footballPositionIssue } from '../src/engine/footballDevelopment';
+import { footballPlayerProfile, squadRoleLabels } from '../src/engine/footballPerformance';
 import { currentSportsContract, sportsTrainingLimit } from '../src/engine/sportsTypes';
 import type { SportsSeason } from '../src/engine/sportsTypes';
 import type { Life } from '../src/engine/types';
@@ -11,13 +12,14 @@ import { money } from '../src/i18n/en';
 import { useGame } from './browserStore';
 import { DetailDialog } from './detailDialog';
 import { FootballAcademyPage, FootballClubDialog, FootballPositionDialog } from './footballDevelopmentPages';
+import { footballMatchRating, footballSeasonHeadline, FootballPlayerDetails, FootballSeasonDetails, FootballTrainingDialog } from './footballProfessionalPages';
 import { canOpenCatalogDetails, CatalogProfile, FlatDirectory, MenuRow, PageMeter, PrimaryCatalog } from './playDirectory';
 import type { Navigate } from './playPages';
 import { Button, Feedback, Icon, Rows } from './ui';
 
 const football = professionalSports.football;
 const availabilityLabels = { available: 'Played', medical: 'Medical leave', unavailable: 'Unavailable' } as const;
-const contractEnd = { expired: 'Contract expired', left: 'Left the club', retired: 'Retired', died: 'Death' } as const;
+const contractEnd = { expired: 'Contract expired', left: 'Left the club', retired: 'Retired', died: 'Death', transferred: 'Transferred' } as const;
 
 export function SpecialCareersPage({ go }: { go: Navigate }) {
   return <FlatDirectory label="Special careers">
@@ -37,7 +39,7 @@ export function ProfessionalSportsPage({ go }: { go: Navigate }) {
 
 export function FootballCareerPage({ life, go }: { life: Life; go: Navigate }) {
   const { busy, dispatch, problem, clearMessage } = useGame();
-  const [dialog, show] = useState<'profile' | 'club' | 'position' | 'contract' | 'leave' | 'retire'>();
+  const [dialog, show] = useState<'profile' | 'club' | 'position' | 'contract' | 'training' | 'squad' | 'leave' | 'retire'>();
   const career = life.sports;
   const contract = currentSportsContract(life);
   if (career?.football?.academy) return <FootballAcademyPage life={life} go={go} overview />;
@@ -60,21 +62,26 @@ export function FootballCareerPage({ life, go }: { life: Life; go: Navigate }) {
   const scoutingCount = career?.football?.scouting?.interests.length ?? 0;
   const { attributes, age } = life.character;
   const preferredPosition = career?.football?.position;
-  const position = contract?.position ?? (!contract ? preferredPosition : undefined);
+  const player = contract && footballPlayerProfile(life, contract, participation?.status);
+  const position = player?.position ?? preferredPosition;
+  const offerCount = career?.market?.offers.length ?? 0;
   const positionIssue = footballPositionIssue(life);
   const canDevelop = !career?.retired && life.career.retiredYear === null && !life.character.causeOfDeath;
   const showAcademy = canDevelop && age >= football.academy.minAge && age <= football.academy.maxAge;
   const showDialog = (value: typeof dialog) => { clearMessage(); show(value); };
   return <>
     <PrimaryCatalog label="Football profile" icon={football.icon} title={club?.name ?? football.name}
-      detail={league ? `${league.name} · ${league.division}${position ? ` · ${position}` : ''}` : stage}
+      detail={league ? `${league.name} · ${league.division} · ${player!.position} · ${squadRoleLabels[player!.role]}` : stage}
+      value={player ? `OVR ${player.overall}` : undefined}
       opensDialog disabled={!detailsAvailable} onClick={() => show('profile')}>
       {contract ? <PageMeter label="Performance" value={contract.performance} /> : <PageMeter label="Proficiency" value={form.skill} />}
     </PrimaryCatalog>
     <FlatDirectory label="Football career actions">
       {contract ? <>
         <MenuRow icon="fitness" title="Club Training" detail={trainingIssue ?? `${sessions} of ${sportsTrainingLimit} sessions this year`}
-          disabled={busy || !actionOpen || !!trainingIssue} onClick={() => void dispatch({ type: 'sports-train' })} />
+          opensDialog disabled={busy || !actionOpen || !!trainingIssue} onClick={() => showDialog('training')} />
+        <MenuRow icon="classroom" title="Squad Role" detail={player && squadRoleLabels[player.role]}
+          opensDialog disabled={!detailsAvailable} onClick={() => showDialog('squad')} />
         <MenuRow icon="football" title="Club Information" detail={participation?.issue ?? club?.city}
           opensDialog disabled={!detailsAvailable} onClick={() => showDialog('club')} />
         <MenuRow icon="files" title="View Contract" detail={`${money(contract.salary)}/year`}
@@ -87,7 +94,7 @@ export function FootballCareerPage({ life, go }: { life: Life; go: Navigate }) {
       {!contract && showAcademy && <MenuRow icon="school" title="Youth Academy"
         detail={`Local academy opportunities for ages ${football.academy.minAge}–${football.academy.maxAge}`}
         chevron onClick={() => go('football-academy')} />}
-      {!contract?.position && canDevelop && age >= football.participationAge && <MenuRow icon="person" title="Player Position"
+      {!contract && canDevelop && age >= football.participationAge && <MenuRow icon="person" title="Player Position"
         detail={positionIssue ?? (preferredPosition ? footballPositionLabel(preferredPosition) : 'Choose your preferred position')}
         opensDialog disabled={busy || !!positionIssue} onClick={() => showDialog('position')} />}
       {!contract && <>
@@ -99,6 +106,9 @@ export function FootballCareerPage({ life, go }: { life: Life; go: Navigate }) {
           detail={scoutingCount ? `${scoutingCount} local ${scoutingCount === 1 ? 'club' : 'clubs'} following your development` : 'No current interest'}
           chevron onClick={() => go('football-clubs', 'scouting')} />}
       </>}
+      {canDevelop && !!career?.contracts.length && <MenuRow icon="files" title="Transfers & Renewals"
+        detail={offerCount ? `${offerCount} ${offerCount === 1 ? 'offer' : 'offers'} this season` : 'Review domestic club interest'}
+        chevron onClick={() => go('football-transfers')} />}
       {hasHistory && <MenuRow icon="history" title="Sports Career History"
         chevron onClick={() => go('sports-history')} />}
       {contract && <>
@@ -112,22 +122,32 @@ export function FootballCareerPage({ life, go }: { life: Life; go: Navigate }) {
       description={contract ? 'Review your current playing condition and football experience.' : 'Review your preparation for academy and professional opportunities.'}
       onDismiss={() => show(undefined)}>
       <PageMeter label="Football Skill" value={form.skill} />
-      <PageMeter label="Athleticism" value={attributes.athleticism} />
-      <PageMeter label="Health" value={attributes.health} />
-      <PageMeter label="Discipline" value={attributes.discipline} />
-      <Rows items={[
-        contract ? { label: 'Availability', value: participation?.issue ?? 'Available to play' } :
+      {contract ? <>
+        <PageMeter label="Performance" value={contract.performance} />
+        <FootballPlayerDetails life={life} contract={contract} />
+      </> : <>
+        <PageMeter label="Athleticism" value={attributes.athleticism} />
+        <PageMeter label="Health" value={attributes.health} />
+        <PageMeter label="Discipline" value={attributes.discipline} />
+        <Rows items={[
           { label: 'Trial availability', value: trialOpen ? 'Eligible with a local club' : entryIssues[0] ?? 'See club requirements' },
-        { label: contract ? 'Club position' : 'Preferred position', value: position ? footballPositionLabel(position) : 'Unassigned' },
-        ...(graduate ? [{ label: 'Academy graduation', value: sportsOrganization(graduate.club)!.name }] : []),
-        ...(form.schoolYears > 0 ? [{ label: 'School football', value: `${form.schoolYears} years` }] : []),
-        ...(form.schoolAwards > 0 ? [{ label: 'School football achievements', value: form.schoolAwards }] : []),
-        ...(form.competitions > 0 ? [{ label: 'Amateur competition records', value: form.competitions }] : []),
-      ]} />
+          { label: 'Preferred position', value: position ? footballPositionLabel(position) : 'Unassigned' },
+          ...(graduate ? [{ label: 'Academy graduation', value: sportsOrganization(graduate.club)!.name }] : []),
+          ...(form.schoolYears > 0 ? [{ label: 'School football', value: `${form.schoolYears} years` }] : []),
+          ...(form.schoolAwards > 0 ? [{ label: 'School football achievements', value: form.schoolAwards }] : []),
+          ...(form.competitions > 0 ? [{ label: 'Amateur competition records', value: form.competitions }] : []),
+        ]} />
+      </>}
       {!contract && entryIssues.length > 1 && <section className="detail-bond">
         <h3>Other Requirements</h3>
         <ul>{entryIssues.slice(1).map((issue) => <li key={issue}>{issue}</li>)}</ul>
       </section>}
+    </DetailDialog>}
+    {dialog === 'training' && contract && actionOpen && <FootballTrainingDialog life={life} contract={contract} close={() => show(undefined)} />}
+    {dialog === 'squad' && contract && player && detailsAvailable && <DetailDialog title={squadRoleLabels[player.role]} mode="details"
+      eventCategory="Professional Sports" titleIcon={<Icon name="classroom" />} onDismiss={() => show(undefined)}
+      description="Selection depends on your role, fitness, recent performance, and competition at the club.">
+      <FootballPlayerDetails life={life} contract={contract} squadOnly />
     </DetailDialog>}
     {dialog === 'position' && actionOpen && <FootballPositionDialog life={life} close={() => show(undefined)} />}
     {dialog === 'club' && club && detailsAvailable && <FootballClubDialog life={life} club={club} close={() => show(undefined)} />}
@@ -138,7 +158,7 @@ export function FootballCareerPage({ life, go }: { life: Life; go: Navigate }) {
         <Rows items={[
           { label: 'Sport', value: football.name }, { label: 'Club', value: club.name },
           { label: 'League', value: `${league.name} · ${league.division}` },
-          { label: 'Position', value: contract.position ? footballPositionLabel(contract.position) : 'Unassigned' },
+          { label: 'Position', value: footballPositionLabel(player!.position) },
           { label: 'Annual salary', value: money(contract.salary) },
           { label: 'Contract term', value: `${contract.start}–${contract.end}` },
           { label: 'Remaining seasons', value: contract.end - life.year },
@@ -167,14 +187,28 @@ export function SportsHistoryPage({ life, scope = 'all' }: { life: Life; scope?:
   if (!career || (!debut && !academyHistory.length)) return <p className="play-empty">No football career records yet.</p>;
   const selectedContract = selection && career.contracts.find(({ start }) => start === selection.contractStart);
   const selectedClub = selectedContract && sportsOrganization(selectedContract.organization);
+  const detailed = career.seasons.flatMap(({ football: stats }) => stats ? [stats] : []);
+  const clubs = [...new Set(career.contracts.map(({ organization }) => sportsOrganization(organization)!.name))];
   return <>
     {debut && scope === 'all' && <CatalogProfile life={life} label="Sports career totals" title="Football Records" icon={football.icon}
       detail={`${career.seasons.length} seasons on record`} category="Professional Sports"
-      description="Review your professional debut and career earnings."
+      description="Review your clubs, earnings, and totals from completed seasons."
       details={<Rows items={[
         { label: 'Professional debut', value: `${debut.start} · Age ${debut.start - life.character.birthYear}` },
         { label: 'Seasons on record', value: career.seasons.length },
+        { label: 'Clubs represented', value: clubs.join(', ') },
         { label: 'Gross earnings received', value: money(career.seasons.reduce((sum, season) => sum + season.earnings, 0)) },
+        { label: 'Seasons with detailed statistics', value: `${detailed.length} of ${career.seasons.length}` },
+        ...(detailed.length ? [
+          { label: 'Recorded appearances', value: detailed.reduce((sum, stats) => sum + stats.appearances, 0) },
+          { label: 'Recorded goals', value: detailed.reduce((sum, stats) => sum + (stats.goals ?? 0), 0) },
+          { label: 'Recorded assists', value: detailed.reduce((sum, stats) => sum + (stats.assists ?? 0), 0) },
+          { label: 'Recorded clean sheets', value: detailed.reduce((sum, stats) => sum + stats.cleanSheets, 0) },
+          ...(detailed.some((stats) => stats.position === 'GK') ? [
+            { label: 'Recorded saves', value: detailed.reduce((sum, stats) => sum + (stats.saves ?? 0), 0) },
+          ] : []),
+          { label: 'Domestic league titles', value: detailed.filter((stats) => stats.finish === 1 && stats.appearances > 0).length },
+        ] : []),
       ]} />} />}
     {scope === 'all' && !!career.contracts.length && <FlatDirectory label="Contract history">
       {[...career.contracts].reverse().map((contract) => {
@@ -189,9 +223,14 @@ export function SportsHistoryPage({ life, scope = 'all' }: { life: Life; scope?:
     </FlatDirectory>}
     {scope !== 'academy' && (scope === 'seasons' || !!career.seasons.length) && <FlatDirectory label="Season records">
       {!career.seasons.length && <p className="play-empty">No professional seasons completed yet.</p>}
-      {[...career.seasons].reverse().map((season) =>
-        <MenuRow key={season.year} icon="calendar" title={`${season.year} Season`} detail={availabilityLabels[season.availability]}
-          value={money(season.earnings)} opensDialog disabled={!canOpenCatalogDetails(life)} onClick={() => show(season)} />)}
+      {[...career.seasons].reverse().map((season) => {
+        const contract = career.contracts.find(({ start }) => start === season.contractStart)!;
+        const club = sportsOrganization(contract.organization)!;
+        return <MenuRow key={season.year} icon="calendar" title={`${season.year} · ${club.name}`}
+          detail={footballSeasonHeadline(season.football)}
+          value={season.football ? season.football.rating === undefined ? undefined : `${footballMatchRating(season.football.rating)} avg` : money(season.earnings)}
+          opensDialog disabled={!canOpenCatalogDetails(life)} onClick={() => show(season)} />;
+      })}
     </FlatDirectory>}
     {scope !== 'seasons' && !!academyHistory.length && <FlatDirectory label="Academy history">
       {[...academyHistory].reverse().map((entry) => <MenuRow key={entry.joined} icon="school"
@@ -202,12 +241,13 @@ export function SportsHistoryPage({ life, scope = 'all' }: { life: Life; scope?:
       <DetailDialog title={`${selection.year} Season`} mode="details" eventCategory="Professional Sports" titleIcon={<Icon name="calendar" />}
         description={`Review your season with ${selectedClub.name} in ${selectedClub.city}.`} onDismiss={() => show(undefined)}>
         <Rows items={[
-          ...(selectedContract.position ? [{ label: 'Position', value: footballPositionLabel(selectedContract.position) }] : []),
           { label: 'Participation', value: availabilityLabels[selection.availability] },
           { label: 'Club training sessions', value: selection.sessions },
           { label: 'Gross earnings received', value: money(selection.earnings) },
         ]} />
         <PageMeter label="Performance" value={selection.performance} />
+        {selection.football ? <FootballSeasonDetails stats={selection.football} leagueName={footballLeague(selectedClub.league)!.name} /> :
+          <p>Detailed statistics were unavailable for this season.</p>}
       </DetailDialog>}
   </>;
 }

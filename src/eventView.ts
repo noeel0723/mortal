@@ -3,6 +3,9 @@ import { petBreedDisplayName, petBreedFor } from './data/petBreeds.ts';
 import { professionalSports, sportsOrganization } from './data/professionalSports.ts';
 import { footballClub, footballLeague, footballPositionLabel } from './data/footballWorld.ts';
 import { sportsOfferIssue } from './engine/sportsCareer.ts';
+import { footballContractDurations, footballOfferRevision } from './engine/footballContracts.ts';
+import { footballContractPosition } from './engine/footballPerformance.ts';
+import { footballOfferId } from './engine/sportsTypes.ts';
 import { academyOfferIssue } from './engine/footballDevelopment.ts';
 import type { PetBreedId, PetCoatVariant, PetSpecies } from './data/petBreeds.ts';
 import { isSkillId, skills } from './data/skills.ts';
@@ -489,8 +492,14 @@ export function eventPopup(life: Life): EventPopup | undefined {
     const club = sportsOrganization(offer.organization)!;
     const league = footballLeague(club.league)!;
     const issue = sportsOfferIssue(life, offer);
+    const revision = footballOfferRevision(offer);
+    const id = footballOfferId(offer.organization, offer.start);
+    const offerAction = (accept: boolean): Action => ({ type: 'sports-offer', start: offer.start, revision, accept });
+    const negotiate = (years?: number): Action => years === undefined ?
+      { type: 'sports-negotiate', offer: id, revision: 0, request: 'salary' } :
+      { type: 'sports-negotiate', offer: id, revision: 0, request: 'duration', years };
     return {
-      presentation: 'decision', key: `sports-offer-${offer.start}`, title: offer.renewal ? 'Contract Renewal' : 'Professional Contract Offer',
+      presentation: 'decision', key: `${id}:${revision}`, title: offer.renewal ? 'Contract Renewal' : 'Professional Contract Offer',
       category: { label: 'Professional Sports', icon: sport.icon },
       text: offer.renewal ? `${club.name} offered to keep you for another term.` :
         `${club.name} offered you a full-time professional contract in ${club.city}.` +
@@ -498,7 +507,7 @@ export function eventPopup(life: Life): EventPopup | undefined {
       profileRows: [
         { label: 'Club', value: `${club.name} · ${club.city}` },
         { label: 'League', value: `${league.name} · ${league.division}` },
-        { label: 'Position', value: offer.position ? footballPositionLabel(offer.position) : 'Unassigned' },
+        { label: 'Position', value: footballPositionLabel(footballContractPosition(life, offer)) },
         { label: 'Annual salary', value: money(offer.salary) },
         { label: 'Term', value: `${offer.end - offer.start} years · ${offer.start}–${offer.end}` },
         { label: 'Weekly commitment', value: `${sport.contract.weeklyHours} hours` },
@@ -506,9 +515,15 @@ export function eventPopup(life: Life): EventPopup | undefined {
         ...(issue ? [{ label: 'Availability', value: issue }] : []),
       ],
       actions: [
-        { label: 'Accept Offer', icon: 'accept', action: { type: 'sports-offer', start: offer.start, accept: true },
+        { label: 'Accept Offer', icon: 'accept', action: offerAction(true),
           disabled: !!issue, destination: 'football-career' },
-        { label: 'Decline Offer', icon: 'decline', tone: 'quiet', action: { type: 'sports-offer', start: offer.start, accept: false } },
+        ...(!revision && !issue ? [
+          { label: 'Request Higher Salary', icon: 'bank' as const, action: negotiate() },
+          ...footballContractDurations.filter((length) => length !== offer.end - offer.start).map((length) => ({
+            label: `Request ${length}-Year Term`, icon: 'calendar' as const, action: negotiate(length),
+          })),
+        ] : []),
+        { label: 'Decline Offer', icon: 'decline', tone: 'quiet', action: offerAction(false) },
       ],
     };
   }

@@ -20,6 +20,9 @@ export const footballPositions = {
   ST: { name: 'Striker', group: 'forward' },
 } as const satisfies Record<string, { name: string; group: FootballPositionGroup }>;
 export type FootballPosition = keyof typeof footballPositions;
+export const footballPositionForGroup = {
+  goalkeeper: 'GK', defender: 'CB', midfielder: 'CM', forward: 'ST',
+} as const satisfies Record<FootballPositionGroup, FootballPosition>;
 export const footballPositionIds = Object.keys(footballPositions) as FootballPosition[];
 export const isFootballPosition = (value: unknown): value is FootballPosition =>
   typeof value === 'string' && Object.hasOwn(footballPositions, value);
@@ -111,6 +114,8 @@ const within = (range: readonly [number, number], key: string) =>
 export type FootballLeague = {
   id: string; name: string; country: CountryId; level: FootballDivisionLevel; division: string; divisionId: string;
   reputation: number; difficulty: number; clubs: string[];
+  teams: number;
+  fixtures: number;
 };
 
 export type FootballClub = {
@@ -154,6 +159,9 @@ for (const countryId of Object.keys(footballCountries) as CountryId[]) {
       id, name: item.name, country: countryId, level: item.level,
       division: divisionNames[item.level], divisionId: `${id}:division`, reputation: item.reputation,
       difficulty: Math.round((divisionProfile[item.level].difficulty[0] + divisionProfile[item.level].difficulty[1]) / 2),
+      // The catalog names playable clubs. Anonymous league entries complete the same home-and-away schedule.
+      teams: item.level === 1 ? 16 : item.level === 2 ? 14 : 12,
+      fixtures: item.level === 1 ? 30 : item.level === 2 ? 26 : 22,
       clubs: [],
     };
     leagues.set(league.id, league);

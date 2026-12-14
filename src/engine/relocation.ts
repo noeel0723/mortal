@@ -13,7 +13,7 @@ import type { City, Life } from './types.ts';
 
 export const relocationQuote = (life: Life, city: City) => localExpense(life.world, city, 6200, true);
 
-export function relocationIssue(life: Life, city: City) {
+export function relocationIssue(life: Life, city: City, releasingContract?: number) {
   if (!isCity(city) || countryOf(city) !== countryOf(life.character.city)) return 'Choose a city in your current country.';
   if (life.character.causeOfDeath) return 'This life has ended.';
   if (life.pending) return 'Resolve the pending decision first.';
@@ -23,7 +23,8 @@ export function relocationIssue(life: Life, city: City) {
   if (life.character.city === city) return 'You already live here.';
   if (life.academic.enrollment) return 'Finish or withdraw from your current program before moving.';
   if (life.career.current) return 'Resign from your current job before moving.';
-  if (currentSportsContract(life)) return 'End your professional sports contract before moving.';
+  const sports = currentSportsContract(life);
+  if (sports && sports.start !== releasingContract) return 'End your professional sports contract before moving.';
   if (life.usedActions.includes('relocate')) return 'You already relocated this year.';
   if (life.character.bank < relocationQuote(life, city)) return 'Your balance does not cover relocation.';
   return null;

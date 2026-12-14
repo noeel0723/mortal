@@ -62,6 +62,7 @@ export function FootballClubDialog({ life, club, close, trial = false }: {
         { label: 'Club reputation', value: `${club.reputation}/100` },
         { label: 'League reputation', value: `${league.reputation}/100` },
         { label: 'League difficulty', value: `${league.difficulty}/100` },
+        { label: 'Domestic schedule', value: `${league.teams} teams · ${league.fixtures} fixtures per season` },
         { label: 'Club strength', value: `${club.strength}/100` },
         { label: 'Academy quality', value: `${club.academy}/100` },
       ]),

@@ -109,6 +109,7 @@ import { GiftPicker } from './giftPicker';
 import { DetailDialog } from './detailDialog';
 import { FootballCareerPage, ProfessionalSportsPage, SpecialCareersPage, SportsHistoryPage } from './sportsPages';
 import { FootballAcademyPage, FootballClubsPage } from './footballDevelopmentPages';
+import { FootballTransfersPage } from './footballProfessionalPages';
 import { currentSportsContract } from '../src/engine/sportsTypes';
 import { basicAppointment, clinicalAppointment, doctorAppointments, doctorCases, doctorRoute, doctorServiceIds, doctorServices,
   emergencyDoctorService, medicalCostRows } from './doctorCare';
@@ -140,6 +141,7 @@ export const pageTitles = {
   'football-career': 'Football',
   'football-clubs': 'Football Clubs',
   'football-academy': 'Youth Academy',
+  'football-transfers': 'Transfers & Renewals',
   'sports-history': 'Sports Career History',
   'freelance-gigs': 'Freelance Gigs',
   'career-info': 'Career Details',
@@ -310,6 +312,7 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'football-career': 'professional-sports',
   'football-clubs': 'football-career',
   'football-academy': 'football-career',
+  'football-transfers': 'football-career',
   'sports-history': 'football-career',
   jobs: 'career',
   'part-time-jobs': 'career',
@@ -2654,6 +2657,8 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     }
     case 'football-academy':
       return <FootballAcademyPage life={life} go={go} fromOccupation={detail === 'career'} />;
+    case 'football-transfers':
+      return <FootballTransfersPage life={life} go={go} />;
     case 'sports-history':
       return <SportsHistoryPage key={detail} life={life}
         scope={detail === 'seasons' ? 'seasons' : isAcademyHistory(detail) ? 'academy' : 'all'} />;
@@ -3778,26 +3783,33 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       const overview = worldOverview(life);
       const countriesLivedIn = Object.keys(life.international?.archivedWorlds ?? {}).filter(isCountryId);
       return <>
-        <PageGroup title={character.country}><Rows items={overview.countryRows} /></PageGroup>
-        <PageGroup title="Reports">
+        <CatalogProfile life={life} label="Current country profile" title={character.country} icon="world"
+          detail={character.city} category="World" description="Review your country’s economy and public services."
+          details={<>
+            <Rows items={overview.countryRows} />
+            <section className="detail-bond"><h3>Economic Indicators</h3><Rows items={overview.economyRows} /></section>
+            <section className="detail-bond"><h3>Public Services</h3><Rows items={overview.communityRows} /></section>
+          </>} />
+        <FlatDirectory label="World reports">
           {worldReports.map((item) => <MenuRow key={item.id} icon={item.icon} title={item.label} onClick={() => go(`world-${item.id}`)} />)}
           <MenuRow icon="world" title="National Policies" detail="Rules and public services in your country" chevron onClick={() => go('national-policies')} />
           <MenuRow icon="vacation" title="Vacation" detail="Browse domestic and international destinations" chevron onClick={() => go('vacation', 'world')} />
-        </PageGroup>
+        </FlatDirectory>
         {countriesLivedIn.length > 0 && <PageGroup title="Previous Countries">
           {countriesLivedIn.map((id) => <MenuRow key={id} icon="world" title={countries[id].name} chevron onClick={() => go('world-country', id)} />)}
         </PageGroup>}
-        <PageGroup title="Economic Indicators"><Rows items={overview.economyRows} /></PageGroup>
-        <PageGroup title="Public Services"><Rows items={overview.communityRows} /></PageGroup>
       </>;
     }
     case 'world-country': {
-      const archived = isCountryId(detail) ? life.international?.archivedWorlds[detail] : undefined;
+      if (!isCountryId(detail)) return <p className="play-empty">This market has not been archived.</p>;
+      const archived = life.international?.archivedWorlds[detail];
       if (!archived) return <p className="play-empty">This market has not been archived.</p>;
       const view = { ...life, world: archived };
       const overview = worldOverview(view);
       return <>
-        <PageGroup title="Economic Indicators"><Rows items={overview.economyRows} /></PageGroup>
+        <CatalogProfile key={detail} life={life} label="Archived country profile" title={countries[detail].name} icon="world"
+          category="World" description="Review the last recorded national economy while you lived in this country."
+          details={<Rows items={overview.economyRows} />} />
         <PageGroup title="City Markets">{compareCities(view).map(({ city, detail: description }) => <MenuRow key={city} title={city} detail={description} icon="location" />)}</PageGroup>
         <PageGroup title="Recent Headlines">{currentNews(view).slice(0, 5).map(({ key, title, story }) =>
           <MenuRow key={key} title={title} detail={story} icon="news" />)}</PageGroup>
