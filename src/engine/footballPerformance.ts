@@ -5,7 +5,7 @@ import { sportsReadiness } from './footballDevelopment.ts';
 import { clamp } from './journal.ts';
 import { physicalTrainingLoad } from './lifestyleState.ts';
 import { indexedCents, residentEarningsFactor } from './pricing.ts';
-import { skillRandom } from './skills.ts';
+import { skillAt, skillRandom } from './skills.ts';
 import { footballAttributes, goalkeeperAttributes, outfieldAttributes, squadRoles } from './sportsTypes.ts';
 import type { FootballAttribute, FootballAttributes, FootballProfessional, FootballSeasonStats, SportsAvailability, SportsContract, SquadRole } from './sportsTypes.ts';
 import type { Life } from './types.ts';
@@ -15,6 +15,13 @@ export function footballPrime(life: Pick<Life, 'seed'>) {
   const { from, to, variation } = football.prime;
   const offset = skillRandom(life.seed, 'athletic-prime:football').integer(-variation, variation);
   return { from: from + offset, to: to + offset };
+}
+function footballTrajectory(life: Life) {
+  const aptitude = skillAt(life, football.skill).aptitude;
+  const random = skillRandom(life.seed, 'football-trajectory');
+  const ceiling = round(cap(68 + aptitude * .27 + (life.character.talent === 'athletic' ? 4 : 0) + random.integer(-5, 5), 66, 97));
+  const declineRate = .85 + random.next() * .40;
+  return { ceiling, declineRate };
 }
 const weights = {
   GK: [18, 18, 9, 26, 8, 21],
@@ -82,10 +89,10 @@ function selectSquadRole(life: Life, club: FootballClub, position: FootballPosit
   if (availability === 'unavailable') return 'reserve';
   const recentYears = Math.min(8, life.sports?.seasons.filter((season) => season.availability === 'available').length ?? 0);
   const fit = footballPositions[position].group === clubPositionNeed(club.id, life.year) ? 3 : 0;
-  const score = overall * .48 + trust * .26 + performance * .26 + recentYears * .55 + fit -
-    (club.strength - 52) * .18 - (league.difficulty - 54) * .24 - (100 - physicalReadiness(life)) * .06 -
-    (availability === 'medical' ? 19 : 0);
-  return score >= 72 ? 'key-player' : score >= 60 ? 'first-team' : score >= 45 ? 'rotation' : 'reserve';
+  const score = overall * .46 + trust * .28 + performance * .24 + recentYears * .5 + fit +
+    (overall - club.strength) * .14 - (club.strength - 52) * .26 - (league.difficulty - 54) * .22 -
+    (100 - physicalReadiness(life)) * .07 - (availability === 'medical' ? 20 : 0);
+  return score >= 72 ? 'key-player' : score >= 59 ? 'first-team' : score >= 44 ? 'rotation' : 'reserve';
 }
 
 export function footballPlayerProfile(life: Life, contract: SportsContract, availability: SportsAvailability = 'available') {
@@ -124,14 +131,17 @@ export function improveTechnicalAbility(life: Life, contract: SportsContract, fo
   })[0]!;
   const { age, attributes: stats, talent } = life.character;
   const prime = footballPrime(life);
+  const { ceiling } = footballTrajectory(life);
   const session = life.sports?.training?.year === life.year ? life.sports.training.sessions : 0;
   const random = skillRandom(life.seed, `football-technical:${life.year}:${session}:${target}`);
   const skill = sportsReadiness(life, football.id).skill;
   const before = attributes[target];
-  const potential = (1.4 + skill * .012 + stats.discipline * .009 + stats.athleticism * .004 + Number(talent === 'athletic') * .3) *
-    (.45 + profile.fitness * .006) * (age < prime.from ? 1.17 : Math.max(.52, 1 - Math.max(0, age - prime.to) * .043)) *
-    (focus ? 1 : .75) * (1 - before / 112) ** .66 / (1 + session * .19);
-  const gain = Math.floor(potential) + Number(random.next() < potential % 1);
+  const headroom = Math.max(.08, (ceiling - before) / Math.max(25, ceiling - 40));
+  const curve = before >= 75 ? (1 - before / 104) ** 1.35 : (1 - before / 112) ** .78;
+  const potential = (1.35 + skill * .011 + stats.discipline * .009 + stats.athleticism * .004 + Number(talent === 'athletic') * .28) *
+    (.45 + profile.fitness * .006) * (age < prime.from ? 1.14 : Math.max(.46, 1 - Math.max(0, age - prime.to) * .05)) *
+    (focus ? 1 : .74) * curve * Math.min(1.15, .35 + headroom * .85) / (1 + session * .22);
+  const gain = before >= ceiling ? Number(random.next() < potential * .18) : Math.floor(potential) + Number(random.next() < potential % 1);
   const after = round(before + gain);
   const professional = life.sports!.professional!;
   professional.attributes = { ...attributes, [target]: after };
@@ -228,10 +238,21 @@ export function closeFootballDevelopmentYear(life: Life, contract: SportsContrac
   const profile = registerFootballPlayer(life, contract);
   const professional = life.sports!.professional!;
   const attrs = { ...(initialAttributes ?? profile.attributes) };
-  const peak = footballPrime(life).to;
-  if (life.character.age > peak + 1) {
-    const decline = life.character.age > peak + 6 ? 2 : Number(life.year % 2 === 0);
-    for (const id of ['pace', 'physical', 'diving', 'reflexes', 'speed'] as const) attrs[id] = round(attrs[id] - decline);
+  const prime = footballPrime(life);
+  const { ceiling, declineRate } = footballTrajectory(life);
+  if (stats.appearances >= 18 && (stats.rating ?? 0) >= 70 && life.character.age <= prime.to) {
+    const relevant = positionAttributes(stats.position);
+    const random = skillRandom(life.seed, `football-match-growth:${life.year}`);
+    const candidate = relevant[random.integer(0, relevant.length - 1)]!;
+    if (attrs[candidate] < ceiling && random.next() < .45) attrs[candidate] = round(attrs[candidate] + 1);
+  }
+  if (life.character.age > prime.to + 1) {
+    const pastPeak = life.character.age - prime.to;
+    const baseDrop = pastPeak > 6 ? 2 : Number((life.year + (life.character.attributes.health < 60 ? 1 : 0)) % 2 === 0);
+    const decline = Math.round(baseDrop * declineRate);
+    if (decline > 0) {
+      for (const id of ['pace', 'physical', 'diving', 'reflexes', 'speed'] as const) attrs[id] = round(attrs[id] - decline);
+    }
   }
   professional.attributes = attrs;
   professional.manager = { contractStart: contract.start, trust: stats.trust, role: stats.nextRole };
@@ -242,16 +263,26 @@ export function footballMarketValue(life: Life, contract: SportsContract) {
   const club = footballClub(contract.organization)!;
   const league = footballLeague(club.league)!;
   const profile = footballPlayerProfile(life, contract);
-  const recent = life.sports?.seasons.filter((season) => season.football?.rating !== undefined).slice(-3) ?? [];
+  const seasons = life.sports?.seasons ?? [];
+  const recent = seasons.filter((season) => season.football?.rating !== undefined).slice(-3);
   const recentRating = recent.length ? recent.reduce((sum, season) => sum + season.football!.rating!, 0) / recent.length : contract.performance;
   const consistency = recent.length > 1 ? Math.max(...recent.map((s) => s.football!.rating!)) - Math.min(...recent.map((s) => s.football!.rating!)) : 8;
+  const caps = life.sports?.national?.seasons.reduce((sum, row) => sum + row.records.reduce((total, entry) => total + entry.appearances, 0), 0) ?? 0;
+  const honors = seasons.reduce((sum, season) => sum + (season.competitions?.achievements.length ?? 0), 0) +
+    (life.sports?.national?.seasons.reduce((sum, row) => sum + row.achievements.length, 0) ?? 0);
   const age = life.character.age;
   const prime = footballPrime(life);
-  const growth = age < prime.from ? 1.20 : age <= prime.to ? 1 : Math.max(.23, 1 - (age - prime.to) * .085);
-  const positionFactor = { goalkeeper: .90, defender: .98, midfielder: 1.03, forward: 1.10 }[footballPositions[profile.position].group];
-  const score = cap((profile.overall * .48 + profile.reputation * .25 + recentRating * .21 + league.reputation * .06 - consistency * .25 - 30) / 63, 0, 1);
+  const growth = age < prime.from ? 1.18 : age <= prime.to ? 1 : Math.max(.20, 1 - (age - prime.to) * .09);
+  const positionFactor = { goalkeeper: .88, defender: .97, midfielder: 1.04, forward: 1.12 }[footballPositions[profile.position].group];
+  const divisionFactor = club.level === 1 ? 1 : club.level === 2 ? .48 : .22;
+  const tierScore = cap(
+    (profile.overall * .46 + profile.reputation * .22 + recentRating * .18 + league.reputation * .14 +
+      Math.min(6, caps * .18) + Math.min(6, honors * 1.4) - consistency * .24 - 34) / 60,
+    0, 1,
+  );
+  const curve = tierScore ** 2.65 * (tierScore > .76 ? 1 + (tierScore - .76) * 1.8 : 1);
   const remaining = Math.max(0, contract.end - life.year);
   const { min, max } = football.marketValue;
-  const base = cap((min + (max - min) * score ** 2) * growth * positionFactor * (.74 + Math.min(3, remaining) * .12), min, max);
+  const base = cap((min + (max - min) * curve) * divisionFactor * growth * positionFactor * (.72 + Math.min(3, remaining) * .12), min, max);
   return indexedCents(Math.round(base), residentEarningsFactor(life.world, club.city));
 }

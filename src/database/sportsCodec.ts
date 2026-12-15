@@ -1,5 +1,6 @@
 import { professionalSports, sportsOrganization } from '../data/professionalSports.ts';
 import { footballClub, isFootballPosition } from '../data/footballWorld.ts';
+import { countryOf, isCity } from '../data/geography.ts';
 import {
   academyEndReasons, academyEvaluations, footballAttributes, footballInterestLevels, footballMarketLimit,
   footballOfferId, sportsAvailability, sportsEndReasons, sportsTrainingLimit, squadRoles,
@@ -177,7 +178,7 @@ export function validateSportsCareer(life: Life) {
         const formerClub = footballClub(value.organization)!;
         const destination = footballClub(next.organization)!;
         if (destination.country !== formerClub.country && !life.international?.moves.some((move) => move.year === ended.year &&
-          move.origin === formerClub.country && move.destination === destination.city)) return false;
+          isCity(move.origin) && countryOf(move.origin) === formerClub.country && move.destination === destination.city)) return false;
       }
       previousEnd = ended.year;
     }

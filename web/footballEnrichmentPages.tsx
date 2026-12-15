@@ -53,17 +53,19 @@ export function FootballNationalPage({ life, go }: { life: Life; go: Navigate })
   return <>
     <CatalogProfile life={life} label="National team" title={team.name} icon="world"
       detail={`${status}${call ? ` · ${call.position}` : ''}`} value={`${caps} caps`}
-      category={category} description="Senior representation follows citizenship. Your first competitive appearance commits you to that country."
+      category={category} description="Senior representation follows citizenship. Friendly fixtures earn caps without locking your country; your first competitive tournament appearance commits you permanently."
       details={<Rows items={[
         { label: 'Region', value: team.region }, { label: 'Reputation', value: `${team.reputation}/100` },
         { label: 'Team strength', value: `${team.strength}/100` }, { label: 'Selection difficulty', value: `${team.difficulty}/100` },
-        { label: 'Representation', value: national?.represented ? 'Committed' : 'Eligible before senior debut' },
+        { label: 'Representation', value: national?.represented ? 'Committed' : seasons.length ? 'Friendly caps only (uncommitted)' : 'Uncapped' },
         { label: 'Selection status', value: unavailable ?? status },
         ...(seasons[0] ? [{ label: 'Senior debut', value: `${seasons[0].year} · Age ${seasons[0].year - life.character.birthYear}` }] : []),
-        { label: 'Senior caps', value: caps }, { label: 'Goals', value: records.reduce((sum, entry) => sum + (entry.goals ?? 0), 0) },
-        { label: 'Assists', value: records.reduce((sum, entry) => sum + (entry.assists ?? 0), 0) },
+        { label: 'Senior caps', value: caps },
+        ...(records.some((entry) => entry.saves !== undefined)
+          ? [{ label: 'Saves', value: records.reduce((sum, entry) => sum + (entry.saves ?? 0), 0) }]
+          : [{ label: 'Goals', value: records.reduce((sum, entry) => sum + (entry.goals ?? 0), 0) },
+             { label: 'Assists', value: records.reduce((sum, entry) => sum + (entry.assists ?? 0), 0) }]),
         { label: 'Clean sheets', value: records.reduce((sum, entry) => sum + entry.cleanSheets, 0) },
-        { label: 'Saves', value: records.reduce((sum, entry) => sum + (entry.saves ?? 0), 0) },
       ]} />} />
     <FlatDirectory label="National team actions">
       {!national?.represented && national?.retired === undefined && !life.sports?.retired && eligibleNationalTeams(life).length > 1 &&
@@ -75,11 +77,11 @@ export function FootballNationalPage({ life, go }: { life: Life; go: Navigate })
         opensDialog disabled={!available} onClick={() => open('tournaments')} />}
       {seasons.some((entry) => entry.achievements.length > 0) && <MenuRow title="International Achievements" icon="trophy" chevron
         onClick={() => go('football-achievements', 'national')} />}
-      {national?.retired === undefined && !life.sports?.retired && (national?.represented || national?.lastDecision) &&
+      {national?.retired === undefined && !life.sports?.retired && (national?.represented || seasons.length > 0 || national?.lastDecision) &&
         <MenuRow title="Retire from International Football" icon="retire" opensDialog disabled={!available} onClick={() => open('retire')} />}
     </FlatDirectory>
     {available && selected === 'representation' && <DetailDialog {...dialog} mode="selection" title="National Representation"
-      description="Choose a country where you hold citizenship. Representation becomes permanent after your first senior appearance." dismissDisabled={busy} onDismiss={close}>
+      description="Choose a country where you hold citizenship. Representation becomes permanent after your first competitive tournament appearance." dismissDisabled={busy} onDismiss={close}>
       {eligibleNationalTeams(life).map((id) => <MenuRow key={id} icon="world" title={nationalFootballTeam(id).name}
         disabled={busy || id === national?.preferred} onClick={() => void dispatch({ type: 'football-national-choice', country: id }).then((saved) => { if (saved) close(); })} />)}
       <Feedback error={problem} />

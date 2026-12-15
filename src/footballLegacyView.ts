@@ -28,37 +28,65 @@ export function footballLegacy(life: Life) {
   const debut = career?.contracts[0];
   if (!career || !debut) return;
   const honors = footballCareerHonors(life);
+  const league = career.seasons.flatMap((season) => season.football ? [season.football] : []);
   const club = career.seasons.flatMap((season) => [...(season.football ? [season.football] : []), ...(season.competitions?.entries ?? [])]);
   const national = career.national?.seasons.flatMap(({ records }) => records) ?? [];
   const caps = national.reduce((sum, record) => sum + record.appearances, 0);
+  const leagueGames = league.reduce((sum, record) => sum + record.appearances, 0);
   const games = club.reduce((sum, record) => sum + record.appearances, 0);
   const trophyCount = (category: FootballAchievement['category'], international: boolean) =>
     honors.filter(({ entry }) => entry.category === category && entry.organization.startsWith('national:') === international).length;
   const trophies = trophyCount('trophy', false);
   const nationalTrophies = trophyCount('trophy', true);
   const awards = trophyCount('award', false) + trophyCount('award', true);
-  const rank = (nationalTrophies >= 1 && caps >= 32 && awards >= 3) || (trophies >= 5 && awards >= 5) ? 'Football Legend' :
-    caps >= 16 && (nationalTrophies > 0 || awards > 0) ? 'International Star' :
-      trophies >= 2 && games >= 120 ? 'Club Icon' : trophies + awards > 0 || games >= 80 ? 'Accomplished Professional' : 'Former Professional';
-  const recorded = career.seasons.flatMap((season) => season.football ? [season.football.overall] : []);
+  const rank = (nationalTrophies >= 1 && caps >= 35 && awards >= 3 && games >= 180) || (trophies >= 6 && awards >= 5 && games >= 220)
+    ? 'Football Legend'
+    : caps >= 20 && (nationalTrophies >= 1 || awards >= 2) ? 'International Star'
+      : trophies >= 3 && games >= 150 ? 'Club Icon'
+        : trophies + awards >= 1 || games >= 90 ? 'Accomplished Professional' : 'Former Professional';
+  const recorded = league.map((stats) => stats.overall);
   const firstNational = career.national?.seasons[0]?.year;
+  const active = career.contracts.at(-1);
+  const status = career.retired ? `Retired (${career.retired.year})` : active && !active.ended ? 'Active' : 'Free agent';
+  const hasLeagueGk = league.some((entry) => entry.saves !== undefined);
+  const hasClubGk = club.some((entry) => entry.saves !== undefined);
+  const hasNationalGk = national.some((entry) => entry.saves !== undefined);
   return { rank, rows: [
+    { label: 'Career status', value: status },
     { label: 'Professional debut', value: `${debut.start} · Age ${debut.start - life.character.birthYear}` },
     { label: 'Professional seasons', value: career.seasons.length },
     { label: 'Peak recorded Overall', value: recorded.length ? Math.max(...recorded) : 'Unavailable' },
-    { label: 'League stats coverage', value: `${recorded.length} of ${career.seasons.length} seasons` },
-    { label: 'Recorded club appearances', value: games },
-    { label: 'Recorded club goals', value: club.reduce((sum, entry) => sum + (entry.goals ?? 0), 0) },
-    { label: 'Recorded club assists', value: club.reduce((sum, entry) => sum + (entry.assists ?? 0), 0) },
-    { label: 'Recorded club clean sheets', value: club.reduce((sum, entry) => sum + entry.cleanSheets, 0) },
-    ...(club.some((entry) => entry.saves !== undefined) ? [{ label: 'Recorded club saves', value: club.reduce((sum, entry) => sum + (entry.saves ?? 0), 0) }] : []),
+    ...(recorded.length < career.seasons.length ? [{ label: 'League stats coverage', value: `${recorded.length} of ${career.seasons.length} seasons` }] : []),
+    ...(league.length ? [
+      { label: 'Domestic league appearances', value: leagueGames },
+      ...(hasLeagueGk ? [
+        { label: 'Domestic league saves', value: league.reduce((sum, entry) => sum + (entry.saves ?? 0), 0) },
+      ] : [
+        { label: 'Domestic league goals / assists', value: `${league.reduce((sum, entry) => sum + (entry.goals ?? 0), 0)} / ${league.reduce((sum, entry) => sum + (entry.assists ?? 0), 0)}` },
+      ]),
+    ] : []),
+    ...(club.length ? [
+      { label: 'All club appearances', value: games },
+      ...(hasClubGk ? [
+        { label: 'All club saves', value: club.reduce((sum, entry) => sum + (entry.saves ?? 0), 0) },
+      ] : [
+        { label: 'All club goals / assists', value: `${club.reduce((sum, entry) => sum + (entry.goals ?? 0), 0)} / ${club.reduce((sum, entry) => sum + (entry.assists ?? 0), 0)}` },
+      ]),
+      { label: 'All club clean sheets', value: club.reduce((sum, entry) => sum + entry.cleanSheets, 0) },
+    ] : []),
     { label: 'Club trophies', value: trophies },
     { label: 'Senior international caps', value: caps },
-    ...(firstNational === undefined ? [] : [{ label: 'International debut', value: `${firstNational} · Age ${firstNational - life.character.birthYear}` }]),
+    ...(firstNational === undefined ? [] : [
+      { label: 'International debut', value: `${firstNational} · Age ${firstNational - life.character.birthYear}` },
+      ...(hasNationalGk ? [
+        { label: 'International saves', value: national.reduce((sum, entry) => sum + (entry.saves ?? 0), 0) },
+      ] : [
+        { label: 'International goals / assists', value: `${national.reduce((sum, entry) => sum + (entry.goals ?? 0), 0)} / ${national.reduce((sum, entry) => sum + (entry.assists ?? 0), 0)}` },
+      ]),
+    ]),
     { label: 'International trophies', value: nationalTrophies },
     { label: 'Individual awards', value: awards },
     { label: 'Football Reputation', value: career.professional?.reputation ?? 'Unavailable' },
     { label: 'Gross career earnings', value: money(career.seasons.reduce((total, season) => total + season.earnings, 0)) },
-    ...(career.retired ? [{ label: 'Football retirement', value: career.retired.year }] : []),
   ] };
 }

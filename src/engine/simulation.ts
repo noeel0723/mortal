@@ -142,7 +142,8 @@ const importantYearlyNotices = new Set([
   'Their Decision',
   'Academy graduation', 'Academy place lost', 'Academy evaluation', 'Professional trial invitation', 'Scouting interest',
   'Football contract window',
-  'Football injury', 'Football honors', 'International debut', 'National selection changed',
+  'Football injury', 'Football recovery', 'Lasting football impact', 'Football honors',
+  'International debut', 'International representation committed', 'National selection changed',
 ]);
 
 function showYearlyNotice(life: Life, notice: LifeNotice) {
@@ -366,7 +367,9 @@ function ageUp(life: Life) {
   closeCareerYear(life);
   progressWorlds(life);
   // Tier 4 — Essential Care (medical treatment plans/coverage & pet care) before non-essential obligations.
+  const activeInjuryBefore = activeFootballInjury(life);
   const medicalCause = advanceIllnesses(life, age < maxAge);
+  finishFootballRecovery(life, activeInjuryBefore);
   reassessLegalCare(life);
   advanceReproductiveHealth(life);
   reconcileNpcPetCare(life);

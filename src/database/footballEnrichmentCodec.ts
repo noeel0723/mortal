@@ -102,9 +102,11 @@ function validNational(life: Life, value: unknown) {
   const wasCitizen = (country: unknown, year: number) => citizenships(life).some((entry) =>
     entry.country === country && entry.year <= year && (entry.releasedYear === undefined || year <= entry.releasedYear));
   let previous = initial - 1;
+  let committedCountry: string | undefined;
   for (const season of value.seasons) {
-    if (!object(season) || !isCountryId(season.country) || season.country !== value.represented || !integer(season.year, previous + 1, life.year - 1) ||
-        !wasCitizen(season.country, season.year)) return false;
+    if (!object(season) || !isCountryId(season.country) || !integer(season.year, previous + 1, life.year - 1) ||
+        !wasCitizen(season.country, season.year) ||
+        (committedCountry !== undefined && season.country !== committedCountry)) return false;
     const plan = calendar(season.calendar, season.country, season.year);
     if (!plan) return false;
     const qualified = plan.filter((item) => item.qualified).map((item) => item.kind);
@@ -112,9 +114,20 @@ function validNational(life: Life, value: unknown) {
     if (!records || !records.has('fixtures') || records.size !== 1 + qualified.length ||
       ![...records.values()].some(({ appearances }) => appearances > 0) ||
       !achievements(season.achievements, nationalFootballTeam(season.country).id, season.year, records)) return false;
+    if (committedCountry === undefined && [...records.entries()].some(([kind, entry]) =>
+      (kind === 'world' || kind === 'continental') && entry.appearances > 0)) {
+      committedCountry = season.country;
+    }
     previous = season.year;
   }
-  if ((value.represented !== undefined) !== (value.seasons.length > 0)) return false;
+  if (value.seasons.length === 0) {
+    if (value.represented !== undefined) return false;
+  } else if (committedCountry !== undefined) {
+    if (value.represented !== committedCountry) return false;
+  } else if (value.represented !== undefined && !value.seasons.every((season) => object(season) && season.country === value.represented)) {
+    // Allow legacy Phase 4 saves where friendly-only seasons committed representation, provided all seasons match.
+    return false;
+  }
   if (value.retired !== undefined && (!integer(value.retired, Math.max(initial, previous + 1), life.year) || value.call !== undefined)) return false;
   const decision = value.lastDecision;
   if (decision !== undefined && (!object(decision) || !integer(decision.year, initial, life.year) || typeof decision.accepted !== 'boolean')) return false;

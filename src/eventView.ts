@@ -537,7 +537,12 @@ export function eventPopup(life: Life): EventPopup | undefined {
     return {
       presentation: 'decision', key: `football-call:${team.id}:${call.year}`, title: 'National Team Call-Up',
       category: { label: 'Professional Sports', icon: professionalSports.football.icon },
-      text: `${team.name} called you up for senior duty at ${footballPositionLabel(call.position)}. Your first senior appearance commits your national representation. Participation is resolved with your club season.`,
+      text: `${team.name} called you up for senior duty at ${footballPositionLabel(call.position)}. ` +
+        (life.sports?.national?.represented
+          ? 'Participation is resolved with your season.'
+          : call.calendar.some(({ qualified }) => qualified)
+            ? 'A competitive tournament appearance permanently commits your senior representation; friendly fixtures alone do not.'
+            : 'Friendly fixtures earn senior caps without permanently committing your representation.'),
       profileRows: [
         ...call.calendar.map(({ kind, qualified }) => ({ label: competitionName(kind, team.country), value: qualified ? 'Qualified' : 'Did not qualify' })),
         ...(issue ? [{ label: 'Availability', value: issue }] : []),

@@ -95,7 +95,7 @@ export function FootballCareerPage({ life, go }: { life: Life; go: Navigate }) {
           chevron onClick={() => go('sports-history', 'seasons')} />
       </> : null}
       <MenuRow icon="study" title={contract ? 'Football Skill Training' : 'Develop Football Skill'}
-        detail={`Existing skill training opens at age ${football.participationAge}.`} chevron onClick={() => go('skill', 'football~football-career')} />
+        detail={age < football.participationAge ? `Opens at age ${football.participationAge}.` : undefined} chevron onClick={() => go('skill', 'football~football-career')} />
       {!contract && showAcademy && <MenuRow icon="school" title="Youth Academy"
         detail={`Local academy opportunities for ages ${football.academy.minAge}–${football.academy.maxAge}`}
         chevron onClick={() => go('football-academy')} />}
@@ -213,7 +213,7 @@ export function SportsHistoryPage({ life, scope = 'all' }: { life: Life; scope?:
         { label: 'Seasons on record', value: career.seasons.length },
         { label: 'Clubs represented', value: clubs.join(', ') },
         { label: 'Gross earnings received', value: money(career.seasons.reduce((sum, season) => sum + season.earnings, 0)) },
-        { label: 'Seasons with detailed statistics', value: `${detailed.length} of ${career.seasons.length}` },
+        ...(detailed.length < career.seasons.length ? [{ label: 'Seasons with detailed statistics', value: `${detailed.length} of ${career.seasons.length}` }] : []),
         ...(detailed.length ? [
           { label: 'Recorded appearances', value: detailed.reduce((sum, stats) => sum + stats.appearances, 0) },
           { label: 'Recorded goals', value: detailed.reduce((sum, stats) => sum + (stats.goals ?? 0), 0) },

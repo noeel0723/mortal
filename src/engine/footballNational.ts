@@ -11,12 +11,15 @@ import { activeCitizenships, currentResidency, isCitizen } from './residency.ts'
 import { skillRandom } from './skills.ts';
 import { footballInjuryTrainingIssue } from './footballInjury.ts';
 import { footballPlayerProfile, footballPrime } from './footballPerformance.ts';
-import { tournamentCalendar } from './footballCompetitions.ts';
+import { projectInternationalSeason, summarizeFootballAchievements, tournamentCalendar } from './footballCompetitions.ts';
+import { currentSportsContract } from './sportsTypes.ts';
 import type { FootballEnrichmentAction, InternationalSeason, NationalCareer } from './footballEnrichmentTypes.ts';
 import type { Life } from './types.ts';
 
 type NationalAction = Extract<FootballEnrichmentAction, { type: 'football-national-choice' | 'football-call-up' | 'football-international-retire' }>;
 const getNational = (life: Life): NationalCareer => life.sports!.national ??= { seasons: [] };
+export const hasCompetitiveAppearance = (season: InternationalSeason) =>
+  season.records.some((entry) => (entry.kind === 'world' || entry.kind === 'continental') && entry.appearances > 0);
 export const eligibleNationalTeams = (life: Life) => activeCitizenships(life).map(({ country }) => country);
 export const nationalFootballCountry = (life: Life) => {
   const career = life.sports?.national;
@@ -45,7 +48,9 @@ export function applyFootballNational(life: Life, action: NationalAction) {
     return null;
   }
   if (action.type === 'football-international-retire') {
-    if (!national.represented && !national.call && !national.lastDecision) return 'You need an international selection record first.';
+    if (!national.represented && !national.seasons.length && !national.call && !national.lastDecision) {
+      return 'You need an international selection record first.';
+    }
     national.retired = life.year;
     national.status = 'not-selected';
     delete national.call;
@@ -78,14 +83,26 @@ export function settleNationalFootball(life: Life, result?: InternationalSeason)
     national.status = 'not-selected';
     return;
   }
-  const debut = !national.represented;
+  const debut = national.seasons.length === 0;
+  const competitive = hasCompetitiveAppearance(result);
+  const committedNow = !national.represented && competitive;
   const caps = result.records.reduce((sum, entry) => sum + entry.appearances, 0);
-  national.represented ??= result.country;
+  const teamName = nationalFootballTeam(result.country).name;
+  if (competitive) national.represented ??= result.country;
   national.seasons = [...national.seasons, result];
   national.status = caps >= 4 ? 'regular' : 'rotation';
-  if (debut) recordNotice(life, 'career', 'International debut',
-    `I made my senior international debut for ${nationalFootballTeam(result.country).name} at age ${result.year - life.character.birthYear}.`);
-  else record(life, 'career', `I made ${caps} senior appearances for ${nationalFootballTeam(result.country).name} this season.`);
+  if (debut && committedNow) {
+    recordNotice(life, 'career', 'International debut',
+      `I made my senior competitive debut for ${teamName} at age ${result.year - life.character.birthYear}, permanently committing my international representation.`);
+  } else if (debut) {
+    recordNotice(life, 'career', 'International debut',
+      `I made my senior international debut for ${teamName} in friendly fixtures at age ${result.year - life.character.birthYear}.`);
+  } else if (committedNow) {
+    recordNotice(life, 'career', 'International representation committed',
+      `My competitive tournament appearance for ${teamName} permanently committed my senior international representation.`);
+  } else {
+    record(life, 'career', `I made ${caps} senior ${caps === 1 ? 'appearance' : 'appearances'} for ${teamName} this season.`);
+  }
 }
 
 export function reviewNationalSelection(life: Life) {
@@ -93,10 +110,32 @@ export function reviewNationalSelection(life: Life) {
   const source = career?.contracts.at(-1);
   const season = career?.seasons.at(-1);
   const country = nationalFootballCountry(life);
-  if (career?.national?.call && career.national.call.year < life.year) settleNationalFootball(life);
+  const pendingCall = career?.national?.call;
+  if (pendingCall && pendingCall.year < life.year) {
+    const standalone = pendingCall.accepted && pendingCall.year === life.year - 1 && source &&
+      !nationalFootballIssue(life, pendingCall.country)
+      ? projectInternationalSeason(life, pendingCall.year, footballPlayerProfile(life, source).overall, .55)
+      : undefined;
+    settleNationalFootball(life, standalone);
+    if (standalone?.achievements.length) {
+      summarizeFootballAchievements(life, [{ entries: standalone.achievements, country: standalone.country }]);
+    }
+  }
   if (!career || !source || !country || career.national?.call || career.national?.retired !== undefined || career.retired) return;
-  const stats = season?.year === life.year - 1 ? season.football : undefined;
+  const active = currentSportsContract(life);
+  const recentlyExpired = source.ended?.reason === 'expired' && source.ended.year === life.year;
   const nation = nationalFootballTeam(country);
+  if (!active && !recentlyExpired) {
+    const national = career.national;
+    if (national && national.status !== 'not-selected') {
+      if (national.status === 'regular' || national.status === 'rotation') {
+        recordNotice(life, 'career', 'National selection changed', `Without an active club contract, I was left out of ${nation.name}’s next senior squad.`);
+      }
+      national.status = 'not-selected';
+    }
+    return;
+  }
+  const stats = season?.year === life.year - 1 ? season.football : undefined;
   const { to } = footballPrime(life);
   const experience = career.national?.seasons.reduce((total, row) => total + row.records.reduce((caps, entry) => caps + entry.appearances, 0), 0) ?? 0;
   const player = footballPlayerProfile(life, source);

@@ -15,8 +15,8 @@ import type { Life } from './types.ts';
 const rounded = (score: number) => Math.round(clamp(score));
 const capped = (score: number, max: number) => Math.max(0, Math.min(max, Math.round(score)));
 const seasonStage = (score: number, allowKnockout: boolean): FootballStage =>
-  score >= 84 ? 'champion' : score >= 77 ? 'runner-up' : score >= 68 ? 'semifinal' :
-    score >= 60 ? 'quarterfinal' : score >= 48 && allowKnockout ? 'knockout' : 'early';
+  score >= 87 ? 'champion' : score >= 80 ? 'runner-up' : score >= 71 ? 'semifinal' :
+    score >= 62 ? 'quarterfinal' : score >= 50 && allowKnockout ? 'knockout' : 'early';
 
 export function tournamentCalendar(life: Life, country: CountryId, year: number): InternationalCall['calendar'] {
   const team = nationalFootballTeam(country);
@@ -91,7 +91,7 @@ export function projectClubCompetitions(life: Life, contract: SportsContract, ye
     const random = skillRandom(life.seed, `football-comp:${kind}:${club.id}:${year}`);
     const contribution = ((stats.rating ?? 62) - 62) * share * .21;
     const quality = club.strength * .70 + stats.teamPerformance * .14 + contribution +
-      (kind === 'cup' ? 11 - club.level * 2 : kind === 'secondary' ? 7 : -2);
+      (kind === 'cup' ? 6 - club.level * 2 : kind === 'secondary' ? 3 : -3);
     const stage = seasonStage(quality + random.integer(-13, 16), kind !== 'cup');
     const round = competitionStages.indexOf(stage);
     const fixtures = kind === 'cup' ? [1, 1, 3, 4, 5, 5][round]! : [4, 6, 8, 10, 11, 11][round]!;
@@ -118,8 +118,8 @@ export function projectClubCompetitions(life: Life, contract: SportsContract, ye
     candidate('player-of-year', merit, 82 + league.difficulty / 28);
     const caps = international?.records.reduce((sum, item) => sum + item.appearances, 0) ?? 0;
     const continental = entries.find((item) => item.kind === 'primary' && item.appearances >= 4);
-    if (league.reputation >= 70 && (continental || caps >= 4)) {
-      candidate('world-player', merit + Math.min(6, caps / 2) + Number(continental?.stage === 'champion') * 6, 96);
+    if (league.reputation >= 75 && stats.overall >= 80 && stats.reputation >= 68 && stats.rating >= 78 && (continental || caps >= 5)) {
+      candidate('world-player', merit + Math.min(6, caps / 2) + Number(continental?.stage === 'champion') * 6, 97);
     }
   }
   return { qualification, entries, achievements };
@@ -134,7 +134,7 @@ export function projectInternationalSeason(life: Life, year: number, overall: nu
   for (const { kind, qualified } of call.calendar) {
     if (!qualified) continue;
     const random = skillRandom(life.seed, `football-international:${team.id}:${kind}:${year}`);
-    const stage = seasonStage(team.strength * .84 + (overall - 65) * share * .16 + random.integer(-16, 15) + (kind === 'continental' ? 9 : 2), true);
+    const stage = seasonStage(team.strength * .82 + (overall - 65) * share * .18 + random.integer(-16, 15) + (kind === 'continental' ? 4 : -3), true);
     const fixtures = [3, 4, 5, 6, 7, 7][competitionStages.indexOf(stage)]!;
     const entry = competitionStats(life, year, kind, team.id, call.position, overall, fixtures, share, kind === 'world' ? 74 : 62, team.strength, stage);
     records.push(entry);

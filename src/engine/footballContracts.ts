@@ -29,7 +29,11 @@ export function footballSalaryRange(life: Life, club: FootballClub) {
 
 function offerTerms(life: Life, club: FootballClub, score: number) {
   const { min, max } = footballSalaryRange(life, club);
-  const share = bounded((score - 40) / 52);
+  const career = life.sports;
+  const reputation = career?.professional?.reputation ?? 20;
+  const caps = career?.national?.seasons.reduce((sum, row) => sum + row.records.reduce((total, entry) => total + entry.appearances, 0), 0) ?? 0;
+  const standing = Math.min(.18, Math.max(0, (reputation - 45) * .0025) + Math.min(.06, caps * .003) + Math.min(.05, (career?.seasons.length ?? 0) * .008));
+  const share = bounded((score - 40) / 52 + standing);
   const peak = footballPrime(life).to;
   const years = life.character.age >= peak + 4 || score < 54 ? minYears : score >= 76 && life.character.age <= peak ? maxYears : standardYears;
   return { end: life.year + years, salary: Math.round(min + (max - min) * share) };
