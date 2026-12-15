@@ -1,9 +1,12 @@
 import { clubPositionNeed, countryFootballLeagues, footballClub, footballLeague, footballPositions } from '../data/footballWorld.ts';
 import type { FootballClub } from '../data/footballWorld.ts';
-import { countryOf } from '../data/geography.ts';
+import { countryIds, countryOf } from '../data/geography.ts';
 import { professionalSports } from '../data/professionalSports.ts';
 import { recordNotice } from './eventNotices.ts';
-import { footballContractPosition, footballPlayerProfile } from './footballPerformance.ts';
+import { footballContractPosition, footballPlayerProfile, footballPrime } from './footballPerformance.ts';
+import { hasMoveDecision, requiresEvidence } from './immigrationEvidence.ts';
+import { destinationWorld } from './internationalWorld.ts';
+import { emigrationQuote } from './migration.ts';
 import { clamp } from './journal.ts';
 import { indexedCents, residentEarningsFactor } from './pricing.ts';
 import { skillRandom } from './skills.ts';
@@ -19,15 +22,26 @@ export const footballContractDurations = Array.from({ length: maxYears - minYear
 export const footballOfferRevision = (offer: SportsOffer) => offer.negotiated ? 1 as const : 0 as const;
 
 export function footballSalaryRange(life: Life, club: FootballClub) {
-  const regional = residentEarningsFactor(life.world, club.city);
+  const world = countryOf(life.character.city) === club.country ? life.world : destinationWorld(life, club.country);
+  const regional = residentEarningsFactor(world, club.city);
   return { min: indexedCents(club.salary.min, regional), max: indexedCents(club.salary.max, regional) };
 }
 
 function offerTerms(life: Life, club: FootballClub, score: number) {
   const { min, max } = footballSalaryRange(life, club);
   const share = bounded((score - 40) / 52);
-  const years = life.character.age >= 34 || score < 54 ? minYears : score >= 76 && life.character.age < 31 ? maxYears : standardYears;
+  const peak = footballPrime(life).to;
+  const years = life.character.age >= peak + 4 || score < 54 ? minYears : score >= 76 && life.character.age <= peak ? maxYears : standardYears;
   return { end: life.year + years, salary: Math.round(min + (max - min) * share) };
+}
+
+export function foreignFootballMove(life: Life, club: FootballClub, releasingContract?: number, members: string[] = []) {
+  const application = life.international?.applications.findLast((entry) => entry.city === club.city &&
+    entry.origin === countryOf(life.character.city) && hasMoveDecision(entry) &&
+    entry.pathway !== 'employment' && entry.pathway !== 'education' && !requiresEvidence(entry));
+  const quote = application && emigrationQuote(life, application, members, [], undefined, releasingContract);
+  return { application, quote, issue: quote ? quote.issue :
+    'An approved returning, independent, or family residence application for this city is required. Apply through International Relocation.' };
 }
 
 export function openFootballMarket(life: Life, availability: SportsAvailability) {
@@ -78,25 +92,33 @@ export function openFootballMarket(life: Life, availability: SportsAvailability)
     const judgment = profile.overall * .46 + recent * .28 + stats.reputation * .17 + daysPlayed * 7 +
       Math.min(5, career.seasons.length) + (life.character.attributes.health - 60) * .06 -
       Math.max(0, life.character.age - 30) * 1.0;
-    const candidates = countryFootballLeagues(countryOf(life.character.city)).flatMap((league) => league.clubs).flatMap((id) => {
+    const home = countryOf(life.character.city);
+    const caps = career.national?.seasons.reduce((sum, row) => sum + row.records.reduce((total, entry) => total + entry.appearances, 0), 0) ?? 0;
+    const international = profile.overall >= 67 && (stats.reputation >= 45 || caps >= 8);
+    const countries = international ? countryIds : [home];
+    const candidates = countries.flatMap(countryFootballLeagues).flatMap((league) => league.clubs).flatMap((id) => {
       if (id === previous.id) return [];
       const club = footballClub(id)!;
+      const foreign = club.country !== home;
       const random = skillRandom(life.seed, `football-transfer:${life.year}:${source.start}:${id}`);
       const fit = clubPositionNeed(id, life.year) === group ? 4 : 0;
       const upward = Math.max(0, previous.level - club.level) * 4;
-      const edge = judgment - club.difficulty + fit - upward + random.integer(-9, 8);
+      const edge = judgment - club.difficulty + fit - upward + random.integer(-9, 8) -
+        (foreign ? 13 + (footballLeague(club.league)!.reputation - 54) * .07 - Math.min(6, caps / 5) : 0);
       const score = Math.round(clamp(61 + edge));
       if (edge < -10 || random.next() > .50) return [];
       // The destination must secure a release when seasons remain on the signed contract.
       const releaseAgreed = !active || edge + random.integer(-4, 8) >= 2 + Math.max(0, source.end - life.year - 1) * 5;
       const formal = edge >= 1 && releaseAgreed && random.next() < bounded(.40 + edge * .026);
-      return [{ club, score, formal }];
+      return [{ club, score, formal, foreign }];
     }).sort((a, b) => b.score - a.score || a.club.id.localeCompare(b.club.id));
     let transfers = 0;
+    let foreignOffers = 0;
     for (const candidate of candidates) {
-      if (candidate.formal && transfers < 2 && offers.length < footballMarketLimit) {
+      if (candidate.formal && transfers < 2 && offers.length < footballMarketLimit && (!candidate.foreign || !foreignOffers)) {
         offers.push(makeOffer(candidate.club, 'transfer', candidate.score));
         transfers++;
+        if (candidate.foreign) foreignOffers++;
       } else if (interest.length < footballMarketLimit) {
         interest.push({ organization: candidate.club.id, score: candidate.score });
       }

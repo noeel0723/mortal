@@ -5,6 +5,8 @@ import { footballClub, footballLeague, footballPositionLabel } from './data/foot
 import { sportsOfferIssue } from './engine/sportsCareer.ts';
 import { footballContractDurations, footballOfferRevision } from './engine/footballContracts.ts';
 import { footballContractPosition } from './engine/footballPerformance.ts';
+import { nationalFootballTeam, competitionName } from './data/footballCompetitions.ts';
+import { nationalFootballIssue } from './engine/footballNational.ts';
 import { footballOfferId } from './engine/sportsTypes.ts';
 import { academyOfferIssue } from './engine/footballDevelopment.ts';
 import type { PetBreedId, PetCoatVariant, PetSpecies } from './data/petBreeds.ts';
@@ -525,6 +527,23 @@ export function eventPopup(life: Life): EventPopup | undefined {
         ] : []),
         { label: 'Decline Offer', icon: 'decline', tone: 'quiet', action: offerAction(false) },
       ],
+    };
+  }
+  const call = life.sports?.national?.call;
+  if (!notice && !life.pending && call?.year === life.year && !call.accepted) {
+    const team = nationalFootballTeam(call.country);
+    const issue = nationalFootballIssue(life, team.country);
+    const answer = (accept: boolean): Action => ({ type: 'football-call-up', country: team.country, year: call.year, accept });
+    return {
+      presentation: 'decision', key: `football-call:${team.id}:${call.year}`, title: 'National Team Call-Up',
+      category: { label: 'Professional Sports', icon: professionalSports.football.icon },
+      text: `${team.name} called you up for senior duty at ${footballPositionLabel(call.position)}. Your first senior appearance commits your national representation. Participation is resolved with your club season.`,
+      profileRows: [
+        ...call.calendar.map(({ kind, qualified }) => ({ label: competitionName(kind, team.country), value: qualified ? 'Qualified' : 'Did not qualify' })),
+        ...(issue ? [{ label: 'Availability', value: issue }] : []),
+      ],
+      actions: [{ label: 'Accept Call-Up', icon: 'accept', action: answer(true), disabled: !!issue },
+        { label: 'Decline Call-Up', icon: 'decline', action: answer(false) }],
     };
   }
   if (!notice) return;

@@ -3,6 +3,7 @@ import type { ProfessionalSport } from '../data/professionalSports.ts';
 import type { FootballPosition } from '../data/footballWorld.ts';
 import type { City } from '../data/geography.ts';
 import type { Life } from './types.ts';
+import type { ClubCompetitions, FootballClubTeam, FootballEnrichmentAction, FootballInjury, NationalCareer } from './footballEnrichmentTypes.ts';
 
 export const sportsEndReasons = ['expired', 'left', 'retired', 'died', 'transferred'] as const;
 export const sportsAvailability = ['available', 'medical', 'unavailable'] as const;
@@ -46,6 +47,7 @@ export type SportsSeason = {
   year: number; contractStart: number; performance: number; availability: SportsAvailability;
   sessions: number; earnings: number; receipt?: number;
   football?: FootballSeasonStats;
+  competitions?: ClubCompetitions;
 };
 
 export const academyEndReasons = ['graduated', 'released', 'left', 'relocated', 'died'] as const;
@@ -79,6 +81,9 @@ export type SportsCareer = {
   football?: FootballDevelopment;
   professional?: FootballProfessional;
   market?: { year: number; offers: FootballMarketOffer[]; interest: { organization: string; score: number }[] };
+  national?: NationalCareer;
+  injury?: FootballInjury;
+  team?: FootballClubTeam;
 };
 export type FootballDevelopmentAction =
   | { type: 'football-position'; position: FootballPosition }
@@ -90,10 +95,10 @@ export type SportsAction =
   | { type: 'sports-trial'; sport: ProfessionalSport; club?: string }
   | { type: 'sports-offer'; start: number; accept: boolean; revision?: 0 | 1 }
   | { type: 'sports-train'; focus?: FootballAttribute }
-  | ({ type: 'sports-negotiate'; offer: string; revision: 0 } & FootballNegotiation)
-  | { type: 'football-market-offer'; offer: string; revision: 0 | 1; accept: boolean }
+  | ({ type: 'sports-negotiate'; offer: string; revision: 0; members?: string[] } & FootballNegotiation)
+  | { type: 'football-market-offer'; offer: string; revision: 0 | 1; accept: boolean; members?: string[] }
   | { type: 'sports-leave'; retire: boolean }
-  | FootballDevelopmentAction;
+  | FootballDevelopmentAction | FootballEnrichmentAction;
 
 export const sportsTrainingLimit = 3;
 

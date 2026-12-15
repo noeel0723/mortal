@@ -11,6 +11,9 @@ import { customizeBirthGenetics } from './geneticInheritance.ts';
 import { advanceCareer, answerRecruitment, applyCareerEffect, closeCareerYear, endEmployment, performCareerAction, studyWorkload } from './career.ts';
 import { endSportsOnDeath, performSportsAction, sportsEntryIssues, sportsParticipation, sportsSeasonTitle } from './sportsCareer.ts';
 import { openFootballMarket } from './footballContracts.ts';
+import { activeFootballInjury, finishFootballRecovery } from './footballInjury.ts';
+import { reviewNationalSelection } from './footballNational.ts';
+import { reflectFootballCoachInteraction } from './footballTeam.ts';
 import { academyParticipationIssue, advanceFootballDevelopment, reconcileFootballLocation } from './footballDevelopment.ts';
 import { performPetAction } from './pets.ts';
 import { activeCaseIssue, closeJusticeOnDeath, performJusticeAction } from './justice.ts';
@@ -139,6 +142,7 @@ const importantYearlyNotices = new Set([
   'Their Decision',
   'Academy graduation', 'Academy place lost', 'Academy evaluation', 'Professional trial invitation', 'Scouting interest',
   'Football contract window',
+  'Football injury', 'Football honors', 'International debut', 'National selection changed',
 ]);
 
 function showYearlyNotice(life: Life, notice: LifeNotice) {
@@ -404,6 +408,7 @@ function ageUp(life: Life) {
     return;
   }
   advanceImmigration(life);
+  reviewNationalSelection(life);
   if (life.sports?.contracts.length) openFootballMarket(life, sportsParticipation(life, 'football').status);
   advanceFootballDevelopment(life, couldAttendAcademy, sportsEntryIssues(life, 'football', false).length === 0);
   advanceWorkplace(life);
@@ -524,9 +529,15 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
   if (action.type === 'age' && action.expectedYear !== undefined && action.expectedYear !== previous.year) {
     return { error: 'This year has already been processed.' };
   }
+  const nationalCall = previous.sports?.national?.call;
+  if (action.type === 'age' && nationalCall?.year === previous.year && !nationalCall.accepted) {
+    return { error: 'Respond to the national team call-up first.' };
+  }
   const decliningSportsOffer = (action.type === 'sports-offer' || action.type === 'football-academy-offer' ||
     action.type === 'football-market-offer') && !action.accept;
-  const custodyIssue = decliningSportsOffer || action.type === 'football-academy-leave' ? undefined :
+  const footballWithdrawal = (action.type === 'sports-leave' && action.retire) ||
+    (action.type === 'football-call-up' && !action.accept) || action.type === 'football-international-retire';
+  const custodyIssue = decliningSportsOffer || footballWithdrawal || action.type === 'football-academy-leave' ? undefined :
     incarcerationIssue(previous, action) ?? hospitalizationIssue(previous, action);
   if (custodyIssue) return { error: custodyIssue };
   const compatibilityIssue = appearanceIssueFor?.(previous, action);
@@ -535,6 +546,8 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
   switch (action.type) {
     case 'sports-trial': case 'sports-offer': case 'sports-train': case 'sports-leave':
     case 'sports-negotiate': case 'football-market-offer':
+    case 'football-national-choice': case 'football-call-up': case 'football-international-retire':
+    case 'football-team-meet': case 'football-coach-review':
     case 'football-position': case 'football-academy-trial': case 'football-academy-offer':
     case 'football-academy-train': case 'football-academy-leave': {
       const issue = performSportsAction(life, action);
@@ -775,6 +788,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     case 'relationship-care': {
       const issue = applyRelationshipCare(life, action);
       if (issue) return { error: issue };
+      reflectFootballCoachInteraction(life, previous, action.person);
       break;
     }
     case 'connection': {
@@ -996,6 +1010,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     case 'interact': {
       const issue = performRelationshipActivity(life, action.person, action.activity);
       if (issue) return { error: issue };
+      reflectFootballCoachInteraction(life, previous, action.person);
       break;
     }
     case 'personal-style': {
@@ -1053,6 +1068,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
   syncPetOwners(life);
   expireRecreationInvitation(life);
   noteHouseholdPetChanges(previous, life);
+  finishFootballRecovery(life, activeFootballInjury(previous));
   if (life.character.city !== previous.character.city) {
     reconcileFootballLocation(life);
     if (life.sports) delete life.sports.market;
@@ -1088,6 +1104,8 @@ function structuredCloneLife(life: Life): Life {
       seasons: [...life.sports.seasons],
       ...(life.sports.professional && { professional: { ...life.sports.professional } }),
       ...(life.sports.market && { market: { ...life.sports.market } }),
+      ...(life.sports.national && { national: { ...life.sports.national } }),
+      ...(life.sports.team && { team: { ...life.sports.team, members: { ...life.sports.team.members } } }),
       ...(life.sports.football && { football: { ...life.sports.football,
         ...(life.sports.football.academy && { academy: { ...life.sports.football.academy } }) } }),
     } }),

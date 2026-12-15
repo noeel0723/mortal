@@ -54,7 +54,8 @@ export function PrimaryCatalog({ label, ...row }: ComponentProps<typeof MenuRow>
 }
 
 export function canOpenCatalogDetails(life: Pick<Life, 'pending' | 'notices' | 'sports'>) {
-  return !life.pending && !life.notices.length && !life.sports?.offer && !life.sports?.football?.academyOffer;
+  const call = life.sports?.national?.call;
+  return !life.pending && !life.notices.length && !life.sports?.offer && !life.sports?.football?.academyOffer && (!call || call.accepted === true);
 }
 
 export function CatalogProfile({

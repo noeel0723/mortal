@@ -176,7 +176,8 @@ export function migratingFamily(life: Life, id: string, destination: City) {
     });
 }
 
-export function emigrationQuote(life: Life, application: ImmigrationApplication, memberIds: string[], vehicleIds: string[], petIds?: string[]) {
+export function emigrationQuote(life: Life, application: ImmigrationApplication, memberIds: string[], vehicleIds: string[], petIds?: string[],
+  releasingContract?: number) {
   const terms = pathwayTerms(life, application.city, application.pathway);
   const world = destinationWorld(life, terms.country);
   const current = life.character.city;
@@ -214,7 +215,7 @@ export function emigrationQuote(life: Life, application: ImmigrationApplication,
     application.origin !== countryOf(current) || terms.country === countryOf(current) ? 'This approval is no longer valid.' :
     life.international?.moves.at(-1)?.year === life.year ? 'You already moved countries this year.' :
     life.career.current ? 'Resign from your current job first. Your employment history will remain available.' :
-    currentSportsContract(life) ? 'End your professional sports contract before moving abroad.' :
+    currentSportsContract(life) && currentSportsContract(life)?.start !== releasingContract ? 'End your professional sports contract before moving abroad.' :
     life.academic.enrollment ? 'Finish or withdraw from your current program first.' :
     passportStatus(life) !== 'Valid' ? 'Select a valid passport in your legal name first.' :
     members.length !== memberIds.length || members.some(({ reason }) => reason) ? 'One or more selected relatives are unable to move.' :

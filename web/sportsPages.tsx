@@ -5,6 +5,8 @@ import { skills } from '../src/data/skills';
 import { sportsEntryIssues, sportsParticipation, sportsReadiness, sportsTrainingIssue, sportsTrialIssue } from '../src/engine/sportsCareer';
 import { academyEndLabels, footballPositionIssue } from '../src/engine/footballDevelopment';
 import { footballPlayerProfile, squadRoleLabels } from '../src/engine/footballPerformance';
+import { footballInjuryTrainingIssue } from '../src/engine/footballInjury';
+import { competitionName } from '../src/data/footballCompetitions';
 import { currentSportsContract, sportsTrainingLimit } from '../src/engine/sportsTypes';
 import type { SportsSeason } from '../src/engine/sportsTypes';
 import type { Life } from '../src/engine/types';
@@ -13,6 +15,7 @@ import { useGame } from './browserStore';
 import { DetailDialog } from './detailDialog';
 import { FootballAcademyPage, FootballClubDialog, FootballPositionDialog } from './footballDevelopmentPages';
 import { footballMatchRating, footballSeasonHeadline, FootballPlayerDetails, FootballSeasonDetails, FootballTrainingDialog } from './footballProfessionalPages';
+import { FootballCompetitionDetails } from './footballEnrichmentPages';
 import { canOpenCatalogDetails, CatalogProfile, FlatDirectory, MenuRow, PageMeter, PrimaryCatalog } from './playDirectory';
 import type { Navigate } from './playPages';
 import { Button, Feedback, Icon, Rows } from './ui';
@@ -65,6 +68,7 @@ export function FootballCareerPage({ life, go }: { life: Life; go: Navigate }) {
   const player = contract && footballPlayerProfile(life, contract, participation?.status);
   const position = player?.position ?? preferredPosition;
   const offerCount = career?.market?.offers.length ?? 0;
+  const hasProfessionalHistory = !!career?.contracts.length;
   const positionIssue = footballPositionIssue(life);
   const canDevelop = !career?.retired && life.career.retiredYear === null && !life.character.causeOfDeath;
   const showAcademy = canDevelop && age >= football.academy.minAge && age <= football.academy.maxAge;
@@ -82,6 +86,7 @@ export function FootballCareerPage({ life, go }: { life: Life; go: Navigate }) {
           opensDialog disabled={busy || !actionOpen || !!trainingIssue} onClick={() => showDialog('training')} />
         <MenuRow icon="classroom" title="Squad Role" detail={player && squadRoleLabels[player.role]}
           opensDialog disabled={!detailsAvailable} onClick={() => showDialog('squad')} />
+        <MenuRow icon="classroom" title="Team" detail="Coaches and teammates" chevron onClick={() => go('football-team')} />
         <MenuRow icon="football" title="Club Information" detail={participation?.issue ?? club?.city}
           opensDialog disabled={!detailsAvailable} onClick={() => showDialog('club')} />
         <MenuRow icon="files" title="View Contract" detail={`${money(contract.salary)}/year`}
@@ -107,14 +112,22 @@ export function FootballCareerPage({ life, go }: { life: Life; go: Navigate }) {
           chevron onClick={() => go('football-clubs', 'scouting')} />}
       </>}
       {canDevelop && !!career?.contracts.length && <MenuRow icon="files" title="Transfers & Renewals"
-        detail={offerCount ? `${offerCount} ${offerCount === 1 ? 'offer' : 'offers'} this season` : 'Review domestic club interest'}
+        detail={offerCount ? `${offerCount} ${offerCount === 1 ? 'offer' : 'offers'} this season` : 'Review club interest'}
         chevron onClick={() => go('football-transfers')} />}
+      {hasProfessionalHistory && <>
+        {(!career?.retired || career.national) && <MenuRow icon="world" title="National Team" chevron onClick={() => go('football-national')} />}
+        {!!career?.seasons.length && <MenuRow icon="trophy" title="Competitions" chevron onClick={() => go('football-competitions')} />}
+        {career?.injury && <MenuRow icon="bandage" title="Injuries & Recovery" detail={footballInjuryTrainingIssue(life) ?? undefined}
+          chevron onClick={() => go('football-injuries')} />}
+        <MenuRow icon="trophy" title="Achievements & Legacy" chevron onClick={() => go('football-achievements')} />
+      </>}
       {hasHistory && <MenuRow icon="history" title="Sports Career History"
         chevron onClick={() => go('sports-history')} />}
       {contract && <>
         <MenuRow icon="exit" title="Leave Professional Football" opensDialog disabled={busy || !actionOpen} onClick={() => showDialog('leave')} />
-        <MenuRow icon="retire" title="Retire from Football" opensDialog disabled={busy || !actionOpen} onClick={() => showDialog('retire')} />
       </>}
+      {hasProfessionalHistory && !career?.retired && <MenuRow icon="retire" title="Retire from Football"
+        opensDialog disabled={busy || !actionOpen} onClick={() => showDialog('retire')} />}
     </FlatDirectory>
     {dialog === 'profile' && detailsAvailable && <DetailDialog mode="details" showCategory={false}
       title={club ? `${club.name} · Player Profile` : 'Football Readiness'} eventCategory="Professional Sports"
@@ -165,11 +178,13 @@ export function FootballCareerPage({ life, go }: { life: Life; go: Navigate }) {
           { label: 'Career earnings', value: money(career!.seasons.reduce((sum, season) => sum + season.earnings, 0)) },
         ]} />
       </DetailDialog>}
-    {(dialog === 'leave' || dialog === 'retire') && contract && club && actionOpen && <DetailDialog
+    {(dialog === 'retire' || (dialog === 'leave' && contract && club)) && actionOpen && <DetailDialog
       title={dialog === 'retire' ? 'Retire from Football' : 'Leave Professional Football'} mode="confirmation"
       eventCategory="Professional Sports" titleIcon={<Icon name={dialog === 'retire' ? 'retire' : 'exit'} />} dismissDisabled={busy}
-      description={`End your contract with ${club.name} now. You give up pay for the uncompleted season and keep your past records.` +
-        (dialog === 'retire' ? ' Retirement closes your Football career.' : ' You can try out again in a future year.')}
+      description={dialog === 'retire' ?
+        (club ? `Retire from football and end your contract with ${club.name}. You keep all completed seasons and can pursue other occupations.` :
+          'Retire from professional football as a free agent. You keep all completed records and can pursue other occupations.') :
+        `End your contract with ${club?.name}. You give up pay for the uncompleted season and can try out again in a future year.`}
       onDismiss={() => show(undefined)}>
       <Feedback error={problem} />
       <Button kind="danger" disabled={busy} onClick={() => {
@@ -248,6 +263,11 @@ export function SportsHistoryPage({ life, scope = 'all' }: { life: Life; scope?:
         <PageMeter label="Performance" value={selection.performance} />
         {selection.football ? <FootballSeasonDetails stats={selection.football} leagueName={footballLeague(selectedClub.league)!.name} /> :
           <p>Detailed statistics were unavailable for this season.</p>}
+        {selection.competitions?.injury && <Rows items={[{ label: 'League fixtures missed through injury', value: selection.competitions.injury.missed }]} />}
+        {selection.competitions?.entries.map((entry) => <details className="catalog-history" key={entry.kind}>
+          <summary>{competitionName(entry.kind, selectedClub.country)}</summary>
+          <FootballCompetitionDetails entry={entry} />
+        </details>)}
       </DetailDialog>}
   </>;
 }

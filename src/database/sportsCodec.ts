@@ -6,6 +6,7 @@ import {
 } from '../engine/sportsTypes.ts';
 import type { Life } from '../engine/types.ts';
 import type { SportsTerms } from '../engine/sportsTypes.ts';
+import { validFootballClubCompetitions, validFootballEnrichment } from './footballEnrichmentCodec.ts';
 
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const integer = (value: unknown, min: number, max: number): value is number =>
@@ -71,7 +72,7 @@ function validFootballMarket(life: Life, value: unknown, first: number, active: 
     if (!validTerms(offer, first, year) || offer.start !== year || offer.id !== footballOfferId(offer.organization, year) ||
         offer.position !== source.position || offer.sourceStart !== source.start || !rating(offer.interest) || !rating(offer.performance) ||
         (offer.negotiated !== undefined && offer.negotiated !== true) || organizations.has(offer.organization) ||
-        footballClub(offer.organization)?.country !== formerClub.country) return false;
+        !footballClub(offer.organization)) return false;
     if (offer.kind === 'renewal') {
       if (offer.organization !== source.organization || active || offer.release !== false || offer.renewal !== true) return false;
     } else if (offer.kind === 'transfer') {
@@ -81,7 +82,7 @@ function validFootballMarket(life: Life, value: unknown, first: number, active: 
   }
   for (const item of value.interest) {
     if (!object(item) || typeof item.organization !== 'string' || organizations.has(item.organization) ||
-        item.organization === source.organization || footballClub(item.organization)?.country !== formerClub.country || !rating(item.score)) return false;
+        item.organization === source.organization || !footballClub(item.organization) || !rating(item.score)) return false;
     organizations.add(item.organization);
   }
   return true;
@@ -172,8 +173,11 @@ export function validateSportsCareer(life: Life) {
       if (ended.reason === 'transferred') {
         const next = state.contracts[index + 1];
         if (!validTerms(next, first, year) || ended.year <= value.start || ended.year >= value.end ||
-            next.start !== ended.year || next.organization === value.organization ||
-            footballClub(next.organization)?.country !== footballClub(value.organization)?.country) return false;
+            next.start !== ended.year || next.organization === value.organization) return false;
+        const formerClub = footballClub(value.organization)!;
+        const destination = footballClub(next.organization)!;
+        if (destination.country !== formerClub.country && !life.international?.moves.some((move) => move.year === ended.year &&
+          move.origin === formerClub.country && move.destination === destination.city)) return false;
       }
       previousEnd = ended.year;
     }
@@ -188,6 +192,7 @@ export function validateSportsCareer(life: Life) {
     const contract = contracts.get(season.contractStart);
     if (!contract || season.year >= contract.end || (object(contract.ended) && season.year >= Number(contract.ended.year))) return false;
     if (!validFootballSeason(season.football, contract.position, season.availability)) return false;
+    if (!validFootballClubCompetitions(life, season.competitions, season.year, contract.organization, season.football, season.availability)) return false;
     const expected = contract.start + (seasonsByContract.get(contract.start) ?? 0);
     const maxPay = season.availability === 'unavailable' ? 0 : season.availability === 'medical' ? Math.round(contract.salary / 2) : contract.salary;
     if (season.year !== expected || !integer(season.earnings, 0, maxPay)) return false;
@@ -207,9 +212,9 @@ export function validateSportsCareer(life: Life) {
   const latest = state.contracts.at(-1);
   if (state.training !== undefined && (!active || !object(state.training) ||
       state.training.year !== year || !integer(state.training.sessions, 1, sportsTrainingLimit))) return false;
-  if (state.retired !== undefined && (active || state.offer !== undefined || !object(state.retired) ||
-      state.retired.sport !== latest?.sport || state.retired.year !== latest?.ended?.year ||
-      latest?.ended?.reason !== 'retired')) return false;
+  if (state.retired !== undefined && (active || state.offer !== undefined || !object(state.retired) || !latest?.ended ||
+      state.retired.sport !== latest.sport || !integer(state.retired.year, latest.ended.year, year) ||
+      (latest.ended.reason === 'retired' && state.retired.year !== latest.ended.year))) return false;
   if (latest?.ended?.reason === 'retired' && state.retired === undefined) return false;
   if (state.offer !== undefined) {
     const offer = state.offer;
@@ -221,5 +226,5 @@ export function validateSportsCareer(life: Life) {
       state.lastTrial !== year) return false;
   }
   return validFootballDevelopment(life, state.football, !!active, state.offer !== undefined, state.retired !== undefined) &&
-    validProfessional(state.professional, active) && validFootballMarket(life, state.market, first, active);
+    validProfessional(state.professional, active) && validFootballMarket(life, state.market, first, active) && validFootballEnrichment(life, state);
 }

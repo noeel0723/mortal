@@ -110,6 +110,8 @@ import { DetailDialog } from './detailDialog';
 import { FootballCareerPage, ProfessionalSportsPage, SpecialCareersPage, SportsHistoryPage } from './sportsPages';
 import { FootballAcademyPage, FootballClubsPage } from './footballDevelopmentPages';
 import { FootballTransfersPage } from './footballProfessionalPages';
+import { FootballAchievementsPage, FootballCompetitionsPage, FootballInjuriesPage, FootballNationalPage, FootballTeamPage } from './footballEnrichmentPages';
+import { footballLegacy } from '../src/footballLegacyView';
 import { currentSportsContract } from '../src/engine/sportsTypes';
 import { basicAppointment, clinicalAppointment, doctorAppointments, doctorCases, doctorRoute, doctorServiceIds, doctorServices,
   emergencyDoctorService, medicalCostRows } from './doctorCare';
@@ -142,6 +144,11 @@ export const pageTitles = {
   'football-clubs': 'Football Clubs',
   'football-academy': 'Youth Academy',
   'football-transfers': 'Transfers & Renewals',
+  'football-national': 'National Team',
+  'football-competitions': 'Football Competitions',
+  'football-injuries': 'Injuries & Recovery',
+  'football-team': 'Team',
+  'football-achievements': 'Achievements & Legacy',
   'sports-history': 'Sports Career History',
   'freelance-gigs': 'Freelance Gigs',
   'career-info': 'Career Details',
@@ -313,6 +320,11 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'football-clubs': 'football-career',
   'football-academy': 'football-career',
   'football-transfers': 'football-career',
+  'football-national': 'football-career',
+  'football-competitions': 'football-career',
+  'football-injuries': 'football-career',
+  'football-team': 'football-career',
+  'football-achievements': 'football-career',
   'sports-history': 'football-career',
   jobs: 'career',
   'part-time-jobs': 'career',
@@ -482,6 +494,10 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if (page === 'records' && detail === 'player-profile') parent = 'player-profile';
   if (page === 'reproductive-care' && (detail === 'journal' || detail === 'player-profile')) parent = detail;
   const [detailId, origin, subpage, clubOrigin] = detail?.split('~') ?? [];
+  if (page === 'football-achievements' && detail === 'national') parent = 'football-national';
+  if (page === 'football-achievements' && detail === 'summary') parent = 'summary';
+  if ((page === 'doctor' || page === 'mind-body' || page === 'medical-records') && detail === 'football-injuries') parent = 'football-injuries';
+  if ((page === 'person' || page === 'person-info') && origin === 'football-team') parent = 'football-team';
   if (page === 'football-career' && (detail === 'career' || currentSportsContract(life))) parent = 'career';
   if (page === 'football-academy' && detail === 'career') parent = 'career';
   if (page === 'sports-history' && detail === 'career-history') parent = 'career-history';
@@ -2659,6 +2675,16 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       return <FootballAcademyPage life={life} go={go} fromOccupation={detail === 'career'} />;
     case 'football-transfers':
       return <FootballTransfersPage life={life} go={go} />;
+    case 'football-national':
+      return <FootballNationalPage life={life} go={go} />;
+    case 'football-competitions':
+      return <FootballCompetitionsPage life={life} go={go} />;
+    case 'football-injuries':
+      return <FootballInjuriesPage life={life} go={go} />;
+    case 'football-team':
+      return <FootballTeamPage life={life} go={go} />;
+    case 'football-achievements':
+      return <FootballAchievementsPage life={life} internationalOnly={detail === 'national'} />;
     case 'sports-history':
       return <SportsHistoryPage key={detail} life={life}
         scope={detail === 'seasons' ? 'seasons' : isAcademyHistory(detail) ? 'academy' : 'all'} />;
@@ -3882,6 +3908,7 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       const assets = finalAssetRows(life);
       const milestones = familyMilestoneRows(life);
       const skills = finalSkillRows(life);
+      const legacy = footballLegacy(life);
       return <>
         <PageGroup title="Biography">
           <MenuRow icon="person" title={characterName(character)} detail={`${character.birthYear}–${life.year}`} />
@@ -3895,6 +3922,9 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         <PageGroup title="Final Estate"><Rows items={estateRows(life)} /></PageGroup>
         {!!assets.length && <PageGroup title="Assets Owned"><Rows items={assets} /></PageGroup>}
         {employment.length > 0 && <PageGroup title="Career"><Rows items={employment} /></PageGroup>}
+        {legacy && <FlatDirectory label="Football legacy">
+          <MenuRow icon="trophy" title={legacy.rank} detail="Football legacy" chevron onClick={() => go('football-achievements', 'summary')} />
+        </FlatDirectory>}
         {!!milestones.length && <PageGroup title="Family Milestones"><Rows items={milestones} /></PageGroup>}
         {!!skills.length && <PageGroup title="Skill Achievements"><Rows items={skills} /></PageGroup>}
         {!!lifestyleFacts(life).length && <PageGroup title="Lifestyle"><Rows items={lifestyleFacts(life)} /></PageGroup>}

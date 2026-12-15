@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { footballLeague, footballPositionLabel } from '../src/data/footballWorld';
 import { professionalSports, sportsOrganization } from '../src/data/professionalSports';
-import { footballContractDurations, footballOfferRevision } from '../src/engine/footballContracts';
+import { countryOf } from '../src/data/geography';
+import { footballContractDurations, footballOfferRevision, foreignFootballMove } from '../src/engine/footballContracts';
 import {
   footballContractPosition, footballMarketValue, footballPlayerProfile, positionAttributes, squadRoleLabels, technicalLabels, tracksCleanSheets,
 } from '../src/engine/footballPerformance';
@@ -115,10 +116,13 @@ export function FootballSeasonDetails({ stats, leagueName }: { stats: FootballSe
 function ContractOfferDialog({ life, offer, close, go }: { life: Life; offer: FootballMarketOffer; close: () => void; go: Navigate }) {
   const { dispatch, busy, problem } = useGame();
   const [choosingTerms, showTerms] = useState(false);
+  const [members, setMembers] = useState<string[]>([]);
   const club = sportsOrganization(offer.organization)!;
   const league = footballLeague(club.league)!;
-  const issue = footballMarketOfferIssue(life, offer);
+  const issue = footballMarketOfferIssue(life, offer, members);
   const moving = life.character.city !== club.city;
+  const foreign = countryOf(life.character.city) !== club.country;
+  const move = foreign ? foreignFootballMove(life, club, offer.release ? offer.sourceStart : undefined, members) : undefined;
   const duration = offer.end - offer.start;
   const outlook = footballPlayerProfile(life, offer).role;
   const submit = (action: Action, accepted = false) => void dispatch(action).then((saved) => {
@@ -127,29 +131,46 @@ function ContractOfferDialog({ life, offer, close, go }: { life: Life; offer: Fo
     if (accepted) go('football-career');
   });
   const respond = (accept: boolean) => submit({
-    type: 'football-market-offer', offer: offer.id, revision: footballOfferRevision(offer), accept,
+    type: 'football-market-offer', offer: offer.id, revision: footballOfferRevision(offer), accept, ...(foreign && { members }),
   }, accept);
   return <DetailDialog title={choosingTerms ? `Negotiate with ${club.name}` : `${club.name} Contract Offer`}
     description={choosingTerms ? 'You can make one request. The club may revise its terms, keep the offer, or withdraw it.' :
-      moving ? `Accepting means moving to rented housing in ${club.city} before your new contract begins.` :
+      foreign ? `This offer requires a valid move to ${club.city}, ${club.countryName}. Vehicles stay in your current country.` :
+        moving ? `Accepting means moving to rented housing in ${club.city} before your new contract begins.` :
         `This offer starts in ${offer.start}, after the previous season’s settlement.`}
     mode="decision" eventCategory="Professional Sports" titleIcon={<Icon name={football.icon} />}
     dismissDisabled={busy} onDismiss={close}>
     <Rows items={[
       { label: 'League', value: `${league.name} · ${league.division}` },
-      { label: 'Location', value: club.city },
+      { label: 'Location', value: `${club.city}, ${club.countryName}` },
       { label: 'Position', value: footballPositionLabel(footballContractPosition(life, offer)) },
       { label: 'Annual salary', value: money(offer.salary) },
       { label: 'Term', value: `${duration} ${duration === 1 ? 'year' : 'years'}` },
       ...(offer.kind === 'transfer' ? [{ label: 'Estimated squad role', value: squadRoleLabels[outlook] }] : []),
-      ...(moving ? [{ label: 'Relocation cost', value: money(relocationQuote(life, club.city)) }] : []),
+      ...(moving && !foreign ? [{ label: 'Relocation cost', value: money(relocationQuote(life, club.city)) }] : []),
+      ...(move?.quote ? [
+        { label: 'Relocation cost', value: money(move.quote.total) },
+        { label: 'Residency approval', value: move.application?.pathway ?? 'Approved' },
+        { label: 'Housing', value: move.quote.housing ? 'Move into your existing home' : 'Rent a home in the destination' },
+        { label: 'Pets moving', value: move.quote.pets.selected.length },
+      ] : []),
       ...(offer.release ? [{ label: 'Current contract', value: 'The clubs agreed to a release at the season boundary.' }] : []),
     ]} />
+    {!!move?.quote?.family.length && <fieldset className="field-grid">
+      <legend>Family members moving with you</legend>
+      {move.quote.family.map(({ person, reason }) => <label key={person.id}>
+        <input type="checkbox" checked={members.includes(person.id)} disabled={busy || !!reason} onChange={(event) => {
+          const checked = event.target.checked;
+          setMembers((current) => checked ? [...current, person.id] : current.filter((id) => id !== person.id));
+        }} />
+        {person.name}{reason ? ` · ${reason}` : ''}
+      </label>)}
+    </fieldset>}
     <Feedback error={problem ?? issue} />
     {choosingTerms ? <div className="popup-actions">
-      <Button disabled={busy || !!issue} onClick={() => submit({ type: 'sports-negotiate', offer: offer.id, revision: 0, request: 'salary' })}>Request Higher Salary</Button>
+      <Button disabled={busy || !!issue} onClick={() => submit({ type: 'sports-negotiate', offer: offer.id, revision: 0, request: 'salary', members })}>Request Higher Salary</Button>
       {footballContractDurations.filter((years) => years !== duration).map((years) =>
-        <Button key={years} disabled={busy || !!issue} onClick={() => submit({ type: 'sports-negotiate', offer: offer.id, revision: 0, request: 'duration', years })}>
+        <Button key={years} disabled={busy || !!issue} onClick={() => submit({ type: 'sports-negotiate', offer: offer.id, revision: 0, request: 'duration', years, members })}>
           Request {years}-Year Term
         </Button>)}
       <Button kind="plain" disabled={busy} onClick={() => showTerms(false)}>Back to Offer</Button>
@@ -175,7 +196,7 @@ export function FootballTransfersPage({ life, go }: { life: Life; go: Navigate }
         const club = sportsOrganization(offer.organization)!;
         const league = footballLeague(club.league)!;
         return <MenuRow key={offer.id} title={club.name} icon={offer.kind === 'renewal' ? 'files' : football.icon} opensDialog disabled={!available}
-          detail={`${offer.kind === 'renewal' ? 'Renewal' : 'Transfer'} · ${club.city} · ${league.name} · ${offer.end - offer.start} yr`}
+          detail={`${offer.kind === 'renewal' ? 'Renewal' : countryOf(life.character.city) === club.country ? 'Domestic transfer' : 'International transfer'} · ${club.city} · ${league.name} · ${offer.end - offer.start} yr`}
           value={`${money(offer.salary)}/yr`} onClick={() => { clearMessage(); choose(offer.id); }} />;
       })}
       {!offers.length && <p className="play-empty">No contract offers this season.</p>}
