@@ -46,8 +46,13 @@ export const nationalBasketballCountry = (life: Life) => {
 
 export function nationalBasketballIssue(life: Life, country: CountryId) {
   if (!isCitizen(life, country)) return 'You need active citizenship in the team’s country.';
-  if (life.character.causeOfDeath || isSportRetired(life, 'basketball') || life.sports?.basketball?.national?.retired !== undefined) {
+  if (life.character.causeOfDeath || isSportRetired(life, 'basketball') || life.career.retiredYear !== null ||
+      life.sports?.basketball?.national?.retired !== undefined) {
     return 'Your international basketball career is closed.';
+  }
+  const active = currentSportsContract(life);
+  if (active && active.sport !== 'basketball') {
+    return 'You cannot represent the national basketball team while under another professional sports contract.';
   }
   if (activePrison(life) || life.travel?.active || currentResidency(life).type === 'Expired Residency') {
     return 'You are currently unavailable for international duty.';
@@ -147,8 +152,10 @@ export function reviewBasketballNationalSelection(life: Life) {
   const pendingCall = state?.national?.call;
 
   if (pendingCall && pendingCall.year < life.year) {
+    const activeOther = currentSportsContract(life) && !currentSportContract(life, 'basketball');
     const standalone = pendingCall.accepted && pendingCall.year === life.year - 1 && source &&
-      !nationalBasketballIssue(life, pendingCall.country)
+      !activeOther && !isSportRetired(life, 'basketball') && state?.national?.retired === undefined &&
+      life.career.retiredYear === null && !nationalBasketballIssue(life, pendingCall.country)
       ? projectBasketballInternationalSeason(life, pendingCall.year, basketballPlayerProfile(life, source).overall, .55)
       : undefined;
     settleNationalBasketball(life, standalone);
@@ -157,8 +164,17 @@ export function reviewBasketballNationalSelection(life: Life) {
     }
   }
 
+  if (state?.national?.call && !isCitizen(life, state.national.call.country)) {
+    delete state.national.call;
+    state.national.status = 'not-selected';
+  }
+  if (!country && state?.national && state.national.status !== 'not-selected') {
+    state.national.status = 'not-selected';
+  }
+
   if (!career || !state || !source || !country || state.national?.call || state.national?.retired !== undefined ||
-      isSportRetired(life, 'basketball') || (currentSportsContract(life) && !currentSportContract(life, 'basketball'))) {
+      isSportRetired(life, 'basketball') || life.career.retiredYear !== null ||
+      (currentSportsContract(life) && !currentSportContract(life, 'basketball'))) {
     return;
   }
 

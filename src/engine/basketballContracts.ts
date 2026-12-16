@@ -465,14 +465,16 @@ export function openBasketballMarket(life: Life, availability: SportsAvailabilit
     }).sort((a, b) => b.score - a.score || a.team.id.localeCompare(b.team.id));
 
     let moves = 0;
+    let foreignMoves = 0;
     for (const candidate of candidates) {
-      if (candidate.formal && moves < 2 && offers.length < basketballMarketLimit) {
+      if (candidate.formal && moves < 2 && offers.length < basketballMarketLimit && (!candidate.isForeign || foreignMoves < 1)) {
         const kind: BasketballMarketOffer['kind'] = candidate.isForeign ? 'international' : active ? 'trade' : 'free-agent';
         offers.push({
           ...makeOffer(candidate.team, kind, candidate.score),
           ...(kind === 'international' && active ? { sourceStart: source.start, release: true } : {}),
         });
         moves++;
+        if (candidate.isForeign) foreignMoves++;
       } else if (interest.length < basketballMarketLimit) {
         interest.push({ organization: candidate.team.id, score: candidate.score });
       }

@@ -1,6 +1,6 @@
 import { basketballInjuries } from '../data/basketballCompetitions.ts';
 import type { BasketballInjuryId } from '../data/basketballCompetitions.ts';
-import { basketballPhysicalReadiness, basketballPrime } from './basketballCareer.ts';
+import { basketballAthleticism, basketballPhysicalReadiness, basketballPrime } from './basketballCareer.ts';
 import type { BasketballInjury, BasketballInjuryImpact } from './basketballEnrichmentTypes.ts';
 import { recordNotice } from './eventNotices.ts';
 import { canStartIllness, startIllness } from './health.ts';
@@ -108,20 +108,21 @@ export function finishBasketballRecovery(life: Life, previous: ReturnType<typeof
   }
   const professional = life.sports?.basketball?.professional;
   if (professional && current.definition.severity === 'major' && current.condition.clinical?.residual && !current.injury.permanent) {
-    const attrs = professional.attributes;
-    const nextAth = Math.max(0, attrs.athleticism - 2);
-    professional.attributes = { ...attrs, athleticism: nextAth };
+    const beforeAth = basketballAthleticism(life);
     life.sports!.basketball!.injury = { ...current.injury, permanent: true };
     const hist = life.sports!.basketball!.injuryHistory;
-    if (hist?.length && hist.at(-1)?.caseId === current.injury.caseId) {
-      hist[hist.length - 1] = { ...hist.at(-1)!, permanent: true };
+    if (hist?.length) {
+      const idx = hist.findLastIndex((entry) => entry.caseId === current.injury.caseId);
+      if (idx >= 0) hist[idx] = { ...hist[idx]!, permanent: true };
     }
+    const nextAth = basketballAthleticism(life);
+    professional.attributes = { ...professional.attributes, athleticism: nextAth };
     const notice = recordNotice(
       life,
       'career',
       'Lasting athletic impact',
       `My ${current.definition.name.toLowerCase()} left some lasting athletic decline even after treatment.`,
     );
-    notice.meter = { label: 'Athleticism', value: nextAth, change: nextAth - attrs.athleticism };
+    notice.meter = { label: 'Athleticism', value: nextAth, change: nextAth - beforeAth };
   }
 }

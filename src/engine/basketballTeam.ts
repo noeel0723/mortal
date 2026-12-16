@@ -38,6 +38,19 @@ export function basketballTeamChemistryBonus(life: Life) {
   return Math.max(-2, Math.min(3, Math.round((avg - 40) / 14)));
 }
 
+export function basketballMissingTeamCount(life: Life) {
+  const contract = currentSportContract(life, 'basketball');
+  if (!contract) return 0;
+  const teamOrg = basketballTeam(contract.organization);
+  if (!teamOrg) return 0;
+  const team = life.sports?.basketball?.team;
+  return basketballTeamRoles.filter((role) => {
+    const id = team?.team === teamOrg.id ? team.members[role] : undefined;
+    const person = id && findContact(life, id);
+    return !person || !person.alive || person.city !== teamOrg.city;
+  }).length;
+}
+
 export function basketballTeamIssue(life: Life) {
   if (!currentSportContract(life, 'basketball') || life.character.causeOfDeath) return 'You need an active basketball contract.';
   if (life.pending || life.notices.length || life.sports?.offer) return 'Finish the current event first.';
@@ -97,8 +110,15 @@ export function basketballCoachFeedback(life: Life, approach: 'listen' | 'push-b
   const profile = registerBasketballPlayer(life, contract);
   team.feedbackYear = life.year;
   const fatigue = profile.fitness < 52;
-  const trust = Math.round(clamp(profile.trust + (approach === 'listen' ? (fatigue ? 3 : 2) : -3)));
+  const trustDelta = approach === 'listen' ? (fatigue ? 3 : 2) : -3;
+  const trust = Math.round(clamp(profile.trust + trustDelta));
   state!.professional!.coach = { ...state!.professional!.coach!, trust };
+  coach.bond.trust = Math.round(clamp(coach.bond.trust + (approach === 'listen' ? 2 : -2)));
+  if (approach === 'listen') {
+    coach.bond.respect = Math.round(clamp(coach.bond.respect + 2));
+  } else {
+    coach.bond.resentment = Math.round(clamp(coach.bond.resentment + 3));
+  }
   const topic = fatigue
     ? 'pointed out that my conditioning needed work'
     : `reviewed my play in a ${basketballRoleLabels[profile.role].toLowerCase()} role`;
@@ -130,6 +150,8 @@ export function basketballCoachPlayingTime(life: Life) {
   const delta = deservesMore ? 2 : profile.trust < 42 ? -2 : 1;
   const trust = Math.round(clamp(profile.trust + delta));
   state!.professional!.coach = { ...state!.professional!.coach!, trust };
+  coach.bond.trust = Math.round(clamp(coach.bond.trust + delta));
+  if (delta < 0) coach.bond.resentment = Math.round(clamp(coach.bond.resentment + 2));
 
   const story = profile.role === 'key-player'
     ? `${coach.name} reaffirmed that the offense runs through me and asked me to stay sharp for heavy minutes.`

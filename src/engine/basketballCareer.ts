@@ -95,11 +95,23 @@ function basketballTrajectory(life: Life) {
   return { ceiling, declineRate };
 }
 
+export function basketballPermanentInjuryPenalty(life: Pick<Life, 'sports'>) {
+  const state = life.sports?.basketball;
+  if (!state) return 0;
+  const ids = new Set<string>();
+  for (const entry of state.injuryHistory ?? []) {
+    if (entry.permanent) ids.add(entry.caseId);
+  }
+  if (state.injury?.permanent) ids.add(state.injury.caseId);
+  return Math.min(8, ids.size * 2);
+}
+
 export function basketballAthleticism(life: Life) {
   const { athleticism, health } = life.character.attributes;
   const prime = basketballPrime(life);
   const agePenalty = Math.max(0, life.character.age - prime.to) * 1.1;
-  return round(athleticism * .86 + health * .14 - agePenalty);
+  const injuryPenalty = basketballPermanentInjuryPenalty(life);
+  return round(athleticism * .86 + health * .14 - agePenalty - injuryPenalty);
 }
 
 export function basketballPhysicalReadiness(life: Life) {
@@ -185,7 +197,8 @@ function selectBasketballRole(
   const score = overall * .46 + trust * .27 + performance * .25 + proSeasons * .5 + fit +
     (overall - team.strength) * .14 - (team.strength - 54) * .25 - (league.difficulty - 56) * .22 -
     (100 - basketballPhysicalReadiness(life)) * .07 - (availability === 'medical' ? 20 : 0);
-  return score >= 73 ? 'key-player' : score >= 60 ? 'starter' : score >= 45 ? 'rotation' : 'reserve';
+  const keyEligible = proSeasons >= 1 || (overall >= 78 && trust >= 60);
+  return score >= 74 && keyEligible ? 'key-player' : score >= 60 ? 'starter' : score >= 45 ? 'rotation' : 'reserve';
 }
 
 export function basketballPlayerProfile(life: Life, contract: SportsContract, availability: SportsAvailability = 'available') {
@@ -369,7 +382,8 @@ export function performBasketballTraining(life: Life, participationIssue: string
   let after = before;
   if (target === 'athleticism') {
     const baseAth = stats.athleticism;
-    const athGain = baseAth < 90 && random.next() < (age <= prime.to ? .55 : .25) ? 1 : 0;
+    const chance = (age <= prime.to ? .50 : .22) / (1 + session * .35);
+    const athGain = baseAth < 88 && random.next() < chance ? 1 : 0;
     if (athGain) stats.athleticism = round(baseAth + athGain);
     after = basketballAthleticism(life);
   } else {

@@ -660,26 +660,44 @@ export function BasketballHistoryPage({ life, scope = 'all' }: { life: Life; sco
   const totalTpa = stats.reduce((sum, s) => sum + s.tpa, 0);
   const totalFtm = stats.reduce((sum, s) => sum + s.ftm, 0);
   const totalFta = stats.reduce((sum, s) => sum + s.fta, 0);
+  const playoffStats = seasons.flatMap((s) => s.basketballCompetitions?.playoffs.played ? [s.basketballCompetitions.playoffs] : []);
+  const playoffGames = playoffStats.reduce((sum, p) => sum + p.played, 0);
+  const playoffPoints = playoffStats.reduce((sum, p) => sum + p.points, 0);
+  const championships = seasons.reduce((sum, s) => sum + (s.basketballCompetitions?.achievements.filter((a) => a.title === 'champion').length ?? 0), 0);
+  const awardsCount = seasons.reduce((sum, s) => sum + (s.basketballCompetitions?.achievements.filter((a) => a.category === 'award' || a.category === 'selection').length ?? 0), 0);
+  const intlSeasons = career.basketball?.national?.seasons ?? [];
+  const intlGames = intlSeasons.reduce((sum, s) => sum + s.records.reduce((n, r) => n + r.played, 0), 0);
+  const intlMedals = intlSeasons.reduce((sum, s) => sum + s.achievements.filter((a) => a.category === 'medal').length, 0);
+  const draft = career.basketball?.lastDraft;
+  const draftSummary = draft
+    ? draft.round === 'undrafted'
+      ? `Undrafted (${draft.year})`
+      : `${draft.round === 'first' ? 'First Round' : 'Second Round'} · ${draft.team ? basketballTeam(draft.team)?.name ?? draft.team : ''} (${draft.year})`
+    : undefined;
   const teamNames = [...new Set(contracts.map(({ organization }) => basketballTeam(organization)!.name))];
   const selectedContract = selection && contracts.find(({ start }) => start === selection.contractStart);
   const selectedTeam = selectedContract && basketballTeam(selectedContract.organization);
 
   return <>
     {debut && scope === 'all' && <CatalogProfile life={life} label="Basketball career totals" title="Basketball Records" icon={basketball.icon}
-      detail={`${seasons.length} seasons · ${totalGames} games`} category="Professional Sports"
+      detail={`${seasons.length} seasons · ${totalGames} games${championships ? ` · ${championships}× Champion` : ''}`} category="Professional Sports"
       description="Review your professional basketball teams, earnings, and career totals."
       details={<Rows items={[
         { label: 'Professional debut', value: `${debut.start} · Age ${debut.start - life.character.birthYear}` },
+        ...(draftSummary ? [{ label: 'Draft record', value: draftSummary }] : []),
         { label: 'Seasons on record', value: seasons.length },
         { label: 'Teams represented', value: teamNames.join(', ') },
         { label: 'Gross earnings received', value: money(seasons.reduce((sum, s) => sum + s.earnings, 0)) },
         ...(stats.length ? [
-          { label: 'Games played', value: totalGames },
+          { label: 'Regular season games', value: totalGames },
           { label: 'Points', value: `${totalPoints} (${perGame(totalPoints, totalGames)} PPG)` },
           { label: 'Rebounds', value: `${totalReb} (${perGame(totalReb, totalGames)} RPG)` },
           { label: 'Assists', value: `${totalAst} (${perGame(totalAst, totalGames)} APG)` },
           { label: 'Shooting splits', value: `${pct(totalFgm, totalFga)} FG · ${pct(totalTpm, totalTpa)} 3P · ${pct(totalFtm, totalFta)} FT` },
         ] : []),
+        ...(playoffGames > 0 ? [{ label: 'Playoff career', value: `${playoffGames} GP · ${perGame(playoffPoints, playoffGames)} PPG` }] : []),
+        ...(championships > 0 || awardsCount > 0 ? [{ label: 'Club honors', value: `${championships} championships · ${awardsCount} awards & selections` }] : []),
+        ...(intlGames > 0 ? [{ label: 'International career', value: `${intlGames} games · ${intlMedals} ${intlMedals === 1 ? 'medal' : 'medals'}` }] : []),
       ]} />} />}
     {scope === 'all' && !!contracts.length && <FlatDirectory label="Contract history">
       {[...contracts].reverse().map((contract) => {

@@ -247,6 +247,10 @@ function signSportsOffer(life: Life, offer: SportsOffer, transfer = false, forei
     delete career.basketball.market;
     delete career.basketball.scouting;
     delete career.basketball.youthOffer;
+    if (career.basketball.national) {
+      delete career.basketball.national.call;
+      if (career.basketball.national.status !== 'not-selected') career.basketball.national.status = 'not-selected';
+    }
   }
   delete career.offer;
   delete career.market;
@@ -584,7 +588,7 @@ export function projectedSportsSeason(life: Life, settlementYear: number, depart
     const sessions = life.sports?.basketball?.training?.year === year ? life.sports.basketball.training.sessions : 0;
     const { initialAttributes, ...season } = projectBasketballSeason(life, contract, status, sessions, year, departedJob, missed);
     const stats = season.basketball!;
-    const basketballCompetitions = projectBasketballPlayoffsAndAwards(life, contract, year, stats, status);
+    const basketballCompetitions = projectBasketballPlayoffsAndAwards(life, contract, year, stats, status, missed);
     if (current && missed > 0) {
       basketballCompetitions.injury = { kind: current.injury.kind, caseId: current.injury.caseId, missed };
     }

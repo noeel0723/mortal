@@ -12,7 +12,7 @@ import { activeBasketballInjury, basketballInjuryTrainingIssue } from '../src/en
 import {
   eligibleBasketballNationalTeams, nationalBasketballCountry, nationalBasketballIssue,
 } from '../src/engine/basketballNational';
-import { basketballTeamContacts, basketballTeamIssue } from '../src/engine/basketballTeam';
+import { basketballMissingTeamCount, basketballTeamContacts, basketballTeamIssue } from '../src/engine/basketballTeam';
 import { currentSportContract } from '../src/engine/sportsTypes';
 import type { Life } from '../src/engine/types';
 import { useGame } from './browserStore';
@@ -258,6 +258,7 @@ export function BasketballTeamPage({ life, go }: { life: Life; go: Navigate }) {
   const contacts = basketballTeamContacts(life);
   const coach = contacts.find((entry) => entry.role === 'head-coach');
   const teammates = contacts.filter((entry) => entry.role !== 'head-coach');
+  const missingCount = basketballMissingTeamCount(life);
   const teamState = life.sports?.basketball?.team;
   const issue = basketballTeamIssue(life);
   const available = canOpenCatalogDetails(life);
@@ -266,11 +267,12 @@ export function BasketballTeamPage({ life, go }: { life: Life; go: Navigate }) {
 
   return <>
     <FlatDirectory label={`${teamOrg.name} coaching staff`}>
-      {coach ? <MenuRow icon="person" title={coach.person.name}
+      {coach && <MenuRow icon="person" title={coach.person.name}
         detail="Head Coach · View profile for conversation, compliment, or argument"
-        chevron onClick={() => go('person', coach.person.id)} />
-        : <MenuRow icon="person" title="Meet the Team" detail="Introduce yourself to your head coach and teammates."
-          disabled={busy || !!issue} onClick={() => void dispatch({ type: 'basketball-team-meet' })} />}
+        chevron onClick={() => go('person', coach.person.id)} />}
+      {missingCount > 0 && <MenuRow icon="person" title="Meet the Team"
+        detail={coach ? `Introduce yourself to ${missingCount} new or missing team ${missingCount === 1 ? 'member' : 'members'}.` : 'Introduce yourself to your head coach and teammates.'}
+        disabled={busy || !!issue} onClick={() => void dispatch({ type: 'basketball-team-meet' })} />}
       {coach && <>
         <MenuRow icon="classroom" title="Ask for Feedback"
           detail={feedbackDone ? 'Already requested feedback this year.' : 'Review your performance with your head coach.'}

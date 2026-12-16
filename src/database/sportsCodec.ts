@@ -353,7 +353,8 @@ export function validateSportsCareer(life: Life) {
     if (contract.sport === 'basketball') {
       if (season.football !== undefined || season.competitions !== undefined ||
           !validBasketballSeason(season.basketball, contract.position, season.availability) ||
-          !validBasketballSeasonCompetitions(life, season.basketballCompetitions, season.year, contract.organization)) return false;
+          !validBasketballSeasonCompetitions(life, season.basketballCompetitions, season.year, contract.organization,
+            object(season.basketball) ? season.basketball : undefined)) return false;
     } else {
       if (season.basketball !== undefined || season.basketballCompetitions !== undefined ||
           !validFootballSeason(season.football, contract.position, season.availability) ||

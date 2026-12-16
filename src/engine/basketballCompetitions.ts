@@ -111,6 +111,7 @@ export function projectBasketballPlayoffsAndAwards(
   year: number,
   stats: BasketballSeasonStats,
   availability: SportsAvailability,
+  missed = 0,
 ): BasketballSeasonCompetitions {
   const team = basketballTeam(contract.organization)!;
   const league = basketballLeague(team.league)!;
@@ -132,31 +133,34 @@ export function projectBasketballPlayoffsAndAwards(
     const regShare = stats.played / Math.max(1, stats.games);
     const seedBonus = (spots - (stats.finish ?? spots)) * 1.9;
     const roleBonus = stats.role === 'key-player' ? 3.5 : stats.role === 'starter' ? 2 : stats.role === 'rotation' ? 0.5 : 0;
-    const playerImpact = availability === 'available' && stats.played > 0
+    const severeMiss = missed >= Math.ceil(stats.games * .45);
+    const playerAvailable = availability === 'available' && stats.played > 0 && !severeMiss;
+    const playerImpact = playerAvailable
       ? ((stats.rating ?? 64) - 64) * regShare * .26 + (stats.overall - league.difficulty) * .12 + roleBonus
       : -2;
     const opponentPressure = (league.difficulty - 58) * .35;
     const playoffScore = team.strength * .64 + seedBonus + playerImpact + (stats.trust - 55) * .06 - opponentPressure + random.integer(-15, 16);
 
-    const hasQuarterfinal = spots >= 8;
+    // 4-team playoffs: Semifinal -> Finals.
+    // 6-team playoffs: First Round (seeds 3-6; seeds 1-2 receive bye) -> Semifinal -> Finals.
+    // 8-team playoffs: First Round -> Semifinal -> Finals.
+    const hasFirstRound = spots >= 6 && !(spots === 6 && (stats.finish ?? 99) <= 2);
     let stage: BasketballPlayoffStage;
     if (playoffScore >= 85) stage = 'champion';
     else if (playoffScore >= 77) stage = 'runner-up';
-    else if (playoffScore >= 68) stage = 'semifinal';
-    else if (hasQuarterfinal && playoffScore >= 60) stage = 'quarterfinal';
+    else if (playoffScore >= 66 || !hasFirstRound) stage = 'semifinal';
     else stage = 'first-round';
 
-    const seriesGames: Record<Exclude<BasketballPlayoffStage, 'missed'>, number> = {
-      'first-round': random.integer(4, 6),
-      quarterfinal: random.integer(8, 12),
-      semifinal: random.integer(10, 15),
-      'runner-up': random.integer(14, 21),
-      champion: random.integer(15, 22),
-    };
-    const games = seriesGames[stage];
-    const playoffShare = availability === 'available' && stats.played > 0
-      ? Math.min(1, Math.max(.25, regShare * 1.05))
-      : 0;
+    const roundsPlayed = stage === 'first-round' ? 1
+      : stage === 'semifinal' ? (hasFirstRound ? 2 : 1)
+        : (hasFirstRound ? 3 : 2);
+    const seriesLen = spots >= 8 ? [4, 7] as const : [3, 5] as const;
+    let games = 0;
+    for (let r = 0; r < roundsPlayed; r++) {
+      games += random.integer(seriesLen[0], seriesLen[1]);
+    }
+    const injuryTrim = missed > 0 ? Math.max(.45, 1 - missed / Math.max(1, stats.games)) : 1;
+    const playoffShare = playerAvailable ? Math.min(1, Math.max(.25, regShare * 1.05 * injuryTrim)) : 0;
     const starterRate = stats.played > 0 ? stats.started / stats.played : 0;
     const box = simBoxStats(
       life, `basketball-playoff-stats:${team.id}:${year}`, stats.position,
@@ -167,10 +171,15 @@ export function projectBasketballPlayoffsAndAwards(
     if (playoffs.played > 0) {
       if (stage === 'champion') {
         add(makeAchievement(year, team.id, 'playoffs', 'team', 'champion', playoffs.played, league.id));
+        // Finals-specific evaluation (lightweight, separate from full postseason aggregate).
+        const finalsRand = skillRandom(life.seed, `basketball-finals-mvp:${team.id}:${year}`);
+        const finalsMpg = playoffs.minutes / playoffs.played;
         const finalsPpg = playoffs.points / playoffs.played;
-        const finalsMerit = (playoffs.rating ?? 65) + finalsPpg * .55 + (playoffs.rebounds + playoffs.assists) / playoffs.played * .45;
-        if (playoffs.played >= Math.ceil(playoffs.games * .75) &&
-            finalsMerit > benchmark(life, team.id, year, 'finals-mvp', 92 + (league.level === 1 ? 4 : 0))) {
+        const finalsRating = (playoffs.rating ?? 65) + finalsRand.integer(-5, 6);
+        const finalsMerit = finalsRating + finalsPpg * .52 + (playoffs.rebounds + playoffs.assists) / playoffs.played * .42 +
+          (stats.role === 'key-player' ? 3 : stats.role === 'starter' ? 1 : -3);
+        if (playoffs.played >= Math.ceil(playoffs.games * .75) && finalsMpg >= 20 &&
+            finalsMerit > benchmark(life, team.id, year, 'finals-mvp', 93 + (league.level === 1 ? 4 : 0))) {
           add(makeAchievement(year, team.id, 'playoffs', 'award', 'finals-mvp', playoffs.played, league.id));
         }
       } else if (stage === 'runner-up') {
@@ -182,6 +191,7 @@ export function projectBasketballPlayoffsAndAwards(
   // Seasonal Awards & Selections
   const priorSeasons = (life.sports?.seasons ?? []).filter((s) => s.basketball);
   const previousSeason = priorSeasons.at(-1)?.basketball;
+  const hasPriorRealSeason = priorSeasons.some((s) => s.basketball && s.basketball.played >= Math.max(8, Math.ceil(s.basketball.games * .20)));
   const playRate = stats.played / Math.max(1, stats.games);
   if (stats.played >= Math.ceil(stats.games * .55) && stats.rating !== undefined) {
     const ppg = stats.points / stats.played;
@@ -214,8 +224,8 @@ export function projectBasketballPlayoffsAndAwards(
       add(makeAchievement(year, team.id, 'league', 'award', 'mvp', stats.played, league.id));
     }
 
-    // Rookie of the Year (first eligible pro season only)
-    if (priorSeasons.length === 0 && merit > benchmark(life, team.id, year, 'roy', 82 + eliteBar)) {
+    // Rookie of the Year (first eligible pro season with meaningful prior participation)
+    if (!hasPriorRealSeason && merit > benchmark(life, team.id, year, 'roy', 82 + eliteBar)) {
       add(makeAchievement(year, team.id, 'league', 'award', 'roy', stats.played, league.id));
     }
 
