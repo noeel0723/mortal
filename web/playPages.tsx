@@ -108,7 +108,7 @@ import { AppearancePage, Portrait, webFittedOutfitLabels } from './portraits';
 import { GiftPicker } from './giftPicker';
 import { DetailDialog } from './detailDialog';
 import { FootballCareerPage, ProfessionalSportsPage, SpecialCareersPage, SportsHistoryPage } from './sportsPages';
-import { BasketballCareerPage, BasketballHistoryPage, BasketballTeamsPage } from './basketballPages';
+import { BasketballCareerPage, BasketballHistoryPage, BasketballTeamsPage, BasketballYouthPage } from './basketballPages';
 import { FootballAcademyPage, FootballClubsPage } from './footballDevelopmentPages';
 import { FootballTransfersPage } from './footballProfessionalPages';
 import { FootballAchievementsPage, FootballCompetitionsPage, FootballInjuriesPage, FootballNationalPage, FootballTeamPage } from './footballEnrichmentPages';
@@ -151,6 +151,7 @@ export const pageTitles = {
   'football-team': 'Team',
   'football-achievements': 'Achievements & Legacy',
   'basketball-career': 'Basketball',
+  'basketball-youth': 'Youth Basketball',
   'basketball-teams': 'Basketball Teams',
   'basketball-history': 'Basketball Career History',
   'sports-history': 'Sports Career History',
@@ -322,6 +323,7 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'professional-sports': 'special-careers',
   'football-career': 'professional-sports',
   'basketball-career': 'professional-sports',
+  'basketball-youth': 'basketball-career',
   'basketball-teams': 'basketball-career',
   'basketball-history': 'basketball-career',
   'football-clubs': 'football-career',
@@ -507,9 +509,12 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if ((page === 'person' || page === 'person-info') && origin === 'football-team') parent = 'football-team';
   if (page === 'football-career' && (detail === 'career' || currentSportsContract(life)?.sport === 'football')) parent = 'career';
   if (page === 'basketball-career' && (detail === 'career' || currentSportsContract(life)?.sport === 'basketball')) parent = 'career';
+  if (page === 'basketball-youth' && detail === 'career') parent = 'career';
+  if (page === 'education' && detail === 'basketball-career') parent = 'basketball-career';
   if (page === 'football-academy' && detail === 'career') parent = 'career';
   if (page === 'sports-history' && detail === 'career-history') parent = 'career-history';
   if (page === 'basketball-history' && detail === 'career-history') parent = 'career-history';
+  if (page === 'basketball-history' && detailId === 'basketball-youth') parent = 'basketball-youth';
   if (page === 'sports-history' && detailId === 'football-academy') parent = 'football-academy';
   if (page === 'skill' && origin === 'football-career') parent = 'football-career';
   if (page === 'skill' && origin === 'basketball-career') parent = 'basketball-career';
@@ -611,8 +616,10 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   const titleFor = (target: GamePage, value?: string) => {
     if (target === 'football-clubs' && value === 'trials') return 'Professional Trials';
     if (target === 'football-clubs' && value === 'scouting') return 'Scouting Interest';
-    if (target === 'basketball-teams' && value === 'tryouts') return 'Professional Tryout';
+    if (target === 'basketball-teams' && value === 'tryouts') return 'Professional Tryouts';
+    if (target === 'basketball-teams' && value === 'scouting') return 'Scouting & Recruitment';
     if (target === 'basketball-history' && value === 'seasons') return 'Season Statistics';
+    if (target === 'basketball-history' && (value === 'youth-overview' || value?.startsWith('basketball-youth'))) return 'Youth Program History';
     if (target === 'sports-history' && value === 'seasons') return 'Season Records';
     if (target === 'sports-history' && isAcademyHistory(value)) return 'Academy History';
     const petTitle = petPageTitle(life, target, value);
@@ -2681,12 +2688,16 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       return <FootballCareerPage life={life} go={go} />;
     case 'basketball-career':
       return <BasketballCareerPage life={life} go={go} />;
+    case 'basketball-youth':
+      return <BasketballYouthPage life={life} go={go} fromOccupation={detail === 'career'} />;
     case 'basketball-teams': {
-      const mode = detail === 'tryouts' ? 'tryouts' : 'browse';
+      const mode = detail === 'tryouts' || detail === 'scouting' ? detail : 'browse';
       return <BasketballTeamsPage key={mode} life={life} mode={mode} />;
     }
-    case 'basketball-history':
-      return <BasketballHistoryPage life={life} scope={detail === 'seasons' ? 'seasons' : 'all'} />;
+    case 'basketball-history': {
+      const scope = detail === 'seasons' ? 'seasons' : detail === 'youth-overview' || detail?.startsWith('basketball-youth') ? 'youth' : 'all';
+      return <BasketballHistoryPage life={life} scope={scope} />;
+    }
     case 'football-clubs': {
       const mode = detail === 'trials' || detail === 'scouting' ? detail : 'browse';
       return <FootballClubsPage key={mode} life={life} mode={mode} />;
@@ -3015,10 +3026,10 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       return <>
         <PageGroup title="Career totals"><Rows items={[{ label: 'Lifetime gross earnings', value: money(lifetimeEarnings(life)) },
           { label: 'General experience', value: life.career.experience === 1 ? '1 year' : `${life.career.experience} years` }]} /></PageGroup>
-        {(!!life.sports?.contracts.length || !!life.sports?.football?.academyHistory?.length) && <FlatDirectory label="Sports career records">
+        {(!!life.sports?.contracts.length || !!life.sports?.football?.academyHistory?.length || !!life.sports?.basketball?.youthHistory?.length) && <FlatDirectory label="Sports career records">
           {(life.sports?.contracts.some((c) => c.sport === 'football') || !!life.sports?.football?.academyHistory?.length) &&
             <MenuRow icon="trophy" title="Football Career History" chevron onClick={() => go('sports-history', 'career-history')} />}
-          {life.sports?.contracts.some((c) => c.sport === 'basketball') &&
+          {(life.sports?.contracts.some((c) => c.sport === 'basketball') || !!life.sports?.basketball?.youthHistory?.length) &&
             <MenuRow icon="basketball" title="Basketball Career History" chevron onClick={() => go('basketball-history', 'career-history')} />}
         </FlatDirectory>}
         {credentials.length > 0 && <PageGroup title="Professional Credentials"><Rows items={credentials} /></PageGroup>}

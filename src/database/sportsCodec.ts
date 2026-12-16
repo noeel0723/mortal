@@ -1,5 +1,5 @@
 import { professionalSports, sportsOrganization } from '../data/professionalSports.ts';
-import { isBasketballPosition } from '../data/basketballWorld.ts';
+import { basketballTeam, isBasketballPosition } from '../data/basketballWorld.ts';
 import { footballClub, isFootballPosition } from '../data/footballWorld.ts';
 import { countryOf, isCity } from '../data/geography.ts';
 import {
@@ -32,7 +32,6 @@ const validBasketballRole = (value: unknown) => basketballRoles.some((role) => r
 const rating = (value: unknown) => integer(value, 0, 100);
 
 function validBasketballSeason(value: unknown, position: SportsTerms['position'], availability: unknown) {
-  if (value === undefined) return true;
   if (!object(value) || !isBasketballPosition(value.position) || value.position !== position ||
       !rating(value.overall) || !rating(value.trust) || !rating(value.reputation) ||
       !validBasketballRole(value.role) || !validBasketballRole(value.nextRole) ||
@@ -42,6 +41,7 @@ function validBasketballSeason(value: unknown, position: SportsTerms['position']
       (value.played > 0 ? !integer(value.rating, 40, 95) : value.rating !== undefined)) return false;
   if (!integer(value.fga, 0, value.played * 45) || !integer(value.fgm, 0, value.fga) ||
       !integer(value.tpa, 0, value.fga) || !integer(value.tpm, 0, Math.min(value.tpa, value.fgm)) ||
+      value.fgm - value.tpm > value.fga - value.tpa ||
       !integer(value.fta, 0, value.played * 25) || !integer(value.ftm, 0, value.fta) ||
       !integer(value.rebounds, 0, value.played * 30) || !integer(value.assists, 0, value.played * 25) ||
       !integer(value.steals, 0, value.played * 10) || !integer(value.blocks, 0, value.played * 12) ||
@@ -49,14 +49,73 @@ function validBasketballSeason(value: unknown, position: SportsTerms['position']
   return value.points === (value.fgm - value.tpm) * 2 + value.tpm * 3 + value.ftm;
 }
 
-function validBasketballState(life: Life, value: unknown, first: number, active: SportsTerms | undefined) {
+function validBasketballState(life: Life, value: unknown, first: number, active: SportsTerms | undefined, hasOffer: boolean) {
   if (value === undefined) return true;
   if (!object(value) || (value.position !== undefined && !isBasketballPosition(value.position))) return false;
-  const { year } = life;
+  const { year, character } = life;
+  const { youth, scouting } = professionalSports.basketball;
+  const youthFirst = character.birthYear + youth.minAge;
+  const youthLast = character.birthYear + youth.maxAge;
+  const retired = isSportRetired(life, 'basketball');
   if (value.lastTryout !== undefined && !integer(value.lastTryout, first, year)) return false;
   const activeBasket = active?.sport === 'basketball' ? active : undefined;
   if (value.training !== undefined && (!activeBasket || !object(value.training) ||
       value.training.year !== year || !integer(value.training.sessions, 1, sportsTrainingLimit))) return false;
+
+  const youthTrial = value.lastYouthTryout;
+  if (youthTrial !== undefined && (!object(youthTrial) || typeof youthTrial.team !== 'string' ||
+      !basketballTeam(youthTrial.team) || !integer(youthTrial.year, youthFirst, Math.min(youthLast, year)))) return false;
+
+  let prevYouthEnd = youthFirst;
+  if (value.youthHistory !== undefined) {
+    if (!Array.isArray(value.youthHistory) || value.youthHistory.length > youth.historyLimit) return false;
+    for (const entry of value.youthHistory) {
+      if (!object(entry) || typeof entry.team !== 'string' || !basketballTeam(entry.team) ||
+          !integer(entry.joined, prevYouthEnd, Math.min(youthLast, year)) ||
+          !integer(entry.ended, entry.joined, Math.min(youthLast + 1, year)) ||
+          !integer(entry.rating, 0, 100) ||
+          !academyEndReasons.some((reason) => reason === entry.reason) ||
+          (entry.reason === 'graduated' && entry.ended !== youthLast + 1) ||
+          (entry.reason === 'died' && (!character.causeOfDeath || entry.ended !== year))) return false;
+      prevYouthEnd = entry.ended;
+    }
+  }
+
+  const membership = value.youth;
+  const youthOffer = value.youthOffer;
+  const hasFootballAcademy = !!(life.sports?.football?.academy || life.sports?.football?.academyOffer);
+  if ((membership !== undefined || youthOffer !== undefined) && (year < youthFirst || year > youthLast ||
+      character.causeOfDeath || !!active || hasOffer || hasFootballAcademy || retired || life.career.retiredYear !== null)) return false;
+  if (youthOffer !== undefined && (membership !== undefined || !object(youthOffer) || youthOffer.year !== year ||
+      !object(youthTrial) || youthTrial.year !== year || youthOffer.team !== youthTrial.team ||
+      typeof youthOffer.team !== 'string' || basketballTeam(youthOffer.team)?.city !== character.city ||
+      !integer(youthOffer.rating, 0, 100))) return false;
+  if (membership !== undefined) {
+    if (!object(membership) || typeof membership.team !== 'string' || basketballTeam(membership.team)?.city !== character.city ||
+        !integer(membership.joined, prevYouthEnd, Math.min(youthLast, year)) || !integer(membership.rating, 0, 100)) return false;
+    const { training, evaluation } = membership;
+    if (training !== undefined && (!object(training) || training.year !== year ||
+        !integer(training.sessions, 1, Math.min(youth.trainingLimit, life.skills.annual.sessions.basketball ?? 0)))) return false;
+    if (evaluation !== undefined && (!object(evaluation) || evaluation.year !== year || year === membership.joined ||
+        !academyEvaluations.some((result) => result === evaluation.result) ||
+        evaluation.warnings !== (evaluation.result === 'at-risk' ? 1 : 0))) return false;
+  }
+
+  const report = value.scouting;
+  if (report !== undefined) {
+    if (!object(report) || report.year !== year || report.city !== character.city || character.age < scouting.minAge ||
+        character.causeOfDeath || !!active || retired || (report.position !== undefined && !isBasketballPosition(report.position)) ||
+        !Array.isArray(report.interests) || report.interests.length > scouting.maxInterests) return false;
+    const seen = new Set<string>();
+    for (const interest of report.interests) {
+      if (!object(interest) || typeof interest.team !== 'string' || seen.has(interest.team) ||
+          basketballTeam(interest.team)?.city !== report.city ||
+          !footballInterestLevels.some((level) => level === interest.level) ||
+          (interest.level === 'invited' && character.age < professionalSports.basketball.entryAge)) return false;
+      seen.add(interest.team);
+    }
+  }
+
   const prof = value.professional;
   if (prof === undefined) return true;
   if (!object(prof) || !rating(prof.reputation)) return false;
@@ -298,5 +357,5 @@ export function validateSportsCareer(life: Life) {
   }
   return validFootballDevelopment(life, state.football, !!active, state.offer !== undefined, isSportRetired(life, 'football')) &&
     validProfessional(state.professional, activeFootball) && validFootballMarket(life, state.market, first, activeFootball) &&
-    validFootballEnrichment(life, state) && validBasketballState(life, state.basketball, first, active);
+    validFootballEnrichment(life, state) && validBasketballState(life, state.basketball, first, active, state.offer !== undefined);
 }

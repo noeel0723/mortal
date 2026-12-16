@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { freelanceGigs } from '../src/data/freelanceGigs';
+import { basketballTeam } from '../src/data/basketballWorld';
 import { footballClub } from '../src/data/footballWorld';
 import type { FreelanceGig } from '../src/data/freelanceGigs';
 import { policyForCity } from '../src/data/nationalPolicies';
@@ -62,6 +63,8 @@ export function OccupationPage({ life, go }: { life: Life; go: Navigate }) {
   const athlete = currentSportsContract(life);
   const academy = life.sports?.football?.academy;
   const academyClub = academy && footballClub(academy.club);
+  const basketYouth = life.sports?.basketball?.youth;
+  const basketYouthTeam = basketYouth && basketballTeam(basketYouth.team);
   const hasSchedule = !!(enrollment || job || athlete);
   const career = careerCard(life);
   const institution = enrollment && institutionCard(life, enrollment);
@@ -97,6 +100,10 @@ export function OccupationPage({ life, go }: { life: Life; go: Navigate }) {
         {academy && academyClub && <MenuRow icon="football" title={`${academyClub.name} Youth Academy`}
           chevron onClick={() => go('football-academy', 'career')}>
           <PageMeter label="Development" value={academy.rating} />
+        </MenuRow>}
+        {basketYouth && basketYouthTeam && <MenuRow icon="basketball" title={`${basketYouthTeam.name} Youth Program`}
+          chevron onClick={() => go('basketball-youth', 'career')}>
+          <PageMeter label="Development" value={basketYouth.rating} />
         </MenuRow>}
         {!hasSchedule && <MenuRow icon={career.icon} title={career.title} opensDialog onClick={() => go('career-info')} />}
         {hasSchedule && <MenuRow icon="calendar" title="Schedule" opensDialog onClick={() => showSchedule(true)}>

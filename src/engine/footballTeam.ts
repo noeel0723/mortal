@@ -10,7 +10,7 @@ import { communicationCapacity, makeNpc, npcRandom } from './npcs.ts';
 import { activePrison } from './prisonState.ts';
 import { findContact } from './school.ts';
 import { footballPlayerProfile, registerFootballPlayer, squadRoleLabels } from './footballPerformance.ts';
-import { currentSportsContract } from './sportsTypes.ts';
+import { currentSportContract } from './sportsTypes.ts';
 import type { Life } from './types.ts';
 
 export const footballTeamLabels: Record<ClubTeamRole, string> = {
@@ -19,7 +19,7 @@ export const footballTeamLabels: Record<ClubTeamRole, string> = {
 
 export function footballTeamContacts(life: Life) {
   const team = life.sports?.team;
-  if (team?.club !== currentSportsContract(life)?.organization) return [];
+  if (team?.club !== currentSportContract(life, 'football')?.organization) return [];
   return clubTeamRoles.flatMap((role) => {
     const id = team?.members[role];
     const person = id && findContact(life, id);
@@ -28,14 +28,14 @@ export function footballTeamContacts(life: Life) {
 }
 
 export function footballTeamIssue(life: Life) {
-  if (!currentSportsContract(life) || life.character.causeOfDeath) return 'You need a current football contract.';
+  if (!currentSportContract(life, 'football') || life.character.causeOfDeath) return 'You need a current football contract.';
   if (life.pending || life.notices.length || life.sports?.offer) return 'Finish the current event first.';
   if (activePrison(life) || life.travel?.active) return 'You cannot meet with the squad right now.';
   return activeCaseIssue(life) ?? medicalMobilityIssue(life, 4) ?? null;
 }
 
 export function introduceFootballTeam(life: Life) {
-  const contract = currentSportsContract(life);
+  const contract = currentSportContract(life, 'football');
   if (!contract) return 0;
   const career = life.sports!;
   const club = footballClub(contract.organization)!;
@@ -78,7 +78,7 @@ export function footballCoachReview(life: Life, approach: 'listen' | 'push-back'
   const coach = footballTeamContacts(life).find((entry) => entry.role === 'head-coach')?.person;
   if (!coach || !team) return 'Meet the current head coach first.';
   if (team.discussionYear === life.year) return 'You already discussed your performance this year.';
-  const contract = currentSportsContract(life)!;
+  const contract = currentSportContract(life, 'football')!;
   const profile = registerFootballPlayer(life, contract);
   team.discussionYear = life.year;
   const fatigue = profile.fitness < 52;
@@ -97,7 +97,7 @@ export function footballCoachReview(life: Life, approach: 'listen' | 'push-back'
 export function reflectFootballCoachInteraction(life: Life, previous: Life, id: string) {
   const old = findContact(previous, id);
   const now = findContact(life, id);
-  const contract = currentSportsContract(life);
+  const contract = currentSportContract(life, 'football');
   const professional = life.sports?.professional;
   const manager = professional?.manager;
   const team = life.sports?.team;

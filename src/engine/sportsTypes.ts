@@ -68,11 +68,25 @@ export type BasketballSeasonStats = {
   points: number; rebounds: number; assists: number; steals: number; blocks: number; turnovers: number;
   fga: number; fgm: number; tpa: number; tpm: number; fta: number; ftm: number;
 };
+export type BasketballInterest = { team: string; level: typeof footballInterestLevels[number] };
+export type BasketballYouthMembership = {
+  team: string; joined: number; rating: number;
+  training?: { year: number; sessions: number };
+  evaluation?: { year: number; result: typeof academyEvaluations[number]; warnings: 0 | 1 };
+};
+export type BasketballYouthRecord = Pick<BasketballYouthMembership, 'team' | 'joined' | 'rating'> & {
+  ended: number; reason: typeof academyEndReasons[number];
+};
 export type BasketballState = {
   position?: BasketballPosition;
   lastTryout?: number;
   training?: { year: number; sessions: number };
   professional?: BasketballProfessional;
+  lastYouthTryout?: { team: string; year: number };
+  youthOffer?: { team: string; year: number; rating: number };
+  youth?: BasketballYouthMembership;
+  youthHistory?: BasketballYouthRecord[];
+  scouting?: { year: number; city: City; position?: BasketballPosition; interests: BasketballInterest[] };
 };
 
 export type SportsSeason = {
@@ -122,7 +136,11 @@ export type SportsCareer = {
 };
 export type BasketballAction =
   | { type: 'basketball-position'; position: BasketballPosition }
-  | { type: 'basketball-train'; focus?: BasketballTrainingFocus };
+  | { type: 'basketball-train'; focus?: BasketballTrainingFocus }
+  | { type: 'basketball-youth-tryout'; team: string }
+  | { type: 'basketball-youth-offer'; team: string; year: number; accept: boolean }
+  | { type: 'basketball-youth-train' }
+  | { type: 'basketball-youth-leave' };
 export type FootballDevelopmentAction =
   | { type: 'football-position'; position: FootballPosition }
   | { type: 'football-academy-trial'; club: string }

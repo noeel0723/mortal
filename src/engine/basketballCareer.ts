@@ -5,6 +5,9 @@ import type { BasketballPosition, BasketballTeam } from '../data/basketballWorld
 import { countryOf } from '../data/geography.ts';
 import { localBasketballTeam, professionalSports } from '../data/professionalSports.ts';
 import { money } from '../i18n/en.ts';
+import {
+  basketballInterest, basketballYouthRecruitment,
+} from './basketballDevelopment.ts';
 import { enqueueNotice, recordNotice, resultMeter } from './eventNotices.ts';
 import { destinationWorld } from './internationalWorld.ts';
 import { clamp, record } from './journal.ts';
@@ -127,26 +130,7 @@ export function basketballReadiness(life: Life) {
 }
 
 export function basketballRecruitment(life: Life, team: BasketballTeam) {
-  const { weights } = basketball;
-  const { athleticism, discipline, health, smarts } = life.character.attributes;
-  const form = basketballReadiness(life);
-  const preferred = life.sports?.basketball?.position;
-  const need = basketballTeamPositionNeed(team.id, life.year);
-  const position = preferred ?? need;
-  const group = basketballPositions[position].group;
-  const groupSignal = group === 'guard'
-    ? (smarts + discipline + athleticism) / 3
-    : group === 'wing'
-      ? (athleticism + health + discipline) / 3
-      : (athleticism + health + discipline) / 3;
-  const suitability = (groupSignal - 55) * .09 + (position === need ? 4 : basketballPositions[need].group === group ? 2 : 0);
-  const experienceBonus = Math.min(8, form.schoolYears + form.schoolAwards + form.competitions * .75 + form.experience / 120);
-  const proSeasons = life.sports?.seasons.filter((s) => s.basketball && s.availability === 'available').length ?? 0;
-  const proBonus = Math.min(8, proSeasons * 1.5);
-  const ageCost = Math.max(0, life.character.age - basketball.prime.to) * basketball.prime.decline;
-  const base = form.skill * weights.skill + athleticism * weights.athleticism + discipline * weights.discipline +
-    health * weights.health + experienceBonus + proBonus + suitability + (life.character.talent === 'athletic' ? 3 : 0) - ageCost;
-  return { rating: round(base), threshold: team.difficulty, need, position, experience: proBonus };
+  return basketballYouthRecruitment(life, team);
 }
 
 function seedBasketballAttributes(life: Life, position: BasketballPosition): BasketballAttributes {
@@ -255,12 +239,15 @@ export function basketballTryoutIssue(
   const team = teamId === undefined ? localBasketballTeam(life.character.city) : basketballTeam(teamId);
   if (!team) return 'Choose an available basketball team.';
   if (team.city !== life.character.city) return `You need to live in ${team.city} before attending a tryout here.`;
-  if (life.pending || life.notices.length || life.sports?.offer || life.sports?.football?.academyOffer) return 'Finish the current event first.';
+  if (life.pending || life.notices.length || life.sports?.offer || life.sports?.football?.academyOffer || life.sports?.basketball?.youthOffer) return 'Finish the current event first.';
   if (currentSportsContract(life)) return 'You already have an active professional contract.';
-  if (life.sports?.football?.academy) return 'Leave or complete your youth academy commitment first.';
+  if (life.sports?.football?.academy || life.sports?.basketball?.youth) return 'Leave or complete your youth development commitment first.';
   if (life.sports?.basketball?.lastTryout === life.year) return 'You already attended a basketball tryout this year.';
+  if (life.sports?.contracts.some((c) => c.start === life.year)) return 'You already signed a professional sports contract this year.';
   const latest = life.sports?.contracts.at(-1);
-  if (latest?.sport === 'basketball' && latest.ended?.year === life.year) return 'Look for a new tryout next year.';
+  if (latest?.ended?.year === life.year && (latest.sport === 'basketball' || latest.ended.reason !== 'expired')) {
+    return 'Look for a new tryout next year.';
+  }
   if (entryIssues[0]) return entryIssues[0];
   const { rating, threshold } = basketballRecruitment(life, team);
   return rating + 10 < threshold ? `This team needs a readiness rating of at least ${threshold - 10} to consider a tryout.` : null;
@@ -271,13 +258,14 @@ export function performBasketballTryout(life: Life, entryIssues: readonly string
   if (issue) return issue;
   const team = teamId === undefined ? localBasketballTeam(life.character.city) : basketballTeam(teamId)!;
   const evaluation = basketballRecruitment(life, team);
+  const invited = basketballInterest(life, team.id) === 'invited';
   const career = life.sports ??= { contracts: [], seasons: [] };
   const state = ensureBasketballState(life);
   state.lastTryout = life.year;
   const random = skillRandom(life.seed, `basketball-tryout:${life.year}:${team.id}`);
   const score = clamp(evaluation.rating + random.integer(-8, 8));
   const edge = score - evaluation.threshold;
-  const chance = Math.max(.14, Math.min(.90, .54 + edge * .025));
+  const chance = Math.max(.14, Math.min(.92, .54 + edge * .025 + (invited ? .10 : 0)));
   if (edge >= -7 && random.next() < chance) {
     const years = edge >= 14 ? basketball.contract.maxYears : edge < 0 ? basketball.contract.minYears : basketball.contract.years;
     const { min, max } = basketballSalaryRange(life, team);

@@ -53,6 +53,13 @@ function financialNeed(life: Life, tuition: number) {
   return clamp(Math.round(100 - means / Math.max(1, tuition) * 16));
 }
 
+function youthDevelopmentBonus(life: Life) {
+  const bYouth = life.sports?.basketball?.youth ?? life.sports?.basketball?.youthHistory?.findLast((entry) => entry.reason === 'graduated' || entry.rating >= 55);
+  const fAcademy = life.sports?.football?.academy ?? life.sports?.football?.academyHistory?.findLast((entry) => entry.reason === 'graduated' || entry.rating >= 55);
+  const best = Math.max(bYouth?.rating ?? 0, fAcademy?.rating ?? 0);
+  return best >= 45 ? Math.min(5, Math.round((best - 40) / 10)) : 0;
+}
+
 function scholarshipStrength(life: Life, program: Program, kind: ScholarshipKind, grades: number, tuition: number) {
   const { smarts, athleticism, discipline } = life.character.attributes;
   const { academic, athletics, relevant } = weightedAchievementBreakdown(life, program);
@@ -64,7 +71,7 @@ function scholarshipStrength(life: Life, program: Program, kind: ScholarshipKind
   const academicScore = grades * .46 + discipline * .18 + smarts * .16 + attendance * .10 +
     Math.min(12, academic * 2.2) + Math.min(4, relevant * 1.4);
   const athleticScore = athleticism * .42 + sportsSkill * .22 + grades * .12 + discipline * .10 +
-    Math.min(14, athletics * 3) + (activeSports ? 4 : 0) + Math.min(4, relevant * 1.4);
+    Math.min(14, athletics * 3) + (activeSports ? 4 : 0) + youthDevelopmentBonus(life) + Math.min(4, relevant * 1.4);
   const needScore = need * .60 + grades * .22 + discipline * .10 + smarts * .08;
   if (kind === 'academic') return academicScore;
   if (kind === 'athletic') return athleticScore;
@@ -88,6 +95,7 @@ export function scholarshipRequestIssue(life: Life, program: Program, id: string
   if (kind === 'athletic') {
     const hasSportsRecord = (life.academic.achievements ?? []).some(({ club }) => club && schoolClub(club).category === 'Sports') ||
       hasActiveSportsClub(life, enrollment) ||
+      youthDevelopmentBonus(life) > 0 ||
       topSportsSkill(life) >= 40;
     if (athleticism < 47 || !hasSportsRecord) {
       return 'Athletic scholarships require 47% Athleticism and sports participation, skill, or an athletic achievement.';

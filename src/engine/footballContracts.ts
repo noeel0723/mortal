@@ -137,6 +137,7 @@ export function openFootballMarket(life: Life, availability: SportsAvailability)
 }
 
 export function negotiateFootballTerms<T extends SportsOffer>(life: Life, offer: T, demand: FootballNegotiation) {
+  if (offer.sport !== 'football') return { issue: 'Contract negotiation is not available for this offer.' };
   if (offer.negotiated) return { issue: 'You already negotiated this offer.' };
   const duration = offer.end - offer.start;
   if (demand.request !== 'salary' && (demand.request !== 'duration' ||

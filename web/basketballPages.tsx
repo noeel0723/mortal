@@ -11,6 +11,11 @@ import {
   basketballRecruitment, basketballRoleLabels, basketballSalaryRange, basketballTrainingIssue,
   basketballTrainingLabels, basketballTrainingSessions,
 } from '../src/engine/basketballCareer';
+import {
+  basketballDevelopmentSummary, basketballEvaluationLabels, basketballInterest, basketballInterestLabels,
+  basketballYouthEndLabels, basketballYouthSessions, basketballYouthTrainingIssue, basketballYouthTryoutIssue,
+} from '../src/engine/basketballDevelopment';
+import { isSchoolStage } from '../src/engine/school';
 import { sportsEntryIssues, sportsParticipation, sportsTrialIssue } from '../src/engine/sportsCareer';
 import {
   basketballAttributes, basketballTrainingFocuses, currentSportContract, isSportRetired, sportsTrainingLimit,
@@ -92,6 +97,7 @@ export function BasketballTeamDialog({ life, team, close, tryout = false }: {
   const league = basketballLeague(team.league)!;
   const evaluation = basketballRecruitment(life, team);
   const issue = sportsTrialIssue(life, 'basketball', team.id);
+  const interest = basketballInterest(life, team.id);
   const local = life.character.city === team.city;
   const salary = local ? basketballSalaryRange(life, team) : team.salary;
   return <DetailDialog title={tryout ? `Tryout with ${team.name}` : team.name}
@@ -105,12 +111,14 @@ export function BasketballTeamDialog({ life, team, close, tryout = false }: {
       ...(tryout ? [{ label: 'Tryout position', value: basketballPositionLabel(evaluation.position) }] : [
         { label: 'Team reputation', value: `${team.reputation}/100` },
         { label: 'Team strength', value: `${team.strength}/100` },
+        { label: 'Youth program quality', value: `${team.youth}/100` },
         { label: 'League reputation', value: `${league.reputation}/100` },
         { label: 'Regular season', value: `${league.teamsCount} teams · ${league.games} games` },
       ]),
       { label: local ? 'Estimated annual salary' : 'Base annual salary', value: `${money(salary.min)}–${money(salary.max)}` },
       { label: 'Recruitment target', value: `${evaluation.threshold}/100 · Seeking ${evaluation.need}` },
       { label: 'Your readiness', value: `${evaluation.rating}/100` },
+      ...(interest ? [{ label: 'Scouting', value: basketballInterestLabels[interest] }] : []),
       ...(!tryout ? [{ label: 'Eligibility', value: issue ?? 'Eligible for tryout' }] : []),
     ]} />
     {tryout && <>
@@ -122,22 +130,29 @@ export function BasketballTeamDialog({ life, team, close, tryout = false }: {
   </DetailDialog>;
 }
 
-export function BasketballTeamsPage({ life, mode }: { life: Life; mode: 'browse' | 'tryouts' }) {
+export function BasketballTeamsPage({ life, mode }: { life: Life; mode: 'browse' | 'tryouts' | 'scouting' }) {
   const { clearMessage } = useGame();
   const [selected, choose] = useState<BasketballTeam>();
   const { city } = life.character;
   const local = cityBasketballTeams(city);
+  const report = life.sports?.basketball?.scouting;
   const available = canOpenCatalogDetails(life);
+  const visible = mode === 'scouting' ? local.filter((team) => basketballInterest(life, team.id)) : local;
   const row = (team: BasketballTeam) => {
     const league = basketballLeague(team.league)!;
     const issue = mode === 'tryouts' ? sportsTrialIssue(life, 'basketball', team.id) : null;
+    const interest = basketballInterest(life, team.id);
     return <MenuRow key={team.id} title={team.name} icon={basketball.icon} opensDialog
-      detail={`${league.name} · ${team.city} · ${issue ?? `Reputation ${team.reputation}/100`}`}
+      detail={`${league.name} · ${team.city} · ${issue ?? (interest ? basketballInterestLabels[interest] : `Reputation ${team.reputation}/100`)}`}
       disabled={!available} onClick={() => { clearMessage(); choose(team); }} />;
   };
   return <>
-    <FlatDirectory label={`Basketball teams in ${city}`}>
-      {local.map(row)}
+    {mode === 'scouting' && !!report?.position && <p className="play-empty">
+      Evaluated for {basketballPositionLabel(report.position)} in {report.year}.
+    </p>}
+    <FlatDirectory label={mode === 'scouting' ? 'Basketball scouting interest' : `Basketball teams in ${city}`}>
+      {visible.map(row)}
+      {!visible.length && <p className="play-empty">No basketball teams have shown scouting interest this year.</p>}
     </FlatDirectory>
     {mode === 'browse' && countryBasketballLeagues(countryOf(city)).map((league) => {
       const elsewhere = league.teams.map((id) => basketballTeam(id)!).filter((team) => team.city !== city);
@@ -146,7 +161,105 @@ export function BasketballTeamsPage({ life, mode }: { life: Life; mode: 'browse'
         <FlatDirectory label={league.name}>{elsewhere.map(row)}</FlatDirectory>
       </section>;
     })}
-    {selected && available && <BasketballTeamDialog life={life} team={selected} close={() => choose(undefined)} tryout={mode === 'tryouts'} />}
+    {selected && available && <BasketballTeamDialog life={life} team={selected} close={() => choose(undefined)}
+      tryout={mode === 'tryouts' || (mode === 'scouting' && basketballInterest(life, selected.id) === 'invited')} />}
+  </>;
+}
+
+export function BasketballYouthPage({ life, go, overview = false, fromOccupation = false }: {
+  life: Life; go: Navigate; overview?: boolean; fromOccupation?: boolean;
+}) {
+  const { busy, dispatch, problem, clearMessage } = useGame();
+  const [dialog, show] = useState<'profile' | 'progress' | 'position' | 'leave' | BasketballTeam>();
+  const state = life.sports?.basketball;
+  const preferred = state?.position;
+  const active = state?.youth;
+  const team = active && basketballTeam(active.team)!;
+  const available = canOpenCatalogDetails(life);
+  const positionIssue = basketballPositionIssue(life);
+  const training = basketballYouthTrainingIssue(life);
+  const sessions = basketballYouthSessions(life);
+  const form = basketballReadiness(life);
+  const status = active?.evaluation ? basketballEvaluationLabels[active.evaluation.result] : 'New member';
+  const open = (value: typeof dialog) => { clearMessage(); show(value); };
+  const close = () => show(undefined);
+  const tryoutTeam = typeof dialog === 'object' ? dialog : undefined;
+  const tryoutIssue = tryoutTeam && basketballYouthTryoutIssue(life, tryoutTeam);
+  const historyOrigin = overview ? 'youth-overview' : fromOccupation ? 'basketball-youth~career' : 'basketball-youth';
+
+  return <>
+    {active && team ? <>
+      <PrimaryCatalog label="Youth basketball program" icon={basketball.icon} title={`${team.name} Youth Program`}
+        detail={status} opensDialog disabled={!available} onClick={() => open('profile')}>
+        <PageMeter label="Development" value={active.rating} />
+      </PrimaryCatalog>
+      <FlatDirectory label="Youth basketball actions">
+        <MenuRow title="Youth Training" icon="fitness" detail={training ?? `${sessions} of ${basketball.youth.trainingLimit} sessions this year`}
+          disabled={busy || !!training} onClick={() => void dispatch({ type: 'basketball-youth-train' })} />
+        <MenuRow title="Development Progress" icon="stats" opensDialog disabled={!available} onClick={() => open('progress')} />
+        <MenuRow title="Choose Position" icon="person" opensDialog disabled={!!positionIssue}
+          detail={positionIssue ?? (preferred ? basketballPositionLabel(preferred) : 'Choose your preferred position')}
+          onClick={() => open('position')} />
+        {overview && <>
+          <MenuRow title="Develop Basketball Skill" icon="study" chevron onClick={() => go('skill', 'basketball~basketball-career')} />
+          <MenuRow title="Professional Teams" icon="world" chevron onClick={() => go('basketball-teams')} />
+          {life.character.age >= basketball.scouting.minAge &&
+            <MenuRow title="Scouting & Recruitment" icon="search" chevron onClick={() => go('basketball-teams', 'scouting')} />}
+        </>}
+        <MenuRow title="Leave Program" icon="exit" opensDialog disabled={!available || busy} onClick={() => open('leave')} />
+      </FlatDirectory>
+    </> : <FlatDirectory label="Local youth basketball programs">
+      {cityBasketballTeams(life.character.city).map((candidate) => <MenuRow key={candidate.id} icon={basketball.icon}
+        title={`${candidate.name} Youth Program`} detail={basketballYouthTryoutIssue(life, candidate) ?? `Program quality ${candidate.youth}/100 · Tryout available`}
+        opensDialog disabled={!available} onClick={() => open(candidate)} />)}
+    </FlatDirectory>}
+    {!!state?.youthHistory?.length && <FlatDirectory label="Youth basketball records">
+      <MenuRow title="Youth Program History" icon="history" chevron onClick={() => go('basketball-history', historyOrigin)} />
+    </FlatDirectory>}
+    {available && tryoutTeam && <DetailDialog title={`${tryoutTeam.name} Youth Tryout`}
+      description={`Attend a youth tryout in ${tryoutTeam.city}. Youth development runs alongside school. One youth tryout per year.`}
+      eventCategory="Professional Sports" titleIcon={<Icon name={basketball.icon} />} mode="confirmation" dismissDisabled={busy} onDismiss={close}>
+      <Rows items={[
+        { label: 'Program quality', value: `${tryoutTeam.youth}/100` },
+        { label: 'Eligible ages', value: `${basketball.youth.minAge}–${basketball.youth.maxAge}` },
+        { label: 'Minimum Basketball skill', value: `${basketball.youth.minimumSkill}%` },
+      ]} />
+      <Feedback error={problem ?? tryoutIssue} />
+      <Button kind="primary" disabled={busy || !!tryoutIssue} onClick={() => {
+        void dispatch({ type: 'basketball-youth-tryout', team: tryoutTeam.id }).then((saved) => { if (saved) close(); });
+      }}>Attend Youth Tryout</Button>
+    </DetailDialog>}
+    {available && active && team && (dialog === 'profile' || dialog === 'progress') && <DetailDialog
+      title={dialog === 'profile' ? `${team.name} Youth Program` : 'Development Progress'}
+      description={dialog === 'profile' ? `Youth basketball development in ${team.city} alongside your school studies.` :
+        'Evaluations reflect your basketball fundamentals, training participation, discipline, health, and competition experience.'}
+      mode="details" eventCategory="Professional Sports" titleIcon={<Icon name={basketball.icon} />} onDismiss={close}>
+      {dialog === 'profile' ? <Rows items={[
+        { label: 'Organization', value: team.name },
+        { label: 'Joined', value: active.joined },
+        { label: 'Years of participation', value: Math.max(1, life.year - active.joined + 1) },
+        { label: 'Program quality', value: `${team.youth}/100` },
+        { label: 'Coach evaluation', value: status },
+      ]} /> : <>
+        <PageMeter label="Development" value={active.rating} />
+        <PageMeter label="Basketball skill" value={form.skill} />
+        <Rows items={[
+          { label: 'Years of participation', value: Math.max(1, life.year - active.joined + 1) },
+          { label: 'Sessions this year', value: `${sessions} of ${basketball.youth.trainingLimit}` },
+          { label: 'Coach evaluation', value: status },
+        ]} />
+        {active.evaluation?.warnings === 1 && <Feedback notice="Continued low participation or stalled progress may result in release." />}
+      </>}
+    </DetailDialog>}
+    {available && dialog === 'position' && <BasketballPositionDialog life={life} close={close} />}
+    {available && team && dialog === 'leave' && <DetailDialog title="Leave Youth Program"
+      description={`Leave the ${team.name} youth basketball program. Your school enrollment and Basketball skill progress remain intact.`}
+      eventCategory="Professional Sports" titleIcon={<Icon name="exit" />} mode="confirmation" dismissDisabled={busy} onDismiss={close}>
+      <Feedback error={problem} />
+      <Button kind="danger" disabled={busy} onClick={() => {
+        void dispatch({ type: 'basketball-youth-leave' }).then((saved) => { if (saved) close(); });
+      }}>Leave Program</Button>
+    </DetailDialog>}
   </>;
 }
 
@@ -180,8 +293,10 @@ export function BasketballCareerPage({ life, go }: { life: Life; go: Navigate })
   const [dialog, show] = useState<'profile' | 'team' | 'position' | 'contract' | 'training' | 'role' | 'leave' | 'retire'>();
   const career = life.sports;
   const contract = currentSportContract(life, 'basketball');
+  if (career?.basketball?.youth) return <BasketballYouthPage life={life} go={go} overview />;
   const team = contract && basketballTeam(contract.organization)!;
   const league = team && basketballLeague(team.league)!;
+  const summary = basketballDevelopmentSummary(life);
   const form = basketballReadiness(life);
   const participation = contract && sportsParticipation(life, 'basketball');
   const tryoutOpen = cityBasketballTeams(life.character.city).some((item) => !sportsTrialIssue(life, 'basketball', item.id));
@@ -190,11 +305,14 @@ export function BasketballCareerPage({ life, go }: { life: Life; go: Navigate })
   const sessions = basketballTrainingSessions(life);
   const basketContracts = career?.contracts.filter((c) => c.sport === 'basketball') ?? [];
   const basketSeasons = career?.seasons.filter((s) => s.basketball) ?? [];
+  const youthHistory = career?.basketball?.youthHistory ?? [];
   const retired = isSportRetired(life, 'basketball');
-  const hasHistory = basketContracts.length > 0;
-  const stage = retired ? 'Retired athlete' : hasHistory ? 'Free agent' :
-    form.schoolYears || form.competitions || life.academic.enrollment?.extracurricular === basketball.schoolClub ? 'Amateur athlete' :
-      form.skill >= basketball.minimum.skill ? 'Developing athlete' : 'Recreational';
+  const hasProHistory = basketContracts.length > 0;
+  const hasHistory = hasProHistory || youthHistory.length > 0;
+  const stage = retired ? 'Retired athlete' : hasProHistory ? 'Free agent' : summary.activeIsCampus ? 'University player' :
+    summary.graduate ? 'Youth graduate' :
+      summary.schoolYears || summary.competitions || summary.activeIsSchool ? 'Amateur athlete' :
+        form.skill >= basketball.minimum.skill ? 'Developing athlete' : 'Recreational';
   const detailsAvailable = canOpenCatalogDetails(life);
   const actionOpen = !life.character.causeOfDeath && detailsAvailable;
   const { attributes, age } = life.character;
@@ -202,7 +320,12 @@ export function BasketballCareerPage({ life, go }: { life: Life; go: Navigate })
   const player = contract && basketballPlayerProfile(life, contract, participation?.status);
   const position = player?.position ?? preferredPosition;
   const positionIssue = basketballPositionIssue(life);
+  const scoutingCount = career?.basketball?.scouting?.interests.length ?? 0;
   const canDevelop = !retired && life.career.retiredYear === null && !life.character.causeOfDeath;
+  const showYouth = canDevelop && age >= basketball.youth.minAge && age <= basketball.youth.maxAge;
+  const enrollment = life.academic.enrollment;
+  const inSchool = !!enrollment && isSchoolStage(enrollment.level);
+  const inHigherEd = !!enrollment && !isSchoolStage(enrollment.level);
   const showDialog = (value: typeof dialog) => { clearMessage(); show(value); };
 
   return <>
@@ -228,18 +351,30 @@ export function BasketballCareerPage({ life, go }: { life: Life; go: Navigate })
       <MenuRow icon="study" title={contract ? 'Basketball Skill Training' : 'Develop Basketball Skill'}
         detail={age < basketball.participationAge ? `Opens at age ${basketball.participationAge}.` : undefined}
         chevron onClick={() => go('skill', 'basketball~basketball-career')} />
+      {!contract && inSchool && <MenuRow icon="school" title="School Basketball"
+        detail={summary.activeIsSchool ? `Active · Performance ${summary.clubPerformance}%` : 'Join or manage basketball through your school activities.'}
+        chevron onClick={() => go('education', 'basketball-career')} />}
+      {!contract && inHigherEd && <MenuRow icon="university" title="University Basketball"
+        detail={summary.activeIsCampus ? `Active · Performance ${summary.clubPerformance}%` : 'Explore campus basketball and athletic scholarships.'}
+        chevron onClick={() => go('education', 'basketball-career')} />}
+      {!contract && showYouth && <MenuRow icon="school" title="Youth Development"
+        detail={`Local youth programs for ages ${basketball.youth.minAge}–${basketball.youth.maxAge}`}
+        chevron onClick={() => go('basketball-youth')} />}
       {!contract && canDevelop && age >= basketball.participationAge && <MenuRow icon="person" title="Choose Position"
         detail={positionIssue ?? (preferredPosition ? basketballPositionLabel(preferredPosition) : 'Choose your preferred position')}
         opensDialog disabled={busy || !!positionIssue} onClick={() => showDialog('position')} />}
       {!contract && <>
+        {canDevelop && age >= basketball.scouting.minAge && <MenuRow icon="search" title="Scouting & Recruitment"
+          detail={scoutingCount ? `${scoutingCount} local ${scoutingCount === 1 ? 'team' : 'teams'} following your development` : 'No current interest'}
+          chevron onClick={() => go('basketball-teams', 'scouting')} />}
         <MenuRow icon="world" title="Professional Teams" detail="Browse local teams and national leagues." chevron onClick={() => go('basketball-teams')} />
-        {canDevelop && age >= basketball.entryAge && <MenuRow icon="basketball" title="Professional Tryout"
+        {canDevelop && age >= basketball.entryAge && <MenuRow icon="basketball" title="Professional Tryouts"
           detail={tryoutOpen ? 'Choose a local team for your annual tryout.' : entryIssues[0] ?? 'Review local tryout eligibility.'}
           chevron onClick={() => go('basketball-teams', 'tryouts')} />}
       </>}
       {hasHistory && <MenuRow icon="history" title="Basketball Career History" chevron onClick={() => go('basketball-history')} />}
       {contract && <MenuRow icon="exit" title="Leave Professional Basketball" opensDialog disabled={busy || !actionOpen} onClick={() => showDialog('leave')} />}
-      {hasHistory && !retired && <MenuRow icon="retire" title="Retire from Basketball" opensDialog disabled={busy || !actionOpen} onClick={() => showDialog('retire')} />}
+      {hasProHistory && !retired && <MenuRow icon="retire" title="Retire from Basketball" opensDialog disabled={busy || !actionOpen} onClick={() => showDialog('retire')} />}
     </FlatDirectory>
     {dialog === 'profile' && detailsAvailable && <DetailDialog mode="details" showCategory={false}
       title={team ? `${team.name} · Player Profile` : 'Basketball Readiness'} eventCategory="Professional Sports"
@@ -271,9 +406,11 @@ export function BasketballCareerPage({ life, go }: { life: Life; go: Navigate })
         <Rows items={[
           { label: 'Tryout availability', value: tryoutOpen ? 'Eligible with a local team' : entryIssues[0] ?? 'See team requirements' },
           { label: 'Preferred position', value: position ? basketballPositionLabel(position) : 'Unassigned' },
-          ...(form.schoolYears > 0 ? [{ label: 'School basketball', value: `${form.schoolYears} years` }] : []),
-          ...(form.schoolAwards > 0 ? [{ label: 'School basketball achievements', value: form.schoolAwards }] : []),
-          ...(form.competitions > 0 ? [{ label: 'Amateur competition records', value: form.competitions }] : []),
+          ...(summary.graduate ? [{ label: 'Youth development completed', value: basketballTeam(summary.graduate.team)!.name }] : []),
+          ...(summary.schoolYears > 0 ? [{ label: 'School basketball', value: `${summary.schoolYears} years` }] : []),
+          ...(summary.campusYears > 0 ? [{ label: 'University basketball', value: `${summary.campusYears} years` }] : []),
+          ...(summary.schoolAwards + summary.campusAwards > 0 ? [{ label: 'Basketball achievements', value: summary.schoolAwards + summary.campusAwards }] : []),
+          ...(summary.competitions > 0 ? [{ label: 'Amateur competition records', value: summary.competitions }] : []),
         ]} />
         {entryIssues.length > 1 && <section className="detail-bond">
           <h3>Other Requirements</h3>
@@ -323,13 +460,14 @@ export function BasketballCareerPage({ life, go }: { life: Life; go: Navigate })
   </>;
 }
 
-export function BasketballHistoryPage({ life, scope = 'all' }: { life: Life; scope?: 'all' | 'seasons' }) {
+export function BasketballHistoryPage({ life, scope = 'all' }: { life: Life; scope?: 'all' | 'seasons' | 'youth' }) {
   const [selection, show] = useState<SportsSeason>();
   const career = life.sports;
   const contracts = career?.contracts.filter((c) => c.sport === 'basketball') ?? [];
   const seasons = career?.seasons.filter((s) => s.basketball) ?? [];
+  const youthHistory = career?.basketball?.youthHistory ?? [];
   const debut = contracts[0];
-  if (!career || !debut) return <p className="play-empty">No professional basketball records yet.</p>;
+  if (!career || (!debut && !youthHistory.length)) return <p className="play-empty">No professional basketball records yet.</p>;
   const stats = seasons.map((s) => s.basketball!);
   const totalGames = stats.reduce((sum, s) => sum + s.played, 0);
   const totalPoints = stats.reduce((sum, s) => sum + s.points, 0);
@@ -346,7 +484,7 @@ export function BasketballHistoryPage({ life, scope = 'all' }: { life: Life; sco
   const selectedTeam = selectedContract && basketballTeam(selectedContract.organization);
 
   return <>
-    {scope === 'all' && <CatalogProfile life={life} label="Basketball career totals" title="Basketball Records" icon={basketball.icon}
+    {debut && scope === 'all' && <CatalogProfile life={life} label="Basketball career totals" title="Basketball Records" icon={basketball.icon}
       detail={`${seasons.length} seasons · ${totalGames} games`} category="Professional Sports"
       description="Review your professional basketball teams, earnings, and career totals."
       details={<Rows items={[
@@ -362,7 +500,7 @@ export function BasketballHistoryPage({ life, scope = 'all' }: { life: Life; sco
           { label: 'Shooting splits', value: `${pct(totalFgm, totalFga)} FG · ${pct(totalTpm, totalTpa)} 3P · ${pct(totalFtm, totalFta)} FT` },
         ] : []),
       ]} />} />}
-    {scope === 'all' && <FlatDirectory label="Contract history">
+    {scope === 'all' && !!contracts.length && <FlatDirectory label="Contract history">
       {[...contracts].reverse().map((contract) => {
         const team = basketballTeam(contract.organization)!;
         const league = basketballLeague(team.league)!;
@@ -373,7 +511,7 @@ export function BasketballHistoryPage({ life, scope = 'all' }: { life: Life; sco
           value={`${money(contract.salary)}/yr`} />;
       })}
     </FlatDirectory>}
-    <FlatDirectory label="Season statistics">
+    {scope !== 'youth' && (scope === 'seasons' || !!seasons.length) && <FlatDirectory label="Season statistics">
       {!seasons.length && <p className="play-empty">No professional basketball seasons completed yet.</p>}
       {[...seasons].reverse().map((season) => {
         const contract = contracts.find(({ start }) => start === season.contractStart)!;
@@ -384,7 +522,12 @@ export function BasketballHistoryPage({ life, scope = 'all' }: { life: Life; sco
           value={s.rating === undefined ? undefined : `${formatRating(s.rating)} avg`}
           opensDialog disabled={!canOpenCatalogDetails(life)} onClick={() => show(season)} />;
       })}
-    </FlatDirectory>
+    </FlatDirectory>}
+    {scope !== 'seasons' && !!youthHistory.length && <FlatDirectory label="Youth basketball history">
+      {[...youthHistory].reverse().map((entry) => <MenuRow key={entry.joined} icon="school"
+        title={`${basketballTeam(entry.team)!.name} Youth Program`}
+        detail={`${entry.joined}–${entry.ended} · ${basketballYouthEndLabels[entry.reason]}`} value={`${entry.rating}/100`} />)}
+    </FlatDirectory>}
     {selection && selectedTeam && selection.basketball && canOpenCatalogDetails(life) &&
       <DetailDialog title={`${selection.year} Season`} mode="details" eventCategory="Professional Sports" titleIcon={<Icon name="calendar" />}
         description={`Review your regular season with ${selectedTeam.name} in ${selectedTeam.city}.`} onDismiss={() => show(undefined)}>

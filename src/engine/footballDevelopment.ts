@@ -87,7 +87,7 @@ export function footballInterest(life: Life, club: string) {
 
 function developmentActionIssue(life: Life) {
   if (life.character.causeOfDeath) return 'This life has ended.';
-  if (life.pending || life.notices.length || life.sports?.offer || life.sports?.football?.academyOffer) return 'Finish the current event first.';
+  if (life.pending || life.notices.length || life.sports?.offer || life.sports?.football?.academyOffer || life.sports?.basketball?.youthOffer) return 'Finish the current event first.';
   if (isSportRetired(life, 'football') || life.career.retiredYear !== null) return 'You have retired.';
   return null;
 }
@@ -112,7 +112,7 @@ function academyEnrollmentIssue(life: Life, club: FootballClub) {
   const { age } = life.character;
   const { minAge, maxAge } = football.academy;
   if (age < minAge || age > maxAge) return `Academies accept players aged ${minAge}–${maxAge}.`;
-  if (life.sports?.football?.academy || currentSportsContract(life)) return 'You already have a football commitment.';
+  if (life.sports?.football?.academy || life.sports?.basketball?.youth || currentSportsContract(life)) return 'You already have a sports commitment.';
   if (club.city !== life.character.city) return `You need to live in ${club.city}.`;
   return academyParticipationIssue(life);
 }

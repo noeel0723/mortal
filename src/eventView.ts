@@ -4,6 +4,7 @@ import { professionalSports, sportsOrganization } from './data/professionalSport
 import { basketballLeague, basketballPositionLabel, basketballTeam } from './data/basketballWorld.ts';
 import { footballClub, footballLeague, footballPositionLabel } from './data/footballWorld.ts';
 import { basketballContractPosition } from './engine/basketballCareer.ts';
+import { basketballYouthOfferIssue } from './engine/basketballDevelopment.ts';
 import { sportsOfferIssue } from './engine/sportsCareer.ts';
 import { footballContractDurations, footballOfferRevision } from './engine/footballContracts.ts';
 import { footballContractPosition } from './engine/footballPerformance.ts';
@@ -209,7 +210,7 @@ type EventPopup = {
   text: string;
   category: { label: string; icon: Emoji };
   actions: { label: string; icon: Emoji; action: Action; disabled?: boolean; tone?: 'primary' | 'quiet';
-    destination?: 'summary' | 'journal' | 'programs' | 'jobs' | 'career' | 'football-career' | 'football-academy' | 'basketball-career' }[];
+    destination?: 'summary' | 'journal' | 'programs' | 'jobs' | 'career' | 'football-career' | 'football-academy' | 'basketball-career' | 'basketball-youth' }[];
   resultContext?: ActivityResultContext;
   resultBars?: ActivityResultBar[];
   meter?: ResultMeter;
@@ -486,6 +487,29 @@ export function eventPopup(life: Life): EventPopup | undefined {
         ...(issue ? [{ label: 'Availability', value: issue }] : [])],
       actions: [
         { label: 'Join Academy', icon: 'accept', action: respond(true), disabled: !!issue, destination: 'football-academy' },
+        { label: 'Decline Place', icon: 'decline', tone: 'quiet', action: respond(false) },
+      ],
+    };
+  }
+  const basketballYouthOffer = life.sports?.basketball?.youthOffer;
+  if (!notice && !life.pending && basketballYouthOffer?.year === life.year) {
+    const team = basketballTeam(basketballYouthOffer.team)!;
+    const issue = basketballYouthOfferIssue(life);
+    const respond = (accept: boolean): Action => ({
+      type: 'basketball-youth-offer', team: team.id, year: basketballYouthOffer.year, accept,
+    });
+    return {
+      presentation: 'decision', key: `basketball-youth-offer-${basketballYouthOffer.year}-${team.id}`, title: 'Youth Basketball Offer',
+      category: { label: 'Professional Sports', icon: professionalSports.basketball.icon },
+      text: `${team.name} offered you a place in its youth basketball program in ${team.city}. You can train alongside school and continue your studies.`,
+      profileRows: [
+        { label: 'Program', value: `${team.name} Youth Program` },
+        { label: 'Location', value: team.city },
+        { label: 'Development quality', value: `${team.youth}/100` },
+        ...(issue ? [{ label: 'Eligibility', value: issue }] : []),
+      ],
+      actions: [
+        { label: 'Join Program', icon: 'accept', action: respond(true), disabled: !!issue, destination: 'basketball-youth' },
         { label: 'Decline Place', icon: 'decline', tone: 'quiet', action: respond(false) },
       ],
     };

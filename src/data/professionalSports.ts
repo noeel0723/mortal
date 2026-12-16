@@ -37,6 +37,8 @@ const basketball = {
   prime: { from: 24, to: 31, variation: 2, decline: 1.1 },
   competition: 'team',
   contract: { years: 2, minYears: 1, maxYears: 3, weeklyHours: 40 },
+  youth: { minAge: 12, maxAge: 17, minimumSkill: 20, minimumHealth: 40, trainingLimit: 3, historyLimit: 8 },
+  scouting: { minAge: 15, minimumSkill: 30, maxInterests: 3 },
 } as const;
 
 // Playable professional sports definitions.

@@ -30,9 +30,9 @@ export const basketballLevelNames: Record<BasketballLevel, string> = {
 
 // Base annual salaries in cents before the local earnings factor is applied.
 const levelProfile = {
-  1: { reputation: [70, 90], strength: [68, 86], difficulty: [63, 72], salary: [5_400_000, 10_500_000] },
-  2: { reputation: [48, 65], strength: [50, 65], difficulty: [54, 62], salary: [2_600_000, 4_500_000] },
-  3: { reputation: [30, 46], strength: [36, 50], difficulty: [45, 53], salary: [1_300_000, 2_200_000] },
+  1: { reputation: [70, 90], strength: [68, 86], youth: [60, 84], difficulty: [63, 72], salary: [5_400_000, 10_500_000] },
+  2: { reputation: [48, 65], strength: [50, 65], youth: [44, 62], difficulty: [54, 62], salary: [2_600_000, 4_500_000] },
+  3: { reputation: [30, 46], strength: [36, 50], youth: [26, 44], difficulty: [45, 53], salary: [1_300_000, 2_200_000] },
 } as const satisfies Record<BasketballLevel, Record<string, readonly [number, number]>>;
 
 type BasketballLeagueConfig = {
@@ -178,6 +178,7 @@ export type BasketballTeam = {
   level: BasketballLevel;
   reputation: number;
   strength: number;
+  youth: number;
   salary: { min: number; max: number };
   difficulty: number;
 };
@@ -203,6 +204,7 @@ function addTeam(id: string, name: string, cityId: CityId, league: BasketballLea
     level: league.level,
     reputation: Math.max(20, Math.min(98, within(profile.reputation, `${id}:reputation`) + prestigeBoost)),
     strength: Math.max(30, Math.min(94, within(profile.strength, `${id}:strength`) + Math.round(prestigeBoost * 0.7))),
+    youth: Math.max(20, Math.min(92, within(profile.youth, `${id}:youth`) + Math.round(prestigeBoost * 0.5))),
     salary: { min: salaryMin, max: Math.round(salaryMin * 1.55) },
     difficulty: Math.max(42, Math.min(82, within(profile.difficulty, `${id}:difficulty`) + Math.round(prestigeBoost * 0.6))),
   };
