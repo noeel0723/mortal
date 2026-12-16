@@ -11,7 +11,9 @@ import { sportsOfferIssue } from './engine/sportsCareer.ts';
 import { footballContractDurations, footballOfferRevision } from './engine/footballContracts.ts';
 import { footballContractPosition } from './engine/footballPerformance.ts';
 import { nationalFootballTeam, competitionName } from './data/footballCompetitions.ts';
+import { basketballCompetitionName, nationalBasketballTeam } from './data/basketballCompetitions.ts';
 import { nationalFootballIssue } from './engine/footballNational.ts';
+import { nationalBasketballIssue } from './engine/basketballNational.ts';
 import { basketballOfferId, footballOfferId } from './engine/sportsTypes.ts';
 import { academyOfferIssue } from './engine/footballDevelopment.ts';
 import type { PetBreedId, PetCoatVariant, PetSpecies } from './data/petBreeds.ts';
@@ -621,6 +623,33 @@ export function eventPopup(life: Life): EventPopup | undefined {
       ],
       actions: [{ label: 'Accept Call-Up', icon: 'accept', action: answer(true), disabled: !!issue },
         { label: 'Decline Call-Up', icon: 'decline', action: answer(false) }],
+    };
+  }
+  const basketCall = life.sports?.basketball?.national?.call;
+  if (!notice && !life.pending && basketCall?.year === life.year && !basketCall.accepted) {
+    const team = nationalBasketballTeam(basketCall.country);
+    const issue = nationalBasketballIssue(life, team.country);
+    const answer = (accept: boolean): Action => ({ type: 'basketball-call-up', country: team.country, year: basketCall.year, accept });
+    return {
+      presentation: 'decision', key: `basketball-call:${team.id}:${basketCall.year}`, title: 'National Basketball Call-Up',
+      category: { label: 'Professional Sports', icon: professionalSports.basketball.icon },
+      text: `${team.name} called you up for senior basketball duty at ${basketballPositionLabel(basketCall.position)}. ` +
+        (life.sports?.basketball?.national?.represented
+          ? 'Participation is resolved with your season.'
+          : basketCall.calendar.some(({ qualified }) => qualified)
+            ? 'A competitive tournament appearance permanently commits your senior basketball representation; international windows alone do not.'
+            : 'International windows earn senior appearances without permanently committing your representation.'),
+      profileRows: [
+        ...basketCall.calendar.map(({ kind, qualified }) => ({
+          label: basketballCompetitionName(kind, team.country),
+          value: qualified ? 'Qualified' : 'Did not qualify',
+        })),
+        ...(issue ? [{ label: 'Availability', value: issue }] : []),
+      ],
+      actions: [
+        { label: 'Accept Call-Up', icon: 'accept', action: answer(true), disabled: !!issue },
+        { label: 'Decline Call-Up', icon: 'decline', action: answer(false) },
+      ],
     };
   }
   if (!notice) return;

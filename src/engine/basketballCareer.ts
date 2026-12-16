@@ -1,3 +1,5 @@
+import { basketballPlayoffStageLabels } from '../data/basketballCompetitions.ts';
+import type { BasketballInjuryId } from '../data/basketballCompetitions.ts';
 import {
   basketballLeague, basketballPositions, basketballTeam, basketballTeamPositionNeed, isBasketballPosition,
 } from '../data/basketballWorld.ts';
@@ -5,9 +7,14 @@ import type { BasketballPosition, BasketballTeam } from '../data/basketballWorld
 import { countryOf } from '../data/geography.ts';
 import { localBasketballTeam, professionalSports } from '../data/professionalSports.ts';
 import { money } from '../i18n/en.ts';
+import { summarizeBasketballAchievements } from './basketballCompetitions.ts';
 import {
   basketballInterest, basketballYouthRecruitment,
 } from './basketballDevelopment.ts';
+import type { BasketballInternationalSeason, BasketballSeasonCompetitions } from './basketballEnrichmentTypes.ts';
+import { basketballInjuryPlan, basketballInjuryTrainingIssue, recordBasketballInjury } from './basketballInjury.ts';
+import { settleNationalBasketball } from './basketballNational.ts';
+import { basketballTeamChemistryBonus } from './basketballTeam.ts';
 import { enqueueNotice, recordNotice, resultMeter } from './eventNotices.ts';
 import { destinationWorld } from './internationalWorld.ts';
 import { clamp, record } from './journal.ts';
@@ -315,7 +322,7 @@ export function basketballTrainingIssue(life: Life, participationIssue?: string)
   if (basketballTrainingSessions(life) >= sportsTrainingLimit) {
     return 'You have completed your team training sessions for this season.';
   }
-  return participationIssue ?? trainingIssue(life, basketball.skill, 'practice');
+  return basketballInjuryTrainingIssue(life) ?? participationIssue ?? trainingIssue(life, basketball.skill, 'practice');
 }
 
 function focusTargetAttribute(
@@ -393,6 +400,8 @@ export function performBasketballTraining(life: Life, participationIssue: string
       ? `I sharpened my ${label.toLowerCase()} during team training with ${team.name}.`
       : `I put in a demanding ${label.toLowerCase()} session with ${team.name}. The work kept me sharp even though my rating held steady.`,
   };
+  const injury = basketballInjuryPlan(life, 'training', life.year);
+  if (injury) recordBasketballInjury(life, injury.kind, 'training', 0);
   return null;
 }
 
@@ -400,7 +409,7 @@ export function basketballSigningStory(
   life: Life,
   team: BasketballTeam,
   contract: SportsContract,
-  context: { first: boolean; renewal: boolean; trade?: boolean; draftRound?: 'first' | 'second'; previousJob: boolean },
+  context: { first: boolean; renewal: boolean; trade?: boolean; foreign?: boolean; draftRound?: 'first' | 'second'; previousJob: boolean },
 ) {
   const position = basketballPositions[basketballContractPosition(life, contract)].name.toLowerCase();
   const years = contract.end - contract.start;
@@ -409,6 +418,12 @@ export function basketballSigningStory(
   const key = `basketball-sign:${team.id}:${contract.start}`;
   if (context.draftRound) {
     return `I signed my rookie contract with ${team.name} in ${team.city} as a ${context.draftRound}-round draft selection (${position}) on a ${term}.${jobNote}`;
+  }
+  if (context.foreign) {
+    return pick(life.seed, key, [
+      `I moved abroad to join ${team.name} in ${team.city}, ${team.countryName}, signing a ${term} as a ${position}.`,
+      `I completed an overseas basketball move to ${team.name} (${team.countryName}) on a ${term}, stepping into a new league as a ${position}.`,
+    ]) + jobNote;
   }
   if (context.trade) {
     return pick(life.seed, key, [
@@ -458,6 +473,7 @@ export function projectBasketballSeason(
   sessions: number,
   year: number,
   departedJob: boolean,
+  missed = 0,
 ): SportsSeason & { initialAttributes?: BasketballAttributes } {
   const team = basketballTeam(contract.organization)!;
   const league = basketballLeague(team.league)!;
@@ -469,9 +485,11 @@ export function projectBasketballSeason(
   const prime = basketballPrime(life);
   const lateCareer = Math.max(0, age - prime.to);
   const ageEffect = (age < prime.from ? .9 : 0) - Math.min(5, lateCareer * .48);
+  const chemistry = basketballTeamChemistryBonus(life);
 
+  const availableGames = Math.max(0, league.games - Math.max(0, missed));
   const playShare = gameShares[roleIndex]! * (.80 + fitness * .0022) + (trust - 50) * .0014 + random.integer(-5, 5) / 100;
-  const played = availability === 'available' ? cap(Math.round(league.games * playShare), 0, league.games) : 0;
+  const played = availability === 'available' ? cap(Math.round(availableGames * playShare), 0, availableGames) : 0;
   const started = Math.min(played, Math.round(played * startShares[roleIndex]!));
   const [minLow, minHigh] = minuteRanges[role];
   const avgMin = played > 0 ? cap(random.integer(minLow, minHigh) + Math.round((trust - 50) * .06), 4, 42) : 0;
@@ -479,7 +497,7 @@ export function projectBasketballSeason(
 
   const level = overall - league.difficulty;
   const matchQuality = 63 + level * .30 + (fitness - 60) * .11 + (trust - 50) * .08 +
-    reputation * .025 + (basketballReadiness(life).skill - 55) * .05 + sessions * .8 + ageEffect + random.integer(-5, 5);
+    reputation * .025 + (basketballReadiness(life).skill - 55) * .05 + sessions * .8 + chemistry * .7 + ageEffect + random.integer(-5, 5);
   const rating = played > 0 ? Math.round(cap(matchQuality, 40, 95)) : undefined;
   const performance = round(rating === undefined
     ? contract.performance - (availability === 'medical' ? 2 : 5)
@@ -597,6 +615,7 @@ function basketballSeasonStory(
   salary: number,
   stats: BasketballSeasonStats | undefined,
   expires: boolean,
+  competitions?: BasketballSeasonCompetitions,
 ) {
   const payNote = availability === 'available'
     ? earnings < salary ? 'I received prorated team pay.' : 'I received my contract salary.'
@@ -624,21 +643,37 @@ function basketballSeasonStory(
   const recordNote = stats.teamWins !== undefined && stats.teamLosses !== undefined && stats.finish !== undefined && stats.leagueTeams !== undefined
     ? ` ${team.name} finished ${stats.teamWins}–${stats.teamLosses} (${stats.finish} of ${stats.leagueTeams}).`
     : '';
-  const opener = age <= 22 && (stats.rating ?? 0) >= 72 && stats.played >= Math.ceil(stats.games * .5)
-    ? `I enjoyed a breakthrough ${year} season with ${team.name}.`
-    : (stats.rating ?? 0) >= 78 && stats.played >= Math.ceil(stats.games * .5)
-      ? `I had a standout ${year} season with ${team.name}.`
-      : (stats.rating ?? 70) <= 58 && stats.played > 0
-        ? `It was a challenging ${year} campaign with ${team.name}.`
-        : age >= prime.to + 2 && stats.played > 0
-          ? `I completed another veteran season with ${team.name} in ${year}.`
-          : `My ${year} season with ${team.name} came to a close.`;
-  return `${opener}${recordNote} ${statLine} ${payNote}${roleNote}${expiryNote}`.replace(/\s+/g, ' ').trim();
+  const po = competitions?.playoffs;
+  const playoffNote = po
+    ? !po.qualified
+      ? ' We missed the playoffs.'
+      : po.stage === 'champion'
+        ? (po.played > 0 ? ' We won the league championship in the playoffs.' : ` ${team.name} won the championship while I was sidelined.`)
+        : po.stage === 'runner-up'
+          ? ' We reached the Finals before falling short as runners-up.'
+          : ` Our postseason ended with a ${basketballPlayoffStageLabels[po.stage].toLowerCase()}.`
+    : '';
+  const opener = po?.stage === 'champion' && po.played > 0
+    ? `I capped off a championship ${year} season with ${team.name}.`
+    : age <= 22 && (stats.rating ?? 0) >= 72 && stats.played >= Math.ceil(stats.games * .5)
+      ? `I enjoyed a breakthrough ${year} season with ${team.name}.`
+      : (stats.rating ?? 0) >= 78 && stats.played >= Math.ceil(stats.games * .5)
+        ? `I had a standout ${year} season with ${team.name}.`
+        : (stats.rating ?? 70) <= 58 && stats.played > 0
+          ? `It was a challenging ${year} campaign with ${team.name}.`
+          : age >= prime.to + 2 && stats.played > 0
+            ? `I completed another veteran season with ${team.name} in ${year}.`
+            : `My ${year} season with ${team.name} came to a close.`;
+  return `${opener}${recordNote}${playoffNote} ${statLine} ${payNote}${roleNote}${expiryNote}`.replace(/\s+/g, ' ').trim();
 }
 
 export function settleBasketballSeason(
   life: Life,
-  { initialAttributes, ...season }: SportsSeason & { initialAttributes?: BasketballAttributes },
+  { initialAttributes, newInjury, international, ...season }: SportsSeason & {
+    initialAttributes?: BasketballAttributes;
+    newInjury?: { kind: BasketballInjuryId; missed: number };
+    international?: BasketballInternationalSeason;
+  },
   seasonTitle: string,
   closeActiveContract: (life: Life, reason: 'expired') => SportsContract | undefined,
 ) {
@@ -656,7 +691,7 @@ export function settleBasketballSeason(
   record(
     life,
     'career',
-    basketballSeasonStory(life, team, season.year, season.availability, season.earnings, contract.salary, stats, expires),
+    basketballSeasonStory(life, team, season.year, season.availability, season.earnings, contract.salary, stats, expires, season.basketballCompetitions),
     { bank: season.earnings },
     'salary',
     team.country,
@@ -664,7 +699,21 @@ export function settleBasketballSeason(
   const earnings = life.character.bank - balance;
   const notice = enqueueNotice(life, seasonTitle, resultMeter('Performance', before, season.performance));
   if (earnings > 0) notice.context = { money: { amount: earnings, label: 'Professional salary' } };
-  career.seasons.push({ ...season, earnings, ...(earnings > 0 ? { receipt } : {}) });
+  const injury = newInjury && recordBasketballInjury(life, newInjury.kind, 'season', newInjury.missed);
+  const basketballCompetitions = injury && season.basketballCompetitions
+    ? { ...season.basketballCompetitions, injury }
+    : season.basketballCompetitions;
+  career.seasons.push({
+    ...season,
+    ...(basketballCompetitions && { basketballCompetitions }),
+    earnings,
+    ...(earnings > 0 ? { receipt } : {}),
+  });
+  settleNationalBasketball(life, international);
+  summarizeBasketballAchievements(life, [
+    { entries: basketballCompetitions?.achievements ?? [], country: team.country },
+    ...(international ? [{ entries: international.achievements, country: international.country }] : []),
+  ]);
   contract.performance = season.performance;
   if (career.basketball) delete career.basketball.training;
   if (expires) closeActiveContract(life, 'expired');

@@ -10,6 +10,7 @@ import {
 import type { Life } from '../engine/types.ts';
 import type { SportsTerms } from '../engine/sportsTypes.ts';
 import { validFootballClubCompetitions, validFootballEnrichment } from './footballEnrichmentCodec.ts';
+import { validBasketballEnrichment, validBasketballSeasonCompetitions } from './basketballEnrichmentCodec.ts';
 
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const integer = (value: unknown, min: number, max: number): value is number =>
@@ -78,28 +79,40 @@ function validBasketballState(life: Life, value: unknown, first: number, active:
   const market = value.market;
   if (market !== undefined) {
     const home = countryOf(character.city);
+    const lastBasketContract = life.sports?.contracts.findLast((c) => c.sport === 'basketball');
     if (!object(market) || market.year !== year || retired || hasOffer || character.causeOfDeath ||
         (active && !activeBasket) || !Array.isArray(market.offers) || market.offers.length > basketballMarketLimit ||
         !Array.isArray(market.interest) || market.interest.length > basketballMarketLimit) return false;
     const seen = new Set<string>();
     for (const offer of market.offers) {
+      const offerTeam = object(offer) && typeof offer.organization === 'string' ? basketballTeam(offer.organization) : undefined;
       if (!validTerms(offer, first, year) || offer.sport !== 'basketball' || offer.start !== year ||
           offer.id !== basketballOfferId(offer.organization, year) || !isBasketballPosition(offer.position) ||
           !rating(offer.interest) || !rating(offer.performance) ||
           (offer.negotiated !== undefined && offer.negotiated !== true) ||
-          seen.has(offer.organization) || basketballTeam(offer.organization)?.country !== home) return false;
+          seen.has(offer.organization) || !offerTeam) return false;
       if (offer.kind === 'renewal') {
-        if (activeBasket || offer.release !== false || offer.renewal !== true) return false;
+        if (activeBasket || offerTeam.country !== home || offer.release !== false || offer.renewal !== true ||
+            !lastBasketContract || lastBasketContract.ended?.reason !== 'expired' || lastBasketContract.ended.year !== year ||
+            lastBasketContract.organization !== offer.organization || offer.sourceStart !== lastBasketContract.start) return false;
       } else if (offer.kind === 'free-agent') {
-        if (activeBasket || offer.release !== false || offer.renewal !== false) return false;
+        if (activeBasket || offerTeam.country !== home || offer.release !== false || offer.renewal !== false) return false;
       } else if (offer.kind === 'trade') {
-        if (!activeBasket || offer.organization === activeBasket.organization || offer.release !== true || offer.renewal !== false) return false;
+        if (!activeBasket || offerTeam.country !== home || offer.organization === activeBasket.organization ||
+            offer.release !== true || offer.renewal !== false || offer.sourceStart !== activeBasket.start ||
+            activeBasket.start >= year || activeBasket.end <= year) return false;
+      } else if (offer.kind === 'international') {
+        if (offerTeam.country === home || offer.renewal !== false) return false;
+        if (activeBasket) {
+          if (offer.release !== true || offer.sourceStart !== activeBasket.start ||
+              activeBasket.start >= year || activeBasket.end <= year || offer.organization === activeBasket.organization) return false;
+        } else if (offer.release !== false) return false;
       } else return false;
       seen.add(offer.organization);
     }
     for (const item of market.interest) {
       if (!object(item) || typeof item.organization !== 'string' || seen.has(item.organization) ||
-          basketballTeam(item.organization)?.country !== home || !rating(item.score)) return false;
+          !basketballTeam(item.organization) || !rating(item.score)) return false;
       seen.add(item.organization);
     }
   }
@@ -159,15 +172,16 @@ function validBasketballState(life: Life, value: unknown, first: number, active:
   }
 
   const prof = value.professional;
-  if (prof === undefined) return true;
+  if (prof === undefined) return validBasketballEnrichment(life, value, first, activeBasket);
   if (!object(prof) || !rating(prof.reputation)) return false;
   const attrs = prof.attributes;
   if (!object(attrs) || Object.keys(attrs).length !== basketballAttributes.length ||
       !basketballAttributes.every((id) => rating(attrs[id]))) return false;
   const coach = prof.coach;
-  return coach === undefined ? !activeBasket :
+  const profValid = coach === undefined ? !activeBasket :
     !!activeBasket?.position && object(coach) && coach.contractStart === activeBasket.start &&
     rating(coach.trust) && validBasketballRole(coach.role);
+  return profValid && validBasketballEnrichment(life, value, first, activeBasket);
 }
 
 function validFootballSeason(value: unknown, position: SportsTerms['position'], availability: unknown) {
@@ -321,9 +335,7 @@ export function validateSportsCareer(life: Life) {
             next.start !== ended.year || next.organization === value.organization) return false;
         const formerOrg = sportsOrganization(value.organization)!;
         const destination = sportsOrganization(next.organization)!;
-        if (value.sport === 'basketball') {
-          if (destination.country !== formerOrg.country) return false;
-        } else if (destination.country !== formerOrg.country && !life.international?.moves.some((move) => move.year === ended.year &&
+        if (destination.country !== formerOrg.country && !life.international?.moves.some((move) => move.year === ended.year &&
           isCity(move.origin) && countryOf(move.origin) === formerOrg.country && move.destination === destination.city)) return false;
       }
       previousEnd = ended.year;
@@ -340,9 +352,10 @@ export function validateSportsCareer(life: Life) {
     if (!contract || season.year >= contract.end || (object(contract.ended) && season.year >= Number(contract.ended.year))) return false;
     if (contract.sport === 'basketball') {
       if (season.football !== undefined || season.competitions !== undefined ||
-          !validBasketballSeason(season.basketball, contract.position, season.availability)) return false;
+          !validBasketballSeason(season.basketball, contract.position, season.availability) ||
+          !validBasketballSeasonCompetitions(life, season.basketballCompetitions, season.year, contract.organization)) return false;
     } else {
-      if (season.basketball !== undefined ||
+      if (season.basketball !== undefined || season.basketballCompetitions !== undefined ||
           !validFootballSeason(season.football, contract.position, season.availability) ||
           !validFootballClubCompetitions(life, season.competitions, season.year, contract.organization, season.football, season.availability)) return false;
     }

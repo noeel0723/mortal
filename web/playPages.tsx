@@ -109,6 +109,10 @@ import { GiftPicker } from './giftPicker';
 import { DetailDialog } from './detailDialog';
 import { FootballCareerPage, ProfessionalSportsPage, SpecialCareersPage, SportsHistoryPage } from './sportsPages';
 import { BasketballCareerPage, BasketballHistoryPage, BasketballMarketPage, BasketballTeamsPage, BasketballYouthPage } from './basketballPages';
+import {
+  BasketballAchievementsPage, BasketballCompetitionsPage, BasketballInjuriesPage,
+  BasketballNationalPage, BasketballTeamPage,
+} from './basketballEnrichmentPages';
 import { FootballAcademyPage, FootballClubsPage } from './footballDevelopmentPages';
 import { FootballTransfersPage } from './footballProfessionalPages';
 import { FootballAchievementsPage, FootballCompetitionsPage, FootballInjuriesPage, FootballNationalPage, FootballTeamPage } from './footballEnrichmentPages';
@@ -154,6 +158,11 @@ export const pageTitles = {
   'basketball-youth': 'Youth Basketball',
   'basketball-teams': 'Basketball Teams',
   'basketball-market': 'Contracts & Free Agency',
+  'basketball-competitions': 'Competitions',
+  'basketball-national': 'National Team',
+  'basketball-achievements': 'Achievements',
+  'basketball-injuries': 'Injuries & Recovery',
+  'basketball-team': 'Coach & Teammates',
   'basketball-history': 'Basketball Career History',
   'sports-history': 'Sports Career History',
   'freelance-gigs': 'Freelance Gigs',
@@ -327,6 +336,11 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'basketball-youth': 'basketball-career',
   'basketball-teams': 'basketball-career',
   'basketball-market': 'basketball-career',
+  'basketball-competitions': 'basketball-career',
+  'basketball-national': 'basketball-career',
+  'basketball-achievements': 'basketball-career',
+  'basketball-injuries': 'basketball-career',
+  'basketball-team': 'basketball-career',
   'basketball-history': 'basketball-career',
   'football-clubs': 'football-career',
   'football-academy': 'football-career',
@@ -2699,6 +2713,16 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     }
     case 'basketball-market':
       return <BasketballMarketPage life={life} go={go} />;
+    case 'basketball-competitions':
+      return <BasketballCompetitionsPage life={life} />;
+    case 'basketball-national':
+      return <BasketballNationalPage life={life} go={go} />;
+    case 'basketball-achievements':
+      return <BasketballAchievementsPage life={life} internationalOnly={detail === 'national'} />;
+    case 'basketball-injuries':
+      return <BasketballInjuriesPage life={life} go={go} />;
+    case 'basketball-team':
+      return <BasketballTeamPage life={life} go={go} />;
     case 'basketball-history': {
       const scope = detail === 'seasons' ? 'seasons' : detail === 'youth-overview' || detail?.startsWith('basketball-youth') ? 'youth' : 'all';
       return <BasketballHistoryPage life={life} scope={scope} />;

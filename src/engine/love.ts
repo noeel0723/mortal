@@ -466,7 +466,7 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
     const history = Math.min(10, profile.conflicts * 2);
     const chance = Math.max(5, Math.min(88, mutualInterest * .64 + person.bond.trust * .19 + profile.traits.confidence * .16 -
       person.bond.resentment * .25 - history - (proposing ? 16 : 0) + intention.adjustment + (!proposing && coparent ? 14 : 0)));
-    const accepted = (intention.allowed || (!proposing && coparent)) && mutualInterest > 0 && npcRandom(life, `advance:${person.id}`, life.year).next() * 100 < chance;
+    const accepted = intention.allowed && mutualInterest > 0 && npcRandom(life, `advance:${person.id}`, life.year).next() * 100 < chance;
     trackConnection(life, person.id, action.action);
     title = accepted ? proposing ? 'Engaged' : 'A First Date' : proposing ? 'Proposal Declined' : 'Date Declined';
     if (accepted && !proposing) {

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { basketballPlayoffStageLabels } from '../src/data/basketballCompetitions';
 import {
   basketballLeague, basketballPositionIds, basketballPositionLabel, basketballTeam,
   cityBasketballTeams, countryBasketballLeagues, draftLeagueForCountry,
@@ -13,12 +14,13 @@ import {
 } from '../src/engine/basketballCareer';
 import {
   basketballContractDurations, basketballDraftIssue, basketballMarketOfferIssue, basketballMarketStanding,
-  basketballOfferRevision, basketballTradeRequestIssue,
+  basketballOfferRevision, basketballTradeRequestIssue, foreignBasketballMove,
 } from '../src/engine/basketballContracts';
 import {
   basketballDevelopmentSummary, basketballEvaluationLabels, basketballInterest, basketballInterestLabels,
   basketballYouthEndLabels, basketballYouthSessions, basketballYouthTrainingIssue, basketballYouthTryoutIssue,
 } from '../src/engine/basketballDevelopment';
+import { activeBasketballInjury } from '../src/engine/basketballInjury';
 import { relocationQuote } from '../src/engine/relocation';
 import { isSchoolStage } from '../src/engine/school';
 import { sportsEntryIssues, sportsParticipation, sportsTrialIssue } from '../src/engine/sportsCareer';
@@ -302,11 +304,14 @@ function BasketballMarketOfferDialog({ life, offer, close, go }: {
 }) {
   const { dispatch, busy, problem } = useGame();
   const [choosingTerms, showTerms] = useState(false);
+  const [members, setMembers] = useState<string[]>([]);
   const team = basketballTeam(offer.organization)!;
   const league = basketballLeague(team.league)!;
   const participation = sportsParticipation(life, 'basketball');
-  const issue = basketballMarketOfferIssue(life, offer, participation.issue);
+  const issue = basketballMarketOfferIssue(life, offer, participation.issue, members);
   const moving = life.character.city !== team.city;
+  const foreign = countryOf(life.character.city) !== team.country;
+  const move = foreign ? foreignBasketballMove(life, team, offer.release ? offer.sourceStart : undefined, members) : undefined;
   const duration = offer.end - offer.start;
   const outlook = basketballPlayerProfile(life, offer).role;
   const submit = (action: Action, accepted = false) => void dispatch(action).then((saved) => {
@@ -315,15 +320,18 @@ function BasketballMarketOfferDialog({ life, offer, close, go }: {
     if (accepted) go('basketball-career');
   });
   const respond = (accept: boolean) => submit({
-    type: 'basketball-market-offer', offer: offer.id, revision: basketballOfferRevision(offer), accept,
+    type: 'basketball-market-offer', offer: offer.id, revision: basketballOfferRevision(offer), accept, ...(foreign && { members }),
   }, accept);
   return <DetailDialog
-    title={choosingTerms ? `Negotiate with ${team.name}` : offer.kind === 'trade' ? `${team.name} Trade Proposal` : `${team.name} Contract Offer`}
+    title={choosingTerms ? `Negotiate with ${team.name}` : offer.kind === 'trade' ? `${team.name} Trade Proposal` :
+      offer.kind === 'international' ? `${team.name} Overseas Offer` : `${team.name} Contract Offer`}
     description={choosingTerms
       ? 'You can make one request. The team may revise its terms, hold firm, or withdraw the offer.'
-      : moving
-        ? `Accepting moves you to rented housing in ${team.city} before your new contract begins.`
-        : `This offer begins in ${offer.start} under your current domestic residency.`}
+      : foreign
+        ? `This overseas offer requires an approved move to ${team.city}, ${team.countryName}. Vehicles remain in your current country.`
+        : moving
+          ? `Accepting moves you to rented housing in ${team.city} before your new contract begins.`
+          : `This offer begins in ${offer.start} under your current domestic residency.`}
     mode="decision" eventCategory="Professional Sports" titleIcon={<Icon name={basketball.icon} />}
     dismissDisabled={busy} onDismiss={close}>
     <Rows items={[
@@ -333,16 +341,32 @@ function BasketballMarketOfferDialog({ life, offer, close, go }: {
       { label: 'Annual salary', value: money(offer.salary) },
       { label: 'Term', value: `${duration} ${duration === 1 ? 'year' : 'years'}` },
       ...(offer.kind !== 'renewal' ? [{ label: 'Estimated team role', value: basketballRoleLabels[outlook] }] : []),
-      ...(moving ? [{ label: 'Relocation cost', value: money(relocationQuote(life, team.city)) }] : []),
-      ...(offer.release ? [{ label: 'Current contract', value: 'Team-approved domestic trade at the season boundary.' }] : []),
+      ...(moving && !foreign ? [{ label: 'Relocation cost', value: money(relocationQuote(life, team.city)) }] : []),
+      ...(move?.quote ? [
+        { label: 'Relocation cost', value: money(move.quote.total) },
+        { label: 'Residency approval', value: move.application?.pathway ?? 'Approved' },
+        { label: 'Housing', value: move.quote.housing ? 'Move into your existing home' : 'Rent a home in the destination' },
+        { label: 'Pets moving', value: move.quote.pets.selected.length },
+      ] : []),
+      ...(offer.release ? [{ label: 'Current contract', value: foreign ? 'Team-approved international release at the season boundary.' : 'Team-approved domestic trade at the season boundary.' }] : []),
     ]} />
+    {!!move?.quote?.family.length && <fieldset className="field-grid">
+      <legend>Family members moving with you</legend>
+      {move.quote.family.map(({ person, reason }) => <label key={person.id}>
+        <input type="checkbox" checked={members.includes(person.id)} disabled={busy || !!reason} onChange={(event) => {
+          const checked = event.target.checked;
+          setMembers((current) => checked ? [...current, person.id] : current.filter((id) => id !== person.id));
+        }} />
+        {person.name}{reason ? ` · ${reason}` : ''}
+      </label>)}
+    </fieldset>}
     <Feedback error={problem ?? issue} />
     {choosingTerms ? <div className="popup-actions">
-      <Button disabled={busy || !!issue} onClick={() => submit({ type: 'basketball-negotiate', offer: offer.id, revision: 0, request: 'salary' })}>
+      <Button disabled={busy || !!issue} onClick={() => submit({ type: 'basketball-negotiate', offer: offer.id, revision: 0, request: 'salary', ...(foreign && { members }) })}>
         Request Higher Salary
       </Button>
       {basketballContractDurations.filter((years) => years !== duration).map((years) =>
-        <Button key={years} disabled={busy || !!issue} onClick={() => submit({ type: 'basketball-negotiate', offer: offer.id, revision: 0, request: 'duration', years })}>
+        <Button key={years} disabled={busy || !!issue} onClick={() => submit({ type: 'basketball-negotiate', offer: offer.id, revision: 0, request: 'duration', years, ...(foreign && { members }) })}>
           Request {years}-Year Term
         </Button>)}
       <Button kind="plain" disabled={busy} onClick={() => showTerms(false)}>Back to Offer</Button>
@@ -371,9 +395,10 @@ export function BasketballMarketPage({ life, go }: { life: Life; go: Navigate })
       {offers.map((offer) => {
         const team = basketballTeam(offer.organization)!;
         const league = basketballLeague(team.league)!;
-        const kindLabel = offer.kind === 'renewal' ? 'Renewal' : offer.kind === 'trade' ? 'Domestic trade' : 'Free agency';
+        const kindLabel = offer.kind === 'renewal' ? 'Renewal' : offer.kind === 'trade' ? 'Domestic trade' :
+          offer.kind === 'international' ? (offer.release ? 'International transfer' : 'Overseas free agency') : 'Free agency';
         return <MenuRow key={offer.id} title={team.name} icon={offer.kind === 'renewal' ? 'files' : basketball.icon} opensDialog disabled={!available}
-          detail={`${kindLabel} · ${team.city} · ${league.name} · ${offer.end - offer.start} yr`}
+          detail={`${kindLabel} · ${team.city}, ${team.countryName} · ${league.name} · ${offer.end - offer.start} yr`}
           value={`${money(offer.salary)}/yr`} onClick={() => { clearMessage(); choose(offer.id); }} />;
       })}
       {!offers.length && <p className="play-empty">No basketball offers available this season.</p>}
@@ -381,7 +406,7 @@ export function BasketballMarketPage({ life, go }: { life: Life; go: Navigate })
     {!!interest.length && <FlatDirectory label="Team interest">
       {interest.map(({ organization }) => {
         const team = basketballTeam(organization)!;
-        return <MenuRow key={organization} icon="search" title={team.name} detail={`${team.city} · Monitoring, no offer`} />;
+        return <MenuRow key={organization} icon="search" title={team.name} detail={`${team.city}, ${team.countryName} · Monitoring, no offer`} />;
       })}
     </FlatDirectory>}
     {selection && available && <BasketballMarketOfferDialog key={`${selection.id}:${basketballOfferRevision(selection)}`}
@@ -449,12 +474,16 @@ export function BasketballCareerPage({ life, go }: { life: Life; go: Navigate })
           opensDialog disabled={!detailsAvailable} onClick={() => showDialog('role')} />
         <MenuRow icon="basketball" title="Team Information" detail={participation?.issue ?? team?.city}
           opensDialog disabled={!detailsAvailable} onClick={() => showDialog('team')} />
+        <MenuRow icon="person" title="Coach & Teammates" detail="Interact with your head coach and teammates"
+          chevron onClick={() => go('basketball-team')} />
         <MenuRow icon="files" title="View Contract" detail={`${money(contract.salary)}/year`}
           opensDialog disabled={!detailsAvailable} onClick={() => showDialog('contract')} />
         <MenuRow icon="calendar" title="Season Statistics" detail={`${basketSeasons.length} seasons on record`}
           chevron onClick={() => go('basketball-history', 'seasons')} />
+        <MenuRow icon="trophy" title="Competitions" detail="Standings, playoffs, and championships"
+          chevron onClick={() => go('basketball-competitions')} />
         <MenuRow icon="files" title="Trades & Team Interest"
-          detail={marketOffers ? `${marketOffers} ${marketOffers === 1 ? 'proposal' : 'proposals'} this season` : 'Review domestic team interest'}
+          detail={marketOffers ? `${marketOffers} ${marketOffers === 1 ? 'proposal' : 'proposals'} this season` : 'Review domestic and overseas interest'}
           chevron onClick={() => go('basketball-market')} />
         <MenuRow icon="world" title="Request Trade" detail={tradeReqIssue ?? 'Ask your team to explore a domestic trade.'}
           opensDialog disabled={busy || !actionOpen || !!tradeReqIssue} onClick={() => showDialog('trade-req')} />
@@ -488,6 +517,17 @@ export function BasketballCareerPage({ life, go }: { life: Life; go: Navigate })
         {canDevelop && age >= basketball.entryAge && <MenuRow icon="basketball" title="Professional Tryouts"
           detail={tryoutOpen ? 'Choose a local team for your annual tryout.' : entryIssues[0] ?? 'Review local tryout eligibility.'}
           chevron onClick={() => go('basketball-teams', 'tryouts')} />}
+      </>}
+      {hasProHistory && <>
+        {!contract && <MenuRow icon="trophy" title="Competitions" detail="Standings, playoffs, and championships"
+          chevron onClick={() => go('basketball-competitions')} />}
+        <MenuRow icon="world" title="National Team" detail="International eligibility, call-ups, and tournaments"
+          chevron onClick={() => go('basketball-national')} />
+        <MenuRow icon="star" title="Achievements" detail="Championships, seasonal awards, and medals"
+          chevron onClick={() => go('basketball-achievements')} />
+        <MenuRow icon="medical" title="Injuries & Recovery"
+          detail={activeBasketballInjury(life)?.definition.name ?? 'No active basketball injury'}
+          chevron onClick={() => go('basketball-injuries')} />
       </>}
       {hasHistory && <MenuRow icon="history" title="Basketball Career History" chevron onClick={() => go('basketball-history')} />}
       {contract && <MenuRow icon="exit" title="Leave Professional Basketball" opensDialog disabled={busy || !actionOpen} onClick={() => showDialog('leave')} />}
@@ -676,6 +716,12 @@ export function BasketballHistoryPage({ life, scope = 'all' }: { life: Life; sco
           { label: 'Participation', value: availabilityLabels[selection.availability] },
           { label: 'Team training sessions', value: selection.sessions },
           { label: 'Gross earnings received', value: money(selection.earnings) },
+          ...(selection.basketballCompetitions ? [{
+            label: 'Playoffs',
+            value: selection.basketballCompetitions.playoffs.qualified
+              ? `${basketballPlayoffStageLabels[selection.basketballCompetitions.playoffs.stage]} (${selection.basketballCompetitions.playoffs.played} GP)`
+              : 'Failed to Qualify',
+          }] : []),
         ]} />
         <PageMeter label="Performance" value={selection.performance} />
         <BasketballSeasonDetails stats={selection.basketball} leagueName={basketballLeague(selectedTeam.league)!.name} />

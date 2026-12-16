@@ -5,6 +5,10 @@ import type { FootballPosition } from '../data/footballWorld.ts';
 import type { City } from '../data/geography.ts';
 import type { Life } from './types.ts';
 import type { ClubCompetitions, FootballClubTeam, FootballEnrichmentAction, FootballInjury, NationalCareer } from './footballEnrichmentTypes.ts';
+import type {
+  BasketballEnrichmentAction, BasketballInjury, BasketballInjuryHistoryEntry,
+  BasketballNationalCareer, BasketballSeasonCompetitions, BasketballTeamState,
+} from './basketballEnrichmentTypes.ts';
 
 export const sportsEndReasons = ['expired', 'left', 'retired', 'died', 'transferred'] as const;
 export const sportsAvailability = ['available', 'medical', 'unavailable'] as const;
@@ -76,7 +80,7 @@ export type BasketballDraftResult = {
   year: number; league: string; round: BasketballDraftRound | 'undrafted'; team?: string;
 };
 export type BasketballMarketOffer = SportsOffer & {
-  id: string; kind: 'renewal' | 'free-agent' | 'trade'; sourceStart?: number; release: boolean; interest: number;
+  id: string; kind: 'renewal' | 'free-agent' | 'trade' | 'international'; sourceStart?: number; release: boolean; interest: number;
 };
 export const basketballOfferId = (organization: string, year: number) => `basketball-offer:${year}:${organization}`;
 export const basketballMarketLimit = 3;
@@ -107,6 +111,10 @@ export type BasketballState = {
   youth?: BasketballYouthMembership;
   youthHistory?: BasketballYouthRecord[];
   scouting?: { year: number; city: City; position?: BasketballPosition; interests: BasketballInterest[] };
+  national?: BasketballNationalCareer;
+  injury?: BasketballInjury;
+  injuryHistory?: BasketballInjuryHistoryEntry[];
+  team?: BasketballTeamState;
 };
 
 export type SportsSeason = {
@@ -115,6 +123,7 @@ export type SportsSeason = {
   football?: FootballSeasonStats;
   basketball?: BasketballSeasonStats;
   competitions?: ClubCompetitions;
+  basketballCompetitions?: BasketballSeasonCompetitions;
 };
 
 export const academyEndReasons = ['graduated', 'released', 'left', 'relocated', 'died'] as const;
@@ -158,13 +167,14 @@ export type BasketballAction =
   | { type: 'basketball-position'; position: BasketballPosition }
   | { type: 'basketball-train'; focus?: BasketballTrainingFocus }
   | { type: 'basketball-draft'; league: string }
-  | ({ type: 'basketball-negotiate'; offer: string; revision: 0 } & FootballNegotiation)
-  | { type: 'basketball-market-offer'; offer: string; revision: 0 | 1; accept: boolean }
+  | ({ type: 'basketball-negotiate'; offer: string; revision: 0; members?: string[] } & FootballNegotiation)
+  | { type: 'basketball-market-offer'; offer: string; revision: 0 | 1; accept: boolean; members?: string[] }
   | { type: 'basketball-trade-request' }
   | { type: 'basketball-youth-tryout'; team: string }
   | { type: 'basketball-youth-offer'; team: string; year: number; accept: boolean }
   | { type: 'basketball-youth-train' }
-  | { type: 'basketball-youth-leave' };
+  | { type: 'basketball-youth-leave' }
+  | BasketballEnrichmentAction;
 export type FootballDevelopmentAction =
   | { type: 'football-position'; position: FootballPosition }
   | { type: 'football-academy-trial'; club: string }

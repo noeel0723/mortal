@@ -3,7 +3,7 @@ import {
   countryBasketballLeagues, draftLeagueForCountry,
 } from '../data/basketballWorld.ts';
 import type { BasketballTeam } from '../data/basketballWorld.ts';
-import { countryOf } from '../data/geography.ts';
+import { countryIds, countryOf } from '../data/geography.ts';
 import { professionalSports } from '../data/professionalSports.ts';
 import { money } from '../i18n/en.ts';
 import {
@@ -12,8 +12,10 @@ import {
 } from './basketballCareer.ts';
 import { basketballDevelopmentSummary, basketballInterest } from './basketballDevelopment.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
+import { hasMoveDecision, requiresEvidence } from './immigrationEvidence.ts';
 import { clamp } from './journal.ts';
 import { activeCaseIssue } from './justice.ts';
+import { emigrationQuote } from './migration.ts';
 import { relocationIssue } from './relocation.ts';
 import { skillRandom } from './skills.ts';
 import {
@@ -161,10 +163,24 @@ export function performBasketballDraft(life: Life, entryIssues: readonly string[
   return null;
 }
 
+export function foreignBasketballMove(life: Life, team: BasketballTeam, releasingContract?: number, members: string[] = []) {
+  const application = life.international?.applications.findLast((entry) => entry.city === team.city &&
+    entry.origin === countryOf(life.character.city) && hasMoveDecision(entry) &&
+    entry.pathway !== 'employment' && entry.pathway !== 'education' && !requiresEvidence(entry));
+  const quote = application && emigrationQuote(life, application, members, [], undefined, releasingContract);
+  return {
+    application,
+    quote,
+    issue: quote ? quote.issue :
+      'An approved returning, independent, or family residence application for this city is required. Apply through International Relocation.',
+  };
+}
+
 export function basketballMarketOfferIssue(
   life: Life,
   offer: BasketballMarketOffer,
   participationIssue?: string,
+  members: string[] = [],
 ) {
   const career = life.sports;
   const state = career?.basketball;
@@ -177,18 +193,40 @@ export function basketballMarketOfferIssue(
   }
   const active = currentSportsContract(life);
   if (active && active.sport !== 'basketball') return 'End your current professional sports contract first.';
+  const source = career.contracts.findLast((c) => c.sport === 'basketball');
+  const home = countryOf(life.character.city);
+  const foreign = team.country !== home;
+
   if (offer.kind === 'trade') {
-    if (!active || active.sport !== 'basketball' || !offer.release || active.organization === team.id) {
+    if (foreign || !active || active.sport !== 'basketball' || !offer.release || offer.sourceStart !== active.start ||
+        active.start >= life.year || active.end <= life.year || active.organization === team.id) {
       return 'This trade proposal is no longer available.';
     }
+  } else if (offer.kind === 'renewal') {
+    if (active || foreign || offer.release || !offer.renewal || !source ||
+        source.ended?.reason !== 'expired' || source.ended.year !== life.year ||
+        source.organization !== team.id || offer.sourceStart !== source.start) {
+      return 'This renewal offer is no longer available.';
+    }
+  } else if (offer.kind === 'international') {
+    if (!foreign) return 'This overseas offer is no longer available.';
+    if (active) {
+      if (!offer.release || offer.sourceStart !== active.start || active.start >= life.year || active.end <= life.year || active.organization === team.id) {
+        return 'Your current team has not agreed to an international release.';
+      }
+    } else if (offer.release || career.contracts.some((c) => c.start === life.year)) {
+      return 'You already signed a professional sports contract this year.';
+    }
   } else {
-    if (active) return 'You already have an active professional contract.';
+    if (active || foreign || offer.release) return 'This free-agent offer is no longer available.';
     if (career.contracts.some((c) => c.start === life.year)) return 'You already signed a professional sports contract this year.';
   }
-  const home = countryOf(life.character.city);
-  if (team.country !== home) return 'International basketball transfers are not available yet.';
+
   const restriction = activeCaseIssue(life) ?? participationIssue;
   if (restriction) return restriction;
+  if (foreign) {
+    return foreignBasketballMove(life, team, offer.release ? offer.sourceStart : undefined, members).issue;
+  }
   return team.city === life.character.city
     ? null
     : relocationIssue(life, team.city, offer.release ? offer.sourceStart : undefined);
@@ -393,43 +431,62 @@ export function openBasketballMarket(life: Life, availability: SportsAvailabilit
     }
   }
 
-  // 2. Domestic Free Agency (no active contract) OR Domestic Trade Proposals (active contract).
+  // 2. Domestic Free Agency / Trade Proposals AND Overseas Opportunities.
   if (availability === 'available' && (!justCompleted || (lastSeason.availability === 'available' && (stats?.played ?? 0) > 0))) {
     const requestedTrade = active && state.tradeRequestYear === life.year - 1;
     const basketSeasonsCount = career.seasons.filter((s) => s.basketball).length;
+    const intlCaps = state.national?.seasons.reduce((sum, s) => sum + s.records.reduce((n, r) => n + r.played, 0), 0) ?? 0;
+    const prevLeague = basketballLeague(previousTeam.league)!;
     const judgment = profile.overall * .46 + recentRating * .26 + profile.reputation * .18 + playRate * 7 +
-      Math.min(5, basketSeasonsCount) - absenceYears * 5.5 - Math.max(0, life.character.age - 31) * 1.0 +
-      (requestedTrade ? 5 : 0);
+      Math.min(5, basketSeasonsCount) + Math.min(4, intlCaps * .25) - absenceYears * 5.5 -
+      Math.max(0, life.character.age - 31) * 1.0 + (requestedTrade ? 5 : 0);
 
-    const candidates = countryBasketballLeagues(home).flatMap((l) => l.teams).flatMap((id) => {
+    const domesticTeams = countryBasketballLeagues(home).flatMap((l) => l.teams);
+    const foreignTeams = (profile.reputation >= 40 || intlCaps >= 3 || prevLeague.reputation >= 66)
+      ? countryIds.filter((c) => c !== home).flatMap((c) => countryBasketballLeagues(c).flatMap((l) => l.teams))
+      : [];
+
+    const candidates = [...domesticTeams, ...foreignTeams].flatMap((id) => {
       if (id === previousTeam.id && (active || expired)) return [];
       const team = basketballTeam(id)!;
+      const isForeign = team.country !== home;
       const random = skillRandom(life.seed, `basketball-market:${life.year}:${source.start}:${id}`);
       const need = basketballTeamPositionNeed(id, life.year);
       const fit = need === position ? 5 : basketballPositions[need].group === group ? 2 : 0;
-      const upward = Math.max(0, previousTeam.level - team.level) * 4;
-      const edge = judgment - team.difficulty + fit - upward + random.integer(-9, 8);
+      const leagueGap = Math.max(0, basketballLeague(team.league)!.reputation - prevLeague.reputation) * .18;
+      const foreignBar = isForeign ? 4 + leagueGap - Math.min(4, intlCaps * .3) : Math.max(0, previousTeam.level - team.level) * 4;
+      const edge = judgment - team.difficulty + fit - foreignBar + random.integer(-9, 8);
       const score = Math.round(clamp(60 + edge));
-      if (edge < -9 || random.next() > (active ? .42 : .55)) return [];
+      const appearChance = isForeign ? (active ? .14 : .22) : (active ? .42 : .55);
+      if (edge < -8 || random.next() > appearChance) return [];
       const releaseAgreed = !active || edge + random.integer(-4, 8) >= (requestedTrade ? -1 : 3 + Math.max(0, source.end - life.year - 1) * 4);
-      const formal = edge >= 1 && releaseAgreed && random.next() < bounded((active ? .36 : .44) + edge * .025);
-      return [{ team, score, formal }];
+      const formal = edge >= (isForeign ? 3 : 1) && releaseAgreed && random.next() < bounded((isForeign ? .28 : active ? .36 : .44) + edge * .025);
+      return [{ team, score, formal, isForeign }];
     }).sort((a, b) => b.score - a.score || a.team.id.localeCompare(b.team.id));
 
     let moves = 0;
     for (const candidate of candidates) {
       if (candidate.formal && moves < 2 && offers.length < basketballMarketLimit) {
-        offers.push(makeOffer(candidate.team, active ? 'trade' : 'free-agent', candidate.score));
+        const kind: BasketballMarketOffer['kind'] = candidate.isForeign ? 'international' : active ? 'trade' : 'free-agent';
+        offers.push({
+          ...makeOffer(candidate.team, kind, candidate.score),
+          ...(kind === 'international' && active ? { sourceStart: source.start, release: true } : {}),
+        });
         moves++;
       } else if (interest.length < basketballMarketLimit) {
         interest.push({ organization: candidate.team.id, score: candidate.score });
       }
     }
     if (moves) {
-      const names = offers.filter((o) => o.kind !== 'renewal').map((o) => basketballTeam(o.organization)!.name);
+      const moved = offers.filter((o) => o.kind !== 'renewal');
+      const names = moved.map((o) => {
+        const t = basketballTeam(o.organization)!;
+        return o.kind === 'international' ? `${t.name} (${t.countryName})` : t.name;
+      });
+      const hasOverseas = moved.some((o) => o.kind === 'international');
       stories.push(active
-        ? `${names.join(' and ')} expressed trade interest and submitted ${names.length === 1 ? 'an offer' : 'offers'} for the upcoming season.`
-        : `${names.join(' and ')} made ${names.length === 1 ? 'a free-agent contract offer' : 'free-agent contract offers'} for the coming season.`);
+        ? `${names.join(' and ')} expressed ${hasOverseas ? 'transfer' : 'trade'} interest and submitted ${names.length === 1 ? 'an offer' : 'offers'} for the upcoming season.`
+        : `${names.join(' and ')} made ${names.length === 1 ? 'an overseas/free-agent contract offer' : 'contract offers'} for the coming season.`);
     }
   }
 
