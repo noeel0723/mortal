@@ -39,12 +39,16 @@ export const activeFor = (life: Life, id: string) => life.social.romances.some((
 export const agreementFor = (life: Life, id: string): Agreement => relationshipState(life, id)?.agreement ?? 'legacy';
 const earlyStatus = (status: Romance['status']) => status === 'getting-to-know' || status === 'interest';
 export const earlyConnection = (life: Life, id: string) => life.social.romances.some((entry) => entry.person === id && earlyStatus(entry.status));
-export const communicationEnded = (life: Life, id: string) => life.social.profiles[id]?.casualContact === 'closed' ||
-  life.social.romances.some((entry) => entry.person === id && entry.status === 'contact-ended');
+export const sharesChildWith = (life: Life, id: string) =>
+  Object.values(life.social.parents).some((parents) => parents.includes('self') && parents.includes(id)) ||
+  !!life.social.pregnancies?.some(({ mother, father }) => (mother === 'self' && father === id) || (father === 'self' && mother === id));
+export const communicationEnded = (life: Life, id: string) => !sharesChildWith(life, id) &&
+  (life.social.profiles[id]?.casualContact === 'closed' ||
+    life.social.romances.some((entry) => entry.person === id && entry.status === 'contact-ended'));
 export const casualConnection = (life: Life, id: string) => life.social.profiles[id]?.casualContact === 'connected';
 export const knownRelationship = (life: Life, person: Contact) => hasMetPlayer(life, person.id) && !communicationEnded(life, person.id) &&
   (isFamily(life, person.id) || activeFor(life, person.id) || earlyConnection(life, person.id) || casualConnection(life, person.id) ||
-    ('friend' in person && person.friend && friendshipStage(life, person) !== 'former'));
+    sharesChildWith(life, person.id) || ('friend' in person && person.friend && friendshipStage(life, person) !== 'former'));
 
 export function stateFor(life: Life, id: string): RelationshipState {
   return life.social.relationships[id] ??= { agreement: 'legacy', conflicts: [], memories: [], milestones: {} };

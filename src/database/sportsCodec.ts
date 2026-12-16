@@ -1,11 +1,11 @@
 import { professionalSports, sportsOrganization } from '../data/professionalSports.ts';
-import { basketballTeam, isBasketballPosition } from '../data/basketballWorld.ts';
+import { basketballLeague, basketballTeam, isBasketballPosition } from '../data/basketballWorld.ts';
 import { footballClub, isFootballPosition } from '../data/footballWorld.ts';
 import { countryOf, isCity } from '../data/geography.ts';
 import {
-  academyEndReasons, academyEvaluations, basketballAttributes, basketballRoles, footballAttributes,
-  footballInterestLevels, footballMarketLimit, footballOfferId, isSportRetired, sportsAvailability,
-  sportsEndReasons, sportsTrainingLimit, squadRoles,
+  academyEndReasons, academyEvaluations, basketballAttributes, basketballMarketLimit, basketballOfferId,
+  basketballRoles, footballAttributes, footballInterestLevels, footballMarketLimit, footballOfferId,
+  isSportRetired, sportsAvailability, sportsEndReasons, sportsTrainingLimit, squadRoles,
 } from '../engine/sportsTypes.ts';
 import type { Life } from '../engine/types.ts';
 import type { SportsTerms } from '../engine/sportsTypes.ts';
@@ -46,6 +46,10 @@ function validBasketballSeason(value: unknown, position: SportsTerms['position']
       !integer(value.rebounds, 0, value.played * 30) || !integer(value.assists, 0, value.played * 25) ||
       !integer(value.steals, 0, value.played * 10) || !integer(value.blocks, 0, value.played * 12) ||
       !integer(value.turnovers, 0, value.played * 15)) return false;
+  const hasTeamResult = value.leagueTeams !== undefined || value.teamWins !== undefined ||
+    value.teamLosses !== undefined || value.finish !== undefined;
+  if (hasTeamResult && (!integer(value.leagueTeams, 6, 30) || !integer(value.teamWins, 0, value.games) ||
+      value.teamLosses !== value.games - value.teamWins || !integer(value.finish, 1, value.leagueTeams))) return false;
   return value.points === (value.fgm - value.tpm) * 2 + value.tpm * 3 + value.ftm;
 }
 
@@ -58,9 +62,47 @@ function validBasketballState(life: Life, value: unknown, first: number, active:
   const youthLast = character.birthYear + youth.maxAge;
   const retired = isSportRetired(life, 'basketball');
   if (value.lastTryout !== undefined && !integer(value.lastTryout, first, year)) return false;
+  if (value.tradeRequestYear !== undefined && !integer(value.tradeRequestYear, first, year)) return false;
+  const draft = value.lastDraft;
+  if (draft !== undefined) {
+    if (!object(draft) || !integer(draft.year, first, year) || typeof draft.league !== 'string' ||
+        basketballLeague(draft.league)?.recruitment !== 'draft' ||
+        (draft.round !== 'first' && draft.round !== 'second' && draft.round !== 'undrafted')) return false;
+    if (draft.round === 'undrafted' ? draft.team !== undefined :
+      (typeof draft.team !== 'string' || basketballTeam(draft.team)?.league !== draft.league)) return false;
+  }
   const activeBasket = active?.sport === 'basketball' ? active : undefined;
   if (value.training !== undefined && (!activeBasket || !object(value.training) ||
       value.training.year !== year || !integer(value.training.sessions, 1, sportsTrainingLimit))) return false;
+
+  const market = value.market;
+  if (market !== undefined) {
+    const home = countryOf(character.city);
+    if (!object(market) || market.year !== year || retired || hasOffer || character.causeOfDeath ||
+        (active && !activeBasket) || !Array.isArray(market.offers) || market.offers.length > basketballMarketLimit ||
+        !Array.isArray(market.interest) || market.interest.length > basketballMarketLimit) return false;
+    const seen = new Set<string>();
+    for (const offer of market.offers) {
+      if (!validTerms(offer, first, year) || offer.sport !== 'basketball' || offer.start !== year ||
+          offer.id !== basketballOfferId(offer.organization, year) || !isBasketballPosition(offer.position) ||
+          !rating(offer.interest) || !rating(offer.performance) ||
+          (offer.negotiated !== undefined && offer.negotiated !== true) ||
+          seen.has(offer.organization) || basketballTeam(offer.organization)?.country !== home) return false;
+      if (offer.kind === 'renewal') {
+        if (activeBasket || offer.release !== false || offer.renewal !== true) return false;
+      } else if (offer.kind === 'free-agent') {
+        if (activeBasket || offer.release !== false || offer.renewal !== false) return false;
+      } else if (offer.kind === 'trade') {
+        if (!activeBasket || offer.organization === activeBasket.organization || offer.release !== true || offer.renewal !== false) return false;
+      } else return false;
+      seen.add(offer.organization);
+    }
+    for (const item of market.interest) {
+      if (!object(item) || typeof item.organization !== 'string' || seen.has(item.organization) ||
+          basketballTeam(item.organization)?.country !== home || !rating(item.score)) return false;
+      seen.add(item.organization);
+    }
+  }
 
   const youthTrial = value.lastYouthTryout;
   if (youthTrial !== undefined && (!object(youthTrial) || typeof youthTrial.team !== 'string' ||
@@ -275,12 +317,14 @@ export function validateSportsCareer(life: Life) {
           (ended.reason === 'died' && (!character.causeOfDeath || ended.year !== year))) return false;
       if (ended.reason === 'transferred') {
         const next = state.contracts[index + 1];
-        if (!validTerms(next, first, year) || ended.year <= value.start || ended.year >= value.end ||
+        if (!validTerms(next, first, year) || next.sport !== value.sport || ended.year <= value.start || ended.year >= value.end ||
             next.start !== ended.year || next.organization === value.organization) return false;
-        const formerClub = footballClub(value.organization)!;
-        const destination = footballClub(next.organization)!;
-        if (destination.country !== formerClub.country && !life.international?.moves.some((move) => move.year === ended.year &&
-          isCity(move.origin) && countryOf(move.origin) === formerClub.country && move.destination === destination.city)) return false;
+        const formerOrg = sportsOrganization(value.organization)!;
+        const destination = sportsOrganization(next.organization)!;
+        if (value.sport === 'basketball') {
+          if (destination.country !== formerOrg.country) return false;
+        } else if (destination.country !== formerOrg.country && !life.international?.moves.some((move) => move.year === ended.year &&
+          isCity(move.origin) && countryOf(move.origin) === formerOrg.country && move.destination === destination.city)) return false;
       }
       previousEnd = ended.year;
     }
@@ -344,13 +388,20 @@ export function validateSportsCareer(life: Life) {
   if (latest?.ended?.reason === 'retired' && !isSportRetired(life, latest.sport)) return false;
   if (state.offer !== undefined) {
     const offer = state.offer;
+    const offerOrg = object(offer) && typeof offer.organization === 'string' ? sportsOrganization(offer.organization) : undefined;
+    const isDraftOffer = object(offer) && offer.sport === 'basketball' && (offer.draftRound === 'first' || offer.draftRound === 'second');
     if (active || character.causeOfDeath || !validTerms(offer, first, year) || offer.start !== year ||
         !integer(offer.performance, 0, 100) || typeof offer.renewal !== 'boolean' ||
         (offer.negotiated !== undefined && offer.negotiated !== true) ||
-        sportsOrganization(offer.organization)?.city !== character.city) return false;
+        (offer.draftRound !== undefined && !isDraftOffer) ||
+        (isDraftOffer ? offerOrg?.country !== countryOf(character.city) : offerOrg?.city !== character.city)) return false;
     if (offer.sport === 'basketball') {
-      const basketLast = object(state.basketball) ? state.basketball.lastTryout : undefined;
-      if (offer.renewal ? latest?.sport !== 'basketball' || latest.ended?.reason !== 'expired' || latest.ended.year !== year || latest.organization !== offer.organization :
+      const basketState = object(state.basketball) ? state.basketball : undefined;
+      const basketLast = basketState?.lastTryout;
+      const draft = object(basketState?.lastDraft) ? basketState.lastDraft : undefined;
+      if (isDraftOffer) {
+        if (offer.renewal || draft?.year !== year || draft.team !== offer.organization || draft.round !== offer.draftRound) return false;
+      } else if (offer.renewal ? latest?.sport !== 'basketball' || latest.ended?.reason !== 'expired' || latest.ended.year !== year || latest.organization !== offer.organization :
         basketLast !== year) return false;
     } else if (offer.renewal ? latest?.ended?.reason !== 'expired' || latest.ended.year !== year || latest.organization !== offer.organization :
       state.lastTrial !== year) return false;

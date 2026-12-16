@@ -11,6 +11,7 @@ import { customizeBirthGenetics } from './geneticInheritance.ts';
 import { advanceCareer, answerRecruitment, applyCareerEffect, closeCareerYear, endEmployment, performCareerAction, studyWorkload } from './career.ts';
 import { endSportsOnDeath, performSportsAction, sportsEntryIssues, sportsParticipation, sportsSeasonTitle } from './sportsCareer.ts';
 import { openFootballMarket } from './footballContracts.ts';
+import { openBasketballMarket } from './basketballContracts.ts';
 import { activeFootballInjury, finishFootballRecovery } from './footballInjury.ts';
 import { reviewNationalSelection } from './footballNational.ts';
 import { reflectFootballCoachInteraction } from './footballTeam.ts';
@@ -144,6 +145,7 @@ const importantYearlyNotices = new Set([
   'Academy graduation', 'Academy place lost', 'Academy evaluation', 'Professional trial invitation', 'Scouting interest',
   'Youth basketball completed', 'Youth program place lost', 'Youth basketball evaluation', 'Basketball tryout invitation', 'Basketball scouting interest',
   'Football contract window',
+  'Basketball free agency', 'Basketball trade market', 'First-Round Selection', 'Second-Round Selection', 'Went Undrafted',
   'Football injury', 'Football recovery', 'Lasting football impact', 'Football honors',
   'International debut', 'International representation committed', 'National selection changed',
 ]);
@@ -416,6 +418,7 @@ function ageUp(life: Life) {
   advanceImmigration(life);
   reviewNationalSelection(life);
   if (life.sports?.contracts.at(-1)?.sport === 'football') openFootballMarket(life, sportsParticipation(life, 'football').status);
+  if (life.sports?.contracts.some((c) => c.sport === 'basketball')) openBasketballMarket(life, sportsParticipation(life, 'basketball').status);
   advanceFootballDevelopment(life, couldAttendAcademy, sportsEntryIssues(life, 'football', false).length === 0);
   advanceBasketballDevelopment(life, couldAttendBasketballYouth, sportsEntryIssues(life, 'basketball', false).length === 0);
   advanceWorkplace(life);
@@ -526,7 +529,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
   if (previous.character.causeOfDeath) return { error: 'This life has already ended.' };
   if (previous.pending && action.type !== 'choose') return { error: 'Resolve the pending decision first.' };
   if (previous.sports?.offer && (action.type === 'age' || (!previous.pending && !previous.notices.length &&
-      action.type !== 'sports-offer' && action.type !== 'sports-negotiate'))) {
+      action.type !== 'sports-offer' && action.type !== 'sports-negotiate' && action.type !== 'basketball-negotiate'))) {
     return { error: 'Respond to the sports contract offer first.' };
   }
   if (previous.sports?.football?.academyOffer &&
@@ -545,7 +548,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     return { error: 'Respond to the national team call-up first.' };
   }
   const decliningSportsOffer = (action.type === 'sports-offer' || action.type === 'football-academy-offer' ||
-    action.type === 'basketball-youth-offer' || action.type === 'football-market-offer') && !action.accept;
+    action.type === 'basketball-youth-offer' || action.type === 'football-market-offer' || action.type === 'basketball-market-offer') && !action.accept;
   const footballWithdrawal = (action.type === 'sports-leave' && action.retire) ||
     (action.type === 'football-call-up' && !action.accept) || action.type === 'football-international-retire';
   const custodyIssue = decliningSportsOffer || footballWithdrawal || action.type === 'football-academy-leave' || action.type === 'basketball-youth-leave' ? undefined :
@@ -562,6 +565,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     case 'football-position': case 'football-academy-trial': case 'football-academy-offer':
     case 'football-academy-train': case 'football-academy-leave':
     case 'basketball-position': case 'basketball-train':
+    case 'basketball-draft': case 'basketball-negotiate': case 'basketball-market-offer': case 'basketball-trade-request':
     case 'basketball-youth-tryout': case 'basketball-youth-offer':
     case 'basketball-youth-train': case 'basketball-youth-leave': {
       const issue = performSportsAction(life, action);
@@ -1087,6 +1091,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     reconcileFootballLocation(life);
     reconcileBasketballLocation(life);
     if (life.sports) delete life.sports.market;
+    if (life.sports?.basketball) delete life.sports.basketball.market;
   }
   return { life };
 }
@@ -1120,6 +1125,7 @@ function structuredCloneLife(life: Life): Life {
       ...(life.sports.retiredSports && { retiredSports: { ...life.sports.retiredSports } }),
       ...(life.sports.professional && { professional: { ...life.sports.professional } }),
       ...(life.sports.basketball && { basketball: { ...life.sports.basketball,
+        ...(life.sports.basketball.market && { market: { ...life.sports.basketball.market } }),
         ...(life.sports.basketball.youth && { youth: { ...life.sports.basketball.youth } }),
         ...(life.sports.basketball.professional && { professional: { ...life.sports.basketball.professional } }) } }),
       ...(life.sports.market && { market: { ...life.sports.market } }),

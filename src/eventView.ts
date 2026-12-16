@@ -4,13 +4,15 @@ import { professionalSports, sportsOrganization } from './data/professionalSport
 import { basketballLeague, basketballPositionLabel, basketballTeam } from './data/basketballWorld.ts';
 import { footballClub, footballLeague, footballPositionLabel } from './data/footballWorld.ts';
 import { basketballContractPosition } from './engine/basketballCareer.ts';
+import { basketballContractDurations, basketballOfferRevision } from './engine/basketballContracts.ts';
 import { basketballYouthOfferIssue } from './engine/basketballDevelopment.ts';
+import { relocationQuote } from './engine/relocation.ts';
 import { sportsOfferIssue } from './engine/sportsCareer.ts';
 import { footballContractDurations, footballOfferRevision } from './engine/footballContracts.ts';
 import { footballContractPosition } from './engine/footballPerformance.ts';
 import { nationalFootballTeam, competitionName } from './data/footballCompetitions.ts';
 import { nationalFootballIssue } from './engine/footballNational.ts';
-import { footballOfferId } from './engine/sportsTypes.ts';
+import { basketballOfferId, footballOfferId } from './engine/sportsTypes.ts';
 import { academyOfferIssue } from './engine/footballDevelopment.ts';
 import type { PetBreedId, PetCoatVariant, PetSpecies } from './data/petBreeds.ts';
 import { isSkillId, skills } from './data/skills.ts';
@@ -521,26 +523,43 @@ export function eventPopup(life: Life): EventPopup | undefined {
     if (offer.sport === 'basketball') {
       const team = basketballTeam(offer.organization)!;
       const league = basketballLeague(team.league)!;
-      const offerAction = (accept: boolean): Action => ({ type: 'sports-offer', start: offer.start, revision: 0, accept });
+      const revision = basketballOfferRevision(offer);
+      const id = basketballOfferId(offer.organization, offer.start);
+      const moving = team.city !== life.character.city;
+      const offerAction = (accept: boolean): Action => ({ type: 'sports-offer', start: offer.start, revision, accept });
+      const negotiate = (years?: number): Action => years === undefined
+        ? { type: 'basketball-negotiate', offer: id, revision: 0, request: 'salary' }
+        : { type: 'basketball-negotiate', offer: id, revision: 0, request: 'duration', years };
       return {
-        presentation: 'decision', key: `basketball-offer:${offer.organization}:${offer.start}`,
-        title: offer.renewal ? 'Contract Renewal' : 'Professional Contract Offer',
+        presentation: 'decision', key: `${id}:${revision}`,
+        title: offer.draftRound ? 'Draft Rookie Contract' : offer.renewal ? 'Contract Renewal' : 'Professional Contract Offer',
         category: { label: 'Professional Sports', icon: sport.icon },
-        text: offer.renewal ? `${team.name} offered to keep you for another term.` :
-          `${team.name} offered you a full-time professional basketball contract in ${team.city}.` +
-          (life.career.current ? ' Accepting ends your current job. Its record and any final pay stay in your career history.' : ''),
+        text: offer.draftRound
+          ? `${team.name} selected you in the ${offer.draftRound} round and offered you a professional contract in ${team.city}.` +
+            (moving ? ' Accepting moves you to rented housing in the destination city.' : '')
+          : offer.renewal ? `${team.name} offered to keep you for another term.` :
+            `${team.name} offered you a full-time professional basketball contract in ${team.city}.` +
+            (life.career.current ? ' Accepting ends your current job. Its record and any final pay stay in your career history.' : ''),
         profileRows: [
           { label: 'Team', value: `${team.name} · ${team.city}` },
           { label: 'League', value: `${league.name} · ${league.division}` },
+          ...(offer.draftRound ? [{ label: 'Draft selection', value: offer.draftRound === 'first' ? 'First Round' : 'Second Round' }] : []),
           { label: 'Position', value: basketballPositionLabel(basketballContractPosition(life, offer)) },
           { label: 'Annual salary', value: money(offer.salary) },
           { label: 'Term', value: `${offer.end - offer.start} ${offer.end - offer.start === 1 ? 'year' : 'years'} · ${offer.start}–${offer.end}` },
           { label: 'Weekly commitment', value: `${sport.contract.weeklyHours} hours` },
+          ...(moving ? [{ label: 'Relocation cost', value: money(relocationQuote(life, team.city)) }] : []),
           { label: 'Payment', value: 'Paid after each season. Medical leave reduces pay.' },
           ...(issue ? [{ label: 'Availability', value: issue }] : []),
         ],
         actions: [
           { label: 'Accept Offer', icon: 'accept', action: offerAction(true), disabled: !!issue, destination: 'basketball-career' },
+          ...(!revision && !issue ? [
+            { label: 'Request Higher Salary', icon: 'bank' as const, action: negotiate() },
+            ...basketballContractDurations.filter((length) => length !== offer.end - offer.start).map((length) => ({
+              label: `Request ${length}-Year Term`, icon: 'calendar' as const, action: negotiate(length),
+            })),
+          ] : []),
           { label: 'Decline Offer', icon: 'decline', tone: 'quiet', action: offerAction(false) },
         ],
       };

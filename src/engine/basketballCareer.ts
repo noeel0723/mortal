@@ -267,6 +267,13 @@ export function performBasketballTryout(life: Life, entryIssues: readonly string
   const edge = score - evaluation.threshold;
   const chance = Math.max(.14, Math.min(.92, .54 + edge * .025 + (invited ? .10 : 0)));
   if (edge >= -7 && random.next() < chance) {
+    // Clear incompatible football market/scouting before creating a pending basketball offer.
+    delete career.market;
+    if (career.football) {
+      delete career.football.scouting;
+      delete career.football.academyOffer;
+    }
+    delete state.market;
     const years = edge >= 14 ? basketball.contract.maxYears : edge < 0 ? basketball.contract.minYears : basketball.contract.years;
     const { min, max } = basketballSalaryRange(life, team);
     const share = Math.max(0, Math.min(1, (edge + 7 + evaluation.experience) / 37));
@@ -393,13 +400,22 @@ export function basketballSigningStory(
   life: Life,
   team: BasketballTeam,
   contract: SportsContract,
-  context: { first: boolean; renewal: boolean; previousJob: boolean },
+  context: { first: boolean; renewal: boolean; trade?: boolean; draftRound?: 'first' | 'second'; previousJob: boolean },
 ) {
   const position = basketballPositions[basketballContractPosition(life, contract)].name.toLowerCase();
   const years = contract.end - contract.start;
   const term = `${years}-year deal at ${money(contract.salary)} a year`;
   const jobNote = context.previousJob ? ' I left my previous job to take the full-time contract.' : '';
   const key = `basketball-sign:${team.id}:${contract.start}`;
+  if (context.draftRound) {
+    return `I signed my rookie contract with ${team.name} in ${team.city} as a ${context.draftRound}-round draft selection (${position}) on a ${term}.${jobNote}`;
+  }
+  if (context.trade) {
+    return pick(life.seed, key, [
+      `I completed a domestic trade to ${team.name} in ${team.city}, signing a ${term} as a ${position}.`,
+      `I joined ${team.name} in ${team.city} via trade on a ${term}, stepping into a new rotation as a ${position}.`,
+    ]) + jobNote;
+  }
   if (context.renewal) {
     return `I renewed my basketball contract with ${team.name} in ${team.city} on a ${term}.${jobNote}`;
   }
@@ -502,6 +518,17 @@ export function projectBasketballSeason(
     ? Math.max(0, Math.round(per36 * baseTov * cap(1.22 - attributes.ballHandling * .0048, .55, 1.45) * random.integer(85, 115) / 100))
     : 0;
 
+  const contribution = cap(((rating ?? 63) - 63) * (played / league.games) * .32, -5, 6);
+  const teamScore = round(team.strength * .78 + 12 + contribution + random.integer(-14, 14));
+  const winPct = cap(.20 + (teamScore - 35) * .0092, .14, .84);
+  const teamWins = cap(Math.round(league.games * winPct), 0, league.games);
+  const teamLosses = league.games - teamWins;
+  const opponents = league.teams.filter((id) => id !== team.id);
+  const finish = 1 + Array.from({ length: league.teamsCount - 1 }, (_, index) => {
+    const rival = opponents[index] ? basketballTeam(opponents[index]!)!.strength : league.difficulty + random.integer(-16, 12);
+    return rival * .78 + 12 + random.integer(-14, 14);
+  }).filter((score) => score > teamScore).length;
+
   const nextTrust = round(trust + (rating === undefined
     ? (availability === 'medical' ? -2 : -6)
     : (rating - 62) * .23 + (played / league.games - .45) * 4 + sessions * .7 + (life.character.attributes.discipline - 55) * .04));
@@ -515,6 +542,7 @@ export function projectBasketballSeason(
     position, overall, role, nextRole, trust: nextTrust, reputation: nextReputation,
     games: league.games, played, started, minutes, ...(rating !== undefined && { rating }),
     points, rebounds, assists, steals, blocks, turnovers, fga, fgm, tpa, tpm, fta, ftm,
+    leagueTeams: league.teamsCount, teamWins, teamLosses, finish,
   };
 
   return {
@@ -591,12 +619,21 @@ function basketballSeasonStory(
       ? ` The coaching staff moved me to a ${basketballRoleLabels[stats.nextRole].toLowerCase()} role for next season.`
       : '';
   const expiryNote = expires ? ' My contract expired at the end of the season.' : '';
-  const opener = (stats.rating ?? 0) >= 78 && stats.played >= Math.ceil(stats.games * .5)
-    ? `I had a standout ${year} season with ${team.name}.`
-    : (stats.rating ?? 70) <= 58 && stats.played > 0
-      ? `It was a challenging ${year} campaign with ${team.name}.`
-      : `My ${year} season with ${team.name} came to a close.`;
-  return `${opener} ${statLine} ${payNote}${roleNote}${expiryNote}`.trim();
+  const age = year - life.character.birthYear;
+  const prime = basketballPrime(life);
+  const recordNote = stats.teamWins !== undefined && stats.teamLosses !== undefined && stats.finish !== undefined && stats.leagueTeams !== undefined
+    ? ` ${team.name} finished ${stats.teamWins}–${stats.teamLosses} (${stats.finish} of ${stats.leagueTeams}).`
+    : '';
+  const opener = age <= 22 && (stats.rating ?? 0) >= 72 && stats.played >= Math.ceil(stats.games * .5)
+    ? `I enjoyed a breakthrough ${year} season with ${team.name}.`
+    : (stats.rating ?? 0) >= 78 && stats.played >= Math.ceil(stats.games * .5)
+      ? `I had a standout ${year} season with ${team.name}.`
+      : (stats.rating ?? 70) <= 58 && stats.played > 0
+        ? `It was a challenging ${year} campaign with ${team.name}.`
+        : age >= prime.to + 2 && stats.played > 0
+          ? `I completed another veteran season with ${team.name} in ${year}.`
+          : `My ${year} season with ${team.name} came to a close.`;
+  return `${opener}${recordNote} ${statLine} ${payNote}${roleNote}${expiryNote}`.replace(/\s+/g, ' ').trim();
 }
 
 export function settleBasketballSeason(

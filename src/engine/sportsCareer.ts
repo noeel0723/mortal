@@ -1,3 +1,4 @@
+import { countryOf } from '../data/geography.ts';
 import { policyForCity } from '../data/nationalPolicies.ts';
 import { localFootballClub, professionalSports, sportsOrganization } from '../data/professionalSports.ts';
 import type { ProfessionalSport } from '../data/professionalSports.ts';
@@ -8,6 +9,10 @@ import {
   basketballTryoutIssue, performBasketballPosition, performBasketballTraining, performBasketballTryout,
   projectBasketballSeason, registerBasketballPlayer, settleBasketballSeason,
 } from './basketballCareer.ts';
+import {
+  basketballMarketOfferIssue, basketballOfferRevision, negotiateBasketballTerms,
+  performBasketballDraft, performBasketballTradeRequest,
+} from './basketballContracts.ts';
 import { endBasketballDevelopmentOnDeath, performBasketballDevelopment } from './basketballDevelopment.ts';
 import { endFootballDevelopmentOnDeath, footballInterest, footballRecruitment, performFootballDevelopment, sportsReadiness } from './footballDevelopment.ts';
 import { footballOfferRevision, footballSalaryRange, foreignFootballMove, negotiateFootballTerms } from './footballContracts.ts';
@@ -32,7 +37,7 @@ import { emigrate } from './migration.ts';
 import { relocate, relocationIssue } from './relocation.ts';
 import { currentResidency } from './residency.ts';
 import { skillRandom, trainSkill, trainingIssue } from './skills.ts';
-import { currentSportContract, currentSportsContract, footballOfferId, isSportRetired, sportsTrainingLimit } from './sportsTypes.ts';
+import { basketballOfferId, currentSportContract, currentSportsContract, footballOfferId, isSportRetired, sportsTrainingLimit } from './sportsTypes.ts';
 import type { BasketballAttributes, FootballAttributes, FootballMarketOffer, SportsAction, SportsAvailability, SportsContract, SportsOffer, SportsSeason } from './sportsTypes.ts';
 import type { Life } from './types.ts';
 
@@ -100,10 +105,17 @@ export function sportsTrialIssue(life: Life, sport: ProfessionalSport, clubId?: 
 }
 
 export function sportsOfferIssue(life: Life, offer: SportsOffer) {
-  if (offer.start !== life.year || sportsOrganization(offer.organization)?.city !== life.character.city) return 'This offer is no longer available.';
+  const org = sportsOrganization(offer.organization);
+  const isDraft = offer.sport === 'basketball' && (offer.draftRound === 'first' || offer.draftRound === 'second');
+  if (!org || offer.start !== life.year) return 'This offer is no longer available.';
+  if (isDraft ? org.country !== countryOf(life.character.city) : org.city !== life.character.city) return 'This offer is no longer available.';
   if (currentSportsContract(life) || life.sports?.football?.academy || life.sports?.basketball?.youth) return 'You already have a sports commitment.';
   if (life.sports?.contracts.some((c) => c.start === life.year)) return 'You already signed a professional sports contract this year.';
-  if (!offer.renewal) return sportsEntryIssues(life, offer.sport, false)[0] ?? null;
+  if (!offer.renewal) {
+    const entry = sportsEntryIssues(life, offer.sport, false)[0];
+    if (entry) return entry;
+    return isDraft && org.city !== life.character.city ? relocationIssue(life, org.city) : null;
+  }
   if (life.character.causeOfDeath || life.career.retiredYear !== null || life.academic.enrollment) return 'You are no longer available for a full-time contract.';
   return activeCaseIssue(life) ?? sportsParticipation(life, offer.sport).issue ?? null;
 }
@@ -163,6 +175,7 @@ function closeContract(life: Life, reason: NonNullable<SportsContract['ended']>[
 export function endSportsOnDeath(life: Life) {
   closeContract(life, 'died');
   if (life.sports) delete life.sports.market;
+  if (life.sports?.basketball) delete life.sports.basketball.market;
   if (life.sports?.national) delete life.sports.national.call;
   endFootballDevelopmentOnDeath(life);
   endBasketballDevelopmentOnDeath(life);
@@ -180,8 +193,14 @@ function signSportsOffer(life: Life, offer: SportsOffer, transfer = false, forei
   };
   if (offer.sport === 'basketball') {
     const team = basketballTeam(offer.organization)!;
+    const previous = career.seasons.findLast((s) => s.basketball);
     career.contracts.push(contract);
     registerBasketballPlayer(life, contract);
+    if (offer.renewal && previous?.basketball && previous.year === life.year - 1) {
+      career.basketball!.professional!.coach = {
+        contractStart: contract.start, trust: previous.basketball.trust, role: previous.basketball.nextRole,
+      };
+    }
     delete career.offer;
     delete career.market;
     if (career.football) {
@@ -189,14 +208,18 @@ function signSportsOffer(life: Life, offer: SportsOffer, transfer = false, forei
       delete career.football.academyOffer;
     }
     if (career.basketball) {
+      delete career.basketball.market;
       delete career.basketball.scouting;
       delete career.basketball.youthOffer;
     }
     recordNotice(
       life,
       'career',
-      offer.renewal ? 'Contract renewed' : firstInSport ? 'Professional Debut' : 'Back in Professional Basketball',
-      basketballSigningStory(life, team, contract, { first: firstInSport, renewal: offer.renewal, previousJob }),
+      transfer ? 'Basketball trade completed' : offer.draftRound ? 'Rookie Contract Signed' :
+        offer.renewal ? 'Contract renewed' : firstInSport ? 'Professional Debut' : 'Back in Professional Basketball',
+      basketballSigningStory(life, team, contract, {
+        first: firstInSport, renewal: offer.renewal, trade: transfer, draftRound: offer.draftRound, previousJob,
+      }),
     );
     return;
   }
@@ -210,6 +233,7 @@ function signSportsOffer(life: Life, offer: SportsOffer, transfer = false, forei
   }
   if (career.football) delete career.football.scouting;
   if (career.basketball) {
+    delete career.basketball.market;
     delete career.basketball.scouting;
     delete career.basketball.youthOffer;
   }
@@ -239,6 +263,11 @@ export function performSportsAction(life: Life, action: SportsAction) {
       const edge = score - evaluation.threshold;
       const chance = Math.max(.14, Math.min(.92, .55 + edge * .025 + (invited ? .10 : 0)));
       if (edge >= -7 && random.next() < chance) {
+        if (career.basketball) {
+          delete career.basketball.market;
+          delete career.basketball.scouting;
+          delete career.basketball.youthOffer;
+        }
         const years = edge >= 14 ? sport.contract.maxYears : edge < 0 ? sport.contract.minYears : sport.contract.years;
         const { min, max } = footballSalaryRange(life, club);
         const share = Math.max(0, Math.min(1, (edge + 7 + evaluation.experience) / 37));
@@ -268,6 +297,10 @@ export function performSportsAction(life: Life, action: SportsAction) {
       }
       const issue = sportsOfferIssue(life, offer);
       if (issue) return issue;
+      if (offer.sport === 'basketball' && offer.draftRound && club.city !== life.character.city) {
+        const moveIssue = relocate(life, club.city);
+        if (moveIssue) return moveIssue;
+      }
       signSportsOffer(life, offer);
       return null;
     }
@@ -383,9 +416,12 @@ export function performSportsAction(life: Life, action: SportsAction) {
         }
       }
       if (sport === 'basketball') {
-        if (action.retire && career.basketball) {
-          delete career.basketball.scouting;
-          delete career.basketball.youthOffer;
+        if (career.basketball) {
+          delete career.basketball.market;
+          if (action.retire) {
+            delete career.basketball.scouting;
+            delete career.basketball.youthOffer;
+          }
         }
         const team = basketballTeam(latest.organization)!;
         const bSeasons = career.seasons.filter((s) => s.basketball);
@@ -409,6 +445,58 @@ export function performSportsAction(life: Life, action: SportsAction) {
       return performBasketballPosition(life, action.position);
     case 'basketball-train':
       return performBasketballTraining(life, sportsParticipation(life, 'basketball').issue, action.focus);
+    case 'basketball-draft':
+      return performBasketballDraft(life, sportsEntryIssues(life, 'basketball'), action.league);
+    case 'basketball-trade-request':
+      return performBasketballTradeRequest(life, sportsParticipation(life, 'basketball').issue);
+    case 'basketball-negotiate': {
+      const career = life.sports;
+      if (!career || life.notices.length || life.pending) return 'Finish the current event first.';
+      const global = career.offer;
+      const market = career.basketball?.market;
+      const listed = market?.offers.find((offer) => offer.id === action.offer);
+      const current = global && global.sport === 'basketball' && basketballOfferId(global.organization, global.start) === action.offer ? global : undefined;
+      if (!current && !listed) return 'This offer is no longer available.';
+      if (action.revision !== 0 || (current ?? listed)?.negotiated) return 'You already negotiated this offer.';
+      if (current) {
+        const issue = sportsOfferIssue(life, current);
+        if (issue) return issue;
+        const result = negotiateBasketballTerms(life, current, action);
+        if (result.issue) return result.issue;
+        if (result.revised) career.offer = result.revised;
+        else delete career.offer;
+      } else if (listed && market) {
+        const issue = basketballMarketOfferIssue(life, listed, sportsParticipation(life, 'basketball').issue);
+        if (issue) return issue;
+        const result = negotiateBasketballTerms(life, listed, action);
+        if (result.issue) return result.issue;
+        market.offers = market.offers.flatMap((offer) => offer === listed ? result.revised ? [result.revised] : [] : [offer]);
+      }
+      return null;
+    }
+    case 'basketball-market-offer': {
+      const career = life.sports;
+      const market = career?.basketball?.market;
+      const offer = market?.offers.find((item) => item.id === action.offer);
+      if (!career || !market || market.year !== life.year || !offer || action.revision !== basketballOfferRevision(offer) ||
+          life.pending || life.notices.length || career.offer) return 'This offer is no longer available.';
+      const team = basketballTeam(offer.organization)!;
+      if (!action.accept) {
+        market.offers = market.offers.filter((item) => item !== offer);
+        recordNotice(life, 'career', 'Contract declined', `I turned down the offer from ${team.name}.`);
+        return null;
+      }
+      const issue = basketballMarketOfferIssue(life, offer, sportsParticipation(life, 'basketball').issue);
+      if (issue) return issue;
+      // Atomic transition: if relocation fails, the caller discards the cloned turn.
+      if (offer.release) closeContract(life, 'transferred');
+      if (team.city !== life.character.city) {
+        const moveIssue = relocate(life, team.city);
+        if (moveIssue) return moveIssue;
+      }
+      signSportsOffer(life, offer, offer.kind === 'trade');
+      return null;
+    }
     case 'basketball-youth-tryout': case 'basketball-youth-offer':
     case 'basketball-youth-train': case 'basketball-youth-leave':
       return performBasketballDevelopment(life, action);

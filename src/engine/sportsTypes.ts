@@ -18,7 +18,10 @@ export type SportsContract = SportsTerms & {
   performance: number;
   ended?: { year: number; reason: typeof sportsEndReasons[number] };
 };
-export type SportsOffer = SportsTerms & { performance: number; renewal: boolean; negotiated?: true };
+export type BasketballDraftRound = 'first' | 'second';
+export type SportsOffer = SportsTerms & {
+  performance: number; renewal: boolean; negotiated?: true; draftRound?: BasketballDraftRound;
+};
 export const outfieldAttributes = ['pace', 'shooting', 'passing', 'dribbling', 'defending', 'physical'] as const;
 export const goalkeeperAttributes = ['diving', 'handling', 'kicking', 'reflexes', 'speed', 'positioning'] as const;
 export const footballAttributes = [...outfieldAttributes, ...goalkeeperAttributes] as const;
@@ -67,6 +70,20 @@ export type BasketballSeasonStats = {
   games: number; played: number; started: number; minutes: number; rating?: number;
   points: number; rebounds: number; assists: number; steals: number; blocks: number; turnovers: number;
   fga: number; fgm: number; tpa: number; tpm: number; fta: number; ftm: number;
+  leagueTeams?: number; teamWins?: number; teamLosses?: number; finish?: number;
+};
+export type BasketballDraftResult = {
+  year: number; league: string; round: BasketballDraftRound | 'undrafted'; team?: string;
+};
+export type BasketballMarketOffer = SportsOffer & {
+  id: string; kind: 'renewal' | 'free-agent' | 'trade'; sourceStart?: number; release: boolean; interest: number;
+};
+export const basketballOfferId = (organization: string, year: number) => `basketball-offer:${year}:${organization}`;
+export const basketballMarketLimit = 3;
+export type BasketballMarket = {
+  year: number;
+  offers: BasketballMarketOffer[];
+  interest: { organization: string; score: number }[];
 };
 export type BasketballInterest = { team: string; level: typeof footballInterestLevels[number] };
 export type BasketballYouthMembership = {
@@ -80,8 +97,11 @@ export type BasketballYouthRecord = Pick<BasketballYouthMembership, 'team' | 'jo
 export type BasketballState = {
   position?: BasketballPosition;
   lastTryout?: number;
+  lastDraft?: BasketballDraftResult;
+  tradeRequestYear?: number;
   training?: { year: number; sessions: number };
   professional?: BasketballProfessional;
+  market?: BasketballMarket;
   lastYouthTryout?: { team: string; year: number };
   youthOffer?: { team: string; year: number; rating: number };
   youth?: BasketballYouthMembership;
@@ -137,6 +157,10 @@ export type SportsCareer = {
 export type BasketballAction =
   | { type: 'basketball-position'; position: BasketballPosition }
   | { type: 'basketball-train'; focus?: BasketballTrainingFocus }
+  | { type: 'basketball-draft'; league: string }
+  | ({ type: 'basketball-negotiate'; offer: string; revision: 0 } & FootballNegotiation)
+  | { type: 'basketball-market-offer'; offer: string; revision: 0 | 1; accept: boolean }
+  | { type: 'basketball-trade-request' }
   | { type: 'basketball-youth-tryout'; team: string }
   | { type: 'basketball-youth-offer'; team: string; year: number; accept: boolean }
   | { type: 'basketball-youth-train' }

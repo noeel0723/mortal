@@ -27,7 +27,7 @@ import { localExpense } from './pricing.ts';
 import { findContact } from './school.ts';
 import { hasMetPlayer } from './introductions.ts';
 import { agreementFor, attraction, boundaryEvidence, communicationEnded, inPersonIssue, meaningfulTime, openConcern, recentConnections, relationshipEnded, relationshipEpisode, relationshipMemory,
-  repairRelationship, restartRelationship, responseScale, socialReturn, successfulContact, takingSpace, trackConnection, visibleConcerns } from './relationships.ts';
+  repairRelationship, restartRelationship, responseScale, sharesChildWith, socialReturn, successfulContact, takingSpace, trackConnection, visibleConcerns } from './relationships.ts';
 import type { RelationshipState } from './relationshipTypes.ts';
 import { pickStory, pickStoryTemplate } from './stories.ts';
 import type { StoryTemplate } from './stories.ts';
@@ -424,7 +424,8 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
   } else if (action.action === 'flirt') {
     const interest = attraction(life, person);
     const intention = datingIntent(life, person, 'date');
-    const chance = Math.min(90, interest + intention.adjustment);
+    const coparent = sharesChildWith(life, person.id);
+    const chance = Math.min(90, interest + intention.adjustment + (coparent ? 14 : 0));
     const returns = socialReturn(life, person.id, 'flirt');
     const unavailable = availability(life, person, { key: 'flirt', location: 'local' });
     if (unavailable) {
@@ -461,10 +462,11 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
     }
     const mutualInterest = attraction(life, person);
     const intention = datingIntent(life, person, proposing ? 'engage' : 'date');
+    const coparent = sharesChildWith(life, person.id);
     const history = Math.min(10, profile.conflicts * 2);
     const chance = Math.max(5, Math.min(88, mutualInterest * .64 + person.bond.trust * .19 + profile.traits.confidence * .16 -
-      person.bond.resentment * .25 - history - (proposing ? 16 : 0) + intention.adjustment));
-    const accepted = intention.allowed && mutualInterest > 0 && npcRandom(life, `advance:${person.id}`, life.year).next() * 100 < chance;
+      person.bond.resentment * .25 - history - (proposing ? 16 : 0) + intention.adjustment + (!proposing && coparent ? 14 : 0)));
+    const accepted = (intention.allowed || (!proposing && coparent)) && mutualInterest > 0 && npcRandom(life, `advance:${person.id}`, life.year).next() * 100 < chance;
     trackConnection(life, person.id, action.action);
     title = accepted ? proposing ? 'Engaged' : 'A First Date' : proposing ? 'Proposal Declined' : 'Date Declined';
     if (accepted && !proposing) {

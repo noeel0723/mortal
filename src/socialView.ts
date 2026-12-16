@@ -16,7 +16,7 @@ import { familyRelation, familyRole } from './engine/kinship.ts';
 import { allContacts, isFamily, npcProfile } from './engine/npcs.ts';
 import { intimacyIssue, isIntimacyContact } from './engine/intimacy.ts';
 import { activeFor, agreementFor, agreementLabels, canMeetRecreationally, careIssue, casualConnection, communicationEnded, concernLabels, counselingFee, earlyConnection, knownRelationship, relationshipCondition,
-  relationshipSatisfaction, relationshipState, togetherInPerson, visibleConcerns, visitFee } from './engine/relationships.ts';
+  relationshipSatisfaction, relationshipState, sharesChildWith, togetherInPerson, visibleConcerns, visitFee } from './engine/relationships.ts';
 import type { MemoryKind, RelationshipCareAction } from './engine/relationshipTypes.ts';
 import { findContact } from './engine/school.ts';
 import { hasMetPlayer } from './engine/introductions.ts';
@@ -122,6 +122,7 @@ export function socialRole(life: Life, person: Contact) {
   const relative = familyRole(life, person);
   if (relative) return relative;
   if (communicationEnded(life, person.id)) return 'Communication Ended';
+  if (sharesChildWith(life, person.id)) return 'Co-parent';
   const status = friendshipLabel(life, person);
   if (status !== 'Former Friend' && 'friend' in person && person.friend && !npcProfile(life, person).formerFriend) return status;
   if (relationship) return romanceLabels[relationship.status];

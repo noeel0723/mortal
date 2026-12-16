@@ -108,7 +108,7 @@ import { AppearancePage, Portrait, webFittedOutfitLabels } from './portraits';
 import { GiftPicker } from './giftPicker';
 import { DetailDialog } from './detailDialog';
 import { FootballCareerPage, ProfessionalSportsPage, SpecialCareersPage, SportsHistoryPage } from './sportsPages';
-import { BasketballCareerPage, BasketballHistoryPage, BasketballTeamsPage, BasketballYouthPage } from './basketballPages';
+import { BasketballCareerPage, BasketballHistoryPage, BasketballMarketPage, BasketballTeamsPage, BasketballYouthPage } from './basketballPages';
 import { FootballAcademyPage, FootballClubsPage } from './footballDevelopmentPages';
 import { FootballTransfersPage } from './footballProfessionalPages';
 import { FootballAchievementsPage, FootballCompetitionsPage, FootballInjuriesPage, FootballNationalPage, FootballTeamPage } from './footballEnrichmentPages';
@@ -153,6 +153,7 @@ export const pageTitles = {
   'basketball-career': 'Basketball',
   'basketball-youth': 'Youth Basketball',
   'basketball-teams': 'Basketball Teams',
+  'basketball-market': 'Contracts & Free Agency',
   'basketball-history': 'Basketball Career History',
   'sports-history': 'Sports Career History',
   'freelance-gigs': 'Freelance Gigs',
@@ -325,6 +326,7 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'basketball-career': 'professional-sports',
   'basketball-youth': 'basketball-career',
   'basketball-teams': 'basketball-career',
+  'basketball-market': 'basketball-career',
   'basketball-history': 'basketball-career',
   'football-clubs': 'football-career',
   'football-academy': 'football-career',
@@ -618,6 +620,7 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
     if (target === 'football-clubs' && value === 'scouting') return 'Scouting Interest';
     if (target === 'basketball-teams' && value === 'tryouts') return 'Professional Tryouts';
     if (target === 'basketball-teams' && value === 'scouting') return 'Scouting & Recruitment';
+    if (target === 'basketball-market') return currentSportsContract(life)?.sport === 'basketball' ? 'Trades & Team Interest' : 'Contracts & Free Agency';
     if (target === 'basketball-history' && value === 'seasons') return 'Season Statistics';
     if (target === 'basketball-history' && (value === 'youth-overview' || value?.startsWith('basketball-youth'))) return 'Youth Program History';
     if (target === 'sports-history' && value === 'seasons') return 'Season Records';
@@ -2694,6 +2697,8 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       const mode = detail === 'tryouts' || detail === 'scouting' ? detail : 'browse';
       return <BasketballTeamsPage key={mode} life={life} mode={mode} />;
     }
+    case 'basketball-market':
+      return <BasketballMarketPage life={life} go={go} />;
     case 'basketball-history': {
       const scope = detail === 'seasons' ? 'seasons' : detail === 'youth-overview' || detail?.startsWith('basketball-youth') ? 'youth' : 'all';
       return <BasketballHistoryPage life={life} scope={scope} />;

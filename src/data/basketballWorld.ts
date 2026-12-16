@@ -30,10 +30,12 @@ export const basketballLevelNames: Record<BasketballLevel, string> = {
 
 // Base annual salaries in cents before the local earnings factor is applied.
 const levelProfile = {
-  1: { reputation: [70, 90], strength: [68, 86], youth: [60, 84], difficulty: [63, 72], salary: [5_400_000, 10_500_000] },
-  2: { reputation: [48, 65], strength: [50, 65], youth: [44, 62], difficulty: [54, 62], salary: [2_600_000, 4_500_000] },
-  3: { reputation: [30, 46], strength: [36, 50], youth: [26, 44], difficulty: [45, 53], salary: [1_300_000, 2_200_000] },
+  1: { reputation: [70, 90], strength: [68, 86], youth: [60, 84], difficulty: [63, 72], salary: [6_500_000, 14_000_000] },
+  2: { reputation: [48, 65], strength: [50, 65], youth: [44, 62], difficulty: [54, 62], salary: [2_800_000, 5_200_000] },
+  3: { reputation: [30, 46], strength: [36, 50], youth: [26, 44], difficulty: [45, 53], salary: [1_200_000, 2_400_000] },
 } as const satisfies Record<BasketballLevel, Record<string, readonly [number, number]>>;
+
+export type BasketballRecruitmentModel = 'direct' | 'draft';
 
 type BasketballLeagueConfig = {
   name: string;
@@ -41,6 +43,7 @@ type BasketballLeagueConfig = {
   reputation: number;
   teams: number;
   games: number;
+  recruitment?: BasketballRecruitmentModel;
 };
 
 type BasketballCountryConfig = {
@@ -62,7 +65,7 @@ const basketballCountries: Record<CountryId, BasketballCountryConfig> = {
   },
   us: {
     leagues: [
-      { name: 'Continental Basketball Association', level: 1, reputation: 94, teams: 16, games: 58 },
+      { name: 'Continental Basketball Association', level: 1, reputation: 94, teams: 16, games: 58, recruitment: 'draft' },
       { name: 'National Development League', level: 2, reputation: 64, teams: 14, games: 40 },
     ],
     cityLevel: { 'new-york': 1, 'los-angeles': 1, chicago: 1, houston: 1, miami: 1 },
@@ -163,6 +166,7 @@ export type BasketballLeague = {
   difficulty: number;
   teamsCount: number;
   games: number;
+  recruitment: BasketballRecruitmentModel;
   teams: string[];
 };
 
@@ -190,7 +194,8 @@ function addTeam(id: string, name: string, cityId: CityId, league: BasketballLea
   const profile = levelProfile[league.level];
   const { name: city, countryId } = cityCatalog[cityId];
   const prestigeBoost = Math.round((league.reputation - 60) / 5);
-  const salaryScale = 1 + Math.max(-0.15, Math.min(0.45, (league.reputation - 65) / 65));
+  const eliteBonus = league.reputation >= 88 ? .55 : 0;
+  const salaryScale = 1 + Math.max(-0.18, Math.min(0.60, (league.reputation - 64) / 55)) + eliteBonus;
   const salaryMin = Math.round(within(profile.salary, `${id}:salary`) * salaryScale);
   const team: BasketballTeam = {
     id,
@@ -205,7 +210,7 @@ function addTeam(id: string, name: string, cityId: CityId, league: BasketballLea
     reputation: Math.max(20, Math.min(98, within(profile.reputation, `${id}:reputation`) + prestigeBoost)),
     strength: Math.max(30, Math.min(94, within(profile.strength, `${id}:strength`) + Math.round(prestigeBoost * 0.7))),
     youth: Math.max(20, Math.min(92, within(profile.youth, `${id}:youth`) + Math.round(prestigeBoost * 0.5))),
-    salary: { min: salaryMin, max: Math.round(salaryMin * 1.55) },
+    salary: { min: salaryMin, max: Math.round(salaryMin * (league.level === 1 ? 1.85 : 1.55)) },
     difficulty: Math.max(42, Math.min(82, within(profile.difficulty, `${id}:difficulty`) + Math.round(prestigeBoost * 0.6))),
   };
   teams.set(id, team);
@@ -228,6 +233,7 @@ for (const countryId of Object.keys(basketballCountries) as CountryId[]) {
       difficulty: Math.max(44, Math.min(82, baseDiff + Math.round((item.reputation - 65) / 6))),
       teamsCount: item.teams,
       games: item.games,
+      recruitment: item.recruitment ?? 'direct',
       teams: [],
     };
     leagues.set(league.id, league);
@@ -259,6 +265,8 @@ export const cityBasketballTeams = (city: City) => {
   return [...teams.values()].filter((team) => team.cityId === cityId).sort((a, b) => a.level - b.level);
 };
 export const primaryBasketballTeam = (city: City) => teams.get(`basketball:${cityIdFor(city)}`)!;
+export const draftLeagueForCountry = (country: CountryId) =>
+  [...leagues.values()].find((league) => league.country === country && league.recruitment === 'draft');
 
 export function basketballTeamPositionNeed(teamId: string, year: number): BasketballPosition {
   return basketballPositionIds[Math.floor(stableFraction(`${teamId}:need:${year}`) * basketballPositionIds.length)]!;

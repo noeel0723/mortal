@@ -95,7 +95,9 @@ export function registerChild(life: Life, child: SocialPerson, partner: Contact 
   recordFirstMeeting(life, child, adopted ? 'On adoption day' : 'At their birth');
   relationshipMemory(life, child.id, adopted ? 'adoption' : 'birth', 18, true, { text: story, source: 'experienced' });
   if (partner?.alive) {
-    ensureNpc(life, partner).commitments += 2000;
+    const profile = ensureNpc(life, partner);
+    if (profile.casualContact === 'closed') delete profile.casualContact;
+    profile.commitments += 2000;
     remember(life, partner, story);
     relationshipEpisode(life, partner.id, adopted ? 'adoption' : 'birth', 18, story, child.id);
   }
@@ -120,6 +122,7 @@ export function chanceOfPregnancy(life: Life, partner: Contact, entry = life.jou
   const mother = eligiblePregnancy(life, partner);
   if (!mother || npcRandom(life, `pregnancy:${partner.id}:${entry}`, life.year).next() >= .22 * pregnancyFactor(life, mother, barrier)) return false;
   const father = mother === 'self' ? partner.id : 'self';
+  if (life.social.profiles[partner.id]?.casualContact === 'closed') delete life.social.profiles[partner.id]!.casualContact;
   life.social.pregnancies = [...(life.social.pregnancies ?? []), { mother, father, dueYear: life.year + 1, ...(name ? { name } : {}) }];
   const news = mother === 'self' ? 'I found out I’m pregnant.' : `${partner.name} told me she’s pregnant.`;
   recordNotice(life, 'family', 'Pregnancy', `${news} The baby is due in nine months. The birth will happen the next time I age up.`);

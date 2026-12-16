@@ -117,11 +117,10 @@ export function basketballDevelopmentRating(life: Life) {
   const { athleticism, discipline, health } = life.character.attributes;
   const summary = basketballDevelopmentSummary(life);
   const expBonus = Math.min(
-    9,
-    summary.schoolYears * .9 + summary.campusYears * 1.3 +
-    (summary.schoolAwards + summary.campusAwards) * 1.0 +
+    7,
+    summary.schoolYears * .9 + summary.schoolAwards * 1.0 +
     (summary.leadership ? 1.5 : 0) +
-    summary.competitions * .75 + summary.experience / 130,
+    summary.competitions * .75 + summary.experience / 140,
   );
   return clamp(
     summary.skill * weights.skill +
@@ -155,9 +154,9 @@ export function basketballYouthRecruitment(life: Life, team: BasketballTeam) {
     : 0;
   const youthSource = summary.activeYouth ?? summary.graduate;
   const youthBonus = youthSource
-    ? Math.min(8, Math.max(0, (youthSource.rating - 35) / 8) + 1.5 + (youthSource.team === team.id ? 2 : 0))
+    ? Math.min(7, Math.max(0, (youthSource.rating - 35) / 8) + 1.5 + (youthSource.team === team.id ? 2 : 0))
     : 0;
-  const campusBonus = summary.campusYears > 0 ? Math.min(5, summary.campusYears * 1.4 + summary.campusAwards) : 0;
+  const campusBonus = summary.campusYears > 0 ? Math.min(5, summary.campusYears * 1.3 + summary.campusAwards * 1.0) : 0;
   const proSeasons = life.sports?.seasons.filter((s) => s.basketball && s.availability === 'available').length ?? 0;
   const proBonus = Math.min(8, proSeasons * 1.5);
   const ageCost = Math.max(0, life.character.age - basketball.prime.to) * basketball.prime.decline +
