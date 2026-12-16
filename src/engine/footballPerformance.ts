@@ -1,4 +1,4 @@
-import { clubPositionNeed, footballClub, footballLeague, footballPositionForGroup, footballPositions } from '../data/footballWorld.ts';
+import { clubPositionNeed, footballClub, footballLeague, footballPositionForGroup, footballPositions, isFootballPosition } from '../data/footballWorld.ts';
 import type { FootballClub, FootballPosition } from '../data/footballWorld.ts';
 import { professionalSports } from '../data/professionalSports.ts';
 import { sportsReadiness } from './footballDevelopment.ts';
@@ -46,7 +46,8 @@ export const technicalLabels: Record<FootballAttribute, string> = {
 export const positionAttributes = (position: FootballPosition) => position === 'GK' ? goalkeeperAttributes : outfieldAttributes;
 export const tracksCleanSheets = (position: FootballPosition) =>
   position === 'GK' || position === 'CDM' || footballPositions[position].group === 'defender';
-export const footballContractPosition = (life: Life, contract: SportsContract) => contract.position ?? life.sports?.football?.position ??
+export const footballContractPosition = (life: Life, contract: SportsContract) =>
+  (isFootballPosition(contract.position) ? contract.position : undefined) ?? life.sports?.football?.position ??
   footballPositionForGroup[clubPositionNeed(contract.organization, contract.start)];
 const round = (value: number) => Math.round(clamp(value));
 const cap = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));

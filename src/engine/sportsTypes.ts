@@ -1,5 +1,6 @@
 import { professionalSports } from '../data/professionalSports.ts';
 import type { ProfessionalSport } from '../data/professionalSports.ts';
+import type { BasketballPosition } from '../data/basketballWorld.ts';
 import type { FootballPosition } from '../data/footballWorld.ts';
 import type { City } from '../data/geography.ts';
 import type { Life } from './types.ts';
@@ -11,7 +12,7 @@ export type SportsAvailability = typeof sportsAvailability[number];
 
 export type SportsTerms = {
   sport: ProfessionalSport; organization: string; start: number; end: number; salary: number;
-  position?: FootballPosition;
+  position?: FootballPosition | BasketballPosition;
 };
 export type SportsContract = SportsTerms & {
   performance: number;
@@ -43,10 +44,42 @@ export type FootballMarketOffer = SportsOffer & {
 export type FootballNegotiation = { request: 'salary' } | { request: 'duration'; years: number };
 export const footballOfferId = (organization: string, year: number) => `football-offer:${year}:${organization}`;
 export const footballMarketLimit = 3;
+export const basketballAttributes = [
+  'finishing', 'shooting', 'playmaking', 'ballHandling',
+  'perimeterDefense', 'interiorDefense', 'rebounding', 'athleticism',
+] as const;
+export type BasketballAttribute = typeof basketballAttributes[number];
+export type BasketballAttributes = Record<BasketballAttribute, number>;
+export const basketballTrainingFocuses = [
+  'shooting', 'finishing', 'playmaking', 'ballHandling', 'defense', 'rebounding', 'conditioning',
+] as const;
+export type BasketballTrainingFocus = typeof basketballTrainingFocuses[number];
+export const basketballRoles = ['reserve', 'rotation', 'starter', 'key-player'] as const;
+export type BasketballRole = typeof basketballRoles[number];
+export type BasketballProfessional = {
+  attributes: BasketballAttributes;
+  reputation: number;
+  coach?: { contractStart: number; trust: number; role: BasketballRole };
+};
+export type BasketballSeasonStats = {
+  position: BasketballPosition; overall: number; role: BasketballRole; nextRole: BasketballRole;
+  trust: number; reputation: number;
+  games: number; played: number; started: number; minutes: number; rating?: number;
+  points: number; rebounds: number; assists: number; steals: number; blocks: number; turnovers: number;
+  fga: number; fgm: number; tpa: number; tpm: number; fta: number; ftm: number;
+};
+export type BasketballState = {
+  position?: BasketballPosition;
+  lastTryout?: number;
+  training?: { year: number; sessions: number };
+  professional?: BasketballProfessional;
+};
+
 export type SportsSeason = {
   year: number; contractStart: number; performance: number; availability: SportsAvailability;
   sessions: number; earnings: number; receipt?: number;
   football?: FootballSeasonStats;
+  basketball?: BasketballSeasonStats;
   competitions?: ClubCompetitions;
 };
 
@@ -78,13 +111,18 @@ export type SportsCareer = {
   offer?: SportsOffer;
   training?: { year: number; sessions: number };
   retired?: { sport: ProfessionalSport; year: number };
+  retiredSports?: Partial<Record<ProfessionalSport, number>>;
   football?: FootballDevelopment;
   professional?: FootballProfessional;
+  basketball?: BasketballState;
   market?: { year: number; offers: FootballMarketOffer[]; interest: { organization: string; score: number }[] };
   national?: NationalCareer;
   injury?: FootballInjury;
   team?: FootballClubTeam;
 };
+export type BasketballAction =
+  | { type: 'basketball-position'; position: BasketballPosition }
+  | { type: 'basketball-train'; focus?: BasketballTrainingFocus };
 export type FootballDevelopmentAction =
   | { type: 'football-position'; position: FootballPosition }
   | { type: 'football-academy-trial'; club: string }
@@ -97,14 +135,27 @@ export type SportsAction =
   | { type: 'sports-train'; focus?: FootballAttribute }
   | ({ type: 'sports-negotiate'; offer: string; revision: 0; members?: string[] } & FootballNegotiation)
   | { type: 'football-market-offer'; offer: string; revision: 0 | 1; accept: boolean; members?: string[] }
-  | { type: 'sports-leave'; retire: boolean }
-  | FootballDevelopmentAction | FootballEnrichmentAction;
+  | { type: 'sports-leave'; retire: boolean; sport?: ProfessionalSport }
+  | FootballDevelopmentAction | FootballEnrichmentAction | BasketballAction;
 
 export const sportsTrainingLimit = 3;
+
+export function isSportRetired(life: Pick<Life, 'sports'>, sport: ProfessionalSport) {
+  return life.sports?.retiredSports?.[sport] !== undefined || life.sports?.retired?.sport === sport;
+}
+
+export function sportRetiredYear(life: Pick<Life, 'sports'>, sport: ProfessionalSport) {
+  return life.sports?.retiredSports?.[sport] ?? (life.sports?.retired?.sport === sport ? life.sports.retired.year : undefined);
+}
 
 export function currentSportsContract(life: Pick<Life, 'sports'>) {
   const contract = life.sports?.contracts.at(-1);
   return contract && !contract.ended ? contract : undefined;
+}
+
+export function currentSportContract(life: Pick<Life, 'sports'>, sport: ProfessionalSport) {
+  const contract = currentSportsContract(life);
+  return contract?.sport === sport ? contract : undefined;
 }
 
 export function sportsWorkHours(life: Pick<Life, 'sports'>) {

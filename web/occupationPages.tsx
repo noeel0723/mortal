@@ -90,7 +90,8 @@ export function OccupationPage({ life, go }: { life: Life; go: Navigate }) {
         {job && <MenuRow icon={career.icon} title={career.title} detail={career.detail} chevron onClick={() => go('current-job')}>
           <PageMeter label="Performance" value={job.performance} />
         </MenuRow>}
-        {athlete && <MenuRow icon={career.icon} title={career.title} detail={career.detail} chevron onClick={() => go('football-career', 'career')}>
+        {athlete && <MenuRow icon={career.icon} title={career.title} detail={career.detail} chevron
+          onClick={() => go(athlete.sport === 'basketball' ? 'basketball-career' : 'football-career', 'career')}>
           <PageMeter label="Performance" value={athlete.performance} />
         </MenuRow>}
         {academy && academyClub && <MenuRow icon="football" title={`${academyClub.name} Youth Academy`}

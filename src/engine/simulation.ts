@@ -412,7 +412,7 @@ function ageUp(life: Life) {
   }
   advanceImmigration(life);
   reviewNationalSelection(life);
-  if (life.sports?.contracts.length) openFootballMarket(life, sportsParticipation(life, 'football').status);
+  if (life.sports?.contracts.at(-1)?.sport === 'football') openFootballMarket(life, sportsParticipation(life, 'football').status);
   advanceFootballDevelopment(life, couldAttendAcademy, sportsEntryIssues(life, 'football', false).length === 0);
   advanceWorkplace(life);
   if (age === movingAge && !incarceratedYear) {
@@ -552,7 +552,8 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     case 'football-national-choice': case 'football-call-up': case 'football-international-retire':
     case 'football-team-meet': case 'football-coach-review':
     case 'football-position': case 'football-academy-trial': case 'football-academy-offer':
-    case 'football-academy-train': case 'football-academy-leave': {
+    case 'football-academy-train': case 'football-academy-leave':
+    case 'basketball-position': case 'basketball-train': {
       const issue = performSportsAction(life, action);
       if (issue) return { error: issue };
       break;
@@ -1071,7 +1072,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
   syncPetOwners(life);
   expireRecreationInvitation(life);
   noteHouseholdPetChanges(previous, life);
-  finishFootballRecovery(life, activeFootballInjury(previous));
+  if (action.type !== 'age') finishFootballRecovery(life, activeFootballInjury(previous));
   if (life.character.city !== previous.character.city) {
     reconcileFootballLocation(life);
     if (life.sports) delete life.sports.market;
@@ -1105,7 +1106,10 @@ function structuredCloneLife(life: Life): Life {
     wealth: cloneWealth(life.wealth),
     ...(life.sports && { sports: { ...life.sports, contracts: life.sports.contracts.map((contract) => ({ ...contract })),
       seasons: [...life.sports.seasons],
+      ...(life.sports.retiredSports && { retiredSports: { ...life.sports.retiredSports } }),
       ...(life.sports.professional && { professional: { ...life.sports.professional } }),
+      ...(life.sports.basketball && { basketball: { ...life.sports.basketball,
+        ...(life.sports.basketball.professional && { professional: { ...life.sports.basketball.professional } }) } }),
       ...(life.sports.market && { market: { ...life.sports.market } }),
       ...(life.sports.national && { national: { ...life.sports.national } }),
       ...(life.sports.team && { team: { ...life.sports.team, members: { ...life.sports.team.members } } }),

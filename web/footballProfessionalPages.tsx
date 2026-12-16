@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { footballLeague, footballPositionLabel } from '../src/data/footballWorld';
-import { professionalSports, sportsOrganization } from '../src/data/professionalSports';
+import { footballClub, footballLeague, footballPositionLabel } from '../src/data/footballWorld';
+import { professionalSports } from '../src/data/professionalSports';
 import { countryOf } from '../src/data/geography';
 import { footballContractDurations, footballOfferRevision, foreignFootballMove } from '../src/engine/footballContracts';
 import {
@@ -117,7 +117,7 @@ function ContractOfferDialog({ life, offer, close, go }: { life: Life; offer: Fo
   const { dispatch, busy, problem } = useGame();
   const [choosingTerms, showTerms] = useState(false);
   const [members, setMembers] = useState<string[]>([]);
-  const club = sportsOrganization(offer.organization)!;
+  const club = footballClub(offer.organization)!;
   const league = footballLeague(club.league)!;
   const issue = footballMarketOfferIssue(life, offer, members);
   const moving = life.character.city !== club.city;
@@ -193,7 +193,7 @@ export function FootballTransfersPage({ life, go }: { life: Life; go: Navigate }
   return <>
     <FlatDirectory label="Football contract offers">
       {offers.map((offer) => {
-        const club = sportsOrganization(offer.organization)!;
+        const club = footballClub(offer.organization)!;
         const league = footballLeague(club.league)!;
         return <MenuRow key={offer.id} title={club.name} icon={offer.kind === 'renewal' ? 'files' : football.icon} opensDialog disabled={!available}
           detail={`${offer.kind === 'renewal' ? 'Renewal' : countryOf(life.character.city) === club.country ? 'Domestic transfer' : 'International transfer'} · ${club.city} · ${league.name} · ${offer.end - offer.start} yr`}
@@ -203,7 +203,7 @@ export function FootballTransfersPage({ life, go }: { life: Life; go: Navigate }
     </FlatDirectory>
     {!!interest.length && <FlatDirectory label="Club interest">
       {interest.map(({ organization }) => {
-        const club = sportsOrganization(organization)!;
+        const club = footballClub(organization)!;
         return <MenuRow key={organization} icon="search" title={club.name} detail={`${club.city} · Monitoring, no offer`} />;
       })}
     </FlatDirectory>}

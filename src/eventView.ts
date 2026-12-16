@@ -1,7 +1,9 @@
 import { eventById } from './data/events.ts';
 import { petBreedDisplayName, petBreedFor } from './data/petBreeds.ts';
 import { professionalSports, sportsOrganization } from './data/professionalSports.ts';
+import { basketballLeague, basketballPositionLabel, basketballTeam } from './data/basketballWorld.ts';
 import { footballClub, footballLeague, footballPositionLabel } from './data/footballWorld.ts';
+import { basketballContractPosition } from './engine/basketballCareer.ts';
 import { sportsOfferIssue } from './engine/sportsCareer.ts';
 import { footballContractDurations, footballOfferRevision } from './engine/footballContracts.ts';
 import { footballContractPosition } from './engine/footballPerformance.ts';
@@ -207,7 +209,7 @@ type EventPopup = {
   text: string;
   category: { label: string; icon: Emoji };
   actions: { label: string; icon: Emoji; action: Action; disabled?: boolean; tone?: 'primary' | 'quiet';
-    destination?: 'summary' | 'journal' | 'programs' | 'jobs' | 'career' | 'football-career' | 'football-academy' }[];
+    destination?: 'summary' | 'journal' | 'programs' | 'jobs' | 'career' | 'football-career' | 'football-academy' | 'basketball-career' }[];
   resultContext?: ActivityResultContext;
   resultBars?: ActivityResultBar[];
   meter?: ResultMeter;
@@ -491,9 +493,36 @@ export function eventPopup(life: Life): EventPopup | undefined {
   const offer = life.sports?.offer;
   if (!notice && !life.pending && offer && offer.start === life.year) {
     const sport = professionalSports[offer.sport];
-    const club = sportsOrganization(offer.organization)!;
-    const league = footballLeague(club.league)!;
     const issue = sportsOfferIssue(life, offer);
+    if (offer.sport === 'basketball') {
+      const team = basketballTeam(offer.organization)!;
+      const league = basketballLeague(team.league)!;
+      const offerAction = (accept: boolean): Action => ({ type: 'sports-offer', start: offer.start, revision: 0, accept });
+      return {
+        presentation: 'decision', key: `basketball-offer:${offer.organization}:${offer.start}`,
+        title: offer.renewal ? 'Contract Renewal' : 'Professional Contract Offer',
+        category: { label: 'Professional Sports', icon: sport.icon },
+        text: offer.renewal ? `${team.name} offered to keep you for another term.` :
+          `${team.name} offered you a full-time professional basketball contract in ${team.city}.` +
+          (life.career.current ? ' Accepting ends your current job. Its record and any final pay stay in your career history.' : ''),
+        profileRows: [
+          { label: 'Team', value: `${team.name} · ${team.city}` },
+          { label: 'League', value: `${league.name} · ${league.division}` },
+          { label: 'Position', value: basketballPositionLabel(basketballContractPosition(life, offer)) },
+          { label: 'Annual salary', value: money(offer.salary) },
+          { label: 'Term', value: `${offer.end - offer.start} ${offer.end - offer.start === 1 ? 'year' : 'years'} · ${offer.start}–${offer.end}` },
+          { label: 'Weekly commitment', value: `${sport.contract.weeklyHours} hours` },
+          { label: 'Payment', value: 'Paid after each season. Medical leave reduces pay.' },
+          ...(issue ? [{ label: 'Availability', value: issue }] : []),
+        ],
+        actions: [
+          { label: 'Accept Offer', icon: 'accept', action: offerAction(true), disabled: !!issue, destination: 'basketball-career' },
+          { label: 'Decline Offer', icon: 'decline', tone: 'quiet', action: offerAction(false) },
+        ],
+      };
+    }
+    const club = footballClub(offer.organization)!;
+    const league = footballLeague(club.league)!;
     const revision = footballOfferRevision(offer);
     const id = footballOfferId(offer.organization, offer.start);
     const offerAction = (accept: boolean): Action => ({ type: 'sports-offer', start: offer.start, revision, accept });

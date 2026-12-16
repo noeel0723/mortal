@@ -11,7 +11,7 @@ import { activePrison } from './prisonState.ts';
 import { currentResidency } from './residency.ts';
 import { isSchoolStage } from './school.ts';
 import { skillAt, skillRandom, trainSkill, trainingIssue } from './skills.ts';
-import { currentSportsContract, footballInterestLevels } from './sportsTypes.ts';
+import { currentSportsContract, footballInterestLevels, isSportRetired } from './sportsTypes.ts';
 import type { AcademyRecord, FootballDevelopment, FootballDevelopmentAction, FootballInterest } from './sportsTypes.ts';
 import type { Life } from './types.ts';
 
@@ -73,7 +73,7 @@ export function footballRecruitment(life: Life, club: FootballClub) {
     Math.max(0, football.entryAge - life.character.age) * 1.1;
   const rating = Math.round(clamp(developmentRating(life, football.id) + suitability + experience + academyBonus - ageCost));
   const threshold = club.difficulty;
-  const pathway = life.sports?.contracts.length ? 'Free agent' : academy ? 'Academy' :
+  const pathway = life.sports?.contracts.some((c) => c.sport === 'football') ? 'Free agent' : academy ? 'Academy' :
     form.schoolYears || form.schoolAwards || life.academic.enrollment?.extracurricular === football.schoolClub ? 'School football' :
       'Independent training';
   return { rating, threshold, need, position: position ?? footballPositionForGroup[need], experience, pathway };
@@ -88,7 +88,7 @@ export function footballInterest(life: Life, club: string) {
 function developmentActionIssue(life: Life) {
   if (life.character.causeOfDeath) return 'This life has ended.';
   if (life.pending || life.notices.length || life.sports?.offer || life.sports?.football?.academyOffer) return 'Finish the current event first.';
-  if (life.sports?.retired || life.career.retiredYear !== null) return 'You have retired.';
+  if (isSportRetired(life, 'football') || life.career.retiredYear !== null) return 'You have retired.';
   return null;
 }
 
@@ -281,7 +281,7 @@ export function advanceFootballDevelopment(life: Life, couldAttend: boolean, can
 function advanceScouting(life: Life, canAttendProfessionalTrial: boolean) {
   if (life.sports?.football?.scouting?.year === life.year) return;
   const { age, attributes } = life.character;
-  if (age < football.scouting.minAge || life.sports?.retired || life.career.retiredYear !== null ||
+  if (age < football.scouting.minAge || isSportRetired(life, 'football') || life.career.retiredYear !== null ||
       currentSportsContract(life) || life.sports?.offer || life.sports?.market || attributes.health < football.academy.minimumHealth ||
       activePrison(life) || life.travel?.active || medicalMobilityIssue(life, 12) || currentResidency(life).type === 'Expired Residency' ||
       sportsReadiness(life, football.id).skill < football.scouting.minimumSkill) {

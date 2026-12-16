@@ -9,8 +9,8 @@ import { money } from './i18n/en.ts';
 export function footballCareerHonors(life: Life) {
   const career = life.sports;
   if (!career) return [];
-  return [...career.seasons.flatMap((season) => {
-    const contract = career.contracts.find((item) => item.start === season.contractStart);
+  return [...career.seasons.filter((season) => !season.basketball).flatMap((season) => {
+    const contract = career.contracts.find((item) => item.sport === 'football' && item.start === season.contractStart);
     const club = contract && footballClub(contract.organization);
     if (!club) return [];
     let achievements = season.competitions?.achievements;
@@ -25,11 +25,13 @@ export function footballCareerHonors(life: Life) {
 
 export function footballLegacy(life: Life) {
   const career = life.sports;
-  const debut = career?.contracts[0];
+  const footballContracts = career?.contracts.filter((c) => c.sport === 'football') ?? [];
+  const debut = footballContracts[0];
   if (!career || !debut) return;
+  const footballSeasons = career.seasons.filter((season) => !season.basketball);
   const honors = footballCareerHonors(life);
-  const league = career.seasons.flatMap((season) => season.football ? [season.football] : []);
-  const club = career.seasons.flatMap((season) => [...(season.football ? [season.football] : []), ...(season.competitions?.entries ?? [])]);
+  const league = footballSeasons.flatMap((season) => season.football ? [season.football] : []);
+  const club = footballSeasons.flatMap((season) => [...(season.football ? [season.football] : []), ...(season.competitions?.entries ?? [])]);
   const national = career.national?.seasons.flatMap(({ records }) => records) ?? [];
   const caps = national.reduce((sum, record) => sum + record.appearances, 0);
   const leagueGames = league.reduce((sum, record) => sum + record.appearances, 0);
@@ -46,17 +48,18 @@ export function footballLegacy(life: Life) {
         : trophies + awards >= 1 || games >= 90 ? 'Accomplished Professional' : 'Former Professional';
   const recorded = league.map((stats) => stats.overall);
   const firstNational = career.national?.seasons[0]?.year;
-  const active = career.contracts.at(-1);
-  const status = career.retired ? `Retired (${career.retired.year})` : active && !active.ended ? 'Active' : 'Free agent';
+  const active = footballContracts.at(-1);
+  const retiredYear = career.retiredSports?.football ?? (career.retired?.sport === 'football' ? career.retired.year : undefined);
+  const status = retiredYear !== undefined ? `Retired (${retiredYear})` : active && !active.ended ? 'Active' : 'Free agent';
   const hasLeagueGk = league.some((entry) => entry.saves !== undefined);
   const hasClubGk = club.some((entry) => entry.saves !== undefined);
   const hasNationalGk = national.some((entry) => entry.saves !== undefined);
   return { rank, rows: [
     { label: 'Career status', value: status },
     { label: 'Professional debut', value: `${debut.start} · Age ${debut.start - life.character.birthYear}` },
-    { label: 'Professional seasons', value: career.seasons.length },
+    { label: 'Professional seasons', value: footballSeasons.length },
     { label: 'Peak recorded Overall', value: recorded.length ? Math.max(...recorded) : 'Unavailable' },
-    ...(recorded.length < career.seasons.length ? [{ label: 'League stats coverage', value: `${recorded.length} of ${career.seasons.length} seasons` }] : []),
+    ...(recorded.length < footballSeasons.length ? [{ label: 'League stats coverage', value: `${recorded.length} of ${footballSeasons.length} seasons` }] : []),
     ...(league.length ? [
       { label: 'Domestic league appearances', value: leagueGames },
       ...(hasLeagueGk ? [
@@ -87,6 +90,6 @@ export function footballLegacy(life: Life) {
     { label: 'International trophies', value: nationalTrophies },
     { label: 'Individual awards', value: awards },
     { label: 'Football Reputation', value: career.professional?.reputation ?? 'Unavailable' },
-    { label: 'Gross career earnings', value: money(career.seasons.reduce((total, season) => total + season.earnings, 0)) },
+    { label: 'Gross career earnings', value: money(footballSeasons.reduce((total, season) => total + season.earnings, 0)) },
   ] };
 }

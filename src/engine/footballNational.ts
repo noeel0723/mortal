@@ -12,7 +12,7 @@ import { skillRandom } from './skills.ts';
 import { footballInjuryTrainingIssue } from './footballInjury.ts';
 import { footballPlayerProfile, footballPrime } from './footballPerformance.ts';
 import { projectInternationalSeason, summarizeFootballAchievements, tournamentCalendar } from './footballCompetitions.ts';
-import { currentSportsContract } from './sportsTypes.ts';
+import { currentSportContract, currentSportsContract, isSportRetired } from './sportsTypes.ts';
 import type { FootballEnrichmentAction, InternationalSeason, NationalCareer } from './footballEnrichmentTypes.ts';
 import type { Life } from './types.ts';
 
@@ -28,7 +28,7 @@ export const nationalFootballCountry = (life: Life) => {
 };
 export function nationalFootballIssue(life: Life, country: CountryId) {
   if (!isCitizen(life, country)) return 'You need active citizenship in the team’s country.';
-  if (life.character.causeOfDeath || life.sports?.retired || life.sports?.national?.retired !== undefined) return 'Your international career is closed.';
+  if (life.character.causeOfDeath || isSportRetired(life, 'football') || life.sports?.national?.retired !== undefined) return 'Your international career is closed.';
   if (activePrison(life) || life.travel?.active || currentResidency(life).type === 'Expired Residency') return 'You are currently unavailable for international duty.';
   return activeCaseIssue(life) ?? medicalMobilityIssue(life, 12) ?? footballInjuryTrainingIssue(life) ??
     (onMedicalLeave(life) || life.character.attributes.health < 55 ? 'Recover before accepting international duty.' : null);
@@ -36,9 +36,9 @@ export function nationalFootballIssue(life: Life, country: CountryId) {
 
 export function applyFootballNational(life: Life, action: NationalAction) {
   const career = life.sports;
-  if (!career?.contracts.length || life.notices.length || life.pending || career.offer) return 'Finish the current event first.';
+  if (!career?.contracts.some((c) => c.sport === 'football') || life.notices.length || life.pending || career.offer) return 'Finish the current event first.';
   const national = getNational(life);
-  if (national.retired !== undefined || career.retired) return 'Your international career is closed.';
+  if (national.retired !== undefined || isSportRetired(life, 'football')) return 'Your international career is closed.';
   if (action.type === 'football-national-choice') {
     if (!isCountryId(action.country) || !isCitizen(life, action.country)) return 'Choose a country where you hold active citizenship.';
     if (national.represented) return 'Your senior representation is already committed.';
@@ -107,8 +107,8 @@ export function settleNationalFootball(life: Life, result?: InternationalSeason)
 
 export function reviewNationalSelection(life: Life) {
   const career = life.sports;
-  const source = career?.contracts.at(-1);
-  const season = career?.seasons.at(-1);
+  const source = career?.contracts.findLast((c) => c.sport === 'football');
+  const season = career?.seasons.findLast((s) => !s.basketball);
   const country = nationalFootballCountry(life);
   const pendingCall = career?.national?.call;
   if (pendingCall && pendingCall.year < life.year) {
@@ -121,8 +121,9 @@ export function reviewNationalSelection(life: Life) {
       summarizeFootballAchievements(life, [{ entries: standalone.achievements, country: standalone.country }]);
     }
   }
-  if (!career || !source || !country || career.national?.call || career.national?.retired !== undefined || career.retired) return;
-  const active = currentSportsContract(life);
+  if (!career || !source || !country || career.national?.call || career.national?.retired !== undefined ||
+      isSportRetired(life, 'football') || (currentSportsContract(life) && !currentSportContract(life, 'football'))) return;
+  const active = currentSportContract(life, 'football');
   const recentlyExpired = source.ended?.reason === 'expired' && source.ended.year === life.year;
   const nation = nationalFootballTeam(country);
   if (!active && !recentlyExpired) {
@@ -151,7 +152,8 @@ export function reviewNationalSelection(life: Life) {
   if (selected) {
     const national = getNational(life);
     const calendar = tournamentCalendar(life, country, life.year);
-    const continuing = national.status === 'regular' && national.lastDecision?.accepted && !calendar.some(({ qualified }) => qualified);
+    const continuing = Boolean(national.represented) && national.status === 'regular' &&
+      national.lastDecision?.accepted && !calendar.some(({ qualified }) => qualified);
     national.call = { country, year: life.year, position: player.position, calendar, ...(continuing && { accepted: true }) };
     if (continuing) national.lastDecision = { year: life.year, accepted: true };
     if (national.status !== 'regular' && national.status !== 'rotation') national.status = 'called-up';

@@ -1,4 +1,5 @@
 import { footballClub, legacyFootballClub } from './footballWorld.ts';
+import { basketballTeam, primaryBasketballTeam } from './basketballWorld.ts';
 import type { City } from './geography.ts';
 import { skills } from './skills.ts';
 import type { SkillId } from './skills.ts';
@@ -28,11 +29,21 @@ const football = {
   scouting: { minAge: 15, minimumSkill: 30, maxInterests: 3 },
 } as const;
 
-// Only the team-contract model is playable. Future individual or combat
-// definitions can describe their own competition and earnings models here.
-export const professionalSports = { football } as const;
+const basketball = {
+  ...sportsDirectory[1], icon: skills.basketball.icon, participationAge: skills.basketball.age,
+  entryAge: 18, minimum: { skill: 55, athleticism: 50, health: 55, energy: 35 },
+  schoolClub: 'basketball' satisfies SchoolClubId,
+  weights: { skill: .52, athleticism: .22, discipline: .12, health: .14 },
+  prime: { from: 24, to: 31, variation: 2, decline: 1.1 },
+  competition: 'team',
+  contract: { years: 2, minYears: 1, maxYears: 3, weeklyHours: 40 },
+} as const;
+
+// Playable professional sports definitions.
+export const professionalSports = { football, basketball } as const;
 export type ProfessionalSport = keyof typeof professionalSports;
 
-// Phase 1 organizations (`football:<cityId>`) resolve through the football world catalog.
-export const sportsOrganization = (id: string) => footballClub(id);
+// Resolve both Football clubs (`football:<cityId>...`) and Basketball teams (`basketball:<cityId>...`).
+export const sportsOrganization = (id: string) => footballClub(id) ?? basketballTeam(id);
 export const localFootballClub = (city: City) => legacyFootballClub(city);
+export const localBasketballTeam = (city: City) => primaryBasketballTeam(city);
