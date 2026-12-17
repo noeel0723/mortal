@@ -1,5 +1,7 @@
 import { carCategories, carCategoryLabels, carsByCategory } from './data/cars.ts';
 import type { CarCategory } from './data/cars.ts';
+import { houseCategories, houseCategoryLabels, housesByCategory } from './data/houses.ts';
+import type { HouseCategory } from './data/houses.ts';
 import { motorcycleCategories, motorcycleCategoryLabels, motorcyclesByCategory } from './data/motorcycles.ts';
 import type { MotorcycleCategory } from './data/motorcycles.ts';
 import { assetById, assetCatalog, assetKinds, starterHome } from './data/shops.ts';
@@ -27,6 +29,17 @@ export function shoppingCategory(value?: string) {
 
 export function listingsFor(kind: AssetKind) {
   return assetCatalog.filter((listing) => listing.kind === kind && !listing.legacy);
+}
+
+export function realEstateGroups(): { id: HouseCategory; label: string; listings: AssetListing[] }[] {
+  return houseCategories.map((id) => ({
+    id,
+    label: houseCategoryLabels[id],
+    listings: housesByCategory(id).flatMap((house) => {
+      const listing = assetById.get(house.id);
+      return listing && !listing.legacy ? [listing] : [];
+    }).sort((a, b) => a.price - b.price),
+  }));
 }
 
 export function carDealershipGroups(): { id: CarCategory; label: string; listings: AssetListing[] }[] {

@@ -1,4 +1,5 @@
 import { carById } from '../data/cars.ts';
+import { nationalEconomies } from '../data/cityEconomies.ts';
 import { motorcycleById } from '../data/motorcycles.ts';
 import { policyForCity } from '../data/nationalPolicies.ts';
 import { assetById, starterHome } from '../data/shops.ts';
@@ -9,6 +10,7 @@ import { clamp, postTransaction } from './journal.ts';
 import { ensureNpc, isParent, npcProfile, npcRandom } from './npcs.ts';
 import { indexedCents, localExpense } from './pricing.ts';
 import { national } from './world.ts';
+import { worldBounds } from './worldTypes.ts';
 import { countryOf } from '../data/geography.ts';
 import type { CountryId } from '../data/geography.ts';
 import { worldForCity } from './internationalWorld.ts';
@@ -82,7 +84,11 @@ export function makeOwnership(
 export function propertyQuote(life: Life, listing: AssetListing, city = life.character.city) {
   const world = worldForCity(life, city);
   const market = world.cities[city];
-  const marketIndex = listing.kind === 'houses' ? market.housing : Math.round(7000 + market.cost * .3);
+  const countryProfile = nationalEconomies[countryOf(city)];
+  const countryHousing = Math.round(countryProfile.wages * .6 + countryProfile.cost * .4);
+  const marketIndex = listing.kind === 'houses'
+    ? Math.max(worldBounds.localIndex[0], Math.min(worldBounds.localIndex[1], indexedCents(market.housing, countryHousing)))
+    : Math.round(7000 + market.cost * .3);
   const priceIndex = national(world).priceIndex;
   return { price: indexedCents(listing.price, priceIndex, marketIndex), marketIndex, priceIndex };
 }

@@ -2,7 +2,7 @@ import { isSchoolCampusCohort } from '../data/academics.ts';
 import { eventById } from '../data/events.ts';
 import { libraryHobbies } from '../data/libraryEvents.ts';
 import { isSchoolClubId } from '../data/schoolClubs.ts';
-import { assetById, starterHome } from '../data/shops.ts';
+import { assetById, legacyStarterHomeId, starterHome } from '../data/shops.ts';
 import { academicStateAtBirth, migrateAcademics } from '../engine/academics.ts';
 import { academicLevels } from '../engine/academicTypes.ts';
 import { initialCareer } from '../engine/career.ts';
@@ -180,7 +180,7 @@ function validAssetsAndFriends(life: Life, marketRecords: boolean, ownershipReco
     const minYear = life.character.birthYear + (validGiftVehicle ? vehicleGiftAge : movingAge);
     if (!record(item) || typeof item.id !== 'string' || !listing || (!ownershipRecords && owned.has(item.id)) ||
       !integer(item.year, minYear, life.year) ||
-      (item.source !== 'purchase' && (item.source !== 'gift' || (item.id !== starterHome.id && listing.kind !== 'cars' && listing.kind !== 'motorcycles'))) ||
+      (item.source !== 'purchase' && (item.source !== 'gift' || (item.id !== starterHome.id && item.id !== legacyStarterHomeId && listing.kind !== 'cars' && listing.kind !== 'motorcycles'))) ||
       (item.giftedBy !== undefined && (item.source !== 'gift' || typeof item.giftedBy !== 'string' || !item.giftedBy))) return false;
     const { acquisition } = item;
     if (marketRecords && (!isCity(item.city) || (acquisition !== null && (!record(acquisition) ||

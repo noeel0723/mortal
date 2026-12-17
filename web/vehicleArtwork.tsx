@@ -2,18 +2,31 @@ import { useState } from 'react';
 import type { AssetListing } from '../src/data/shops';
 import { assetArt } from '../src/portraits/assetArt';
 
-const originals = import.meta.glob<string>('../assets/vehicles/{economy,utility,luxury,sports,motorcycles}/*.png', {
+const vehicleOriginals = import.meta.glob<string>('../assets/vehicles/{economy,utility,luxury,sports,motorcycles}/*.png', {
   eager: true, import: 'default', query: '?url&no-inline',
 });
-const optimized = import.meta.glob<string>('../assets/vehicles/web/{economy,utility,luxury,sports,motorcycles}/*.png', {
+const vehicleOptimized = import.meta.glob<string>('../assets/vehicles/web/{economy,utility,luxury,sports,motorcycles}/*.png', {
+  eager: true, import: 'default', query: '?url&no-inline',
+});
+const houseOriginals = import.meta.glob<string>('../assets/house/{entry-level,mid-class,upper-middle,upper-class,luxury,ultra-luxury}/*.png', {
+  eager: true, import: 'default', query: '?url&no-inline',
+});
+const houseOptimized = import.meta.glob<string>('../assets/house/web/{entry-level,mid-class,upper-middle,upper-class,luxury,ultra-luxury}/*.png', {
   eager: true, import: 'default', query: '?url&no-inline',
 });
 
 function vehicleSources(listing: AssetListing) {
   if (!listing.assetPath) return [assetArt(listing)];
+  if (listing.kind === 'houses') {
+    return [
+      houseOptimized[`../assets/house/web/${listing.assetPath}`],
+      houseOriginals[`../assets/house/${listing.assetPath}`],
+      assetArt(listing),
+    ].filter((source): source is string => typeof source === 'string' && source.length > 0);
+  }
   return [
-    optimized[`../assets/vehicles/web/${listing.assetPath}`],
-    originals[`../assets/vehicles/${listing.assetPath}`],
+    vehicleOptimized[`../assets/vehicles/web/${listing.assetPath}`],
+    vehicleOriginals[`../assets/vehicles/${listing.assetPath}`],
     assetArt(listing),
   ].filter((source): source is string => typeof source === 'string' && source.length > 0);
 }
