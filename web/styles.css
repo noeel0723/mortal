@@ -2286,3 +2286,133 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
 .result-dialog-bar-delta--positive { color: #279647; }
 .result-dialog-bar-delta--negative { color: #d63d42; }
 .result-dialog-bar-delta--neutral { color: #4f647d; }
+
+/* Property & Vehicle Product Detail Pop-up */
+.detail-dialog--product .popup-header {
+  gap: .16rem;
+  padding-bottom: .35rem;
+}
+.detail-dialog--product .popup-title {
+  font-size: 1.08rem;
+  font-weight: 760;
+  line-height: 1.22;
+}
+.detail-dialog--product .popup-description {
+  font-size: .79rem;
+  font-weight: 560;
+  color: var(--muted);
+  line-height: 1.3;
+}
+.product-dialog-content {
+  display: grid;
+  gap: .72rem;
+}
+.product-preview-stage {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: clamp(9.75rem, 25vh, 13rem);
+  padding: .72rem .95rem;
+  background: #f3f6fa;
+  border: 1px solid var(--line);
+  border-radius: .72rem;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.product-preview-stage .vehicle-art--large,
+.product-preview-stage .asset-art--large {
+  inline-size: 100%;
+  block-size: 100%;
+  max-inline-size: 100%;
+  max-block-size: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+.product-preview-stage .vehicle-art-img--large {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+.product-price-block {
+  display: grid;
+  gap: .26rem;
+  text-align: center;
+}
+.product-price {
+  font-size: 1.34rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -.015em;
+  color: var(--blue-dark);
+  font-variant-numeric: tabular-nums;
+}
+.product-summary {
+  margin: 0;
+  font-size: .83rem;
+  font-weight: 460;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.product-meta-section {
+  display: grid;
+  gap: .5rem;
+  padding-top: .55rem;
+  border-top: 1px solid var(--line);
+}
+.product-meta-section .rows {
+  margin: 0;
+}
+.product-condition {
+  display: grid;
+  gap: .28rem;
+  inline-size: 100%;
+}
+.product-condition-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .5rem;
+  font-size: .8rem;
+  color: var(--muted);
+}
+.product-condition-head strong {
+  color: var(--ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.product-finance-summary {
+  display: grid;
+  gap: .28rem;
+  padding: .56rem .72rem;
+  background: #f6f9fc;
+  border: 1px solid var(--line);
+  border-radius: .6rem;
+}
+.product-finance-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .6rem;
+  font-size: .8rem;
+  color: var(--muted);
+}
+.product-finance-row strong {
+  color: var(--ink);
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+}
+.product-shortfall {
+  margin: .14rem 0 0;
+  font-size: .78rem;
+  font-weight: 620;
+  line-height: 1.35;
+  color: var(--error-text, #8c3541);
+}
+.product-buy-actions {
+  display: grid;
+  margin-top: .08rem;
+}
+.product-buy-actions .button {
+  width: 100%;
+}

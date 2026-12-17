@@ -14,9 +14,6 @@ import { walkIssue, walkMinutes, walkPaces, wellbeingIssue } from '../src/engine
 import type { WalkPlan } from '../src/engine/wellbeing';
 import { dietControls, gymControls, lifestyleFacts, lifestylePages, mindAndBodyQuickActions } from '../src/lifestyleView';
 import { isSocialPage, localSocialGroups, localSocialTitle, socialPages } from '../src/localSocialView';
-import { carCategoryLabels, isCarCategory } from '../src/data/cars';
-import { houseCategoryLabels, isHouseCategory } from '../src/data/houses';
-import { isMotorcycleCategory, motorcycleCategoryLabels } from '../src/data/motorcycles';
 import { assetById, assetKinds } from '../src/data/shops';
 import { institutions, programById, schoolCampuses } from '../src/data/academics';
 import { clubDescription, clubDisplayName, clubEntryMode, clubInstitutionNoun, clubLeadershipTitle, clubOffered, isSchoolClubId, schoolClub, schoolClubIds } from '../src/data/schoolClubs';
@@ -74,9 +71,10 @@ import type { FertilityService } from '../src/engine/fertility';
 import { findProcedure, procedures, surgeryIssue } from '../src/engine/plasticSurgery';
 import { accessoryFields, adoptionMetrics, adoptionProfile, cosmeticDetails, cosmeticProgress, eyewearField, newCosmeticSelection, prescriptionDetail } from '../src/personalCareView';
 import type { AccessoryField, CosmeticSelection } from '../src/personalCareView';
-import { currentAssetValue, propertyIssue, propertyQuote, vehicleConditionLabel, vehicleConditionTone } from '../src/engine/property';
-import { assetDetails, carDealershipGroups, householdRows, housingControls, motorcycleDealershipGroups, ownedListings, ownershipDetail, propertyCategories, realEstateGroups, residenceLabel, shoppingCategory, vehicleRowSummary } from '../src/propertyView';
+import { currentAssetValue, vehicleConditionLabel, vehicleConditionTone } from '../src/engine/property';
+import { assetDetails, householdRows, housingControls, ownedListings, ownershipDetail, propertyCategories, residenceLabel, shoppingCategory, vehicleRowSummary } from '../src/propertyView';
 import type { AssetControl } from '../src/propertyView';
+import { ProductPreviewStage, ShopCatalogPage } from './productDetailDialog';
 import { VehicleArtwork } from './vehicleArtwork';
 import { investmentName } from '../src/engine/investments';
 import {
@@ -673,6 +671,12 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
     if (target === 'shop-category') {
       const kind = shoppingCategory(value);
       return kind === 'houses' ? 'Real Estate' : kind === 'cars' ? 'Car Dealership' : kind === 'motorcycles' ? 'Motorcycle Dealership' : kind ? propertyCategories[kind].label : pageTitles[target];
+    }
+    if (target === 'shop-item') {
+      const listing = assetById.get(value ?? '');
+      if (listing?.kind === 'houses') return 'Real Estate';
+      if (listing?.kind === 'cars') return 'Car Dealership';
+      if (listing?.kind === 'motorcycles') return 'Motorcycle Dealership';
     }
     const category = target === 'skill-training' ? skillCategory(value) : undefined;
     if (category) return skillCategories[category];
@@ -2006,7 +2010,7 @@ function OwnedDetail({ life, id }: { life: Life; id?: string }) {
         avatar={<AssetImage listing={item.listing} />} category="Properties"
         description={`Review the condition, ownership, and household details for ${item.listing.name}.`}
         details={<>
-          <div className="asset-preview vehicle-dialog-preview"><AssetImage listing={item.listing} large /></div>
+          <ProductPreviewStage listing={item.listing} />
           <Rows items={details.displayRows} />
           {!!details.household.length && <section className="detail-bond"><h3>Household</h3><Rows items={details.household} /></section>}
           {!!details.rentalRows.length && <section className="detail-bond"><h3>Rental</h3><Rows items={details.rentalRows} /></section>}
@@ -2050,7 +2054,7 @@ function OwnedDetail({ life, id }: { life: Life; id?: string }) {
         titleIcon={<Icon name={isMotorcycle ? 'motorcycle' : 'car'} />}
         onDismiss={() => setShowVehicleInfo(false)}
       >
-        <div className="asset-preview vehicle-dialog-preview"><AssetImage listing={item.listing} large /></div>
+        <ProductPreviewStage listing={item.listing} />
         <Rows items={details.displayRows} />
         <div className="vehicle-dialog-condition">
           <VehicleConditionBar value={details.conditionInfo.value} />
@@ -3690,41 +3694,12 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
     case 'shop-category': {
       const kind = shoppingCategory(detail);
       if (!kind) return <p className="play-empty">This catalog is unavailable.</p>;
-      const groups = kind === 'houses' ? realEstateGroups() : kind === 'cars' ? carDealershipGroups() : motorcycleDealershipGroups();
-      return <>{groups.map((group) => <PageGroup key={group.id} title={group.label}>
-        {group.listings.map((listing) => <MenuRow key={listing.id}
-          avatar={<AssetImage listing={listing} />} title={listing.name} detail={listing.detail}
-          value={money(propertyQuote(life, listing).price)} chevron onClick={() => go('shop-item', listing.id)} />)}
-      </PageGroup>)}</>;
+      return <ShopCatalogPage key={kind} life={life} kind={kind} go={go} />;
     }
     case 'shop-item': {
       const listing = assetById.get(detail ?? '');
       if (!listing || listing.legacy) return <p className="play-empty">This listing is unavailable.</p>;
-      const action = { type: 'buy-asset', id: listing.id } as const;
-      const issue = propertyIssue(life, action);
-      const price = propertyQuote(life, listing).price;
-      const categoryLabel = listing.kind === 'houses' && isHouseCategory(listing.category)
-        ? houseCategoryLabels[listing.category]
-        : listing.kind === 'cars' && isCarCategory(listing.category)
-          ? carCategoryLabels[listing.category]
-          : listing.kind === 'motorcycles' && isMotorcycleCategory(listing.category)
-            ? motorcycleCategoryLabels[listing.category]
-            : undefined;
-      return <PageGroup title={listing.name}>
-        <div className="asset-preview">
-          <AssetImage listing={listing} large />
-          <p>{listing.description ?? listing.detail}</p>
-        </div>
-        <Rows items={[
-          ...(categoryLabel ? [{ label: 'Category', value: categoryLabel }] : []),
-          { label: 'Type', value: listing.detail },
-          ...(listing.kind === 'houses' ? [{ label: 'Location', value: `${character.city}, ${character.country}` }] : []),
-          { label: 'Condition', value: '100% · Excellent' },
-          { label: 'Purchase price', value: money(price) },
-        ]} />
-        <MenuRow icon="cart" title="Buy" detail={issue ?? 'Pay from your current balance.'} value={money(price)}
-          disabled={busy || !!issue} onClick={() => void dispatch(action)} />
-      </PageGroup>;
+      return <ShopCatalogPage key={`${listing.kind}:${listing.id}`} life={life} kind={listing.kind} initialItemId={listing.id} go={go} />;
     }
     case 'owned-assets': case 'vehicles': case 'asset-records':
       return <OwnedInventory life={life} page={page} origin={detail} go={go} />;

@@ -36,7 +36,8 @@ export type PopupVariant =
   | 'activity'
   | 'recreation'
   | 'crime'
-  | 'school';
+  | 'school'
+  | 'product';
 
 const outcomeTheme: PopupTheme = {
   accent: '#1685C5',
@@ -90,6 +91,9 @@ const categoryMap: Readonly<Record<string, PopupTheme>> = {
   banking: themes.green,
   properties: themes.blueGray,
   property: themes.blueGray,
+  'real estate': themes.blue,
+  'car dealership': themes.blue,
+  'motorcycle dealership': themes.blue,
   vehicles: themes.blueGray,
   vehicle: themes.blueGray,
   assets: themes.blueGray,

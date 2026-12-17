@@ -100,7 +100,9 @@ function housingLimits(life: Life, residence: string, npc = false) {
   if (npc) return petMovePolicies.npc;
   if (residence === 'family' || residence === 'rent') return petMovePolicies[residence];
   const asset = life.property.owned.find((item) => item.ownershipId === residence);
-  const design = asset && assetById.get(asset.id)?.design;
+  const listing = asset && assetById.get(asset.id);
+  if (listing?.housingSize) return petMovePolicies[listing.housingSize];
+  const design = listing?.design;
   return design !== undefined && design >= 3 && design !== 4 ? petMovePolicies.spacious : petMovePolicies.compact;
 }
 
