@@ -22,6 +22,7 @@ import { culturalIdentity } from './npcNames.ts';
 import { fullName } from './personNames.ts';
 import { record } from './journal.ts';
 import { childhoodPetsAtBirth } from './petHousehold.ts';
+import { maxLegacyYear } from './legacyTypes.ts';
 import type { Gender, Life, Person, ProfileInput, Stat } from './types.ts';
 
 const occupations = {
@@ -33,7 +34,7 @@ const aptitude: Record<NonNullable<ProfileInput['talent']>, Stat> = {
   academic: 'smarts', athletic: 'athleticism', creative: 'creativity', social: 'charisma',
 };
 
-export function validateProfile(profile: ProfileInput, nameCity?: ProfileInput['city']) {
+export function validateProfile(profile: ProfileInput, nameCity?: ProfileInput['city'], allowLegacyBirthYear = false) {
   if (!isCity(profile.city)) return 'Choose a city in your country.';
   const location = residenceLocation(profile.city);
   if (profile.country !== countries[location.countryId].name ||
@@ -44,8 +45,9 @@ export function validateProfile(profile: ProfileInput, nameCity?: ProfileInput['
     (!validBirthSurname(profile.lastName.trim()) && !(allowsSingleName && !profile.lastName.trim()))) {
     return allowsSingleName ? 'Enter a name with up to 28 letters in each field.' : 'Enter a first and last name with 1–28 letters each.';
   }
-  if (!Number.isInteger(profile.birthYear) || profile.birthYear < firstBirthYear || profile.birthYear > lastBirthYear) {
-    return `Choose a birth year between ${firstBirthYear} and ${lastBirthYear}.`;
+  const upperBirthYear = allowLegacyBirthYear ? maxLegacyYear : lastBirthYear;
+  if (!Number.isInteger(profile.birthYear) || profile.birthYear < firstBirthYear || profile.birthYear > upperBirthYear) {
+    return `Choose a birth year between ${firstBirthYear} and ${upperBirthYear}.`;
   }
   if (!genders.includes(profile.gender) || !backgrounds.includes(profile.background) || (profile.talent !== null && !talents.includes(profile.talent))) {
     return 'Choose valid options for your new life.';

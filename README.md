@@ -1,8 +1,8 @@
-# Mortal
+# Mortal (v0.4.0)
 
 **One Life. Infinite Possibilities.**
 
-Mortal is an offline-first life simulation for mobile browsers, Android, and iOS. Start with a random or custom character in the fictional country of Veyra, advance a year at a time, and see how your decisions shape your life journal.
+Mortal is an offline-first life simulation for mobile browsers, Android, and iOS. Start with a random or custom character across 11 countries and 53 cities (including Indonesia, the United States, Japan, the United Kingdom, South Korea, France, Germany, Italy, China, Australia, and the fictional country of Veyra), advance a year at a time, build multi-generational legacies, and see how your decisions shape your life journal.
 
 ## Play in a browser
 
@@ -95,7 +95,7 @@ Veyra uses a fictional currency scale. Retirement living costs are funded from s
 
 - Open **Activities → Social Activities** to meet a neighbor, join a hobby group, or go to the library. Library visits are free, repeatable, and can present an interactive encounter. Choose **Become Friends** at a shared-hobby encounter to add the character to **Relationships**. Eligible adults can donate blood or plasma once per year. Plasma compensation is quoted before confirmation.
 - From age 18, use **Assets → Housing** to rent, ask a parent for a starter home, or move into a house you own. A parent must be able to afford the home and agree to buy it.
-- **Assets → Shopping** offers ten houses, ten cars, and ten motorcycles with original pixel illustrations. Purchases use the in-game balance and appear in **Owned Assets** and **Finances**.
+- **Assets → Shopping** offers 21 categorized homes (calibrated to national economies and career bands) alongside 40 cars and motorcycles with custom illustrations. Purchases use the in-game balance and appear in **Owned Assets** and **Finances**, and owned cars, motorcycles, and properties can also be gifted to NPCs.
 
 ## Phase 2.3 · Relationships and family
 
@@ -141,6 +141,18 @@ Veyra uses a fictional currency scale. Retirement living costs are funded from s
 New Random and Custom Lives start at age 0 with $0.00 in personal cash and savings. The birth Journal lists the actual parents and any grandparents or older siblings present. Parents have their own finances and can still provide support.
 
 Relationships lists NPCs after the player knows them. A background family partner can become a contact through a later family visit. The Journal records that introduction and the detailed character profile shows its year and source. See [Birth and contact provenance](docs/BIRTH-AND-CONTACTS.md) for the save policy and reproduction.
+
+## v0.4.0 · Global World, Specialized Sports, Generational Legacy & Minimalist Audio
+
+- **Multi-country world, travel & migration:** Live, vacation, hold passports, emigrate, establish residency, and naturalize across 11 countries and 53 cities, each with distinct national policies, tax scales, economies, and country flag icons.
+- **Professional sports careers:** Play full multi-phase careers in **Football** (youth academies, scouting, domestic & international competitions, transfers, contracts, national team, injuries, legacy ranking) and **Basketball** (youth/university pathway, draft, contracts, free agency, trades, playoffs, awards, national team).
+- **Pets & veterinary care:** Adopt or purchase pets (including exotic animals), care for their health and training, and manage veterinary services across relocations.
+- **Crime, justice, prison & living law:** Experience criminal and civil disputes, trials, fines, custodial sentences, prison work/visitation, parole, and NPC legal life.
+- **Generational legacy (Phase 5):**
+  - Configure your **Will & Testament** from **Assets → Will & Testament** (divide equally among heirs, designate a sole heir, or donate to charity) with live estate valuation and progressive estate-tax estimates.
+  - After a life ends, open **Life Summary → Generational Legacy** to **Continue as a living child or grandchild**, carrying forward family lineage, genetics, siblings, personal savings, net estate inheritance, and eligible homes/vehicles into Generation 2, 3, and beyond.
+  - Review your dynasty's multi-generational history anytime in **My Profile → Family Legacy** or **Assets → Family Legacy**.
+- **Minimalist audio / SFX:** Subtle offline Web Audio sound cues accompany year progression, pop-ups, financial actions, milestones, and legacy transitions. Toggle mute anytime from the top header sound button or **Settings → Mute / Unmute Sound Effects** (persisted locally per device).
 
 ## Personal care and appearance
 

@@ -54,6 +54,8 @@ import { validateSocialRecreation } from './socialRecreationCodec.ts';
 import { validatePersonalHobbies } from './personalHobbyCodec.ts';
 import { validWorld } from './worldCodec.ts';
 import { validateOwnership, validateWealth } from './wealthCodec.ts';
+import { validateLegacy } from './legacyCodec.ts';
+import { maxLegacyYear } from '../engine/legacyTypes.ts';
 
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -177,11 +179,12 @@ function validAssetsAndFriends(life: Life, marketRecords: boolean, ownershipReco
   for (const item of property.owned) {
     const listing = record(item) && typeof item.id === 'string' ? assetById.get(item.id) : undefined;
     const validGiftVehicle = record(item) && item.source === 'gift' && (listing?.kind === 'cars' || listing?.kind === 'motorcycles');
-    const minYear = life.character.birthYear + (validGiftVehicle ? vehicleGiftAge : movingAge);
+    const isInherited = record(item) && item.source === 'inheritance';
+    const minYear = isInherited ? life.character.birthYear : life.character.birthYear + (validGiftVehicle ? vehicleGiftAge : movingAge);
     if (!record(item) || typeof item.id !== 'string' || !listing || (!ownershipRecords && owned.has(item.id)) ||
       !integer(item.year, minYear, life.year) ||
-      (item.source !== 'purchase' && (item.source !== 'gift' || (item.id !== starterHome.id && item.id !== legacyStarterHomeId && listing.kind !== 'cars' && listing.kind !== 'motorcycles'))) ||
-      (item.giftedBy !== undefined && (item.source !== 'gift' || typeof item.giftedBy !== 'string' || !item.giftedBy))) return false;
+      (item.source !== 'purchase' && !isInherited && (item.source !== 'gift' || (item.id !== starterHome.id && item.id !== legacyStarterHomeId && listing.kind !== 'cars' && listing.kind !== 'motorcycles'))) ||
+      (item.giftedBy !== undefined && ((item.source !== 'gift' && !isInherited) || typeof item.giftedBy !== 'string' || !item.giftedBy))) return false;
     const { acquisition } = item;
     if (marketRecords && (!isCity(item.city) || (acquisition !== null && (!record(acquisition) ||
       !integer(acquisition.priceIndex, ...worldBounds.priceIndex) || !integer(acquisition.marketIndex, ...worldBounds.localIndex) ||
@@ -217,15 +220,17 @@ export function decodeLife(json: string): Life {
   const version = value.version;
   if (!integer(version, 1, 11)) throw new Error('This saved life uses an unsupported version.');
   const { character, family, schoolContacts, journal, pending, scheduled, seen, usedActions, transactions, year } = value;
+  const hasLegacyContinuation = record(value.legacy) && integer(value.legacy.generation, 2, 500);
+  const maxYearLimit = hasLegacyContinuation ? maxLegacyYear + maxAge : 2100 + maxAge;
   if (!record(character) || typeof character.firstName !== 'string' || typeof character.lastName !== 'string' ||
     (character.nameOrder !== undefined && character.nameOrder !== 'family-first') ||
-    validateProfile(character as ProfileInput, isCity(character.birthCity) ? character.birthCity : undefined) ||
+    validateProfile(character as ProfileInput, isCity(character.birthCity) ? character.birthCity : undefined, hasLegacyContinuation) ||
     !validBirthLocation(character) || (character.birthSurname !== undefined && !validBirthSurname(character.birthSurname) &&
     !(character.birthSurname === '' && (isCity(character.birthCity) ? countryOf(character.birthCity) === 'id' : character.country === 'Indonesia'))) ||
     (character.genderIdentity !== undefined && !identityGenders.some((gender) => gender === character.genderIdentity)) ||
     (character.sexuality !== undefined && !sexualities.some((sexuality) => sexuality === character.sexuality)) ||
     (version >= 3 && !validAppearance(character.appearance)) || !integer(character.age, 0, maxAge) ||
-    !integer(year, 1950, 2100 + maxAge) || year !== Number(character.birthYear) + character.age ||
+    !integer(year, 1950, maxYearLimit) || year !== Number(character.birthYear) + character.age ||
     !integer(character.bank, 0, Number.MAX_SAFE_INTEGER) ||
     !['early', 'primary', 'secondary', 'high', 'completed'].some((stage) => stage === character.education) ||
     !['curious', 'steady', 'outgoing', 'thoughtful'].some((trait) => trait === character.personality) ||
@@ -258,7 +263,7 @@ export function decodeLife(json: string): Life {
     !strings(seen) || !strings(usedActions) ||
     (pending !== null && (typeof pending !== 'string' || !eventById.get(pending)?.choices?.length || !seen.includes(pending))) ||
     !Array.isArray(scheduled) || !scheduled.every((entry: unknown) => record(entry) &&
-      integer(entry.year, Number(character.birthYear) + 1, 2100 + maxAge + 2) && typeof entry.text === 'string' && effects(entry.effects) &&
+      integer(entry.year, Number(character.birthYear) + 1, maxYearLimit + 2) && typeof entry.text === 'string' && effects(entry.effects) &&
       (entry.id === undefined || validConsequenceId(entry.id))) ||
     !Array.isArray(transactions) || !transactions.every((item: unknown) => record(item) &&
       integer(item.year, Number(character.birthYear), year) && typeof item.label === 'string' &&
@@ -364,6 +369,7 @@ export function decodeLife(json: string): Life {
   if (!validateEntertainment(life)) throw new Error('This saved life has invalid entertainment records or receipts.');
   if (!validatePersonalHobbies(life)) throw new Error('This saved life has invalid personal interests or creative project records.');
   if (!validateSocialRecreation(life)) throw new Error('This saved life has invalid shared recreation records.');
+  if (!validateLegacy(life)) throw new Error('This saved life has invalid generational legacy data.');
   const retired = life.career.retiredYear;
   if (retired !== null) {
     const sameYearMove = life.international?.moves.find(({ year }) => year === retired);

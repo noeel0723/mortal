@@ -110,6 +110,7 @@ import { availability, contextualOutcome } from './socialContext.ts';
 import { advanceSocialGraph, introduceThroughFriend } from './socialGraph.ts';
 import { progressWorlds } from './internationalWorld.ts';
 import { cloneWealth, performWealth, recordValuation } from './wealth.ts';
+import { cloneLegacy, updateWill } from './legacy.ts';
 import { stats } from './types.ts';
 import type { Action, Contact, Effect, Life, LifeEvent, LifeNotice } from './types.ts';
 
@@ -796,6 +797,11 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       if (issue) return { error: issue };
       break;
     }
+    case 'set-will': {
+      const issue = updateWill(life, action);
+      if (issue) return { error: issue };
+      break;
+    }
     case 'dating-profile': {
       const issue = updateDatingProfile(life, action.profile);
       if (issue) return { error: issue };
@@ -1130,6 +1136,7 @@ function structuredCloneLife(life: Life): Life {
     ...(personal && { personalHobbies: { ...personal, interests: { ...personal.interests }, hobbies: { ...personal.hobbies },
       projects: [...personal.projects], milestones: { ...personal.milestones }, categories: { ...personal.categories }, books: { ...personal.books } } }),
     ...(life.livingLaw ? { livingLaw: { ...life.livingLaw } } : {}),
+    ...(life.legacy ? { legacy: cloneLegacy(life.legacy) } : {}),
     ...(life.travel ? { travel: { ...life.travel, ...(life.travel.passports ? { passports: { ...life.travel.passports } } : {}), history: [...life.travel.history],
       ...(life.travel.passportHistory ? { passportHistory: [...life.travel.passportHistory] } : {}) } } : {}),
     ...(life.international ? { international: { ...life.international, archivedWorlds: { ...life.international.archivedWorlds },

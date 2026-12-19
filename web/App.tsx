@@ -2,6 +2,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { ProfileInput } from '../src/engine/types';
 import { en } from '../src/i18n/en';
 import { legacyLifestylePage } from '../src/lifestyleView';
+import { playSfx, setAudioMuted } from './audio';
 import { useGame } from './browserStore';
 import { Achievements, CustomLife, NewLife, SavedLives, Settings, Welcome } from './menu';
 import { Play } from './play';
@@ -26,7 +27,7 @@ function playUrl(id: string, page: GamePage = 'journal', person?: string) {
 }
 
 export function App() {
-  const { ready, busy, slot, problem, initialize, start, open } = useGame();
+  const { ready, busy, slot, problem, sound, initialize, start, open, toggleSound } = useGame();
   const hash = useSyncExternalStore(listen, readHash);
   const [section, routeId, routePage, detail] = hash.slice(1).split('/');
   const playId = section === 'play' && routeId && /^[a-z0-9-]+$/.test(routeId) ? routeId : undefined;
@@ -38,6 +39,7 @@ export function App() {
   const attemptedId = useRef<string | null>(null);
 
   useEffect(() => { void initialize(); }, [initialize]);
+  useEffect(() => { setAudioMuted(!sound); }, [sound]);
   useEffect(() => {
     if (!playId || playId === loadedId) {
       attemptedId.current = null;
@@ -58,10 +60,20 @@ export function App() {
     if (id) enter(id);
   }
 
+  async function handleToggleSound() {
+    const turningOn = !sound;
+    if (await toggleSound() && turningOn) {
+      setAudioMuted(false);
+      playSfx('toggle', true);
+    }
+  }
+
   let content;
   if (section === 'play') {
     content = activeLife && playId ? <Play key={playId} life={activeLife} page={page} personId={detail}
-      go={(next, person, replace) => navigate(playUrl(playId, next, person), replace)} home={() => navigate()} newLife={() => navigate('new')} /> :
+      go={(next, person, replace) => navigate(playUrl(playId, next, person), replace)}
+      openSlot={(id) => navigate(playUrl(id, 'journal'))}
+      home={() => navigate()} newLife={() => navigate('new')} /> :
       <main className="inner" id="main">
         <Heading title={problem || !playId ? 'Life unavailable' : 'Opening your life…'} />
         <Feedback error={problem} />
@@ -88,8 +100,15 @@ export function App() {
         <button type="button" className="brand" aria-label="Mortal Main Menu" disabled={busy} onClick={() => navigate()}>
           <Mark /><span>{en.title}</span>
         </button>
-        {activeLife && playId ? <Button icon="settings" kind="quiet" onClick={() => navigate(playUrl(playId, 'menu'))}>Life Menu</Button> :
-          section ? <Button icon="home" kind="quiet" onClick={() => navigate()}>Main Menu</Button> : null}
+        <div className="masthead-actions">
+          <Button icon={sound ? 'soundOn' : 'soundOff'} kind="quiet" className="sound-toggle-btn"
+            aria-label={sound ? 'Mute sound effects' : 'Unmute sound effects'}
+            title={sound ? 'Sound On (click to mute)' : 'Sound Muted (click to unmute)'}
+            disabled={busy || !ready}
+            onClick={() => void handleToggleSound()}>{null}</Button>
+          {activeLife && playId ? <Button icon="settings" kind="quiet" onClick={() => navigate(playUrl(playId, 'menu'))}>Life Menu</Button> :
+            section ? <Button icon="home" kind="quiet" onClick={() => navigate()}>Main Menu</Button> : null}
+        </div>
       </div>
     </header>}
     {activeLife ? content : <div className="frame-scroll" key={hash}>{content}</div>}

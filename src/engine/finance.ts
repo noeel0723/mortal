@@ -37,6 +37,7 @@ export const financeLabels: Record<TransactionCategory, string> = {
   relationships: 'Relationships', training: 'Skill Training', leisure: 'Leisure', pets: 'Pets', legal: 'Legal Expenses',
   'prison-work': 'Prison Work', other: 'Other',
   'victim-loss': 'Victim Loss', 'victim-compensation': 'Victim Compensation', 'civil-legal': 'Civil Justice',
+  inheritance: 'Inheritance',
   'savings-transfer': 'Savings transfers', 'savings-interest': 'Savings interest', 'loan-disbursement': 'Loan proceeds',
   'loan-principal': 'Loan principal', 'loan-interest': 'Loan interest', 'asset-sale': 'Asset sales', maintenance: 'Maintenance',
   renovation: 'Renovations', 'rental-income': 'Rental income', 'pension-contribution': 'Pension contributions', 'pension-income': 'Pension income',

@@ -29,6 +29,7 @@ import type { SocialRecreationAction, SocialRecreationState } from './socialRecr
 import type { PersonalHobbies, PersonalHobbyAction } from './personalHobbyTypes.ts';
 import type { WorldState } from './worldTypes.ts';
 import type { WealthAction, WealthState } from './wealthTypes.ts';
+import type { LegacyAction, LegacyState } from './legacyTypes.ts';
 import type { WalkPlan } from './wellbeing.ts';
 import type { Emoji } from '../theme/tokens.ts';
 import type { City, CityId, Country, CountryId } from '../data/geography.ts';
@@ -206,6 +207,7 @@ export type Life = {
   justice?: JusticeState;
   prison?: PrisonState;
   livingLaw?: LivingLawState;
+  legacy?: LegacyState;
   journal: JournalEntry[];
   notices: LifeNotice[];
   illnesses: IllnessCase[];
@@ -269,4 +271,5 @@ export type Action =
   | PetAction
   | JusticeAction
   | PrisonAction
-  | LivingLawAction;
+  | LivingLawAction
+  | LegacyAction;

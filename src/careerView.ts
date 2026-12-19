@@ -411,6 +411,7 @@ export function financeOverview(life: Life, year: number) {
     ...(totals.has('victim-loss') ? [{ label: 'Documented victim losses', value: money(-(totals.get('victim-loss') ?? 0)) }] : []),
     ...(totals.has('victim-compensation') ? [{ label: 'Victim compensation received', value: money(totals.get('victim-compensation') ?? 0) }] : []),
     ...(totals.has('civil-legal') ? [{ label: 'Net civil payments', value: money(totals.get('civil-legal') ?? 0) }] : []),
+    ...(totals.has('inheritance') ? [{ label: 'Inheritance received', value: money(totals.get('inheritance') ?? 0) }] : []),
     ...(totals.has('shopping') ? [{ label: 'Asset purchases', value: money(Math.abs(totals.get('shopping')!)) }] : []),
     { label: 'Actual net cash flow (Bank)', value: money(net) },
   ];

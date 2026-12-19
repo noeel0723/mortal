@@ -103,5 +103,12 @@ export function createRepository(database: Database) {
     async setHaptics(enabled: boolean) {
       await database.runAsync("INSERT OR REPLACE INTO preferences (key, value) VALUES ('haptics', ?)", Number(enabled));
     },
+    async sound() {
+      const setting = await database.getFirstAsync<{ value: number }>("SELECT value FROM preferences WHERE key = 'sound'");
+      return setting?.value !== 0;
+    },
+    async setSound(enabled: boolean) {
+      await database.runAsync("INSERT OR REPLACE INTO preferences (key, value) VALUES ('sound', ?)", Number(enabled));
+    },
   };
 }

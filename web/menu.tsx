@@ -7,6 +7,7 @@ import type { ProfileInput, Talent } from '../src/engine/types';
 import { creationAppearance } from '../src/engine/appearance';
 import { en } from '../src/i18n/en';
 import { readSavedPortraits, useGame } from './browserStore';
+import { playSfx, setAudioMuted } from './audio';
 import { maxPortableBytes, portableSizeError } from '../src/database/portableSave';
 import { Button, Feedback, Heading, Icon, Mark, Rows } from './ui';
 import { Portrait, PortraitEditor } from './portraits';
@@ -191,7 +192,13 @@ export function SavedLives({ open }: { open: (id: string) => void }) {
         {saves.map((save) => <div className="save-row" key={save.id}>
           <div className="initials" aria-hidden="true">{portraits?.has(save.id) ? <Portrait {...portraits.get(save.id)!} /> :
             save.name.split(/\s+/).filter(Boolean).map((part) => Array.from(part)[0]).slice(0, 2).join('')}</div>
-          <div className="save-name"><strong>{save.name}</strong><span>{save.completed ? 'Completed' : en.age(save.age)} · {save.city} · {save.year}</span></div>
+          <div className="save-name">
+            <strong>
+              {save.name}
+              {(portraits?.get(save.id)?.generation ?? 1) > 1 && <span className="gen-badge">Gen {portraits?.get(save.id)?.generation}</span>}
+            </strong>
+            <span>{save.completed ? 'Completed' : en.age(save.age)} · {save.city} · {save.year}</span>
+          </div>
           <div className="save-controls">
             <Button icon={save.completed ? 'history' : 'continue'} onClick={() => open(save.id)} disabled={busy}>Open</Button>
             <Button icon="download" kind="quiet" aria-label={`Export ${save.name}’s life`} onClick={() => void exportSave(save.id, download)} disabled={busy}>Export</Button>
@@ -210,11 +217,20 @@ export function SavedLives({ open }: { open: (id: string) => void }) {
 
 export function Achievements() {
   const saves = useGame((state) => state.saves);
+  const [hasDynasty, setHasDynasty] = useState(false);
+  useEffect(() => {
+    let current = true;
+    if (saves.length) void readSavedPortraits().then((result) => {
+      if (current) setHasDynasty([...result.values()].some((item) => (item.generation ?? 1) > 1));
+    }).catch(() => undefined);
+    return () => { current = false; };
+  }, [saves]);
   const milestones = [
     { title: 'First Chapter', detail: 'Start a life.', earned: saves.length > 0 },
     { title: 'School’s Out', detail: 'Graduate from high school at age 18.', earned: saves.some((life) => life.age >= 18) },
     { title: 'Half a Century', detail: 'Reach age 50.', earned: saves.some((life) => life.age >= 50) },
     { title: 'A Life Lived', detail: 'Complete a life.', earned: saves.some((life) => life.completed) },
+    { title: 'Dynasty Builder', detail: 'Continue a family legacy into Generation 2 or beyond.', earned: hasDynasty },
   ];
   return <div className="achievement-list">{milestones.map((item) => <article className="achievement" key={item.title}>
     <Icon name="trophy" /><div><h3>{item.title}</h3><p>{item.detail}</p></div><span>{item.earned ? 'Earned' : 'Locked'}</span>
@@ -222,13 +238,29 @@ export function Achievements() {
 }
 
 export function Settings() {
-  const { haptics, toggleHaptics, ready, busy, problem, notice } = useGame();
+  const { haptics, sound, toggleHaptics, toggleSound, ready, busy, problem, notice } = useGame();
   const supportsVibration = typeof navigator.vibrate === 'function';
+  async function handleSoundToggle() {
+    const turningOn = !sound;
+    if (await toggleSound() && turningOn) {
+      setAudioMuted(false);
+      playSfx('toggle', true);
+    }
+  }
   return <>
-    <Rows items={[{ label: 'Language', value: 'English' }, { label: 'Save location', value: 'This browser' }]} />
-    {supportsVibration && <Button icon="phone" disabled={busy || !ready} onClick={() => void toggleHaptics()}>
-      {haptics ? 'Turn Haptics Off' : 'Turn Haptics On'}
-    </Button>}
+    <Rows items={[
+      { label: 'Language', value: 'English' },
+      { label: 'Sound effects', value: sound ? 'On (minimalist)' : 'Muted' },
+      { label: 'Save location', value: 'This browser' },
+    ]} />
+    <div className="settings-actions">
+      <Button icon={sound ? 'soundOn' : 'soundOff'} disabled={busy || !ready} onClick={() => void handleSoundToggle()}>
+        {sound ? 'Mute Sound Effects' : 'Unmute Sound Effects'}
+      </Button>
+      {supportsVibration && <Button icon="phone" disabled={busy || !ready} onClick={() => void toggleHaptics()}>
+        {haptics ? 'Turn Haptics Off' : 'Turn Haptics On'}
+      </Button>}
+    </div>
     <Feedback error={problem} notice={notice} />
   </>;
 }

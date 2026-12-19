@@ -39,6 +39,7 @@ function Profile({ life, open }: { life: Life; open: () => void }) {
   const education = educationStatus(life);
   const incarcerated = !!activePrison(life);
   const hospitalized = !incarcerated && isHospitalized(life);
+  const generation = life.legacy?.generation ?? 1;
   const status = incarcerated ? 'In custody' : hospitalized ? 'Hospitalized' :
     (life.career.current || currentSportsContract(life)) && !life.academic.enrollment ? careerCard(life).title :
     isSchoolStage(life.academic.enrollment?.level) ? `${education} student` : education;
@@ -49,7 +50,13 @@ function Profile({ life, open }: { life: Life; open: () => void }) {
           <Portrait appearance={character.appearance} age={character.age} gender={character.gender} focusFace
             context={incarcerated ? 'incarcerated' : undefined} />
         </button>
-        <div><h2>{name}</h2><p>{status}</p></div>
+        <div>
+          <h2>
+            {name}
+            {generation > 1 && <span className="gen-badge">Gen {generation}</span>}
+          </h2>
+          <p>{status}</p>
+        </div>
       </div>
       <div className="profile-balance">
         <strong>{money(character.bank)}</strong>
@@ -113,8 +120,8 @@ const navigation = [
   { page: 'activities', icon: 'activities', label: 'Activities' },
 ] as const satisfies readonly { page: GamePage | 'age'; icon: Emoji; label: string }[];
 
-export function Play({ life, page, personId, go, home, newLife }: {
-  life: Life; page: GamePage; personId?: string; go: Navigate; home: () => void; newLife: () => void;
+export function Play({ life, page, personId, go, openSlot, home, newLife }: {
+  life: Life; page: GamePage; personId?: string; go: Navigate; openSlot?: (id: string) => void; home: () => void; newLife: () => void;
 }) {
   const { busy, problem, notice, haptics, dispatch, clearMessage } = useGame();
   const [reviewingInvitationId, setReviewingInvitationId] = useState<string>();
@@ -265,7 +272,7 @@ export function Play({ life, page, personId, go, home, newLife }: {
           journalNearBottom.current = region.scrollHeight - region.scrollTop - region.clientHeight <= 48;
         }}>
         {isJournal ? <Journal life={life} go={go} /> :
-          <PlayPage life={life} page={page} person={person} detail={personId} go={go} home={home} newLife={newLife} />}
+          <PlayPage life={life} page={page} person={person} detail={personId} go={go} openSlot={openSlot} home={home} newLife={newLife} />}
         {page !== 'settings' && !popup && <Feedback error={problem} notice={notice} />}
       </div>
       {isJournal && (caseToResolve || civilToResolve) && <div className="active-legal-case">

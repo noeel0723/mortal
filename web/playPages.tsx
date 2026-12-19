@@ -139,6 +139,8 @@ import { knownNpcCustody } from '../src/engine/legalStatus';
 import { EntertainmentPageView, entertainmentPages, isEntertainmentPage } from './entertainmentPages';
 import { ContactActivities } from './socialRecreation';
 import { HobbyPageView, hobbyPages, hobbyPageTitle, isHobbyPage } from './hobbyPages';
+import { ContinueLegacySection, LegacyPage, legacyPageTitles, WillDialog, WillPage } from './legacyPages';
+import { legacyInfo } from '../src/engine/legacy';
 
 export const pageTitles = {
   journal: en.lifeJournal,
@@ -277,6 +279,7 @@ export const pageTitles = {
   menu: 'Life Menu',
   settings: 'Settings',
   achievements: 'Achievements',
+  ...legacyPageTitles,
   summary: 'Life Summary',
 } as const;
 
@@ -384,6 +387,8 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'dating-profiles': 'love-life',
   'relationship-history': 'love-life',
   'family-tree': 'player-profile',
+  legacy: 'player-profile',
+  will: 'assets',
   neighborhood: 'activities',
   neighbor: 'neighborhood',
   communities: 'activities',
@@ -1226,6 +1231,7 @@ function PlayerProfilePage({ life, go }: { life: Life; go: Navigate }) {
       <MenuRow icon="history" title="Health Records" detail="Medical history and coverage." chevron onClick={() => go('medical-records')} />
       {isPregnant && <MenuRow icon="medical" title="Reproductive Care" detail="Review prenatal care." chevron onClick={() => go('reproductive-care', 'player-profile')} />}
       <MenuRow icon="tree" title="Family Tree" chevron onClick={() => go('family-tree')} />
+      <MenuRow icon="crown" title="Family Legacy" detail={`Generation ${legacyInfo(life).generation} · ${legacyInfo(life).familyName} dynasty`} chevron onClick={() => go('legacy')} />
       <MenuRow icon="world" title="World" detail="News, cities, and relocation." chevron onClick={() => go('world')} />
     </PageGroup>
   </div>;
@@ -1758,6 +1764,7 @@ function Finances({ life, historyOnly = false, go }: { life: Life; historyOnly?:
 
 function AssetsPage({ life, go }: { life: Life; go: Navigate }) {
   const [finances, setFinances] = useState(false);
+  const [willOpen, setWillOpen] = useState(false);
   const { appearance, age, gender } = life.character;
   const custody = !!activePrison(life);
   const wealth = estate(life);
@@ -1775,10 +1782,17 @@ function AssetsPage({ life, go }: { life: Life; go: Navigate }) {
       <MenuRow icon="home" title="Properties" detail={ownedCount ? `${ownedCount} owned · ${residenceLabel(life)}` : residenceLabel(life)} chevron onClick={() => go('properties')} />
       <MenuRow icon="harder" title="Investments" detail="Buy and sell funds." value={wealth.portfolio > 0 ? money(wealth.portfolio) : undefined} chevron onClick={() => go('investments')} />
       <MenuRow icon="retire" title="Retirement" detail="Pension credits and retirement benefits." chevron onClick={() => go('retirement')} />
+      {age >= 18 && !life.character.causeOfDeath && <MenuRow icon="bonds" title="Will & Testament"
+        detail={life.legacy?.will?.mode === 'charity' ? 'Estate donated to charity.' : life.legacy?.will?.mode === 'sole-heir' ? 'Designated sole heir.' : 'Split equally among heirs.'}
+        opensDialog onClick={() => setWillOpen(true)} />}
+      <MenuRow icon="crown" title="Family Legacy" detail={`Generation ${legacyInfo(life).generation} · Dynasty history`} chevron onClick={() => go('legacy')} />
     </PageGroup>
     {!custody && <div className="assets-shopping">
       <Button icon="cart" kind="primary" onClick={() => go('shopping')}>Go Shopping...</Button>
     </div>}
+    {willOpen && age >= 18 && !life.character.causeOfDeath && !life.pending && !life.notices.length && (
+      <WillDialog life={life} close={() => setWillOpen(false)} />
+    )}
     {finances && <DetailDialog title="Finances"
       description="Review this year’s income and spending, along with any payments you still owe." mode="details" eventCategory="Finances" variant="finances" titleIcon={<Icon name="bank" />} onDismiss={() => setFinances(false)}
       identity={<div className="finance-identity">
@@ -2714,8 +2728,8 @@ function NationalPoliciesPage({ life, go, initialTopic }: { life: Life; go: Navi
   </>;
 }
 
-export function PlayPage({ life, page, person, detail, go, home, newLife }: {
-  life: Life; page: DetailPage; person?: Contact; detail?: string; go: Navigate; home: () => void; newLife: () => void;
+export function PlayPage({ life, page, person, detail, go, openSlot, home, newLife }: {
+  life: Life; page: DetailPage; person?: Contact; detail?: string; go: Navigate; openSlot?: (id: string) => void; home: () => void; newLife: () => void;
 }) {
   const { busy, dispatch, problem, save } = useGame();
   const [datingApp, setDatingApp] = useState<DatingAppSource>();
@@ -4018,6 +4032,10 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
       return <PageGroup title="Preferences"><div className="play-group-inset"><Settings /></div></PageGroup>;
     case 'achievements':
       return <PageGroup title="Milestones"><div className="play-group-inset"><Achievements /></div></PageGroup>;
+    case 'legacy':
+      return <LegacyPage life={life} go={go} />;
+    case 'will':
+      return <WillPage life={life} go={go} />;
     case 'summary': {
       if (!character.causeOfDeath) return <p className="play-empty">This life is still in progress.</p>;
       const turningPoints = journeyTurningPoints(life, 4);
@@ -4049,7 +4067,9 @@ export function PlayPage({ life, page, person, detail, go, home, newLife }: {
         {turningPoints.length > 0 && <PageGroup title="Turning points">
           {turningPoints.map((entry, index) => <MenuRow key={index} title={en.age(entry.age)} detail={entry.text} />)}
         </PageGroup>}
+        <ContinueLegacySection life={life} openSlot={openSlot} />
         <PageGroup title="What next">
+          <MenuRow icon="crown" title="Family Legacy" detail={`Generation ${legacyInfo(life).generation} · ${legacyInfo(life).familyName} dynasty`} chevron onClick={() => go('legacy')} />
           <MenuRow icon="life" title="Review Life Story" onClick={() => go('journal')} />
           <MenuRow icon="new" title="Start a New Life" onClick={newLife} />
           <MenuRow icon="home" title="Main Menu" onClick={home} />

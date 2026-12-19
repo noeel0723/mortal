@@ -17,7 +17,7 @@ import { worldForCity } from './internationalWorld.ts';
 import { skillRandom } from './skills.ts';
 import type { City, Life } from './types.ts';
 
-export type OwnedAsset = { id: string; year: number; source: 'purchase' | 'gift'; city: City;
+export type OwnedAsset = { id: string; year: number; source: 'purchase' | 'gift' | 'inheritance'; city: City;
   acquisitionCountry?: CountryId;
   giftedBy?: string;
   needsRepair?: boolean;

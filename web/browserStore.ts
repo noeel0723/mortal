@@ -6,19 +6,30 @@ import { activeGender, validAppearance } from '../src/engine/appearance.ts';
 import { genders } from '../src/data/veyra.ts';
 import { realCountryIds } from '../src/data/geography.ts';
 import { createGameStore } from '../src/stores/gameState.ts';
+import { playSfx, setAudioMuted, sfxForAction } from './audio.ts';
 import { webAppearanceCatalog, webNewLifeGenders } from './appearanceCatalog.ts';
 import { browserTransaction, openBrowserDatabase, readSaveGeneration, request } from './browserDatabase.ts';
 import type { SaveRecord } from './browserDatabase.ts';
 import { normalizeSaveCharacterGenders } from './saveCharacterGenders.ts';
 
-type SavedPortrait = Pick<Life['character'], 'age' | 'gender' | 'appearance'>;
+type SavedPortrait = Pick<Life['character'], 'age' | 'gender' | 'appearance'> & { generation?: number; familyName?: string };
 
 function readPortrait(payload: string): SavedPortrait | undefined {
   try {
-    const { character, seed } = JSON.parse(payload) as { character?: Partial<SavedPortrait>; seed?: number };
+    const { character, seed, legacy } = JSON.parse(payload) as {
+      character?: Partial<SavedPortrait>;
+      seed?: number;
+      legacy?: { generation?: number; familyName?: string };
+    };
     if (character && typeof character.age === 'number' && Number.isInteger(character.age) && character.age >= 0 &&
       character.gender && genders.includes(character.gender) && validAppearance(character.appearance)) {
-      return { age: character.age, gender: activeGender(seed ?? 0, 'self', character.gender), appearance: character.appearance };
+      return {
+        age: character.age,
+        gender: activeGender(seed ?? 0, 'self', character.gender),
+        appearance: character.appearance,
+        ...(typeof legacy?.generation === 'number' && legacy.generation > 1 ? { generation: legacy.generation } : {}),
+        ...(typeof legacy?.familyName === 'string' && legacy.familyName ? { familyName: legacy.familyName } : {}),
+      };
     }
   } catch {
     // The list can still show initials for an unreadable record.
@@ -92,6 +103,10 @@ async function openRepository(): Promise<ReturnType<typeof createRepository> & {
     setHaptics: (enabled) => transaction('settings', 'readwrite', async (store) => {
       await request(store.put(enabled, 'haptics'));
     }),
+    sound: () => transaction('settings', 'readonly', async (store) => (await request(store.get('sound'))) !== false),
+    setSound: (enabled) => transaction('settings', 'readwrite', async (store) => {
+      await request(store.put(enabled, 'sound'));
+    }),
   };
 }
 
@@ -111,4 +126,27 @@ export async function readSavedPortraits() {
 
 export const useGame = createGameStore(browserRepository, Date.now, {
   ...webAppearanceCatalog, newLifeGenders: webNewLifeGenders, randomCountries: realCountryIds,
+});
+
+// Sync minimalist Web Audio SFX mute state and trigger cues for gameplay actions.
+useGame.subscribe((state, previous) => {
+  if (state.sound !== previous.sound || (state.ready && !previous.ready)) {
+    setAudioMuted(!state.sound);
+  }
+});
+
+const rawDispatch = useGame.getState().dispatch;
+useGame.setState({
+  dispatch: async (action) => {
+    const before = useGame.getState().slot?.life;
+    const ok = await rawDispatch(action);
+    if (ok && before) {
+      const after = useGame.getState().slot?.life;
+      if (after) {
+        const cue = sfxForAction(action, before, after);
+        if (cue) playSfx(cue);
+      }
+    }
+    return ok;
+  },
 });

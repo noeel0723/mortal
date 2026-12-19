@@ -43,5 +43,6 @@ export const emoji = {
   download: '📥', upload: '📤', savings: '🏦', key: '🔑', build: '🧱', repair: '🔧', bonds: '📜',
   flagAu: '🇦🇺', flagCn: '🇨🇳', flagFr: '🇫🇷', flagDe: '🇩🇪', flagId: '🇮🇩',
   flagIt: '🇮🇹', flagJp: '🇯🇵', flagKr: '🇰🇷', flagGb: '🇬🇧', flagUs: '🇺🇸', flagVeyra: '🗺️',
+  soundOn: '🔊', soundOff: '🔇', crown: '👑',
 } as const;
 export type Emoji = keyof typeof emoji;

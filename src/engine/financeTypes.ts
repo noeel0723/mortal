@@ -11,7 +11,7 @@ export type LivingCategory = typeof livingCategories[number];
 export const transactionCategories = ['salary', 'employment-bonus', 'freelance-income', 'tax', 'family-support', ...livingCategories, 'tuition', 'scholarship', 'medical', 'shopping', 'relationships', 'training', 'leisure', 'travel', 'pets',
   'savings-transfer', 'savings-interest', 'loan-disbursement', 'loan-principal', 'loan-interest', 'asset-sale', 'maintenance', 'renovation',
   'rental-income', 'pension-contribution', 'pension-income', 'investment-trade', 'investment-income', 'legal', 'prison-work',
-  'victim-loss', 'victim-compensation', 'civil-legal', 'other'] as const;
+  'victim-loss', 'victim-compensation', 'civil-legal', 'inheritance', 'other'] as const;
 export type TransactionCategory = typeof transactionCategories[number];
 export type TransactionDetail = { kind: 'savings'; delta: number } | { kind: 'loan' | 'asset'; ref: string } |
   { kind: 'pet'; ref: string; purpose?: 'acquisition' } |

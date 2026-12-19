@@ -3,6 +3,8 @@ import { summarize } from '../database/repository.ts';
 import { exportPortableLife, importPortableLife } from '../database/portableSave.ts';
 import type { createRepository, SaveSummary, Slot } from '../database/repository.ts';
 import { createLife } from '../engine/create.ts';
+import { cloneLegacy, createDescendantLife, ensureLegacy } from '../engine/legacy.ts';
+import { characterName } from '../engine/personNames.ts';
 import { advance } from '../engine/simulation.ts';
 import type { Action, Gender, ProfileInput } from '../engine/types.ts';
 import type { CountryId } from '../data/geography.ts';
@@ -15,8 +17,10 @@ type Store = {
   problem: string | null;
   notice: string | null;
   haptics: boolean;
+  sound: boolean;
   initialize: () => Promise<boolean>;
   start: (profile?: ProfileInput) => Promise<boolean>;
+  continueAsHeir: (heirId: string) => Promise<string | null>;
   open: (id: string) => Promise<boolean>;
   remove: (id: string) => Promise<boolean>;
   dispatch: (action: Action) => Promise<boolean>;
@@ -24,6 +28,7 @@ type Store = {
   importSave: (read: () => Promise<string | null>) => Promise<boolean>;
   exportSave: (id: string, write: (text: string, filename: string) => Promise<void> | void) => Promise<boolean>;
   toggleHaptics: () => Promise<boolean>;
+  toggleSound: () => Promise<boolean>;
   clearMessage: () => void;
 };
 
@@ -65,11 +70,16 @@ export function createGameStore(openSaves: () => Promise<ReturnType<typeof creat
       problem: null,
       notice: null,
       haptics: true,
+      sound: true,
       clearMessage: () => set({ problem: null, notice: null }),
       initialize: () => work(async () => {
         const repository = await openSaves();
-        const [saves, haptics] = await Promise.all([repository.list(), repository.haptics()]);
-        set({ saves, haptics, ready: true });
+        const [saves, haptics, sound] = await Promise.all([
+          repository.list(),
+          repository.haptics(),
+          repository.sound ? repository.sound() : Promise.resolve(true),
+        ]);
+        set({ saves, haptics, sound, ready: true });
       }),
       start: (profile) => work(async () => {
         const newLifeGenders = policy?.newLifeGenders;
@@ -85,6 +95,43 @@ export function createGameStore(openSaves: () => Promise<ReturnType<typeof creat
         lastAgeCommit = -Infinity;
         applySaved(slot);
       }),
+      continueAsHeir: async (heirId) => {
+        let nextSlotId: string | null = null;
+        const ok = await work(async () => {
+          const { slot } = get();
+          if (!slot) throw new Error('Open a completed life before continuing as an heir.');
+          const seed = Math.floor(Math.random() * 0x100000000);
+          const descendant = createDescendantLife(slot.life, heirId, seed);
+          const repository = await openSaves();
+          const newId = `legacy-${now().toString(36)}-${seed.toString(36)}`;
+          const nextSlot = await repository.insert(newId, descendant);
+          const parentCopy = {
+            ...slot.life,
+            legacy: {
+              ...cloneLegacy(ensureLegacy({ ...slot.life })),
+              continuedTo: {
+                heirId,
+                heirName: characterName(descendant.character),
+                slotId: nextSlot.id,
+                year: slot.life.year,
+              },
+            },
+          };
+          const updatedParent = await repository.save(slot, parentCopy);
+          lastAgeCommit = -Infinity;
+          nextSlotId = nextSlot.id;
+          set((state) => ({
+            slot: nextSlot,
+            notice: null,
+            saves: [
+              summarize(nextSlot),
+              summarize(updatedParent),
+              ...state.saves.filter((item) => item.id !== nextSlot.id && item.id !== updatedParent.id),
+            ],
+          }));
+        });
+        return ok ? nextSlotId : null;
+      },
       open: (id) => work(async () => {
         const repository = await openSaves();
         activate(await repository.load(id));
@@ -137,6 +184,12 @@ export function createGameStore(openSaves: () => Promise<ReturnType<typeof creat
         const repository = await openSaves();
         await repository.setHaptics(enabled);
         set({ haptics: enabled });
+      }),
+      toggleSound: () => work(async () => {
+        const enabled = !get().sound;
+        const repository = await openSaves();
+        if (repository.setSound) await repository.setSound(enabled);
+        set({ sound: enabled });
       }),
     };
   });

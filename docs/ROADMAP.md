@@ -172,14 +172,18 @@ The 2,000-life simulation checks reciprocal active partnerships, capacity, ances
 
 In the final run, 659 lives had four grandparents. NPCs recorded 14,374 marriages, including 1,717 remarriages, and 4,286 divorces. Late Age Up took 1.28 ms at the median and 3.29 ms at the 90th percentile. End-of-life saves measured 340 KiB and 479 KiB at those percentiles. The longest waits for a detailed update were two years for core contacts, five for established contacts, and 23 for peripheral contacts. The benchmark measures this workstation’s engine runtime.
 
-## Future expansions · Specialized careers
+## v0.3.3 – v0.4.0 · Global World, Sports Careers, Generational Legacy & Audio
 
-Build business and CEO, football, basketball, entertainment, and politics as separate expansions after the core systems mature.
+- **Global World, Travel & International Migration:** Expanded from Veyra to 11 countries and 53 cities with national policies, passports, domestic/international vacations with country flags, visas, residency, credential recognition, and citizenship.
+- **Pets & Veterinary Care:** Added pet adoption/stores, training, interactions, household ownership, relocation rules, and veterinary medicine.
+- **Crime, Justice, Prison & Living Law:** Added criminal cases, civil disputes, victim incidents, custodial prison life, parole, and NPC legal events.
+- **Professional Sports Careers (Football & Basketball):** Completed Phases 1–5 for both Football and Basketball including youth/academy pathways, drafts/scouting, leagues, transfers/trades, playoffs/cups, national teams, injuries, team relationships, and career legacy.
+- **Expanded Real Estate, Vehicles & Asset Gifting:** Expanded to 40 vehicles and 21 economy-calibrated homes, folder-based lifespan hairstyles, unified outcome/decision popups, and NPC asset gifting.
+- **Phase 5 · Generational Legacy (v0.4.0):** Added **Will & Testament** (equal split, sole heir, charity), progressive estate settlement, **Continue as Child / Grandchild** with lineage/genetics/asset inheritance across unlimited generations (including post-2100 timelines), dynasty history, and codec validation (`legacyCodec.ts`).
+- **Minimalist Audio / SFX (v0.4.0):** Added offline Web Audio synthesized sound cues for gameplay actions with a persistent Mute/Unmute toggle in Settings and the top header.
 
-## Phase 5 · Generational legacy
+## Future expansions · Next updates
 
-Expand family structure, inheritance, playable descendants, and generational history within the existing world.
-
-## Phase 6 · Expansion
-
-Explore additional fictional countries, scenarios, themes, localization, and release preparation.
+- **Specialized careers:** Business & CEO / Entrepreneurship, Entertainment & Fame (music, acting, creators), Politics, plus additional individual pro sports (`Tennis`, `Combat Sports`, `Volleyball`, `Swimming`, `Athletics`).
+- **Wealth & financing expansion:** Mortgages & vehicle loans with collateral/default lifecycles, expanded stock/real-estate investment instruments.
+- **Quality & release readiness:** Expanded automated test coverage for newer subsystems, native Expo UI parity with web features, multi-language localization (starting with Indonesian), and release preparation.
