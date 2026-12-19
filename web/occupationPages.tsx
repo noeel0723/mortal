@@ -13,6 +13,8 @@ import { careerActionIssue } from '../src/engine/career';
 import { freelanceHourLimit, freelanceHours, freelanceIssue, freelanceRates } from '../src/engine/freelance';
 import { characterName } from '../src/engine/personNames';
 import { currentSportsContract, sportsWorkHours } from '../src/engine/sportsTypes';
+import { activeCompany } from '../src/engine/business';
+import { businessById, businessStageLabels } from '../src/data/businesses';
 import { isSchoolStage } from '../src/engine/school';
 import type { Life } from '../src/engine/types';
 import { money } from '../src/i18n/en';
@@ -61,11 +63,12 @@ export function OccupationPage({ life, go }: { life: Life; go: Navigate }) {
   const enrollment = life.academic.enrollment;
   const job = life.career.current;
   const athlete = currentSportsContract(life);
+  const company = activeCompany(life);
   const academy = life.sports?.football?.academy;
   const academyClub = academy && footballClub(academy.club);
   const basketYouth = life.sports?.basketball?.youth;
   const basketYouthTeam = basketYouth && basketballTeam(basketYouth.team);
-  const hasSchedule = !!(enrollment || job || athlete);
+  const hasSchedule = !!(enrollment || job || athlete || company);
   const career = careerCard(life);
   const institution = enrollment && institutionCard(life, enrollment);
   const school = enrollment && isSchoolStage(enrollment.level);
@@ -97,6 +100,12 @@ export function OccupationPage({ life, go }: { life: Life; go: Navigate }) {
           onClick={() => go(athlete.sport === 'basketball' ? 'basketball-career' : 'football-career', 'career')}>
           <PageMeter label="Performance" value={athlete.performance} />
         </MenuRow>}
+        {company && <MenuRow icon={businessById.get(company.type)?.icon ?? 'leadership'}
+          title={company.inheritedFrom ? `CEO · ${company.name}` : `CEO & Founder · ${company.name}`}
+          detail={`${businessStageLabels[company.stage]} · ${company.employees} staff · Val ${money(company.valuation)}`}
+          chevron onClick={() => go('business', 'career')}>
+          <PageMeter label="Brand" value={company.reputation} />
+        </MenuRow>}
         {academy && academyClub && <MenuRow icon="football" title={`${academyClub.name} Youth Academy`}
           chevron onClick={() => go('football-academy', 'career')}>
           <PageMeter label="Development" value={academy.rating} />
@@ -114,7 +123,7 @@ export function OccupationPage({ life, go }: { life: Life; go: Navigate }) {
     <section className="occupation-group">
       <h2>Work and education</h2>
       <FlatDirectory label="Work and education options">
-        <MenuRow icon="trophy" title="Special Careers" detail="Explore professional sports." chevron onClick={() => go('special-careers')} />
+        <MenuRow icon="trophy" title="Special Careers" detail="Explore business & professional sports." chevron onClick={() => go('special-careers')} />
         <MenuRow icon="hat" title="Freelance Gigs" detail="Find short jobs that pay by the hour." chevron onClick={() => go('freelance-gigs')} />
         <MenuRow icon="search" title="Jobs" detail={fullTimeIssue ?? 'Browse full-time positions.'} chevron
           disabled={busy || !!fullTimeIssue} onClick={() => void browse('jobs')} />

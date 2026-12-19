@@ -141,6 +141,8 @@ import { ContactActivities } from './socialRecreation';
 import { HobbyPageView, hobbyPages, hobbyPageTitle, isHobbyPage } from './hobbyPages';
 import { ContinueLegacySection, LegacyPage, legacyPageTitles, WillDialog, WillPage } from './legacyPages';
 import { legacyInfo } from '../src/engine/legacy';
+import { BusinessHistoryPage, BusinessPage, businessPageTitles, BusinessReportsPage, FoundBusinessPage } from './businessPages';
+import { activeCompany, playerBusinessEquity } from '../src/engine/business';
 
 export const pageTitles = {
   journal: en.lifeJournal,
@@ -280,6 +282,7 @@ export const pageTitles = {
   settings: 'Settings',
   achievements: 'Achievements',
   ...legacyPageTitles,
+  ...businessPageTitles,
   summary: 'Life Summary',
 } as const;
 
@@ -389,6 +392,10 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'family-tree': 'player-profile',
   legacy: 'player-profile',
   will: 'assets',
+  business: 'special-careers',
+  'business-found': 'business',
+  'business-reports': 'business',
+  'business-history': 'business',
   neighborhood: 'activities',
   neighbor: 'neighborhood',
   communities: 'activities',
@@ -1135,7 +1142,7 @@ function PlayerProfilePage({ life, go }: { life: Life; go: Navigate }) {
   const roleShowsEducation = !incarcerated && !hospitalized && !(life.career.current && !life.academic.enrollment);
   const roleLabel = incarcerated ? 'In custody'
     : hospitalized ? 'Hospitalized'
-    : (life.career.current || currentSportsContract(life)) && !life.academic.enrollment ? careerCard(life).title
+    : (life.career.current || currentSportsContract(life) || activeCompany(life)) && !life.academic.enrollment ? careerCard(life).title
     : isSchoolStage(life.academic.enrollment?.level) ? `${education} student` : education;
   const birthCountry = character.birthCountry ?? countries[countryOf(character.birthCity)].name;
   const nationality = countries[character.nationality ?? countryOf(character.birthCity)].name;
@@ -1781,6 +1788,9 @@ function AssetsPage({ life, go }: { life: Life; go: Navigate }) {
     <PageGroup title="Assets & Long-Term Wealth">
       <MenuRow icon="home" title="Properties" detail={ownedCount ? `${ownedCount} owned · ${residenceLabel(life)}` : residenceLabel(life)} chevron onClick={() => go('properties')} />
       <MenuRow icon="harder" title="Investments" detail="Buy and sell funds." value={wealth.portfolio > 0 ? money(wealth.portfolio) : undefined} chevron onClick={() => go('investments')} />
+      {activeCompany(life) && <MenuRow icon="leadership" title={activeCompany(life)!.name}
+        detail={`Business equity (${activeCompany(life)!.ownershipPercent}% stake)`}
+        value={money(playerBusinessEquity(life))} chevron onClick={() => go('business')} />}
       <MenuRow icon="retire" title="Retirement" detail="Pension credits and retirement benefits." chevron onClick={() => go('retirement')} />
       {age >= 18 && !life.character.causeOfDeath && <MenuRow icon="bonds" title="Will & Testament"
         detail={life.legacy?.will?.mode === 'charity' ? 'Estate donated to charity.' : life.legacy?.will?.mode === 'sole-heir' ? 'Designated sole heir.' : 'Split equally among heirs.'}
@@ -4036,6 +4046,14 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
       return <LegacyPage life={life} go={go} />;
     case 'will':
       return <WillPage life={life} go={go} />;
+    case 'business':
+      return <BusinessPage life={life} go={go} />;
+    case 'business-found':
+      return <FoundBusinessPage life={life} go={go} />;
+    case 'business-reports':
+      return <BusinessReportsPage life={life} />;
+    case 'business-history':
+      return <BusinessHistoryPage life={life} />;
     case 'summary': {
       if (!character.causeOfDeath) return <p className="play-empty">This life is still in progress.</p>;
       const turningPoints = journeyTurningPoints(life, 4);

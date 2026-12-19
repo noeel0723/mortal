@@ -2671,3 +2671,78 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
   font-size: .83rem;
   color: var(--blue-dark);
 }
+
+/* Business & CEO */
+.biz-page {
+  display: flex;
+  flex-direction: column;
+  gap: .85rem;
+}
+.biz-meters {
+  padding: .55rem .9rem .8rem;
+  display: flex;
+  flex-direction: column;
+  gap: .45rem;
+  border-top: 1px solid var(--line);
+}
+.biz-afford-note {
+  display: inline-block;
+  margin-top: .25rem;
+  font-size: .76rem;
+  color: #8c3541;
+  font-weight: 600;
+}
+.biz-form {
+  display: flex;
+  flex-direction: column;
+  gap: .45rem;
+  margin-bottom: .75rem;
+}
+.biz-form label,
+.biz-section-label {
+  font-size: .82rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin-top: .25rem;
+}
+.biz-form input,
+.biz-form select {
+  padding: .55rem .75rem;
+  border-radius: .6rem;
+  border: 1px solid var(--line);
+  background: var(--white);
+  color: var(--ink);
+}
+.biz-inline-form {
+  display: flex;
+  gap: .5rem;
+  align-items: stretch;
+}
+.biz-inline-form input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.biz-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+}
+.biz-chip {
+  padding: .25rem .6rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #f4f8fe;
+  color: var(--blue-dark);
+  font-size: .76rem;
+  font-weight: 600;
+}
+.biz-chip:hover {
+  background: var(--blue-soft);
+  border-color: var(--blue);
+}
+.biz-button-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: .45rem;
+  margin: .5rem 0;
+}

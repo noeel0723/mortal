@@ -111,6 +111,7 @@ import { advanceSocialGraph, introduceThroughFriend } from './socialGraph.ts';
 import { progressWorlds } from './internationalWorld.ts';
 import { cloneWealth, performWealth, recordValuation } from './wealth.ts';
 import { cloneLegacy, updateWill } from './legacy.ts';
+import { advanceBusiness, cloneBusiness, closeBusinessOnDeath, performBusinessAction } from './business.ts';
 import { stats } from './types.ts';
 import type { Action, Contact, Effect, Life, LifeEvent, LifeNotice } from './types.ts';
 
@@ -289,6 +290,7 @@ function finishLifeYear(life: Life, cause: string) {
   life.scheduled = [];
   endEmployment(life, 'died');
   endSportsOnDeath(life);
+  closeBusinessOnDeath(life);
   deliverPregnancies(life);
   advanceAdoption(life);
   syncPetOwners(life);
@@ -376,6 +378,7 @@ function ageUp(life: Life) {
   // Annual Financial Settlement — Tiers 1–3: Income → Mandatory Deductions → Essential Expenses.
   const annualSettlement = settleAnnualCore(life, elapsedAge, incarceratedYear, npcPeriod.income, elapsedFinances);
   closeCareerYear(life);
+  advanceBusiness(life, elapsedWorld);
   progressWorlds(life);
   // Tier 4 — Essential Care (medical treatment plans/coverage & pet care) before non-essential obligations.
   const activeInjuryBefore = activeFootballInjury(life);
@@ -802,6 +805,19 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       if (issue) return { error: issue };
       break;
     }
+    case 'found-business':
+    case 'business-staff':
+    case 'business-pay':
+    case 'business-strategy':
+    case 'business-invest':
+    case 'business-finance':
+    case 'business-ceo-salary':
+    case 'business-ipo':
+    case 'business-exit': {
+      const issue = performBusinessAction(life, action);
+      if (issue) return { error: issue };
+      break;
+    }
     case 'dating-profile': {
       const issue = updateDatingProfile(life, action.profile);
       if (issue) return { error: issue };
@@ -1137,6 +1153,7 @@ function structuredCloneLife(life: Life): Life {
       projects: [...personal.projects], milestones: { ...personal.milestones }, categories: { ...personal.categories }, books: { ...personal.books } } }),
     ...(life.livingLaw ? { livingLaw: { ...life.livingLaw } } : {}),
     ...(life.legacy ? { legacy: cloneLegacy(life.legacy) } : {}),
+    ...(life.business ? { business: cloneBusiness(life.business) } : {}),
     ...(life.travel ? { travel: { ...life.travel, ...(life.travel.passports ? { passports: { ...life.travel.passports } } : {}), history: [...life.travel.history],
       ...(life.travel.passportHistory ? { passportHistory: [...life.travel.passportHistory] } : {}) } } : {}),
     ...(life.international ? { international: { ...life.international, archivedWorlds: { ...life.international.archivedWorlds },

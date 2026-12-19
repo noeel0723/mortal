@@ -6,6 +6,7 @@ import { currentAssetValue, ownedAssets } from './property.ts';
 import { partnerAssetShare, playerJointSavings } from './household.ts';
 import { investmentPrice, tradeInvestment } from './investments.ts';
 import { applyForLoan, bankAvailability, repayLoan, respondToLoan, transferSavings } from './banking.ts';
+import { playerBusinessEquity } from './business.ts';
 import type { Life } from './types.ts';
 import type { InstrumentId, WealthAction, WealthState, WealthValue } from './wealthTypes.ts';
 
@@ -45,10 +46,11 @@ export function estate(life: Life): WealthValue {
   const loans = life.wealth.loans.reduce((sum, loan) => sum + loan.balance + loan.interestDue, 0);
   const arrears = outstanding(life);
   const legal = unpaidLegalDebt(life);
+  const business = playerBusinessEquity(life);
   const liquid = cash + savings + portfolio;
   const liabilities = loans + arrears + legal;
-  return { cash, savings, liquid, property, vehicles, portfolio, loans, arrears, ...(legal ? { legal } : {}), liabilities,
-    total: liquid + property + vehicles - liabilities };
+  return { cash, savings, liquid, property, vehicles, portfolio, ...(business ? { business } : {}), loans, arrears, ...(legal ? { legal } : {}), liabilities,
+    total: liquid + property + vehicles + business - liabilities };
 }
 
 export function recordValuation(life: Life) {

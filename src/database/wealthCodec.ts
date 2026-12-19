@@ -175,10 +175,11 @@ export function validateWealth(life: Life) {
   for (const entry of state.snapshots) {
     if (!obj(entry) || !integer(entry.year, marketYear + 1, life.year) ||
       ![entry.cash, entry.savings, entry.liquid, entry.property, entry.vehicles, entry.portfolio, entry.loans, entry.arrears, entry.liabilities].every(cents) ||
+      (entry.business !== undefined && !cents(entry.business)) ||
       (entry.legal !== undefined && !cents(entry.legal)) ||
       !signed(entry.total) || entry.liquid !== entry.cash + entry.savings + entry.portfolio ||
       entry.liabilities !== entry.loans + entry.arrears + (entry.legal ?? 0) ||
-      entry.total !== entry.liquid + entry.property + entry.vehicles - entry.liabilities) return false;
+      entry.total !== entry.liquid + entry.property + entry.vehicles + (entry.business ?? 0) - entry.liabilities) return false;
     marketYear = entry.year;
   }
   let savings = 0;

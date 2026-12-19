@@ -5,6 +5,8 @@ import { professionForJob, professions, specialties, workplaceSupportsSpecialty 
 import { professionalScenarios } from './data/professionalEvents.ts';
 import { professionalSports, sportsOrganization } from './data/professionalSports.ts';
 import { currentSportsContract } from './engine/sportsTypes.ts';
+import { activeCompany } from './engine/business.ts';
+import { businessById, businessStageLabels } from './data/businesses.ts';
 import { skills } from './data/skills.ts';
 import { activeJobOffer, careerActionIssue, contractedWorkHours, employmentStatus, jobMinimumAge, overtimePay, roleStartedYear, timeInCurrentRole, vacancyIssue, vacancyIssues, vacancies, yearsEmployed } from './engine/career.ts';
 import { policyForCity } from './data/nationalPolicies.ts';
@@ -54,6 +56,15 @@ export function careerCard(life: Life): { title: string; detail?: string; icon: 
   if (current) {
     const job = jobById.get(current.jobId)!;
     return { title: job.title, detail: employerById.get(current.employerId)!.name, icon: jobIcon(job) };
+  }
+  const company = activeCompany(life);
+  if (company) {
+    const template = businessById.get(company.type);
+    return {
+      title: company.inheritedFrom ? `CEO · ${company.name}` : `CEO & Founder · ${company.name}`,
+      detail: `${businessStageLabels[company.stage]} · ${company.employees} staff`,
+      icon: template?.icon ?? 'leadership',
+    };
   }
   return { title: employmentStatus(life), icon: life.career.retiredYear !== null ? 'retire' : life.career.seeking ? 'search' : 'career' };
 }
@@ -412,6 +423,9 @@ export function financeOverview(life: Life, year: number) {
     ...(totals.has('victim-compensation') ? [{ label: 'Victim compensation received', value: money(totals.get('victim-compensation') ?? 0) }] : []),
     ...(totals.has('civil-legal') ? [{ label: 'Net civil payments', value: money(totals.get('civil-legal') ?? 0) }] : []),
     ...(totals.has('inheritance') ? [{ label: 'Inheritance received', value: money(totals.get('inheritance') ?? 0) }] : []),
+    ...(totals.has('business-income') ? [{ label: 'Business salary & dividends', value: money(totals.get('business-income') ?? 0) }] : []),
+    ...(totals.has('business-exit') ? [{ label: 'Business exit / IPO proceeds', value: money(totals.get('business-exit') ?? 0) }] : []),
+    ...(totals.has('business-capital') ? [{ label: 'Business capital invested', value: money(Math.abs(totals.get('business-capital') ?? 0)) }] : []),
     ...(totals.has('shopping') ? [{ label: 'Asset purchases', value: money(Math.abs(totals.get('shopping')!)) }] : []),
     { label: 'Actual net cash flow (Bank)', value: money(net) },
   ];

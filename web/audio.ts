@@ -119,14 +119,17 @@ export function sfxForAction(action: Action, previous: Life, next: Life): SfxCue
     if (next.pending) return 'popup';
     return 'age';
   }
-  if (action.type === 'set-will') return 'positive';
+  if (action.type === 'set-will' || action.type === 'found-business' || action.type === 'business-ipo') return 'positive';
   if (
     action.type === 'buy-asset' ||
     action.type === 'manage-asset' ||
     action.type === 'savings-transfer' ||
     action.type === 'repay-loan' ||
     action.type === 'trade-fund' ||
-    action.type === 'gift-asset'
+    action.type === 'gift-asset' ||
+    action.type === 'business-finance' ||
+    action.type === 'business-invest' ||
+    action.type === 'business-exit'
   ) {
     return 'money';
   }

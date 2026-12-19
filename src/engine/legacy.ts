@@ -19,6 +19,8 @@ import { seededRandom } from './random.ts';
 import { findContact, isSchoolStage, createSchoolClass } from './school.ts';
 import { newSkills } from './skills.ts';
 import { estate, initialWealth } from './wealth.ts';
+import { activeCompany, inheritCompanyForHeir, playerBusinessEquity } from './business.ts';
+import type { Company } from './businessTypes.ts';
 import { newWorld } from './world.ts';
 import { currentSportsContract } from './sportsTypes.ts';
 import { validBirthSurname } from './familyNames.ts';
@@ -65,6 +67,7 @@ export type EstateDistribution = {
   beneficiaryCount: number;
   sharePercent: number;
   transferableAssets: OwnedAsset[];
+  inheritedCompany?: Company;
   liquidatedAssetsValue: number;
   netCash: number;
   totalValueToHeir: number;
@@ -166,7 +169,8 @@ export function updateWill(life: Life, action: LegacyAction): string | null {
 export function estateDistribution(life: Life, selectedHeirId?: string): EstateDistribution {
   const wealth = estate(life);
   const grossLiquid = wealth.liquid;
-  const grossPhysical = wealth.property + wealth.vehicles;
+  const businessEquity = wealth.business ?? 0;
+  const grossPhysical = wealth.property + wealth.vehicles + businessEquity;
   const grossEstate = grossLiquid + grossPhysical;
   const liabilitiesSettled = wealth.liabilities;
   const netTaxableEstate = Math.max(0, grossEstate - liabilitiesSettled);
@@ -221,6 +225,15 @@ export function estateDistribution(life: Life, selectedHeirId?: string): EstateD
   // Only assets in the heir's country can transfer directly as OwnedAssets (cross-border assets are liquidated into cash).
   const transferableAssets: OwnedAsset[] = [];
   let transferredPhysicalValue = 0;
+  let inheritedCompany: Company | undefined;
+  const parentCompany = activeCompany(life);
+  if (heirFraction > 0 && parentCompany && targetHeir.age >= 18 && parentCompany.country === targetHeir.countryId) {
+    const equity = playerBusinessEquity(life);
+    if (equity <= totalValueToHeir || (effectiveMode === 'sole-heir' && liabilitiesSettled + estateTax <= grossLiquid)) {
+      inheritedCompany = parentCompany;
+      transferredPhysicalValue += equity;
+    }
+  }
   if (heirFraction > 0) {
     // Prioritize the player's current residence, then houses, then vehicles in the heir's country, without exceeding totalValueToHeir.
     const sorted = [...activeOwned].sort((a, b) => {
@@ -260,6 +273,7 @@ export function estateDistribution(life: Life, selectedHeirId?: string): EstateD
     beneficiaryCount,
     sharePercent,
     transferableAssets,
+    ...(inheritedCompany ? { inheritedCompany } : {}),
     liquidatedAssetsValue,
     netCash,
     totalValueToHeir,
@@ -267,6 +281,8 @@ export function estateDistribution(life: Life, selectedHeirId?: string): EstateD
 }
 
 function summarizeCareerLabel(life: Life): string {
+  const company = activeCompany(life);
+  if (company) return `CEO of ${company.name}`;
   const sport = currentSportsContract(life);
   if (sport) {
     const orgName = sportsOrganization(sport.organization)?.name ?? sport.organization;
@@ -706,6 +722,7 @@ export function createDescendantLife(parentLife: Life, heirId: string, seed: num
     prison: { records: [] },
     livingLaw: { npcCases: [], victims: [], npcLosses: [], civil: [], contact: [], parole: [], relief: [], childPlacement: {} },
     legacy: nextLegacy,
+    ...(distribution.inheritedCompany ? { business: { companies: [inheritCompanyForHeir(distribution.inheritedCompany, prevName, currentYear)] } } : {}),
     journal: [],
     seen: [],
     pending: null,
@@ -812,10 +829,11 @@ export function createDescendantLife(parentLife: Life, heirId: string, seed: num
       'finance',
       `${prevName} left their estate to charity, so I am carrying the family name forward on my own terms.`,
     );
-  } else if (distribution.netCash > 0 || inheritedOwned.length > 0) {
+  } else if (distribution.netCash > 0 || inheritedOwned.length > 0 || distribution.inheritedCompany) {
     const parts: string[] = [];
     if (distribution.netCash > 0) parts.push(money(distribution.netCash));
     if (inheritedOwned.length > 0) parts.push(`${inheritedOwned.length} ${inheritedOwned.length === 1 ? 'asset' : 'assets'}`);
+    if (distribution.inheritedCompany) parts.push(`control of ${distribution.inheritedCompany.name} as CEO`);
     const taxNote = distribution.estateTax > 0 ? ` after ${money(distribution.estateTax)} in estate tax` : '';
     record(
       descendantLife,

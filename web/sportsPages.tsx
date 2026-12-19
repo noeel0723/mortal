@@ -26,6 +26,8 @@ const contractEnd = { expired: 'Contract expired', left: 'Left the club', retire
 
 export function SpecialCareersPage({ go }: { go: Navigate }) {
   return <FlatDirectory label="Special careers">
+    <MenuRow icon="leadership" title="Business & CEO" detail="Found, grow, and lead your own company."
+      chevron onClick={() => go('business')} />
     <MenuRow icon="trophy" title="Professional Sports" detail="Explore a career as an athlete."
       chevron onClick={() => go('professional-sports')} />
   </FlatDirectory>;

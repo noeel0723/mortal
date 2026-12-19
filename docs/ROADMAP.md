@@ -180,10 +180,11 @@ In the final run, 659 lives had four grandparents. NPCs recorded 14,374 marriage
 - **Professional Sports Careers (Football & Basketball):** Completed Phases 1–5 for both Football and Basketball including youth/academy pathways, drafts/scouting, leagues, transfers/trades, playoffs/cups, national teams, injuries, team relationships, and career legacy.
 - **Expanded Real Estate, Vehicles & Asset Gifting:** Expanded to 40 vehicles and 21 economy-calibrated homes, folder-based lifespan hairstyles, unified outcome/decision popups, and NPC asset gifting.
 - **Phase 5 · Generational Legacy (v0.4.0):** Added **Will & Testament** (equal split, sole heir, charity), progressive estate settlement, **Continue as Child / Grandchild** with lineage/genetics/asset inheritance across unlimited generations (including post-2100 timelines), dynasty history, and codec validation (`legacyCodec.ts`).
+- **Business & Entrepreneurship (CEO):** Added full company lifecycle across all 10 industries (startup capital calibrated to city economy, staffing & pay, pricing & marketing, R&D/culture/PR investments, treasury & dividends, annual P&L tied to national economic regimes, IPO, buyout exits, equity valuation in net worth, family-business inheritance in Generational Legacy, and `businessCodec.ts`).
 - **Minimalist Audio / SFX (v0.4.0):** Added offline Web Audio synthesized sound cues for gameplay actions with a persistent Mute/Unmute toggle in Settings and the top header.
 
 ## Future expansions · Next updates
 
-- **Specialized careers:** Business & CEO / Entrepreneurship, Entertainment & Fame (music, acting, creators), Politics, plus additional individual pro sports (`Tennis`, `Combat Sports`, `Volleyball`, `Swimming`, `Athletics`).
+- **Specialized careers:** Entertainment & Fame (music, acting, creators), Politics, plus additional individual pro sports (`Tennis`, `Combat Sports`, `Volleyball`, `Swimming`, `Athletics`).
 - **Wealth & financing expansion:** Mortgages & vehicle loans with collateral/default lifecycles, expanded stock/real-estate investment instruments.
 - **Quality & release readiness:** Expanded automated test coverage for newer subsystems, native Expo UI parity with web features, multi-language localization (starting with Indonesian), and release preparation.

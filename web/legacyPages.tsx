@@ -420,6 +420,7 @@ export function ContinueLegacySection({ life, openSlot }: {
           { label: 'Assets inherited', value: selectedDist.transferableAssets.length
             ? selectedDist.transferableAssets.map((item) => assetById.get(item.id)?.name ?? item.id).join(', ')
             : 'None' },
+          ...(selectedDist.inheritedCompany ? [{ label: 'Company inherited', value: `${selectedDist.inheritedCompany.name} (CEO)` }] : []),
         ]} />
         <Feedback error={problem} />
       </DetailDialog>

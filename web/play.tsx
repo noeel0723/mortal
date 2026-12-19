@@ -10,6 +10,7 @@ import { activePrison } from '../src/engine/prisonState';
 import { educationStatus } from '../src/engine/academics';
 import { careerCard } from '../src/careerView';
 import { currentSportsContract } from '../src/engine/sportsTypes';
+import { activeCompany } from '../src/engine/business';
 import { hasVisionPrescription, visionCorrected } from '../src/engine/appearance';
 import { isHospitalized } from '../src/engine/medicalFunction';
 import { hasMetPlayer } from '../src/engine/introductions';
@@ -41,7 +42,7 @@ function Profile({ life, open }: { life: Life; open: () => void }) {
   const hospitalized = !incarcerated && isHospitalized(life);
   const generation = life.legacy?.generation ?? 1;
   const status = incarcerated ? 'In custody' : hospitalized ? 'Hospitalized' :
-    (life.career.current || currentSportsContract(life)) && !life.academic.enrollment ? careerCard(life).title :
+    (life.career.current || currentSportsContract(life) || activeCompany(life)) && !life.academic.enrollment ? careerCard(life).title :
     isSchoolStage(life.academic.enrollment?.level) ? `${education} student` : education;
   return (
     <section className="character" aria-label="Life overview">
