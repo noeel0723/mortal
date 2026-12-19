@@ -83,6 +83,8 @@ p { color: var(--muted); line-height: 1.56; }
 .masthead .button:not(:disabled):hover { color: var(--white); background: #286295; border-color: #6093bd; }
 .masthead :focus-visible { outline-color: #e4f4ff; outline-offset: 0; }
 .emoji { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; line-height: 1; font-size: 1.18rem; flex: none; }
+.emoji--flag { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; }
+.emoji-flag-svg { width: 1.24em; height: 0.9em; display: block; flex: none; filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.1)); }
 .button {
   min-height: 2.8rem;
   border-radius: .72rem;

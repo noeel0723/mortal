@@ -665,12 +665,12 @@
       "assetId": "preview:wardrobe:adult-female:outfit-female-wardrobe-sports-bra",
       "templateId": "adult-female",
       "offsetX": 0,
-      "offsetY": -7,
-      "scaleX": 1.035,
-      "scaleY": 1.035,
+      "offsetY": 0,
+      "scaleX": 1.07,
+      "scaleY": 1.07,
       "pivotX": 627,
       "pivotY": 1000,
-      "updatedAt": "2026-12-10T00:19:10.468Z"
+      "updatedAt": "2026-12-19T03:52:35.282Z"
     },
     "adult-female::preview:uniforms:adult-female:judge-robe": {
       "assetId": "preview:uniforms:adult-female:judge-robe",

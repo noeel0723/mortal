@@ -21,6 +21,7 @@ import { portraitAging } from '../src/portraits/portraitAging';
 import { elderAgingRegions } from '../src/portraits/elderAgingFrames';
 import { AvatarPngLayers, WebAvatarPng } from './avatarPng';
 import { AvatarInheritancePreview } from './avatarInheritancePreview';
+import { MatureHairReviewWorkbench } from './matureHairReviewWorkbench';
 import { OutfitReviewWorkbench } from './outfitReviewWorkbench';
 import { webAvatarSource } from './avatarSources';
 import { ageDetailRegions, ageShadowColor, matureStudyLandmarks } from './matureStudy';
@@ -39,6 +40,8 @@ const calibrationPngs = import.meta.glob<string>([
 const previewOutfitPngs = import.meta.glob<string>([
   '../assets/avatars/layers/preview-outfits/**/*.png',
   '../assets/avatars/layers/preview-anatomy/**/*.png',
+  '../assets/avatars/layers/aligned/outfit_*.png',
+  '../assets/avatars/layers/aligned/collar_*.png',
 ], { eager: true, import: 'default', query: '?url' });
 const garmentSources = import.meta.glob<string>('../assets/avatars/layers/outfits/**/*.png', {
   eager: true, import: 'default', query: '?url',
@@ -892,9 +895,9 @@ function App() {
   const [appearance, setAppearance] = useState(maleAvatarDefaults);
   const [preset, setPreset] = useState<PreviewPreset>('male-avatar');
   const [infantAppearance, setInfantAppearance] = useState(infantFaceDefaults);
-  const [view, setView] = useState<'outfits' | 'stage' | 'cross-age' | 'inheritance' | 'uniforms'>(() => {
+  const [view, setView] = useState<'outfits' | 'mature-hair' | 'stage' | 'cross-age' | 'inheritance' | 'uniforms'>(() => {
     const param = new URLSearchParams(window.location.search).get('view');
-    return param === 'uniforms' || param === 'stage' || param === 'cross-age' || param === 'inheritance' ? param : 'outfits';
+    return param === 'mature-hair' || param === 'uniforms' || param === 'stage' || param === 'cross-age' || param === 'inheritance' ? param : 'outfits';
   });
   const [uniform, setUniform] = useState<AvatarOutfitContext>('police-duty');
   const crossAge = view === 'cross-age';
@@ -929,7 +932,7 @@ function App() {
       next === 'woman' ? 'female-avatar' : next === 'man' ? 'male-avatar' : 'modular');
   }
 
-  return <main className={`preview-shell${view === 'outfits' ? ' preview-shell--wide' : ''}`}>
+  return <main className={`preview-shell${view === 'outfits' || view === 'mature-hair' ? ' preview-shell--wide' : ''}`}>
     <header className="page-header">
       <h1>Mortal Avatar Preview</h1>
       <div className="template-settings">
@@ -945,15 +948,17 @@ function App() {
           if (next === 'cross-age') {
             setCrossAgeAppearance(previewAppearance);
             setCrossAgeGender(gender);
+          } else if (next === 'mature-hair' && age < 45) {
+            setAge(55);
           }
           setView(next);
-        }}><option value="outfits">Outfit fit editor</option><option value="stage">Stage workbench</option><option value="cross-age">Cross-age comparison</option>
+        }}><option value="outfits">Outfit fit editor</option><option value="mature-hair">Mature / Elder hair review</option><option value="stage">Stage workbench</option><option value="cross-age">Cross-age comparison</option>
           <option value="inheritance">Inheritance diagnostics</option><option value="uniforms">Uniform review</option></select></label>
         {view === 'uniforms' && <label>Uniform<select value={uniform} onChange={(event) => setUniform(event.target.value as AvatarOutfitContext)}>
           <option value="police-duty">Police Uniform</option><option value="judicial-duty">Judge Robe</option>
           <option value="incarcerated">Prison Uniform</option>
         </select></label>}
-        {(view === 'outfits' || view === 'stage' || view === 'uniforms') && <><label>Age stage<select aria-label="Age stage" value={resolution.stage} onChange={(event) => {
+        {(view === 'outfits' || view === 'mature-hair' || view === 'stage' || view === 'uniforms') && <><label>Age stage<select aria-label="Age stage" value={resolution.stage} onChange={(event) => {
           const next = portraitAgeStages.find(({ id }) => id === event.target.value);
           if (next) setAge(next.previewAge);
         }}>
@@ -1008,6 +1013,13 @@ function App() {
       onChangeAge={setAge}
       sourceFor={previewSource}
       garmentSourceFor={garmentSourceFor}
+    /> : view === 'mature-hair' ? <MatureHairReviewWorkbench
+      age={age}
+      gender={gender}
+      appearance={appearance}
+      onChangeAppearance={setAppearance}
+      onChangeAge={setAge}
+      sourceFor={previewSource}
     /> : view === 'uniforms' && registered && template ? <>
       {!avatarManifest.templates[template]?.contextualOutfits?.[uniform] &&
         <p className="fit-note">This age template uses its ordinary outfit. Select Adult, Mature, or Elder to review the uniform.</p>}

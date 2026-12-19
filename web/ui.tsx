@@ -2,12 +2,16 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { emoji } from '../src/theme/tokens';
 import type { Emoji } from '../src/theme/tokens';
 import mark from '../assets/icon.png';
+import { CountryFlagIcon, isCountryFlagEmoji } from './countryFlags';
 
 export function Mark({ className = '' }: { className?: string }) {
   return <img src={mark} width="80" height="80" alt="" className={`mark ${className}`} />;
 }
 
 export function Icon({ name }: { name: Emoji }) {
+  if (isCountryFlagEmoji(name)) {
+    return <span className="emoji emoji--flag" aria-hidden="true"><CountryFlagIcon name={name} /></span>;
+  }
   return <span className="emoji" aria-hidden="true">{emoji[name]}</span>;
 }
 

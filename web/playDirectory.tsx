@@ -9,6 +9,10 @@ export function FlatDirectory({ label, children }: { label: string; children: Re
   return <nav className="flat-directory" aria-label={label}>{children}</nav>;
 }
 
+export function PageGroup({ title, children }: { title: string; children: ReactNode }) {
+  return <section className="play-group"><h2>{title}</h2><div className="play-group-content">{children}</div></section>;
+}
+
 export function PageMeter({ label, value }: { label: string; value: number }) {
   return <span className="play-meter">
     <span>{label}</span>

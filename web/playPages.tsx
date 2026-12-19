@@ -122,7 +122,7 @@ import { basicAppointment, clinicalAppointment, doctorAppointments, doctorCases,
 import type { Appointment, DoctorSelection } from './doctorCare';
 import { DatingDialog } from './datingDialog';
 import { Button, Feedback, Icon, Rows } from './ui';
-import { canOpenCatalogDetails, CatalogProfile, FlatDirectory, MenuRow, PageMeter, PrimaryCatalog } from './playDirectory';
+import { canOpenCatalogDetails, CatalogProfile, FlatDirectory, MenuRow, PageGroup, PageMeter, PrimaryCatalog } from './playDirectory';
 import { FreelanceGigsPage, OccupationPage } from './occupationPages';
 import { VacationPage } from './travelPages';
 import { MigrationPage } from './migrationPages';
@@ -702,10 +702,6 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
       <h1 id="play-page-title" ref={heading} tabIndex={-1}>{title}</h1>
     </header>
   );
-}
-
-function PageGroup({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="play-group"><h2>{title}</h2><div className="play-group-content">{children}</div></section>;
 }
 
 function DirectoryTools({ query, sort, onQuery, onSort }: {

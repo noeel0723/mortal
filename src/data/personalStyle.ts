@@ -4,6 +4,27 @@ import type { City } from '../engine/types.ts';
 
 export const adultMalePackStyles = ['French Crop', 'Two Block', 'Taper Fade', 'Curtains', 'Low Fade', 'Mullet'] as const;
 export const adultFemalePackStyles = ['Short Wolf Cut', 'Braided Shaggy Bob', 'Butterfly Bob', 'Two-Tone Long Layers'] as const;
+export const infantMalePackStyles = ['Baby Messy Fringe', 'Baby Spiky', 'Baby Textured Crop'] as const;
+export const infantFemalePackStyles = ['Baby Classic Bob', 'Baby Double Buns', 'Baby Side-Swept Pixie'] as const;
+export const childMalePackStyles = ['Messy Fringe', 'Spiky', 'Textured Crop'] as const;
+export const childFemalePackStyles = ['Classic Bob', 'Double Buns', 'Side-Swept Pixie'] as const;
+export const teenAdultMaleExpansionStyles = ['Medium Shaggy Wolf Cut', 'Messy Wavy Curtains', 'Voluminous Curly Fringe'] as const;
+export const teenAdultFemaleExpansionStyles = [
+  'Long Feathered Wolf Cut', 'Long Side-Swept Waves', 'Medium Hush Cut',
+  'Short Ponytail Bangs', 'Short Wavy Bixie', 'Tousled Shaggy Bob',
+] as const;
+export const matureElderMalePackStyles = [
+  'Diffuse Thinning', 'Horseshoe Balding', 'Receding Textured Crop', 'Mature Swept Back', 'Mature Short Crop',
+] as const;
+export const matureElderFemalePackStyles = [
+  'Layered Shoulder Waves', 'Soft Wavy Lob', 'Wispy Rounded Bob', 'Classic Swept Bouffant', 'Sleek Side Bob',
+] as const;
+export const expandedHairStyles = [
+  ...infantMalePackStyles, ...infantFemalePackStyles,
+  ...childMalePackStyles, ...childFemalePackStyles,
+  ...teenAdultMaleExpansionStyles, ...teenAdultFemaleExpansionStyles,
+  ...matureElderMalePackStyles, ...matureElderFemalePackStyles,
+] as const;
 export const newHairstyles = ['Buzz Cut', 'Side Part', 'Middle Part', 'Curly Hair', 'Wavy Hair', 'Pompadour',
   'Long Layers', 'Braided Hair', 'Ponytail', 'Bun', 'Bald', 'Shaved', ...adultMalePackStyles] as const;
 export const facialHairOptions = ['Clean Shaven', 'Light Stubble', 'Heavy Stubble', 'Mustache', 'Goatee', 'Short Beard', 'Full Beard'] as const;

@@ -33,6 +33,7 @@ import { childOutfitFrames } from './childOutfitFrames.ts';
 import { teenOutfitReviews } from './teenOutfitReviews.ts';
 import { childOutfitReviews } from './childOutfitReviews.ts';
 import { bakedBasicOutfitLabels, bakedGameplayOutfits, bakedNeckExtensionAssets } from './bakedGameplayOutfits.ts';
+import { expandedHairLayers } from './expandedHairCatalog.ts';
 
 export type AvatarPoint = readonly [x: number, y: number];
 export type HairBand = readonly [left: number, right: number, firstVisibleRow: number];
@@ -1002,6 +1003,96 @@ for (const baked of bakedGameplayOutfits) {
       };
     }
   }
+}
+
+// Strict per-stage hair allowlist matching the exact folder layout in assets/avatars/layers/hair/.
+const folderHairAllowlist: Record<AvatarTemplateId, ReadonlySet<string>> = {
+  'infant-male': new Set(['Bald', 'Baby Messy Fringe', 'Baby Spiky', 'Baby Textured Crop']),
+  'infant-female': new Set(['Bald', 'Baby Classic Bob', 'Baby Double Buns', 'Baby Side-Swept Pixie']),
+  'child-male': new Set(['Bald', 'Buzz Cut', 'French Crop', 'Low Fade', 'Messy Fringe', 'Spiky', 'Textured Crop']),
+  'child-female': new Set(['Bald', 'Short Wolf Cut', 'Classic Bob', 'Double Buns', 'Side-Swept Pixie']),
+  'teen-male': new Set([
+    'Bald', 'Buzz Cut', 'Curtains', 'French Crop', 'Low Fade', 'Medium Shaggy Wolf Cut',
+    'Messy Wavy Curtains', 'Mullet', 'Side Part', 'Taper Fade', 'Tousled', 'Two Block', 'Voluminous Curly Fringe',
+  ]),
+  'adult-male': new Set([
+    'Bald', 'Buzz Cut', 'Curtains', 'French Crop', 'Low Fade', 'Medium Shaggy Wolf Cut',
+    'Messy Wavy Curtains', 'Mullet', 'Side Part', 'Taper Fade', 'Tousled', 'Two Block', 'Voluminous Curly Fringe',
+  ]),
+  'teen-female': new Set([
+    'Bald', 'Bob', 'Braided Shaggy Bob', 'Long Feathered Wolf Cut', 'Long Side-Swept Waves',
+    'Medium Hush Cut', 'Short Ponytail Bangs', 'Short Wavy Bixie', 'Tousled Shaggy Bob', 'Two-Tone Long Layers',
+  ]),
+  'adult-female': new Set([
+    'Bald', 'Bob', 'Braided Shaggy Bob', 'Long Feathered Wolf Cut', 'Long Side-Swept Waves',
+    'Medium Hush Cut', 'Short Ponytail Bangs', 'Short Wavy Bixie', 'Tousled Shaggy Bob', 'Two-Tone Long Layers',
+  ]),
+  'mature-male': new Set([
+    'Bald', 'Diffuse Thinning', 'Horseshoe Balding', 'Receding Textured Crop', 'Mature Swept Back', 'Mature Short Crop',
+  ]),
+  'elder-male': new Set([
+    'Bald', 'Diffuse Thinning', 'Horseshoe Balding', 'Receding Textured Crop', 'Mature Swept Back', 'Mature Short Crop',
+  ]),
+  'mature-female': new Set([
+    'Bald', 'Layered Shoulder Waves', 'Soft Wavy Lob', 'Wispy Rounded Bob', 'Classic Swept Bouffant', 'Sleek Side Bob',
+  ]),
+  'elder-female': new Set([
+    'Bald', 'Layered Shoulder Waves', 'Soft Wavy Lob', 'Wispy Rounded Bob', 'Classic Swept Bouffant', 'Sleek Side Bob',
+  ]),
+};
+
+// Integrate expanded hairstyles across all 12 templates and enforce strict folder-only catalogs per stage.
+for (const templateId of Object.keys(templates) as AvatarTemplateId[]) {
+  const existingHair = catalog[templateId]?.hair;
+  catalog[templateId] = {
+    ...catalog[templateId],
+    hair: existingHair ? Object.fromEntries(Object.entries(existingHair).map(([k, v]) => [k, { ...v }])) : {},
+  };
+  const tpl = templates[templateId]!;
+  if (tpl.elderGray4) {
+    templates[templateId] = { ...tpl, elderGray4: { ...tpl.elderGray4 } };
+  }
+}
+
+for (const entry of expandedHairLayers) {
+  const allowedTemplates = entry.templates.filter((tid) => folderHairAllowlist[tid]?.has(entry.style));
+  if (!allowedTemplates.length) continue;
+  const primaryTemplate = templates[allowedTemplates[0]!];
+  if (!primaryTemplate) continue;
+  const [crownX, crownY] = primaryTemplate.anchors.crown;
+  const [x, y, width, height] = entry.frame;
+  layers[entry.id] = {
+    label: entry.label,
+    file: entry.file,
+    sourceFile: entry.sourceFile,
+    size: [width, height],
+    slot: entry.slot,
+    templates: [...allowedTemplates],
+    anchor: 'crown',
+    pivot: [crownX - x, crownY - y],
+    palette: hairPalette,
+    ...(entry.grayPigment ? { grayPigment: entry.grayPigment } : {}),
+  };
+  for (const tid of allowedTemplates) {
+    const templateHair = catalog[tid]?.hair as Record<string, AvatarSelection> | undefined;
+    if (templateHair) {
+      templateHair[entry.style] = { ...templateHair[entry.style], [entry.slot]: entry.id };
+    }
+    const tpl = templates[tid];
+    if (tpl?.elderGray4) {
+      (tpl.elderGray4 as Record<string, HairPigmentCrop | null>)[entry.id] = entry.elderGray4 ?? null;
+    }
+  }
+}
+
+for (const templateId of Object.keys(templates) as AvatarTemplateId[]) {
+  const allowed = folderHairAllowlist[templateId];
+  const currentHair = catalog[templateId]?.hair;
+  if (!allowed || !currentHair) continue;
+  catalog[templateId] = {
+    ...catalog[templateId],
+    hair: Object.fromEntries(Object.entries(currentHair).filter(([style]) => allowed.has(style))),
+  };
 }
 
 export const avatarManifest: AvatarManifest = { templates, layers, catalog };

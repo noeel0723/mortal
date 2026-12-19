@@ -12918,12 +12918,12 @@ export const bakedGameplayOutfits: readonly BakedGameplayOutfit[] = [
       932,
       354
     ],
-    "collarFile": "layers/gameplay-outfits/adult-female/collar_adult_female_wardrobe_female_trench_jacket_afc841f4.png",
+    "collarFile": "layers/gameplay-outfits/adult-female/collar_adult_female_wardrobe_female_trench_jacket_425da99c.png",
     "collarFrame": [
-      387,
-      905,
-      476,
-      318
+      161,
+      900,
+      932,
+      354
     ],
     "upperBody": {
       "asset": "body_female_adult_upper",
@@ -13168,19 +13168,19 @@ export const bakedGameplayOutfits: readonly BakedGameplayOutfit[] = [
     "choice": "female-sports-bra",
     "label": "Sports Bra",
     "sourceFile": "layers/outfits/wardrobe/adult/female/open/outfit_female_wardrobe_sports_bra.png",
-    "outfitFile": "layers/gameplay-outfits/adult-female/outfit_adult_female_wardrobe_female_sports_bra_46f9d3b0.png",
+    "outfitFile": "layers/gameplay-outfits/adult-female/outfit_adult_female_wardrobe_female_sports_bra_9545fcc3.png",
     "outfitFrame": [
-      321,
-      969,
-      612,
-      285
+      310,
+      975,
+      634,
+      279
     ],
-    "collarFile": "layers/gameplay-outfits/adult-female/collar_adult_female_wardrobe_female_sports_bra_8f8d63e5.png",
+    "collarFile": "layers/gameplay-outfits/adult-female/outfit_adult_female_wardrobe_female_sports_bra_9545fcc3.png",
     "collarFrame": [
-      431,
-      983,
-      392,
-      237
+      310,
+      975,
+      634,
+      279
     ],
     "upperBody": {
       "asset": "body_female_adult_upper",

@@ -237,7 +237,7 @@ export function BasketballInjuriesPage({ life, go }: { life: Life; go: Navigate 
       opensDialog={false} disabled />}
     <FlatDirectory label="Medical care">
       <MenuRow icon="medical" title="Visit Healthcare" detail="Seek diagnosis, treatment, or rehabilitation."
-        chevron onClick={() => go('healthcare')} />
+        chevron onClick={() => go('doctor')} />
     </FlatDirectory>
     <FlatDirectory label="Basketball injury history">
       {history.length > 0 ? [...history].reverse().map((item, idx) =>

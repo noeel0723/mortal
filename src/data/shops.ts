@@ -110,5 +110,5 @@ const legacyCatalog: readonly AssetListing[] = [
 ];
 export const allAssets: readonly AssetListing[] = [...assetCatalog, ...legacyCatalog];
 export const assetById = new Map(allAssets.map((listing) => [listing.id, listing]));
-export const starterHome = assetById.get(shops.houses[0].id)!;
+export const starterHome = assetById.get(shops.houses[0]!.id)!;
 export const legacyStarterHomeId = 'cedar-starter';

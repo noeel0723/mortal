@@ -41,5 +41,7 @@ export const emoji = {
   wash: '🧼', tooth: '🦷', makeup: '💄', nails: '💅', foot: '🦶', necklace: '📿', massage: '💆', sun: '☀️',
   news: '📰',
   download: '📥', upload: '📤', savings: '🏦', key: '🔑', build: '🧱', repair: '🔧', bonds: '📜',
+  flagAu: '🇦🇺', flagCn: '🇨🇳', flagFr: '🇫🇷', flagDe: '🇩🇪', flagId: '🇮🇩',
+  flagIt: '🇮🇹', flagJp: '🇯🇵', flagKr: '🇰🇷', flagGb: '🇬🇧', flagUs: '🇺🇸', flagVeyra: '🗺️',
 } as const;
 export type Emoji = keyof typeof emoji;

@@ -12,6 +12,7 @@ import { passportFor, passportQuote, passportStatus, vacationBookingId, vacation
 import type { Life } from '../src/engine/types';
 import { money } from '../src/i18n/en';
 import { useGame } from './browserStore';
+import { countryFlagEmoji } from './countryFlags';
 import { DetailDialog } from './detailDialog';
 import { CatalogProfile, FlatDirectory, MenuRow } from './playDirectory';
 import type { Navigate } from './playPages';
@@ -83,7 +84,7 @@ function BookingDialog({ life, city, close }: { life: Life; city: City; close: (
   const issue = selectionIssue ?? quote.issue;
   const alone = plan.group === 'solo';
   return <DetailDialog title={`Vacation in ${city}`}
-    description={`Plan your trip from ${life.character.city} to ${city}, ${countries[countryOf(city)].name}. Review the fare and who can come before booking.`} eventCategory="Travel" titleIcon={<Icon name="vacation" />} variant="activity" dismissDisabled={busy} onDismiss={() => { if (!busy) close(); }}>
+    description={`Plan your trip from ${life.character.city} to ${city}, ${countries[countryOf(city)].name}. Review the fare and who can come before booking.`} eventCategory="Travel" titleIcon={<Icon name={countryFlagEmoji(countryOf(city))} />} variant="activity" dismissDisabled={busy} onDismiss={() => { if (!busy) close(); }}>
     <form className="activity-form field-grid" onSubmit={(event) => {
       event.preventDefault();
       if (!busy && !issue) void dispatch({ type: 'book-vacation', booking, plan }).then((ok) => { if (ok) close(); });
@@ -190,7 +191,7 @@ export function VacationPage({ life, page, detail, go }: { life: Life; page: Vac
     case 'vacation-destination': return isCountryId(destination) && destination !== home ? <Destinations life={life} country={destination} /> :
       <p className="play-empty">Choose a country from International Vacation.</p>;
     case 'international-vacation': return <FlatDirectory label="International destinations">
-      {countryIds.filter((country) => country !== home).map((country) => <MenuRow key={country} icon="world" title={countries[country].name}
+      {countryIds.filter((country) => country !== home).map((country) => <MenuRow key={country} icon={countryFlagEmoji(country)} title={countries[country].name}
         detail={`${countryCities(country).length} destinations`} chevron onClick={() => go('vacation-destination', origin ? `${country}~${origin}` : country)} />)}
     </FlatDirectory>;
     case 'vacation': return <FlatDirectory label="Vacation menu">

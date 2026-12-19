@@ -1531,28 +1531,28 @@
           1020
         ],
         [
-          801,
-          983
+          756.06,
+          706.21
         ],
         [
-          859.2,
-          1033
+          1178.43,
+          949.06
         ],
         [
-          823,
-          1220
+          1109.56,
+          1250.25
         ],
         [
-          431,
-          1220
+          9.27,
+          1250.25
         ],
         [
-          390.1,
-          1023.8
+          9.27,
+          998.03
         ]
       ],
       "frontCollarStrokes": [],
-      "updatedAt": "2026-12-10T00:16:59.990Z"
+      "updatedAt": "2026-12-19T03:44:46.178Z"
     },
     "adult-female::preview:wardrobe:adult-female:outfit-female-wardrobe-sports-bra": {
       "assetId": "preview:wardrobe:adult-female:outfit-female-wardrobe-sports-bra",
@@ -1568,12 +1568,12 @@
       "frontCollarMaskEnabled": true,
       "frontCollarPolygon": [
         [
-          458.88,
-          990.34
+          262.94,
+          935.07
         ],
         [
-          542.94,
-          1026.09
+          562.05,
+          805.14
         ],
         [
           627,
@@ -1584,20 +1584,20 @@
           1026.09
         ],
         [
-          795.12,
-          990.34
+          817.63,
+          871.5
         ],
         [
-          816.37,
-          1219.32
+          1096.66,
+          1252.17
         ],
         [
-          437.63,
-          1219.32
+          314.54,
+          1252.17
         ]
       ],
       "frontCollarStrokes": [],
-      "updatedAt": "2026-12-10T00:19:07.182Z"
+      "updatedAt": "2026-12-19T03:52:37.019Z"
     },
     "teen-female::preview:basic:teen-female:basic-formal-suit": {
       "assetId": "preview:basic:teen-female:basic-formal-suit",

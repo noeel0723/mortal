@@ -82,7 +82,7 @@ export function CustomLife({ start, cancel }: { start: (profile: ProfileInput) =
     firstName: '', lastName: '', gender: 'woman', country: countries.us.name, ...residenceLocation('New York'), background: 'middle-income',
     birthYear: defaultBirthYear, talent: null,
   });
-  const [appearance, setAppearance] = useState(creationAppearance);
+  const [appearance, setAppearance] = useState(() => ({ ...creationAppearance, hair: 'Baby Classic Bob' as const }));
   const region = countryOf(profile.city);
   const familyFirst = culturalNames[region].nameOrder === 'family-first';
   function setCountry(id: string) {
@@ -104,7 +104,7 @@ export function CustomLife({ start, cancel }: { start: (profile: ProfileInput) =
   function setGender(gender: ProfileInput['gender']) {
     set('gender', gender);
     if (!webAppearanceCatalog.editorChoice({ age: 0, gender }, appearance, 'hair', appearance.hair)) {
-      setAppearance({ ...appearance, hair: creationAppearance.hair });
+      setAppearance({ ...appearance, hair: gender === 'woman' ? 'Baby Classic Bob' : 'Baby Messy Fringe' });
     }
   }
   function submit(event: FormEvent<HTMLFormElement>) {

@@ -1,5 +1,5 @@
 import type { Appearance } from '../engine/appearance.ts';
-import type { adultMalePackStyles } from '../data/personalStyle.ts';
+import type { adultMalePackStyles, expandedHairStyles } from '../data/personalStyle.ts';
 import type { Point } from './pixels.ts';
 import { mixColor } from './pixels.ts';
 import { inset, mirror } from './portraitSurface.ts';
@@ -14,12 +14,23 @@ type Style = {
   streaks?: readonly (readonly Point[])[];
 };
 
-type PackStyle = typeof adultMalePackStyles[number];
+type PackStyle = typeof adultMalePackStyles[number] | typeof expandedHairStyles[number];
 type ProceduralStyle = Exclude<Appearance['hair'], PackStyle>;
-// These six pack IDs use their original procedural approximations when a PNG cannot be rendered.
+// Pack and stage-specific IDs use their closest procedural approximations when a PNG cannot be rendered.
 const fallbackStyles: Record<PackStyle, ProceduralStyle> = {
   'French Crop': 'Crop', 'Two Block': 'Tousled', 'Taper Fade': 'Side Part',
   Curtains: 'Middle Part', 'Low Fade': 'Sweep', Mullet: 'Wavy Hair',
+  'Baby Messy Fringe': 'Tousled', 'Baby Spiky': 'Crop', 'Baby Textured Crop': 'Crop',
+  'Baby Classic Bob': 'Bob', 'Baby Double Buns': 'Bun', 'Baby Side-Swept Pixie': 'Sweep',
+  'Messy Fringe': 'Tousled', Spiky: 'Crop', 'Textured Crop': 'Crop',
+  'Classic Bob': 'Bob', 'Double Buns': 'Bun', 'Side-Swept Pixie': 'Sweep',
+  'Medium Shaggy Wolf Cut': 'Short Wolf Cut', 'Messy Wavy Curtains': 'Middle Part', 'Voluminous Curly Fringe': 'Curly Hair',
+  'Long Feathered Wolf Cut': 'Long Layers', 'Long Side-Swept Waves': 'Wavy Hair', 'Medium Hush Cut': 'Long Layers',
+  'Short Ponytail Bangs': 'Ponytail', 'Short Wavy Bixie': 'Short Wolf Cut', 'Tousled Shaggy Bob': 'Bob',
+  'Diffuse Thinning': 'Crop', 'Horseshoe Balding': 'Shaved', 'Receding Textured Crop': 'Crop',
+  'Mature Swept Back': 'Side Part', 'Mature Short Crop': 'Crop',
+  'Layered Shoulder Waves': 'Long Layers', 'Soft Wavy Lob': 'Wavy Hair', 'Wispy Rounded Bob': 'Bob',
+  'Classic Swept Bouffant': 'Sweep', 'Sleek Side Bob': 'Bob',
 };
 const proceduralStyle = (hair: Appearance['hair']): ProceduralStyle =>
   Object.hasOwn(fallbackStyles, hair) ? fallbackStyles[hair as PackStyle] : hair as ProceduralStyle;
