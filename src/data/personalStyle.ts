@@ -11,8 +11,9 @@ export const childFemalePackStyles = ['Classic Bob', 'Double Buns', 'Side-Swept 
 export const teenAdultMaleExpansionStyles = ['Medium Shaggy Wolf Cut', 'Messy Wavy Curtains', 'Voluminous Curly Fringe'] as const;
 export const teenAdultFemaleExpansionStyles = [
   'Long Feathered Wolf Cut', 'Long Side-Swept Waves', 'Medium Hush Cut',
-  'Short Ponytail Bangs', 'Short Wavy Bixie', 'Tousled Shaggy Bob',
+  'Short Ponytail Bangs', 'Tousled Shaggy Bob',
   'Fluffy Layered Bob', 'Messy Hairpin Bob', 'Feathered Scene Layers',
+  'Two-Tone Wolf Bob', 'Two-Tone Half-Up Ponytail',
 ] as const;
 export const matureElderMalePackStyles = [
   'Diffuse Thinning', 'Horseshoe Balding', 'Receding Textured Crop', 'Mature Swept Back', 'Mature Short Crop',

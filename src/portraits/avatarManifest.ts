@@ -610,8 +610,8 @@ const baseManifest: AvatarManifest = {
     },
     'male-almond-amber-eyes': {
       label: 'Almond amber', file: 'layers/aligned/eyes_male_almond_amber.png',
-      sourceFile: 'layers/eyes/eyes_male_almond_amber.png', size: [426, 95], slot: 'eyes',
-      templates: ['adult-male'], anchor: 'leftEye', pivot: [107, 43], palette: eyePalette,
+      sourceFile: 'layers/eyes/eyes_teen_male_almond_amber.png', size: [394, 99], slot: 'eyes',
+      templates: ['adult-male'], anchor: 'leftEye', pivot: [97, 41], palette: eyePalette,
     },
     'male-classic-eyebrows': {
       label: 'Classic', file: 'layers/aligned/eyebrows_male_classic.png',
@@ -1025,12 +1025,14 @@ const folderHairAllowlist: Record<AvatarTemplateId, ReadonlySet<string>> = {
   'teen-female': new Set([
     'Bald', 'Bob', 'Braided Shaggy Bob', 'Feathered Scene Layers', 'Fluffy Layered Bob',
     'Long Feathered Wolf Cut', 'Long Side-Swept Waves', 'Medium Hush Cut', 'Messy Hairpin Bob',
-    'Short Ponytail Bangs', 'Short Wavy Bixie', 'Tousled Shaggy Bob', 'Two-Tone Long Layers',
+    'Short Ponytail Bangs', 'Tousled Shaggy Bob', 'Two-Tone Half-Up Ponytail',
+    'Two-Tone Long Layers', 'Two-Tone Wolf Bob',
   ]),
   'adult-female': new Set([
     'Bald', 'Bob', 'Braided Shaggy Bob', 'Feathered Scene Layers', 'Fluffy Layered Bob',
     'Long Feathered Wolf Cut', 'Long Side-Swept Waves', 'Medium Hush Cut', 'Messy Hairpin Bob',
-    'Short Ponytail Bangs', 'Short Wavy Bixie', 'Tousled Shaggy Bob', 'Two-Tone Long Layers',
+    'Short Ponytail Bangs', 'Tousled Shaggy Bob', 'Two-Tone Half-Up Ponytail',
+    'Two-Tone Long Layers', 'Two-Tone Wolf Bob',
   ]),
   'mature-male': new Set([
     'Bald', 'Diffuse Thinning', 'Horseshoe Balding', 'Receding Textured Crop', 'Mature Swept Back', 'Mature Short Crop',

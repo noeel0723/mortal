@@ -115,8 +115,8 @@ function recolor(id, slot, width, source, palette, variant) {
   if (family === 'eye' && !iris) throw Error(`Add an iris mask for ${id} before generating variants.`);
   const ramp = family === 'hair' ? rampTable(avatarHairRamps[variant], [0, 28, 85, 145, 225]) :
     family === 'eye' ? rampTable(avatarIrisRamps[variant], [34, 73, 119, 178, 236]) : undefined;
-  const accent = id.startsWith('hair_female_two_tone_long_') ?
-    rampTable(avatarHairRamps[secondaryHair[variant]], [72, 113, 155, 195, 231]) : undefined;
+  const accent = id.startsWith('hair_female_two_tone_') || id.startsWith('hair_teen_female_two_tone_') ?
+    rampTable(avatarHairRamps[variant === 'Black' && !id.startsWith('hair_female_two_tone_long_') ? 'Ash' : secondaryHair[variant]], [72, 113, 155, 195, 231]) : undefined;
   const ratios = family === 'skin' ? rgb(avatarSkinMidtones[variant]).map((value, index) =>
     value / rgb(avatarSkinMidtones[original])[index]) : undefined;
   for (let index = 0; index < pixels.length; index += 4) {

@@ -9,7 +9,7 @@ export const malePackFrames = {
   hair_male_low_fade_front: [288, 131, 677, 503],
   hair_male_mullet_front: [278, 118, 697, 521],
   hair_male_mullet_back: [329, 616, 594, 333],
-  eyes_male_sharp_amber: [432, 591, 402, 69],
+  eyes_male_sharp_amber: [430, 582, 392, 81],
   outfit_male_blue_layers: [172, 916, 908, 338],
   collar_male_blue_layers: [172, 916, 908, 338],
 } as const;
