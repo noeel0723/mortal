@@ -103,6 +103,7 @@ export function FamePage({ life }: { life: Life }) {
 
   if (!state) {
     const mediaDemand = life.world.industries['Creative & Media']?.demand ?? 56;
+    const starAppeal = Math.round((life.character.attributes.looks + life.character.attributes.charisma) / 2);
     const launchReadiness = launchTrack ? fameReadiness(life, launchTrack) : null;
     const launchAction = launchTrack
       ? {
@@ -126,17 +127,13 @@ export function FamePage({ life }: { life: Life }) {
         description="Step into the spotlight as a Recording Artist, Film & TV Actor, or Digital Creator. Grow your Fame, win prestigious awards, and build global influence."
         details={<Rows items={[
           { label: 'Creative & Media demand', value: `${mediaDemand}%` },
+          { label: 'Star appeal', value: `${starAppeal}%` },
           { label: 'Music readiness', value: `${musicSkillScore(life)}%` },
           { label: 'Acting readiness', value: `${actingSkillScore(life)}%` },
           { label: 'Creator readiness', value: `${creatorSkillScore(life)}%` },
           { label: 'Charisma / Looks', value: `${life.character.attributes.charisma}% / ${life.character.attributes.looks}%` },
         ]} />}
-      >
-        <span className="biz-row-meters">
-          <PageMeter label="Media Demand" value={mediaDemand} tone="metric" />
-          <PageMeter label="Star Appeal" value={Math.round((life.character.attributes.looks + life.character.attributes.charisma) / 2)} tone="metric" />
-        </span>
-      </CatalogProfile>
+      />
 
       <PageGroup title="Choose Your Entertainment Track">
         {fameTracks.map((track) => {
@@ -147,20 +144,14 @@ export function FamePage({ life }: { life: Life }) {
               key={track}
               icon={meta.icon}
               title={meta.name}
-              detail={`${meta.description}`}
+              detail={`Talent ${ready.talent}% · Breakout ${ready.breakout}%`}
               opensDialog
               disabled={busy}
               onClick={() => {
                 setStageName(characterName(life.character));
                 setLaunchTrack(track);
               }}
-            >
-              <span className="biz-row-meters">
-                <PageMeter label="Talent" value={ready.talent} tone="metric" />
-                <PageMeter label="Market Trend" value={ready.trend} tone="metric" />
-                <PageMeter label="Breakout Odds" value={ready.breakout} tone="metric" />
-              </span>
-            </MenuRow>
+            />
           );
         })}
       </PageGroup>
@@ -257,9 +248,6 @@ export function FamePage({ life }: { life: Life }) {
     >
       <span className="biz-row-meters">
         <PageMeter label="Fame" value={state.fame} tone="metric" />
-        <PageMeter label="Public Image" value={state.publicImage} tone="metric" />
-        <PageMeter label="Audience Hype" value={state.hype} tone="metric" />
-        <PageMeter label="Scandal Heat" value={state.scandalHeat} tone="inverse" />
       </span>
     </CatalogProfile>
 
