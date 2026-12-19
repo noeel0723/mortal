@@ -125,7 +125,12 @@ export function sfxForAction(action: Action, previous: Life, next: Life): SfxCue
     action.type === 'business-ipo' ||
     action.type === 'fame-start' ||
     action.type === 'fame-label' ||
-    action.type === 'fame-agent'
+    action.type === 'fame-agent' ||
+    action.type === 'fwb-propose' ||
+    action.type === 'fwb-search' ||
+    action.type === 'fwb-dtr' ||
+    action.type === 'adult-creator-start' ||
+    action.type === 'adult-sugar-start'
   ) return 'positive';
   if (
     action.type === 'buy-asset' ||
@@ -141,7 +146,12 @@ export function sfxForAction(action: Action, previous: Life, next: Life): SfxCue
     action.type === 'fame-release' ||
     action.type === 'fame-tour' ||
     action.type === 'fame-sponsor' ||
-    action.type === 'fame-pr'
+    action.type === 'fame-pr' ||
+    action.type === 'fwb-getaway' ||
+    action.type === 'adult-vip-nightlife' ||
+    action.type === 'adult-creator-post' ||
+    action.type === 'adult-sugar-date' ||
+    action.type === 'adult-sugar-gift'
   ) {
     return 'money';
   }

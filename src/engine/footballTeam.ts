@@ -45,7 +45,8 @@ export function introduceFootballTeam(life: Life) {
     const known = team.members[role];
     const existing = known && findContact(life, known);
     if (existing && existing.alive && existing.city === club.city) continue;
-    const base = `npc-football-${club.id}-${role}`;
+    const safeClub = club.id.replace(/[^a-z0-9-]+/gi, '-');
+    const base = `npc-football-${safeClub}-${role}`;
     let id = base;
     let person = findContact(life, id);
     for (let suffix = 2; person && (!person.alive || person.city !== club.city); suffix++) {
@@ -82,13 +83,22 @@ export function footballCoachReview(life: Life, approach: 'listen' | 'push-back'
   const profile = registerFootballPlayer(life, contract);
   team.discussionYear = life.year;
   const fatigue = profile.fitness < 52;
-  const trust = Math.round(clamp(profile.trust + (approach === 'listen' ? (fatigue ? 3 : 2) : -3)));
+  const pushLeverage = profile.overall * .45 + profile.reputation * .25 + contract.performance * .20 +
+    (profile.role === 'key-player' ? 10 : profile.role === 'first-team' ? 4 : -4) - (fatigue ? 12 : 0);
+  const pushWon = approach === 'push-back' &&
+    pushLeverage + npcRandom(life, `football-coach-push:${life.year}:${contract.organization}`).integer(-10, 10) >= 68;
+  const trustDelta = approach === 'listen' ? (fatigue ? 3 : 2) : pushWon ? 2 : -3;
+  const trust = Math.round(clamp(profile.trust + trustDelta));
   career.professional!.manager = { ...career.professional!.manager!, trust };
   const topic = fatigue ? 'raised concerns about my physical readiness' : `reviewed my ${squadRoleLabels[profile.role].toLowerCase()} role`;
+  const responseText = approach === 'listen'
+    ? 'I listened and agreed to work on the feedback.'
+    : pushWon
+      ? 'I stood my ground and backed it up with my recent form. The coach respected my confidence.'
+      : 'I pushed back, and the coach expected me to prove my point on the pitch.';
   recordNotice(life, 'career', 'Coach feedback',
-    `${coach.name} ${topic}. ${approach === 'listen' ? 'I listened and agreed to work on the feedback.' :
-      'I pushed back, and the coach expected me to prove my point on the pitch.'}`,
-    { stress: approach === 'listen' ? -1 : 2 }).meter = {
+    `${coach.name} ${topic}. ${responseText}`,
+    { stress: approach === 'listen' || pushWon ? -1 : 2 }).meter = {
     label: 'Manager Trust', value: trust, change: trust - profile.trust,
   };
   return null;

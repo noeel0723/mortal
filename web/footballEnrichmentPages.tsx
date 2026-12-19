@@ -6,7 +6,7 @@ import type { CompetitionRecord } from '../src/engine/footballEnrichmentTypes';
 import { activeFootballInjury, footballInjuryTrainingIssue } from '../src/engine/footballInjury';
 import { eligibleNationalTeams, nationalFootballCountry, nationalFootballIssue } from '../src/engine/footballNational';
 import { footballTeamContacts, footballTeamIssue, footballTeamLabels } from '../src/engine/footballTeam';
-import { currentSportsContract } from '../src/engine/sportsTypes';
+import { currentSportContract, isSportRetired } from '../src/engine/sportsTypes';
 import type { Life } from '../src/engine/types';
 import { footballCareerHonors, footballLegacy } from '../src/footballLegacyView';
 import { useGame } from './browserStore';
@@ -68,7 +68,7 @@ export function FootballNationalPage({ life, go }: { life: Life; go: Navigate })
         { label: 'Clean sheets', value: records.reduce((sum, entry) => sum + entry.cleanSheets, 0) },
       ]} />} />
     <FlatDirectory label="National team actions">
-      {!national?.represented && national?.retired === undefined && !life.sports?.retired && eligibleNationalTeams(life).length > 1 &&
+      {!national?.represented && national?.retired === undefined && !isSportRetired(life, 'football') && eligibleNationalTeams(life).length > 1 &&
         <MenuRow title="Choose Representation" icon="world" detail={call ? 'Resolve your current call-up first.' : undefined}
           opensDialog disabled={!available || !!call} onClick={() => open('representation')} />}
       <MenuRow title="International Records" icon="history" detail={`${caps} senior appearances`}
@@ -77,7 +77,7 @@ export function FootballNationalPage({ life, go }: { life: Life; go: Navigate })
         opensDialog disabled={!available} onClick={() => open('tournaments')} />}
       {seasons.some((entry) => entry.achievements.length > 0) && <MenuRow title="International Achievements" icon="trophy" chevron
         onClick={() => go('football-achievements', 'national')} />}
-      {national?.retired === undefined && !life.sports?.retired && (national?.represented || seasons.length > 0 || national?.lastDecision) &&
+      {national?.retired === undefined && !isSportRetired(life, 'football') && (national?.represented || seasons.length > 0 || national?.lastDecision) &&
         <MenuRow title="Retire from International Football" icon="retire" opensDialog disabled={!available} onClick={() => open('retire')} />}
     </FlatDirectory>
     {available && selected === 'representation' && <DetailDialog {...dialog} mode="selection" title="National Representation"
@@ -111,8 +111,8 @@ export function FootballNationalPage({ life, go }: { life: Life; go: Navigate })
 
 export function FootballCompetitionsPage({ life, go }: { life: Life; go: Navigate }) {
   const [selection, select] = useState<CompetitionRecord>();
-  const season = life.sports?.seasons.at(-1);
-  const contract = season && life.sports?.contracts.find((item) => item.start === season.contractStart);
+  const season = life.sports?.seasons.findLast((item) => !item.basketball);
+  const contract = season && life.sports?.contracts.find((item) => item.sport === 'football' && item.start === season.contractStart);
   const club = contract && footballClub(contract.organization);
   const results = season?.competitions;
   const available = canOpenCatalogDetails(life);
@@ -163,7 +163,7 @@ export function FootballInjuriesPage({ life, go }: { life: Life; go: Navigate })
 export function FootballTeamPage({ life, go }: { life: Life; go: Navigate }) {
   const { dispatch, busy, problem, clearMessage } = useGame();
   const [review, show] = useState(false);
-  const contract = currentSportsContract(life);
+  const contract = currentSportContract(life, 'football');
   const club = contract && footballClub(contract.organization);
   if (!club) return <p className="play-empty">Team contacts become available when you join a club.</p>;
   const contacts = footballTeamContacts(life);

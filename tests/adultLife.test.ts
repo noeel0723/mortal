@@ -1,0 +1,193 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
+import { decodeLife } from '../src/database/codec.ts';
+import { createRepository, migrate } from '../src/database/repository.ts';
+import type { Database } from '../src/database/repository.ts';
+import { activeFwbFor, activeFwbList, activeSugarList, adultActionIssue } from '../src/engine/adultLife.ts';
+import { createLife } from '../src/engine/create.ts';
+import { postTransaction } from '../src/engine/journal.ts';
+import { isActiveRomance, romanceFor } from '../src/engine/love.ts';
+import { ensureNpc, makeNpc } from '../src/engine/npcs.ts';
+import { recordFirstMeeting } from '../src/engine/introductions.ts';
+import { advance } from '../src/engine/simulation.ts';
+import { newWorld } from '../src/engine/world.ts';
+import { createGameStore } from '../src/stores/gameState.ts';
+import type { Action, Life } from '../src/engine/types.ts';
+
+function adultLife(seed: number, age = 24): Life {
+  const life = createLife(seed);
+  Object.assign(life.character, { firstName: 'Elena', lastName: 'Vance', gender: 'woman' });
+  life.character.age = age;
+  life.year = life.character.birthYear + age;
+  life.character.education = 'completed';
+  life.family.forEach((p) => { p.age += age; });
+  life.pets = { records: [] };
+  life.world = newWorld(life.seed, life.year, true);
+  Object.assign(life.character.attributes, {
+    health: 92,
+    happiness: 80,
+    energy: 95,
+    looks: 90,
+    charisma: 88,
+    smarts: 82,
+    discipline: 76,
+    stress: 20,
+  });
+  postTransaction(life, 'Starting funds', 500_000, 'other');
+  return life;
+}
+
+function act(life: Life, action: Action): Life {
+  const res = advance(life, action);
+  assert.ok(res.life, res.error ?? `Action ${action.type} failed`);
+  return res.life;
+}
+
+function clearNotices(life: Life): Life {
+  let cur = life;
+  while (cur.notices.length) {
+    cur = act(cur, { type: 'acknowledge-event', entry: cur.notices[0]!.entry });
+  }
+  return cur;
+}
+
+function addEligibleFriend(life: Life, id: string) {
+  const npc = makeNpc(life, id, 25, 'Acquaintance', undefined, { gender: 'man' });
+  npc.friend = true;
+  Object.assign(npc.bond, { affection: 82, familiarity: 75, trust: 78, compatibility: 85, respect: 76, resentment: 0 });
+  life.social.people.push(npc);
+  const profile = ensureNpc(life, npc);
+  profile.preferences = ['woman'];
+  profile.localPartner = null;
+  profile.traits.riskTolerance = 85;
+  recordFirstMeeting(life, npc, 'At a rooftop mixer');
+  return npc;
+}
+
+test('21+ features enforce minimum age 21 gate', () => {
+  const young = adultLife(10, 20);
+  assert.match(adultActionIssue(young, { type: 'fwb-search', rule: 'no-strings' }) ?? '', /21/);
+  assert.match(adultActionIssue(young, { type: 'adult-vip-nightlife', venue: 'vip-lounge' }) ?? '', /21/);
+  assert.match(adultActionIssue(young, { type: 'adult-creator-start', handle: 'elena', tier: 'premium' }) ?? '', /21/);
+  assert.match(adultActionIssue(young, { type: 'adult-sugar-start', role: 'sugar-baby' }) ?? '', /21/);
+});
+
+test('FWB lifecycle (propose, search, invite, getaway, rules, DTR, end) + codec round-trip', () => {
+  let life = adultLife(20, 25);
+  addEligibleFriend(life, 'npc-friend-fwb');
+
+  // Propose FWB to existing contact (try until accepted or use fwb-search)
+  life = clearNotices(act(life, { type: 'fwb-search', rule: 'secret' }));
+  const matched = activeFwbList(life)[0];
+  assert.ok(matched, 'Expected 21+ FWB search to create an active FWB arrangement');
+  assert.equal(matched.rule, 'secret');
+
+  // Late-night invite & private getaway
+  life = clearNotices(act(life, { type: 'fwb-invite', person: matched.person, protection: 'barrier' }));
+  assert.equal(activeFwbFor(life, matched.person)?.encounters, 1);
+
+  life = clearNotices(act(life, { type: 'fwb-getaway', person: matched.person, protection: 'barrier' }));
+  assert.equal(activeFwbFor(life, matched.person)?.encounters, 2);
+
+  // Update ground rules & cool-off DTR
+  life = clearNotices(act(life, { type: 'fwb-rules', person: matched.person, rule: 'no-strings' }));
+  const attachBeforeCool = activeFwbFor(life, matched.person)!.attachment;
+  life = clearNotices(act(life, { type: 'fwb-dtr', person: matched.person, intent: 'cool-off' }));
+  assert.ok(activeFwbFor(life, matched.person)!.attachment <= attachBeforeCool);
+
+  // Boost attachment and test DTR upgrade or end cleanly
+  activeFwbFor(life, matched.person)!.attachment = 90;
+  life = clearNotices(act(life, { type: 'fwb-dtr', person: matched.person, intent: 'date' }));
+  const upgraded = isActiveRomance(romanceFor(life, matched.person));
+  if (!upgraded) {
+    life = clearNotices(act(life, { type: 'fwb-end', person: matched.person }));
+    assert.equal(activeFwbFor(life, matched.person), undefined);
+  } else {
+    assert.equal(activeFwbFor(life, matched.person), undefined);
+  }
+
+  // Strict codec round-trip
+  const decoded = decodeLife(JSON.stringify(life));
+  assert.equal(decoded.adult?.fwb.length, life.adult?.fwb.length);
+});
+
+test('VIP Nightlife, Private Subscription Creator, Sugar Dating, annual settlement, and tampered codec rejection', () => {
+  let life = adultLife(30, 26);
+
+  // VIP Nightlife
+  const bankBeforeVip = life.character.bank;
+  life = clearNotices(act(life, { type: 'adult-vip-nightlife', venue: 'yacht-party' }));
+  assert.ok(life.character.bank < bankBeforeVip);
+
+  // Private Subscription Creator
+  life = clearNotices(act(life, { type: 'adult-creator-start', handle: 'elena.vip', tier: 'premium' }));
+  assert.equal(life.adult?.creator?.handle, '@elena.vip');
+  assert.equal(life.adult?.creator?.active, true);
+  const subsStart = life.adult!.creator!.subscribers;
+
+  life = clearNotices(act(life, { type: 'adult-creator-post', kind: 'cosplay-drop' }));
+  assert.ok(life.adult!.creator!.subscribers > subsStart);
+  life = clearNotices(act(life, { type: 'adult-creator-tier', tier: 'exclusive' }));
+  assert.equal(life.adult?.creator?.tier, 'exclusive');
+
+  // Sugar Dating (Sugar Baby)
+  life = clearNotices(act(life, { type: 'adult-sugar-start', role: 'sugar-baby' }));
+  const sugar = activeSugarList(life)[0];
+  assert.ok(sugar, 'Expected active sugar arrangement');
+  life = clearNotices(act(life, { type: 'adult-sugar-date', person: sugar.person, upscale: true }));
+  assert.equal(activeSugarList(life)[0]?.dates, 1);
+
+  // Age up settles creator payouts & sugar allowance cleanly
+  const earnedBefore = life.adult!.creator!.lifetimeEarnings;
+  life = clearNotices(act(life, { type: 'age' }));
+  assert.ok(life.adult!.creator!.lifetimeEarnings > earnedBefore);
+
+  // Close creator page & end sugar
+  life = clearNotices(act(life, { type: 'adult-creator-close' }));
+  assert.equal(life.adult?.creator?.active, false);
+  if (activeSugarList(life)[0]) {
+    life = clearNotices(act(life, { type: 'adult-sugar-end', person: activeSugarList(life)[0]!.person }));
+  }
+
+  // Strict codec round-trip passes
+  const decoded = decodeLife(JSON.stringify(life));
+  assert.equal(decoded.adult?.creator?.handle, '@elena.vip');
+
+  // Tampered codec must fail
+  const tampered = structuredClone(life);
+  tampered.adult!.creator!.allure = 150;
+  assert.throws(() => decodeLife(JSON.stringify(tampered)), /21\+ adult/);
+});
+
+test('SQLite repository and gameStore persist Mature Content (21+) toggle', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mortal-mature-'));
+  const sqlite = new DatabaseSync(join(dir, 'test.db'));
+  try {
+    const adapter: Database = {
+      async execAsync(sql) { sqlite.exec(sql); },
+      async runAsync(sql, ...params) { return { changes: Number(sqlite.prepare(sql).run(...params).changes) }; },
+      async getFirstAsync<T>(sql: string, ...params: (string | number)[]) {
+        return (sqlite.prepare(sql).get(...params) as T | undefined) ?? null;
+      },
+      async getAllAsync<T>(sql: string, ...params: (string | number)[]) {
+        return sqlite.prepare(sql).all(...params) as T[];
+      },
+    };
+    await migrate(adapter);
+    const repo = createRepository(adapter);
+    assert.equal(await repo.mature(), true);
+    const store = createGameStore(async () => repo);
+    await store.getState().initialize();
+    assert.equal(store.getState().mature, true);
+    await store.getState().toggleMature();
+    assert.equal(store.getState().mature, false);
+    assert.equal(await repo.mature(), false);
+  } finally {
+    sqlite.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

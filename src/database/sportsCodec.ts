@@ -216,11 +216,13 @@ function validProfessional(value: unknown, active: SportsTerms | undefined) {
 function validFootballMarket(life: Life, value: unknown, first: number, active: SportsTerms | undefined) {
   if (value === undefined) return true;
   const { sports, year, character } = life;
-  const source = sports?.contracts.at(-1);
-  const season = sports?.seasons.at(-1);
+  const source = sports?.contracts.findLast((c) => c.sport === 'football');
+  const season = sports?.seasons.findLast((s) => !s.basketball);
+  const activeFootball = active?.sport === 'football' ? active : undefined;
   if (!object(value) || value.year !== year || !source || !source.position || !season?.football || season.year !== year - 1 ||
-      season.contractStart !== source.start || sports?.retired || sports?.offer || character.causeOfDeath ||
-      (!active && (source.ended?.reason !== 'expired' || source.ended.year !== year)) ||
+      season.contractStart !== source.start || isSportRetired(life, 'football') || sports?.offer || character.causeOfDeath ||
+      (active && !activeFootball) ||
+      (!activeFootball && (source.ended?.reason !== 'expired' || source.ended.year !== year)) ||
       !Array.isArray(value.offers) || value.offers.length > footballMarketLimit ||
       !Array.isArray(value.interest) || value.interest.length > footballMarketLimit) return false;
   const formerClub = footballClub(source.organization);
@@ -233,9 +235,9 @@ function validFootballMarket(life: Life, value: unknown, first: number, active: 
         (offer.negotiated !== undefined && offer.negotiated !== true) || organizations.has(offer.organization) ||
         !footballClub(offer.organization)) return false;
     if (offer.kind === 'renewal') {
-      if (offer.organization !== source.organization || active || offer.release !== false || offer.renewal !== true) return false;
+      if (offer.organization !== source.organization || activeFootball || offer.release !== false || offer.renewal !== true) return false;
     } else if (offer.kind === 'transfer') {
-      if (++transfers > 2 || offer.organization === source.organization || offer.release !== !!active || offer.renewal !== false) return false;
+      if (++transfers > 2 || offer.organization === source.organization || offer.release !== !!activeFootball || offer.renewal !== false) return false;
     } else return false;
     organizations.add(offer.organization);
   }
@@ -255,7 +257,8 @@ function validFootballDevelopment(life: Life, value: unknown, hasContract: boole
   if (value === undefined) return true;
   if (!object(value) || (value.position !== undefined && !isFootballPosition(value.position))) return false;
   const { year, character } = life;
-  const { academy, scouting } = professionalSports.football;
+  const { academy, scouting, entryAge } = professionalSports.football;
+  if (value.transferRequestYear !== undefined && !integer(value.transferRequestYear, character.birthYear + entryAge, year)) return false;
   const first = character.birthYear + academy.minAge;
   const last = character.birthYear + academy.maxAge;
   const trial = value.lastAcademyTrial;

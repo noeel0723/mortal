@@ -110,5 +110,12 @@ export function createRepository(database: Database) {
     async setSound(enabled: boolean) {
       await database.runAsync("INSERT OR REPLACE INTO preferences (key, value) VALUES ('sound', ?)", Number(enabled));
     },
+    async mature() {
+      const setting = await database.getFirstAsync<{ value: number }>("SELECT value FROM preferences WHERE key = 'mature'");
+      return setting?.value !== 0;
+    },
+    async setMature(enabled: boolean) {
+      await database.runAsync("INSERT OR REPLACE INTO preferences (key, value) VALUES ('mature', ?)", Number(enabled));
+    },
   };
 }

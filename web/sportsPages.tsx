@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { cityFootballClubs, footballClub, footballLeague, footballPositionLabel } from '../src/data/footballWorld';
 import { professionalSports, sportsDirectory } from '../src/data/professionalSports';
 import { skills } from '../src/data/skills';
-import { sportsEntryIssues, sportsParticipation, sportsReadiness, sportsTrainingIssue, sportsTrialIssue } from '../src/engine/sportsCareer';
+import { footballTransferRequestIssue, sportsEntryIssues, sportsParticipation, sportsReadiness, sportsTrainingIssue, sportsTrialIssue } from '../src/engine/sportsCareer';
 import { academyEndLabels, footballPositionIssue } from '../src/engine/footballDevelopment';
 import { footballPlayerProfile, squadRoleLabels } from '../src/engine/footballPerformance';
 import { footballInjuryTrainingIssue } from '../src/engine/footballInjury';
@@ -111,6 +111,7 @@ export function FootballCareerPage({ life, go }: { life: Life; go: Navigate }) {
   const trialOpen = cityFootballClubs(life.character.city).some((item) => !sportsTrialIssue(life, football.id, item.id));
   const entryIssues = sportsEntryIssues(life, football.id);
   const trainingIssue = sportsTrainingIssue(life);
+  const transferRequestIssue = footballTransferRequestIssue(life, participation?.issue);
   const sessions = career?.training?.year === life.year ? career.training.sessions : 0;
   const academyHistory = career?.football?.academyHistory ?? [];
   const graduate = academyHistory.findLast(({ reason }) => reason === 'graduated');
@@ -152,6 +153,8 @@ export function FootballCareerPage({ life, go }: { life: Life; go: Navigate }) {
           opensDialog disabled={!detailsAvailable} onClick={() => showDialog('club')} />
         <MenuRow icon="files" title="View Contract" detail={`${money(contract.salary)}/year`}
           opensDialog disabled={!detailsAvailable} onClick={() => showDialog('contract')} />
+        <MenuRow icon="world" title="Request Transfer" detail={transferRequestIssue ?? 'Ask your club to consider transfer bids'}
+          disabled={busy || !actionOpen || !!transferRequestIssue} onClick={() => void dispatch({ type: 'football-transfer-request' })} />
         <MenuRow icon="calendar" title="Season Records" detail={`${footballSeasons.length} seasons on record`}
           chevron onClick={() => go('sports-history', 'seasons')} />
       </> : null}

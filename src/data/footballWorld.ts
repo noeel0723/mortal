@@ -34,11 +34,12 @@ export const divisionNames: Record<FootballDivisionLevel, string> = {
 };
 
 // Division tuning. Difficulty is expressed on the same 0–100 scale as player readiness.
-// Salary values are base annual cents before the local earnings index is applied.
+// Salary values are base annual cents calibrated to Mortal's compressed currency scale
+// before the local earnings index is applied.
 const divisionProfile = {
-  1: { reputation: [68, 86], strength: [66, 84], academy: [60, 82], difficulty: [64, 72], salary: [5_600_000, 9_400_000] },
-  2: { reputation: [48, 64], strength: [50, 64], academy: [42, 60], difficulty: [55, 62], salary: [3_000_000, 4_600_000] },
-  3: { reputation: [28, 44], strength: [34, 48], academy: [24, 40], difficulty: [46, 53], salary: [1_400_000, 2_300_000] },
+  1: { reputation: [68, 86], strength: [66, 84], academy: [60, 82], difficulty: [64, 72], salary: [680_000, 1_240_000] },
+  2: { reputation: [48, 64], strength: [50, 64], academy: [42, 60], difficulty: [55, 62], salary: [320_000, 520_000] },
+  3: { reputation: [28, 44], strength: [34, 48], academy: [24, 40], difficulty: [46, 53], salary: [160_000, 260_000] },
 } as const satisfies Record<FootballDivisionLevel, Record<string, readonly [number, number]>>;
 
 type LeagueConfig = { name: string; level: FootballDivisionLevel; reputation: number };

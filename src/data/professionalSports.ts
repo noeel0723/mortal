@@ -24,7 +24,7 @@ const football = {
   competition: 'team',
   // `years` is the Phase 1 default and renewal term. New club offers vary between min and max years.
   contract: { years: 2, minYears: 1, maxYears: 3, weeklyHours: 40 },
-  marketValue: { min: 2_500_000, max: 2_500_000_000 },
+  marketValue: { min: 120_000, max: 180_000_000 },
   academy: { minAge: 12, maxAge: 17, minimumSkill: 20, minimumHealth: 40, trainingLimit: 3, historyLimit: 8 },
   scouting: { minAge: 15, minimumSkill: 30, maxInterests: 3 },
 } as const;

@@ -107,6 +107,10 @@ async function openRepository(): Promise<ReturnType<typeof createRepository> & {
     setSound: (enabled) => transaction('settings', 'readwrite', async (store) => {
       await request(store.put(enabled, 'sound'));
     }),
+    mature: () => transaction('settings', 'readonly', async (store) => (await request(store.get('mature'))) !== false),
+    setMature: (enabled) => transaction('settings', 'readwrite', async (store) => {
+      await request(store.put(enabled, 'mature'));
+    }),
   };
 }
 

@@ -150,7 +150,7 @@ function ContractOfferDialog({ life, offer, close, go }: { life: Life; offer: Fo
       ...(moving && !foreign ? [{ label: 'Relocation cost', value: money(relocationQuote(life, club.city)) }] : []),
       ...(move?.quote ? [
         { label: 'Relocation cost', value: money(move.quote.total) },
-        { label: 'Residency approval', value: move.application?.pathway ?? 'Approved' },
+        { label: 'Residency approval', value: move.application?.pathway ?? (move.sponsored ? 'Club-sponsored work permit' : 'Approved') },
         { label: 'Housing', value: move.quote.housing ? 'Move into your existing home' : 'Rent a home in the destination' },
         { label: 'Pets moving', value: move.quote.pets.selected.length },
       ] : []),

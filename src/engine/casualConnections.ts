@@ -1,4 +1,6 @@
 import { datingIntent } from './dating.ts';
+import { startFwbFromFollowup } from './adultLife.ts';
+import { adultMinimumAge } from '../data/adultLife.ts';
 import { afterpartyFollowupAnswer, afterpartyFollowupPrompt, isAfterpartyFollowup } from './afterpartyStories.ts';
 import { recordNotice } from './eventNotices.ts';
 import { matchesDeclaredLoveInterest } from './identity.ts';
@@ -9,7 +11,7 @@ import { findContact } from './school.ts';
 import { pickStory } from './stories.ts';
 import type { CasualResponse, Contact, Life } from './types.ts';
 
-export const casualResponses = ['keep-in-touch', 'acquaintances', 'romantic-interest', 'end-contact'] as const;
+export const casualResponses = ['keep-in-touch', 'acquaintances', 'romantic-interest', 'fwb', 'end-contact'] as const;
 
 export function offerCasualFollowup(life: Life, person: Contact, enjoyment: number, afterparty = false) {
   if (life.notices.some(({ details }) => details?.kind === 'casual-followup' && details.person === person.id)) return;
@@ -25,7 +27,10 @@ export function answerCasualFollowup(life: Life, entry: number, response: Casual
     return 'This follow-up is no longer available.';
   }
   const person = findContact(life, detail.person);
-  if (response === 'romantic-interest' && person?.alive && !matchesDeclaredLoveInterest(life, person.gender)) {
+  if (response === 'fwb' && (life.character.age < adultMinimumAge || (person?.age ?? 0) < adultMinimumAge)) {
+    return `FWB arrangements require both people to be at least ${adultMinimumAge}.`;
+  }
+  if ((response === 'romantic-interest' || response === 'fwb') && person?.alive && !matchesDeclaredLoveInterest(life, person.gender)) {
     return 'They are outside your current dating interest.';
   }
   life.notices.shift();
@@ -50,6 +55,10 @@ export function answerCasualFollowup(life: Life, entry: number, response: Casual
     profile.casualContact = 'closed';
     title = 'Communication Ended';
     story = narrative('end', endLine);
+  } else if (response === 'fwb') {
+    const result = startFwbFromFollowup(life, person, detail.enjoyment);
+    title = result.title;
+    story = result.story;
   } else if (response === 'acquaintances') {
     delete profile.casualContact;
     title = 'We Left It There';

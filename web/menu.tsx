@@ -279,7 +279,7 @@ export function Achievements() {
 }
 
 export function Settings() {
-  const { haptics, sound, toggleHaptics, toggleSound, ready, busy, problem, notice } = useGame();
+  const { haptics, sound, mature, toggleHaptics, toggleSound, toggleMature, ready, busy, problem, notice } = useGame();
   const supportsVibration = typeof navigator.vibrate === 'function';
   async function handleSoundToggle() {
     const turningOn = !sound;
@@ -292,11 +292,15 @@ export function Settings() {
     <Rows items={[
       { label: 'Language', value: 'English' },
       { label: 'Sound effects', value: sound ? 'On (minimalist)' : 'Muted' },
+      { label: 'Mature content (21+)', value: mature ? 'Enabled (FWB, VIP Nightlife, Adult Hub)' : 'Hidden' },
       { label: 'Save location', value: 'This browser' },
     ]} />
     <div className="settings-actions">
       <Button icon={sound ? 'soundOn' : 'soundOff'} disabled={busy || !ready} onClick={() => void handleSoundToggle()}>
         {sound ? 'Mute Sound Effects' : 'Unmute Sound Effects'}
+      </Button>
+      <Button icon="fire" disabled={busy || !ready} onClick={() => void toggleMature()}>
+        {mature ? 'Hide 21+ Mature Content' : 'Enable 21+ Mature Content'}
       </Button>
       {supportsVibration && <Button icon="phone" disabled={busy || !ready} onClick={() => void toggleHaptics()}>
         {haptics ? 'Turn Haptics Off' : 'Turn Haptics On'}

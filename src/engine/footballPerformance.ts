@@ -88,7 +88,7 @@ function selectSquadRole(life: Life, club: FootballClub, position: FootballPosit
   trust: number, performance: number, availability: SportsAvailability): SquadRole {
   const league = footballLeague(club.league)!;
   if (availability === 'unavailable') return 'reserve';
-  const recentYears = Math.min(8, life.sports?.seasons.filter((season) => season.availability === 'available').length ?? 0);
+  const recentYears = Math.min(8, life.sports?.seasons.filter((season) => !season.basketball && season.availability === 'available').length ?? 0);
   const fit = footballPositions[position].group === clubPositionNeed(club.id, life.year) ? 3 : 0;
   const score = overall * .46 + trust * .28 + performance * .24 + recentYears * .5 + fit +
     (overall - club.strength) * .14 - (club.strength - 52) * .26 - (league.difficulty - 54) * .22 -
@@ -264,7 +264,7 @@ export function footballMarketValue(life: Life, contract: SportsContract) {
   const club = footballClub(contract.organization)!;
   const league = footballLeague(club.league)!;
   const profile = footballPlayerProfile(life, contract);
-  const seasons = life.sports?.seasons ?? [];
+  const seasons = (life.sports?.seasons ?? []).filter((season) => !season.basketball);
   const recent = seasons.filter((season) => season.football?.rating !== undefined).slice(-3);
   const recentRating = recent.length ? recent.reduce((sum, season) => sum + season.football!.rating!, 0) / recent.length : contract.performance;
   const consistency = recent.length > 1 ? Math.max(...recent.map((s) => s.football!.rating!)) - Math.min(...recent.map((s) => s.football!.rating!)) : 8;

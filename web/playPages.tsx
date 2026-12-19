@@ -145,6 +145,8 @@ import { BusinessHistoryPage, BusinessPage, businessPageTitles, BusinessReportsP
 import { activeCompany, playerBusinessEquity } from '../src/engine/business';
 import { FamePage, famePageTitles } from './famePages';
 import { activeFameTrack } from '../src/engine/fame';
+import { AdultHubPage, adultPageTitles } from './adultPages';
+import { activeFwbList } from '../src/engine/adultLife';
 
 export const pageTitles = {
   journal: en.lifeJournal,
@@ -286,6 +288,7 @@ export const pageTitles = {
   ...legacyPageTitles,
   ...businessPageTitles,
   ...famePageTitles,
+  ...adultPageTitles,
   summary: 'Life Summary',
 } as const;
 
@@ -400,6 +403,7 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'business-reports': 'business',
   'business-history': 'business',
   fame: 'special-careers',
+  'adult-hub': 'activities',
   neighborhood: 'activities',
   neighbor: 'neighborhood',
   communities: 'activities',
@@ -2455,8 +2459,8 @@ function MindAndBodyPage({ life, go, fromStatistics }: { life: Life; go: Navigat
   </>;
 }
 
-function NightlifePage({ life }: { life: Life }) {
-  const { busy, dispatch, problem, clearMessage } = useGame();
+function NightlifePage({ life, go }: { life: Life; go: Navigate }) {
+  const { busy, dispatch, problem, clearMessage, mature } = useGame();
   const [selection, select] = useState<NightlifeAction>();
   const option = selection && nightlife[selection.outing];
   const venue = selection && nightlifeVenue(life, selection.outing);
@@ -2489,6 +2493,9 @@ function NightlifePage({ life }: { life: Life }) {
           detail={life.character.age < age ? `Available from age ${age}` : nightlifeVenue(life, id)?.name ?? item.description}
           disabled={busy || !!life.character.causeOfDeath} onClick={() => open(id)} />;
       })}
+      {mature && <MenuRow icon="cocktail" title="After Dark (21+)"
+        detail={life.character.age < 21 ? 'Unlocks at age 21' : 'VIP lounges, yacht parties & FWB'}
+        chevron onClick={() => go('adult-hub')} />}
     </FlatDirectory>
     {selection && option && !life.pending && !life.notices.length && <DetailDialog title={option.title}
       description={venue ? `You’re considering a night out at ${venue.name}. ${note ?? option.description}` : note ?? option.description} mode="selection"
@@ -2745,7 +2752,7 @@ function NationalPoliciesPage({ life, go, initialTopic }: { life: Life; go: Navi
 export function PlayPage({ life, page, person, detail, go, openSlot, home, newLife }: {
   life: Life; page: DetailPage; person?: Contact; detail?: string; go: Navigate; openSlot?: (id: string) => void; home: () => void; newLife: () => void;
 }) {
-  const { busy, dispatch, problem, save } = useGame();
+  const { busy, dispatch, problem, save, mature } = useGame();
   const [datingApp, setDatingApp] = useState<DatingAppSource>();
   const [lovePopup, setLovePopup] = useState<'date' | 'hookup' | 'threesome'>();
   const partnerCinemaRound = useRef(0);
@@ -3844,6 +3851,9 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
       return <FlatDirectory label="Activities menu">
         {activityCatalog.filter(({ visible }) => visible?.(life) ?? true).map(({ id, title, description, icon, route }) =>
           <MenuRow key={id} title={title} detail={description} icon={icon} chevron onClick={() => go(route)} />)}
+        {mature && <MenuRow icon="cocktail" title="After Dark (21+)"
+          detail={character.age < 21 ? 'Unlocks at age 21' : '21+ nightlife, casual flings & VIP perks'}
+          chevron onClick={() => go('adult-hub')} />}
       </FlatDirectory>;
     case 'vacation': case 'passport': case 'domestic-vacation': case 'international-vacation': case 'vacation-destination': case 'travel-history':
       return <VacationPage key={`${page}:${detail ?? ''}`} life={life} page={page} detail={detail} go={go} />;
@@ -3862,6 +3872,9 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
         <PageGroup title="Casual Encounters">{activityRow(hookupControl(life))}
           <MenuRow icon="classroom" title="Threesome" detail={issue ?? 'Invite two adults'}
             disabled={busy || !!issue} opensDialog onClick={() => setLovePopup('threesome')} />
+          {mature && <MenuRow icon="fire" title="Friends with Benefits (21+)"
+            detail={character.age < 21 ? 'Unlocks at age 21' : `${activeFwbList(life).length} active · Manage FWB, ground rules & DTR`}
+            chevron onClick={() => go('adult-hub')} />}
         </PageGroup>
         <PageGroup title="Your Love Life">
           <MenuRow icon="loveLetter" title="My Love Life" detail="See your matches and partners" chevron onClick={() => go('love-life', 'love')} />
@@ -3884,7 +3897,7 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
     case 'mind-body':
       return <MindAndBodyPage life={life} go={go} fromStatistics={detail === 'statistics'} />;
     case 'nightlife':
-      return <NightlifePage life={life} />;
+      return <NightlifePage life={life} go={go} />;
     case 'salon-spa':
       return <SalonSpaPage life={life} />;
     case 'gym':
@@ -4178,6 +4191,8 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
       return <BusinessHistoryPage life={life} go={go} />;
     case 'fame':
       return <FamePage life={life} />;
+    case 'adult-hub':
+      return <AdultHubPage life={life} go={go} />;
     case 'summary': {
       if (!character.causeOfDeath) return <CatalogProfile life={life} label="Life Summary" title="Life in Progress" icon="history"
         detail={`${characterName(character)} · Age ${character.age} in ${character.city}`}

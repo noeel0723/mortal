@@ -439,6 +439,8 @@ export function financeOverview(life: Life, year: number) {
     ...(totals.has('business-capital') ? [{ label: 'Business capital invested', value: money(Math.abs(totals.get('business-capital') ?? 0)) }] : []),
     ...(totals.has('fame-income') ? [{ label: 'Entertainment income', value: money(totals.get('fame-income') ?? 0) }] : []),
     ...(totals.has('fame-expense') ? [{ label: 'Entertainment production & charity', value: money(Math.abs(totals.get('fame-expense') ?? 0)) }] : []),
+    ...(totals.has('adult-income') ? [{ label: '21+ creator & sugar income', value: money(totals.get('adult-income') ?? 0) }] : []),
+    ...(totals.has('adult-expense') ? [{ label: '21+ nightlife & arrangements', value: money(Math.abs(totals.get('adult-expense') ?? 0)) }] : []),
     ...(totals.has('shopping') ? [{ label: 'Asset purchases', value: money(Math.abs(totals.get('shopping')!)) }] : []),
     { label: 'Actual net cash flow (Bank)', value: money(net) },
   ];

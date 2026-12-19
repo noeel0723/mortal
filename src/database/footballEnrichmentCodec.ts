@@ -5,7 +5,7 @@ import { clubTeamRoles, footballAchievementId } from '../engine/footballEnrichme
 import { caseId, playerPatient } from '../engine/healthTypes.ts';
 import { citizenships } from '../engine/residency.ts';
 import { findContact } from '../engine/school.ts';
-import { currentSportsContract } from '../engine/sportsTypes.ts';
+import { currentSportContract, isSportRetired } from '../engine/sportsTypes.ts';
 import type { Life } from '../engine/types.ts';
 
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -132,7 +132,7 @@ function validNational(life: Life, value: unknown) {
   const decision = value.lastDecision;
   if (decision !== undefined && (!object(decision) || !integer(decision.year, initial, life.year) || typeof decision.accepted !== 'boolean')) return false;
   const call = value.call;
-  return call === undefined || (object(call) && !life.character.causeOfDeath && !life.sports?.retired && isCountryId(call.country) &&
+  return call === undefined || (object(call) && !life.character.causeOfDeath && !isSportRetired(life, 'football') && isCountryId(call.country) &&
     (value.represented === undefined || call.country === value.represented) && call.year === life.year && wasCitizen(call.country, life.year) &&
     isFootballPosition(call.position) && (call.accepted === undefined || call.accepted === true) &&
     (call.accepted !== true || (object(decision) && decision.accepted === true && decision.year === life.year)) &&
@@ -148,9 +148,13 @@ export function validFootballEnrichment(life: Life, state: Record<string, unknow
       (injury.permanent !== undefined && (injury.permanent !== true || footballInjuries[injury.kind].severity !== 'major')))) return false;
   const team = state.team;
   if (team === undefined) return true;
-  if (!object(team) || typeof team.club !== 'string' || team.club !== currentSportsContract(life)?.organization ||
+  const activeFootball = currentSportContract(life, 'football');
+  if (!object(team) || typeof team.club !== 'string' || team.club !== activeFootball?.organization ||
       !footballClub(team.club) || !object(team.members) ||
-      (team.discussionYear !== undefined && !integer(team.discussionYear, currentSportsContract(life)!.start, life.year))) return false;
+      (team.discussionYear !== undefined && !integer(team.discussionYear, activeFootball.start, life.year))) return false;
+  const safeClub = team.club.replace(/[^a-z0-9-]+/gi, '-');
   return Object.entries(team.members).every(([role, id]) => clubTeamRoles.some((item) => item === role) &&
-    typeof id === 'string' && id.startsWith(`npc-football-${team.club}-${role}`) && !!findContact(life, id));
+    typeof id === 'string' &&
+    (id.startsWith(`npc-football-${safeClub}-${role}`) || id.startsWith(`npc-football-${team.club}-${role}`)) &&
+    !!findContact(life, id));
 }

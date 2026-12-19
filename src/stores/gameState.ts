@@ -18,6 +18,7 @@ type Store = {
   notice: string | null;
   haptics: boolean;
   sound: boolean;
+  mature: boolean;
   initialize: () => Promise<boolean>;
   start: (profile?: ProfileInput) => Promise<boolean>;
   continueAsHeir: (heirId: string) => Promise<string | null>;
@@ -29,6 +30,7 @@ type Store = {
   exportSave: (id: string, write: (text: string, filename: string) => Promise<void> | void) => Promise<boolean>;
   toggleHaptics: () => Promise<boolean>;
   toggleSound: () => Promise<boolean>;
+  toggleMature: () => Promise<boolean>;
   clearMessage: () => void;
 };
 
@@ -71,15 +73,17 @@ export function createGameStore(openSaves: () => Promise<ReturnType<typeof creat
       notice: null,
       haptics: true,
       sound: true,
+      mature: true,
       clearMessage: () => set({ problem: null, notice: null }),
       initialize: () => work(async () => {
         const repository = await openSaves();
-        const [saves, haptics, sound] = await Promise.all([
+        const [saves, haptics, sound, mature] = await Promise.all([
           repository.list(),
           repository.haptics(),
           repository.sound ? repository.sound() : Promise.resolve(true),
+          repository.mature ? repository.mature() : Promise.resolve(true),
         ]);
-        set({ saves, haptics, sound, ready: true });
+        set({ saves, haptics, sound, mature, ready: true });
       }),
       start: (profile) => work(async () => {
         const newLifeGenders = policy?.newLifeGenders;
@@ -190,6 +194,12 @@ export function createGameStore(openSaves: () => Promise<ReturnType<typeof creat
         const repository = await openSaves();
         if (repository.setSound) await repository.setSound(enabled);
         set({ sound: enabled });
+      }),
+      toggleMature: () => work(async () => {
+        const enabled = !get().mature;
+        const repository = await openSaves();
+        if (repository.setMature) await repository.setMature(enabled);
+        set({ mature: enabled });
       }),
     };
   });

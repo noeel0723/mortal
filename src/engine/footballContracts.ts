@@ -7,10 +7,13 @@ import { footballContractPosition, footballPlayerProfile, footballPrime } from '
 import { hasMoveDecision, requiresEvidence } from './immigrationEvidence.ts';
 import { destinationWorld } from './internationalWorld.ts';
 import { emigrationQuote } from './migration.ts';
-import { clamp } from './journal.ts';
+import { immigrationReceipt } from './migrationTypes.ts';
+import type { ImmigrationApplication } from './migrationTypes.ts';
+import { clamp, postTransaction } from './journal.ts';
 import { indexedCents, residentEarningsFactor } from './pricing.ts';
+import { internationalState, isCitizen } from './residency.ts';
 import { skillRandom } from './skills.ts';
-import { currentSportsContract, footballMarketLimit, footballOfferId, squadRoles } from './sportsTypes.ts';
+import { currentSportContract, currentSportsContract, footballMarketLimit, footballOfferId, isSportRetired, squadRoles } from './sportsTypes.ts';
 import type { FootballMarketOffer, FootballNegotiation, SportsAvailability, SportsCareer, SportsOffer } from './sportsTypes.ts';
 import type { Life } from './types.ts';
 import { money } from '../i18n/en.ts';
@@ -39,25 +42,155 @@ function offerTerms(life: Life, club: FootballClub, score: number) {
   return { end: life.year + years, salary: Math.round(min + (max - min) * share) };
 }
 
+const clubPermitFee = 100;
+
 export function foreignFootballMove(life: Life, club: FootballClub, releasingContract?: number, members: string[] = []) {
-  const application = life.international?.applications.findLast((entry) => entry.city === club.city &&
-    entry.origin === countryOf(life.character.city) && hasMoveDecision(entry) &&
-    entry.pathway !== 'employment' && entry.pathway !== 'education' && !requiresEvidence(entry));
-  const quote = application && emigrationQuote(life, application, members, [], undefined, releasingContract);
-  return { application, quote, issue: quote ? quote.issue :
-    'An approved returning, independent, or family residence application for this city is required. Apply through International Relocation.' };
+  const origin = countryOf(life.character.city);
+  const existing = life.international?.applications.findLast((entry) => entry.city === club.city &&
+    entry.origin === origin && hasMoveDecision(entry) &&
+    entry.pathway !== 'education' && !requiresEvidence(entry));
+  if (existing) {
+    const quote = emigrationQuote(life, existing, members, [], undefined, releasingContract);
+    return { application: existing, quote, sponsored: false as const, issue: quote.issue };
+  }
+  const preview: ImmigrationApplication = {
+    id: `immigration-${life.year}-${(life.international?.applications.length ?? 0) + 1}`,
+    city: club.city,
+    pathway: isCitizen(life, club.country) ? 'returning' : 'employment',
+    origin,
+    year: life.year,
+    fee: clubPermitFee,
+    status: 'approved',
+    decisionYear: life.year,
+  };
+  const quote = emigrationQuote(life, preview, members, [], undefined, releasingContract);
+  const fundsIssue = !quote.issue && life.character.bank < quote.total + clubPermitFee
+    ? 'Your balance does not cover the club-sponsored relocation and permit processing fee.'
+    : null;
+  return { application: undefined, quote, sponsored: true as const, issue: quote.issue ?? fundsIssue };
+}
+
+export function grantClubWorkPermit(life: Life, club: FootballClub) {
+  const state = internationalState(life);
+  const id = `immigration-${life.year}-${state.applications.length + 1}`;
+  const entry: ImmigrationApplication = {
+    id,
+    city: club.city,
+    pathway: isCitizen(life, club.country) ? 'returning' : 'employment',
+    origin: countryOf(life.character.city),
+    year: life.year,
+    fee: clubPermitFee,
+    status: 'approved',
+    decisionYear: life.year,
+  };
+  state.applications.push(entry);
+  postTransaction(life, immigrationReceipt(id), -clubPermitFee, 'travel');
+  return entry;
+}
+
+export function footballTransferRequestIssue(life: Life, participationIssue?: string | null) {
+  if (life.character.causeOfDeath || life.pending || life.notices.length || life.sports?.offer) return 'Finish the current event first.';
+  const contract = currentSportContract(life, 'football');
+  if (!contract) return 'You need an active football contract.';
+  if (isSportRetired(life, 'football')) return 'You have retired from football.';
+  if (life.sports?.football?.transferRequestYear === life.year) return 'You already submitted a transfer request this year.';
+  return participationIssue ?? null;
+}
+
+export function performFootballTransferRequest(life: Life, participationIssue?: string | null) {
+  const issue = footballTransferRequestIssue(life, participationIssue);
+  if (issue) return issue;
+  const career = life.sports!;
+  const contract = currentSportContract(life, 'football')!;
+  const club = footballClub(contract.organization)!;
+  const footballState = career.football ??= {};
+  footballState.transferRequestYear = life.year;
+  const profile = footballPlayerProfile(life, contract, 'available');
+  const position = footballContractPosition(life, contract);
+  const group = footballPositions[position].group;
+
+  if (career.professional?.manager && career.professional.manager.contractStart === contract.start) {
+    career.professional.manager = {
+      ...career.professional.manager,
+      trust: Math.round(clamp(career.professional.manager.trust - (profile.reputation >= 65 ? 2 : 4))),
+    };
+  }
+
+  const lastSeason = career.seasons.findLast((s) => !s.basketball);
+  const hasCompletedSeason = lastSeason?.football && lastSeason.year === life.year - 1 && lastSeason.contractStart === contract.start;
+  const existing = career.market?.year === life.year ? career.market : { year: life.year, offers: [], interest: [] };
+  const currentTransfers = existing.offers.filter((offer) => offer.kind === 'transfer').length;
+  const taken = new Set(existing.offers.map((offer) => offer.organization));
+  const home = countryOf(life.character.city);
+  const caps = career.national?.seasons.reduce((sum, row) => sum + row.records.reduce((total, entry) => total + entry.appearances, 0), 0) ?? 0;
+  const allowForeign = profile.overall >= 65 && (profile.reputation >= 42 || caps >= 5);
+  const pool = (allowForeign ? countryIds : [home]).flatMap(countryFootballLeagues).flatMap((league) => league.clubs);
+
+  const suitors = pool.flatMap((id) => {
+    if (id === club.id || taken.has(id)) return [];
+    const candidate = footballClub(id)!;
+    const isForeign = candidate.country !== home;
+    const fit = clubPositionNeed(id, life.year) === group ? 5 : 0;
+    const random = skillRandom(life.seed, `football-transfer-req:${life.year}:${id}`);
+    const edge = profile.overall * .50 + profile.reputation * .22 + contract.performance * .24 + fit -
+      candidate.difficulty - (isForeign ? 8 : 0) + random.integer(-8, 8);
+    if (edge < -6) return [];
+    return [{ club: candidate, score: Math.round(clamp(62 + edge)) }];
+  }).sort((a, b) => b.score - a.score || a.club.id.localeCompare(b.club.id));
+
+  if (suitors.length && hasCompletedSeason && contract.start < life.year &&
+      currentTransfers < 2 && existing.offers.length < footballMarketLimit) {
+    const chosen = suitors[0]!;
+    const terms = offerTerms(life, chosen.club, chosen.score);
+    const offer: FootballMarketOffer = {
+      id: footballOfferId(chosen.club.id, life.year),
+      kind: 'transfer',
+      sourceStart: contract.start,
+      release: true,
+      sport: 'football',
+      organization: chosen.club.id,
+      start: life.year,
+      ...terms,
+      position,
+      performance: lastSeason.performance,
+      renewal: false,
+      interest: chosen.score,
+    };
+    career.market = {
+      ...existing,
+      offers: [...existing.offers, offer],
+      interest: existing.interest.filter((item) => item.organization !== chosen.club.id),
+    };
+    recordNotice(
+      life,
+      'career',
+      'Transfer opportunity opened',
+      `${club.name} agreed to listen to transfer offers, and ${chosen.club.name} (${chosen.club.city}) submitted a formal bid.`,
+    );
+    return null;
+  }
+
+  recordNotice(
+    life,
+    'career',
+    'Transfer request noted',
+    `${club.name} noted my transfer request and will entertain bids when the next transfer window opens.`,
+  );
+  return null;
 }
 
 export function openFootballMarket(life: Life, availability: SportsAvailability) {
   const career = life.sports;
   if (!career || career.market?.year === life.year) return;
   delete career.market;
-  const season = career.seasons.at(-1);
-  const source = career.contracts.at(-1);
+  const season = career.seasons.findLast((s) => !s.basketball);
+  const source = career.contracts.findLast((c) => c.sport === 'football');
   if (!source || !season?.football || season.year !== life.year - 1 || season.contractStart !== source.start ||
-    career.retired || career.offer || life.career.retiredYear !== null || life.character.causeOfDeath) return;
-  const active = currentSportsContract(life);
-  const expired = source.ended?.reason === 'expired' && source.ended.year === life.year;
+    isSportRetired(life, 'football') || career.offer || life.career.retiredYear !== null || life.character.causeOfDeath) return;
+  const activeAny = currentSportsContract(life);
+  if (activeAny && activeAny.sport !== 'football') return;
+  const active = currentSportContract(life, 'football');
+  const expired = !active && source.ended?.reason === 'expired' && source.ended.year === life.year;
   if (!active && !expired) return;
   const previous = footballClub(source.organization)!;
   if (previous.city !== life.character.city) return;
@@ -92,10 +225,12 @@ export function openFootballMarket(life: Life, availability: SportsAvailability)
   }
 
   if (availability === 'available' && season.availability === 'available' && stats.appearances > 0) {
+    const requestedTransfer = !!active && career.football?.transferRequestYear === life.year - 1;
+    const footballSeasonsCount = career.seasons.filter((s) => !s.basketball).length;
     const group = footballPositions[position].group;
     const judgment = profile.overall * .46 + recent * .28 + stats.reputation * .17 + daysPlayed * 7 +
-      Math.min(5, career.seasons.length) + (life.character.attributes.health - 60) * .06 -
-      Math.max(0, life.character.age - 30) * 1.0;
+      Math.min(5, footballSeasonsCount) + (life.character.attributes.health - 60) * .06 -
+      Math.max(0, life.character.age - 30) * 1.0 + (requestedTransfer ? 5 : 0);
     const home = countryOf(life.character.city);
     const caps = career.national?.seasons.reduce((sum, row) => sum + row.records.reduce((total, entry) => total + entry.appearances, 0), 0) ?? 0;
     const international = profile.overall >= 67 && (stats.reputation >= 45 || caps >= 8);
@@ -112,7 +247,7 @@ export function openFootballMarket(life: Life, availability: SportsAvailability)
       const score = Math.round(clamp(61 + edge));
       if (edge < -10 || random.next() > .50) return [];
       // The destination must secure a release when seasons remain on the signed contract.
-      const releaseAgreed = !active || edge + random.integer(-4, 8) >= 2 + Math.max(0, source.end - life.year - 1) * 5;
+      const releaseAgreed = !active || edge + random.integer(-4, 8) >= (requestedTransfer ? -1 : 2 + Math.max(0, source.end - life.year - 1) * 5);
       const formal = edge >= 1 && releaseAgreed && random.next() < bounded(.40 + edge * .026);
       return [{ club, score, formal, foreign }];
     }).sort((a, b) => b.score - a.score || a.club.id.localeCompare(b.club.id));
@@ -147,12 +282,13 @@ export function negotiateFootballTerms<T extends SportsOffer>(life: Life, offer:
   const club = footballClub(offer.organization)!;
   const { max } = footballSalaryRange(life, club);
   const career = life.sports!;
-  const latest = career.seasons.at(-1);
-  const active = currentSportsContract(life);
+  const latest = career.seasons.findLast((s) => !s.basketball);
+  const active = currentSportContract(life, 'football');
   const profile = footballPlayerProfile(life, { ...offer });
   const marketInterest = 'interest' in offer ? Number(offer.interest) : offer.performance;
+  const footballSeasonsCount = career.seasons.filter((s) => !s.basketball).length;
   const leverage = profile.overall * .30 + profile.reputation * .22 + (latest?.football?.rating ?? offer.performance) * .22 +
-    marketInterest * .20 + Math.min(6, career.seasons.length) + (active ? 4 : 0);
+    marketInterest * .20 + Math.min(6, footballSeasonsCount) + (active ? 4 : 0);
   const room = Math.max(0, max - offer.salary);
   const threshold = demand.request === 'salary' ? 64 - 12 * bounded(room / Math.max(1, offer.salary * .18)) :
     56 + (demand.years > duration ? Math.max(0, life.character.age - 30) * 1.4 : 4);

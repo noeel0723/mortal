@@ -113,6 +113,7 @@ import { cloneWealth, performWealth, recordValuation } from './wealth.ts';
 import { cloneLegacy, updateWill } from './legacy.ts';
 import { advanceBusiness, cloneBusiness, closeBusinessOnDeath, performBusinessAction } from './business.ts';
 import { advanceFame, cloneFame, performFameAction } from './fame.ts';
+import { advanceAdultLife, cloneAdult, performAdultAction } from './adultLife.ts';
 import { stats } from './types.ts';
 import type { Action, Contact, Effect, Life, LifeEvent, LifeNotice } from './types.ts';
 
@@ -381,6 +382,7 @@ function ageUp(life: Life) {
   closeCareerYear(life);
   advanceBusiness(life, elapsedWorld);
   advanceFame(life);
+  advanceAdultLife(life);
   progressWorlds(life);
   // Tier 4 — Essential Care (medical treatment plans/coverage & pet care) before non-essential obligations.
   const activeInjuryBefore = activeFootballInjury(life);
@@ -431,7 +433,7 @@ function ageUp(life: Life) {
   advanceImmigration(life);
   reviewNationalSelection(life);
   reviewBasketballNationalSelection(life);
-  if (life.sports?.contracts.at(-1)?.sport === 'football') openFootballMarket(life, sportsParticipation(life, 'football').status);
+  if (life.sports?.contracts.some((c) => c.sport === 'football')) openFootballMarket(life, sportsParticipation(life, 'football').status);
   if (life.sports?.contracts.some((c) => c.sport === 'basketball')) openBasketballMarket(life, sportsParticipation(life, 'basketball').status);
   advanceFootballDevelopment(life, couldAttendAcademy, sportsEntryIssues(life, 'football', false).length === 0);
   advanceBasketballDevelopment(life, couldAttendBasketballYouth, sportsEntryIssues(life, 'basketball', false).length === 0);
@@ -578,7 +580,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
   const life = structuredCloneLife(previous);
   switch (action.type) {
     case 'sports-trial': case 'sports-offer': case 'sports-train': case 'sports-leave':
-    case 'sports-negotiate': case 'football-market-offer':
+    case 'sports-negotiate': case 'football-market-offer': case 'football-transfer-request':
     case 'football-national-choice': case 'football-call-up': case 'football-international-retire':
     case 'football-team-meet': case 'football-coach-review':
     case 'football-position': case 'football-academy-trial': case 'football-academy-offer':
@@ -832,6 +834,26 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     case 'fame-sponsor':
     case 'fame-pr': {
       const issue = performFameAction(life, action);
+      if (issue) return { error: issue };
+      break;
+    }
+    case 'fwb-propose':
+    case 'fwb-search':
+    case 'fwb-invite':
+    case 'fwb-getaway':
+    case 'fwb-rules':
+    case 'fwb-dtr':
+    case 'fwb-end':
+    case 'adult-vip-nightlife':
+    case 'adult-creator-start':
+    case 'adult-creator-post':
+    case 'adult-creator-tier':
+    case 'adult-creator-close':
+    case 'adult-sugar-start':
+    case 'adult-sugar-date':
+    case 'adult-sugar-gift':
+    case 'adult-sugar-end': {
+      const issue = performAdultAction(life, action);
       if (issue) return { error: issue };
       break;
     }
@@ -1172,6 +1194,7 @@ function structuredCloneLife(life: Life): Life {
     ...(life.legacy ? { legacy: cloneLegacy(life.legacy) } : {}),
     ...(life.business ? { business: cloneBusiness(life.business) } : {}),
     ...(life.fame ? { fame: cloneFame(life.fame) } : {}),
+    ...(life.adult ? { adult: cloneAdult(life.adult) } : {}),
     ...(life.travel ? { travel: { ...life.travel, ...(life.travel.passports ? { passports: { ...life.travel.passports } } : {}), history: [...life.travel.history],
       ...(life.travel.passportHistory ? { passportHistory: [...life.travel.passportHistory] } : {}) } } : {}),
     ...(life.international ? { international: { ...life.international, archivedWorlds: { ...life.international.archivedWorlds },

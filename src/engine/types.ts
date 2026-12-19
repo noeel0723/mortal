@@ -32,6 +32,7 @@ import type { WealthAction, WealthState } from './wealthTypes.ts';
 import type { LegacyAction, LegacyState } from './legacyTypes.ts';
 import type { BusinessAction, BusinessState } from './businessTypes.ts';
 import type { FameAction, FameState } from './fameTypes.ts';
+import type { AdultAction, AdultState } from './adultTypes.ts';
 import type { WalkPlan } from './wellbeing.ts';
 import type { Emoji } from '../theme/tokens.ts';
 import type { City, CityId, Country, CountryId } from '../data/geography.ts';
@@ -136,7 +137,7 @@ export type FamilyDetails =
   | { kind: 'car-gift'; person: string; vehicle: string; price: number }
   | { kind: 'motorcycle-gift'; person: string; vehicle: string; price: number };
 export type FamilyResponse = 'keep' | 'first' | 'second' | 'teach' | 'later' | 'accept-car' | 'decline-car' | 'accept-motorcycle' | 'decline-motorcycle';
-export type CasualResponse = 'keep-in-touch' | 'acquaintances' | 'romantic-interest' | 'end-contact';
+export type CasualResponse = 'keep-in-touch' | 'acquaintances' | 'romantic-interest' | 'fwb' | 'end-contact';
 export type CasualDetails = { kind: 'casual-followup'; person: string; enjoyment: number };
 export type PetInteractionDetails = {
   kind: 'pet-interaction';
@@ -212,6 +213,7 @@ export type Life = {
   legacy?: LegacyState;
   business?: BusinessState;
   fame?: FameState;
+  adult?: AdultState;
   journal: JournalEntry[];
   notices: LifeNotice[];
   illnesses: IllnessCase[];
@@ -278,4 +280,5 @@ export type Action =
   | LivingLawAction
   | LegacyAction
   | BusinessAction
-  | FameAction;
+  | FameAction
+  | AdultAction;

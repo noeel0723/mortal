@@ -1,4 +1,6 @@
 import { eventById } from './data/events.ts';
+import { adultMinimumAge } from './data/adultLife.ts';
+import { activeFwbFor } from './engine/adultLife.ts';
 import { petBreedDisplayName, petBreedFor } from './data/petBreeds.ts';
 import { professionalSports, sportsOrganization } from './data/professionalSports.ts';
 import { basketballLeague, basketballPositionLabel, basketballTeam } from './data/basketballWorld.ts';
@@ -49,7 +51,7 @@ import { matchesDeclaredLoveInterest } from './engine/identity.ts';
 import { datingGoals, npcLooks, npcNetWorth } from './engine/dating.ts';
 import { discoveryEvent, pendingDatingProfile } from './engine/datingDiscovery.ts';
 import { candidateNetWorth } from './engine/datingPool.ts';
-import { npcProfile } from './engine/npcs.ts';
+import { isFamily, npcProfile } from './engine/npcs.ts';
 import { barrierFee, birthControlActive, protectionEvent } from './engine/reproductiveHealth.ts';
 import { isSocialEvent, socialEventText } from './engine/socialEvents.ts';
 import { visibleConcerns } from './engine/relationships.ts';
@@ -699,6 +701,15 @@ export function eventPopup(life: Life): EventPopup | undefined {
         { label: 'Remain Acquaintances', icon: 'person', action: answer('acquaintances') },
         { label: 'Express Romantic Interest', icon: 'rose', action: answer('romantic-interest'),
           disabled: !matchesDeclaredLoveInterest(life, person.gender) },
+        ...(life.character.age >= adultMinimumAge && person.age >= adultMinimumAge &&
+            !isFamily(life, person.id) && !activeFwbFor(life, person.id)
+          ? [{
+              label: 'Suggest FWB (21+)',
+              icon: 'fire' as const,
+              action: answer('fwb'),
+              disabled: !matchesDeclaredLoveInterest(life, person.gender),
+            }]
+          : []),
         { label: 'End Communication', icon: 'exit', action: answer('end-contact') },
       ],
     };

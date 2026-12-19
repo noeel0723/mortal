@@ -140,6 +140,7 @@ export type AcademyRecord = Pick<AcademyMembership, 'club' | 'joined' | 'rating'
 };
 export type FootballDevelopment = {
   position?: FootballPosition;
+  transferRequestYear?: number;
   lastAcademyTrial?: { club: string; year: number };
   academyOffer?: { club: string; year: number; rating: number };
   academy?: AcademyMembership;
@@ -187,6 +188,7 @@ export type SportsAction =
   | { type: 'sports-train'; focus?: FootballAttribute }
   | ({ type: 'sports-negotiate'; offer: string; revision: 0; members?: string[] } & FootballNegotiation)
   | { type: 'football-market-offer'; offer: string; revision: 0 | 1; accept: boolean; members?: string[] }
+  | { type: 'football-transfer-request' }
   | { type: 'sports-leave'; retire: boolean; sport?: ProfessionalSport }
   | FootballDevelopmentAction | FootballEnrichmentAction | BasketballAction;
 

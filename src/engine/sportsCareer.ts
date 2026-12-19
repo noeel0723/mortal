@@ -21,7 +21,10 @@ import { activeBasketballInjury, basketballInjuryPlan, basketballRecoveryAbsence
 import { applyBasketballNational, nationalBasketballIssue } from './basketballNational.ts';
 import { basketballCoachFeedback, basketballCoachPlayingTime, basketballTeamIssue, introduceBasketballTeam } from './basketballTeam.ts';
 import { endFootballDevelopmentOnDeath, footballInterest, footballRecruitment, performFootballDevelopment, sportsReadiness } from './footballDevelopment.ts';
-import { footballOfferRevision, footballSalaryRange, foreignFootballMove, negotiateFootballTerms } from './footballContracts.ts';
+import {
+  footballOfferRevision, footballSalaryRange, foreignFootballMove,
+  grantClubWorkPermit, negotiateFootballTerms, performFootballTransferRequest,
+} from './footballContracts.ts';
 import { footballRetirementStory, footballSeasonStory, footballSigningStory } from './footballNarratives.ts';
 import {
   closeFootballDevelopmentYear, footballContractPosition, improveTechnicalAbility, positionAttributes,
@@ -49,7 +52,7 @@ import type { Life } from './types.ts';
 
 export const sportsSeasonTitle = 'Professional Season Complete';
 export { sportsReadiness } from './footballDevelopment.ts';
-export { footballSalaryRange } from './footballContracts.ts';
+export { footballSalaryRange, footballTransferRequestIssue } from './footballContracts.ts';
 
 function availability(life: Life, sport: ProfessionalSport): { status: SportsAvailability; issue?: string } {
   if (activePrison(life)) return { status: 'unavailable', issue: 'You cannot play while incarcerated.' };
@@ -128,14 +131,15 @@ export function sportsOfferIssue(life: Life, offer: SportsOffer) {
 
 export function footballMarketOfferIssue(life: Life, offer: FootballMarketOffer, members: string[] = []) {
   const career = life.sports;
-  const source = career?.contracts.at(-1);
+  const source = career?.contracts.findLast((c) => c.sport === 'football');
+  const lastSeason = career?.seasons.findLast((s) => !s.basketball);
   const club = footballClub(offer.organization);
   if (!club || !source || !career || career.market?.year !== life.year || offer.start !== life.year || source.start !== offer.sourceStart ||
-      career.seasons.at(-1)?.contractStart !== source.start || career.seasons.at(-1)?.year !== life.year - 1) {
+      lastSeason?.contractStart !== source.start || lastSeason?.year !== life.year - 1) {
     return 'This offer has expired.';
   }
   const formerClub = footballClub(source.organization)!;
-  if (career.retired || life.career.retiredYear !== null || life.character.causeOfDeath || life.academic.enrollment ||
+  if (isSportRetired(life, 'football') || life.career.retiredYear !== null || life.character.causeOfDeath || life.academic.enrollment ||
       life.character.city !== formerClub.city) return 'You are unavailable for this contract.';
   if (!source.ended && !offer.release) return 'Your current club has not agreed to a release.';
   if (source.ended && (source.ended.reason !== 'expired' || source.ended.year !== life.year)) return 'The previous contract is no longer eligible.';
@@ -235,7 +239,7 @@ function signSportsOffer(life: Life, offer: SportsOffer, transfer = false, forei
     return;
   }
   const club = footballClub(offer.organization)!;
-  const previous = career.seasons.at(-1);
+  const previous = career.seasons.findLast((s) => !s.basketball);
   career.contracts.push(contract);
   registerFootballPlayer(life, contract);
   introduceFootballTeam(life);
@@ -366,19 +370,22 @@ export function performSportsAction(life: Life, action: SportsAction) {
       }
       const issue = footballMarketOfferIssue(life, offer, members);
       if (issue) return issue;
-      const source = career.contracts.at(-1)!;
+      const source = career.contracts.findLast((c) => c.sport === 'football')!;
       const foreign = footballClub(source.organization)!.country !== club.country;
       const move = foreign ? foreignFootballMove(life, club, offer.release ? source.start : undefined, members) : undefined;
       // The caller mutates a cloned turn. A relocation error discards the entire transition.
       if (offer.release) closeContract(life, 'transferred');
-      if (foreign && !move?.application) return 'An approved relocation is required.';
+      if (foreign && !move?.application && !move?.sponsored) return 'An approved relocation is required.';
       if (club.city !== life.character.city) {
-        const moveIssue = move?.application ? emigrate(life, move.application.id, members, []) : relocate(life, club.city);
+        const permitId = move?.application?.id ?? (foreign && move?.sponsored ? grantClubWorkPermit(life, club).id : undefined);
+        const moveIssue = permitId ? emigrate(life, permitId, members, []) : relocate(life, club.city);
         if (moveIssue) return moveIssue;
       }
       signSportsOffer(life, offer, offer.kind === 'transfer', foreign);
       return null;
     }
+    case 'football-transfer-request':
+      return performFootballTransferRequest(life, sportsParticipation(life, 'football').issue);
     case 'sports-train': {
       const issue = sportsTrainingIssue(life);
       if (issue) return issue;
@@ -674,10 +681,18 @@ export function settleSportsSeason(
   const competitions = injury && season.competitions ? { ...season.competitions, injury } : season.competitions;
   career.seasons.push({ ...season, ...(competitions && { competitions }), earnings, ...(earnings > 0 ? { receipt } : {}) });
   settleNationalFootball(life, international);
+  const seasonHonors = [...(competitions?.achievements ?? []), ...(international?.achievements ?? [])];
   summarizeFootballAchievements(life, [
     { entries: competitions?.achievements ?? [], country: club.country },
     ...(international ? [{ entries: international.achievements, country: international.country }] : []),
   ]);
+  if (life.fame && seasonHonors.length) {
+    const fameBoost = Math.min(18, seasonHonors.reduce((sum, entry) =>
+      sum + (entry.title === 'world-player' ? 10 : entry.category === 'trophy' ? 5 : 3), 0));
+    life.fame.fame = clamp(life.fame.fame + fameBoost);
+    life.fame.hype = clamp(life.fame.hype + Math.min(15, fameBoost));
+    life.fame.publicImage = clamp(life.fame.publicImage + Math.min(6, Math.ceil(fameBoost / 3)));
+  }
   contract.performance = season.performance;
   delete career.training;
   if (expires) closeContract(life, 'expired');
