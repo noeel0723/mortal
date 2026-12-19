@@ -2518,6 +2518,7 @@ function AdoptionPage({ life }: { life: Life }) {
 function SurgeryPage({ life, go }: { life: Life; go: Navigate }) {
   const { busy, dispatch, problem, clearMessage } = useGame();
   const [selection, setSelection] = useState<CosmeticSelection>();
+  const [historyOpen, setHistoryOpen] = useState(false);
   const details = cosmeticDetails(life, selection);
   const shapeIssue = selection && webAppearanceCatalog.surgeryIssue(life, selection.procedure, selection.target);
   const targets = details?.targets.filter((target) => !webAppearanceCatalog.surgeryIssue(life, details.procedure.id, target));
@@ -2541,10 +2542,23 @@ function SurgeryPage({ life, go }: { life: Life; go: Navigate }) {
         return <MenuRow key={item.id} title={item.title} detail={unavailable ?? item.detail} icon={item.icon} opensDialog
           disabled={busy || !!unavailable} onClick={() => { clearMessage(); setSelection(newCosmeticSelection(life, item)); }} />;
       })}
+      <MenuRow icon="history" title="Procedure History"
+        detail={history.length ? `${history.length} past ${history.length === 1 ? 'procedure' : 'procedures'}` : 'Review your past procedures'}
+        opensDialog onClick={() => setHistoryOpen(true)} />
     </FlatDirectory>
-    {!!history.length && <PageGroup title="Procedure History"><Rows items={history.map(({ key, ...row }) => ({ key: String(key), ...row }))} /></PageGroup>}
+    {historyOpen && !life.pending && !life.notices.length && <DetailDialog
+      title="Procedure History"
+      description={history.length ? 'Review your past cosmetic procedures and outcomes.' : 'You haven’t completed a cosmetic procedure yet.'}
+      eventCategory="Plastic Surgery"
+      titleIcon={<Icon name="history" />}
+      mode="details"
+      showCategory
+      variant="activity"
+      onDismiss={() => setHistoryOpen(false)}>
+      {!!history.length && <Rows items={history.map(({ key, ...row }) => ({ key: String(key), ...row }))} />}
+    </DetailDialog>}
     {details && selection && !life.pending && !life.notices.length && <DetailDialog title={details.procedure.title}
-      description="Compare the available surgeons before booking a consultation." mode="selection" eventCategory="Surgery" titleIcon={<Icon name="surgery" />} variant="activity"
+      description="Compare the available surgeons before booking a consultation." mode="selection" eventCategory="Plastic Surgery" titleIcon={<Icon name={details.procedure.icon} />} variant="activity"
       dismissDisabled={busy} onDismiss={() => { if (!busy) setSelection(undefined); }}>
       <div className="healthcare-dialog-body">
         <p>{details.prediction}</p>

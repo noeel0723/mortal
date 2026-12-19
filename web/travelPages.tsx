@@ -154,39 +154,56 @@ function Destinations({ life, country }: { life: Life; country: CountryId }) {
   </>;
 }
 
-function TravelHistory({ life }: { life: Life }) {
+function TravelHistoryDialog({ life, close }: { life: Life; close: () => void }) {
   const trips = life.travel?.history ?? [];
-  return <>
-    <section className="play-group" aria-label="Travel totals"><div className="play-group-content"><Rows items={[
-      { label: 'Completed trips', value: trips.length },
-      { label: 'Countries visited', value: new Set(trips.map(({ destination }) => destination.countryId)).size },
-      { label: 'Cities visited', value: new Set(trips.map(({ destination }) => destination.cityId)).size },
-    ]} /></div></section>
-    {!trips.length && <p className="play-empty">You haven’t completed a vacation yet.</p>}
-    {[...trips].reverse().map((trip) => <section className="play-group" key={trip.id}>
-      <h2>{trip.destination.city}, {countries[trip.destination.countryId].name}</h2>
-      <div className="play-group-content"><Rows items={[
-        { label: 'Year and age', value: `${trip.year} · Age ${trip.age}` }, { label: 'Duration', value: `${trip.plan.days} days` },
-        { label: 'Departure city', value: trip.origin.city }, { label: 'Transportation', value: transportLabels[trip.plan.transport] +
-          (trip.plan.flightClass ? ` · ${capitalize(trip.plan.flightClass)} Class` : '') },
-        { label: 'Accommodation', value: capitalize(trip.plan.accommodation) },
-        { label: 'Companions', value: trip.companions.map(({ name }) => name).join(', ') || 'Solo' },
-        { label: 'Total expenses', value: money(trip.cost.total + trip.extras) },
-        { label: 'You paid', value: money(trip.playerPaid + trip.extras) },
-        ...((trip.experiences?.map(({ story }) => story) ?? [trip.experience]).map((story, index) =>
-          ({ label: `Experience ${index + 1}`, value: story }))),
-      ]} /></div>
-    </section>)}
-  </>;
+  return <DetailDialog
+    title="Travel History"
+    description={trips.length ? 'Review your completed trips and travel milestones.' : 'You haven’t completed a vacation yet.'}
+    eventCategory="Travel"
+    titleIcon={<Icon name="history" />}
+    mode="details"
+    showCategory
+    variant="activity"
+    onDismiss={close}>
+    <div className="travel-history-dialog">
+      <Rows items={[
+        { label: 'Completed trips', value: trips.length },
+        { label: 'Countries visited', value: new Set(trips.map(({ destination }) => destination.countryId)).size },
+        { label: 'Cities visited', value: new Set(trips.map(({ destination }) => destination.cityId)).size },
+      ]} />
+      {!!trips.length && <div className="travel-history-list">
+        {[...trips].reverse().map((trip) => <section className="travel-history-entry" key={trip.id}>
+          <h3 className="travel-history-entry-title">
+            <Icon name={countryFlagEmoji(trip.destination.countryId)} />
+            <span>{trip.destination.city}, {countries[trip.destination.countryId].name}</span>
+          </h3>
+          <Rows items={[
+            { label: 'Year and age', value: `${trip.year} · Age ${trip.age}` },
+            { label: 'Duration', value: `${trip.plan.days} days` },
+            { label: 'Departure city', value: trip.origin.city },
+            { label: 'Transportation', value: transportLabels[trip.plan.transport] +
+              (trip.plan.flightClass ? ` · ${capitalize(trip.plan.flightClass)} Class` : '') },
+            { label: 'Accommodation', value: capitalize(trip.plan.accommodation) },
+            { label: 'Companions', value: trip.companions.map(({ name }) => name).join(', ') || 'Solo' },
+            { label: 'Total expenses', value: money(trip.cost.total + trip.extras) },
+            { label: 'You paid', value: money(trip.playerPaid + trip.extras) },
+            ...((trip.experiences?.map(({ story }) => story) ?? [trip.experience]).map((story, index) =>
+              ({ label: `Experience ${index + 1}`, value: story }))),
+          ]} />
+        </section>)}
+      </div>}
+    </div>
+  </DetailDialog>;
 }
 
 export function VacationPage({ life, page, detail, go }: { life: Life; page: VacationPageId; detail?: string; go: Navigate }) {
+  const [historyOpen, setHistoryOpen] = useState(page === 'travel-history');
   const home = countryOf(life.character.city);
   const destination = detail?.split('~')[0];
   const origin = detail === 'world' ? 'world' : undefined;
+  const tripCount = life.travel?.history.length ?? 0;
   switch (page) {
     case 'passport': return <PassportPage life={life} />;
-    case 'travel-history': return <TravelHistory life={life} />;
     case 'domestic-vacation': return <Destinations life={life} country={home} />;
     case 'vacation-destination': return isCountryId(destination) && destination !== home ? <Destinations life={life} country={destination} /> :
       <p className="play-empty">Choose a country from International Vacation.</p>;
@@ -194,11 +211,21 @@ export function VacationPage({ life, page, detail, go }: { life: Life; page: Vac
       {countryIds.filter((country) => country !== home).map((country) => <MenuRow key={country} icon={countryFlagEmoji(country)} title={countries[country].name}
         detail={`${countryCities(country).length} destinations`} chevron onClick={() => go('vacation-destination', origin ? `${country}~${origin}` : country)} />)}
     </FlatDirectory>;
-    case 'vacation': return <FlatDirectory label="Vacation menu">
-      <MenuRow icon="passport" title="Passport" detail={passportStatus(life)} chevron onClick={() => go('passport', origin)} />
-      <MenuRow icon="train" title="Domestic Vacation" detail={`Visit another city in ${countries[home].name}`} chevron onClick={() => go('domestic-vacation', origin)} />
-      <MenuRow icon="vacation" title="International Vacation" detail="Visit another country" chevron onClick={() => go('international-vacation', origin)} />
-      <MenuRow icon="history" title="Travel History" detail="Review your completed trips" chevron onClick={() => go('travel-history', origin)} />
-    </FlatDirectory>;
+    case 'travel-history':
+    case 'vacation': return <>
+      <FlatDirectory label="Vacation menu">
+        <MenuRow icon="passport" title="Passport" detail={passportStatus(life)} chevron onClick={() => go('passport', origin)} />
+        <MenuRow icon="train" title="Domestic Vacation" detail={`Visit another city in ${countries[home].name}`} chevron onClick={() => go('domestic-vacation', origin)} />
+        <MenuRow icon="vacation" title="International Vacation" detail="Visit another country" chevron onClick={() => go('international-vacation', origin)} />
+        <MenuRow icon="history" title="Travel History" detail={tripCount ? `${tripCount} completed ${tripCount === 1 ? 'trip' : 'trips'}` : 'Review your completed trips'}
+          opensDialog onClick={() => setHistoryOpen(true)} />
+      </FlatDirectory>
+      {(historyOpen || page === 'travel-history') && !life.pending && !life.notices.length && <TravelHistoryDialog
+        life={life}
+        close={() => {
+          setHistoryOpen(false);
+          if (page === 'travel-history') go('vacation', origin, true);
+        }} />}
+    </>;
   }
 }

@@ -2418,3 +2418,31 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
 .product-buy-actions .button {
   width: 100%;
 }
+
+/* Travel History global popup */
+.travel-history-dialog {
+  display: grid;
+  gap: .65rem;
+}
+.travel-history-list {
+  display: grid;
+  gap: .65rem;
+  max-height: 18rem;
+  overflow-y: auto;
+  padding-right: .15rem;
+}
+.travel-history-entry {
+  display: grid;
+  gap: .35rem;
+  padding-top: .55rem;
+  border-top: 1px solid var(--line);
+}
+.travel-history-entry-title {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: .42rem;
+  font-size: .88rem;
+  font-weight: 720;
+  color: var(--ink);
+}
