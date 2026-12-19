@@ -93,9 +93,9 @@ const irisMasks = {
   eyes_male_round_amber: preparedEyeMask('round'),
   eyes_male_soft_amber: preparedEyeMask('soft'),
   eyes_female_almond_amber: femaleAlmondIris,
-  eyes_female_sharp_amber: femalePackIris('sharp', [[468, 596, 532, 647], [722, 596, 786, 647]]),
-  eyes_female_round_amber: femalePackIris('round', [[461, 576, 538, 660], [715, 576, 792, 660]]),
-  eyes_female_soft_amber: femalePackIris('soft', [[468, 583, 532, 653], [722, 583, 786, 653]]),
+  eyes_female_sharp_amber: femalePackIris('sharp', [[466, 586, 554, 648], [700, 586, 788, 648]]),
+  eyes_female_round_amber: femalePackIris('round', [[466, 574, 554, 654], [700, 574, 788, 654]]),
+  eyes_female_soft_amber: femalePackIris('soft', [[466, 582, 554, 650], [700, 582, 788, 650]]),
 };
 
 const longHairAccents = new Set([0x925659, 0xb97769, 0xd4937c, 0xe8ae92, 0xf5c5a7, 0xfbd9bc]);

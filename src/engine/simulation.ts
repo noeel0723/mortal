@@ -112,6 +112,7 @@ import { progressWorlds } from './internationalWorld.ts';
 import { cloneWealth, performWealth, recordValuation } from './wealth.ts';
 import { cloneLegacy, updateWill } from './legacy.ts';
 import { advanceBusiness, cloneBusiness, closeBusinessOnDeath, performBusinessAction } from './business.ts';
+import { advanceFame, cloneFame, performFameAction } from './fame.ts';
 import { stats } from './types.ts';
 import type { Action, Contact, Effect, Life, LifeEvent, LifeNotice } from './types.ts';
 
@@ -379,6 +380,7 @@ function ageUp(life: Life) {
   const annualSettlement = settleAnnualCore(life, elapsedAge, incarceratedYear, npcPeriod.income, elapsedFinances);
   closeCareerYear(life);
   advanceBusiness(life, elapsedWorld);
+  advanceFame(life);
   progressWorlds(life);
   // Tier 4 — Essential Care (medical treatment plans/coverage & pet care) before non-essential obligations.
   const activeInjuryBefore = activeFootballInjury(life);
@@ -812,9 +814,24 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     case 'business-invest':
     case 'business-finance':
     case 'business-ceo-salary':
+    case 'business-relocate':
     case 'business-ipo':
     case 'business-exit': {
       const issue = performBusinessAction(life, action);
+      if (issue) return { error: issue };
+      break;
+    }
+    case 'fame-start':
+    case 'fame-switch':
+    case 'fame-release':
+    case 'fame-label':
+    case 'fame-tour':
+    case 'fame-audition':
+    case 'fame-agent':
+    case 'fame-post':
+    case 'fame-sponsor':
+    case 'fame-pr': {
+      const issue = performFameAction(life, action);
       if (issue) return { error: issue };
       break;
     }
@@ -1154,6 +1171,7 @@ function structuredCloneLife(life: Life): Life {
     ...(life.livingLaw ? { livingLaw: { ...life.livingLaw } } : {}),
     ...(life.legacy ? { legacy: cloneLegacy(life.legacy) } : {}),
     ...(life.business ? { business: cloneBusiness(life.business) } : {}),
+    ...(life.fame ? { fame: cloneFame(life.fame) } : {}),
     ...(life.travel ? { travel: { ...life.travel, ...(life.travel.passports ? { passports: { ...life.travel.passports } } : {}), history: [...life.travel.history],
       ...(life.travel.passportHistory ? { passportHistory: [...life.travel.passportHistory] } : {}) } } : {}),
     ...(life.international ? { international: { ...life.international, archivedWorlds: { ...life.international.archivedWorlds },

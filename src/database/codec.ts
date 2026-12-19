@@ -56,6 +56,7 @@ import { validWorld } from './worldCodec.ts';
 import { validateOwnership, validateWealth } from './wealthCodec.ts';
 import { validateLegacy } from './legacyCodec.ts';
 import { validateBusiness } from './businessCodec.ts';
+import { validateFame } from './fameCodec.ts';
 import { maxLegacyYear } from '../engine/legacyTypes.ts';
 
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -372,6 +373,7 @@ export function decodeLife(json: string): Life {
   if (!validateSocialRecreation(life)) throw new Error('This saved life has invalid shared recreation records.');
   if (!validateLegacy(life)) throw new Error('This saved life has invalid generational legacy data.');
   if (!validateBusiness(life)) throw new Error('This saved life has invalid business or company data.');
+  if (!validateFame(life)) throw new Error('This saved life has invalid fame or entertainment data.');
   const retired = life.career.retiredYear;
   if (retired !== null) {
     const sameYearMove = life.international?.moves.find(({ year }) => year === retired);

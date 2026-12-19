@@ -20,6 +20,8 @@ export type BusinessTemplate = {
   defaultNames: readonly string[];
 };
 
+// Calibrated to Mortal's compressed currency scale (100 cents = $1.00):
+// Full-time job salaries are $480–$2,220/yr, starter homes are $420, luxury estates are $24k–$125k.
 export const businessCatalog: readonly BusinessTemplate[] = [
   {
     id: 'cafe',
@@ -27,31 +29,15 @@ export const businessCatalog: readonly BusinessTemplate[] = [
     industry: 'Hospitality',
     icon: 'coffee',
     description: 'An approachable neighborhood café with steady foot traffic and warm local loyalty.',
-    baseStartupCost: 1_800_000, // $18,000
-    baseRevenuePerStaff: 5_400_000,
-    baseSalary: 2_600_000,
+    baseStartupCost: 65_000, // $650
+    baseRevenuePerStaff: 112_000,
+    baseSalary: 52_000,
     marginRatio: 0.24,
     cyclicality: 0.9,
-    valuationMultiple: 3.4,
+    valuationMultiple: 3.5,
     maxEmployees: 180,
     synergySkill: 'cooking',
     defaultNames: ['Amber Roast', 'Morning Bean Co.', 'Hearth & Brew', 'Velvet Cup'],
-  },
-  {
-    id: 'retail-boutique',
-    name: 'Retail Boutique',
-    industry: 'Retail',
-    icon: 'cart',
-    description: 'Curated lifestyle and apparel retail that scales into multi-location storefronts.',
-    baseStartupCost: 2_500_000, // $25,000
-    baseRevenuePerStaff: 6_500_000,
-    baseSalary: 2_800_000,
-    marginRatio: 0.26,
-    cyclicality: 1.15,
-    valuationMultiple: 3.6,
-    maxEmployees: 220,
-    synergySkill: 'leadership',
-    defaultNames: ['Loom & Line', 'Nordic Thread', 'Solstice Goods', 'Atelier Goods'],
   },
   {
     id: 'tutoring-academy',
@@ -59,9 +45,9 @@ export const businessCatalog: readonly BusinessTemplate[] = [
     industry: 'Education',
     icon: 'school',
     description: 'Test prep, tutoring, and professional workshops with resilient year-round demand.',
-    baseStartupCost: 2_000_000, // $20,000
-    baseRevenuePerStaff: 5_800_000,
-    baseSalary: 3_100_000,
+    baseStartupCost: 85_000, // $850
+    baseRevenuePerStaff: 158_000,
+    baseSalary: 74_000,
     marginRatio: 0.30,
     cyclicality: 0.55,
     valuationMultiple: 4.0,
@@ -75,9 +61,9 @@ export const businessCatalog: readonly BusinessTemplate[] = [
     industry: 'Creative & Media',
     icon: 'art',
     description: 'Branding, film, and digital creative agency powered by talent and reputation.',
-    baseStartupCost: 2_200_000, // $22,000
-    baseRevenuePerStaff: 7_200_000,
-    baseSalary: 3_600_000,
+    baseStartupCost: 110_000, // $1,100
+    baseRevenuePerStaff: 172_000,
+    baseSalary: 78_000,
     marginRatio: 0.32,
     cyclicality: 1.1,
     valuationMultiple: 4.2,
@@ -86,14 +72,30 @@ export const businessCatalog: readonly BusinessTemplate[] = [
     defaultNames: ['Kite & Frame', 'Studio Lumina', 'Canvas Works', 'Monolith Media'],
   },
   {
+    id: 'retail-boutique',
+    name: 'Retail Boutique',
+    industry: 'Retail',
+    icon: 'cart',
+    description: 'Curated lifestyle and apparel retail that scales into multi-location storefronts.',
+    baseStartupCost: 125_000, // $1,250
+    baseRevenuePerStaff: 126_000,
+    baseSalary: 56_000,
+    marginRatio: 0.26,
+    cyclicality: 1.15,
+    valuationMultiple: 3.6,
+    maxEmployees: 220,
+    synergySkill: 'leadership',
+    defaultNames: ['Loom & Line', 'Nordic Thread', 'Solstice Goods', 'Atelier Goods'],
+  },
+  {
     id: 'consulting-agency',
     name: 'Advisory & Operations Firm',
     industry: 'Administration',
     icon: 'files',
     description: 'Corporate strategy, HR, and operational consulting for growing enterprises.',
-    baseStartupCost: 3_500_000, // $35,000
-    baseRevenuePerStaff: 8_800_000,
-    baseSalary: 4_400_000,
+    baseStartupCost: 180_000, // $1,800
+    baseRevenuePerStaff: 205_000,
+    baseSalary: 92_000,
     marginRatio: 0.34,
     cyclicality: 0.85,
     valuationMultiple: 4.6,
@@ -107,9 +109,9 @@ export const businessCatalog: readonly BusinessTemplate[] = [
     industry: 'Technology',
     icon: 'laptop',
     description: 'High-upside software products with strong scaling leverage and major IPO potential.',
-    baseStartupCost: 5_500_000, // $55,000
-    baseRevenuePerStaff: 12_500_000,
-    baseSalary: 5_800_000,
+    baseStartupCost: 280_000, // $2,800
+    baseRevenuePerStaff: 275_000,
+    baseSalary: 112_000,
     marginRatio: 0.38,
     cyclicality: 1.35,
     valuationMultiple: 6.5,
@@ -123,9 +125,9 @@ export const businessCatalog: readonly BusinessTemplate[] = [
     industry: 'Legal',
     icon: 'court',
     description: 'Boutique corporate and civil litigation practice with strong margins and prestige.',
-    baseStartupCost: 6_500_000, // $65,000
-    baseRevenuePerStaff: 11_800_000,
-    baseSalary: 5_600_000,
+    baseStartupCost: 340_000, // $3,400
+    baseRevenuePerStaff: 260_000,
+    baseSalary: 118_000,
     marginRatio: 0.36,
     cyclicality: 0.65,
     valuationMultiple: 4.8,
@@ -139,9 +141,9 @@ export const businessCatalog: readonly BusinessTemplate[] = [
     industry: 'Engineering',
     icon: 'settings',
     description: 'Industrial design, hardware prototyping, and precision manufacturing contracts.',
-    baseStartupCost: 8_500_000, // $85,000
-    baseRevenuePerStaff: 13_000_000,
-    baseSalary: 5_500_000,
+    baseStartupCost: 450_000, // $4,500
+    baseRevenuePerStaff: 255_000,
+    baseSalary: 108_000,
     marginRatio: 0.33,
     cyclicality: 1.15,
     valuationMultiple: 5.2,
@@ -155,9 +157,9 @@ export const businessCatalog: readonly BusinessTemplate[] = [
     industry: 'Finance',
     icon: 'harder',
     description: 'Digital payments, analytics, and asset advisory with huge upside in economic booms.',
-    baseStartupCost: 9_500_000, // $95,000
-    baseRevenuePerStaff: 14_500_000,
-    baseSalary: 6_200_000,
+    baseStartupCost: 520_000, // $5,200
+    baseRevenuePerStaff: 300_000,
+    baseSalary: 122_000,
     marginRatio: 0.40,
     cyclicality: 1.45,
     valuationMultiple: 6.0,
@@ -171,9 +173,9 @@ export const businessCatalog: readonly BusinessTemplate[] = [
     industry: 'Healthcare',
     icon: 'medical',
     description: 'Outpatient diagnostics, wellness, and specialist care with recession-proof demand.',
-    baseStartupCost: 11_000_000, // $110,000
-    baseRevenuePerStaff: 13_800_000,
-    baseSalary: 6_000_000,
+    baseStartupCost: 620_000, // $6,200
+    baseRevenuePerStaff: 265_000,
+    baseSalary: 116_000,
     marginRatio: 0.35,
     cyclicality: 0.45,
     valuationMultiple: 5.5,
@@ -203,7 +205,7 @@ export const pricingLabels: Record<PricingStrategy, { label: string; detail: str
 
 export const marketingLabels: Record<MarketingTier, { label: string; detail: string; baseCost: number; demandBonus: number; repGain: number }> = {
   none: { label: 'Organic Only', detail: 'Rely on word of mouth ($0/yr).', baseCost: 0, demandBonus: 0, repGain: 0 },
-  local: { label: 'Local Campaigns', detail: 'Neighborhood ads and local sponsorships.', baseCost: 450_000, demandBonus: 9, repGain: 2 },
-  regional: { label: 'Regional Media', detail: 'City-wide digital, print, and event marketing.', baseCost: 1_800_000, demandBonus: 18, repGain: 4 },
-  national: { label: 'National Brand Push', detail: 'Large-scale national advertising campaigns.', baseCost: 6_500_000, demandBonus: 30, repGain: 7 },
+  local: { label: 'Local Campaigns', detail: 'Neighborhood ads and local sponsorships.', baseCost: 18_000, demandBonus: 9, repGain: 2 },
+  regional: { label: 'Regional Media', detail: 'City-wide digital, print, and event marketing.', baseCost: 75_000, demandBonus: 18, repGain: 4 },
+  national: { label: 'National Brand Push', detail: 'Large-scale national advertising campaigns.', baseCost: 260_000, demandBonus: 30, repGain: 7 },
 };

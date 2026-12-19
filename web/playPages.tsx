@@ -143,6 +143,8 @@ import { ContinueLegacySection, LegacyPage, legacyPageTitles, WillDialog, WillPa
 import { legacyInfo } from '../src/engine/legacy';
 import { BusinessHistoryPage, BusinessPage, businessPageTitles, BusinessReportsPage, FoundBusinessPage } from './businessPages';
 import { activeCompany, playerBusinessEquity } from '../src/engine/business';
+import { FamePage, famePageTitles } from './famePages';
+import { activeFameTrack } from '../src/engine/fame';
 
 export const pageTitles = {
   journal: en.lifeJournal,
@@ -283,6 +285,7 @@ export const pageTitles = {
   achievements: 'Achievements',
   ...legacyPageTitles,
   ...businessPageTitles,
+  ...famePageTitles,
   summary: 'Life Summary',
 } as const;
 
@@ -396,6 +399,7 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'business-found': 'business',
   'business-reports': 'business',
   'business-history': 'business',
+  fame: 'special-careers',
   neighborhood: 'activities',
   neighbor: 'neighborhood',
   communities: 'activities',
@@ -1142,7 +1146,7 @@ function PlayerProfilePage({ life, go }: { life: Life; go: Navigate }) {
   const roleShowsEducation = !incarcerated && !hospitalized && !(life.career.current && !life.academic.enrollment);
   const roleLabel = incarcerated ? 'In custody'
     : hospitalized ? 'Hospitalized'
-    : (life.career.current || currentSportsContract(life) || activeCompany(life)) && !life.academic.enrollment ? careerCard(life).title
+    : (life.career.current || currentSportsContract(life) || activeCompany(life) || activeFameTrack(life)) && !life.academic.enrollment ? careerCard(life).title
     : isSchoolStage(life.academic.enrollment?.level) ? `${education} student` : education;
   const birthCountry = character.birthCountry ?? countries[countryOf(character.birthCity)].name;
   const nationality = countries[character.nationality ?? countryOf(character.birthCity)].name;
@@ -2758,6 +2762,8 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
   const [clubDetailsOpen, setClubDetailsOpen] = useState(false);
   const [careerPopup, setCareerPopup] = useState<'summary' | 'raise' | 'promotion' | 'hours' | 'resign' | 'retire'>();
   const [specialtyChoice, setSpecialtyChoice] = useState<{ id: string; training: boolean }>();
+  const [selectedNewsKey, setSelectedNewsKey] = useState<string>();
+  const [selectedIndustry, setSelectedIndustry] = useState<string>();
   const { character } = life;
   const canOpenLoveLife = character.age >= 18;
   const incarcerated = !!activePrison(life);
@@ -2807,7 +2813,7 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
     case 'career':
       return <OccupationPage life={life} go={go} />;
     case 'special-careers':
-      return <SpecialCareersPage go={go} />;
+      return <SpecialCareersPage life={life} go={go} />;
     case 'professional-sports':
       return <ProfessionalSportsPage go={go} />;
     case 'football-career':
@@ -3509,7 +3515,10 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
         </PageGroup>)}
       </>;
     case 'love-life': {
-      if (!canOpenLoveLife) return <p className="play-empty">Love Life opens at age 18.</p>;
+      if (!canOpenLoveLife) return <CatalogProfile life={life} label="Love Life" title="Love Life" icon="loveLetter"
+        detail={`Unlocks at age 18 (${18 - character.age} ${18 - character.age === 1 ? 'year' : 'years'} remaining)`}
+        category="Relationships" description="Dating, partnerships, marriage, and relationship milestones become available once you turn 18."
+        details={<Rows items={[{ label: 'Current age', value: character.age }, { label: 'Unlock age', value: 18 }]} />} />;
       const { family, partners, prospects } = relationshipGroups(life);
       const spouses = family.filter((person) => person.alive && romanceFor(life, person.id)?.status === 'married');
       const activePartners = [...spouses, ...partners.filter((person) => person.alive)];
@@ -3529,15 +3538,24 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
       </>;
     }
     case 'dating-profiles': {
-      if (!canOpenLoveLife) return <p className="play-empty">Dating opens at age 18.</p>;
+      if (!canOpenLoveLife) return <CatalogProfile life={life} label="Dating" title="Dating" icon="rose"
+        detail={`Unlocks at age 18 (${18 - character.age} ${18 - character.age === 1 ? 'year' : 'years'} remaining)`}
+        category="Relationships" description="Invite people you know on dates once you reach adulthood."
+        details={<Rows items={[{ label: 'Current age', value: character.age }, { label: 'Unlock age', value: 18 }]} />} />;
       const people = datingCandidates(life);
-      return <PageGroup title="People you know">
-        {people.length ? people.map((person) => <PersonRow key={person.id} life={life} person={person} detail={datingSummary(life, person)}
-          onClick={() => go('person', person.id)} />) : <p className="play-empty">There are no available matches yet.</p>}
-      </PageGroup>;
+      return people.length ? <PageGroup title="People you know">
+        {people.map((person) => <PersonRow key={person.id} life={life} person={person} detail={datingSummary(life, person)}
+          onClick={() => go('person', person.id)} />)}
+      </PageGroup> : <CatalogProfile life={life} label="People you know" title="No Available Matches" icon="rose"
+        detail="Meet more adults through Love, Nightlife, or Social Activities."
+        category="Relationships" description="People you know who are single and compatible with your interests will appear here."
+        details={<Rows items={[{ label: 'Matches available', value: 0 }, { label: 'City', value: character.city }]} />} />;
     }
     case 'relationship-history':
-      if (!canOpenLoveLife) return <p className="play-empty">Love Life opens at age 18.</p>;
+      if (!canOpenLoveLife) return <CatalogProfile life={life} label="Relationship History" title="Relationship History" icon="history"
+        detail={`Unlocks at age 18 (${18 - character.age} ${18 - character.age === 1 ? 'year' : 'years'} remaining)`}
+        category="Relationships" description="Your romantic history and relationship milestones will be recorded here from age 18."
+        details={<Rows items={[{ label: 'Current age', value: character.age }, { label: 'Unlock age', value: 18 }]} />} />;
       return life.social.romances.length ? life.social.romances.map((entry) => {
         const person = findContact(life, entry.person);
         if (!person) return null;
@@ -3547,7 +3565,10 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
             onClick={() => go('person', person.id)} />
           {entry.history.map(({ year, text }, index) => <MenuRow key={index} title={String(year)} detail={text} />)}
         </PageGroup>;
-      }) : <p className="play-empty">Your relationship history is empty.</p>;
+      }) : <CatalogProfile life={life} label="Relationship History" title="No Relationships Yet" icon="history"
+        detail="Start dating through Activities → Love to build your relationship history."
+        category="Relationships" description="Every dating partner, marriage, separation, and milestone you experience is archived here."
+        details={<Rows items={[{ label: 'Recorded romances', value: 0 }]} />} />;
     case 'player-profile':
       return <PlayerProfilePage life={life} go={go} />;
     case 'person':
@@ -3831,7 +3852,10 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
     case 'identity':
       return <IdentityPage life={life} />;
     case 'love': {
-      if (!canOpenLoveLife) return <p className="play-empty">Love opens at age 18.</p>;
+      if (!canOpenLoveLife) return <CatalogProfile life={life} label="Love" title="Love & Dating" icon="rose"
+        detail={`Unlocks at age 18 (${18 - character.age} ${18 - character.age === 1 ? 'year' : 'years'} remaining)`}
+        category="Love" description="Dating apps, blind dates, casual encounters, and romantic milestones unlock at age 18."
+        details={<Rows items={[{ label: 'Current age', value: character.age }, { label: 'Unlock age', value: 18 }]} />} />;
       const issue = intimacyIssue(life, { encounter: 'threesome' });
       return <>
         <PageGroup title="Discover">{datingControls(life).map(activityRow)}</PageGroup>
@@ -3853,7 +3877,9 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
       </>;
     }
     case 'threesome':
-      if (!canOpenLoveLife) return <p className="play-empty">Casual encounters open at age 18.</p>;
+      if (!canOpenLoveLife) return <CatalogProfile life={life} label="Casual Encounters" title="Casual Encounters" icon="classroom"
+        detail={`Unlocks at age 18`} category="Love" description="Adult casual encounters become available at age 18."
+        details={<Rows items={[{ label: 'Current age', value: character.age }, { label: 'Unlock age', value: 18 }]} />} />;
       return <GroupEncounter life={life} />;
     case 'mind-body':
       return <MindAndBodyPage life={life} go={go} fromStatistics={detail === 'statistics'} />;
@@ -3871,7 +3897,9 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
       return <MedicalRecordsPage life={life} />;
     case 'reproductive-care':
       if (!canOpenLoveLife && !life.social.pregnancies?.some(({ mother }) => mother === playerPatient)) {
-        return <p className="play-empty">Reproductive care opens at age 18.</p>;
+        return <CatalogProfile life={life} label="Reproductive Care" title="Reproductive Care" icon="medical"
+          detail="Unlocks at age 18" category="Health" description="Screening, contraception, and reproductive health services open at age 18."
+          details={<Rows items={[{ label: 'Current age', value: character.age }, { label: 'Unlock age', value: 18 }]} />} />;
       }
       return <ReproductiveCarePage life={life} />;
     case 'fertility':
@@ -4000,21 +4028,115 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
       const city = cityFromSlug(detail?.split('~')[0]);
       return city && countryOf(city) === countryOf(character.city) ? <WorldCity key={city} life={life} city={city} /> : <p className="play-empty">This city is unavailable.</p>;
     }
-    case 'world-industries':
-      return industryReport(life).map(({ industry, rows }) => <PageGroup key={industry} title={industry}><Rows items={rows} /></PageGroup>);
+    case 'world-industries': {
+      const sectors = industryReport(life);
+      const activeSector = selectedIndustry ? sectors.find((item) => item.industry === selectedIndustry) : undefined;
+      return <>
+        <CatalogProfile
+          life={life}
+          label="Industry Report"
+          title={`Industries · ${character.country}`}
+          icon="stats"
+          detail={`${sectors.length} active sectors · Tap any sector for details`}
+          category="World"
+          description={`Live demand, employment, and wage conditions across all ${sectors.length} industries in ${character.country}.`}
+          details={<Rows items={[
+            { label: 'Country', value: character.country },
+            { label: 'Current year', value: life.year },
+            { label: 'Industries tracked', value: sectors.length },
+          ]} />}
+        />
+        <PageGroup title="Sector Performance">
+          {sectors.map(({ industry, rows }) => {
+            const state = life.world.industries[industry];
+            return (
+              <MenuRow
+                key={industry}
+                icon="harder"
+                title={industry}
+                detail={rows.slice(0, 2).map((r) => `${r.label}: ${r.value}`).join(' · ')}
+                opensDialog
+                onClick={() => setSelectedIndustry(industry)}
+              >
+                {state && <span className="biz-row-meters">
+                  <PageMeter label="Demand" value={state.demand} tone="metric" />
+                  <PageMeter label="Confidence" value={state.confidence} tone="metric" />
+                </span>}
+              </MenuRow>
+            );
+          })}
+        </PageGroup>
+        {activeSector && (
+          <DetailDialog
+            title={activeSector.industry}
+            description={`Detailed industry conditions in ${character.country} (${life.year}).`}
+            eventCategory="Economy"
+            titleIcon={<Icon name="harder" />}
+            mode="details"
+            showCategory
+            variant="activity"
+            onDismiss={() => setSelectedIndustry(undefined)}
+          >
+            <Rows items={activeSector.rows} />
+          </DetailDialog>
+        )}
+      </>;
+    }
     case 'world-news': {
       const articles = currentNews(life);
+      const selectedArticle = selectedNewsKey ? articles.find((item) => item.key === selectedNewsKey) : undefined;
+      const thisYearCount = articles.filter(({ year }) => year === life.year).length;
       return <>
-        <p className="play-empty">Fictional news from your simulation in {character.country}.</p>
+        <CatalogProfile
+          life={life}
+          label="World News"
+          title={`${character.country} News Desk`}
+          icon="news"
+          detail={thisYearCount ? `${thisYearCount} ${thisYearCount === 1 ? 'headline' : 'headlines'} in ${life.year}` : `Quiet year in ${life.year} · ${articles.length} archived`}
+          category="World"
+          description={`Economic, social, and city-level headlines simulated across ${character.country}.`}
+          details={<Rows items={[
+            { label: 'Country', value: character.country },
+            { label: 'Current year', value: life.year },
+            { label: 'Headlines this year', value: thisYearCount },
+            { label: 'Total archived stories', value: articles.length },
+          ]} />}
+        />
         {([['This Year', true], ['Earlier Headlines', false]] as const).map(([label, current]) => {
           const items = articles.filter(({ year }) => (year === life.year) === current);
           return items.length || current ? <PageGroup key={label} title={label}>
-            {items.length ? items.map((article) => <article key={article.key} className="world-article">
-              <h3>{article.title}</h3><small>{article.area} · {article.year}{article.active && article.year !== life.year ? ' · Ongoing' : ''}</small>
-              <p>{article.story}</p>
-            </article>) : <p className="play-empty">No major developments this year.</p>}
+            {items.length ? items.map((article) => (
+              <MenuRow
+                key={article.key}
+                icon="news"
+                title={article.title}
+                detail={`${article.area} · ${article.year}${article.active && article.year !== life.year ? ' · Ongoing' : ''}`}
+                opensDialog
+                onClick={() => setSelectedNewsKey(article.key)}
+              />
+            )) : (
+              <MenuRow icon="news" title="Quiet News Cycle" detail={`No major national developments in ${life.year} yet.`} />
+            )}
           </PageGroup> : null;
         })}
+        {selectedArticle && (
+          <DetailDialog
+            title={selectedArticle.title}
+            description={selectedArticle.story}
+            eventCategory="World News"
+            titleIcon={<Icon name="news" />}
+            mode="details"
+            showCategory
+            variant="activity"
+            onDismiss={() => setSelectedNewsKey(undefined)}
+          >
+            <Rows items={[
+              { label: 'Region', value: selectedArticle.area },
+              { label: 'Published', value: selectedArticle.year },
+              { label: 'Status', value: selectedArticle.active ? 'Active / Ongoing' : 'Archived' },
+            ]} />
+          </DetailDialog>
+        )}
       </>;
     }
     case 'world-history': {
@@ -4051,11 +4173,16 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
     case 'business-found':
       return <FoundBusinessPage life={life} go={go} />;
     case 'business-reports':
-      return <BusinessReportsPage life={life} />;
+      return <BusinessReportsPage life={life} go={go} />;
     case 'business-history':
-      return <BusinessHistoryPage life={life} />;
+      return <BusinessHistoryPage life={life} go={go} />;
+    case 'fame':
+      return <FamePage life={life} />;
     case 'summary': {
-      if (!character.causeOfDeath) return <p className="play-empty">This life is still in progress.</p>;
+      if (!character.causeOfDeath) return <CatalogProfile life={life} label="Life Summary" title="Life in Progress" icon="history"
+        detail={`${characterName(character)} · Age ${character.age} in ${character.city}`}
+        category="Life" description="Your full Life Summary and Generational Legacy succession options unlock after this life concludes."
+        details={<Rows items={[{ label: 'Character', value: characterName(character) }, { label: 'Current age', value: character.age }, { label: 'Year', value: life.year }]} />} />;
       const turningPoints = journeyTurningPoints(life, 4);
       const employment = careerSummary(life);
       const assets = finalAssetRows(life);

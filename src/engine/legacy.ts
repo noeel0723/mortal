@@ -21,6 +21,8 @@ import { newSkills } from './skills.ts';
 import { estate, initialWealth } from './wealth.ts';
 import { activeCompany, inheritCompanyForHeir, playerBusinessEquity } from './business.ts';
 import type { Company } from './businessTypes.ts';
+import { activeFameTrack } from './fame.ts';
+import { fameTierLabel, fameTrackCatalog } from '../data/fame.ts';
 import { newWorld } from './world.ts';
 import { currentSportsContract } from './sportsTypes.ts';
 import { validBirthSurname } from './familyNames.ts';
@@ -37,8 +39,8 @@ import type {
 const clampRange = (value: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(value)));
 
 export const estateTaxBrackets = {
-  exemptThreshold: 10_000_000, // $100,000
-  midThreshold: 50_000_000, // $500,000
+  exemptThreshold: 2_500_000, // $25,000 (calibrated to Mortal's compressed currency scale)
+  midThreshold: 10_000_000, // $100,000
   midRate: 0.10,
   highRate: 0.18,
 } as const;
@@ -283,6 +285,8 @@ export function estateDistribution(life: Life, selectedHeirId?: string): EstateD
 function summarizeCareerLabel(life: Life): string {
   const company = activeCompany(life);
   if (company) return `CEO of ${company.name}`;
+  const fameTrack = activeFameTrack(life);
+  if (fameTrack && life.fame) return `${fameTierLabel(life.fame.fame)} · ${fameTrackCatalog[fameTrack].name}`;
   const sport = currentSportsContract(life);
   if (sport) {
     const orgName = sportsOrganization(sport.organization)?.name ?? sport.organization;

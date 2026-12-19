@@ -43,7 +43,7 @@ function estateSummaryRows(life: Life, heirId?: string) {
       { label: 'Liquid wealth', value: money(preview.grossLiquid) },
       { label: 'Physical assets', value: money(preview.grossPhysical) },
       { label: 'Debts & liabilities', value: preview.liabilitiesSettled > 0 ? `−${money(preview.liabilitiesSettled)}` : money(0) },
-      { label: 'Estimated estate tax', value: preview.estateTax > 0 ? `−${money(preview.estateTax)}` : '$0 (exempt under $100k)' },
+      { label: 'Estimated estate tax', value: preview.estateTax > 0 ? `−${money(preview.estateTax)}` : '$0 (exempt under $25k)' },
       { label: 'Net distributable estate', value: money(preview.netEstateAfterTax) },
     ],
   };

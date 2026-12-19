@@ -2746,3 +2746,79 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
   gap: .45rem;
   margin: .5rem 0;
 }
+
+/* BitLife-style color-coded metric bars & Business catalog polish */
+.play-meter--good progress { accent-color: #2f9e66; }
+.play-meter--good progress::-webkit-progress-value { background: #2f9e66; }
+.play-meter--good progress::-moz-progress-bar { background: #2f9e66; }
+.play-meter--good > span:last-child { color: #247a4f; font-weight: 700; }
+
+.play-meter--warn progress { accent-color: #d9912b; }
+.play-meter--warn progress::-webkit-progress-value { background: #d9912b; }
+.play-meter--warn progress::-moz-progress-bar { background: #d9912b; }
+.play-meter--warn > span:last-child { color: #a36613; font-weight: 700; }
+
+.play-meter--danger progress { accent-color: #cf4e5c; }
+.play-meter--danger progress::-webkit-progress-value { background: #cf4e5c; }
+.play-meter--danger progress::-moz-progress-bar { background: #cf4e5c; }
+.play-meter--danger > span:last-child { color: #a63240; font-weight: 700; }
+
+.biz-row-meters {
+  display: grid;
+  gap: .22rem;
+  margin-top: .32rem;
+  width: 100%;
+}
+.biz-row-meters .play-meter {
+  grid-template-columns: minmax(5.6rem, auto) minmax(0, 1fr) 2.2rem;
+  width: 100%;
+  margin-top: 0;
+}
+.biz-dialog-meters {
+  display: grid;
+  gap: .36rem;
+  padding: .68rem .8rem;
+  margin-bottom: .75rem;
+  border-radius: .72rem;
+  background: #f2f7fc;
+  border: 1px solid var(--line);
+}
+.biz-dialog-meters .play-meter {
+  grid-template-columns: minmax(6.8rem, auto) minmax(0, 1fr) 2.3rem;
+  width: 100%;
+  margin-top: 0;
+}
+.biz-catalog-meta {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin-top: .25rem;
+}
+.biz-opp-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: .1rem .45rem;
+  border-radius: 999px;
+  font-size: .7rem;
+  font-weight: 750;
+  letter-spacing: .01em;
+}
+.biz-opp-badge--good {
+  background: #e6f7ee;
+  color: #1f7348;
+}
+.biz-opp-badge--warn {
+  background: #fef5e7;
+  color: #9a5d0c;
+}
+.biz-opp-badge--danger {
+  background: #fdf0f2;
+  color: #9e2d3b;
+}
+.biz-radar-list,
+.achievement-catalog {
+  display: flex;
+  flex-direction: column;
+  margin: 0 calc(var(--gutter) * -1);
+}

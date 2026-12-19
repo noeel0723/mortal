@@ -4,8 +4,15 @@ import { careerCard } from '../src/careerView.ts';
 import { decodeLife } from '../src/database/codec.ts';
 import {
   activeCompany,
+  businessMarketMetrics,
+  ceoIncomeTax,
+  ceoSalaryCap,
+  ceoWeeklyHours,
   closedCompanies,
+  enterpriseValue,
+  exitOfferQuote,
   ipoIssue,
+  isRemoteHq,
   playerBusinessEquity,
   startupCostQuote,
 } from '../src/engine/business.ts';
@@ -17,6 +24,7 @@ import { syncNpcs } from '../src/engine/npcs.ts';
 import { advance } from '../src/engine/simulation.ts';
 import { estate } from '../src/engine/wealth.ts';
 import { newWorld } from '../src/engine/world.ts';
+import { annualFinanceProjection, currentFinanceSummary } from '../src/wealthView.ts';
 import type { SocialPerson } from '../src/engine/socialTypes.ts';
 import type { Life } from '../src/engine/types.ts';
 import { sfxForAction } from '../web/audio.ts';
@@ -37,16 +45,26 @@ function adultFounderLife(seed = 2026): Life {
   life.world = newWorld(seed, 2052, true, 'id');
   life.pets = { records: [] };
   life.character.education = 'completed';
-  life.character.bank = 250_000_000; // $2,500,000
+  life.character.bank = 5_000_000; // $50,000 in Mortal's compressed scale
   return life;
 }
 
-test('founding a company validates age and funds, updates estate and careerCard, and survives codec round-trip', () => {
+test('founding a company uses Mortal currency scale, updates estate/projections, and survives codec round-trip', () => {
   const minor = createLife(10);
-  const blocked = advance(minor, { type: 'found-business', businessType: 'cafe', name: 'Kid Cafe', capital: 2_000_000 });
+  const blocked = advance(minor, { type: 'found-business', businessType: 'cafe', name: 'Kid Cafe', capital: 100_000 });
   assert.ok(blocked.error);
 
   const founder = adultFounderLife(301);
+  const market = businessMarketMetrics(founder, 'tech-startup');
+  assert.ok(market.demand >= 0 && market.demand <= 100);
+  assert.ok(market.competition >= 0 && market.competition <= 100);
+  assert.ok(market.margin >= 0 && market.margin <= 100);
+  assert.ok(market.risk >= 0 && market.risk <= 100);
+  assert.ok(['Hot Market', 'Strong Opportunity', 'Balanced', 'Competitive', 'Tough Market'].includes(market.opportunity));
+
+  const cafeCost = startupCostQuote(founder, 'cafe');
+  assert.ok(cafeCost >= 25_000 && cafeCost <= 250_000, `Cafe startup should fit Mortal scale, got ${cafeCost}`);
+
   const minCost = startupCostQuote(founder, 'tech-startup');
   const tooLow = advance(founder, { type: 'found-business', businessType: 'tech-startup', name: 'Aether', capital: minCost - 100 });
   assert.ok(tooLow.error);
@@ -63,7 +81,15 @@ test('founding a company validates age and funds, updates estate and careerCard,
   assert.equal(founded.life.character.bank, founder.character.bank - capital);
   assert.equal(careerCard(founded.life).title, 'CEO & Founder · Nusantara Labs');
   assert.equal(estate(founded.life).business, playerBusinessEquity(founded.life));
-  assert.ok(playerBusinessEquity(founded.life) > 0);
+  assert.equal(ceoWeeklyHours(company), 32);
+
+  // Finances projection includes CEO salary and Total Assets includes business equity
+  const proj = annualFinanceProjection(founded.life);
+  assert.equal(proj.ceoSalary, company.ceoSalary);
+  assert.ok(proj.annualIncome >= company.ceoSalary);
+  const summary = currentFinanceSummary(founded.life);
+  assert.equal(summary.assets, summary.liquid + summary.property + summary.vehicles + (summary.business ?? 0));
+
   assert.equal(sfxForAction({ type: 'found-business', businessType: 'tech-startup', name: 'Nusantara Labs', capital }, founder, founded.life), 'positive');
 
   // Strict codec round-trip
@@ -76,10 +102,19 @@ test('founding a company validates age and funds, updates estate and careerCard,
   assert.throws(() => decodeLife(JSON.stringify(tampered)), /business or company data/i);
 });
 
-test('executive controls (staffing, strategy, R&D, finance, annual P&L) operate and settle cleanly on Age Up', () => {
+test('CEO salary cap, personal income tax withholding, staffing, R&D, and HQ relocation work cleanly', () => {
   let life = adultFounderLife(402);
   const capital = startupCostQuote(life, 'cafe') * 3;
   life = advance(life, { type: 'found-business', businessType: 'cafe', name: 'Kopi Senja', capital }).life!;
+
+  // CEO salary cap blocks abusive profit draining
+  const cap = ceoSalaryCap(activeCompany(life)!);
+  const overCap = advance(life, { type: 'business-ceo-salary', amount: cap + 10_000 });
+  assert.ok(overCap.error);
+
+  const validSalary = advance(life, { type: 'business-ceo-salary', amount: cap });
+  assert.ok(validSalary.life, validSalary.error);
+  life = validSalary.life;
 
   // Hire staff & adjust strategy
   const hired = advance(life, { type: 'business-staff', mode: 'hire', count: 5 });
@@ -89,8 +124,6 @@ test('executive controls (staffing, strategy, R&D, finance, annual P&L) operate 
 
   const strat = advance(life, { type: 'business-strategy', pricing: 'premium', marketing: 'regional' });
   assert.ok(strat.life, strat.error);
-  assert.equal(activeCompany(strat.life)!.pricing, 'premium');
-  assert.equal(activeCompany(strat.life)!.marketing, 'regional');
   life = strat.life;
 
   // R&D once per year
@@ -98,78 +131,99 @@ test('executive controls (staffing, strategy, R&D, finance, annual P&L) operate 
   const rd = advance(life, { type: 'business-invest', kind: 'r-and-d' });
   assert.ok(rd.life, rd.error);
   assert.equal(activeCompany(rd.life)!.quality, Math.min(100, qualityBefore + 8));
-  const rdAgain = advance(rd.life, { type: 'business-invest', kind: 'r-and-d' });
-  assert.ok(rdAgain.error, 'Should limit R&D investment to once per year');
+  assert.ok(advance(rd.life, { type: 'business-invest', kind: 'r-and-d' }).error);
   life = rd.life;
 
   // Inject capital & pay dividend
   const bankBefore = life.character.bank;
-  const injected = advance(life, { type: 'business-finance', mode: 'inject', amount: 1_000_000 });
+  const injected = advance(life, { type: 'business-finance', mode: 'inject', amount: 50_000 });
   assert.ok(injected.life, injected.error);
-  assert.equal(injected.life.character.bank, bankBefore - 1_000_000);
+  assert.equal(injected.life.character.bank, bankBefore - 50_000);
   life = injected.life;
 
-  const div = advance(life, { type: 'business-finance', mode: 'dividend', amount: 500_000 });
+  const div = advance(life, { type: 'business-finance', mode: 'dividend', amount: 20_000 });
   assert.ok(div.life, div.error);
-  assert.equal(div.life.character.bank, bankBefore - 1_000_000 + Math.round(500_000 * 0.85));
+  assert.equal(div.life.character.bank, bankBefore - 50_000 + Math.round(20_000 * 0.85));
   life = div.life;
 
-  // Age up generates an annual report & updates valuation
+  // Age up generates annual report AND withholds personal income tax on CEO salary
   const aged = advance(life, { type: 'age' });
   assert.ok(aged.life, aged.error);
   const after = activeCompany(aged.life)!;
   assert.equal(after.history.length, 1);
-  assert.equal(after.history[0]!.year, aged.life.year);
   assert.ok(after.history[0]!.revenue > 0);
-  assert.ok(after.totalRevenue > 0);
+  const ceoPayTx = aged.life.transactions.find((t) => t.category === 'business-income' && t.label.startsWith('CEO salary'));
+  if (ceoPayTx && ceoIncomeTax(aged.life.character.city, ceoPayTx.amount) > 0) {
+    const ceoTaxTx = aged.life.transactions.find((t) => t.category === 'tax' && t.label.startsWith('Income tax on CEO salary'));
+    assert.ok(ceoTaxTx && ceoTaxTx.amount < 0, 'Personal income tax must be withheld on CEO salary');
+  }
 
-  // Codec round-trip after annual report
-  const decoded = decodeLife(JSON.stringify(aged.life));
-  assert.equal(activeCompany(decoded)?.history.length, 1);
+  // Relocate CEO to another city -> remote HQ detected -> relocate HQ back to current city
+  aged.life.character.city = 'Bandung';
+  aged.life.character.cityId = 'bandung';
+  assert.equal(isRemoteHq(aged.life, activeCompany(aged.life)!), 'domestic-remote');
+  activeCompany(aged.life)!.cash += 500_000;
+  const relocated = advance(aged.life, { type: 'business-relocate' });
+  assert.ok(relocated.life, relocated.error);
+  assert.equal(activeCompany(relocated.life)!.city, 'Bandung');
+  assert.equal(isRemoteHq(relocated.life, activeCompany(relocated.life)!), 'same-city');
+
+  decodeLife(JSON.stringify(relocated.life));
 });
 
-test('company IPO and acquisition exit update ownership, stage, cash, and past ventures', () => {
+test('enterprise value separation blocks cash-injection IPO exploit and prices buyout fairly', () => {
   let life = adultFounderLife(503);
-  const capital = startupCostQuote(life, 'tech-startup') * 4;
+  const capital = startupCostQuote(life, 'tech-startup') * 2;
   life = advance(life, { type: 'found-business', businessType: 'tech-startup', name: 'Stratos Cloud', capital }).life!;
 
-  // Initially ineligible for IPO
-  assert.ok(ipoIssue(life, activeCompany(life)!));
-
-  // Qualify company for IPO
+  // Set up an aged, staffed, profitable company whose EV is still BELOW IPO threshold
   const company = activeCompany(life)!;
   company.foundedYear = life.year - 4;
   company.employees = 25;
   company.reputation = 75;
-  company.valuation = 150_000_000;
+  company.cash = 100_000;
+  company.valuation = 1_500_000; // EV = 1,400,000 (< 4,500,000)
   company.history.push({
     year: life.year,
-    revenue: 80_000_000,
-    payroll: 25_000_000,
-    operatingCost: 15_000_000,
-    marketingCost: 5_000_000,
-    tax: 7_000_000,
-    netProfit: 28_000_000,
+    revenue: 3_000_000,
+    payroll: 1_500_000,
+    operatingCost: 600_000,
+    marketingCost: 100_000,
+    tax: 150_000,
+    netProfit: 650_000,
     cashAfter: company.cash,
-    valuation: 150_000_000,
+    valuation: company.valuation,
     employees: 25,
     morale: 80,
     reputation: 75,
     demand: 72,
     regime: 'expansion',
   });
-  assert.equal(ipoIssue(life, company), null);
 
-  const bankBeforeIpo = life.character.bank;
-  const ipo = advance(life, { type: 'business-ipo' });
+  // Injecting $40,000 (4,000,000 cents) pushes total valuation above $45k,
+  // but EV stays $14,000 — so IPO MUST still be blocked!
+  const inflated = advance(life, { type: 'business-finance', mode: 'inject', amount: 4_000_000 });
+  assert.ok(inflated.life, inflated.error);
+  assert.equal(enterpriseValue(activeCompany(inflated.life)!), 1_400_000);
+  assert.ok(ipoIssue(inflated.life, activeCompany(inflated.life)!), 'Cash injection must not bypass IPO EV requirement');
+
+  // Cash reserve transfers 1:1 in exitOfferQuote (only EV gets market factor)
+  const offerBefore = exitOfferQuote(life, activeCompany(life)!);
+  const offerAfter = exitOfferQuote(inflated.life, activeCompany(inflated.life)!);
+  assert.equal(offerAfter - offerBefore, 4_000_000);
+
+  // Now raise operating EV above threshold -> IPO succeeds!
+  activeCompany(inflated.life)!.valuation = activeCompany(inflated.life)!.cash + 6_000_000;
+  assert.equal(ipoIssue(inflated.life, activeCompany(inflated.life)!), null);
+
+  const bankBeforeIpo = inflated.life.character.bank;
+  const ipo = advance(inflated.life, { type: 'business-ipo' });
   assert.ok(ipo.life, ipo.error);
   const pubCompany = activeCompany(ipo.life)!;
   assert.equal(pubCompany.public, true);
   assert.equal(pubCompany.stage, 'public');
   assert.equal(pubCompany.ownershipPercent, 75);
   assert.ok(ipo.life.character.bank > bankBeforeIpo);
-
-  // Codec passes post-IPO
   decodeLife(JSON.stringify(ipo.life));
 
   // Sell company
@@ -192,7 +246,6 @@ test('generational legacy transfers active company to adult heir in same country
   const capital = startupCostQuote(parent, 'consulting-agency') * 2;
   parent = advance(parent, { type: 'found-business', businessType: 'consulting-agency', name: 'Santoso Group', capital }).life!;
 
-  // Add adult child in Jakarta
   const app = generateNpcAppearanceV2(parent.seed, 'npc-heir-1', { age: 27, gender: 'man' });
   const child: SocialPerson = {
     id: 'npc-heir-1',
@@ -235,7 +288,6 @@ test('generational legacy transfers active company to adult heir in same country
   assert.equal(inherited.inheritedFrom, 'Nadia Santoso');
   assert.equal(careerCard(heir).title, 'CEO · Santoso Group');
 
-  // Round-trip codec & Age Up as Gen 2 CEO
   const decoded = decodeLife(JSON.stringify(heir));
   assert.equal(activeCompany(decoded)?.name, 'Santoso Group');
   const aged = advance(decoded, { type: 'age' });

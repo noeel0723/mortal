@@ -107,9 +107,9 @@ function buildParentWithHeirs(seed = 404): Life {
 
 test('calculateEstateTax applies progressive brackets cleanly', () => {
   assert.equal(calculateEstateTax(0), 0);
-  assert.equal(calculateEstateTax(10_000_000), 0); // $100k exempt
-  assert.equal(calculateEstateTax(20_000_000), 1_000_000); // 10% of $100k = $10k
-  assert.equal(calculateEstateTax(60_000_000), 4_000_000 + 1_800_000); // 10% of $400k + 18% of $100k
+  assert.equal(calculateEstateTax(2_500_000), 0); // $25k exempt
+  assert.equal(calculateEstateTax(5_000_000), 250_000); // 10% of $25k = $2.5k
+  assert.equal(calculateEstateTax(12_000_000), 750_000 + 360_000); // 10% of $75k + 18% of $20k
 });
 
 test('set-will action validates age, updates distribution modes, and rejects invalid heirs', () => {

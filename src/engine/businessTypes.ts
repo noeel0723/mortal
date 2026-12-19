@@ -97,5 +97,6 @@ export type BusinessAction =
   | { type: 'business-invest'; kind: BusinessInvestmentKind }
   | { type: 'business-finance'; mode: 'inject' | 'dividend'; amount: number }
   | { type: 'business-ceo-salary'; amount: number }
+  | { type: 'business-relocate' }
   | { type: 'business-ipo' }
   | { type: 'business-exit'; mode: 'sell' | 'close' };

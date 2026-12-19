@@ -13,8 +13,17 @@ export function PageGroup({ title, children }: { title: string; children: ReactN
   return <section className="play-group"><h2>{title}</h2><div className="play-group-content">{children}</div></section>;
 }
 
-export function PageMeter({ label, value }: { label: string; value: number }) {
-  return <span className="play-meter">
+export function PageMeter({ label, value, tone = 'default' }: {
+  label: string;
+  value: number;
+  tone?: 'default' | 'metric' | 'inverse';
+}) {
+  const level = tone === 'default'
+    ? undefined
+    : tone === 'inverse'
+      ? (value <= 35 ? 'good' : value <= 67 ? 'warn' : 'danger')
+      : (value >= 68 ? 'good' : value >= 40 ? 'warn' : 'danger');
+  return <span className={`play-meter${level ? ` play-meter--${level}` : ''}`}>
     <span>{label}</span>
     <progress aria-label={label} max={100} value={value} />
     <span>{value}%</span>

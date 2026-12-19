@@ -27,7 +27,7 @@ const clampRange = (value: number, min: number, max: number) => Math.min(max, Ma
 
 export const ipoRequirements = {
   minYears: 3,
-  minValuation: 100_000_000, // $1,000,000
+  minEnterpriseValue: 4_500_000, // $45,000 operating enterprise value (excludes injected cash)
   minEmployees: 15,
   minReputation: 60,
   publicFloatPercent: 25,
@@ -71,10 +71,66 @@ export function playerBusinessEquity(life: Life): number {
   return Math.max(0, Math.round((company.valuation * company.ownershipPercent) / 100));
 }
 
+export type BusinessMarketMetrics = {
+  demand: number;
+  competition: number;
+  margin: number;
+  risk: number;
+  opportunity: 'Hot Market' | 'Strong Opportunity' | 'Balanced' | 'Competitive' | 'Tough Market';
+  regime: EconomicRegime;
+};
+
+export function businessMarketMetrics(life: Life, type: BusinessTypeId, city = life.character.city): BusinessMarketMetrics {
+  const template = businessById.get(type)!;
+  const world = worldForCity(life, city);
+  const macro = national(world);
+  const sector = world.industries[template.industry];
+  const cityState = world.cities[city];
+  const rng = seededRandom((life.seed ^ Math.imul(life.year, 0x2c1b3c6d) ^ type.length * 997 ^ city.length * 131) >>> 0);
+
+  const sectorDemand = cityState?.industryDemand?.[template.industry] ?? sector?.demand ?? 55;
+  const regimeShift =
+    macro.regime === 'boom' ? 14 :
+      macro.regime === 'expansion' ? 6 :
+        macro.regime === 'recovery' ? 2 :
+          macro.regime === 'stagnation' ? -6 :
+            macro.regime === 'recession' ? -13 : -21;
+  const demandJitter = rng.integer(-6, 6);
+  const demand = clampRange(
+    sectorDemand + Math.round(regimeShift * template.cyclicality) + demandJitter,
+    12,
+    98,
+  );
+
+  // Larger cities and higher-employment sectors have fiercer competition
+  const pop = cityState?.population ?? 1_500_000;
+  const popPressure = Math.min(24, Math.round(Math.log10(Math.max(100_000, pop)) * 4.5 - 15));
+  const sectorCrowding = Math.round(((sector?.employment ?? 55) - 50) * 0.45);
+  const compJitter = rng.integer(-8, 8);
+  const competition = clampRange(
+    44 + popPressure + sectorCrowding + Math.round((template.cyclicality - 0.9) * 14) + compJitter,
+    14,
+    95,
+  );
+
+  const margin = clampRange(Math.round((template.marginRatio - 0.14) / 0.30 * 100), 22, 95);
+  const macroRisk = macro.regime === 'crisis' ? 18 : macro.regime === 'recession' ? 10 : macro.regime === 'boom' ? -4 : 0;
+  const risk = clampRange(Math.round(template.cyclicality * 48) + macroRisk, 15, 95);
+
+  const score = demand - competition * 0.55;
+  const opportunity =
+    score >= 46 ? 'Hot Market' :
+      score >= 34 ? 'Strong Opportunity' :
+        score >= 22 ? 'Balanced' :
+          score >= 10 ? 'Competitive' : 'Tough Market';
+
+  return { demand, competition, margin, risk, opportunity, regime: macro.regime };
+}
+
 export function startupCostQuote(life: Life, type: BusinessTypeId): number {
   const template = businessById.get(type);
   if (!template) return 0;
-  return Math.max(500_000, localExpense(life.world, life.character.city, template.baseStartupCost));
+  return Math.max(25_000, localExpense(life.world, life.character.city, template.baseStartupCost));
 }
 
 export function marketingAnnualCost(life: Life, company: Company, tier: MarketingTier = company.marketing): number {
@@ -86,17 +142,61 @@ export function marketingAnnualCost(life: Life, company: Company, tier: Marketin
 }
 
 export function investmentActionCost(life: Life, company: Company, kind: BusinessInvestmentKind): number {
-  const base = kind === 'r-and-d' ? 650_000 : kind === 'pr' ? 500_000 : 350_000;
+  const base = kind === 'r-and-d' ? 24_000 : kind === 'pr' ? 18_000 : 14_000;
   const world = worldForCity(life, company.city);
   const scale = 1 + Math.min(3, company.employees / 35);
   return Math.round(localExpense(world, company.city, base) * scale);
 }
 
-export function stageForCompany(company: Pick<Company, 'public' | 'employees' | 'valuation'>): BusinessStage {
+export function enterpriseValue(company: Pick<Company, 'valuation' | 'cash'>): number {
+  return Math.max(0, company.valuation - Math.max(0, company.cash));
+}
+
+export function ceoSalaryCap(company: Pick<Company, 'salaryPerEmployee' | 'employees'>): number {
+  const multiplier = 3 + Math.min(7, company.employees * 0.12);
+  return Math.max(company.salaryPerEmployee * 3, Math.round(company.salaryPerEmployee * multiplier));
+}
+
+export function ceoIncomeTax(city: Company['city'], grossSalary: number): number {
+  if (grossSalary <= 0) return 0;
+  const { brackets } = policyForCity(city).tax;
+  let tax = 0;
+  for (let index = 0; index < brackets.length; index++) {
+    const [from, percent] = brackets[index]!;
+    const next = brackets[index + 1]?.[0] ?? Infinity;
+    if (grossSalary <= from) break;
+    const slice = Math.min(grossSalary, next) - from;
+    tax += Math.round((slice * percent) / 100);
+  }
+  return Math.max(0, Math.min(grossSalary, tax));
+}
+
+export function ceoWeeklyHours(company: Pick<Company, 'stage' | 'employees'>): number {
+  if (company.stage === 'public' || company.stage === 'enterprise' || company.employees >= 50) return 46;
+  if (company.stage === 'midsize' || company.employees >= 15) return 42;
+  if (company.stage === 'small' || company.employees >= 5) return 38;
+  return 32;
+}
+
+export function isRemoteHq(life: Life, company: Pick<Company, 'city' | 'country'>): 'same-city' | 'domestic-remote' | 'international-remote' {
+  if (company.city === life.character.city) return 'same-city';
+  return company.country === countryOf(life.character.city) ? 'domestic-remote' : 'international-remote';
+}
+
+export function relocateHqCost(life: Life, company: Company): number {
+  const remote = isRemoteHq(life, company);
+  if (remote === 'same-city') return 0;
+  const base = remote === 'international-remote' ? 65_000 : 25_000;
+  const scale = 1 + Math.min(3, company.employees / 30);
+  return Math.round(localExpense(life.world, life.character.city, base) * scale);
+}
+
+export function stageForCompany(company: Pick<Company, 'public' | 'employees' | 'valuation' | 'cash'>): BusinessStage {
   if (company.public) return 'public';
-  if (company.employees >= 50 || company.valuation >= 250_000_000) return 'enterprise';
-  if (company.employees >= 15 || company.valuation >= 60_000_000) return 'midsize';
-  if (company.employees >= 5 || company.valuation >= 15_000_000) return 'small';
+  const ev = enterpriseValue(company);
+  if (company.employees >= 50 || ev >= 8_000_000) return 'enterprise';
+  if (company.employees >= 15 || ev >= 2_200_000) return 'midsize';
+  if (company.employees >= 5 || ev >= 600_000) return 'small';
   return 'micro';
 }
 
@@ -106,16 +206,18 @@ export function computeValuation(company: Company, latestRevenue: number, latest
   const revenueBase = Math.max(0, latestRevenue) * 0.48;
   const brandMultiplier = 0.72 + (company.reputation / 100) * 0.48 + (company.quality / 100) * 0.25;
   const publicPremium = company.public ? 1.32 : 1.0;
-  const enterpriseValue = Math.round(Math.max(profitBase, revenueBase) * brandMultiplier * publicPremium);
-  return Math.max(0, enterpriseValue + Math.max(0, company.cash));
+  const operatingValue = Math.round(Math.max(profitBase, revenueBase) * brandMultiplier * publicPremium);
+  return Math.max(0, operatingValue + Math.max(0, company.cash));
 }
 
 export function exitOfferQuote(life: Life, company: Company): number {
   const world = worldForCity(life, company.city);
   const regime = national(world).regime;
   const marketFactor = regime === 'boom' ? 1.12 : regime === 'expansion' ? 1.05 : regime === 'crisis' ? 0.76 : regime === 'recession' ? 0.85 : 0.96;
-  const stake = (company.valuation * company.ownershipPercent) / 100;
-  return Math.max(0, Math.round(stake * marketFactor));
+  const operatingValue = enterpriseValue(company);
+  const cashReserve = Math.max(0, company.cash);
+  const grossExit = operatingValue * marketFactor + cashReserve;
+  return Math.max(0, Math.round((grossExit * company.ownershipPercent) / 100));
 }
 
 export function ipoIssue(life: Life, company: Company): string | null {
@@ -125,8 +227,9 @@ export function ipoIssue(life: Life, company: Company): string | null {
   if (yearsOperating < ipoRequirements.minYears) {
     return `Operate for at least ${ipoRequirements.minYears} years before an IPO (${yearsOperating}/${ipoRequirements.minYears} yrs).`;
   }
-  if (company.valuation < ipoRequirements.minValuation) {
-    return `Valuation must reach ${money(ipoRequirements.minValuation)} for an IPO.`;
+  const ev = enterpriseValue(company);
+  if (ev < ipoRequirements.minEnterpriseValue) {
+    return `Operating valuation (excluding cash reserves) must reach ${money(ipoRequirements.minEnterpriseValue)} for an IPO (currently ${money(ev)}).`;
   }
   if (company.employees < ipoRequirements.minEmployees) {
     return `Hire at least ${ipoRequirements.minEmployees} employees before going public.`;
@@ -195,7 +298,7 @@ export function businessActionIssue(life: Life, action: BusinessAction): string 
     }
     case 'business-pay': {
       if (hasUsedBusinessAction(company, life.year, 'pay')) return 'You already adjusted employee compensation this year.';
-      if (action.direction === 'cut' && company.salaryPerEmployee <= 1_200_000) return 'Employee pay is already at the legal minimum.';
+      if (action.direction === 'cut' && company.salaryPerEmployee <= 30_000) return 'Employee pay is already at the legal minimum.';
       return null;
     }
     case 'business-strategy':
@@ -209,7 +312,7 @@ export function businessActionIssue(life: Life, action: BusinessAction): string 
       return null;
     }
     case 'business-finance': {
-      if (!Number.isSafeInteger(action.amount) || action.amount < 10_000) return 'Enter at least $100.';
+      if (!Number.isSafeInteger(action.amount) || action.amount < 1_000) return 'Enter at least $10.';
       if (action.mode === 'inject') {
         if (action.amount > life.character.bank) return 'Your personal bank balance does not cover this capital injection.';
       } else {
@@ -218,9 +321,16 @@ export function businessActionIssue(life: Life, action: BusinessAction): string 
       return null;
     }
     case 'business-ceo-salary': {
-      if (!Number.isSafeInteger(action.amount) || action.amount < 0 || action.amount > 500_000_000) {
-        return 'Choose a valid annual CEO salary.';
+      const cap = ceoSalaryCap(company);
+      if (!Number.isSafeInteger(action.amount) || action.amount < 0 || action.amount > cap) {
+        return `Annual CEO salary must be between $0 and ${money(cap)} for a company of this size.`;
       }
+      return null;
+    }
+    case 'business-relocate': {
+      if (isRemoteHq(life, company) === 'same-city') return `${company.name} is already headquartered in ${life.character.city}.`;
+      const cost = relocateHqCost(life, company);
+      if (cost > company.cash) return `Company treasury needs ${money(cost)} to relocate headquarters to ${life.character.city}.`;
       return null;
     }
     case 'business-ipo':
@@ -241,7 +351,7 @@ export function performBusinessAction(life: Life, action: BusinessAction): strin
     const setupFees = Math.round(minCost * 0.35);
     const startingCash = Math.max(0, action.capital - setupFees);
     const world = life.world;
-    const baseSalary = Math.max(1_500_000, localExpense(world, life.character.city, template.baseSalary));
+    const baseSalary = Math.max(35_000, localExpense(world, life.character.city, template.baseSalary));
     const trimmedName = action.name.trim();
     const id = `biz-${life.year}-${life.business.companies.length + 1}-${template.id}`;
 
@@ -326,7 +436,7 @@ export function performBusinessAction(life: Life, action: BusinessAction): strin
         company.quality = clampRange(company.quality + 2, 0, 100);
         recordNotice(life, 'career', 'Raises Approved', `I raised average employee pay at ${company.name} to ${money(company.salaryPerEmployee)}/yr, lifting morale.`);
       } else {
-        company.salaryPerEmployee = Math.max(1_200_000, Math.round(company.salaryPerEmployee * 0.9));
+        company.salaryPerEmployee = Math.max(30_000, Math.round(company.salaryPerEmployee * 0.9));
         company.morale = clampRange(company.morale - 12, 0, 100);
         recordNotice(life, 'career', 'Pay Cut Announced', `I cut average employee pay at ${company.name} to ${money(company.salaryPerEmployee)}/yr, hurting morale.`);
       }
@@ -391,7 +501,22 @@ export function performBusinessAction(life: Life, action: BusinessAction): strin
         life,
         'career',
         'CEO Compensation Set',
-        `I set my annual CEO salary at ${company.name} to ${money(action.amount)}/yr.`,
+        `I set my annual CEO salary at ${company.name} to ${money(action.amount)}/yr (subject to personal income tax).`,
+      );
+      return null;
+    }
+    case 'business-relocate': {
+      const cost = relocateHqCost(life, company);
+      const oldCity = company.city;
+      company.cash -= cost;
+      company.city = life.character.city;
+      company.country = countryOf(life.character.city);
+      company.valuation = Math.max(0, company.valuation - cost);
+      recordNotice(
+        life,
+        'career',
+        'Headquarters Relocated',
+        `I relocated ${company.name}’s headquarters from ${oldCity} to ${company.city} for ${money(cost)}.`,
       );
       return null;
     }
@@ -465,12 +590,10 @@ export function advanceBusiness(life: Life, elapsedWorld: WorldState): void {
     ? elapsedWorld
     : (life.international?.archivedWorlds[company.country] ?? elapsedWorld);
   const macro = national(world);
-  const sector = world.industries[company.industry];
-  const cityState = world.cities[company.city];
   const random = seededRandom((life.seed ^ Math.imul(life.year, 0x517cc1b7) ^ company.employees) >>> 0);
 
-  // Market & demand score (0–100)
-  const sectorDemand = cityState?.industryDemand?.[company.industry] ?? sector?.demand ?? 55;
+  // Market & demand score (0–100) incorporating live demand & competition
+  const market = businessMarketMetrics(life, company.type, company.city);
   const pricing = pricingLabels[company.pricing];
   const marketing = marketingLabels[company.marketing];
   const regimeFactor = 1 + (regimeMultipliers[macro.regime] - 1) * template.cyclicality;
@@ -479,16 +602,20 @@ export function advanceBusiness(life: Life, elapsedWorld: WorldState): void {
   const ceoSkillFactor = 0.85 + (life.character.attributes.smarts * 0.002) + (life.character.attributes.charisma * 0.0015) +
     (ceoLeadership * 0.0022) + (synergySkill * 0.0018);
 
-  // Juggling a full-time job or being incarcerated lowers CEO execution
-  const distracted = activePrison(life) ? 0.58 : (life.career.current?.hours ?? 0) >= 35 ? 0.84 : 1.0;
+  // Juggling a full-time job, remote HQ, or incarceration lowers CEO execution
+  const remoteStatus = isRemoteHq(life, company);
+  const remoteFactor = remoteStatus === 'international-remote' ? 0.85 : remoteStatus === 'domestic-remote' ? 0.90 : 1.0;
+  const distracted = (activePrison(life) ? 0.58 : (life.career.current?.hours ?? 0) >= 35 ? 0.84 : 1.0) * remoteFactor;
 
   // Premium pricing works great with high quality/reputation, poorly with low quality
   const qualityFit = company.pricing === 'premium'
     ? (company.quality >= 65 ? 1.08 : 0.78)
     : company.pricing === 'budget' ? 1.04 : 1.0;
 
+  // Competition puts pressure on sales unless brand reputation & quality outshine rivals
+  const competitionPressure = (market.competition - 50) * 0.24 - ((company.reputation + company.quality) / 2 - 50) * 0.12;
   const demandScore = clampRange(
-    sectorDemand * 0.48 + company.reputation * 0.30 + company.quality * 0.22 + marketing.demandBonus * 0.5,
+    market.demand * 0.50 + company.reputation * 0.28 + company.quality * 0.22 + marketing.demandBonus * 0.5 - competitionPressure,
     12,
     100,
   );
@@ -511,9 +638,10 @@ export function advanceBusiness(life: Life, elapsedWorld: WorldState): void {
     ),
   );
 
-  const payroll = company.employees * company.salaryPerEmployee + company.ceoSalary;
+  const effectiveCeoSalary = Math.min(company.ceoSalary, ceoSalaryCap(company));
+  const payroll = company.employees * company.salaryPerEmployee + effectiveCeoSalary;
   const operatingOverheadRatio = Math.max(0.22, 1 - template.marginRatio - 0.36);
-  const operatingCost = Math.round(revenue * operatingOverheadRatio + localExpense(world, company.city, 300_000));
+  const operatingCost = Math.round(revenue * operatingOverheadRatio + localExpense(world, company.city, 15_000));
   const marketingCost = marketingAnnualCost(life, company);
   const preTaxProfit = revenue - payroll - operatingCost - marketingCost;
   const policy = policyForCity(company.city);
@@ -521,15 +649,19 @@ export function advanceBusiness(life: Life, elapsedWorld: WorldState): void {
   const tax = preTaxProfit > 0 ? Math.round(preTaxProfit * corpTaxRate) : 0;
   const netProfit = preTaxProfit - tax;
 
-  // Pay CEO salary to personal bank if company can afford it without collapsing immediately
+  // Pay CEO salary to personal bank (with personal income tax withheld) if company can afford it
   let paidCeoSalary = 0;
-  if (company.ceoSalary > 0 && company.cash + netProfit + company.ceoSalary >= 0) {
-    paidCeoSalary = company.ceoSalary;
+  if (effectiveCeoSalary > 0 && company.cash + netProfit + effectiveCeoSalary >= 0) {
+    paidCeoSalary = effectiveCeoSalary;
     postTransaction(life, `CEO salary from ${company.name}`, paidCeoSalary, 'business-income');
+    const personalTax = ceoIncomeTax(life.character.city, paidCeoSalary);
+    if (personalTax > 0) {
+      postTransaction(life, `Income tax on CEO salary (${company.name})`, -personalTax, 'tax');
+    }
   }
 
   // Update company treasury (if CEO salary couldn't be paid, add it back to cash)
-  const cashDelta = netProfit + (company.ceoSalary - paidCeoSalary);
+  const cashDelta = netProfit + (effectiveCeoSalary - paidCeoSalary);
   company.cash += cashDelta;
   company.totalRevenue += revenue;
   company.totalProfit += netProfit;
@@ -562,19 +694,23 @@ export function advanceBusiness(life: Life, elapsedWorld: WorldState): void {
   };
   company.history = [...company.history.slice(-14), report];
 
-  // CEO personal growth & stress
+  // CEO personal growth & workload stress
   incidentalPractice(life, 'leadership', 2, 85);
   incidentalPractice(life, template.synergySkill, 1, 80);
+  const scaleStress = company.employees >= 50 ? 3 : company.employees >= 20 ? 2 : 0;
+  const jugglingStress = (life.career.current?.hours ?? 0) >= 35 ? 4 : 0;
+  const totalStressDelta = scaleStress + jugglingStress + (netProfit < 0 ? 4 : 0);
+  if (totalStressDelta > 0) {
+    life.character.attributes.stress = clamp(life.character.attributes.stress + totalStressDelta);
+  }
   if (netProfit > 0) {
     life.character.attributes.reputation = clamp(life.character.attributes.reputation + (company.public ? 2 : 1));
-  } else {
-    life.character.attributes.stress = clamp(life.character.attributes.stress + 4);
   }
 
   // Bankruptcy check
   if (company.cash < 0) {
     company.insolventYears += 1;
-    const severeDeficit = company.cash < -Math.max(2_000_000, Math.round(operatingCost * 0.5));
+    const severeDeficit = company.cash < -Math.max(80_000, Math.round(operatingCost * 0.5));
     if (company.insolventYears >= 2 || severeDeficit) {
       company.closed = { year: life.year, reason: 'bankrupt', proceeds: 0 };
       company.valuation = 0;
@@ -596,7 +732,7 @@ export function advanceBusiness(life: Life, elapsedWorld: WorldState): void {
     );
   } else {
     company.insolventYears = 0;
-    if (company.history.length === 1 || Math.abs(netProfit) >= 5_000_000) {
+    if (company.history.length === 1 || Math.abs(netProfit) >= 250_000) {
       record(
         life,
         'finance',

@@ -1010,7 +1010,10 @@ const folderHairAllowlist: Record<AvatarTemplateId, ReadonlySet<string>> = {
   'infant-male': new Set(['Bald', 'Baby Messy Fringe', 'Baby Spiky', 'Baby Textured Crop']),
   'infant-female': new Set(['Bald', 'Baby Classic Bob', 'Baby Double Buns', 'Baby Side-Swept Pixie']),
   'child-male': new Set(['Bald', 'Buzz Cut', 'French Crop', 'Low Fade', 'Messy Fringe', 'Spiky', 'Textured Crop']),
-  'child-female': new Set(['Bald', 'Short Wolf Cut', 'Classic Bob', 'Double Buns', 'Side-Swept Pixie']),
+  'child-female': new Set([
+    'Bald', 'Short Wolf Cut', 'Classic Bob', 'Double Buns', 'Side-Swept Pixie',
+    'Fluffy Layered Bob', 'Messy Hairpin Bob',
+  ]),
   'teen-male': new Set([
     'Bald', 'Buzz Cut', 'Curtains', 'French Crop', 'Low Fade', 'Medium Shaggy Wolf Cut',
     'Messy Wavy Curtains', 'Mullet', 'Side Part', 'Taper Fade', 'Tousled', 'Two Block', 'Voluminous Curly Fringe',
@@ -1020,12 +1023,14 @@ const folderHairAllowlist: Record<AvatarTemplateId, ReadonlySet<string>> = {
     'Messy Wavy Curtains', 'Mullet', 'Side Part', 'Taper Fade', 'Tousled', 'Two Block', 'Voluminous Curly Fringe',
   ]),
   'teen-female': new Set([
-    'Bald', 'Bob', 'Braided Shaggy Bob', 'Long Feathered Wolf Cut', 'Long Side-Swept Waves',
-    'Medium Hush Cut', 'Short Ponytail Bangs', 'Short Wavy Bixie', 'Tousled Shaggy Bob', 'Two-Tone Long Layers',
+    'Bald', 'Bob', 'Braided Shaggy Bob', 'Feathered Scene Layers', 'Fluffy Layered Bob',
+    'Long Feathered Wolf Cut', 'Long Side-Swept Waves', 'Medium Hush Cut', 'Messy Hairpin Bob',
+    'Short Ponytail Bangs', 'Short Wavy Bixie', 'Tousled Shaggy Bob', 'Two-Tone Long Layers',
   ]),
   'adult-female': new Set([
-    'Bald', 'Bob', 'Braided Shaggy Bob', 'Long Feathered Wolf Cut', 'Long Side-Swept Waves',
-    'Medium Hush Cut', 'Short Ponytail Bangs', 'Short Wavy Bixie', 'Tousled Shaggy Bob', 'Two-Tone Long Layers',
+    'Bald', 'Bob', 'Braided Shaggy Bob', 'Feathered Scene Layers', 'Fluffy Layered Bob',
+    'Long Feathered Wolf Cut', 'Long Side-Swept Waves', 'Medium Hush Cut', 'Messy Hairpin Bob',
+    'Short Ponytail Bangs', 'Short Wavy Bixie', 'Tousled Shaggy Bob', 'Two-Tone Long Layers',
   ]),
   'mature-male': new Set([
     'Bald', 'Diffuse Thinning', 'Horseshoe Balding', 'Receding Textured Crop', 'Mature Swept Back', 'Mature Short Crop',

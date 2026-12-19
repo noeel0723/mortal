@@ -119,7 +119,14 @@ export function sfxForAction(action: Action, previous: Life, next: Life): SfxCue
     if (next.pending) return 'popup';
     return 'age';
   }
-  if (action.type === 'set-will' || action.type === 'found-business' || action.type === 'business-ipo') return 'positive';
+  if (
+    action.type === 'set-will' ||
+    action.type === 'found-business' ||
+    action.type === 'business-ipo' ||
+    action.type === 'fame-start' ||
+    action.type === 'fame-label' ||
+    action.type === 'fame-agent'
+  ) return 'positive';
   if (
     action.type === 'buy-asset' ||
     action.type === 'manage-asset' ||
@@ -129,7 +136,12 @@ export function sfxForAction(action: Action, previous: Life, next: Life): SfxCue
     action.type === 'gift-asset' ||
     action.type === 'business-finance' ||
     action.type === 'business-invest' ||
-    action.type === 'business-exit'
+    action.type === 'business-relocate' ||
+    action.type === 'business-exit' ||
+    action.type === 'fame-release' ||
+    action.type === 'fame-tour' ||
+    action.type === 'fame-sponsor' ||
+    action.type === 'fame-pr'
   ) {
     return 'money';
   }

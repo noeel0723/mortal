@@ -28,6 +28,8 @@ import { petBreedFor } from './data/petBreeds.ts';
 import { childSupportDue, dependentChildren, householdContribution } from './engine/household.ts';
 import { healthExpense, indexedCents, localExpense } from './engine/pricing.ts';
 import { estate, unpaidLegalDebt } from './engine/wealth.ts';
+import { activeCompany, ceoIncomeTax, ceoSalaryCap } from './engine/business.ts';
+import { projectedFameRoyalties } from './engine/fame.ts';
 import { instruments } from './engine/wealthTypes.ts';
 import type { InstrumentId, LoanTerm, WealthAction } from './engine/wealthTypes.ts';
 import type { Life } from './engine/types.ts';
@@ -59,7 +61,7 @@ export function estateRows(life: Life) {
 export function annualFinanceProjection(life: Life) {
   if (life.character.causeOfDeath) {
     return {
-      salary: 0, departurePay: 0, currentPay: 0, prisonWork: 0, pension: 0, rent: 0,
+      salary: 0, departurePay: 0, currentPay: 0, ceoSalary: 0, fameRoyalties: 0, prisonWork: 0, pension: 0, rent: 0,
       savingsInterest: 0, bondIncome: 0, childSupportReceived: 0, annualIncome: 0,
       housing: 0, foodUtilities: 0, transport: 0, personal: 0, netChildcare: 0, sharedBillsOffset: 0,
       childSupportPaid: 0, petCare: 0, gym: 0, healthCoverage: 0, ongoingMedical: 0, loanPayments: 0,
@@ -78,6 +80,11 @@ export function annualFinanceProjection(life: Life) {
   const sportsIncome = sportsClub && sportsPay > 0 ? { country: sportsClub.country, amount: sportsPay } : undefined;
   const prison = activePrison(life);
   const prisonWork = prison?.job && prison.job.since <= life.year ? prison.job.pay : 0;
+  const company = activeCompany(life);
+  const ceoSalary = !prison && company ? Math.min(company.ceoSalary, ceoSalaryCap(company)) : 0;
+  const ceoTax = ceoSalary > 0 ? ceoIncomeTax(life.character.city, ceoSalary) : 0;
+  const fameRoyalties = projectedFameRoyalties(life);
+  const fameTax = fameRoyalties > 0 ? ceoIncomeTax(life.character.city, fameRoyalties) : 0;
 
   let pension = 0;
   let rent = 0;
@@ -259,10 +266,10 @@ export function annualFinanceProjection(life: Life) {
     projectedReceipts.push({ year: life.year + 1, label: 'Estimated pension', amount: pension, category: 'pension-income' });
   }
   const taxBreakdown = salary > 0 || adult || projectedReceipts.length > 0 ? estimateIncomeTaxes(life, projectedReceipts) : null;
-  const deductions = { tax: taxBreakdown?.totalTax ?? 0, employee: taxBreakdown?.totalEmployeeSocial ?? 0 };
+  const deductions = { tax: (taxBreakdown?.totalTax ?? 0) + ceoTax + fameTax, employee: taxBreakdown?.totalEmployeeSocial ?? 0 };
 
   // Bank Balance cash income excludes savings interest, which is credited directly to Savings.
-  const annualIncome = salary + prisonWork + pension + rent + bondIncomeAmount + childSupportReceived;
+  const annualIncome = salary + ceoSalary + fameRoyalties + prisonWork + pension + rent + bondIncomeAmount + childSupportReceived;
   const householdNet = Math.max(0, housing + foodUtilities + transport + personal + netChildcare - sharedBillsOffset);
   const annualExpenses = householdNet + childSupportPaid + petCare + gym + healthCoverage + ongoingMedical +
     loanPayments + rentalTurnoverAmount + tuition + deductions.tax + deductions.employee + employeePension;
@@ -270,7 +277,7 @@ export function annualFinanceProjection(life: Life) {
 
   return {
     salary, departurePay: salaryPlan.departurePay, currentPay: salaryPlan.currentPay, ...(sportsPay > 0 && { sportsPay }),
-    prisonWork, pension, rent, savingsInterest: savingsInterestAmount, bondIncome: bondIncomeAmount, childSupportReceived,
+    ceoSalary, fameRoyalties, prisonWork, pension, rent, savingsInterest: savingsInterestAmount, bondIncome: bondIncomeAmount, childSupportReceived,
     annualIncome,
     housing, foodUtilities, transport, personal, netChildcare, sharedBillsOffset,
     childSupportPaid, petCare, gym, healthCoverage, ongoingMedical, loanPayments,
@@ -306,7 +313,7 @@ export function unpaidObligations(life: Life) {
 
 export function currentFinanceSummary(life: Life) {
   const value = estate(life);
-  const assets = value.liquid + value.property + value.vehicles;
+  const assets = value.liquid + value.property + value.vehicles + (value.business ?? 0);
   const projection = annualFinanceProjection(life);
   return {
     ...value, assets, annualIncome: projection.annualIncome, annualExpenses: projection.annualExpenses,
@@ -345,6 +352,8 @@ export function financeProjectionRows(life: Life) {
   } else if (p.salary > 0) {
     income.push({ label: 'Estimated gross salary', value: money(p.salary) });
   }
+  if (p.ceoSalary > 0) income.push({ label: 'Estimated CEO salary', value: money(p.ceoSalary) });
+  if (p.fameRoyalties > 0) income.push({ label: 'Estimated entertainment royalties', value: money(p.fameRoyalties) });
   if (p.pension > 0) income.push({ label: 'Estimated retirement pension', value: money(p.pension) });
   if (p.rent > 0) income.push({ label: 'Estimated rental income', value: money(p.rent) });
   if (p.bondIncome > 0) income.push({ label: 'Estimated investment distributions', value: money(p.bondIncome) });

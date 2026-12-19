@@ -8,6 +8,8 @@ import { creationAppearance } from '../src/engine/appearance';
 import { en } from '../src/i18n/en';
 import { readSavedPortraits, useGame } from './browserStore';
 import { playSfx, setAudioMuted } from './audio';
+import { DetailDialog } from './detailDialog';
+import { MenuRow } from './playDirectory';
 import { maxPortableBytes, portableSizeError } from '../src/database/portableSave';
 import { Button, Feedback, Heading, Icon, Mark, Rows } from './ui';
 import { Portrait, PortraitEditor } from './portraits';
@@ -217,7 +219,9 @@ export function SavedLives({ open }: { open: (id: string) => void }) {
 
 export function Achievements() {
   const saves = useGame((state) => state.saves);
+  const slotLife = useGame((state) => state.slot?.life);
   const [hasDynasty, setHasDynasty] = useState(false);
+  const [selected, setSelected] = useState<{ title: string; detail: string; earned: boolean } | null>(null);
   useEffect(() => {
     let current = true;
     if (saves.length) void readSavedPortraits().then((result) => {
@@ -225,16 +229,53 @@ export function Achievements() {
     }).catch(() => undefined);
     return () => { current = false; };
   }, [saves]);
+  const hasCompany = (slotLife?.business?.companies.length ?? 0) > 0;
+  const hasIpo = slotLife?.business?.companies.some((c) => c.public) ?? false;
+  const isGlobalIcon = (slotLife?.fame?.fame ?? 0) >= 85;
+  const hasAward = (slotLife?.fame?.awards.length ?? 0) > 0;
   const milestones = [
     { title: 'First Chapter', detail: 'Start a life.', earned: saves.length > 0 },
     { title: 'School’s Out', detail: 'Graduate from high school at age 18.', earned: saves.some((life) => life.age >= 18) },
     { title: 'Half a Century', detail: 'Reach age 50.', earned: saves.some((life) => life.age >= 50) },
     { title: 'A Life Lived', detail: 'Complete a life.', earned: saves.some((life) => life.completed) },
+    { title: 'Founder & CEO', detail: 'Found your own company in Business & CEO.', earned: hasCompany },
+    { title: 'Ring the Bell', detail: 'Take a company public through an IPO.', earned: hasIpo },
+    { title: 'Global Icon', detail: 'Reach 85% Fame in Fame & Entertainment.', earned: isGlobalIcon },
+    { title: 'Award Winner', detail: 'Win a major Music or Acting award.', earned: hasAward },
     { title: 'Dynasty Builder', detail: 'Continue a family legacy into Generation 2 or beyond.', earned: hasDynasty },
   ];
-  return <div className="achievement-list">{milestones.map((item) => <article className="achievement" key={item.title}>
-    <Icon name="trophy" /><div><h3>{item.title}</h3><p>{item.detail}</p></div><span>{item.earned ? 'Earned' : 'Locked'}</span>
-  </article>)}</div>;
+  return <>
+    <div className="achievement-catalog">
+      {milestones.map((item) => (
+        <MenuRow
+          key={item.title}
+          icon={item.earned ? 'trophy' : 'star'}
+          title={item.title}
+          detail={item.detail}
+          value={item.earned ? 'Earned' : 'Locked'}
+          opensDialog
+          onClick={() => setSelected(item)}
+        />
+      ))}
+    </div>
+    {selected && (
+      <DetailDialog
+        title={selected.title}
+        description={selected.detail}
+        eventCategory="Achievements"
+        titleIcon={<Icon name={selected.earned ? 'trophy' : 'star'} />}
+        mode="details"
+        showCategory
+        variant="activity"
+        onDismiss={() => setSelected(null)}
+      >
+        <Rows items={[
+          { label: 'Status', value: selected.earned ? 'Earned' : 'Locked' },
+          { label: 'Requirement', value: selected.detail },
+        ]} />
+      </DetailDialog>
+    )}
+  </>;
 }
 
 export function Settings() {

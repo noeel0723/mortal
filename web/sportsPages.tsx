@@ -9,6 +9,10 @@ import { footballInjuryTrainingIssue } from '../src/engine/footballInjury';
 import { competitionName } from '../src/data/footballCompetitions';
 import { currentSportContract, isSportRetired, sportsTrainingLimit } from '../src/engine/sportsTypes';
 import type { SportsSeason } from '../src/engine/sportsTypes';
+import { activeCompany } from '../src/engine/business';
+import { businessStageLabels } from '../src/data/businesses';
+import { activeFameTrack } from '../src/engine/fame';
+import { fameTierLabel, fameTrackCatalog } from '../src/data/fame';
 import type { Life } from '../src/engine/types';
 import { money } from '../src/i18n/en';
 import { useGame } from './browserStore';
@@ -24,13 +28,62 @@ const football = professionalSports.football;
 const availabilityLabels = { available: 'Played', medical: 'Medical leave', unavailable: 'Unavailable' } as const;
 const contractEnd = { expired: 'Contract expired', left: 'Left the club', retired: 'Retired', died: 'Death', transferred: 'Transferred' } as const;
 
-export function SpecialCareersPage({ go }: { go: Navigate }) {
-  return <FlatDirectory label="Special careers">
-    <MenuRow icon="leadership" title="Business & CEO" detail="Found, grow, and lead your own company."
-      chevron onClick={() => go('business')} />
-    <MenuRow icon="trophy" title="Professional Sports" detail="Explore a career as an athlete."
-      chevron onClick={() => go('professional-sports')} />
-  </FlatDirectory>;
+export function SpecialCareersPage({ life, go }: { life: Life; go: Navigate }) {
+  const company = activeCompany(life);
+  const fameTrack = activeFameTrack(life);
+  const footballContract = currentSportContract(life, 'football');
+  const basketballContract = currentSportContract(life, 'basketball');
+  const activeSport = footballContract ?? basketballContract;
+  const activeHeadline = company
+    ? `CEO · ${company.name}`
+    : fameTrack && life.fame
+      ? `${fameTierLabel(life.fame.fame)} · ${fameTrackCatalog[fameTrack].name}`
+      : activeSport
+        ? (activeSport.sport === 'football' ? 'Professional Footballer' : 'Professional Basketball Player')
+        : 'No active special career';
+
+  return <>
+    <CatalogProfile
+      life={life}
+      label="Special careers overview"
+      title="Special Careers"
+      icon="trophy"
+      detail={activeHeadline}
+      category="Career"
+      description="Pursue specialized high-ambition tracks beyond conventional employment — lead a company, rise to fame in entertainment, or compete in professional sports."
+      details={<Rows items={[
+        { label: 'Active track', value: activeHeadline },
+        { label: 'Business status', value: company ? `${company.name} (${businessStageLabels[company.stage]})` : 'Not currently running a company' },
+        { label: 'Entertainment status', value: fameTrack && life.fame ? `${life.fame.stageName} (Fame ${life.fame.fame}%)` : 'No active entertainment track' },
+        { label: 'Sports status', value: activeSport ? `${activeSport.sport === 'football' ? 'Football' : 'Basketball'} contract active` : 'No active pro sports contract' },
+      ]} />}
+    />
+    <FlatDirectory label="Special careers">
+      <MenuRow
+        icon="leadership"
+        title="Business & CEO"
+        detail={company ? `${company.name} · ${businessStageLabels[company.stage]} · ${money(company.valuation)}` : 'Found, grow, and IPO your own company across 10 industries.'}
+        chevron
+        onClick={() => go('business')}
+      />
+      <MenuRow
+        icon="star"
+        title="Fame & Entertainment"
+        detail={fameTrack && life.fame
+          ? `${life.fame.stageName} · ${fameTierLabel(life.fame.fame)} (Fame ${life.fame.fame}%)`
+          : 'Become a Music Artist, Film & TV Actor, or Content Creator.'}
+        chevron
+        onClick={() => go('fame')}
+      />
+      <MenuRow
+        icon="trophy"
+        title="Professional Sports"
+        detail={activeSport ? `${activeSport.sport === 'football' ? 'Football' : 'Basketball'} · Manage contract & competitions.` : 'Explore pro careers in Football & Basketball.'}
+        chevron
+        onClick={() => go('professional-sports')}
+      />
+    </FlatDirectory>
+  </>;
 }
 
 export function ProfessionalSportsPage({ go }: { go: Navigate }) {
