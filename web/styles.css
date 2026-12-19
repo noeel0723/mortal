@@ -2446,3 +2446,21 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
   font-weight: 720;
   color: var(--ink);
 }
+
+/* Asset Gift recipient picker popup */
+.asset-gift-recipients {
+  display: grid;
+  gap: .42rem;
+  max-height: 15.5rem;
+  overflow-y: auto;
+  padding-right: .15rem;
+}
+.asset-gift-recipients .play-row {
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  padding: .45rem .65rem;
+}
+.asset-gift-recipients .play-row[aria-pressed="true"] {
+  border-color: var(--popup-accent, var(--action));
+  background: var(--popup-accent-soft, var(--blue-soft));
+}

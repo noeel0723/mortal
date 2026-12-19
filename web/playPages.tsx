@@ -51,6 +51,7 @@ import type { EmploymentType } from '../src/engine/careerTypes';
 import { currentClass, findContact, isPeer, isSchoolStage } from '../src/engine/school';
 import { schoolClubPerformance, schoolClubRoster } from '../src/engine/schoolActivities';
 import { spendTimeAllIssue } from '../src/engine/relationshipTime';
+import { giftAssetRecipients } from '../src/engine/assetGifts';
 import { giftIssue } from '../src/engine/gifts';
 import { intimacyGuests, intimacyIssue } from '../src/engine/intimacy';
 import { romanceFor, weddingCost, weddingPlans } from '../src/engine/love';
@@ -72,7 +73,7 @@ import { findProcedure, procedures, surgeryIssue } from '../src/engine/plasticSu
 import { accessoryFields, adoptionMetrics, adoptionProfile, cosmeticDetails, cosmeticProgress, eyewearField, newCosmeticSelection, prescriptionDetail } from '../src/personalCareView';
 import type { AccessoryField, CosmeticSelection } from '../src/personalCareView';
 import { currentAssetValue, vehicleConditionLabel, vehicleConditionTone } from '../src/engine/property';
-import { assetDetails, householdRows, housingControls, ownedListings, ownershipDetail, propertyCategories, residenceLabel, shoppingCategory, vehicleRowSummary } from '../src/propertyView';
+import { assetDetails, disposalLabel, householdRows, housingControls, ownedListings, ownershipDetail, propertyCategories, residenceLabel, shoppingCategory, vehicleRowSummary } from '../src/propertyView';
 import type { AssetControl } from '../src/propertyView';
 import { ProductPreviewStage, ShopCatalogPage } from './productDetailDialog';
 import { VehicleArtwork } from './vehicleArtwork';
@@ -1812,7 +1813,7 @@ function OwnedInventory({ life, page, origin, go }: {
         {entries.map((item) => {
           const vehicle = item.listing.kind !== 'houses';
           return <MenuRow key={item.ownershipId} avatar={<AssetImage listing={item.listing} />} title={item.listing.name}
-            detail={vehicle ? (item.sale ? vehicleRowSummary(life, item) : item.needsRepair ? 'Needs repair' : undefined) : ownershipDetail(item, life.property.residence)}
+            detail={vehicle ? (item.sale ? vehicleRowSummary(life, item) : item.needsRepair ? 'Needs repair' : undefined) : ownershipDetail(item, life.property.residence, life)}
             value={vehicle && !item.sale ? money(currentAssetValue(life, item)) : undefined}
             chevron onClick={() => go('owned-detail', `${item.ownershipId}~${destination}`)}>
             {vehicle && !item.sale && <VehicleConditionBar value={item.condition} compact />}
@@ -1984,9 +1985,55 @@ function WealthPage({ life, page, detail, go }: { life: Life; page: 'banking' | 
     detail={item.detail} onClick={() => go('fund', item.id)} />)}</PageGroup>;
 }
 
+function AssetGiftDialog({ life, item, isHouseAsset, isMotorcycle, close }: {
+  life: Life;
+  item: ReturnType<typeof ownedListings>[number];
+  isHouseAsset: boolean;
+  isMotorcycle: boolean;
+  close: () => void;
+}) {
+  const { busy, dispatch } = useGame();
+  const recipients = giftAssetRecipients(life, item.ownershipId);
+  const [recipientId, setRecipientId] = useState<string>(() => recipients[0]?.id ?? '');
+  const chosen = recipients.find(({ id }) => id === recipientId) ?? recipients[0];
+  const assetNoun = isHouseAsset ? 'property' : isMotorcycle ? 'motorcycle' : 'car';
+  return <DetailDialog
+    title={`Gift ${item.listing.name}`}
+    description={`Choose who should receive your ${assetNoun}. Ownership will transfer immediately.`}
+    mode="selection"
+    eventCategory={isHouseAsset ? 'Properties' : 'Vehicles'}
+    titleIcon={<Icon name="gift" />}
+    variant="activity"
+    dismissDisabled={busy}
+    onDismiss={() => { if (!busy) close(); }}
+    actions={chosen ? <Button kind="primary" disabled={busy} onClick={() => {
+      close();
+      void dispatch({ type: 'gift-asset', id: item.ownershipId, person: chosen.id });
+    }}>Gift to {chosen.name}</Button> : undefined}>
+    <Rows items={[
+      { label: isHouseAsset ? 'Property' : isMotorcycle ? 'Motorcycle' : 'Vehicle', value: item.listing.name },
+      { label: 'Current value', value: money(currentAssetValue(life, item)) },
+      { label: 'Condition', value: `${item.condition}%` },
+    ]} />
+    {recipients.length ? <div className="asset-gift-recipients" role="radiogroup" aria-label="Choose a recipient">
+      {recipients.map((person) => <MenuRow
+        key={person.id}
+        avatar={<Portrait appearance={person.appearance} age={person.age} gender={person.gender} focusFace label={`Portrait of ${person.name}`} />}
+        title={person.name}
+        detail={`${contactRole(person, life)} · Age ${person.age}`}
+        pressed={chosen?.id === person.id}
+        disabled={busy}
+        onClick={() => setRecipientId(person.id)}>
+        <PageMeter label="Relationship" value={relationshipSatisfaction(life, person)} />
+      </MenuRow>)}
+    </div> : <p className="healthcare-hint">No eligible family, partner, or friends are available right now.</p>}
+  </DetailDialog>;
+}
+
 function OwnedDetail({ life, id }: { life: Life; id?: string }) {
   const [selected, select] = useState<AssetControl | { label: string; detail?: string; action: Action } | null>(null);
   const [showVehicleInfo, setShowVehicleInfo] = useState(false);
+  const [giftOpen, setGiftOpen] = useState(false);
   const { busy, dispatch } = useGame();
   const item = ownedListings(life, true).find(({ ownershipId }) => ownershipId === id);
   if (!item) return <p className="play-empty">This ownership record is unavailable.</p>;
@@ -1994,15 +2041,25 @@ function OwnedDetail({ life, id }: { life: Life; id?: string }) {
   const isMotorcycle = item.listing.kind === 'motorcycles';
   const yearsOwned = Math.max(0, (item.sale?.year ?? life.year) - item.year);
   const yearsLabel = `${yearsOwned} ${yearsOwned === 1 ? 'year' : 'years'}`;
+  const disposedText = disposalLabel(life, item);
   const vehicleSummary = [
-    item.sale ? `Sold in ${item.sale.year}` : money(currentAssetValue(life, item)),
+    disposedText ?? money(currentAssetValue(life, item)),
     item.needsRepair ? 'Needs repair' : details.conditionInfo.label,
     yearsLabel,
   ].filter(Boolean).join(' · ');
+  const sellIndex = details.controls.findIndex(({ action }) => action.type === 'manage-asset' && action.operation === 'sell');
+  const controlsBeforeSell = sellIndex >= 0 ? details.controls.slice(0, sellIndex) : details.controls;
+  const controlsFromSell = sellIndex >= 0 ? details.controls.slice(sellIndex) : [];
+  const renderControlRow = (control: AssetControl) => {
+    const immediate = control.action.type === 'drive-vehicle';
+    return <MenuRow key={control.label} title={control.label} icon={control.icon}
+      detail={control.issue ?? control.detail} disabled={busy || !!control.issue} opensDialog={!immediate}
+      onClick={() => immediate ? void dispatch(control.action) : select(control)} />;
+  };
   return <>
     {details.house ? (
       <CatalogProfile key={item.ownershipId} life={life} label="Property profile" title={item.listing.name}
-        detail={item.sale ? `Sold in ${item.sale.year}` : item.city} icon="home"
+        detail={disposedText ?? item.city} icon="home"
         avatar={<AssetImage listing={item.listing} />} category="Properties"
         description={`Review the condition, ownership, and household details for ${item.listing.name}.`}
         details={<>
@@ -2026,13 +2083,17 @@ function OwnedDetail({ life, id }: { life: Life; id?: string }) {
         </MenuRow>
       </PageGroup>
     )}
-    {!!details.controls.length && <PageGroup title={details.house ? 'Manage' : 'Actions'}>
-      {details.controls.map((control) => {
-        const immediate = control.action.type === 'drive-vehicle';
-        return <MenuRow key={control.label} title={control.label} icon={control.icon}
-          detail={control.issue ?? control.detail} disabled={busy || !!control.issue} opensDialog={!immediate}
-          onClick={() => immediate ? void dispatch(control.action) : select(control)} />;
-      })}
+    {(!!details.controls.length || !!details.gift) && <PageGroup title={details.house ? 'Manage' : 'Actions'}>
+      {controlsBeforeSell.map(renderControlRow)}
+      {details.gift && <MenuRow
+        title={details.gift.label}
+        icon="gift"
+        detail={details.gift.issue ?? details.gift.detail}
+        disabled={busy || !!details.gift.issue}
+        opensDialog
+        onClick={() => setGiftOpen(true)}
+      />}
+      {controlsFromSell.map(renderControlRow)}
     </PageGroup>}
     {!!details.driving.length && <PageGroup title={isMotorcycle ? 'Family Riders' : 'Family Drivers'}>{details.driving.map((control) => <MenuRow key={control.action.person}
       title={control.label} icon={control.icon} detail={control.issue ?? control.detail} disabled={busy || !!control.issue}
@@ -2045,7 +2106,7 @@ function OwnedDetail({ life, id }: { life: Life; id?: string }) {
     {!details.house && showVehicleInfo && canOpenCatalogDetails(life) && (
       <DetailDialog
         title={item.listing.name}
-        description={item.sale ? `See the ownership record for the vehicle you sold in ${item.sale.year}.` : `Review the condition and ownership record of your ${item.listing.name}.`} mode="details"
+        description={disposedText ? `See the ownership record for ${item.listing.name} (${disposedText.toLowerCase()}).` : `Review the condition and ownership record of your ${item.listing.name}.`} mode="details"
         eventCategory="Vehicles"
         titleIcon={<Icon name={isMotorcycle ? 'motorcycle' : 'car'} />}
         onDismiss={() => setShowVehicleInfo(false)}
@@ -2057,6 +2118,15 @@ function OwnedDetail({ life, id }: { life: Life; id?: string }) {
         </div>
         {!!details.household.length && <Rows items={details.household} />}
       </DetailDialog>
+    )}
+    {giftOpen && !item.sale && canOpenCatalogDetails(life) && (
+      <AssetGiftDialog
+        life={life}
+        item={item}
+        isHouseAsset={details.house}
+        isMotorcycle={isMotorcycle}
+        close={() => setGiftOpen(false)}
+      />
     )}
     {selected && canOpenCatalogDetails(life) && ('confirm' in selected && selected.confirm ?
       <VehicleConfirmDialog vehicleName={item.listing.name} icon={isMotorcycle ? 'motorcycle' : 'car'}

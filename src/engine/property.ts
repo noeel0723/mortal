@@ -23,8 +23,8 @@ export type OwnedAsset = { id: string; year: number; source: 'purchase' | 'gift'
   needsRepair?: boolean;
   acquisition: { price: number; priceIndex: number; marketIndex: number } | null; ownershipId: string;
   condition: number; reliability: number | null; improvements: number;
-  history: { year: number; action: AssetOperation | 'wear' | 'borrow' | 'drive'; amount: number; condition: number }[];
-  sale: { year: number; proceeds: number; fee: number } | null;
+  history: { year: number; action: AssetOperation | 'wear' | 'borrow' | 'drive' | 'gift'; amount: number; condition: number }[];
+  sale: { year: number; proceeds: number; fee: number; giftedTo?: string } | null;
   rental: { offered: boolean; occupied: boolean; income: number; expenses: number; vacancies: number; lastYear: number | null; lastRent: number } | null };
 export type PropertyState = { residence: string; owned: OwnedAsset[] };
 export const assetOperations = ['maintain', 'renovate', 'service', 'repair', 'sell', 'offer-rental', 'end-rental'] as const;
@@ -33,6 +33,7 @@ export type PropertyAction = { type: 'buy-asset'; id: string } | { type: 'rent-h
   { type: 'ask-for-home'; parent: string } | { type: 'move-into-home'; id: string } |
   { type: 'manage-asset'; id: string; operation: AssetOperation } |
   { type: 'drive-vehicle'; id: string } |
+  { type: 'gift-asset'; id: string; person: string } |
   { type: 'ask-for-car'; parent: string } |
   { type: 'ask-for-motorcycle'; parent: string };
 
@@ -326,6 +327,8 @@ export function propertyIssue(life: Life, action: PropertyAction) {
       if (npcProfile(life, parent).savings < propertyQuote(life, starterHome).price) return 'They cannot afford to buy a home right now.';
       return null;
     }
+    case 'gift-asset':
+      return null;
   }
 }
 
@@ -390,7 +393,7 @@ export function applyPropertyAction(life: Life, action: PropertyAction) {
       break;
     }
     case 'manage-asset': manageAsset(life, action.id, action.operation); break;
-    case 'drive-vehicle': case 'ask-for-car': case 'ask-for-motorcycle': return 'This action is handled separately.';
+    case 'drive-vehicle': case 'gift-asset': case 'ask-for-car': case 'ask-for-motorcycle': return 'This action is handled separately.';
   }
   return null;
 }

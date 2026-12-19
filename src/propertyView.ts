@@ -7,6 +7,7 @@ import type { MotorcycleCategory } from './data/motorcycles.ts';
 import { assetById, assetCatalog, assetKinds, starterHome } from './data/shops.ts';
 import type { AssetKind, AssetListing } from './data/shops.ts';
 import { countries, countryOf } from './data/geography.ts';
+import { giftAssetIssue } from './engine/assetGifts.ts';
 import { drivingIssue } from './engine/familyDriving.ts';
 import { householdMembers, jointTitle, partnerAssetShare } from './engine/household.ts';
 import { petHousingWarning } from './engine/petOwnership.ts';
@@ -68,14 +69,30 @@ export function ownedListings(life: Life, includeSold = false) {
   return (includeSold ? life.property.owned : ownedAssets(life)).map((item) => ({ ...item, listing: assetById.get(item.id)! }));
 }
 
-export function ownershipDetail(item: ReturnType<typeof ownedListings>[number], residence: string) {
+export function disposalLabel(life: Life, item: Pick<OwnedAsset, 'sale'>) {
+  if (!item.sale) return undefined;
+  if (item.sale.giftedTo) {
+    const recipient = findContact(life, item.sale.giftedTo)?.name;
+    return recipient ? `Gifted to ${recipient} in ${item.sale.year}` : `Gifted in ${item.sale.year}`;
+  }
+  return `Sold in ${item.sale.year}`;
+}
+
+export function ownershipDetail(item: ReturnType<typeof ownedListings>[number], residence: string, life?: Life) {
   const price = item.acquisition ? money(item.acquisition.price) : 'Price unknown';
+  const disposed = item.sale
+    ? (life ? disposalLabel(life, item) : item.sale.giftedTo ? `Gifted in ${item.sale.year}` : `Sold in ${item.sale.year}`)
+    : undefined;
   return `${item.source === 'gift' ? 'Gifted' : 'Purchased'} in ${item.year} · ${item.city} · ${price}` +
-    (item.sale ? ` · Sold in ${item.sale.year}` : residence === item.ownershipId ? ' · Current home' : '');
+    (disposed ? ` · ${disposed}` : residence === item.ownershipId ? ' · Current home' : '');
 }
 
 export function vehicleRowSummary(life: Life, item: ReturnType<typeof ownedListings>[number]) {
-  if (item.sale) return `Sold in ${item.sale.year} · ${money(item.sale.proceeds)}`;
+  if (item.sale) {
+    return item.sale.giftedTo
+      ? (disposalLabel(life, item) ?? `Gifted in ${item.sale.year}`)
+      : `Sold in ${item.sale.year} · ${money(item.sale.proceeds)}`;
+  }
   const value = money(currentAssetValue(life, item));
   const status = item.needsRepair ? 'Needs repair' : `${item.condition}% (${vehicleConditionLabel(item.condition)})`;
   return `${value} · ${status}`;
@@ -150,10 +167,11 @@ export function assetDetails(life: Life, asset: OwnedAsset) {
   const marketValue = currentAssetValue(life, asset);
   const localCountry = countryOf(asset.city);
   const overseas = localCountry !== countryOf(life.character.city);
-  const ownership = life.property.residence === asset.ownershipId ? 'Current home' : asset.sale ? `Sold in ${asset.sale.year}` : 'Owned';
+  const ownership = life.property.residence === asset.ownershipId ? 'Current home' : (disposalLabel(life, asset) ?? 'Owned');
   const yearsOwned = Math.max(0, (asset.sale?.year ?? life.year) - asset.year);
   const yearsText = `${yearsOwned} ${yearsOwned === 1 ? 'year' : 'years'}`;
   const giver = asset.giftedBy ? findContact(life, asset.giftedBy)?.name : undefined;
+  const recipient = asset.sale?.giftedTo ? findContact(life, asset.sale.giftedTo)?.name : undefined;
   const sourceLabel = asset.source === 'gift' ? (giver ? `Gift from ${giver}` : 'Family gift') : 'Purchased';
   const conditionInfo: { value: number; label: string; tone: VehicleConditionTone } = {
     value: asset.condition,
@@ -161,14 +179,19 @@ export function assetDetails(life: Life, asset: OwnedAsset) {
     tone: vehicleConditionTone(asset.condition),
   };
 
+  const disposalRows = asset.sale
+    ? (asset.sale.giftedTo
+      ? [{ label: 'Gifted to', value: recipient ?? 'Former contact' }, { label: 'Year gifted', value: asset.sale.year }]
+      : [{ label: 'Sale proceeds', value: money(asset.sale.proceeds) }, { label: 'Transaction fee', value: money(asset.sale.fee) }])
+    : [{ label: 'Current market value', value: money(marketValue) }];
+
   const displayRows = house ? [
     { label: 'Ownership', value: ownership },
     { label: 'Location', value: `${asset.city}, ${countries[localCountry].name}${overseas ? ' · Overseas' : ''}` },
     { label: 'Acquisition year', value: asset.year },
     { label: 'Acquisition country', value: countries[asset.acquisitionCountry ?? countryOf(asset.city)].name },
     { label: asset.source === 'gift' ? 'Gift value' : 'Acquisition price', value: asset.acquisition ? money(asset.acquisition.price) : 'Unknown' },
-    ...(asset.sale ? [{ label: 'Sale proceeds', value: money(asset.sale.proceeds) }, { label: 'Transaction fee', value: money(asset.sale.fee) }] :
-      [{ label: 'Current market value', value: money(marketValue) }]),
+    ...disposalRows,
     ...(title ? [{ label: 'Co-owner', value: findContact(life, title.partner)?.name ?? 'Joint title' },
       { label: 'Your share of value', value: money(marketValue - partnerAssetShare(life, asset.ownershipId, marketValue)) }] : []),
     { label: 'Condition', value: `${asset.condition}%` },
@@ -176,8 +199,7 @@ export function assetDetails(life: Life, asset: OwnedAsset) {
   ] : [
     { label: 'Acquisition source', value: sourceLabel },
     { label: asset.source === 'gift' ? 'Gift value' : 'Purchase value', value: asset.acquisition ? money(asset.acquisition.price) : 'Unknown' },
-    ...(asset.sale ? [{ label: 'Sale proceeds', value: money(asset.sale.proceeds) }, { label: 'Transaction fee', value: money(asset.sale.fee) }] :
-      [{ label: 'Current market value', value: money(marketValue) }]),
+    ...disposalRows,
     { label: 'Years owned', value: yearsText },
     ...(asset.city !== life.character.city || overseas ? [{ label: 'Location', value: `${asset.city}, ${countries[localCountry].name}${overseas ? ' · Overseas' : ''}` }] : []),
     ...(title ? [{ label: 'Co-owner', value: findContact(life, title.partner)?.name ?? 'Joint title' },
@@ -243,15 +265,21 @@ export function assetDetails(life: Life, asset: OwnedAsset) {
   }
   const history = [...asset.history].reverse().map(({ year, action, amount, condition }, index) => ({
     key: `${year}-${action}-${index}`,
-    label: `${year} · ${action === 'wear' ? 'Unexpected wear' : action === 'borrow' ? 'Family loan' : action === 'drive' ? (motorcycle ? 'Ride' : 'Drive') : assetActionLabels[action]}`,
+    label: `${year} · ${action === 'wear' ? 'Unexpected wear' : action === 'borrow' ? 'Family loan' : action === 'gift' ? 'Gifted' : action === 'drive' ? (motorcycle ? 'Ride' : 'Drive') : assetActionLabels[action]}`,
     value: `${amount ? `${money(amount)} · ` : ''}${condition}% condition`,
   }));
+  const gift = asset.sale ? null : {
+    label: house ? 'Gift Property' : 'Gift',
+    detail: `Give this ${house ? 'property' : motorcycle ? 'motorcycle' : 'car'} to family, a partner, or a friend.`,
+    issue: giftAssetIssue(life, asset.ownershipId),
+  };
   return {
     house,
     conditionInfo,
     displayRows,
     rentalRows,
     controls,
+    gift,
     history,
     driving: drivingControls(life, asset),
     household: life.property.residence === asset.ownershipId ? householdRows(life) : [],

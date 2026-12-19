@@ -25,8 +25,12 @@ export function validateOwnership(life: Life) {
     ids.add(asset.ownershipId);
     const home = isHouse(asset);
     if (asset.sale !== null) {
-      if (!obj(asset.sale) || !integer(asset.sale.year, asset.year, life.year) || !cents(asset.sale.proceeds) || !cents(asset.sale.fee) ||
-        (asset.history.at(-1)?.action !== 'sell' || asset.history.at(-1)?.amount !== asset.sale.proceeds)) return false;
+      if (!obj(asset.sale) || !integer(asset.sale.year, asset.year, life.year) || !cents(asset.sale.proceeds) || !cents(asset.sale.fee)) return false;
+      const lastEvent = asset.history.at(-1);
+      if (asset.sale.giftedTo !== undefined) {
+        if (typeof asset.sale.giftedTo !== 'string' || !asset.sale.giftedTo || asset.sale.proceeds !== 0 || asset.sale.fee !== 0 ||
+          lastEvent?.action !== 'gift' || lastEvent.amount !== 0) return false;
+      } else if (lastEvent?.action !== 'sell' || lastEvent.amount !== asset.sale.proceeds) return false;
     } else {
       if (active.has(asset.id)) return false;
       active.add(asset.id);
@@ -34,8 +38,9 @@ export function validateOwnership(life: Life) {
     let previousYear = asset.year;
     for (const event of asset.history) {
       if (!obj(event) || !integer(event.year, previousYear, asset.sale?.year ?? life.year) ||
-        (event.action !== 'wear' && event.action !== 'borrow' && event.action !== 'drive' && !assetOperations.includes(event.action)) ||
+        (event.action !== 'wear' && event.action !== 'borrow' && event.action !== 'drive' && event.action !== 'gift' && !assetOperations.includes(event.action)) ||
         (event.action === 'borrow' && (home || event.amount !== 0)) ||
+        (event.action === 'gift' && event.amount !== 0) ||
         (event.action === 'drive' && (home || !signed(event.amount) || event.amount > 0)) ||
         !signed(event.amount) || !score(event.condition)) return false;
       previousYear = event.year;

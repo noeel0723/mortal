@@ -90,6 +90,7 @@ import { finishVacation } from './vacationExperience.ts';
 import { travelEvent } from './travelTypes.ts';
 import { accountForEnergyRecovery, recoverNightlifeEnergy } from './nightlifeFatigue.ts';
 import { progressNpcAppearanceAtBoundary } from './npcAppearance.ts';
+import { giftAsset } from './assetGifts.ts';
 import { applyPropertyAction, movingAge } from './property.ts';
 import { advanceAppearance, cancelConsultation, closeAppearanceOnDeath, consultSurgery, finishSurgery, performSurgery, personalCareState } from './plasticSurgery.ts';
 import { seededRandom } from './random.ts';
@@ -767,6 +768,11 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     }
     case 'buy-asset': case 'rent-home': case 'ask-for-home': case 'move-into-home': case 'manage-asset': {
       const issue = applyPropertyAction(life, action);
+      if (issue) return { error: issue };
+      break;
+    }
+    case 'gift-asset': {
+      const issue = giftAsset(life, action.id, action.person);
       if (issue) return { error: issue };
       break;
     }
