@@ -1,4 +1,6 @@
 import { carById } from '../data/cars.ts';
+import { houseAmenitySpecs } from '../data/houseAmenities.ts';
+import type { HouseAmenityId } from '../data/houseAmenities.ts';
 import { nationalEconomies } from '../data/cityEconomies.ts';
 import { motorcycleById } from '../data/motorcycles.ts';
 import { policyForCity } from '../data/nationalPolicies.ts';
@@ -23,6 +25,7 @@ export type OwnedAsset = { id: string; year: number; source: 'purchase' | 'gift'
   needsRepair?: boolean;
   acquisition: { price: number; priceIndex: number; marketIndex: number } | null; ownershipId: string;
   condition: number; reliability: number | null; improvements: number;
+  amenities?: HouseAmenityId[];
   history: { year: number; action: AssetOperation | 'wear' | 'borrow' | 'drive' | 'gift'; amount: number; condition: number }[];
   sale: { year: number; proceeds: number; fee: number; giftedTo?: string } | null;
   rental: { offered: boolean; occupied: boolean; income: number; expenses: number; vacancies: number; lastYear: number | null; lastRent: number } | null };
@@ -33,6 +36,9 @@ export type PropertyAction = { type: 'buy-asset'; id: string } | { type: 'rent-h
   { type: 'ask-for-home'; parent: string } | { type: 'move-into-home'; id: string } |
   { type: 'manage-asset'; id: string; operation: AssetOperation } |
   { type: 'drive-vehicle'; id: string } |
+  { type: 'vehicle-ride-together'; id: string; person: string } |
+  { type: 'house-add-amenity'; id: string; amenity: HouseAmenityId } |
+  { type: 'house-use-amenity'; id: string; amenity: HouseAmenityId } |
   { type: 'gift-asset'; id: string; person: string } |
   { type: 'ask-for-car'; parent: string } |
   { type: 'ask-for-motorcycle'; parent: string };
@@ -97,7 +103,10 @@ export function propertyQuote(life: Life, listing: AssetListing, city = life.cha
 export function currentAssetValue(life: Life, asset: OwnedAsset) {
   const listing = assetById.get(asset.id)!;
   const local = propertyQuote(life, listing, asset.city).price;
-  if (isHouse(asset)) return indexedCents(local, 6400 + 36 * asset.condition, 10000 + 425 * asset.improvements);
+  if (isHouse(asset)) {
+    const amenityBps = (asset.amenities ?? []).reduce((sum, id) => sum + (houseAmenitySpecs[id]?.valueBoostBps ?? 0), 0);
+    return indexedCents(local, 6400 + 36 * asset.condition, 10000 + 425 * asset.improvements + amenityBps);
+  }
   const depreciation = Math.max(.16, .89 ** Math.max(1, life.year - asset.year + 1));
   return indexedCents(local, Math.round(depreciation * 10000), 4100 + 38 * asset.condition + 21 * (asset.reliability ?? 0));
 }

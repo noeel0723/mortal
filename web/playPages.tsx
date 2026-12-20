@@ -74,7 +74,14 @@ import type { FertilityService } from '../src/engine/fertility';
 import { findProcedure, procedures, surgeryIssue } from '../src/engine/plasticSurgery';
 import { accessoryFields, adoptionMetrics, adoptionProfile, cosmeticDetails, cosmeticProgress, eyewearField, newCosmeticSelection, prescriptionDetail } from '../src/personalCareView';
 import type { AccessoryField, CosmeticSelection } from '../src/personalCareView';
+import { houseAmenityIds, houseAmenitySpecs } from '../src/data/houseAmenities';
+import type { HouseAmenityId } from '../src/data/houseAmenities';
 import { currentAssetValue, vehicleConditionLabel, vehicleConditionTone } from '../src/engine/property';
+import {
+  houseAddAmenityIssue, houseAmenityQuote, houseUseAmenityIssue, vehiclePrestigeTier,
+  vehicleRideCompanions, vehicleRideTogetherIssue,
+} from '../src/engine/propertyExperiences';
+import { driveVehicleIssue } from '../src/engine/vehicles';
 import { assetDetails, disposalLabel, householdRows, housingControls, ownedListings, ownershipDetail, propertyCategories, residenceLabel, shoppingCategory, vehicleRowSummary } from '../src/propertyView';
 import type { AssetControl } from '../src/propertyView';
 import { ProductPreviewStage, ShopCatalogPage } from './productDetailDialog';
@@ -141,7 +148,7 @@ import { knownNpcCustody } from '../src/engine/legalStatus';
 import { EntertainmentPageView, entertainmentPages, isEntertainmentPage } from './entertainmentPages';
 import { ContactActivities } from './socialRecreation';
 import { HobbyPageView, hobbyPages, hobbyPageTitle, isHobbyPage } from './hobbyPages';
-import { ContinueLegacySection, LegacyPage, legacyPageTitles, WillDialog, WillPage } from './legacyPages';
+import { ContinueLegacySection, LegacyPage, legacyPageTitles, WillPage } from './legacyPages';
 import { legacyInfo } from '../src/engine/legacy';
 import { BusinessHistoryPage, BusinessPage, businessPageTitles, BusinessReportsPage, FoundBusinessPage } from './businessPages';
 import { activeCompany, playerBusinessEquity } from '../src/engine/business';
@@ -225,7 +232,7 @@ export const pageTitles = {
   'vehicle-shopping': 'Vehicles',
   'shop-category': 'Catalog',
   'shop-item': 'Listing',
-  housing: 'Housing',
+  housing: 'Houses',
   'owned-assets': 'Owned Assets',
   properties: 'Properties',
   vehicles: 'Vehicles',
@@ -405,7 +412,7 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'relationship-history': 'love-life',
   'family-tree': 'player-profile',
   legacy: 'player-profile',
-  will: 'assets',
+  will: 'activities',
   business: 'special-careers',
   'business-found': 'business',
   'business-reports': 'business',
@@ -426,10 +433,10 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'vehicle-shopping': 'shopping',
   'shop-category': 'shopping',
   'shop-item': 'shop-category',
-  housing: 'properties',
+  housing: 'assets',
   'owned-assets': 'assets',
   properties: 'assets',
-  vehicles: 'properties',
+  vehicles: 'assets',
   'asset-records': 'owned-assets',
   'owned-detail': 'owned-assets',
   banking: 'assets',
@@ -1827,12 +1834,15 @@ function Finances({ life, historyOnly = false, go }: { life: Life; historyOnly?:
 
 function AssetsPage({ life, go }: { life: Life; go: Navigate }) {
   const [finances, setFinances] = useState(false);
-  const [willOpen, setWillOpen] = useState(false);
   const { appearance, age, gender } = life.character;
   const custody = !!activePrison(life);
   const wealth = estate(life);
   const obligations = unpaidObligations(life);
-  const ownedCount = ownedListings(life).length;
+  const owned = ownedListings(life);
+  const ownedHouses = owned.filter(({ listing }) => listing?.kind === 'houses');
+  const ownedVehicles = owned.filter(({ listing }) => listing?.kind === 'cars' || listing?.kind === 'motorcycles');
+  const houseValue = ownedHouses.reduce((sum, item) => sum + currentAssetValue(life, item), 0);
+  const vehicleValue = ownedVehicles.reduce((sum, item) => sum + currentAssetValue(life, item), 0);
   return <>
     <PageGroup title="Finances">
       <MenuRow icon="bank" title="Finances" detail="Annual summary and net worth." opensDialog onClick={() => setFinances(true)} />
@@ -1841,24 +1851,34 @@ function AssetsPage({ life, go }: { life: Life; go: Navigate }) {
         value={wealth.loans > 0 ? money(wealth.loans) : undefined} chevron onClick={() => go('loans')} />
       <MenuRow icon="history" title="Transaction History" detail="Review recorded income and expenses." chevron onClick={() => go('transactions')} />
     </PageGroup>
-    <PageGroup title="Assets & Long-Term Wealth">
-      <MenuRow icon="home" title="Properties" detail={ownedCount ? `${ownedCount} owned · ${residenceLabel(life)}` : residenceLabel(life)} chevron onClick={() => go('properties')} />
+    <PageGroup title="Asset Properties">
+      <MenuRow
+        icon="home"
+        title="Houses"
+        detail={ownedHouses.length ? `${ownedHouses.length} owned · ${residenceLabel(life)}` : residenceLabel(life)}
+        value={houseValue > 0 ? money(houseValue) : undefined}
+        chevron
+        onClick={() => go('housing')}
+      />
+      <MenuRow
+        icon="car"
+        title="Vehicles"
+        detail={ownedVehicles.length ? `${ownedVehicles.length} owned · Cars & motorcycles` : 'No vehicles owned'}
+        value={vehicleValue > 0 ? money(vehicleValue) : undefined}
+        chevron
+        onClick={() => go('vehicles')}
+      />
+    </PageGroup>
+    <PageGroup title="Long-Term Wealth">
       <MenuRow icon="harder" title="Investments" detail="Buy and sell funds." value={wealth.portfolio > 0 ? money(wealth.portfolio) : undefined} chevron onClick={() => go('investments')} />
       {activeCompany(life) && <MenuRow icon="leadership" title={activeCompany(life)!.name}
         detail={`Business equity (${activeCompany(life)!.ownershipPercent}% stake)`}
         value={money(playerBusinessEquity(life))} chevron onClick={() => go('business')} />}
       <MenuRow icon="retire" title="Retirement" detail="Pension credits and retirement benefits." chevron onClick={() => go('retirement')} />
-      {age >= 18 && !life.character.causeOfDeath && <MenuRow icon="bonds" title="Will & Testament"
-        detail={life.legacy?.will?.mode === 'charity' ? 'Estate donated to charity.' : life.legacy?.will?.mode === 'sole-heir' ? 'Designated sole heir.' : 'Split equally among heirs.'}
-        opensDialog onClick={() => setWillOpen(true)} />}
-      <MenuRow icon="crown" title="Family Legacy" detail={`Generation ${legacyInfo(life).generation} · Dynasty history`} chevron onClick={() => go('legacy')} />
     </PageGroup>
     {!custody && <div className="assets-shopping">
       <Button icon="cart" kind="primary" onClick={() => go('shopping')}>Go Shopping...</Button>
     </div>}
-    {willOpen && age >= 18 && !life.character.causeOfDeath && !life.pending && !life.notices.length && (
-      <WillDialog life={life} close={() => setWillOpen(false)} />
-    )}
     {finances && <DetailDialog title="Finances"
       description="Review this year’s income and spending, along with any payments you still owe." mode="details" eventCategory="Finances" variant="finances" titleIcon={<Icon name="bank" />} onDismiss={() => setFinances(false)}
       identity={<div className="finance-identity">
@@ -2114,6 +2134,10 @@ function OwnedDetail({ life, id }: { life: Life; id?: string }) {
   const [selected, select] = useState<AssetControl | { label: string; detail?: string; action: Action } | null>(null);
   const [showVehicleInfo, setShowVehicleInfo] = useState(false);
   const [giftOpen, setGiftOpen] = useState(false);
+  const [amenityOpen, setAmenityOpen] = useState(false);
+  const [selectedAmenity, setSelectedAmenity] = useState<HouseAmenityId>('pool');
+  const [rideOpen, setRideOpen] = useState(false);
+  const [selectedRidePerson, setSelectedRidePerson] = useState('');
   const { busy, dispatch } = useGame();
   const item = ownedListings(life, true).find(({ ownershipId }) => ownershipId === id);
   if (!item) return <p className="play-empty">This ownership record is unavailable.</p>;
@@ -2130,6 +2154,23 @@ function OwnedDetail({ life, id }: { life: Life; id?: string }) {
   const sellIndex = details.controls.findIndex(({ action }) => action.type === 'manage-asset' && action.operation === 'sell');
   const controlsBeforeSell = sellIndex >= 0 ? details.controls.slice(0, sellIndex) : details.controls;
   const controlsFromSell = sellIndex >= 0 ? details.controls.slice(sellIndex) : [];
+
+  const installedAmenities = details.house ? (item.amenities ?? []) : [];
+  const availableAmenities = details.house ? houseAmenityIds.filter((amenity) => !installedAmenities.includes(amenity)) : [];
+  const activeAmenity: HouseAmenityId = availableAmenities.includes(selectedAmenity) ? selectedAmenity : (availableAmenities[0] ?? 'pool');
+  const activeAmenitySpec = houseAmenitySpecs[activeAmenity];
+  const activeAmenityCost = details.house && !item.sale ? houseAmenityQuote(life, item, activeAmenity) : 0;
+  const activeAmenityIssue = details.house && !item.sale ? houseAddAmenityIssue(life, item.ownershipId, activeAmenity) : null;
+
+  const canJoyride = !details.house && !item.sale && !item.listing.trackOnly;
+  const rideCompanions = canJoyride ? vehicleRideCompanions(life) : [];
+  const activeRidePerson = rideCompanions.some(({ person }) => person.id === selectedRidePerson)
+    ? selectedRidePerson
+    : (rideCompanions[0]?.person.id ?? '');
+  const baseDriveIssue = canJoyride ? driveVehicleIssue(life, item.ownershipId) : null;
+  const activeRideIssue = canJoyride && activeRidePerson ? vehicleRideTogetherIssue(life, item.ownershipId, activeRidePerson) : null;
+  const prestigeTier = !details.house ? vehiclePrestigeTier(item) : 'standard';
+
   const renderControlRow = (control: AssetControl) => {
     const immediate = control.action.type === 'drive-vehicle';
     return <MenuRow key={control.label} title={control.label} icon={control.icon}
@@ -2145,6 +2186,10 @@ function OwnedDetail({ life, id }: { life: Life; id?: string }) {
         details={<>
           <ProductPreviewStage listing={item.listing} />
           <Rows items={details.displayRows} />
+          {!!installedAmenities.length && <section className="detail-bond"><h3>Installed Features</h3><Rows items={installedAmenities.map((amenity) => ({
+            label: houseAmenitySpecs[amenity].name,
+            value: `+${Math.round(houseAmenitySpecs[amenity].valueBoostBps / 100)}% value`,
+          }))} /></section>}
           {!!details.household.length && <section className="detail-bond"><h3>Household</h3><Rows items={details.household} /></section>}
           {!!details.rentalRows.length && <section className="detail-bond"><h3>Rental</h3><Rows items={details.rentalRows} /></section>}
         </>}>
@@ -2163,8 +2208,41 @@ function OwnedDetail({ life, id }: { life: Life; id?: string }) {
         </MenuRow>
       </PageGroup>
     )}
-    {(!!details.controls.length || !!details.gift) && <PageGroup title={details.house ? 'Manage' : 'Actions'}>
+    {details.house && !item.sale && (
+      <PageGroup title="Home Amenities">
+        {installedAmenities.map((amenity) => {
+          const spec = houseAmenitySpecs[amenity];
+          const useIssue = houseUseAmenityIssue(life, item.ownershipId, amenity);
+          return <MenuRow key={amenity} title={spec.activityLabel} icon={spec.icon}
+            detail={useIssue ?? spec.tagline} disabled={busy || !!useIssue}
+            onClick={() => void dispatch({ type: 'house-use-amenity', id: item.ownershipId, amenity })} />;
+        })}
+        {!!availableAmenities.length && (
+          <MenuRow
+            title="Add Room / Feature"
+            icon="build"
+            detail={installedAmenities.length ? `${availableAmenities.length} upgrades left · boosts home value` : 'Pool, gym, gaming room & more'}
+            opensDialog
+            disabled={busy}
+            onClick={() => { setSelectedAmenity(availableAmenities[0]!); setAmenityOpen(true); }}
+          />
+        )}
+      </PageGroup>
+    )}
+    {(!!details.controls.length || !!details.gift || canJoyride) && <PageGroup title={details.house ? 'Manage' : 'Actions'}>
       {controlsBeforeSell.map(renderControlRow)}
+      {canJoyride && (
+        <MenuRow
+          title={isMotorcycle ? 'Take Someone for a Ride' : 'Take Someone for a Drive'}
+          icon={isMotorcycle ? 'motorcycle' : 'car'}
+          detail={baseDriveIssue ?? (rideCompanions.length
+            ? `${rideCompanions.length} local contacts · Friends, Partner, FWB`
+            : 'Meet local contacts first')}
+          opensDialog
+          disabled={busy || !!baseDriveIssue || !rideCompanions.length}
+          onClick={() => { setSelectedRidePerson(rideCompanions[0]?.person.id ?? ''); setRideOpen(true); }}
+        />
+      )}
       {details.gift && <MenuRow
         title={details.gift.label}
         icon="gift"
@@ -2183,6 +2261,89 @@ function OwnedDetail({ life, id }: { life: Life; id?: string }) {
         <summary>Ownership History ({details.history.length})</summary>
         <Rows items={details.history} />
       </details>}
+    {details.house && amenityOpen && !item.sale && !!availableAmenities.length && canOpenCatalogDetails(life) && (
+      <DetailDialog
+        title="Add Room / Feature"
+        description={`Upgrade ${item.listing.name} to raise its value and unlock new in-home activities.`}
+        mode="selection"
+        eventCategory="Renovation"
+        titleIcon={<Icon name={activeAmenitySpec.icon} />}
+        onDismiss={() => setAmenityOpen(false)}
+      >
+        <label className="gift-picker">
+          <span>Choose feature</span>
+          <select value={activeAmenity} onChange={(e) => setSelectedAmenity(e.target.value as HouseAmenityId)}>
+            {availableAmenities.map((amenity) => {
+              const spec = houseAmenitySpecs[amenity];
+              const cost = houseAmenityQuote(life, item, amenity);
+              return <option key={amenity} value={amenity}>
+                {spec.name} ({money(cost)} · +{Math.round(spec.valueBoostBps / 100)}%)
+              </option>;
+            })}
+          </select>
+        </label>
+        <Rows items={[
+          { label: 'Renovation Cost', value: money(activeAmenityCost) },
+          { label: 'Home Value Boost', value: `+${Math.round(activeAmenitySpec.valueBoostBps / 100)}%` },
+          { label: 'Unlocks Activity', value: activeAmenitySpec.activityLabel },
+        ]} />
+        {activeAmenityIssue && <p className="healthcare-hint">{activeAmenityIssue}</p>}
+        <div className="dialog-actions">
+          <button
+            type="button"
+            className="primary-button"
+            disabled={busy || !!activeAmenityIssue}
+            onClick={() => {
+              setAmenityOpen(false);
+              void dispatch({ type: 'house-add-amenity', id: item.ownershipId, amenity: activeAmenity });
+            }}
+          >
+            Install {activeAmenitySpec.name}
+          </button>
+        </div>
+      </DetailDialog>
+    )}
+    {canJoyride && rideOpen && !!rideCompanions.length && canOpenCatalogDetails(life) && (
+      <DetailDialog
+        title={isMotorcycle ? 'Take Someone for a Ride' : 'Take Someone for a Drive'}
+        description={prestigeTier === 'luxury'
+          ? `Cruise around ${life.character.city} in your luxury ${item.listing.name}.`
+          : `Head out around ${life.character.city} in your ${item.listing.name}.`}
+        mode="selection"
+        eventCategory="Vehicles"
+        titleIcon={<Icon name={isMotorcycle ? 'motorcycle' : 'car'} />}
+        onDismiss={() => setRideOpen(false)}
+      >
+        <label className="gift-picker">
+          <span>Choose companion</span>
+          <select value={activeRidePerson} onChange={(e) => setSelectedRidePerson(e.target.value)}>
+            {rideCompanions.map(({ person, relationTag }) => (
+              <option key={person.id} value={person.id}>
+                {person.name} ({relationTag})
+              </option>
+            ))}
+          </select>
+        </label>
+        <Rows items={[
+          { label: 'Vehicle', value: item.listing.name },
+          { label: 'Impression', value: prestigeTier === 'luxury' ? 'High (Luxury)' : prestigeTier === 'upscale' ? 'Upscale' : 'Casual' },
+        ]} />
+        {activeRideIssue && <p className="healthcare-hint">{activeRideIssue}</p>}
+        <div className="dialog-actions">
+          <button
+            type="button"
+            className="primary-button"
+            disabled={busy || !!activeRideIssue || !activeRidePerson}
+            onClick={() => {
+              setRideOpen(false);
+              void dispatch({ type: 'vehicle-ride-together', id: item.ownershipId, person: activeRidePerson });
+            }}
+          >
+            {isMotorcycle ? 'Go for a Ride' : 'Go for a Drive'}
+          </button>
+        </div>
+      </DetailDialog>
+    )}
     {!details.house && showVehicleInfo && canOpenCatalogDetails(life) && (
       <DetailDialog
         title={item.listing.name}

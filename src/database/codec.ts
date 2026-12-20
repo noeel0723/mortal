@@ -2,6 +2,7 @@ import { isSchoolCampusCohort } from '../data/academics.ts';
 import { eventById } from '../data/events.ts';
 import { libraryHobbies } from '../data/libraryEvents.ts';
 import { isSchoolClubId } from '../data/schoolClubs.ts';
+import { isHouseAmenityId } from '../data/houseAmenities.ts';
 import { assetById, legacyStarterHomeId, starterHome } from '../data/shops.ts';
 import { academicStateAtBirth, migrateAcademics } from '../engine/academics.ts';
 import { academicLevels } from '../engine/academicTypes.ts';
@@ -197,7 +198,9 @@ function validAssetsAndFriends(life: Life, marketRecords: boolean, ownershipReco
     if (!record(item) || typeof item.id !== 'string' || !listing || (!ownershipRecords && owned.has(item.id)) ||
       !integer(item.year, minYear, life.year) ||
       (item.source !== 'purchase' && !isInherited && (item.source !== 'gift' || (item.id !== starterHome.id && item.id !== legacyStarterHomeId && listing.kind !== 'cars' && listing.kind !== 'motorcycles'))) ||
-      (item.giftedBy !== undefined && ((item.source !== 'gift' && !isInherited) || typeof item.giftedBy !== 'string' || !item.giftedBy))) return false;
+      (item.giftedBy !== undefined && ((item.source !== 'gift' && !isInherited) || typeof item.giftedBy !== 'string' || !item.giftedBy)) ||
+      (item.amenities !== undefined && (listing.kind !== 'houses' || !Array.isArray(item.amenities) ||
+        new Set(item.amenities).size !== item.amenities.length || !item.amenities.every((entry: unknown) => isHouseAmenityId(entry))))) return false;
     const { acquisition } = item;
     if (marketRecords && (!isCity(item.city) || (acquisition !== null && (!record(acquisition) ||
       !integer(acquisition.priceIndex, ...worldBounds.priceIndex) || !integer(acquisition.marketIndex, ...worldBounds.localIndex) ||

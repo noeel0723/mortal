@@ -79,4 +79,6 @@ export const activityCatalog: readonly ActivityMenuEntry[] = [
     visible: (life) => notInPrison(life) && life.character.age >= 13 },
   { id: 'vacation', title: 'Vacation', description: 'Plan a trip at home or abroad', icon: 'vacation', route: 'vacation',
     visible: (life) => notInPrison(life) && (life.character.age >= 5 || (life.travel?.history.length ?? 0) > 0 || !!life.travel?.active) },
+  { id: 'will', title: 'Will & Testament', description: 'Set how your estate is inherited', icon: 'bonds', route: 'will',
+    visible: (life) => notInPrison(life) && life.character.age >= 18 && !life.character.causeOfDeath },
 ];

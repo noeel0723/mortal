@@ -136,11 +136,14 @@ export function sfxForAction(action: Action, previous: Life, next: Life): SfxCue
     action.type === 'combat-camp' ||
     action.type === 'social-media-join' ||
     action.type === 'social-media-post' ||
-    action.type === 'social-media-verify'
+    action.type === 'social-media-verify' ||
+    action.type === 'house-use-amenity' ||
+    action.type === 'vehicle-ride-together'
   ) return 'positive';
   if (
     action.type === 'buy-asset' ||
     action.type === 'manage-asset' ||
+    action.type === 'house-add-amenity' ||
     action.type === 'savings-transfer' ||
     action.type === 'repay-loan' ||
     action.type === 'trade-fund' ||

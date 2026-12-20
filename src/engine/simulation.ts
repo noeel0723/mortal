@@ -92,6 +92,7 @@ import { accountForEnergyRecovery, recoverNightlifeEnergy } from './nightlifeFat
 import { progressNpcAppearanceAtBoundary } from './npcAppearance.ts';
 import { giftAsset } from './assetGifts.ts';
 import { applyPropertyAction, movingAge } from './property.ts';
+import { performHouseAddAmenity, performHouseUseAmenity, performVehicleRideTogether } from './propertyExperiences.ts';
 import { advanceAppearance, cancelConsultation, closeAppearanceOnDeath, consultSurgery, finishSurgery, performSurgery, personalCareState } from './plasticSurgery.ts';
 import { seededRandom } from './random.ts';
 import { advanceReproductiveHealth, cloneReproductiveHealth } from './reproductiveHealth.ts';
@@ -794,6 +795,21 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       if (issue) return { error: issue };
       break;
     }
+    case 'house-add-amenity': {
+      const issue = performHouseAddAmenity(life, action.id, action.amenity);
+      if (issue) return { error: issue };
+      break;
+    }
+    case 'house-use-amenity': {
+      const issue = performHouseUseAmenity(life, action.id, action.amenity);
+      if (issue) return { error: issue };
+      break;
+    }
+    case 'vehicle-ride-together': {
+      const issue = performVehicleRideTogether(life, action.id, action.person);
+      if (issue) return { error: issue };
+      break;
+    }
     case 'ask-for-car': {
       const issue = applyAskForCar(life, action.parent);
       if (issue) return { error: issue };
@@ -1261,7 +1277,15 @@ function structuredCloneLife(life: Life): Life {
     schoolContacts: life.schoolContacts.map((person) => ({ ...person, bond: { ...person.bond } })),
     communityFriends: life.communityFriends.map((person) => ({ ...person, bond: { ...person.bond } })),
     social: cloneSocial(life.social),
-    property: { ...life.property, owned: [...life.property.owned] },
+    property: {
+      ...life.property,
+      owned: life.property.owned.map((item) => ({
+        ...item,
+        history: [...item.history],
+        ...(item.rental ? { rental: { ...item.rental } } : {}),
+        ...(item.amenities ? { amenities: [...item.amenities] } : {}),
+      })),
+    },
     wealth: cloneWealth(life.wealth),
     ...(life.sports && { sports: { ...life.sports, contracts: life.sports.contracts.map((contract) => ({ ...contract })),
       seasons: [...life.sports.seasons],
