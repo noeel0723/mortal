@@ -17,27 +17,37 @@ export function indexedCents(base: number, ...factors: number[]) {
   return Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, Math.round(nominal)));
 }
 
+export function wholeDollarCents(cents: number) {
+  if (!Number.isFinite(cents) || cents === 0) return 0;
+  const sign = cents < 0 ? -1 : 1;
+  const abs = Math.abs(cents);
+  const rounded = Math.round(abs / 100) * 100;
+  return sign * Math.min(Number.MAX_SAFE_INTEGER, Math.max(100, rounded));
+}
+
 export function localExpense(world: WorldState, city: City, base: number, housing = false) {
   const local = world.cities[city];
   if (!local) {
     const market = destinationEconomy(0, city, national(world).year);
-    return indexedCents(base, market.priceIndex, housing ? indexBase : market.cost);
+    return wholeDollarCents(indexedCents(base, market.priceIndex, housing ? indexBase : market.cost));
   }
   const adjustment = housing ? local.housing / cityEconomies[city].housing * indexBase : local.cost;
-  return indexedCents(base, national(world).priceIndex, adjustment);
+  return wholeDollarCents(indexedCents(base, national(world).priceIndex, adjustment));
 }
 
 export function residentialRent(world: WorldState, city: City) {
   const rent = world.cities[city]?.rent;
-  return rent === undefined ? localExpense(world, city, cityEconomies[city].rent, true) : indexedCents(rent, national(world).priceIndex);
+  return rent === undefined
+    ? localExpense(world, city, cityEconomies[city].rent, true)
+    : wholeDollarCents(indexedCents(rent, national(world).priceIndex));
 }
 
 export function healthExpense(world: WorldState, city: City, base: number) {
   if (!world.cities[city]) {
     const market = destinationEconomy(0, city, national(world).year);
-    return indexedCents(base, market.priceIndex, market.cost, market.medicalIndex);
+    return wholeDollarCents(indexedCents(base, market.priceIndex, market.cost, market.medicalIndex));
   }
-  return indexedCents(base, national(world).priceIndex, world.cities[city].cost, national(world).medicalCost ?? indexBase);
+  return wholeDollarCents(indexedCents(base, national(world).priceIndex, world.cities[city].cost, national(world).medicalCost ?? indexBase));
 }
 
 export function programTuition(world: WorldState, program: Program) {
@@ -55,9 +65,11 @@ export function programTuitionBase(program: Program) {
 }
 
 export function validQuotedCost(value: unknown, base: number) {
+  const min = indexedCents(base, worldBounds.priceIndex[0], worldBounds.localIndex[0]);
+  const max = indexedCents(base, worldBounds.priceIndex[1], worldBounds.localIndex[1]);
   return typeof value === 'number' && Number.isSafeInteger(value) &&
-    value >= indexedCents(base, worldBounds.priceIndex[0], worldBounds.localIndex[0]) &&
-    value <= indexedCents(base, worldBounds.priceIndex[1], worldBounds.localIndex[1]);
+    value >= Math.max(0, min - 100) &&
+    value <= max + 100;
 }
 
 export function residentEarningsFactor(world: WorldState | undefined, city: City) {

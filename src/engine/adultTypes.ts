@@ -4,6 +4,9 @@ export type FwbRule = typeof fwbRules[number];
 export const fwbEndReasons = ['mutual', 'upgraded', 'feelings', 'jealousy', 'exposed', 'partner-moved', 'died'] as const;
 export type FwbEndReason = typeof fwbEndReasons[number];
 
+export const fwbCohabitHosts = ['player', 'partner'] as const;
+export type FwbCohabitHost = typeof fwbCohabitHosts[number];
+
 export type FwbRecord = {
   person: string;
   started: number;
@@ -13,6 +16,7 @@ export type FwbRecord = {
   discretion: number;
   encounters: number;
   lastMeetYear?: number;
+  livingTogether?: { sinceYear: number; host: FwbCohabitHost };
   ended?: { year: number; reason: FwbEndReason };
 };
 
@@ -49,7 +53,7 @@ export type SugarEndReason = typeof sugarEndReasons[number];
 export const allureStyles = ['evening-glam', 'resort-luxe', 'late-night-chic'] as const;
 export type AllureStyleId = typeof allureStyles[number];
 
-export const adultDramaKinds = ['fwb-feelings', 'creator-stigma'] as const;
+export const adultDramaKinds = ['fwb-feelings', 'creator-stigma', 'fwb-cohabit-invite', 'fwb-cohabit-night'] as const;
 export type AdultDramaKind = typeof adultDramaKinds[number];
 export type AdultDramaChoice = 'primary' | 'secondary' | 'dismiss';
 
@@ -89,6 +93,8 @@ export type AdultAction =
   | { type: 'fwb-getaway'; person: string; protection: 'barrier' | 'no-barrier' }
   | { type: 'fwb-rules'; person: string; rule: FwbRule }
   | { type: 'fwb-dtr'; person: string; intent: 'date' | 'cool-off' }
+  | { type: 'fwb-cohabit-start'; person: string }
+  | { type: 'fwb-cohabit-end'; person: string }
   | { type: 'fwb-end'; person: string }
   | { type: 'adult-vip-nightlife'; venue: VipVenueId; companion?: string }
   | { type: 'adult-creator-start'; handle: string; tier: CreatorSubscriptionTier }

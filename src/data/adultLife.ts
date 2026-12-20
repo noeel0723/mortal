@@ -261,3 +261,78 @@ export const allureStyleSpecs: Record<AllureStyleId, AllureStyleSpec> = {
 export const sugarDateBaseCost = 1800;
 export const sugarUpscaleDateBaseCost = 4200;
 export const sugarGiftBaseCost = 3600;
+export const fwbCohabitBaseAnnualCost = 22_000; // $220/yr base living-together expenses covered by host
+
+export type FwbCohabitScene = {
+  title: string;
+  prompt: (name: string) => string;
+  primaryLabel: string;
+  secondaryLabel: string;
+  dismissLabel: string;
+  primaryOutcome: (name: string) => string;
+  secondaryOutcome: (name: string) => string;
+  dismissOutcome: (name: string) => string;
+};
+
+export const fwbCohabitScenes: readonly FwbCohabitScene[] = [
+  {
+    title: 'Morning Kisses in Bed',
+    prompt: (name) => `I woke up tangled in the sheets with ${name} trailing slow, lingering kisses along my neck and pulling me closer before the day even started.`,
+    primaryLabel: 'Pull them back under the covers',
+    secondaryLabel: 'Trade slow, passionate kisses',
+    dismissLabel: 'Kiss goodbye & start the day',
+    primaryOutcome: (name) => `We skipped our morning alarms and made love tangled in the blankets until late morning — ${name} left me glowing all day.`,
+    secondaryOutcome: (name) => `We lingered in bed trading deep, unhurried kisses and whispers with ${name} before finally getting up.`,
+    dismissOutcome: (name) => `I gave ${name} a warm morning kiss and made coffee for both of us.`,
+  },
+  {
+    title: 'Midnight Kitchen Heat',
+    prompt: (name) => `During a quiet midnight snack, ${name} stepped in close, pinned my hands playfully against the kitchen counter, and kissed me breathless.`,
+    primaryLabel: 'Make love right there',
+    secondaryLabel: 'Carry the kiss to the bedroom',
+    dismissLabel: 'Laugh it off & finish eating',
+    primaryOutcome: (name) => `Sparks flew instantly — ${name} and I turned a late-night snack into an unforgettable, breathless session right at home.`,
+    secondaryOutcome: (name) => `I swept ${name} off toward the bedroom for a slow, deeply passionate night together.`,
+    dismissOutcome: (name) => `We shared a flirty laugh and finished our midnight snacks together.`,
+  },
+  {
+    title: 'Dress-Up & Roleplay Night',
+    prompt: (name) => `${name} walked out of the bedroom in silk after-hours wear with a playful grin, pitching a spicy "strangers in a luxury suite" roleplay night.`,
+    primaryLabel: 'Play along & turn up the heat',
+    secondaryLabel: 'Keep it flirty & sensual',
+    dismissLabel: 'Just cuddle on the couch',
+    primaryOutcome: (name) => `We committed completely to the fantasy — ${name}’s playful roleplay pushed our chemistry through the roof.`,
+    secondaryOutcome: (name) => `We teased each other all evening with flirty banter and lingering kisses before winding down together.`,
+    dismissOutcome: (name) => `We skipped the roleplay and relaxed wrapped up on the couch.`,
+  },
+  {
+    title: 'Blindfold & Sensory Tease',
+    prompt: (name) => `${name} lit candles around the bedroom, held up a silk blindfold and warm massage oil, and whispered to let them take complete control tonight.`,
+    primaryLabel: 'Put on the blindfold & surrender',
+    secondaryLabel: 'Switch turns & take the lead',
+    dismissLabel: 'Ask for a relaxing massage only',
+    primaryOutcome: (name) => `Surrendering to ${name}’s slow sensory tease and heated touch made it one of the most intense nights we’ve ever shared.`,
+    secondaryOutcome: (name) => `I flipped the script, blindfolded ${name} instead, and kept them breathless well past midnight.`,
+    dismissOutcome: (name) => `${name} gave me a soothing warm-oil massage that melted all my stress away.`,
+  },
+  {
+    title: 'Steamy Shared Shower',
+    prompt: (name) => `While I was unwinding in a hot evening shower, ${name} slipped in behind me through the steam, sliding their hands around my waist with a wicked smile.`,
+    primaryLabel: 'Let things get steamy',
+    secondaryLabel: 'Kiss deeply under the hot water',
+    dismissLabel: 'Wash up & head to bed early',
+    primaryOutcome: (name) => `The bathroom completely fogged over as ${name} and I made love under the hot spray before collapsing into bed.`,
+    secondaryOutcome: (name) => `We shared long, steamy kisses beneath the warm water and dried off laughing together.`,
+    dismissOutcome: (name) => `We enjoyed a quiet warm shower together and turned in early.`,
+  },
+  {
+    title: 'Movie Night Interrupted',
+    prompt: (name) => `Ten minutes into our late-night movie, ${name} straddled my lap on the sofa, tossed the remote aside, and started kissing down my jawline.`,
+    primaryLabel: 'Forget the movie completely',
+    secondaryLabel: 'Make out slowly on the sofa',
+    dismissLabel: 'Stay curled up & watch',
+    primaryOutcome: (name) => `Neither of us saw a single minute of the film — ${name} kept me breathless on the living-room couch all night.`,
+    secondaryOutcome: (name) => `We spent the whole evening making out lazily on the couch with zero rush.`,
+    dismissOutcome: (name) => `${name} nestled into my shoulder and we watched the movie to the credits.`,
+  },
+];

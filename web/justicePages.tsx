@@ -115,7 +115,7 @@ function LegalPayment({ life, legalCase, obligation, close }: {
   const { busy, dispatch, problem } = useGame();
   const remaining = obligationRemaining(obligation);
   const maximum = Math.min(remaining, life.character.bank);
-  const [entry, setEntry] = useState(() => maximum ? (maximum / 100).toFixed(2) : '');
+  const [entry, setEntry] = useState(() => maximum ? String(Math.round(maximum / 100)) : '');
   const [expectedPayments] = useState(obligation.payments.length);
   const [supportStory, setSupportStory] = useState<string>();
   const amount = /^\d+(?:\.\d{1,2})?$/.test(entry) ? Math.round(Number(entry) * 100) : 0;
@@ -131,7 +131,7 @@ function LegalPayment({ life, legalCase, obligation, close }: {
     const paid = next?.justice?.cases.find(({ id }) => id === legalCase.id)?.result?.obligations.find(({ id }) => id === obligation.id);
     if (paid && next) {
       const limit = Math.min(obligationRemaining(paid), next.character.bank);
-      setEntry(limit ? (limit / 100).toFixed(2) : '');
+      setEntry(limit ? String(Math.round(limit / 100)) : '');
     }
     setSupportStory(next?.journal.at(life.journal.length)?.text);
   }

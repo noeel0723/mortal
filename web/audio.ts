@@ -161,6 +161,7 @@ export function sfxForAction(action: Action, previous: Life, next: Life): SfxCue
     action.type === 'fame-merch' ||
     action.type === 'fame-pr' ||
     action.type === 'fwb-getaway' ||
+    action.type === 'fwb-cohabit-start' ||
     action.type === 'adult-vip-nightlife' ||
     action.type === 'adult-creator-post' ||
     action.type === 'adult-sugar-date' ||

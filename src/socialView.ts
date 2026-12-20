@@ -1,3 +1,4 @@
+import { activeFwbFor } from './engine/adultLife.ts';
 import { cinemaRotation } from './engine/cinema.ts';
 import { acquaintanceOrigins, acquaintanceSources } from './acquaintanceView.ts';
 import type { AcquaintanceGroup, AcquaintanceSource } from './acquaintanceView.ts';
@@ -51,11 +52,12 @@ export function relationshipSections(life: Life, query = '', category: Directory
   { title: string; people: Contact[]; loveLife?: boolean }[] {
   const groups = relationshipGroups(life, includePassive);
   const sections = [
-    { title: 'Parents', people: groups.parents },
     { title: 'Family', people: groups.family },
+    { title: 'Parents', people: groups.parents },
     { title: 'Siblings', people: groups.relatives.filter(({ id }) => familyRelation(life, id) !== 'grandparent') },
     { title: 'Grandparents', people: groups.relatives.filter(({ id }) => familyRelation(life, id) === 'grandparent') },
     { title: 'Extended Family', people: groups.extended },
+    { title: 'Friends With Benefits', people: groups.fwb },
     ...(life.character.age >= 18 ? [{ title: 'Love Life', people: groups.partners, loveLife: true }] : []),
     { title: 'Friends', people: groups.friends },
     { title: 'Acquaintances', people: [...groups.acquaintances, ...groups.former.filter(({ alive }) => alive)] },
@@ -64,8 +66,8 @@ export function relationshipSections(life: Life, query = '', category: Directory
   const filter = (people: Contact[]) => directoryPeople(life, people, query, category, sort);
   if (category === 'Archived') return [{ title: 'Archived Contacts', people: filter(groups.archived) }].filter(({ people }) => people.length);
   if (includePassive) {
-    const order = ['Parents', 'Siblings', 'Grandparents', 'Family', 'Extended Family', 'Friends', 'Acquaintances',
-      'Love Life', 'Remembered Loved Ones'];
+    const order = ['Family', 'Parents', 'Siblings', 'Grandparents', 'Extended Family', 'Friends With Benefits', 'Love Life', 'Friends', 'Acquaintances',
+      'Remembered Loved Ones'];
     sections.sort((a, b) => order.indexOf(a.title) - order.indexOf(b.title));
   }
   return sections.map((group) => ({ ...group, loveLife: group.loveLife && !query && category === 'All',
@@ -121,6 +123,7 @@ export function socialRole(life: Life, person: Contact) {
   }
   const relative = familyRole(life, person);
   if (relative) return relative;
+  if (activeFwbFor(life, person.id)) return 'FWB';
   if (communicationEnded(life, person.id)) return 'Communication Ended';
   if (sharesChildWith(life, person.id)) return 'Co-parent';
   const status = friendshipLabel(life, person);

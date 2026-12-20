@@ -1,6 +1,7 @@
 import {
   allureStyles,
   creatorSubscriptionTiers,
+  fwbCohabitHosts,
   fwbEndReasons,
   fwbRules,
   sugarEndReasons,
@@ -35,6 +36,13 @@ export function validateAdult(life: Life): boolean {
     if (!isInt(item.chemistry, 0, 100) || !isInt(item.attachment, 0, 100) || !isInt(item.discretion, 0, 100)) return false;
     if (!isInt(item.encounters, 0, 1000)) return false;
     if (item.lastMeetYear !== undefined && !isInt(item.lastMeetYear, item.started, life.year)) return false;
+    if (item.livingTogether !== undefined) {
+      if (!isObj(item.livingTogether) ||
+        !isInt(item.livingTogether.sinceYear, item.started, life.year) ||
+        !oneOf(item.livingTogether.host, fwbCohabitHosts)) {
+        return false;
+      }
+    }
     if (item.ended !== undefined) {
       if (!isObj(item.ended) || !isInt(item.ended.year, item.started, life.year) || !oneOf(item.ended.reason, fwbEndReasons)) {
         return false;

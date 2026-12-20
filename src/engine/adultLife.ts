@@ -3,6 +3,8 @@ import {
   allureStyleSpecs,
   creatorPostSpecs,
   creatorTierSpecs,
+  fwbCohabitBaseAnnualCost,
+  fwbCohabitScenes,
   fwbGetawayBaseCost,
   fwbRuleSpecs,
   sugarDateBaseCost,
@@ -44,7 +46,11 @@ const clampRange = (value: number, min: number, max: number) => Math.min(max, Ma
 
 export function cloneAdult(state: AdultState): AdultState {
   return {
-    fwb: state.fwb.map((item) => ({ ...item, ...(item.ended && { ended: { ...item.ended } }) })),
+    fwb: state.fwb.map((item) => ({
+      ...item,
+      ...(item.livingTogether && { livingTogether: { ...item.livingTogether } }),
+      ...(item.ended && { ended: { ...item.ended } }),
+    })),
     ...(state.creator && { creator: { ...state.creator } }),
     sugar: state.sugar.map((item) => ({ ...item, ...(item.ended && { ended: { ...item.ended } }) })),
     ...(state.allure && { allure: { ...state.allure } }),
@@ -84,6 +90,14 @@ export function activeFwbList(life: Life): FwbRecord[] {
 
 export function activeFwbFor(life: Life, personId: string): FwbRecord | undefined {
   return activeFwbList(life).find((entry) => entry.person === personId);
+}
+
+export function activeCohabitingFwb(life: Life): FwbRecord | undefined {
+  return activeFwbList(life).find((entry) => Boolean(entry.livingTogether));
+}
+
+export function fwbCohabitCost(life: Life): number {
+  return localExpense(life.world, life.character.city, fwbCohabitBaseAnnualCost);
 }
 
 export function activeSugarList(life: Life): SugarArrangement[] {
@@ -299,6 +313,33 @@ export function adultActionIssue(life: Life, action: AdultAction): string | null
       const recordEntry = activeFwbFor(life, action.person);
       const person = findContact(life, action.person);
       if (!recordEntry || !person?.alive) return 'Choose an active FWB partner.';
+      return null;
+    }
+    case 'fwb-cohabit-start': {
+      const recordEntry = activeFwbFor(life, action.person);
+      const person = findContact(life, action.person);
+      if (!recordEntry || !person?.alive) return 'Choose an active FWB partner.';
+      if (recordEntry.livingTogether) return `You are already living together with ${person.name}.`;
+      const existing = activeCohabitingFwb(life);
+      if (existing) {
+        const other = findContact(life, existing.person);
+        return `You are already living together with ${other?.name ?? 'another FWB partner'}.`;
+      }
+      if (life.social.romances.some((r) => r.status === 'married' && r.ended === null)) {
+        return 'Unavailable while married to a spouse.';
+      }
+      const travel = inPersonIssue(life, person);
+      if (travel) return travel;
+      if (life.property.residence === 'family') {
+        return 'Move out of your family home (rent or own a house) before inviting an FWB to live with you.';
+      }
+      const cost = fwbCohabitCost(life);
+      if (life.character.bank < cost) return `Need ${money(cost)} to cover living-together expenses.`;
+      return null;
+    }
+    case 'fwb-cohabit-end': {
+      const recordEntry = activeFwbFor(life, action.person);
+      if (!recordEntry?.livingTogether) return 'You are not currently living together with this FWB.';
       return null;
     }
     case 'fwb-end': {
@@ -597,6 +638,7 @@ export function performAdultAction(life: Life, action: AdultAction): string | nu
         94,
       );
       if (rng.next() * 100 < chance) {
+        delete recordEntry.livingTogether;
         recordEntry.ended = { year: life.year, reason: 'upgraded' };
         const story = `${person.name} admitted they felt the same way — we ended our FWB label and officially started dating.`;
         changeRomance(life, person.id, 'dating', story);
@@ -616,10 +658,52 @@ export function performAdultAction(life: Life, action: AdultAction): string | nu
       return null;
     }
 
+    case 'fwb-cohabit-start': {
+      const recordEntry = activeFwbFor(life, action.person)!;
+      const person = findContact(life, action.person)!;
+      const cost = fwbCohabitCost(life);
+      const rng = npcRandom(life, `fwb-cohabit:${person.id}:${life.year}`, life.year);
+      const acceptChance = clampRange(
+        35 + recordEntry.chemistry * 0.45 + person.bond.affection * 0.25 - (recordEntry.rule === 'secret' ? 12 : 0),
+        25,
+        96,
+      );
+      if (rng.next() * 100 < acceptChance) {
+        postTransaction(life, `FWB living-together setup with ${person.name}`, -cost, 'adult-expense');
+        recordEntry.livingTogether = { sinceYear: life.year, host: 'player' };
+        recordEntry.lastMeetYear = life.year;
+        const beforeChem = recordEntry.chemistry;
+        recordEntry.chemistry = clamp(recordEntry.chemistry + 8);
+        recordEntry.attachment = clamp(recordEntry.attachment + 6);
+        person.bond.affection = clamp(person.bond.affection + 6);
+        const story = `${person.name} moved in with me while our FWB arrangement continues — I’m covering all our shared living expenses (${money(cost)}/yr).`;
+        remember(life, person, story);
+        const notice = recordNotice(life, 'community', 'Living Together (FWB)', story, { happiness: 8, stress: -4 });
+        notice.meter = resultMeter('Chemistry', beforeChem, recordEntry.chemistry);
+        notice.context = { money: { amount: -cost, label: 'Shared living costs' } };
+      } else {
+        const story = `I invited ${person.name} to live together while we’re FWB, but they preferred to keep their own space for now.`;
+        remember(life, person, story);
+        recordNotice(life, 'community', 'Living Together Declined', story, { happiness: -2 });
+      }
+      return null;
+    }
+
+    case 'fwb-cohabit-end': {
+      const recordEntry = activeFwbFor(life, action.person)!;
+      const person = findContact(life, action.person)!;
+      delete recordEntry.livingTogether;
+      const story = `${person.name} and I went back to living in separate places while keeping our FWB arrangement active.`;
+      remember(life, person, story);
+      recordNotice(life, 'community', 'Moved Back Apart', story, { stress: -2 });
+      return null;
+    }
+
     case 'fwb-end': {
       const recordEntry = activeFwbFor(life, action.person)!;
       const person = findContact(life, action.person)!;
       const highFeelings = recordEntry.attachment >= 65;
+      delete recordEntry.livingTogether;
       recordEntry.ended = { year: life.year, reason: highFeelings ? 'feelings' : 'mutual' };
       if (highFeelings) {
         person.bond.affection = clamp(person.bond.affection - 14);
@@ -968,6 +1052,7 @@ export function answerAdultDrama(life: Life, entry: number, choice: AdultDramaCh
     const person = findContact(life, detail.person);
     if (!recordEntry || !person?.alive) return null;
     if (choice === 'primary') {
+      delete recordEntry.livingTogether;
       recordEntry.ended = { year: life.year, reason: 'upgraded' };
       const story = `I told ${person.name} I felt the same way — we made our relationship official.`;
       changeRomance(life, person.id, 'dating', story);
@@ -985,6 +1070,7 @@ export function answerAdultDrama(life: Life, entry: number, choice: AdultDramaCh
       );
       result.meter = resultMeter('Catching Feelings', before, recordEntry.attachment);
     } else {
+      delete recordEntry.livingTogether;
       recordEntry.ended = { year: life.year, reason: 'feelings' };
       person.bond.resentment = clamp(person.bond.resentment + 10);
       recordNotice(
@@ -993,6 +1079,88 @@ export function answerAdultDrama(life: Life, entry: number, choice: AdultDramaCh
         'FWB Ended',
         `I ended things with ${person.name} before feelings got even more complicated.`,
       );
+    }
+    return null;
+  }
+
+  if (detail.drama === 'fwb-cohabit-invite' && detail.person) {
+    const recordEntry = activeFwbFor(life, detail.person);
+    const person = findContact(life, detail.person);
+    if (!recordEntry || !person?.alive) return null;
+    if (choice === 'primary') {
+      recordEntry.livingTogether = { sinceYear: life.year, host: 'partner' };
+      recordEntry.lastMeetYear = life.year;
+      const beforeChem = recordEntry.chemistry;
+      recordEntry.chemistry = clamp(recordEntry.chemistry + 9);
+      recordEntry.attachment = clamp(recordEntry.attachment + 6);
+      person.bond.affection = clamp(person.bond.affection + 7);
+      const story = `I moved in with ${person.name} while our FWB arrangement continues — they insisted on covering all living expenses.`;
+      remember(life, person, story);
+      const result = recordNotice(life, 'community', 'Moved In Together', story, { happiness: 9, stress: -5 });
+      result.meter = resultMeter('Chemistry', beforeChem, recordEntry.chemistry);
+    } else if (choice === 'secondary') {
+      const cost = fwbCohabitCost(life);
+      if (life.property.residence !== 'family' && life.character.bank >= cost) {
+        postTransaction(life, `FWB living-together setup with ${person.name}`, -cost, 'adult-expense');
+        recordEntry.livingTogether = { sinceYear: life.year, host: 'player' };
+        recordEntry.lastMeetYear = life.year;
+        const beforeChem = recordEntry.chemistry;
+        recordEntry.chemistry = clamp(recordEntry.chemistry + 8);
+        person.bond.affection = clamp(person.bond.affection + 6);
+        const story = `Instead of moving into their place, I invited ${person.name} into mine and covered all shared living expenses (${money(cost)}/yr).`;
+        remember(life, person, story);
+        const result = recordNotice(life, 'community', 'Living Together at My Place', story, { happiness: 8, stress: -3 });
+        result.meter = resultMeter('Chemistry', beforeChem, recordEntry.chemistry);
+        result.context = { money: { amount: -cost, label: 'Shared living costs' } };
+      } else {
+        recordEntry.livingTogether = { sinceYear: life.year, host: 'partner' };
+        recordEntry.lastMeetYear = life.year;
+        const story = `My place wasn’t ready to host, so ${person.name} happily welcomed me into theirs and covered all expenses.`;
+        remember(life, person, story);
+        recordNotice(life, 'community', 'Moved In Together', story, { happiness: 7, stress: -4 });
+      }
+    } else {
+      const story = `I thanked ${person.name} for the offer to live together, but we decided to keep separate places for now.`;
+      remember(life, person, story);
+      recordNotice(life, 'community', 'Kept Separate Places', story);
+    }
+    return null;
+  }
+
+  if (detail.drama === 'fwb-cohabit-night' && detail.person) {
+    const recordEntry = activeFwbFor(life, detail.person);
+    const person = findContact(life, detail.person);
+    if (!recordEntry || !person?.alive) return null;
+    const sceneIndex = (detail.scene ?? 0) % fwbCohabitScenes.length;
+    const scene = fwbCohabitScenes[sceneIndex]!;
+    const beforeChem = recordEntry.chemistry;
+    if (choice === 'primary') {
+      recordEntry.encounters += 1;
+      recordEntry.lastMeetYear = life.year;
+      recordEntry.chemistry = clamp(recordEntry.chemistry + 8);
+      recordEntry.attachment = clamp(recordEntry.attachment + 5);
+      person.bond.affection = clamp(person.bond.affection + 6);
+      person.bond.familiarity = clamp(person.bond.familiarity + 3);
+      const story = scene.primaryOutcome(person.name);
+      remember(life, person, story);
+      const result = recordNotice(life, 'community', scene.title, story, { happiness: 9, stress: -8 });
+      result.meter = resultMeter('Chemistry', beforeChem, recordEntry.chemistry);
+    } else if (choice === 'secondary') {
+      recordEntry.encounters += 1;
+      recordEntry.lastMeetYear = life.year;
+      recordEntry.chemistry = clamp(recordEntry.chemistry + 5);
+      recordEntry.attachment = clamp(recordEntry.attachment + 4);
+      person.bond.affection = clamp(person.bond.affection + 5);
+      const story = scene.secondaryOutcome(person.name);
+      remember(life, person, story);
+      const result = recordNotice(life, 'community', scene.title, story, { happiness: 6, stress: -6 });
+      result.meter = resultMeter('Chemistry', beforeChem, recordEntry.chemistry);
+    } else {
+      recordEntry.lastMeetYear = life.year;
+      person.bond.affection = clamp(person.bond.affection + 2);
+      const story = scene.dismissOutcome(person.name);
+      remember(life, person, story);
+      recordNotice(life, 'community', scene.title, story, { happiness: 3, stress: -4 });
     }
     return null;
   }
@@ -1045,18 +1213,63 @@ export function advanceAdultLife(life: Life) {
 
   // 1. Advance active FWB arrangements
   const activeFwbs = activeFwbList(life);
+  const isMarried = life.social.romances.some((r) => r.status === 'married' && r.ended === null);
+  let invitedCohabitThisYear = false;
   for (const item of activeFwbs) {
     const person = findContact(life, item.person);
     if (!person?.alive) {
+      delete item.livingTogether;
       item.ended = { year: life.year, reason: 'died' };
       continue;
     }
     if (person.city !== life.character.city) {
+      delete item.livingTogether;
       item.ended = { year: life.year, reason: 'partner-moved' };
       record(life, 'community', `My FWB arrangement with ${person.name} naturally faded after we ended up in different cities.`);
       continue;
     }
-    const metRecently = item.lastMeetYear === life.year - 1;
+
+    // Settle FWB Living Together costs & trigger annual 21+ spicy home event
+    if (item.livingTogether) {
+      if (incarcerated || isMarried) {
+        delete item.livingTogether;
+        record(life, 'community', `My living-together setup with ${person.name} came to an end.`);
+      } else if (item.livingTogether.host === 'player') {
+        const annualCost = fwbCohabitCost(life);
+        if (life.character.bank < annualCost) {
+          delete item.livingTogether;
+          recordNotice(
+            life,
+            'community',
+            'Living Together Ended',
+            `I couldn’t cover the ${money(annualCost)} shared living costs this year, so ${person.name} moved back into their own place.`,
+            { stress: 3 },
+          );
+        } else {
+          postTransaction(life, `Shared FWB living expenses with ${person.name}`, -annualCost, 'adult-expense');
+          item.lastMeetYear = life.year;
+        }
+      } else {
+        // Partner invited player -> Partner covers ALL living expenses!
+        record(life, 'community', `${person.name} covered all our shared living expenses this year while we lived together.`);
+        item.lastMeetYear = life.year;
+      }
+
+      // Every year while living together: queue a spicy 21+ interactive home event!
+      if (item.livingTogether && !incarcerated) {
+        const scene = (life.year + item.encounters + life.seed) % fwbCohabitScenes.length;
+        const normalizedScene = scene < 0 ? scene + fwbCohabitScenes.length : scene;
+        const spec = fwbCohabitScenes[normalizedScene]!;
+        recordNotice(
+          life,
+          'community',
+          spec.title,
+          spec.prompt(person.name),
+        ).details = { kind: 'adult-drama', drama: 'fwb-cohabit-night', person: item.person, scene: normalizedScene };
+      }
+    }
+
+    const metRecently = item.lastMeetYear === life.year - 1 || item.lastMeetYear === life.year;
     if (!metRecently) {
       item.chemistry = clamp(item.chemistry - 8);
       item.attachment = clamp(item.attachment - 5);
@@ -1067,6 +1280,7 @@ export function advanceAdultLife(life: Life) {
     if (item.rule === 'exclusive-physical' && activeFwbs.length > 1) {
       const rng = skillRandom(life.seed, `fwb-jealousy:${item.person}:${life.year}`);
       if (rng.next() < 0.45) {
+        delete item.livingTogether;
         item.ended = { year: life.year, reason: 'jealousy' };
         person.bond.resentment = clamp(person.bond.resentment + 20);
         recordNotice(
@@ -1077,6 +1291,21 @@ export function advanceAdultLife(life: Life) {
           { happiness: -4, stress: 5 },
         );
         continue;
+      }
+    }
+
+    // FWB Partner spontaneously invites player to move in together (partner covers ALL costs!)
+    if (!item.livingTogether && !activeCohabitingFwb(life) && !invitedCohabitThisYear && !isMarried && !incarcerated &&
+      item.chemistry >= 65 && item.encounters >= 1) {
+      const rng = skillRandom(life.seed, `fwb-cohabit-invite:${item.person}:${life.year}`);
+      if (rng.next() < 0.38) {
+        invitedCohabitThisYear = true;
+        recordNotice(
+          life,
+          'community',
+          'Move In Together?',
+          `${person.name} suggested we live together while our FWB arrangement continues — and offered to cover all our shared living expenses.`,
+        ).details = { kind: 'adult-drama', drama: 'fwb-cohabit-invite', person: item.person };
       }
     }
 
@@ -1098,6 +1327,7 @@ export function advanceAdultLife(life: Life) {
     if (item.rule === 'secret' && item.discretion < 45 && life.fame) {
       const rng = skillRandom(life.seed, `fwb-leak:${item.person}:${life.year}`);
       if (rng.next() < 0.35) {
+        delete item.livingTogether;
         item.ended = { year: life.year, reason: 'exposed' };
         triggerFameScandal(
           life,

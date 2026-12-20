@@ -3725,7 +3725,8 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
           <OwnedPetRows life={life} pets={familyAnimals} open={(id) => go('pet-profile', `${id}~relationships`)} />
         </PageGroup>}
       </>;
-      const insertAt = sections.findIndex(({ title }) => title !== 'Parents' && title !== 'Siblings');
+      const topSections = new Set(['Family', 'Parents', 'Siblings', 'Grandparents', 'Extended Family', 'Friends With Benefits']);
+      const insertAt = sections.findIndex(({ title }) => !topSections.has(title));
       const beforePets = insertAt === -1 ? sections : sections.slice(0, insertAt);
       const afterPets = insertAt === -1 ? [] : sections.slice(insertAt);
       const renderSection = ({ title, people, loveLife }: (typeof sections)[number]) => <PageGroup key={title} title={title}>

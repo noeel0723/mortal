@@ -19,6 +19,7 @@ import {
   creatorPostCost,
   eligibleFwbContacts,
   estimatedCreatorAnnualRevenue,
+  fwbCohabitCost,
   fwbGetawayCost,
   fwbProposeIssue,
   projectedAdultIncome,
@@ -95,7 +96,9 @@ export function PersonAdultSection({ life, person }: { life: Life; person: Conta
           <MenuRow
             icon="fire"
             title={`FWB · ${fwbRuleSpecs[fwb.rule].label}`}
-            detail={`${fwb.encounters} ${fwb.encounters === 1 ? 'encounter' : 'encounters'}`}
+            detail={fwb.livingTogether
+              ? `Living together · ${fwb.livingTogether.host === 'player' ? `You cover ${money(fwbCohabitCost(life))}/yr` : `${person.name} covers expenses`}`
+              : `${fwb.encounters} ${fwb.encounters === 1 ? 'encounter' : 'encounters'}`}
             opensDialog
             disabled={!canInteract || busy}
             onClick={() => { setRule(fwb.rule); open('fwb'); }}
@@ -103,6 +106,28 @@ export function PersonAdultSection({ life, person }: { life: Life; person: Conta
             <PageMeter label="Chemistry" value={fwb.chemistry} tone="metric" />
             <PageMeter label="Catching Feelings" value={fwb.attachment} tone="inverse" />
           </MenuRow>
+        )}
+        {fwb && (
+          fwb.livingTogether ? (
+            <MenuRow
+              icon="home"
+              title="Living Together (FWB)"
+              detail={fwb.livingTogether.host === 'player'
+                ? `Hosting since ${fwb.livingTogether.sinceYear} · You cover ${money(fwbCohabitCost(life))}/yr · Tap to move apart`
+                : `Hosted since ${fwb.livingTogether.sinceYear} · ${person.name} covers all expenses · Tap to move apart`}
+              disabled={!canInteract || busy}
+              onClick={() => void dispatch({ type: 'fwb-cohabit-end', person: person.id })}
+            />
+          ) : (
+            <MenuRow
+              icon="home"
+              title="Invite to Live Together (FWB)"
+              detail={adultActionIssue(life, { type: 'fwb-cohabit-start', person: person.id })
+                ?? `Move in during FWB · You cover ${money(fwbCohabitCost(life))}/yr`}
+              disabled={!canInteract || busy || !!adultActionIssue(life, { type: 'fwb-cohabit-start', person: person.id })}
+              onClick={() => void dispatch({ type: 'fwb-cohabit-start', person: person.id })}
+            />
+          )
         )}
         {sugar && (
           <MenuRow
@@ -194,6 +219,22 @@ export function PersonAdultSection({ life, person }: { life: Life; person: Conta
             >
               Private Getaway ({money(fwbGetawayCost(life))})
             </Button>
+            {fwb.livingTogether ? (
+              <Button
+                kind="plain"
+                disabled={busy}
+                onClick={() => void dispatch({ type: 'fwb-cohabit-end', person: person.id }).then((ok) => { if (ok) close(); })}
+              >
+                Stop Living Together
+              </Button>
+            ) : (
+              <Button
+                disabled={busy || !!adultActionIssue(life, { type: 'fwb-cohabit-start', person: person.id })}
+                onClick={() => void dispatch({ type: 'fwb-cohabit-start', person: person.id }).then((ok) => { if (ok) close(); })}
+              >
+                Invite to Live Together ({money(fwbCohabitCost(life))}/yr)
+              </Button>
+            )}
             <Button kind="plain" disabled={busy} onClick={() => open('fwb-rules')}>
               Rules & DTR
             </Button>

@@ -10,7 +10,7 @@ import { recordNotice, resultMeter } from './eventNotices.ts';
 import { jointTitle, moveHousehold, settleJointAsset } from './household.ts';
 import { clamp, postTransaction } from './journal.ts';
 import { ensureNpc, isParent, npcProfile, npcRandom } from './npcs.ts';
-import { indexedCents, localExpense } from './pricing.ts';
+import { indexedCents, localExpense, wholeDollarCents } from './pricing.ts';
 import { national } from './world.ts';
 import { worldBounds } from './worldTypes.ts';
 import { countryOf } from '../data/geography.ts';
@@ -97,7 +97,7 @@ export function propertyQuote(life: Life, listing: AssetListing, city = life.cha
     ? Math.max(worldBounds.localIndex[0], Math.min(worldBounds.localIndex[1], indexedCents(market.housing, countryHousing)))
     : Math.round(7000 + market.cost * .3);
   const priceIndex = national(world).priceIndex;
-  return { price: indexedCents(listing.price, priceIndex, marketIndex), marketIndex, priceIndex };
+  return { price: wholeDollarCents(indexedCents(listing.price, priceIndex, marketIndex)), marketIndex, priceIndex };
 }
 
 export function currentAssetValue(life: Life, asset: OwnedAsset) {
@@ -105,25 +105,25 @@ export function currentAssetValue(life: Life, asset: OwnedAsset) {
   const local = propertyQuote(life, listing, asset.city).price;
   if (isHouse(asset)) {
     const amenityBps = (asset.amenities ?? []).reduce((sum, id) => sum + (houseAmenitySpecs[id]?.valueBoostBps ?? 0), 0);
-    return indexedCents(local, 6400 + 36 * asset.condition, 10000 + 425 * asset.improvements + amenityBps);
+    return wholeDollarCents(indexedCents(local, 6400 + 36 * asset.condition, 10000 + 425 * asset.improvements + amenityBps));
   }
   const depreciation = Math.max(.16, .89 ** Math.max(1, life.year - asset.year + 1));
-  return indexedCents(local, Math.round(depreciation * 10000), 4100 + 38 * asset.condition + 21 * (asset.reliability ?? 0));
+  return wholeDollarCents(indexedCents(local, Math.round(depreciation * 10000), 4100 + 38 * asset.condition + 21 * (asset.reliability ?? 0)));
 }
 
 export function assetSaleQuote(life: Life, asset: OwnedAsset) {
   const value = currentAssetValue(life, asset);
-  const fee = indexedCents(value, isHouse(asset) ? 500 : 650);
-  return { value, fee, proceeds: value - fee };
+  const fee = wholeDollarCents(indexedCents(value, isHouse(asset) ? 500 : 650));
+  return { value, fee, proceeds: Math.max(0, value - fee) };
 }
 
 export function rentalQuote(life: Life, asset: OwnedAsset) {
   const city = worldForCity(life, asset.city).cities[asset.city];
-  return { rent: indexedCents(currentAssetValue(life, asset), 1020 + (city.jobs - 50) * 7),
+  return { rent: wholeDollarCents(indexedCents(currentAssetValue(life, asset), 1020 + (city.jobs - 50) * 7)),
     demand: clamp(Math.round(53 + (city.housing - 9500) / 65 + (city.jobs - 50) * .6 + (asset.condition - 70) / 3)) };
 }
 
-export const rentalTurnover = (asset: OwnedAsset, rent: number) => indexedCents(rent, 1400 + (100 - asset.condition) * 13);
+export const rentalTurnover = (asset: OwnedAsset, rent: number) => wholeDollarCents(indexedCents(rent, 1400 + (100 - asset.condition) * 13));
 
 const carUpkeepRates = {
   economy: { service: 150, repair: 500 },
@@ -151,8 +151,8 @@ export function upkeepQuote(life: Life, asset: OwnedAsset, operation: AssetOpera
       operation === 'repair' ? (carClass ? carUpkeepRates[carClass].repair : motorcycleClass ? motorcycleUpkeepRates[motorcycleClass].repair : isLegacyVehicle ? 600 : 600) : 0;
   if (!rate) return 0;
   const motorcycle = listing.kind === 'motorcycles';
-  const floor = operation === 'service' ? (motorcycle ? 50 : 100) : operation === 'repair' ? (motorcycle ? 150 : 250) : 150;
-  return Math.max(floor, indexedCents(price, rate));
+  const floor = operation === 'service' ? 100 : operation === 'repair' ? (motorcycle ? 200 : 300) : 200;
+  return Math.max(floor, wholeDollarCents(indexedCents(price, rate)));
 }
 
 export function activeAsset(life: Life, id: string) {

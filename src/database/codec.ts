@@ -22,7 +22,7 @@ import { advanceContactOccupation, createSchoolClass, isSchoolStage } from '../e
 import { maxAge } from '../engine/simulation.ts';
 import { initialProperty, makeOwnership, movingAge, vehicleGiftAge } from '../engine/property.ts';
 import { initialWealth } from '../engine/wealth.ts';
-import { indexedCents } from '../engine/pricing.ts';
+import { indexedCents, wholeDollarCents } from '../engine/pricing.ts';
 import { worldBounds } from '../engine/worldTypes.ts';
 import { stats } from '../engine/types.ts';
 import { newSkills } from '../engine/skills.ts';
@@ -131,9 +131,11 @@ function validHealthAndNotices(life: Life) {
     if (details.kind === 'casual-followup') return typeof details.person === 'string' && life.character.age >= 18 &&
       (contacts.get(details.person)?.age ?? 0) >= 18 && bounded(details.enjoyment);
     if (details.kind === 'adult-drama') return life.character.age >= 21 &&
-      (details.drama === 'fwb-feelings'
+      (details.drama === 'fwb-feelings' || details.drama === 'fwb-cohabit-invite'
         ? typeof details.person === 'string' && contacts.has(details.person)
-        : details.drama === 'creator-stigma' && details.person === undefined);
+        : details.drama === 'fwb-cohabit-night'
+          ? typeof details.person === 'string' && contacts.has(details.person) && (details.scene === undefined || integer(details.scene, 0, 20))
+          : details.drama === 'creator-stigma' && details.person === undefined);
     if (details.kind === 'fame-crisis') return Boolean(life.fame);
     if (details.kind === 'sports-award') return (details.sport === 'football' || details.sport === 'basketball' || details.sport === 'combat') &&
       typeof details.award === 'string' && details.award.trim().length > 0 && details.award.length <= 80 &&
@@ -209,7 +211,8 @@ function validAssetsAndFriends(life: Life, marketRecords: boolean, ownershipReco
     const { acquisition } = item;
     if (marketRecords && (!isCity(item.city) || (acquisition !== null && (!record(acquisition) ||
       !integer(acquisition.priceIndex, ...worldBounds.priceIndex) || !integer(acquisition.marketIndex, ...worldBounds.localIndex) ||
-      acquisition.price !== indexedCents(listing.price, acquisition.priceIndex, acquisition.marketIndex))))) return false;
+      (acquisition.price !== wholeDollarCents(indexedCents(listing.price, acquisition.priceIndex, acquisition.marketIndex)) &&
+       acquisition.price !== indexedCents(listing.price, acquisition.priceIndex, acquisition.marketIndex)))))) return false;
     owned.add(item.id);
   }
   if (property.residence !== 'family' && (life.character.age < movingAge || (!ownershipRecords && property.residence !== 'rent' &&

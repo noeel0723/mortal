@@ -7,7 +7,9 @@ import test from 'node:test';
 import { decodeLife } from '../src/database/codec.ts';
 import { createRepository, migrate } from '../src/database/repository.ts';
 import type { Database } from '../src/database/repository.ts';
-import { activeAllureBonus, activeFwbFor, activeFwbList, activeSugarList, adultActionIssue, adultStigmaHiringPenalty } from '../src/engine/adultLife.ts';
+import { activeAllureBonus, activeFwbFor, activeFwbList, activeSugarList, adultActionIssue, adultStigmaHiringPenalty, advanceAdultLife, fwbCohabitCost } from '../src/engine/adultLife.ts';
+import { offerCasualFollowup } from '../src/engine/casualConnections.ts';
+import { eventPopup } from '../src/eventView.ts';
 import { createLife } from '../src/engine/create.ts';
 import { postTransaction } from '../src/engine/journal.ts';
 import { isActiveRomance, romanceFor } from '../src/engine/love.ts';
@@ -232,4 +234,93 @@ test('21+ Wave 2: Allure styling, Career Stigma hiring penalty, and interactive 
   life = clearNotices(act(life, { type: 'age' }));
   assert.equal(activeAllureBonus(life), 11);
   assert.ok(decodeLife(JSON.stringify(life)));
+});
+
+test('FWB skips After the Encounter popup, supports Living Together (player or partner host), and fires annual 21+ home events', () => {
+  let life = adultLife(202699, 25);
+  life = clearNotices(act(life, { type: 'rent-home' }));
+  life = clearNotices(act(life, { type: 'fwb-search', rule: 'no-strings' }));
+  const fwb = activeFwbList(life)[0]!;
+  const partner = life.social.people.find((p) => p.id === fwb.person)!;
+
+  // 1. Hookup with active FWB does NOT trigger After the Encounter popup
+  const encBefore = fwb.encounters;
+  const noticesBefore = life.notices.length;
+  offerCasualFollowup(life, partner, 82);
+  assert.equal(life.notices.length, noticesBefore, 'Expected no After the Encounter popup for active FWB');
+  assert.equal(activeFwbFor(life, partner.id)?.encounters, encBefore + 1);
+
+  // 2. Player invites FWB to live together (player covers all living costs)
+  let cohabitingLife: Life | null = null;
+  for (let seed = 6001; seed <= 6015; seed += 1) {
+    let candidate = adultLife(seed, 25);
+    candidate = clearNotices(act(candidate, { type: 'rent-home' }));
+    candidate = clearNotices(act(candidate, { type: 'fwb-search', rule: 'no-strings' }));
+    const entry = activeFwbList(candidate)[0]!;
+    entry.chemistry = 88;
+    const cost = fwbCohabitCost(candidate);
+    const bankBefore = candidate.character.bank;
+    candidate = clearNotices(act(candidate, { type: 'fwb-cohabit-start', person: entry.person }));
+    if (activeFwbFor(candidate, entry.person)?.livingTogether) {
+      assert.equal(candidate.character.bank, bankBefore - cost);
+      assert.equal(activeFwbFor(candidate, entry.person)?.livingTogether?.host, 'player');
+      cohabitingLife = candidate;
+      break;
+    }
+  }
+  assert.ok(cohabitingLife, 'Expected FWB partner to accept living together');
+  assert.ok(decodeLife(JSON.stringify(cohabitingLife)));
+
+  // Annual advancement charges player host cost AND queues an annual 21+ living-together event!
+  const fwbId = activeFwbList(cohabitingLife)[0]!.person;
+  const hostBankBefore = cohabitingLife.character.bank;
+  const annualCost = fwbCohabitCost(cohabitingLife);
+  cohabitingLife.year += 1;
+  cohabitingLife.character.age += 1;
+  cohabitingLife.world = newWorld(cohabitingLife.seed, cohabitingLife.year, true);
+  advanceAdultLife(cohabitingLife);
+  assert.equal(cohabitingLife.character.bank, hostBankBefore - annualCost);
+
+  const nightNotice = cohabitingLife.notices.find((n) => n.details?.kind === 'adult-drama' && n.details.drama === 'fwb-cohabit-night');
+  assert.ok(nightNotice, 'Expected annual 21+ living-together event');
+  cohabitingLife.notices = [nightNotice];
+  const nightPopup = eventPopup(cohabitingLife);
+  assert.equal(nightPopup?.presentation, 'decision');
+  assert.equal(nightPopup?.actions.length, 3);
+  assert.ok(decodeLife(JSON.stringify(cohabitingLife)));
+
+  // Resolve primary passionate choice
+  const encBeforeNight = activeFwbFor(cohabitingLife, fwbId)!.encounters;
+  cohabitingLife = clearNotices(act(cohabitingLife, nightPopup!.actions[0]!.action));
+  assert.equal(activeFwbFor(cohabitingLife, fwbId)!.encounters, encBeforeNight + 1);
+
+  // Stop living together keeps FWB active
+  cohabitingLife = clearNotices(act(cohabitingLife, { type: 'fwb-cohabit-end', person: fwbId }));
+  assert.equal(activeFwbFor(cohabitingLife, fwbId)?.livingTogether, undefined);
+  assert.ok(activeFwbFor(cohabitingLife, fwbId), 'Expected FWB to remain active after moving apart');
+
+  // 3. Partner invites player to live together -> partner covers ALL living costs ($0 to player)!
+  cohabitingLife.notices.unshift({
+    entry: cohabitingLife.journal.length - 1,
+    title: 'Move In Together?',
+    details: { kind: 'adult-drama', drama: 'fwb-cohabit-invite', person: fwbId },
+  });
+  const invitePopup = eventPopup(cohabitingLife);
+  assert.equal(invitePopup?.presentation, 'decision');
+  assert.equal(invitePopup?.title, 'Move In Together?');
+  const bankBeforePartnerHost = cohabitingLife.character.bank;
+  cohabitingLife = clearNotices(act(cohabitingLife, invitePopup!.actions[0]!.action));
+  assert.equal(activeFwbFor(cohabitingLife, fwbId)?.livingTogether?.host, 'partner');
+  assert.equal(cohabitingLife.character.bank, bankBeforePartnerHost, 'Partner host should cost player $0');
+
+  cohabitingLife.year += 1;
+  cohabitingLife.character.age += 1;
+  cohabitingLife.world = newWorld(cohabitingLife.seed, cohabitingLife.year, true);
+  advanceAdultLife(cohabitingLife);
+  assert.equal(cohabitingLife.character.bank, bankBeforePartnerHost, 'Partner covers all annual shared living costs');
+  assert.ok(
+    cohabitingLife.notices.some((n) => n.details?.kind === 'adult-drama' && n.details.drama === 'fwb-cohabit-night'),
+    'Expected annual 21+ event while partner hosts living together',
+  );
+  assert.ok(decodeLife(JSON.stringify(cohabitingLife)));
 });

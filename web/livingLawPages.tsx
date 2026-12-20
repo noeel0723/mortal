@@ -147,7 +147,7 @@ function CivilPage({ life, entry }: { life: Life; entry: CivilCase }) {
     </FlatDirectory>}
     {entry.direction === 'respondent' && !entry.terminal && remaining > 0 && <Button icon="bank" disabled={disabled || life.character.bank < 1} onClick={() => {
       clearMessage();
-      setDraft((Math.min(remaining, life.character.bank) / 100).toFixed(2));
+      setDraft(String(Math.round(Math.min(remaining, life.character.bank) / 100)));
       setExpected(entry.payments.length);
       setDialog('payment');
     }}>Pay Civil Award</Button>}

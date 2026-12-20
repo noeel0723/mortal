@@ -1,9 +1,10 @@
 import { datingIntent } from './dating.ts';
-import { startFwbFromFollowup } from './adultLife.ts';
+import { activeFwbFor, startFwbFromFollowup } from './adultLife.ts';
 import { adultMinimumAge } from '../data/adultLife.ts';
 import { afterpartyFollowupAnswer, afterpartyFollowupPrompt, isAfterpartyFollowup } from './afterpartyStories.ts';
 import { recordNotice } from './eventNotices.ts';
 import { matchesDeclaredLoveInterest } from './identity.ts';
+import { clamp } from './journal.ts';
 import { changeRomance, isActiveRomance, romanceFor } from './love.ts';
 import { ensureNpc, npcRandom, remember } from './npcs.ts';
 import { attraction, closeConnection, communicationEnded, earlyConnection } from './relationships.ts';
@@ -14,6 +15,14 @@ import type { CasualResponse, Contact, Life } from './types.ts';
 export const casualResponses = ['keep-in-touch', 'acquaintances', 'romantic-interest', 'fwb', 'end-contact'] as const;
 
 export function offerCasualFollowup(life: Life, person: Contact, enjoyment: number, afterparty = false) {
+  const existingFwb = activeFwbFor(life, person.id);
+  if (existingFwb) {
+    ensureNpc(life, person).casualContact = 'connected';
+    existingFwb.encounters += 1;
+    existingFwb.lastMeetYear = life.year;
+    existingFwb.chemistry = clamp(existingFwb.chemistry + (enjoyment >= 70 ? 5 : 3));
+    return;
+  }
   if (life.notices.some(({ details }) => details?.kind === 'casual-followup' && details.person === person.id)) return;
   recordNotice(life, 'community', 'After the Encounter',
     afterparty ? afterpartyFollowupPrompt(life, person) : `I wondered what kind of contact, if any, I wanted to keep with ${person.name}.`).details =

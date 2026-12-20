@@ -874,6 +874,8 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     case 'fwb-getaway':
     case 'fwb-rules':
     case 'fwb-dtr':
+    case 'fwb-cohabit-start':
+    case 'fwb-cohabit-end':
     case 'fwb-end':
     case 'adult-vip-nightlife':
     case 'adult-creator-start':

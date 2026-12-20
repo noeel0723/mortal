@@ -1,5 +1,5 @@
 import { eventById } from './data/events.ts';
-import { adultMinimumAge } from './data/adultLife.ts';
+import { adultMinimumAge, fwbCohabitScenes } from './data/adultLife.ts';
 import { activeFwbFor } from './engine/adultLife.ts';
 import { crisisPrCost } from './engine/fame.ts';
 import { petBreedDisplayName, petBreedFor } from './data/petBreeds.ts';
@@ -748,6 +748,65 @@ export function eventPopup(life: Life): EventPopup | undefined {
               { label: 'Date Officially', icon: 'rose', action: reply('primary'), tone: 'primary' },
               { label: 'Keep It Casual', icon: 'fire', action: reply('secondary') },
               { label: 'End FWB', icon: 'exit', action: reply('dismiss'), tone: 'quiet' },
+            ],
+      };
+    }
+    if (detail.drama === 'fwb-cohabit-invite') {
+      return {
+        key: `notice-${notice.entry}`,
+        title: notice.title,
+        titleIcon: 'home',
+        text: entry.text,
+        category: { label: 'After Dark (21+)', icon: 'cocktail' as const },
+        ...(person && {
+          special: 'match' as const,
+          portrait: {
+            gender: person.gender,
+            appearance: person.appearance,
+            name: person.name,
+            age: person.age,
+            role: `${en.age(person.age)} · FWB Partner`,
+          },
+        }),
+        ...(life.character.causeOfDeath || !person?.alive
+          ? { presentation: 'outcome' as const, dismiss }
+          : { presentation: 'decision' as const }),
+        actions: life.character.causeOfDeath || !person?.alive
+          ? [{ label: 'Continue', icon: 'next', action: dismiss }]
+          : [
+              { label: 'Move in (they cover all costs)', icon: 'home', action: reply('primary'), tone: 'primary' },
+              { label: 'Host them at my place instead', icon: 'key', action: reply('secondary') },
+              { label: 'Keep separate places', icon: 'decline', action: reply('dismiss'), tone: 'quiet' },
+            ],
+      };
+    }
+    if (detail.drama === 'fwb-cohabit-night') {
+      const scene = fwbCohabitScenes[(detail.scene ?? 0) % fwbCohabitScenes.length]!;
+      return {
+        key: `notice-${notice.entry}`,
+        title: notice.title,
+        titleIcon: 'fire',
+        text: entry.text,
+        category: { label: 'After Dark (21+)', icon: 'cocktail' as const },
+        ...(person && {
+          special: 'match' as const,
+          portrait: {
+            gender: person.gender,
+            appearance: person.appearance,
+            name: person.name,
+            age: person.age,
+            role: `${en.age(person.age)} · Living Together (FWB)`,
+          },
+        }),
+        ...(life.character.causeOfDeath || !person?.alive
+          ? { presentation: 'outcome' as const, dismiss }
+          : { presentation: 'decision' as const }),
+        actions: life.character.causeOfDeath || !person?.alive
+          ? [{ label: 'Continue', icon: 'next', action: dismiss }]
+          : [
+              { label: scene.primaryLabel, icon: 'fire', action: reply('primary'), tone: 'primary' },
+              { label: scene.secondaryLabel, icon: 'rose', action: reply('secondary') },
+              { label: scene.dismissLabel, icon: 'rest', action: reply('dismiss'), tone: 'quiet' },
             ],
       };
     }

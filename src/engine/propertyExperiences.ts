@@ -13,6 +13,7 @@ import { romanceFor } from './love.ts';
 import { isHospitalized } from './medicalFunction.ts';
 import { allContacts, isFamily } from './npcs.ts';
 import { activePrison } from './prisonState.ts';
+import { wholeDollarCents } from './pricing.ts';
 import { activeAsset, currentAssetValue, isHouse, isMotorcycle, propertyQuote } from './property.ts';
 import type { OwnedAsset } from './property.ts';
 import { relationshipMemory, successfulContact } from './relationships.ts';
@@ -26,7 +27,7 @@ export function houseAmenityQuote(life: Life, asset: OwnedAsset, amenity: HouseA
   const spec = houseAmenitySpecs[amenity];
   if (!listing || !spec) return 0;
   const localPrice = propertyQuote(life, listing, asset.city).price;
-  return Math.max(spec.minCost, Math.round(localPrice * spec.costRate));
+  return Math.max(spec.minCost, wholeDollarCents(Math.round(localPrice * spec.costRate)));
 }
 
 export function houseAddAmenityIssue(life: Life, id: string, amenity: HouseAmenityId): string | null {
