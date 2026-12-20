@@ -1,6 +1,7 @@
 import { venueFor } from '../data/localVenues.ts';
 import { cityIdFor } from '../data/geography.ts';
 import { policyForCity } from '../data/nationalPolicies.ts';
+import { activeFwbFor } from './adultLife.ts';
 import { changeBond, relationshipResult, relationshipSnapshot } from './activityEffects.ts';
 import { recordNotice } from './eventNotices.ts';
 import { startIllness } from './health.ts';
@@ -89,6 +90,7 @@ export function vacationDecision(life: Life) {
   const nightclub = venueFor(city, 'nightclub').name;
   const clinic = venueFor(city, trip.scenario === 'accident' ? 'hospital' : 'clinic').name;
   const company = trip.companions[0]?.name;
+  const isFwbTrip = trip.plan.group === 'fwb';
   const drinksAllowed = life.character.age >= policyForCity(city).legal.alcohol;
   const options: Record<VacationScenario, Experience> = {
     sightseeing: { title: 'A City to See', text: `I had an open morning to see ${city}.`, engage: 'Explore on foot', alternate: 'Take an easier route',
@@ -109,9 +111,16 @@ export function vacationDecision(life: Life) {
       backup: `I left the music behind and got an early night in ${city}.`, extra: 420 },
     romance: { title: 'An Unexpected Connection', text: `I had time to meet someone at ${cafe.name} before leaving ${city}.`, engage: 'Chat and see if there’s a spark', alternate: 'Enjoy the café alone',
       icon: 'rose', primary: `I stopped in at ${cafe.name} and made room for conversation.`, backup: `I had a quiet visit to ${cafe.name} on my own.` },
-    bonding: { title: 'Time Together', text: `${company} suggested getting a meal together at ${restaurant}.`, engage: 'Share a meal', alternate: 'Take a quiet break',
+    bonding: isFwbTrip ? {
+      title: 'Getaway Chemistry', text: `${company} suggested dinner at ${restaurant} followed by a private night in.`,
+      engage: 'Spend the night together', alternate: 'Keep it relaxed', icon: 'rose',
+      primary: `${company} and I shared dinner at ${restaurant} and spent a memorable night together in ${city}.`,
+      backup: `${company} and I kept the evening low-key back at our place in ${city}.`,
+    } : {
+      title: 'Time Together', text: `${company} suggested getting a meal together at ${restaurant}.`, engage: 'Share a meal', alternate: 'Take a quiet break',
       icon: 'together', primary: `${company} and I made time for a long meal at ${restaurant}.`,
-      backup: `${company} and I chose a quiet break in ${city} instead of going out again.` },
+      backup: `${company} and I chose a quiet break in ${city} instead of going out again.`,
+    },
     delay: { title: 'Flight Delay', text: `My flight home from ${city} was delayed.`, engage: 'Ask to be rebooked', alternate: 'Wait for the flight',
       icon: 'calendar', primary: `I asked the airline to rebook my flight from ${city} and finally made it home.`,
       backup: `I spent hours waiting for my flight from ${city} before it was ready to leave.`, trouble: true },
@@ -219,6 +228,11 @@ export function finishVacation(life: Life, choice: string, stop?: string) {
     const before = relationshipSnapshot(life, person);
     if (!earlierTrips && firstStop) changeBond(person, satisfaction ? { affection: 2, trust: 2, familiarity: 1 } :
       trip.scenario === 'disagreement' ? { affection: -2, trust: -1, resentment: 2 } : {}, 1);
+    const fwb = firstStop ? activeFwbFor(life, person.id) : undefined;
+    if (fwb) {
+      fwb.lastMeetYear = life.year;
+      fwb.chemistry = Math.min(100, Math.max(0, fwb.chemistry + (satisfaction ? 5 : trip.scenario === 'disagreement' ? -3 : 0)));
+    }
     trackConnection(life, person.id, 'vacation');
     remember(life, person, trip.scenario === 'disagreement' && !satisfaction ? story :
       `Shared a ${trip.plan.days}-day trip to ${city} with me.`, !satisfaction && trip.scenario === 'disagreement');

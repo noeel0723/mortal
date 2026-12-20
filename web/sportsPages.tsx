@@ -17,6 +17,7 @@ import { activeCombatCareer, combatRecordText } from '../src/engine/combat';
 import { activePoliticalOffice } from '../src/engine/politics';
 import { activeSyndicate } from '../src/engine/syndicate';
 import { syndicateRankSpecs } from '../src/data/syndicate';
+import { activeService, serviceHeadline } from '../src/engine/service';
 import { disciplineSpecs } from '../src/data/combat';
 import type { Life } from '../src/engine/types';
 import { money } from '../src/i18n/en';
@@ -41,12 +42,15 @@ export function SpecialCareersPage({ life, go }: { life: Life; go: Navigate }) {
   const combatCareer = activeCombatCareer(life);
   const politicalOffice = activePoliticalOffice(life);
   const syndicate = activeSyndicate(life);
+  const service = activeService(life);
   const activeSport = footballContract ?? basketballContract;
   const activeHeadline = politicalOffice
     ? `${politicalOffice.title} (Approval ${politicalOffice.approval}%)`
     : syndicate
       ? `${syndicateRankSpecs[syndicate.rank].title} · ${syndicate.familyName}`
-      : company
+      : service
+        ? serviceHeadline(service)
+        : company
       ? `CEO · ${company.name}`
       : fameTrack && life.fame
         ? `${fameTierLabel(life.fame.fame)} · ${fameTrackCatalog[fameTrack].name}`
@@ -122,6 +126,15 @@ export function SpecialCareersPage({ life, go }: { life: Life; go: Navigate }) {
           : 'Join a local syndicate and climb from Associate to Godfather.'}
         chevron
         onClick={() => go('syndicate')}
+      />
+      <MenuRow
+        icon={service?.kind === 'agency' ? 'spy' : 'medal'}
+        title="Military & Secret Agency"
+        detail={service
+          ? `${serviceHeadline(service)} · ${money(service.salary)}/yr`
+          : 'Enlist in the Armed Forces or join your nation’s Secret Agency.'}
+        chevron
+        onClick={() => go('service')}
       />
     </FlatDirectory>
   </>;

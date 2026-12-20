@@ -7,6 +7,7 @@ import { partnerAssetShare, playerJointSavings } from './household.ts';
 import { investmentPrice, tradeInvestment } from './investments.ts';
 import { applyForLoan, bankAvailability, repayLoan, respondToLoan, transferSavings } from './banking.ts';
 import { playerBusinessEquity } from './business.ts';
+import { luxuryFleetValue } from './luxury.ts';
 import type { Life } from './types.ts';
 import type { InstrumentId, WealthAction, WealthState, WealthValue } from './wealthTypes.ts';
 
@@ -39,6 +40,7 @@ export function estate(life: Life): WealthValue {
     if (assetById.get(asset.id)?.kind === 'houses') property += value;
     else vehicles += value;
   }
+  vehicles += luxuryFleetValue(life);
   const cash = life.character.bank;
   const savings = life.wealth.savings + playerJointSavings(life);
   const portfolio = Object.entries(life.wealth.portfolio).reduce((sum, [id, holding]) =>

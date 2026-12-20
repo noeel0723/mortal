@@ -6,7 +6,7 @@ export const vacationEventLimit = { 3: 1, 7: 2, 14: 3, 30: 4 } as const;
 export const vacationTransport = ['road', 'train', 'flight'] as const;
 export const flightClasses = ['economy', 'business', 'first'] as const;
 export const accommodationTiers = ['budget', 'standard', 'luxury'] as const;
-export const companionGroups = ['solo', 'partner', 'friends', 'family'] as const;
+export const companionGroups = ['solo', 'partner', 'fwb', 'friends', 'family'] as const;
 export const vacationScenarios = ['sightseeing', 'food', 'shopping', 'explore', 'cafe', 'meet', 'nightlife', 'romance',
   'bonding', 'delay', 'luggage', 'illness', 'expense', 'accident', 'disagreement'] as const;
 export const tripLimit = 2;

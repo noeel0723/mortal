@@ -2,6 +2,7 @@ import { countryOf, isCity, isCountryId, residenceLocation } from '../data/geogr
 import type { CountryId } from '../data/geography.ts';
 import { policyForCity, policyForCountry } from '../data/nationalPolicies.ts';
 import { vacationRoute } from '../data/travelRoutes.ts';
+import { activeFwbFor } from './adultLife.ts';
 import { activeCaseIssue } from './justice.ts';
 import { activeNpcCustody, caregiverAvailable, internationalLegalIssue, legalCaregivers } from './legalStatus.ts';
 import { communicationEnded, activeFor, takingSpace } from './relationships.ts';
@@ -117,7 +118,9 @@ export function vacationCompanions(life: Life, group: VacationPlan['group']) {
   if (group === 'solo') return [];
   return allContacts(life).filter((person) => person.alive && !activeNpcCustody(life, person.id) && hasMetPlayer(life, person.id) &&
     person.city === life.character.city && !communicationEnded(life, person.id) && !takingSpace(life, person.id) &&
-    (group === 'partner' ? activeFor(life, person.id) : group === 'family' ? isFamily(life, person.id) :
+    (group === 'partner' ? activeFor(life, person.id) :
+      group === 'fwb' ? Boolean(activeFwbFor(life, person.id)) :
+      group === 'family' ? isFamily(life, person.id) :
       'friend' in person && person.friend && !npcProfile(life, person).formerFriend));
 }
 
@@ -132,8 +135,10 @@ function companionDecision(life: Life, person: Contact, plan: VacationPlan, shar
   const { sociability, riskTolerance, loyalty, discipline } = profile.traits;
   const interests = profile.interests.some((interest) => /food|music|art|outdoor|travel|history/i.test(interest));
   const preference = person.bond.trust * .33 + person.bond.affection * .30 + loyalty * .15 + sociability * .12 + riskTolerance * .10;
+  const fwb = plan.group === 'fwb' ? activeFwbFor(life, person.id) : undefined;
+  const fwbBoost = fwb ? Math.round((fwb.chemistry - 40) / 3) : 0;
   const obligations = plan.days >= 14 && (profile.status === 'employed' || profile.status === 'student') ? discipline / 12 : 0;
-  const willingness = preference + (interests ? 6 : 0) - obligations - (plan.days === 30 ? 9 : 0);
+  const willingness = preference + (interests ? 6 : 0) + fwbBoost - obligations - (plan.days === 30 ? 9 : 0);
   if (npcRandom(life, `${key}:${person.id}`, life.year).integer(23, 66) > willingness) {
     return { response: 'declined', reason: 'They would prefer a different trip.' } as const;
   }

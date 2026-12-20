@@ -5,6 +5,7 @@ import { legacyLifestylePage } from '../src/lifestyleView';
 import { playSfx, setAudioMuted } from './audio';
 import { useGame } from './browserStore';
 import { Achievements, CustomLife, NewLife, SavedLives, Settings, Welcome } from './menu';
+import { CemeteryPage } from './cemeteryPages';
 import { Play } from './play';
 import { pageTitles } from './playPages';
 import type { GamePage } from './playPages';
@@ -87,6 +88,8 @@ export function App() {
     content = <CustomLife start={(profile) => void begin(profile)} cancel={() => navigate()} />;
   } else if (section === 'saves') {
     content = <SavedLives open={enter} />;
+  } else if (section === 'cemetery') {
+    content = <CemeteryPage open={enter} />;
   } else if (section === 'achievements' || section === 'settings') {
     content = <main className="inner" id="main">
       <Heading title={section === 'achievements' ? 'Achievements' : 'Settings'} />

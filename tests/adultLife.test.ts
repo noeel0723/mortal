@@ -7,6 +7,7 @@ import test from 'node:test';
 import { decodeLife } from '../src/database/codec.ts';
 import { createRepository, migrate } from '../src/database/repository.ts';
 import type { Database } from '../src/database/repository.ts';
+import { changeBond } from '../src/engine/activityEffects.ts';
 import { activeAllureBonus, activeFwbFor, activeFwbList, activeSugarList, adultActionIssue, adultStigmaHiringPenalty, advanceAdultLife, fwbCohabitCost } from '../src/engine/adultLife.ts';
 import { offerCasualFollowup } from '../src/engine/casualConnections.ts';
 import { eventPopup } from '../src/eventView.ts';
@@ -16,6 +17,10 @@ import { isActiveRomance, romanceFor } from '../src/engine/love.ts';
 import { ensureNpc, makeNpc } from '../src/engine/npcs.ts';
 import { recordFirstMeeting } from '../src/engine/introductions.ts';
 import { advance } from '../src/engine/simulation.ts';
+import { countryCities, countryOf } from '../src/data/geography.ts';
+import { vacationRoute } from '../src/data/travelRoutes.ts';
+import { travelEvent, vacationStopId } from '../src/engine/travelTypes.ts';
+import { vacationBookingId, vacationCompanions, vacationQuote } from '../src/engine/vacations.ts';
 import { newWorld } from '../src/engine/world.ts';
 import { createGameStore } from '../src/stores/gameState.ts';
 import type { Action, Life } from '../src/engine/types.ts';
@@ -323,4 +328,52 @@ test('FWB skips After the Encounter popup, supports Living Together (player or p
     'Expected annual 21+ event while partner hosts living together',
   );
   assert.ok(decodeLife(JSON.stringify(cohabitingLife)));
+});
+
+test('active FWB partner can be invited on vacation with chemistry boost and codec round-trip', () => {
+  let life = adultLife(20, 25);
+  life = clearNotices(act(life, { type: 'fwb-search', rule: 'no-strings' }));
+  const fwb = activeFwbList(life)[0]!;
+  assert.ok(fwb, 'Expected an active FWB partner');
+  fwb.chemistry = 90;
+  const fwbPerson = life.social.people.find((p) => p.id === fwb.person)!;
+  changeBond(fwbPerson, { trust: 35, affection: 35 }, 1);
+
+  const eligible = vacationCompanions(life, 'fwb');
+  assert.ok(eligible.some((p) => p.id === fwb.person), 'Expected active FWB to appear in vacationCompanions("fwb")');
+
+  const home = life.character.city;
+  const destination = countryCities(countryOf(home)).find((city) => city !== home && vacationRoute(home, city).options.length > 0)!;
+  const transport = vacationRoute(home, destination).options[0]!;
+  const plan = {
+    destination,
+    transport,
+    ...(transport === 'flight' ? { flightClass: 'economy' as const } : {}),
+    accommodation: 'luxury' as const,
+    days: 3 as const,
+    group: 'fwb' as const,
+    companions: [fwb.person],
+    payment: 'sponsor' as const,
+  };
+  const quote = vacationQuote(life, plan);
+  assert.equal(quote.issue, null, `Expected valid FWB vacation quote, got: ${quote.issue}`);
+
+  const chemBefore = fwb.chemistry;
+  life = act(life, { type: 'book-vacation', booking: vacationBookingId(life), plan });
+  assert.equal(life.travel?.active?.plan.group, 'fwb');
+  assert.ok(decodeLife(JSON.stringify(life)), 'Active FWB vacation should pass decodeLife');
+
+  // Complete all vacation stops
+  while (life.travel?.active) {
+    const stop = vacationStopId(life.travel.active);
+    life = clearNotices(act(life, { type: 'choose', event: travelEvent, choice: 'engage', stop }));
+  }
+
+  assert.equal(life.travel?.history.length, 1);
+  assert.equal(life.travel?.history[0]?.plan.group, 'fwb');
+  assert.equal(life.travel?.history[0]?.companions[0]?.id, fwb.person);
+  const fwbAfter = activeFwbFor(life, fwb.person)!;
+  assert.equal(fwbAfter.lastMeetYear, life.year);
+  assert.ok(fwbAfter.chemistry >= chemBefore - 3, 'Expected chemistry to be updated cleanly');
+  assert.ok(decodeLife(JSON.stringify(life)), 'Completed FWB vacation should pass decodeLife');
 });

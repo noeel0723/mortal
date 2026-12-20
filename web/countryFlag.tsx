@@ -1,7 +1,9 @@
+import { useId } from 'react';
 import type { CountryId } from '../src/data/geography';
 
 export function CountryFlag({ countryId, label }: { countryId: CountryId; label: string }) {
-  const clipId = `flag-clip-${countryId}`;
+  const uid = useId().replace(/:/g, '');
+  const clipId = `flag-clip-${countryId}-${uid}`;
   return (
     <svg
       className="profile-country-flag"

@@ -3,6 +3,7 @@ import { cityInfo, countries, countryCities, countryIds, countryOf, isCountryId 
 import type { City, CountryId } from '../src/data/geography';
 import { venueFor } from '../src/data/localVenues';
 import { vacationRoute } from '../src/data/travelRoutes';
+import { activeFwbList } from '../src/engine/adultLife';
 import { characterName } from '../src/engine/personNames';
 import { travelMarket } from '../src/engine/travelEconomy';
 import { activeCitizenships, citizenships, isCitizen } from '../src/engine/residency';
@@ -12,7 +13,7 @@ import { passportFor, passportQuote, passportStatus, vacationBookingId, vacation
 import type { Life } from '../src/engine/types';
 import { money } from '../src/i18n/en';
 import { useGame } from './browserStore';
-import { countryFlagEmoji } from './countryFlags';
+import { CountryFlag } from './countryFlag';
 import { DetailDialog } from './detailDialog';
 import { CatalogProfile, FlatDirectory, MenuRow } from './playDirectory';
 import type { Navigate } from './playPages';
@@ -20,6 +21,13 @@ import { Button, Feedback, Icon, Rows } from './ui';
 
 type VacationPageId = 'vacation' | 'passport' | 'domestic-vacation' | 'international-vacation' | 'vacation-destination' | 'travel-history';
 const transportLabels = { road: 'Road Trip', train: 'Train', flight: 'Flight' };
+const companionGroupLabels: Record<VacationPlan['group'], string> = {
+  solo: 'Solo',
+  partner: 'Partner',
+  fwb: 'FWB',
+  friends: 'Friends',
+  family: 'Family',
+};
 const capitalize = (value: string) => `${value.charAt(0).toUpperCase()}${value.slice(1)}`;
 
 function PassportPage({ life }: { life: Life }) {
@@ -78,13 +86,14 @@ function BookingDialog({ life, city, close }: { life: Life; city: City; close: (
       accommodation: 'budget', days: 3, group: minor ? 'family' : 'solo', companions: [], payment: minor ? 'sponsor' : 'split' };
   });
   const candidates = vacationCompanions(life, plan.group);
+  const availableGroups = companionGroups.filter((group) => group !== 'fwb' || life.character.age >= 21 || activeFwbList(life).length > 0);
   const quote = vacationQuote(life, plan);
   const selectionIssue = plan.group !== 'solo' && !plan.companions.length ?
     candidates.length ? 'Select who you want to invite.' : 'No eligible companions are available in your city.' : null;
   const issue = selectionIssue ?? quote.issue;
   const alone = plan.group === 'solo';
   return <DetailDialog title={`Vacation in ${city}`}
-    description={`Plan your trip from ${life.character.city} to ${city}, ${countries[countryOf(city)].name}. Review the fare and who can come before booking.`} eventCategory="Travel" titleIcon={<Icon name={countryFlagEmoji(countryOf(city))} />} variant="activity" dismissDisabled={busy} onDismiss={() => { if (!busy) close(); }}>
+    description={`Plan your trip from ${life.character.city} to ${city}, ${countries[countryOf(city)].name}. Review the fare and who can come before booking.`} eventCategory="Travel" titleIcon={<CountryFlag countryId={countryOf(city)} label={countries[countryOf(city)].name} />} variant="activity" dismissDisabled={busy} onDismiss={() => { if (!busy) close(); }}>
     <form className="activity-form field-grid" onSubmit={(event) => {
       event.preventDefault();
       if (!busy && !issue) void dispatch({ type: 'book-vacation', booking, plan }).then((ok) => { if (ok) close(); });
@@ -105,9 +114,9 @@ function BookingDialog({ life, city, close }: { life: Life; city: City; close: (
       <p>Up to {vacationEventLimit[plan.days]} {plan.days === 3 ? 'experience' : 'experiences'} during this trip.</p>
       <label>Travel companions<select value={plan.group} onChange={(event) =>
         setPlan({ ...plan, group: event.target.value as VacationPlan['group'], companions: [] })}>
-        {companionGroups.map((group) => <option key={group} value={group}>{capitalize(group)}</option>)}</select></label>
+        {availableGroups.map((group) => <option key={group} value={group}>{companionGroupLabels[group]}</option>)}</select></label>
       {!alone && candidates.length > 0 && <fieldset className="vacation-companions">
-        <legend>Invite {plan.group === 'partner' ? 'one partner' : `up to ${companionLimit} people`}</legend>
+        <legend>Invite {plan.group === 'partner' ? 'one partner' : plan.group === 'fwb' ? `up to ${companionLimit} FWB partners` : `up to ${companionLimit} people`}</legend>
         {candidates.map(({ id, name }) => {
           const checked = plan.companions.includes(id);
           const response = quote.companions?.find(({ person }) => person.id === id);
@@ -145,7 +154,7 @@ function Destinations({ life, country }: { life: Life; country: CountryId }) {
         const market = travelMarket(life, destination);
         const description = cityInfo(destination).description;
         const cafe = venueFor(destination, 'cafe').name;
-        return <MenuRow key={destination} icon="location" title={destination} opensDialog disabled={busy || !!life.character.causeOfDeath}
+        return <MenuRow key={destination} avatar={<CountryFlag countryId={country} label={countries[country].name} />} title={destination} opensDialog disabled={busy || !!life.character.causeOfDeath}
           detail={`${description} Stop by ${cafe}. Cost of living ${Math.round(market.cost / 100)} · Quality of life ${market.qualityOfLife}/100`}
           onClick={() => { clearMessage(); selectCity(destination); }} />;
       })}
@@ -174,7 +183,7 @@ function TravelHistoryDialog({ life, close }: { life: Life; close: () => void })
       {!!trips.length && <div className="travel-history-list">
         {[...trips].reverse().map((trip) => <section className="travel-history-entry" key={trip.id}>
           <h3 className="travel-history-entry-title">
-            <Icon name={countryFlagEmoji(trip.destination.countryId)} />
+            <CountryFlag countryId={trip.destination.countryId} label={countries[trip.destination.countryId].name} />
             <span>{trip.destination.city}, {countries[trip.destination.countryId].name}</span>
           </h3>
           <Rows items={[
@@ -208,14 +217,14 @@ export function VacationPage({ life, page, detail, go }: { life: Life; page: Vac
     case 'vacation-destination': return isCountryId(destination) && destination !== home ? <Destinations life={life} country={destination} /> :
       <p className="play-empty">Choose a country from International Vacation.</p>;
     case 'international-vacation': return <FlatDirectory label="International destinations">
-      {countryIds.filter((country) => country !== home).map((country) => <MenuRow key={country} icon={countryFlagEmoji(country)} title={countries[country].name}
+      {countryIds.filter((country) => country !== home).map((country) => <MenuRow key={country} avatar={<CountryFlag countryId={country} label={countries[country].name} />} title={countries[country].name}
         detail={`${countryCities(country).length} destinations`} chevron onClick={() => go('vacation-destination', origin ? `${country}~${origin}` : country)} />)}
     </FlatDirectory>;
     case 'travel-history':
     case 'vacation': return <>
       <FlatDirectory label="Vacation menu">
         <MenuRow icon="passport" title="Passport" detail={passportStatus(life)} chevron onClick={() => go('passport', origin)} />
-        <MenuRow icon="train" title="Domestic Vacation" detail={`Visit another city in ${countries[home].name}`} chevron onClick={() => go('domestic-vacation', origin)} />
+        <MenuRow avatar={<CountryFlag countryId={home} label={countries[home].name} />} title="Domestic Vacation" detail={`Visit another city in ${countries[home].name}`} chevron onClick={() => go('domestic-vacation', origin)} />
         <MenuRow icon="vacation" title="International Vacation" detail="Visit another country" chevron onClick={() => go('international-vacation', origin)} />
         <MenuRow icon="history" title="Travel History" detail={tripCount ? `${tripCount} completed ${tripCount === 1 ? 'trip' : 'trips'}` : 'Review your completed trips'}
           opensDialog onClick={() => setHistoryOpen(true)} />

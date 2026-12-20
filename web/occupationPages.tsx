@@ -23,6 +23,8 @@ import { activePoliticalOffice, politicsWeeklyHours } from '../src/engine/politi
 import { officeSpecs } from '../src/data/politics';
 import { activeSyndicate, syndicateWeeklyHours } from '../src/engine/syndicate';
 import { syndicateRankSpecs } from '../src/data/syndicate';
+import { activeService, serviceHeadline } from '../src/engine/service';
+import { activeRoyalty, royalDisplayTitle } from '../src/engine/royalty';
 import { isSchoolStage } from '../src/engine/school';
 import type { Life } from '../src/engine/types';
 import { money } from '../src/i18n/en';
@@ -91,11 +93,14 @@ export function OccupationPage({ life, go }: { life: Life; go: Navigate }) {
   const combat = activeCombatCareer(life);
   const politicalOffice = activePoliticalOffice(life);
   const syndicate = activeSyndicate(life);
+  const service = activeService(life);
+  const royalty = activeRoyalty(life);
+  const royalTitle = royalDisplayTitle(life);
   const academy = life.sports?.football?.academy;
   const academyClub = academy && footballClub(academy.club);
   const basketYouth = life.sports?.basketball?.youth;
   const basketYouthTeam = basketYouth && basketballTeam(basketYouth.team);
-  const hasSchedule = !!(enrollment || job || athlete || company || fameTrack || combat || politicalOffice || syndicate);
+  const hasSchedule = !!(enrollment || job || athlete || company || fameTrack || combat || politicalOffice || syndicate || service || royalty);
   const career = careerCard(life);
   const institution = enrollment && institutionCard(life, enrollment);
   const school = enrollment && isSchoolStage(enrollment.level);
@@ -110,6 +115,7 @@ export function OccupationPage({ life, go }: { life: Life; go: Navigate }) {
     combat ? 'Retire from Combat Sports before pursuing a regular job.' :
     politicalOffice ? 'Resign from public office before taking a regular job.' :
     syndicate ? 'Leave your syndicate before taking a regular job.' :
+    service ? 'Retire from government service before taking a regular job.' :
     life.character.age < age ? `Available from age ${age}.` :
     !job && !life.career.seeking ? seekIssue : life.career.retiredYear !== null ? 'You have retired.' : null;
   const fullTimeIssue = jobIssue(fullTimeAge);
@@ -161,6 +167,24 @@ export function OccupationPage({ life, go }: { life: Life; go: Navigate }) {
           chevron onClick={() => go('syndicate', 'career')}>
           <PageMeter label="Standing" value={syndicate.standing} tone="metric" />
         </MenuRow>}
+        {royalty && royalTitle && <MenuRow icon="crown"
+          title={`${royalTitle} · ${royalty.houseName}`}
+          detail={life.character.age >= 18 ? `${money(royalty.stipendAnnual)}/yr stipend` : 'Royal Birthright'}
+          chevron onClick={() => go('royalty', 'career')}>
+          <PageMeter label="Respect" value={royalty.respect} tone="metric" />
+        </MenuRow>}
+        {service && <MenuRow icon={service.kind === 'agency' ? 'spy' : 'medal'}
+          title={serviceHeadline(service)}
+          detail={service.kind === 'agency'
+            ? `Codename "${service.codename}" · ${money(service.salary)}/yr`
+            : `${service.deployments} deployments · ${money(service.salary)}/yr`}
+          chevron onClick={() => go('service', 'career')}>
+          <PageMeter
+            label={service.kind === 'agency' ? 'Standing' : 'Performance'}
+            value={service.kind === 'agency' ? service.standing : service.performance}
+            tone="metric"
+          />
+        </MenuRow>}
         {academy && academyClub && <MenuRow icon="football" title={`${academyClub.name} Youth Academy`}
           chevron onClick={() => go('football-academy', 'career')}>
           <PageMeter label="Development" value={academy.rating} />
@@ -173,12 +197,13 @@ export function OccupationPage({ life, go }: { life: Life; go: Navigate }) {
         {hasSchedule && <MenuRow icon="calendar" title="Schedule" opensDialog onClick={() => showSchedule(true)}>
           <span className="occupation-stress"><PageMeter label="Stress" value={life.character.attributes.stress} /></span>
         </MenuRow>}
+        {job && <MenuRow icon="career" title="Career Details" opensDialog onClick={() => go('career-info')} />}
       </FlatDirectory>
     </section>
     <section className="occupation-group">
       <h2>Work and education</h2>
       <FlatDirectory label="Work and education options">
-        <MenuRow icon="trophy" title="Special Careers" detail="Business, fame, sports, politics & syndicate." chevron onClick={() => go('special-careers')} />
+        <MenuRow icon="trophy" title="Special Careers" detail="Business, fame, sports, politics, syndicate & service." chevron onClick={() => go('special-careers')} />
         <MenuRow icon="hat" title="Freelance Gigs" detail="Find short jobs that pay by the hour." chevron onClick={() => go('freelance-gigs')} />
         <MenuRow icon="search" title="Jobs" detail={fullTimeIssue ?? 'Browse full-time positions.'} chevron
           disabled={busy || !!fullTimeIssue} onClick={() => void browse('jobs')} />
@@ -186,8 +211,6 @@ export function OccupationPage({ life, go }: { life: Life; go: Navigate }) {
           disabled={busy || !!partTimeIssue} onClick={() => void browse('part-time-jobs')} />
         {!enrollment && <MenuRow icon="school" title="Education" detail="Explore programs and review your qualifications."
           chevron onClick={() => go('education', 'career')} />}
-        {job && <MenuRow icon="career" title="Career Details" opensDialog onClick={() => go('career-info')} />}
-        <MenuRow icon="history" title="Career History" detail="Review past jobs and earnings." chevron onClick={() => go('career-history')} />
       </FlatDirectory>
     </section>
     {hasSchedule && scheduleOpen && <ScheduleDialog life={life} close={() => showSchedule(false)} />}

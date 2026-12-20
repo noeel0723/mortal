@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { backgrounds, backgroundLabels, defaultBirthYear, firstBirthYear, lastBirthYear, talents, talentLabels } from '../src/data/veyra';
 import { talentSpecFor } from '../src/data/talents';
+import { birthRoyalOptions } from '../src/data/royalty';
 import { cityCatalog, countries, countryIds, countryOf, isCountryId, residenceLocation } from '../src/data/geography';
 import type { CountryId } from '../src/data/geography';
 import { culturalNames } from '../src/data/npcNames';
 import type { ProfileInput, Talent } from '../src/engine/types';
 import { creationAppearance } from '../src/engine/appearance';
 import { en } from '../src/i18n/en';
-import { readSavedPortraits, useGame } from './browserStore';
+import { readCemeteryRecords, readSavedPortraits, useGame } from './browserStore';
+import { RibbonsCollectionSection } from './cemeteryPages';
+import type { RibbonId } from '../src/data/ribbons';
 import { playSfx, setAudioMuted } from './audio';
 import { CountryFlag } from './countryFlag';
 import { DetailDialog } from './detailDialog';
@@ -49,6 +52,7 @@ export function Welcome({ onOpen, navigate }: { onOpen: (id: string) => void; na
         </div>
         <div className="menu-shortcuts">
           <Button icon="load" kind="quiet" onClick={() => navigate('saves')}>Saved Lives</Button>
+          <Button icon="headstone" kind="quiet" onClick={() => navigate('cemetery')}>Cemetery</Button>
           <Button icon="trophy" kind="quiet" onClick={() => navigate('achievements')}>Achievements</Button>
           <Button icon="settings" kind="quiet" onClick={() => navigate('settings')}>Settings</Button>
         </div>
@@ -92,7 +96,7 @@ function buildRandomDraft(): { profile: ProfileInput; appearance: typeof creatio
   };
 }
 
-type CreatorStep = 'main' | 'name' | 'gender' | 'country' | 'city' | 'talent' | 'appearance' | 'background';
+type CreatorStep = 'main' | 'name' | 'gender' | 'country' | 'city' | 'talent' | 'royalty' | 'appearance' | 'background';
 
 export function NewLife({ start, cancel }: { start: (profile?: ProfileInput) => void; cancel: () => void }) {
   const { ready, busy, problem, clearMessage } = useGame();
@@ -199,8 +203,9 @@ export function NewLife({ start, cancel }: { start: (profile?: ProfileInput) => 
                     : step === 'country' ? 'Country'
                       : step === 'city' ? 'City'
                         : step === 'talent' ? 'Special Talent'
-                          : step === 'appearance' ? 'Appearance'
-                            : 'Background'}
+                          : step === 'royalty' ? 'Royal Status'
+                            : step === 'appearance' ? 'Appearance'
+                              : 'Background'}
               </h1>
             </>
           )}
@@ -262,6 +267,13 @@ export function NewLife({ start, cancel }: { start: (profile?: ProfileInput) => 
                 {talentSpec ? `${talentSpec.emoji} ${talentLabels[profile.talent!]}` : '✨ Select your special talent'}
               </strong>
               {talentSpec && <span>Special Talent</span>}
+            </button>
+
+            <button type="button" className="bl-pill bl-pill--purple" onClick={() => setStep('royalty')}>
+              <strong>
+                👑 {birthRoyalOptions.find((o) => o.id === (profile.royalty ?? null))?.label ?? 'Commoner'}
+              </strong>
+              <span>Royal Status</span>
             </button>
 
             <button type="button" className="bl-pill bl-pill--gold" onClick={() => setStep('appearance')}>
@@ -393,6 +405,25 @@ export function NewLife({ start, cancel }: { start: (profile?: ProfileInput) => 
         </div>
       )}
 
+      {step === 'royalty' && (
+        <div className="bl-creator-body">
+          <p className="bl-creator-subtitle">Choose your royal birthright!</p>
+          <div className="bl-pill-stack">
+            {birthRoyalOptions.map((item, idx) => (
+              <button
+                key={item.label}
+                type="button"
+                className={`bl-pill bl-pill--${item.id === null ? 'blue' : rainbowPalette[(idx + 3) % rainbowPalette.length]}`}
+                onClick={() => { setProfile((c) => ({ ...c, royalty: item.id })); setStep('main'); }}
+              >
+                <strong>{item.id ? `👑 ${item.label}` : item.label}</strong>
+                <span>{item.detail}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {step === 'appearance' && (
         <div className="bl-creator-body">
           <p className="bl-creator-subtitle">Customize your appearance!</p>
@@ -517,12 +548,18 @@ export function Achievements() {
   const saves = useGame((state) => state.saves);
   const slotLife = useGame((state) => state.slot?.life);
   const [hasDynasty, setHasDynasty] = useState(false);
+  const [earnedRibbons, setEarnedRibbons] = useState<Set<RibbonId>>(() => new Set());
   const [selected, setSelected] = useState<{ title: string; detail: string; earned: boolean } | null>(null);
   useEffect(() => {
     let current = true;
-    if (saves.length) void readSavedPortraits().then((result) => {
-      if (current) setHasDynasty([...result.values()].some((item) => (item.generation ?? 1) > 1));
-    }).catch(() => undefined);
+    if (saves.length) {
+      void readSavedPortraits().then((result) => {
+        if (current) setHasDynasty([...result.values()].some((item) => (item.generation ?? 1) > 1));
+      }).catch(() => undefined);
+      void readCemeteryRecords().then((records) => {
+        if (current) setEarnedRibbons(new Set(records.map((entry) => entry.ribbon.id)));
+      }).catch(() => undefined);
+    }
     return () => { current = false; };
   }, [saves]);
   const hasCompany = (slotLife?.business?.companies.length ?? 0) > 0;
@@ -556,6 +593,7 @@ export function Achievements() {
         />
       ))}
     </div>
+    <RibbonsCollectionSection earnedIds={earnedRibbons} />
     {selected && (
       <DetailDialog
         title={selected.title}

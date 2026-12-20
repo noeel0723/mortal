@@ -63,10 +63,17 @@ import { validateCombat } from './combatCodec.ts';
 import { validateSocialMedia } from './socialMediaCodec.ts';
 import { validatePolitics } from './politicsCodec.ts';
 import { validateSyndicate } from './syndicateCodec.ts';
+import { validateService } from './serviceCodec.ts';
+import { validateLuxury } from './luxuryCodec.ts';
+import { validateRoyalty } from './royaltyCodec.ts';
 import { politicalDilemmaKinds } from '../engine/politicsTypes.ts';
 import type { PoliticalDilemmaKind } from '../engine/politicsTypes.ts';
 import { syndicateDilemmaKinds } from '../engine/syndicateTypes.ts';
 import type { SyndicateDilemmaKind } from '../engine/syndicateTypes.ts';
+import { serviceDilemmaKinds } from '../engine/serviceTypes.ts';
+import type { ServiceDilemmaKind } from '../engine/serviceTypes.ts';
+import { royalDilemmaKinds } from '../engine/royaltyTypes.ts';
+import type { RoyalDilemmaKind } from '../engine/royaltyTypes.ts';
 import { maxLegacyYear } from '../engine/legacyTypes.ts';
 
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -147,6 +154,10 @@ function validHealthAndNotices(life: Life) {
       politicalDilemmaKinds.includes(details.dilemma as PoliticalDilemmaKind);
     if (details.kind === 'syndicate-dilemma') return Boolean(life.syndicate) &&
       syndicateDilemmaKinds.includes(details.dilemma as SyndicateDilemmaKind);
+    if (details.kind === 'service-dilemma') return Boolean(life.service) &&
+      serviceDilemmaKinds.includes(details.dilemma as ServiceDilemmaKind);
+    if (details.kind === 'royal-dilemma') return Boolean(life.royalty) &&
+      royalDilemmaKinds.includes(details.dilemma as RoyalDilemmaKind);
     if (details.kind === 'death') {
       if (typeof details.person !== 'string' || typeof details.role !== 'string' || !details.role.trim() || details.role.length > 64 ||
         typeof details.cause !== 'string' || !details.cause.trim() || details.cause.length > 100) return false;
@@ -406,6 +417,9 @@ export function decodeLife(json: string): Life {
   if (!validateSocialMedia(life)) throw new Error('This saved life has invalid social media data.');
   if (!validatePolitics(life)) throw new Error('This saved life has invalid politics or public office data.');
   if (!validateSyndicate(life)) throw new Error('This saved life has invalid syndicate data.');
+  if (!validateService(life)) throw new Error('This saved life has invalid military or agency service data.');
+  if (!validateLuxury(life)) throw new Error('This saved life has invalid luxury lifestyle data.');
+  if (!validateRoyalty(life)) throw new Error('This saved life has invalid royalty data.');
   const retired = life.career.retiredYear;
   if (retired !== null) {
     const sameYearMove = life.international?.moves.find(({ year }) => year === retired);

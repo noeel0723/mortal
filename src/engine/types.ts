@@ -37,6 +37,9 @@ import type { CombatAction, CombatState } from './combatTypes.ts';
 import type { SocialMediaAction, SocialMediaState } from './socialMediaTypes.ts';
 import type { PoliticalDilemmaKind, PoliticsAction, PoliticsState } from './politicsTypes.ts';
 import type { SyndicateAction, SyndicateDilemmaKind, SyndicateState } from './syndicateTypes.ts';
+import type { ServiceAction, ServiceDilemmaKind, ServiceState } from './serviceTypes.ts';
+import type { LuxuryAction, LuxuryState } from './luxuryTypes.ts';
+import type { RoyalDilemmaKind, RoyalRank, RoyaltyAction, RoyaltyState } from './royaltyTypes.ts';
 import type { WalkPlan } from './wellbeing.ts';
 import type { Emoji } from '../theme/tokens.ts';
 import type { City, CityId, Country, CountryId } from '../data/geography.ts';
@@ -71,6 +74,7 @@ export type ProfileInput = {
   background: Background;
   birthYear: number;
   talent: Talent | null;
+  royalty?: RoyalRank | null;
   appearance?: AppearanceChoices;
 };
 
@@ -157,6 +161,8 @@ export type FameCrisisDetails = { kind: 'fame-crisis' };
 export type SportsAwardDetails = { kind: 'sports-award'; sport: 'football' | 'basketball' | 'combat'; award: string; value: number };
 export type PoliticsDilemmaDetails = { kind: 'politics-dilemma'; dilemma: PoliticalDilemmaKind };
 export type SyndicateDilemmaDetails = { kind: 'syndicate-dilemma'; dilemma: SyndicateDilemmaKind };
+export type ServiceDilemmaDetails = { kind: 'service-dilemma'; dilemma: ServiceDilemmaKind };
+export type RoyalDilemmaDetails = { kind: 'royal-dilemma'; dilemma: RoyalDilemmaKind };
 export type PetInteractionDetails = {
   kind: 'pet-interaction';
   pet: string;
@@ -171,7 +177,7 @@ export type NoticeContext = {
 };
 export type LifeNotice = { entry: number; title: string; meter?: ResultMeter; relationships?: RelationshipResult[];
   context?: NoticeContext;
-  details?: DeathDetails | EnjoymentDetails | FamilyDetails | CasualDetails | AdultDramaDetails | FameCrisisDetails | SportsAwardDetails | PoliticsDilemmaDetails | SyndicateDilemmaDetails | PetInteractionDetails | { kind: 'medical-care'; caseId: string } };
+  details?: DeathDetails | EnjoymentDetails | FamilyDetails | CasualDetails | AdultDramaDetails | FameCrisisDetails | SportsAwardDetails | PoliticsDilemmaDetails | SyndicateDilemmaDetails | ServiceDilemmaDetails | RoyalDilemmaDetails | PetInteractionDetails | { kind: 'medical-care'; caseId: string } };
 export type DeathResponse = 'honor' | 'skip' | 'surprise';
 export type EventChoiceResolution = {
   outcome: string;
@@ -246,6 +252,9 @@ export type Life = {
   socialMedia?: SocialMediaState;
   politics?: PoliticsState;
   syndicate?: SyndicateState;
+  service?: ServiceState;
+  luxury?: LuxuryState;
+  royalty?: RoyaltyState;
   journal: JournalEntry[];
   notices: LifeNotice[];
   illnesses: IllnessCase[];
@@ -318,4 +327,7 @@ export type Action =
   | CombatAction
   | SocialMediaAction
   | PoliticsAction
-  | SyndicateAction;
+  | SyndicateAction
+  | ServiceAction
+  | LuxuryAction
+  | RoyaltyAction;

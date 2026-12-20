@@ -13,6 +13,8 @@ import { grandparentsAtBirth, olderSiblingAtBirth } from './familyNetwork.ts';
 import { familySurname, giveFamilyBirthSurname, validBirthSurname } from './familyNames.ts';
 import { newSkills } from './skills.ts';
 import { newWorld } from './world.ts';
+import { createBirthRoyalty } from './royalty.ts';
+import { royalTitleFor } from '../data/royalty.ts';
 import { initialWealth } from './wealth.ts';
 import { creationAppearance, mergeAppearance, validFace } from './appearance.ts';
 import { founderGenetics, inheritPhysicalTraits } from './geneticInheritance.ts';
@@ -140,11 +142,12 @@ export function createLife(seed: number, profile?: ProfileInput, randomGenders: 
   const inherited = custom ? undefined : inheritPhysicalTraits(seed, 'self', birthParents, input.gender);
   const appearance = custom ?? generateNpcAppearanceV2(seed, 'player', { age: 0, gender: input.gender }, inherited?.physical);
   const genetics = inherited?.genetics ?? founderGenetics(appearance, 'customized', birthParents.map(({ id }) => id));
+  const { royalty: birthRoyalty, ...profileCore } = input;
   const life: Life = {
     version: 11,
     seed: seed >>> 0,
     random: random.state,
-    character: { ...input, ...residenceLocation(input.city), ...identity, ...(nameOrder && { nameOrder }), birthSurname: lastName, appearance, genetics, firstName, lastName, age: 0, attributes, bank: 0,
+    character: { ...profileCore, ...residenceLocation(input.city), ...identity, ...(nameOrder && { nameOrder }), birthSurname: lastName, appearance, genetics, firstName, lastName, age: 0, attributes, bank: 0,
       personality, education: 'early', causeOfDeath: null },
     year: input.birthYear,
     family: birthParents,
@@ -193,5 +196,10 @@ export function createLife(seed: number, profile?: ProfileInput, randomGenders: 
   ].filter(Boolean).join(' ');
   if (relatives) record(life, 'family', relatives);
   childhoodPetsAtBirth(life);
+  if (birthRoyalty) {
+    life.royalty = createBirthRoyalty(life, birthRoyalty);
+    const title = royalTitleFor(life.royalty.country, birthRoyalty, life.character.gender);
+    record(life, 'family', `I was born into ${life.royalty.houseName} as ${title}.`);
+  }
   return life;
 }

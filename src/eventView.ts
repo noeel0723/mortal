@@ -1129,6 +1129,81 @@ export function eventPopup(life: Life): EventPopup | undefined {
       actions,
     };
   }
+  if (notice.details?.kind === 'service-dilemma') {
+    const { dilemma } = notice.details;
+    const isAgency = dilemma === 'double-agent' || dilemma === 'blown-cover';
+    const actions: EventPopup['actions'] = dilemma === 'deployment-crisis'
+      ? [
+        { label: 'Lead the charge', icon: 'medal', action: { type: 'service-dilemma', dilemma, choice: 'primary' } },
+        { label: 'Hold formation', icon: 'shield', action: { type: 'service-dilemma', dilemma, choice: 'secondary' } },
+        { label: 'Call air support', icon: 'vacation', action: { type: 'service-dilemma', dilemma, choice: 'tertiary' } },
+      ]
+      : dilemma === 'command-order'
+        ? [
+          { label: 'Obey orders', icon: 'accept', action: { type: 'service-dilemma', dilemma, choice: 'primary' } },
+          { label: 'Question quietly', icon: 'talk', action: { type: 'service-dilemma', dilemma, choice: 'secondary' } },
+          { label: 'Report to inspector', icon: 'court', action: { type: 'service-dilemma', dilemma, choice: 'tertiary' } },
+        ]
+        : dilemma === 'agency-recruit'
+          ? [
+            { label: 'Accept covert transfer', icon: 'spy', action: { type: 'service-dilemma', dilemma, choice: 'primary' } },
+            { label: 'Stay with my unit', icon: 'shield', action: { type: 'service-dilemma', dilemma, choice: 'secondary' } },
+          ]
+          : dilemma === 'double-agent'
+            ? [
+              { label: 'Accept bribe & leak file', icon: 'bank', action: { type: 'service-dilemma', dilemma, choice: 'primary' } },
+              { label: 'Feed forged intel (double-cross)', icon: 'spy', action: { type: 'service-dilemma', dilemma, choice: 'secondary' } },
+              { label: 'Report handler to HQ', icon: 'accept', action: { type: 'service-dilemma', dilemma, choice: 'tertiary' } },
+            ]
+            : [
+              { label: 'Slip away silently', icon: 'exit', action: { type: 'service-dilemma', dilemma, choice: 'primary' } },
+              { label: 'Neutralize the threat', icon: 'fist', action: { type: 'service-dilemma', dilemma, choice: 'secondary' } },
+              { label: 'Request HQ extraction', icon: 'vacation', action: { type: 'service-dilemma', dilemma, choice: 'tertiary' } },
+            ];
+    return {
+      presentation: 'decision',
+      key: `notice-${notice.entry}`,
+      title: notice.title,
+      titleIcon: isAgency ? 'spy' : 'medal',
+      text: entry.text,
+      category: isAgency ? { label: 'Secret Agency', icon: 'spy' } : { label: 'Military', icon: 'medal' },
+      actions,
+    };
+  }
+  if (notice.details?.kind === 'royal-dilemma') {
+    const { dilemma } = notice.details;
+    const actions: EventPopup['actions'] = dilemma === 'royal-scandal'
+      ? [
+        { label: 'Issue formal apology', icon: 'accept', action: { type: 'royalty-dilemma', dilemma, choice: 'primary' } },
+        { label: 'Deny & sue tabloids', icon: 'court', action: { type: 'royalty-dilemma', dilemma, choice: 'secondary' } },
+        { label: 'Laugh it off boldly', icon: 'sparkle', action: { type: 'royalty-dilemma', dilemma, choice: 'tertiary' } },
+      ]
+      : dilemma === 'palace-intrigue'
+        ? [
+          { label: 'Outmaneuver diplomatically', icon: 'thoughts', action: { type: 'royalty-dilemma', dilemma, choice: 'primary' } },
+          { label: 'Strip court privileges', icon: 'crown', action: { type: 'royalty-dilemma', dilemma, choice: 'secondary' } },
+          { label: 'Host a unity summit', icon: 'support', action: { type: 'royalty-dilemma', dilemma, choice: 'tertiary' } },
+        ]
+        : dilemma === 'public-protest'
+          ? [
+            { label: 'Donate stipend to charity', icon: 'gift', action: { type: 'royalty-dilemma', dilemma, choice: 'primary' } },
+            { label: 'Address the nation live', icon: 'megaphone', action: { type: 'royalty-dilemma', dilemma, choice: 'secondary' } },
+            { label: 'Ignore the crowd', icon: 'decline', action: { type: 'royalty-dilemma', dilemma, choice: 'tertiary' } },
+          ]
+          : [
+            { label: 'Accept the Crown', icon: 'crown', action: { type: 'royalty-dilemma', dilemma, choice: 'primary' } },
+            { label: 'Remain Royal Heir', icon: 'decline', action: { type: 'royalty-dilemma', dilemma, choice: 'secondary' } },
+          ];
+    return {
+      presentation: 'decision',
+      key: `notice-${notice.entry}`,
+      title: notice.title,
+      titleIcon: 'crown',
+      text: entry.text,
+      category: { label: 'Royalty', icon: 'crown' },
+      actions,
+    };
+  }
   if (notice.title === 'Famous') {
     const fameValue = notice.meter?.value ?? life.fame?.fame ?? 25;
     return {

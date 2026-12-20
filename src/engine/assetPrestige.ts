@@ -4,6 +4,9 @@ import { houseById } from '../data/houses.ts';
 import type { HouseCategory } from '../data/houses.ts';
 import { motorcycleById } from '../data/motorcycles.ts';
 import { assetById } from '../data/shops.ts';
+import { luxuryFleetPrestige } from './luxury.ts';
+import { activeRoyalty } from './royalty.ts';
+import { royalRankSpecs } from '../data/royalty.ts';
 import { npcProfile } from './npcs.ts';
 import { isHouse, ownedAssets } from './property.ts';
 import type { Contact, Life } from './types.ts';
@@ -107,9 +110,12 @@ export function playerAssetPrestige(life: Life): PrestigeSummary {
     }
   }
 
-  const bonusPoints = Math.min(22, bestHouseScore + bestVehicleScore);
+  const fleetScore = luxuryFleetPrestige(life);
+  const royal = activeRoyalty(life);
+  const royalScore = royal ? royalRankSpecs[royal.rank].prestige : 0;
+  const bonusPoints = Math.min(30, bestHouseScore + bestVehicleScore + fleetScore + royalScore);
   const isLuxuryHome = houseTier !== 'none' && houseCategoryRank[houseTier] >= 4;
-  const isLuxuryVehicle = vehicleTier === 'luxury';
+  const isLuxuryVehicle = vehicleTier === 'luxury' || fleetScore >= 4;
 
   return {
     houseTier,

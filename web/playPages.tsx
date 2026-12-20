@@ -163,6 +163,13 @@ import { PoliticsPage, politicsPageTitles } from './politicsPages';
 import { activePoliticalOffice } from '../src/engine/politics';
 import { SyndicatePage, syndicatePageTitles } from './syndicatePages';
 import { activeSyndicate } from '../src/engine/syndicate';
+import { ServicePage, servicePageTitles } from './servicePages';
+import { activeService, serviceHeadline } from '../src/engine/service';
+import { LuxuryPage, luxuryPageTitles } from './luxuryPages';
+import { activeLuxuryAssets, luxuryFleetValue } from '../src/engine/luxury';
+import { RoyaltyPage, royaltyPageTitles } from './royaltyPages';
+import { activeRoyalty, royalDisplayTitle } from '../src/engine/royalty';
+import { RibbonBanner } from './cemeteryPages';
 
 export const pageTitles = {
   journal: en.lifeJournal,
@@ -309,6 +316,9 @@ export const pageTitles = {
   ...socialMediaPageTitles,
   ...politicsPageTitles,
   ...syndicatePageTitles,
+  ...servicePageTitles,
+  ...luxuryPageTitles,
+  ...royaltyPageTitles,
   summary: 'Life Summary',
 } as const;
 
@@ -393,7 +403,7 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'work-hours': 'current-job',
   coworkers: 'current-job',
   'work-person': 'coworkers',
-  'career-history': 'career',
+  'career-history': 'player-profile',
   'career-exit': 'current-job',
   education: 'career',
   programs: 'education',
@@ -426,8 +436,11 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   fame: 'special-careers',
   politics: 'special-careers',
   syndicate: 'special-careers',
+  service: 'special-careers',
   'adult-hub': 'activities',
   'social-media': 'activities',
+  luxury: 'assets',
+  royalty: 'activities',
   neighborhood: 'activities',
   neighbor: 'neighborhood',
   communities: 'activities',
@@ -573,6 +586,9 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if (page === 'combat-career' && (detail === 'career' || activeCombatCareer(life))) parent = 'career';
   if (page === 'politics' && (detail === 'career' || activePoliticalOffice(life))) parent = 'career';
   if (page === 'syndicate' && (detail === 'career' || activeSyndicate(life))) parent = 'career';
+  if (page === 'service' && (detail === 'career' || activeService(life))) parent = 'career';
+  if (page === 'luxury' && detail === 'activities') parent = 'activities';
+  if (page === 'royalty' && detail === 'career') parent = 'career';
   if (page === 'fame' && detail === 'activities') parent = 'activities';
   if (page === 'basketball-youth' && detail === 'career') parent = 'career';
   if (page === 'education' && detail === 'basketball-career') parent = 'basketball-career';
@@ -1183,6 +1199,8 @@ function PlayerProfilePage({ life, go }: { life: Life; go: Navigate }) {
   const roleShowsEducation = !incarcerated && !hospitalized && !(life.career.current && !life.academic.enrollment);
   const roleLabel = incarcerated ? 'In custody'
     : hospitalized ? 'Hospitalized'
+    : royalDisplayTitle(life) ? `${royalDisplayTitle(life)} · ${activeRoyalty(life)!.houseName}`
+    : activeService(life) ? serviceHeadline(activeService(life)!)
     : (life.career.current || currentSportsContract(life) || activeCompany(life) || activeFameTrack(life) || activeCombatCareer(life)) && !life.academic.enrollment ? careerCard(life).title
     : isSchoolStage(life.academic.enrollment?.level) ? `${education} student` : education;
   const birthCountry = character.birthCountry ?? countries[countryOf(character.birthCity)].name;
@@ -1196,7 +1214,6 @@ function PlayerProfilePage({ life, go }: { life: Life; go: Navigate }) {
   const genderLabel = genderLabels[playerGender(character)];
   const hasActiveIllness = !character.causeOfDeath && life.illnesses.some(({ patient }) => patient === playerPatient);
   const isPregnant = !incarcerated && life.social.pregnancies?.some(({ mother }) => mother === playerPatient);
-  const visibleAttributes = profileAttributes.filter(({ id }) => typeof character.attributes[id] === 'number');
 
   return <div className="prof-page">
     <section className="prof-hero" aria-label="Character overview">
@@ -1213,20 +1230,6 @@ function PlayerProfilePage({ life, go }: { life: Life; go: Navigate }) {
         </p>
       </div>
     </section>
-
-    {visibleAttributes.length > 0 && <PageGroup title="Attributes">
-      <div className="prof-attrs">
-        {visibleAttributes.map(({ id, icon }) => {
-          const value = Math.max(0, Math.min(100, character.attributes[id]));
-          return <div className={`prof-attr-row prof-attr--${id}`} key={id}>
-            <span className="prof-attr-icon" aria-hidden="true"><Icon name={icon} /></span>
-            <span className="prof-attr-name">{statLabels[id]}</span>
-            <progress aria-label={statLabels[id]} max={100} value={value} />
-            <span className="prof-attr-val">{value}%</span>
-          </div>;
-        })}
-      </div>
-    </PageGroup>}
 
     <PageGroup title="Personal Information">
       <ul className="prof-info-list">
@@ -1292,6 +1295,7 @@ function PlayerProfilePage({ life, go }: { life: Life; go: Navigate }) {
 
     <PageGroup title="Life Records">
       {hasActiveIllness && <MenuRow icon="medical" title="Open Doctors" detail="Review active conditions." chevron onClick={() => go('doctor', 'player-profile')} />}
+      <MenuRow icon="history" title="Career History" detail="Review past jobs and earnings." chevron onClick={() => go('career-history')} />
       <MenuRow icon="university" title="Academic Records" detail="Grades, education history, and achievements." chevron onClick={() => go('records', 'player-profile')} />
       <MenuRow icon="history" title="Health Records" detail="Medical history and coverage." chevron onClick={() => go('medical-records')} />
       {isPregnant && <MenuRow icon="medical" title="Reproductive Care" detail="Review prenatal care." chevron onClick={() => go('reproductive-care', 'player-profile')} />}
@@ -1877,6 +1881,14 @@ function AssetsPage({ life, go }: { life: Life; go: Navigate }) {
         value={vehicleValue > 0 ? money(vehicleValue) : undefined}
         chevron
         onClick={() => go('vehicles')}
+      />
+      <MenuRow
+        icon="yacht"
+        title="Luxury Fleet"
+        detail={activeLuxuryAssets(life).length ? `${activeLuxuryAssets(life).length} owned · Yachts & Private Jets` : 'Yachts, Private Jets & VIP Parties'}
+        value={luxuryFleetValue(life) > 0 ? money(luxuryFleetValue(life)) : undefined}
+        chevron
+        onClick={() => go('luxury')}
       />
     </PageGroup>
     <PageGroup title="Long-Term Wealth">
@@ -3010,6 +3022,20 @@ function ActivitiesDirectory({ life, mature, go }: { life: Life; mature: boolean
 
   const visibleEntries: ActivityMenuEntry[] = [
     ...activityCatalog.filter(({ visible }) => visible?.(life) ?? true),
+    ...(life.character.age >= 18 ? [{
+      id: 'luxury',
+      title: 'Luxury Lifestyle',
+      description: 'Yachts, Private Jets & VIP Parties',
+      icon: 'gem' as const,
+      route: 'luxury' as const,
+    }] : []),
+    ...(life.character.age >= 18 || activeRoyalty(life) ? [{
+      id: 'royalty',
+      title: activeRoyalty(life) ? `${royalDisplayTitle(life)} · Royalty` : 'Royalty & High Society',
+      description: activeRoyalty(life) ? `${activeRoyalty(life)!.houseName} · Respect ${activeRoyalty(life)!.respect}%` : 'Attend Royal Galas & marry into nobility',
+      icon: 'crown' as const,
+      route: 'royalty' as const,
+    }] : []),
     ...(mature && life.character.age >= 18 ? [{
       id: 'adult-hub',
       title: 'After Dark (21+)',
@@ -3027,7 +3053,7 @@ function ActivitiesDirectory({ life, mature, go }: { life: Life; mature: boolean
     const pinned = favoriteSet.has(entry.id);
     return (
       <div className="activity-row-wrap" key={entry.id}>
-        <MenuRow title={entry.title} detail={entry.description} icon={entry.icon} chevron onClick={() => go(entry.route, entry.route === 'fame' ? 'activities' : undefined)} />
+        <MenuRow title={entry.title} detail={entry.description} icon={entry.icon} chevron onClick={() => go(entry.route, entry.route === 'fame' || entry.route === 'luxury' ? 'activities' : undefined)} />
         <button
           type="button"
           className={`activity-fav-btn${pinned ? ' activity-fav-btn--active' : ''}`}
@@ -4226,6 +4252,7 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
     case 'statistics': {
       const wellbeing = lifestyleFacts(life);
       const healthcare = healthcareFacts(life);
+      const visibleAttributes = profileAttributes.filter(({ id }) => typeof character.attributes[id] === 'number');
       return <>
         <CatalogProfile life={life} label="Character statistics" title={characterName(character)} icon="stats"
           detail="Attributes and background" category="Life Event" description="Review your attributes, traits, and family background."
@@ -4235,6 +4262,19 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
             { label: 'Natural talent', value: character.talent ? talentLabels[character.talent] : 'None' },
             { label: 'Family background', value: backgroundLabels[character.background] },
           ]} />} />
+        {visibleAttributes.length > 0 && <PageGroup title="Attributes">
+          <div className="prof-attrs">
+            {visibleAttributes.map(({ id, icon }) => {
+              const value = Math.max(0, Math.min(100, character.attributes[id]));
+              return <div className={`prof-attr-row prof-attr--${id}`} key={id}>
+                <span className="prof-attr-icon" aria-hidden="true"><Icon name={icon} /></span>
+                <span className="prof-attr-name">{statLabels[id]}</span>
+                <progress aria-label={statLabels[id]} max={100} value={value} />
+                <span className="prof-attr-val">{value}%</span>
+              </div>;
+            })}
+          </div>
+        </PageGroup>}
         <FlatDirectory label="Personal development">
           <MenuRow icon="study" title="My Skills" chevron onClick={() => go('skills')} />
           <MenuRow icon="health" title="Mind & Body" onClick={() => go('mind-body', 'statistics')} />
@@ -4497,6 +4537,12 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
       return <PoliticsPage life={life} />;
     case 'syndicate':
       return <SyndicatePage life={life} />;
+    case 'service':
+      return <ServicePage life={life} />;
+    case 'luxury':
+      return <LuxuryPage life={life} />;
+    case 'royalty':
+      return <RoyaltyPage life={life} />;
     case 'adult-hub':
       return <AdultHubPage life={life} go={go} />;
     case 'summary': {
@@ -4511,6 +4557,7 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
       const skills = finalSkillRows(life);
       const legacy = footballLegacy(life);
       return <>
+        <RibbonBanner life={life} />
         <PageGroup title="Biography">
           <MenuRow icon="person" title={characterName(character)} detail={`${character.birthYear}–${life.year}`} />
           <Rows items={[
@@ -4535,6 +4582,7 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
         </PageGroup>}
         <ContinueLegacySection life={life} openSlot={openSlot} />
         <PageGroup title="What next">
+          <MenuRow icon="headstone" title="Visit Cemetery" detail="View memorials and collected Life Ribbons." chevron onClick={() => { useGame.getState().clearMessage(); window.location.hash = 'cemetery'; }} />
           <MenuRow icon="crown" title="Family Legacy" detail={`Generation ${legacyInfo(life).generation} · ${legacyInfo(life).familyName} dynasty`} chevron onClick={() => go('legacy')} />
           <MenuRow icon="life" title="Review Life Story" onClick={() => go('journal')} />
           <MenuRow icon="new" title="Start a New Life" onClick={newLife} />

@@ -1,6 +1,10 @@
 import { decodeLife } from '../src/database/codec.ts';
 import { summarize } from '../src/database/repository.ts';
 import type { createRepository, Slot } from '../src/database/repository.ts';
+import { characterName } from '../src/engine/personNames.ts';
+import { evaluateLifeRibbon } from '../src/engine/ribbons.ts';
+import type { RibbonAward } from '../src/engine/ribbons.ts';
+import { estate } from '../src/engine/wealth.ts';
 import type { Life } from '../src/engine/types.ts';
 import { activeGender, validAppearance } from '../src/engine/appearance.ts';
 import { genders } from '../src/data/veyra.ts';
@@ -13,6 +17,22 @@ import type { SaveRecord } from './browserDatabase.ts';
 import { normalizeSaveCharacterGenders } from './saveCharacterGenders.ts';
 
 type SavedPortrait = Pick<Life['character'], 'age' | 'gender' | 'appearance'> & { generation?: number; familyName?: string };
+
+export type CemeteryRecord = {
+  id: string;
+  name: string;
+  birthYear: number;
+  deathYear: number;
+  age: number;
+  city: string;
+  country: string;
+  causeOfDeath: string;
+  netWorth: number;
+  generation: number;
+  ribbon: RibbonAward;
+  updatedAt: number;
+  portrait?: SavedPortrait;
+};
 
 function readPortrait(payload: string): SavedPortrait | undefined {
   try {
@@ -36,7 +56,10 @@ function readPortrait(payload: string): SavedPortrait | undefined {
   }
 }
 
-async function openRepository(): Promise<ReturnType<typeof createRepository> & { portraits: () => Promise<Map<string, SavedPortrait>> }> {
+async function openRepository(): Promise<ReturnType<typeof createRepository> & {
+  portraits: () => Promise<Map<string, SavedPortrait>>;
+  cemetery: () => Promise<CemeteryRecord[]>;
+}> {
   const database = await openBrowserDatabase();
   database.onversionchange = () => {
     database.close();
@@ -71,6 +94,35 @@ async function openRepository(): Promise<ReturnType<typeof createRepository> & {
         if (portrait) portraits.set(id, portrait);
       }
       return portraits;
+    }),
+    cemetery: () => transaction('lives', 'readonly', async (store) => {
+      const rows: SaveRecord[] = await request(store.getAll());
+      const records: CemeteryRecord[] = [];
+      for (const row of rows) {
+        if (!row.completed) continue;
+        try {
+          const life = normalizeSaveCharacterGenders(decodeLife(row.payload));
+          if (!life.character.causeOfDeath) continue;
+          records.push({
+            id: row.id,
+            name: characterName(life.character),
+            birthYear: life.character.birthYear,
+            deathYear: life.year,
+            age: life.character.age,
+            city: life.character.city,
+            country: life.character.country,
+            causeOfDeath: life.character.causeOfDeath,
+            netWorth: estate(life).total,
+            generation: life.legacy?.generation ?? 1,
+            ribbon: evaluateLifeRibbon(life),
+            updatedAt: row.updatedAt,
+            portrait: readPortrait(row.payload),
+          });
+        } catch {
+          // Ignore unreadable legacy rows in the cemetery view.
+        }
+      }
+      return records.sort((a, b) => b.updatedAt - a.updatedAt || b.deathYear - a.deathYear);
     }),
     list: () => transaction('lives', 'readonly', async (store) => {
       const rows: SaveRecord[] = await request(store.getAll());
@@ -126,6 +178,10 @@ function browserRepository() {
 
 export async function readSavedPortraits() {
   return (await browserRepository()).portraits();
+}
+
+export async function readCemeteryRecords() {
+  return (await browserRepository()).cemetery();
 }
 
 export const useGame = createGameStore(browserRepository, Date.now, {
