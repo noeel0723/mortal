@@ -40,6 +40,10 @@ import { RecreationInvitationDialog } from './socialRecreation';
 
 const primaryStats = ['happiness', 'health', 'smarts', 'looks'] as const;
 
+function pickSurpriseIndex(length: number) {
+  return Math.floor(Math.random() * length);
+}
+
 function Profile({ life, open }: { life: Life; open: () => void }) {
   const { character } = life;
   const name = characterName(character);
@@ -240,10 +244,24 @@ export function Play({ life, page, personId, go, openSlot, home, newLife }: {
   };
   const careOrigin = incarcerated ? 'prison' : visiblePage === 'school-nurse' || visiblePage === 'player-profile' ||
     visiblePage === 'plastic-surgery' || visiblePage === 'style-care' ? [visiblePage, personId].filter(Boolean).join('~') : 'journal';
+  const decisionChoices = interaction?.presentation === 'decision' && !showNoticeActions
+    ? interaction.actions.filter((item) => !item.disabled)
+    : [];
+  const surpriseChoice = () => {
+    if (!decisionChoices.length || busy) return;
+    const pick = decisionChoices[pickSurpriseIndex(decisionChoices.length)]!;
+    void dispatch(pick.action).then((saved) => { if (saved && pick.destination) go(pick.destination); });
+  };
   const popupActions = popup && (interaction || showNoticeActions) && <div className="event-options">
     {interaction?.actions.map(({ label, icon, action, tone, destination, disabled }) =>
       <Button key={label} icon={icon} kind={tone ?? 'primary'} disabled={busy || disabled}
         onClick={() => void dispatch(action).then((saved) => { if (saved && destination) go(destination); })}>{label}</Button>)}
+    {decisionChoices.length >= 2 && (
+      <button type="button" className="popup-surprise-link" disabled={busy} onClick={surpriseChoice}>
+        <span aria-hidden="true">🎲</span>
+        <span>Surprise me!</span>
+      </button>
+    )}
     {outcome && showNoticeActions && <Button kind="primary" disabled={busy} onClick={() => void dispatch(outcome.dismiss)}>Continue</Button>}
     {canOpenDoctors && <Button icon="medical" disabled={busy}
       onClick={() => void dispatch(dismiss).then((saved) => { if (saved) go('doctor', careOrigin); })}>Open Doctors</Button>}
@@ -326,7 +344,8 @@ export function Play({ life, page, personId, go, openSlot, home, newLife }: {
         <Feedback error={problem} />
       </DetailDialog>}
       {popup && (interaction || showNoticeActions) && <DetailDialog key={popup.key} eventKey={popup.key}
-        mode="decision" eventCategory={popup.category.label} title={popup.title} description={popup.text} special={popup.special}
+        mode={interaction?.presentation === 'decision' && !showNoticeActions ? 'decision' : 'selection'}
+        eventCategory={popup.category.label} title={popup.title} description={popup.text} special={popup.special}
         actions={popupActions || undefined} dismissDisabled={busy}
         question={interaction?.presentation === 'decision' && !dismiss && interaction.actions.length > 1 ? 'What will you do?' : undefined}
         titleIcon={<Icon name={interaction?.titleIcon ?? popup.category.icon} />}
