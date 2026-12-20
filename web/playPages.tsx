@@ -161,6 +161,8 @@ import { activeCombatCareer } from '../src/engine/combat';
 import { SocialMediaPage, socialMediaPageTitles } from './socialMediaPages';
 import { PoliticsPage, politicsPageTitles } from './politicsPages';
 import { activePoliticalOffice } from '../src/engine/politics';
+import { SyndicatePage, syndicatePageTitles } from './syndicatePages';
+import { activeSyndicate } from '../src/engine/syndicate';
 
 export const pageTitles = {
   journal: en.lifeJournal,
@@ -306,6 +308,7 @@ export const pageTitles = {
   ...combatPageTitles,
   ...socialMediaPageTitles,
   ...politicsPageTitles,
+  ...syndicatePageTitles,
   summary: 'Life Summary',
 } as const;
 
@@ -422,6 +425,7 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'business-history': 'business',
   fame: 'special-careers',
   politics: 'special-careers',
+  syndicate: 'special-careers',
   'adult-hub': 'activities',
   'social-media': 'activities',
   neighborhood: 'activities',
@@ -568,6 +572,7 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if (page === 'basketball-career' && (detail === 'career' || currentSportsContract(life)?.sport === 'basketball')) parent = 'career';
   if (page === 'combat-career' && (detail === 'career' || activeCombatCareer(life))) parent = 'career';
   if (page === 'politics' && (detail === 'career' || activePoliticalOffice(life))) parent = 'career';
+  if (page === 'syndicate' && (detail === 'career' || activeSyndicate(life))) parent = 'career';
   if (page === 'fame' && detail === 'activities') parent = 'activities';
   if (page === 'basketball-youth' && detail === 'career') parent = 'career';
   if (page === 'education' && detail === 'basketball-career') parent = 'basketball-career';
@@ -4490,6 +4495,8 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
       return <SocialMediaPage life={life} />;
     case 'politics':
       return <PoliticsPage life={life} />;
+    case 'syndicate':
+      return <SyndicatePage life={life} />;
     case 'adult-hub':
       return <AdultHubPage life={life} go={go} />;
     case 'summary': {

@@ -3005,3 +3005,228 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
   flex-direction: column;
   margin: 0 calc(var(--gutter) * -1);
 }
+
+/* ── BitLife-Style Splash Disclaimer Screen ── */
+.mortal-splash {
+  position: absolute;
+  inset: 0;
+  z-index: 90;
+  background: #df2c00;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 26px;
+  cursor: pointer;
+  transition: opacity 0.45s ease;
+}
+.mortal-splash--fading {
+  opacity: 0;
+  pointer-events: none;
+}
+.mortal-splash-copy {
+  max-width: 340px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.mortal-splash-copy p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.38;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.16);
+}
+
+/* ── BitLife-Style New Life Creator ── */
+.bitlife-creator {
+  min-height: 100%;
+  background: linear-gradient(180deg, #102033 0%, #17273b 55%, #111c2c 100%);
+  color: #ffffff;
+  padding: 16px 18px 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.bl-creator-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bl-circle-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font-size: 17px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  line-height: 1;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+.bl-circle-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+.bl-circle-btn:active {
+  transform: scale(0.94);
+}
+.bl-creator-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 20px;
+}
+.bl-creator-title h1 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 900;
+  color: #ffffff;
+  letter-spacing: 0.01em;
+}
+.bl-creator-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.bl-creator-subtitle {
+  margin: 0 0 2px;
+  text-align: center;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.88);
+  font-weight: 500;
+}
+.bl-divider {
+  border: 0;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.2);
+  margin: 4px 12px;
+}
+.bl-pill-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bl-pill {
+  width: 100%;
+  min-height: 54px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: 3px solid #ffffff;
+  color: #ffffff;
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32), inset 0 2px 0 rgba(255, 255, 255, 0.22);
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+.bl-pill:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+.bl-pill:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.bl-pill:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.bl-pill strong {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.bl-pill span {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.92;
+  line-height: 1.15;
+}
+.bl-pill-flag-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.bl-pill-flag-row svg {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.bl-pill--cta {
+  min-height: 56px;
+}
+.bl-pill--green {
+  background: linear-gradient(180deg, #00b833 0%, #009429 100%);
+}
+.bl-pill--blue {
+  background: linear-gradient(180deg, #16b1f2 0%, #0595db 100%);
+}
+.bl-pill--pink {
+  background: linear-gradient(180deg, #ff63cc 0%, #ef4ab8 100%);
+}
+.bl-pill--orange {
+  background: linear-gradient(180deg, #ff9900 0%, #eb7c00 100%);
+}
+.bl-pill--gold {
+  background: linear-gradient(180deg, #ffe21f 0%, #f0c200 100%);
+  color: #161c24;
+}
+.bl-pill--gold span {
+  color: #2b3440;
+}
+.bl-pill--yellow {
+  background: linear-gradient(180deg, #ffe000 0%, #f2c400 100%);
+  color: #161c24;
+}
+.bl-pill--red {
+  background: linear-gradient(180deg, #f42d00 0%, #d41c00 100%);
+}
+.bl-pill--purple {
+  background: linear-gradient(180deg, #6200d6 0%, #4b00b0 100%);
+}
+.bl-name-card {
+  background: rgba(15, 25, 40, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.bl-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.bl-field span {
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffd83d;
+}
+.bl-field input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 2px solid rgba(255, 255, 255, 0.75);
+  background: #f5eeef;
+  color: #1c2430;
+  font-size: 15px;
+  font-weight: 600;
+}
+.bl-appearance-card {
+  background: #ffffff;
+  color: var(--ink);
+  border-radius: 16px;
+  padding: 14px;
+}

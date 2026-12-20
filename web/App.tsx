@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ProfileInput } from '../src/engine/types';
 import { en } from '../src/i18n/en';
 import { legacyLifestylePage } from '../src/lifestyleView';
@@ -8,6 +8,7 @@ import { Achievements, CustomLife, NewLife, SavedLives, Settings, Welcome } from
 import { Play } from './play';
 import { pageTitles } from './playPages';
 import type { GamePage } from './playPages';
+import { shouldShowSplash, SplashDisclaimer } from './splashScreen';
 import { Button, Feedback, Heading, Mark } from './ui';
 
 const readHash = () => window.location.hash;
@@ -28,6 +29,7 @@ function playUrl(id: string, page: GamePage = 'journal', person?: string) {
 
 export function App() {
   const { ready, busy, slot, problem, sound, initialize, start, open, toggleSound } = useGame();
+  const [showSplash, setShowSplash] = useState(() => shouldShowSplash());
   const hash = useSyncExternalStore(listen, readHash);
   const [section, routeId, routePage, detail] = hash.slice(1).split('/');
   const playId = section === 'play' && routeId && /^[a-z0-9-]+$/.test(routeId) ? routeId : undefined;
@@ -80,9 +82,9 @@ export function App() {
         <Button icon="load" disabled={busy} onClick={() => navigate('saves')}>Saved Lives</Button>
       </main>;
   } else if (section === 'new') {
-    content = <NewLife start={() => void begin()} customize={() => navigate('custom')} />;
+    content = <NewLife start={(profile) => void begin(profile)} cancel={() => navigate()} />;
   } else if (section === 'custom') {
-    content = <CustomLife start={(profile) => void begin(profile)} cancel={() => navigate('new')} />;
+    content = <CustomLife start={(profile) => void begin(profile)} cancel={() => navigate()} />;
   } else if (section === 'saves') {
     content = <SavedLives open={enter} />;
   } else if (section === 'achievements' || section === 'settings') {
@@ -94,8 +96,11 @@ export function App() {
     content = <Welcome onOpen={enter} navigate={navigate} />;
   }
 
+  const isFullCreator = section === 'new' || section === 'custom';
+
   return <div className="mortal-frame">
-    {(!activeLife || page === 'journal') && <header className="masthead">
+    {showSplash && !playId && <SplashDisclaimer onDone={() => setShowSplash(false)} />}
+    {!isFullCreator && (!activeLife || page === 'journal') && <header className="masthead">
       <div className="masthead-inner">
         <button type="button" className="brand" aria-label="Mortal Main Menu" disabled={busy} onClick={() => navigate()}>
           <Mark /><span>{en.title}</span>

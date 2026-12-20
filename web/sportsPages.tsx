@@ -15,6 +15,8 @@ import { activeFameTrack } from '../src/engine/fame';
 import { fameTierLabel, fameTrackCatalog } from '../src/data/fame';
 import { activeCombatCareer, combatRecordText } from '../src/engine/combat';
 import { activePoliticalOffice } from '../src/engine/politics';
+import { activeSyndicate } from '../src/engine/syndicate';
+import { syndicateRankSpecs } from '../src/data/syndicate';
 import { disciplineSpecs } from '../src/data/combat';
 import type { Life } from '../src/engine/types';
 import { money } from '../src/i18n/en';
@@ -38,10 +40,13 @@ export function SpecialCareersPage({ life, go }: { life: Life; go: Navigate }) {
   const basketballContract = currentSportContract(life, 'basketball');
   const combatCareer = activeCombatCareer(life);
   const politicalOffice = activePoliticalOffice(life);
+  const syndicate = activeSyndicate(life);
   const activeSport = footballContract ?? basketballContract;
   const activeHeadline = politicalOffice
     ? `${politicalOffice.title} (Approval ${politicalOffice.approval}%)`
-    : company
+    : syndicate
+      ? `${syndicateRankSpecs[syndicate.rank].title} · ${syndicate.familyName}`
+      : company
       ? `CEO · ${company.name}`
       : fameTrack && life.fame
         ? `${fameTierLabel(life.fame.fame)} · ${fameTrackCatalog[fameTrack].name}`
@@ -108,6 +113,15 @@ export function SpecialCareersPage({ life, go }: { life: Life; go: Navigate }) {
           : 'Run for Councilor, Mayor, Governor, or President.'}
         chevron
         onClick={() => go('politics')}
+      />
+      <MenuRow
+        icon="fist"
+        title="Organized Crime / Syndicate"
+        detail={syndicate
+          ? `${syndicateRankSpecs[syndicate.rank].title} · ${syndicate.familyName} (Standing ${syndicate.standing}%)`
+          : 'Join a local syndicate and climb from Associate to Godfather.'}
+        chevron
+        onClick={() => go('syndicate')}
       />
     </FlatDirectory>
   </>;

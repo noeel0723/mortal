@@ -1,5 +1,6 @@
 import { worldForCity } from './internationalWorld.ts';
 import { venueFor } from '../data/localVenues.ts';
+import { assetPrestigeBonusForNpc, playerAssetPrestige } from './assetPrestige.ts';
 import { contextualStyle } from './personalStyle.ts';
 import { skillsForInterest } from './hobbies.ts';
 import { clamp } from './journal.ts';
@@ -63,10 +64,17 @@ export function firstDateOutcome(life: Life, person: Contact, venue: FirstDateVe
       'Things went about as smoothly as we had hoped.',
       'It took a few minutes to warm up, then the pace felt natural.',
     ], {});
+  const prestige = playerAssetPrestige(life);
+  const prestigeLift = Math.round(assetPrestigeBonusForNpc(life, person) * 0.5);
   const quality = clamp(Math.round(18 + attraction(life, person) * .36 + trust * .14 + familiarity * .11 +
     profile.traits.empathy * .10 + (health + person.health) * .07 - stress * .17 - resentment * .20 -
-    Math.abs(profile.traits.sociability - item.social) * .18 + (sharedVenue ? 15 : enjoys ? 8 : 0) + timing + contextualStyle(life, 'date', person)));
+    Math.abs(profile.traits.sociability - item.social) * .18 + (sharedVenue ? 15 : enjoys ? 8 : 0) + timing + contextualStyle(life, 'date', person) + prestigeLift));
   const outcome = quality >= 65 ? 'positive' : quality >= 42 ? 'neutral' : 'disappointing';
+  const prestigeNote = outcome === 'positive' && prestige.isLuxuryVehicle && prestige.vehicleName
+    ? ` Arriving in my ${prestige.vehicleName} clearly left an impression.`
+    : outcome === 'positive' && prestige.isLuxuryHome && prestige.houseName
+      ? ` They seemed impressed hearing about my ${prestige.houseName}.`
+      : '';
   const ending = pickStory(life, `first-date-end:${person.id}:${venue}:${outcome}`,
     outcome === 'positive' ? [
       'We clicked right away and both wanted to see each other again.',
@@ -83,5 +91,5 @@ export function firstDateOutcome(life: Life, person: Contact, venue: FirstDateVe
     ], {});
   const place = firstDateLocation(person.city, venue);
   const scene = place ? venue === 'coffee' ? `met for coffee at ${place.name}` : `shared a table at ${place.name}` : item.scene;
-  return { outcome, quality, story: `${person.name} and I ${scene}. ${surroundings} ${ending}` };
+  return { outcome, quality, story: `${person.name} and I ${scene}. ${surroundings} ${ending}${prestigeNote}` };
 }

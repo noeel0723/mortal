@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
-import { backgrounds, backgroundLabels, defaultBirthYear, firstBirthYear, genderLabels, lastBirthYear, talents, talentLabels } from '../src/data/veyra';
+import { backgrounds, backgroundLabels, defaultBirthYear, firstBirthYear, lastBirthYear, talents, talentLabels } from '../src/data/veyra';
 import { talentSpecFor } from '../src/data/talents';
-import { cityCatalog, cityIdFor, countries, countryIds, countryOf, isCountryId, residenceLocation } from '../src/data/geography';
+import { cityCatalog, countries, countryIds, countryOf, isCountryId, residenceLocation } from '../src/data/geography';
+import type { CountryId } from '../src/data/geography';
 import { culturalNames } from '../src/data/npcNames';
 import type { ProfileInput, Talent } from '../src/engine/types';
 import { creationAppearance } from '../src/engine/appearance';
 import { en } from '../src/i18n/en';
 import { readSavedPortraits, useGame } from './browserStore';
 import { playSfx, setAudioMuted } from './audio';
+import { CountryFlag } from './countryFlag';
 import { DetailDialog } from './detailDialog';
 import { MenuRow } from './playDirectory';
 import { maxPortableBytes, portableSizeError } from '../src/database/portableSave';
 import { Button, Feedback, Heading, Icon, Mark, Rows } from './ui';
 import { Portrait, PortraitEditor } from './portraits';
-import { webAppearanceCatalog, webNewLifeGenders } from './appearanceCatalog';
+import { webAppearanceCatalog } from './appearanceCatalog';
 
 export function Welcome({ onOpen, navigate }: { onOpen: (id: string) => void; navigate: (page: string) => void }) {
   const { ready, saves, busy, problem, initialize } = useGame();
@@ -58,98 +59,390 @@ export function Welcome({ onOpen, navigate }: { onOpen: (id: string) => void; na
   );
 }
 
-export function NewLife({ start, customize }: { start: () => void; customize: () => void }) {
-  const { ready, busy, problem } = useGame();
+const rainbowPalette = ['green', 'yellow', 'orange', 'red', 'purple', 'blue'] as const;
+
+function pickOne<T>(list: readonly T[]): T {
+  return list[Math.floor(Math.random() * list.length)]!;
+}
+
+function buildRandomDraft(): { profile: ProfileInput; appearance: typeof creationAppearance } {
+  const realIds = countryIds.filter((id) => id !== 'veyra');
+  const countryId: CountryId = pickOne(realIds.length ? realIds : countryIds);
+  const cityId = pickOne(countries[countryId].cities);
+  const cityName = cityCatalog[cityId].name;
+  const gender: ProfileInput['gender'] = Math.random() < 0.5 ? 'man' : 'woman';
+  const names = culturalNames[countryId];
+  const firstName = pickOne(names[gender]);
+  const lastName = pickOne(names.surnames);
+  return {
+    profile: {
+      firstName,
+      lastName,
+      gender,
+      country: countries[countryId].name,
+      ...residenceLocation(cityName),
+      background: 'middle-income',
+      birthYear: defaultBirthYear,
+      talent: null,
+    },
+    appearance: {
+      ...creationAppearance,
+      hair: gender === 'woman' ? 'Baby Classic Bob' : 'Baby Messy Fringe',
+    },
+  };
+}
+
+type CreatorStep = 'main' | 'name' | 'gender' | 'country' | 'city' | 'talent' | 'appearance' | 'background';
+
+export function NewLife({ start, cancel }: { start: (profile?: ProfileInput) => void; cancel: () => void }) {
+  const { ready, busy, problem, clearMessage } = useGame();
+  const [initial] = useState(() => buildRandomDraft());
+  const [profile, setProfile] = useState<ProfileInput>(initial.profile);
+  const [appearance, setAppearance] = useState(initial.appearance);
+  const [step, setStep] = useState<CreatorStep>('main');
+  const [draftFirst, setDraftFirst] = useState(initial.profile.firstName);
+  const [draftLast, setDraftLast] = useState(initial.profile.lastName);
+
+  const region = countryOf(profile.city);
+  const familyFirst = culturalNames[region].nameOrder === 'family-first';
+  const fullName = [profile.firstName, profile.lastName].filter(Boolean).join(' ') || 'New Character';
+  const startLabelName = profile.firstName.trim() || 'New';
+
+  function randomizeAll() {
+    clearMessage();
+    const next = buildRandomDraft();
+    setProfile(next.profile);
+    setAppearance(next.appearance);
+    setDraftFirst(next.profile.firstName);
+    setDraftLast(next.profile.lastName);
+    playSfx('tap');
+  }
+
+  function pickGender(gender: ProfileInput['gender']) {
+    clearMessage();
+    const names = culturalNames[region];
+    const nextFirst = pickOne(names[gender]);
+    setProfile((current) => ({ ...current, gender, firstName: nextFirst }));
+    setDraftFirst(nextFirst);
+    if (!webAppearanceCatalog.editorChoice({ age: 0, gender }, appearance, 'hair', appearance.hair)) {
+      setAppearance((current) => ({ ...current, hair: gender === 'woman' ? 'Baby Classic Bob' : 'Baby Messy Fringe' }));
+    }
+    setStep('main');
+  }
+
+  function pickCountry(id: CountryId) {
+    if (!isCountryId(id)) return;
+    clearMessage();
+    const cityName = cityCatalog[countries[id].cities[0]].name;
+    const names = culturalNames[id];
+    const nextFirst = pickOne(names[profile.gender]);
+    const nextLast = pickOne(names.surnames);
+    setProfile((current) => ({
+      ...current,
+      country: countries[id].name,
+      ...residenceLocation(cityName),
+      firstName: nextFirst,
+      lastName: nextLast,
+    }));
+    setDraftFirst(nextFirst);
+    setDraftLast(nextLast);
+    setStep('main');
+  }
+
+  function pickCity(cityId: (typeof countries)[CountryId]['cities'][number]) {
+    clearMessage();
+    setProfile((current) => ({ ...current, ...residenceLocation(cityCatalog[cityId].name) }));
+    setStep('main');
+  }
+
+  function openNameStep() {
+    setDraftFirst(profile.firstName);
+    setDraftLast(profile.lastName);
+    setStep('name');
+  }
+
+  function saveName() {
+    clearMessage();
+    setProfile((current) => ({
+      ...current,
+      firstName: draftFirst.trim() || current.firstName,
+      lastName: region === 'id' ? draftLast.trim() : (draftLast.trim() || current.lastName),
+    }));
+    setStep('main');
+  }
+
+  const talentSpec = talentSpecFor(profile.talent);
+
   return (
-    <main className="inner" id="main">
-      <Heading title="New Life" detail="Choose how your story begins." />
-      <div className="mode-grid">
-        <section className="surface mode">
-          <Icon name="random" />
-          <h2>Random Life</h2><p>Discover your name, family, and hometown when you’re born.</p>
-          <Button icon="random" kind="primary" disabled={!ready || busy} onClick={start}>Start Random Life</Button>
-        </section>
-        <section className="surface mode">
-          <Icon name="custom" />
-          <h2>Custom Life</h2><p>Choose your identity, portrait, birthplace, and background.</p>
-          <Button icon="custom" disabled={busy} onClick={customize}>Create a Character</Button>
-        </section>
+    <main className="bitlife-creator" id="main">
+      <div className="bl-creator-top">
+        <button
+          type="button"
+          className="bl-circle-btn"
+          aria-label={step === 'main' ? 'Back to Main Menu' : 'Back'}
+          onClick={() => (step === 'main' ? cancel() : setStep('main'))}
+        >
+          {step === 'main' ? '✕' : '‹'}
+        </button>
+        <div className="bl-creator-title">
+          {step === 'main' ? (
+            <>
+              <span aria-hidden="true">🌱</span>
+              <h1>New Life</h1>
+            </>
+          ) : (
+            <>
+              <span aria-hidden="true">⚡</span>
+              <h1>
+                {step === 'name' ? 'Name'
+                  : step === 'gender' ? 'Gender'
+                    : step === 'country' ? 'Country'
+                      : step === 'city' ? 'City'
+                        : step === 'talent' ? 'Special Talent'
+                          : step === 'appearance' ? 'Appearance'
+                            : 'Background'}
+              </h1>
+            </>
+          )}
+        </div>
+        <button
+          type="button"
+          className="bl-circle-btn"
+          aria-label="Randomize character"
+          title="Randomize character"
+          onClick={randomizeAll}
+        >
+          ↻
+        </button>
       </div>
-      <Feedback error={problem} />
+
+      {step === 'main' && (
+        <div className="bl-creator-body">
+          <p className="bl-creator-subtitle">Start a new life!</p>
+          <button
+            type="button"
+            className="bl-pill bl-pill--green bl-pill--cta"
+            disabled={!ready || busy}
+            onClick={() => start({ ...profile, appearance })}
+          >
+            <strong>Start {startLabelName}&apos;s life!</strong>
+          </button>
+
+          <hr className="bl-divider" />
+
+          <div className="bl-pill-stack">
+            <button type="button" className="bl-pill bl-pill--blue" onClick={openNameStep}>
+              <strong>{fullName}</strong>
+              <span>Name</span>
+            </button>
+
+            <button type="button" className="bl-pill bl-pill--blue" onClick={() => setStep('gender')}>
+              <strong>{profile.gender === 'man' ? '♂ Male' : '♀ Female'}</strong>
+              <span>Gender</span>
+            </button>
+
+            <button type="button" className="bl-pill bl-pill--blue" onClick={() => setStep('country')}>
+              <strong className="bl-pill-flag-row">
+                <CountryFlag countryId={region} label={profile.country} />
+                {profile.country}
+              </strong>
+              <span>Country</span>
+            </button>
+
+            <button type="button" className="bl-pill bl-pill--blue" onClick={() => setStep('city')}>
+              <strong className="bl-pill-flag-row">
+                <CountryFlag countryId={region} label={profile.city} />
+                {profile.city}
+              </strong>
+              <span>City</span>
+            </button>
+
+            <button type="button" className="bl-pill bl-pill--orange" onClick={() => setStep('talent')}>
+              <strong>
+                {talentSpec ? `${talentSpec.emoji} ${talentLabels[profile.talent!]}` : '✨ Select your special talent'}
+              </strong>
+              {talentSpec && <span>Special Talent</span>}
+            </button>
+
+            <button type="button" className="bl-pill bl-pill--gold" onClick={() => setStep('appearance')}>
+              <strong>🎨 Select your appearance</strong>
+              <span>Portrait &amp; Style</span>
+            </button>
+
+            <button type="button" className="bl-pill bl-pill--gold" onClick={() => setStep('background')}>
+              <strong>🏡 {backgroundLabels[profile.background]} · {profile.birthYear}</strong>
+              <span>Background &amp; Birth Year</span>
+            </button>
+          </div>
+
+          <Feedback error={problem} />
+        </div>
+      )}
+
+      {step === 'name' && (
+        <div className="bl-creator-body">
+          <p className="bl-creator-subtitle">Select your name!</p>
+          <div className="bl-name-card">
+            <label className="bl-field">
+              <span>{familyFirst ? 'Given Name' : 'First Name'}</span>
+              <input
+                maxLength={28}
+                value={draftFirst}
+                autoComplete="off"
+                onChange={(e) => setDraftFirst(e.target.value)}
+              />
+            </label>
+            <label className="bl-field">
+              <span>{region === 'id' ? 'Last Name (optional)' : familyFirst ? 'Family Name' : 'Last Name'}</span>
+              <input
+                maxLength={28}
+                value={draftLast}
+                autoComplete="off"
+                onChange={(e) => setDraftLast(e.target.value)}
+              />
+            </label>
+          </div>
+          <button type="button" className="bl-pill bl-pill--green bl-pill--cta" onClick={saveName}>
+            <strong>Save</strong>
+          </button>
+        </div>
+      )}
+
+      {step === 'gender' && (
+        <div className="bl-creator-body">
+          <p className="bl-creator-subtitle">Pick your gender!</p>
+          <div className="bl-pill-stack">
+            <button type="button" className="bl-pill bl-pill--blue" onClick={() => pickGender('man')}>
+              <strong>♂ Male</strong>
+            </button>
+            <button type="button" className="bl-pill bl-pill--pink" onClick={() => pickGender('woman')}>
+              <strong>♀ Female</strong>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {step === 'country' && (
+        <div className="bl-creator-body">
+          <p className="bl-creator-subtitle">Pick your country!</p>
+          <div className="bl-pill-stack">
+            {countryIds.map((id, idx) => (
+              <button
+                key={id}
+                type="button"
+                className={`bl-pill bl-pill--${rainbowPalette[idx % rainbowPalette.length]}`}
+                onClick={() => pickCountry(id)}
+              >
+                <strong className="bl-pill-flag-row">
+                  <CountryFlag countryId={id} label={countries[id].name} />
+                  {countries[id].name}
+                </strong>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {step === 'city' && (
+        <div className="bl-creator-body">
+          <p className="bl-creator-subtitle">Pick your place or city!</p>
+          <div className="bl-pill-stack">
+            {countries[region].cities.map((cityId, idx) => (
+              <button
+                key={cityId}
+                type="button"
+                className={`bl-pill bl-pill--${rainbowPalette[idx % rainbowPalette.length]}`}
+                onClick={() => pickCity(cityId)}
+              >
+                <strong className="bl-pill-flag-row">
+                  <CountryFlag countryId={region} label={cityCatalog[cityId].name} />
+                  {cityCatalog[cityId].name}
+                </strong>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {step === 'talent' && (
+        <div className="bl-creator-body">
+          <p className="bl-creator-subtitle">Pick your special talent!</p>
+          <div className="bl-pill-stack">
+            <button
+              type="button"
+              className="bl-pill bl-pill--blue"
+              onClick={() => { setProfile((c) => ({ ...c, talent: null })); setStep('main'); }}
+            >
+              <strong>None (Balanced Life)</strong>
+            </button>
+            {talents.map((item, idx) => {
+              const spec = talentSpecFor(item);
+              return (
+                <button
+                  key={item}
+                  type="button"
+                  className={`bl-pill bl-pill--${rainbowPalette[idx % rainbowPalette.length]}`}
+                  onClick={() => { setProfile((c) => ({ ...c, talent: item as Talent })); setStep('main'); }}
+                >
+                  <strong>{spec ? `${spec.emoji} ` : ''}{talentLabels[item]}</strong>
+                  {spec && <span>{spec.shortSummary}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {step === 'appearance' && (
+        <div className="bl-creator-body">
+          <p className="bl-creator-subtitle">Customize your appearance!</p>
+          <div className="bl-appearance-card">
+            <PortraitEditor appearance={appearance} age={0} gender={profile.gender} hairOnly={false} onChange={setAppearance} />
+          </div>
+          <button type="button" className="bl-pill bl-pill--green bl-pill--cta" onClick={() => setStep('main')}>
+            <strong>Save</strong>
+          </button>
+        </div>
+      )}
+
+      {step === 'background' && (
+        <div className="bl-creator-body">
+          <p className="bl-creator-subtitle">Pick family background &amp; birth year!</p>
+          <div className="bl-pill-stack">
+            {backgrounds.map((bg, idx) => (
+              <button
+                key={bg}
+                type="button"
+                className={`bl-pill bl-pill--${rainbowPalette[idx % rainbowPalette.length]}`}
+                onClick={() => setProfile((c) => ({ ...c, background: bg }))}
+              >
+                <strong>{backgroundLabels[bg]}{profile.background === bg ? ' ✓' : ''}</strong>
+              </button>
+            ))}
+          </div>
+          <div className="bl-name-card">
+            <label className="bl-field">
+              <span>Birth Year ({firstBirthYear}–{lastBirthYear})</span>
+              <input
+                type="number"
+                min={firstBirthYear}
+                max={lastBirthYear}
+                value={Number.isNaN(profile.birthYear) ? '' : profile.birthYear}
+                onChange={(e) => setProfile((c) => ({ ...c, birthYear: e.target.valueAsNumber || defaultBirthYear }))}
+              />
+            </label>
+          </div>
+          <button type="button" className="bl-pill bl-pill--green bl-pill--cta" onClick={() => setStep('main')}>
+            <strong>Save</strong>
+          </button>
+        </div>
+      )}
     </main>
   );
 }
 
-export function CustomLife({ start, cancel }: { start: (profile: ProfileInput) => void; cancel: () => void }) {
-  const { ready, busy, problem, clearMessage } = useGame();
-  const [profile, setProfile] = useState<ProfileInput>({
-    firstName: '', lastName: '', gender: 'woman', country: countries.us.name, ...residenceLocation('New York'), background: 'middle-income',
-    birthYear: defaultBirthYear, talent: null,
-  });
-  const [appearance, setAppearance] = useState(() => ({ ...creationAppearance, hair: 'Baby Classic Bob' as const }));
-  const region = countryOf(profile.city);
-  const familyFirst = culturalNames[region].nameOrder === 'family-first';
-  function setCountry(id: string) {
-    if (!isCountryId(id)) return;
-    clearMessage();
-    const city = cityCatalog[countries[id].cities[0]].name;
-    setProfile((current) => ({ ...current, country: countries[id].name, ...residenceLocation(city) }));
-  }
-  function setCity(id: string) {
-    const next = countries[region].cities.find((item) => item === id);
-    if (!next) return;
-    clearMessage();
-    setProfile((current) => ({ ...current, ...residenceLocation(cityCatalog[next].name) }));
-  }
-  function set<K extends keyof ProfileInput>(key: K, value: ProfileInput[K]) {
-    clearMessage();
-    setProfile((current) => ({ ...current, [key]: value }));
-  }
-  function setGender(gender: ProfileInput['gender']) {
-    set('gender', gender);
-    if (!webAppearanceCatalog.editorChoice({ age: 0, gender }, appearance, 'hair', appearance.hair)) {
-      setAppearance({ ...appearance, hair: gender === 'woman' ? 'Baby Classic Bob' : 'Baby Messy Fringe' });
-    }
-  }
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    start({ ...profile, appearance });
-  }
-  return (
-    <main className="inner" id="main">
-      <Heading title="Custom Life" action={<Button icon="close" kind="quiet" onClick={cancel}>Cancel</Button>} />
-      <form onSubmit={submit} className="surface profile-form">
-        <div className="field-grid">
-          <label>{familyFirst ? 'Given name' : 'First name'}<input required maxLength={28} value={profile.firstName} autoComplete="off" onChange={(e) => set('firstName', e.target.value)} /></label>
-          <label>{region === 'id' ? 'Last name (optional)' : familyFirst ? 'Family name' : 'Last name'}<input required={region !== 'id'} maxLength={28} value={profile.lastName} autoComplete="off" onChange={(e) => set('lastName', e.target.value)} /></label>
-          <label>Gender identity<select value={profile.gender} onChange={(e) => setGender(e.target.value as ProfileInput['gender'])}>
-            {webNewLifeGenders.map((item) => <option key={item} value={item}>{genderLabels[item]}</option>)}
-          </select></label>
-          <label>Birth year<input type="number" required min={firstBirthYear} max={lastBirthYear}
-            value={Number.isNaN(profile.birthYear) ? '' : profile.birthYear} onChange={(e) => set('birthYear', e.target.valueAsNumber)} /></label>
-          <label>Birth country<select value={region} onChange={(e) => setCountry(e.target.value)}>
-            {countryIds.map((id) => <option key={id} value={id}>{countries[id].name}</option>)}
-          </select></label>
-          <label>Birth city<select value={cityIdFor(profile.city)} onChange={(e) => setCity(e.target.value)}>
-            {countries[region].cities.map((id) => <option key={id} value={id}>{cityCatalog[id].name}</option>)}
-          </select></label>
-          <label>Family background<select value={profile.background} onChange={(e) => set('background', e.target.value as ProfileInput['background'])}>
-            {backgrounds.map((item) => <option key={item} value={item}>{backgroundLabels[item]}</option>)}
-          </select></label>
-          <label>Special talent<select value={profile.talent ?? ''} onChange={(e) => set('talent', (e.target.value as Talent) || null)}>
-            <option value="">None</option>{talents.map((item) => <option key={item} value={item}>{talentLabels[item]}</option>)}
-          </select>
-          {profile.talent && talentSpecFor(profile.talent) && <small>{talentSpecFor(profile.talent)!.shortSummary}</small>}
-          </label>
-        </div>
-        <fieldset className="portrait-fieldset"><legend>Appearance</legend>
-          <PortraitEditor appearance={appearance} age={0} gender={profile.gender} hairOnly={false} onChange={setAppearance} />
-        </fieldset>
-        <Feedback error={problem} />
-        <Button icon="new" kind="primary" type="submit" disabled={!ready || busy}>Begin Life</Button>
-      </form>
-    </main>
-  );
+export function CustomLife({ start, cancel }: { start: (profile?: ProfileInput) => void; cancel: () => void }) {
+  return <NewLife start={start} cancel={cancel} />;
 }
 
 export function SavedLives({ open }: { open: (id: string) => void }) {

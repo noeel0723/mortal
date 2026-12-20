@@ -17,6 +17,7 @@ import { meetInLaws } from './familyNetwork.ts';
 import { householdFor, settleHousehold } from './household.ts';
 import { datingGoals, datingIntent, isDatingApp, validDatingPreferences } from './dating.ts';
 import { matchesDeclaredLoveInterest } from './identity.ts';
+import { assetPrestigeBonusForNpc } from './assetPrestige.ts';
 import { firstDateIssue, firstDateOutcome, firstDatePrice } from './firstDates.ts';
 import { interestsMatch, sharedHobbies } from './hobbies.ts';
 import { clamp } from './journal.ts';
@@ -464,8 +465,9 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
     const intention = datingIntent(life, person, proposing ? 'engage' : 'date');
     const coparent = sharesChildWith(life, person.id);
     const history = Math.min(10, profile.conflicts * 2);
-    const chance = Math.max(5, Math.min(88, mutualInterest * .64 + person.bond.trust * .19 + profile.traits.confidence * .16 -
-      person.bond.resentment * .25 - history - (proposing ? 16 : 0) + intention.adjustment + (!proposing && coparent ? 14 : 0)));
+    const prestigeBonus = assetPrestigeBonusForNpc(life, person);
+    const chance = Math.max(5, Math.min(92, mutualInterest * .64 + person.bond.trust * .19 + profile.traits.confidence * .16 -
+      person.bond.resentment * .25 - history - (proposing ? 16 : 0) + intention.adjustment + (!proposing && coparent ? 14 : 0) + prestigeBonus));
     const accepted = intention.allowed && mutualInterest > 0 && npcRandom(life, `advance:${person.id}`, life.year).next() * 100 < chance;
     trackConnection(life, person.id, action.action);
     title = accepted ? proposing ? 'Engaged' : 'A First Date' : proposing ? 'Proposal Declined' : 'Date Declined';

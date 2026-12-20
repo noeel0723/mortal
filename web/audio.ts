@@ -141,7 +141,10 @@ export function sfxForAction(action: Action, previous: Life, next: Life): SfxCue
     action.type === 'vehicle-ride-together' ||
     action.type === 'politics-policy' ||
     action.type === 'politics-rally' ||
-    action.type === 'politics-media'
+    action.type === 'politics-media' ||
+    action.type === 'syndicate-join' ||
+    action.type === 'syndicate-promote' ||
+    action.type === 'syndicate-work'
   ) return 'positive';
   if (
     action.type === 'buy-asset' ||
@@ -169,7 +172,8 @@ export function sfxForAction(action: Action, previous: Life, next: Life): SfxCue
     action.type === 'adult-allure-style' ||
     action.type === 'combat-fight' ||
     action.type === 'social-media-promote' ||
-    action.type === 'politics-run'
+    action.type === 'politics-run' ||
+    action.type === 'syndicate-operation'
   ) {
     return 'money';
   }

@@ -1100,6 +1100,35 @@ export function eventPopup(life: Life): EventPopup | undefined {
       actions,
     };
   }
+  if (notice.details?.kind === 'syndicate-dilemma') {
+    const { dilemma } = notice.details;
+    const actions: EventPopup['actions'] = dilemma === 'turf-war'
+      ? [
+        { label: 'Fight back head-on', icon: 'fist', action: { type: 'syndicate-dilemma', dilemma, choice: 'primary' } },
+        { label: 'Broker a paid truce', icon: 'bank', action: { type: 'syndicate-dilemma', dilemma, choice: 'secondary' } },
+        { label: 'Retreat & slip away', icon: 'exit', action: { type: 'syndicate-dilemma', dilemma, choice: 'tertiary' } },
+      ]
+      : dilemma === 'suspected-rat'
+        ? [
+          { label: 'Prove my loyalty', icon: 'accept', action: { type: 'syndicate-dilemma', dilemma, choice: 'primary' } },
+          { label: 'Pin suspicion on a rival', icon: 'fire', action: { type: 'syndicate-dilemma', dilemma, choice: 'secondary' } },
+          { label: 'Stay silent', icon: 'next', action: { type: 'syndicate-dilemma', dilemma, choice: 'tertiary' } },
+        ]
+        : [
+          { label: 'Hire elite defense & payoffs', icon: 'bank', action: { type: 'syndicate-dilemma', dilemma, choice: 'primary' } },
+          { label: 'Flip for witness protection', icon: 'court', action: { type: 'syndicate-dilemma', dilemma, choice: 'secondary' } },
+          { label: 'Lay low & absorb seizure', icon: 'exit', action: { type: 'syndicate-dilemma', dilemma, choice: 'tertiary' } },
+        ];
+    return {
+      presentation: 'decision',
+      key: `notice-${notice.entry}`,
+      title: notice.title,
+      titleIcon: dilemma === 'police-raid' ? 'court' : 'fist',
+      text: entry.text,
+      category: { label: 'Syndicate', icon: 'fist' },
+      actions,
+    };
+  }
   if (notice.title === 'Famous') {
     const fameValue = notice.meter?.value ?? life.fame?.fame ?? 25;
     return {

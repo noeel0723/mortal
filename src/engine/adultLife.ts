@@ -15,6 +15,7 @@ import {
 } from '../data/adultLife.ts';
 import type { Industry } from './careerTypes.ts';
 import { money } from '../i18n/en.ts';
+import { assetPrestigeBonusForNpc, playerAssetPrestige } from './assetPrestige.ts';
 import { ceoIncomeTax } from './business.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
 import { chanceOfPregnancy } from './familyLife.ts';
@@ -510,11 +511,12 @@ export function performAdultAction(life: Life, action: AdultAction): string | nu
       const person = findContact(life, action.person)!;
       const profile = ensureNpc(life, person);
       const rng = npcRandom(life, `fwb-propose:${person.id}:${action.rule}`, life.year);
+      const prestigeBonus = assetPrestigeBonusForNpc(life, person);
       const chance = clampRange(
         18 + person.bond.affection * 0.35 + person.bond.compatibility * 0.25 + profile.traits.riskTolerance * 0.25 +
-        life.character.attributes.looks * 0.14 - person.bond.resentment * 0.45 - (action.rule === 'secret' ? 8 : 0),
+        life.character.attributes.looks * 0.14 + prestigeBonus - person.bond.resentment * 0.45 - (action.rule === 'secret' ? 8 : 0),
         8,
-        92,
+        96,
       );
       if (rng.next() * 100 < chance) {
         const entry = addFwbRecord(life, person, action.rule, Math.round(42 + person.bond.compatibility * 0.4 + rng.integer(-6, 10)));
@@ -662,23 +664,31 @@ export function performAdultAction(life: Life, action: AdultAction): string | nu
       const recordEntry = activeFwbFor(life, action.person)!;
       const person = findContact(life, action.person)!;
       const cost = fwbCohabitCost(life);
+      const prestige = playerAssetPrestige(life);
+      const prestigeBonus = assetPrestigeBonusForNpc(life, person);
       const rng = npcRandom(life, `fwb-cohabit:${person.id}:${life.year}`, life.year);
       const acceptChance = clampRange(
-        35 + recordEntry.chemistry * 0.45 + person.bond.affection * 0.25 - (recordEntry.rule === 'secret' ? 12 : 0),
+        35 + recordEntry.chemistry * 0.45 + person.bond.affection * 0.25 + prestigeBonus - (recordEntry.rule === 'secret' ? 12 : 0),
         25,
-        96,
+        98,
       );
       if (rng.next() * 100 < acceptChance) {
         postTransaction(life, `FWB living-together setup with ${person.name}`, -cost, 'adult-expense');
         recordEntry.livingTogether = { sinceYear: life.year, host: 'player' };
         recordEntry.lastMeetYear = life.year;
         const beforeChem = recordEntry.chemistry;
-        recordEntry.chemistry = clamp(recordEntry.chemistry + 8);
+        const luxuryChemBoost = prestige.isLuxuryHome ? 12 : prestige.houseTier === 'upper-middle' ? 10 : 8;
+        recordEntry.chemistry = clamp(recordEntry.chemistry + luxuryChemBoost);
         recordEntry.attachment = clamp(recordEntry.attachment + 6);
-        person.bond.affection = clamp(person.bond.affection + 6);
-        const story = `${person.name} moved in with me while our FWB arrangement continues — I’m covering all our shared living expenses (${money(cost)}/yr).`;
+        person.bond.affection = clamp(person.bond.affection + (prestige.isLuxuryHome ? 10 : 6));
+        const hasPoolOrSpa = prestige.houseAmenities.includes('pool') || prestige.houseAmenities.includes('private-spa');
+        const story = prestige.isLuxuryHome && prestige.houseName
+          ? `${person.name} was completely dazzled touring my ${prestige.houseName}${hasPoolOrSpa ? ' and its private luxury amenities' : ''} — they moved right in while I cover all living costs (${money(cost)}/yr).`
+          : prestige.houseTier === 'upper-middle' && prestige.houseName
+            ? `${person.name} loved the upscale comfort of my ${prestige.houseName} and happily moved in while I cover all shared expenses (${money(cost)}/yr).`
+            : `${person.name} moved in with me for a cozy FWB living-together arrangement — I’m covering all our shared living expenses (${money(cost)}/yr).`;
         remember(life, person, story);
-        const notice = recordNotice(life, 'community', 'Living Together (FWB)', story, { happiness: 8, stress: -4 });
+        const notice = recordNotice(life, 'community', 'Living Together (FWB)', story, { happiness: prestige.isLuxuryHome ? 11 : 8, stress: -4 });
         notice.meter = resultMeter('Chemistry', beforeChem, recordEntry.chemistry);
         notice.context = { money: { amount: -cost, label: 'Shared living costs' } };
       } else {
@@ -1255,10 +1265,19 @@ export function advanceAdultLife(life: Life) {
         item.lastMeetYear = life.year;
       }
 
-      // Every year while living together: queue a spicy 21+ interactive home event!
+      // Every year while living together: queue a spicy 21+ interactive home event (including luxury/room-aware scenes)!
       if (item.livingTogether && !incarcerated) {
-        const scene = (life.year + item.encounters + life.seed) % fwbCohabitScenes.length;
-        const normalizedScene = scene < 0 ? scene + fwbCohabitScenes.length : scene;
+        const prestige = playerAssetPrestige(life);
+        const eligibleScenes: number[] = [0, 1, 2, 3, 4, 5];
+        if (item.livingTogether.host === 'player') {
+          if (prestige.houseAmenities.includes('pool')) eligibleScenes.push(6, 6);
+          if (prestige.houseAmenities.includes('private-spa')) eligibleScenes.push(7, 7);
+          if (prestige.houseAmenities.includes('home-cinema')) eligibleScenes.push(8, 8);
+          if (prestige.houseAmenities.includes('rooftop-lounge')) eligibleScenes.push(9, 9);
+          if (prestige.isLuxuryHome) eligibleScenes.push(10, 10);
+        }
+        const pick = Math.abs(life.year + item.encounters + life.seed) % eligibleScenes.length;
+        const normalizedScene = eligibleScenes[pick]!;
         const spec = fwbCohabitScenes[normalizedScene]!;
         recordNotice(
           life,

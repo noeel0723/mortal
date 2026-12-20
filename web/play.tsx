@@ -13,6 +13,8 @@ import { currentSportsContract } from '../src/engine/sportsTypes';
 import { activeCompany } from '../src/engine/business';
 import { activeCombatCareer } from '../src/engine/combat';
 import { activePoliticalOffice } from '../src/engine/politics';
+import { activeSyndicate } from '../src/engine/syndicate';
+import { syndicateRankSpecs } from '../src/data/syndicate';
 import { activeFameTrack, famousRoleLabel, isOfficiallyFamous } from '../src/engine/fame';
 import { countries, countryOf } from '../src/data/geography';
 import { CountryFlag } from './countryFlag';
@@ -57,9 +59,11 @@ function Profile({ life, open }: { life: Life; open: () => void }) {
   const talentSpec = talentSpecFor(character.talent);
   const famous = !incarcerated && !hospitalized && isOfficiallyFamous(life);
   const politicalOffice = activePoliticalOffice(life);
+  const syndicate = activeSyndicate(life);
   const status = incarcerated ? 'In custody' : hospitalized ? 'Hospitalized' :
     famous ? famousRoleLabel(life) :
     politicalOffice ? politicalOffice.title :
+    syndicate ? `${syndicateRankSpecs[syndicate.rank].title} · ${syndicate.familyName}` :
     (life.career.current || currentSportsContract(life) || activeCombatCareer(life) || activeCompany(life) || activeFameTrack(life)) && !life.academic.enrollment ? careerCard(life).title :
     isSchoolStage(life.academic.enrollment?.level) ? `${education} student` : education;
   return (
