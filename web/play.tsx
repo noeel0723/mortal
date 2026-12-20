@@ -13,7 +13,8 @@ import { currentSportsContract } from '../src/engine/sportsTypes';
 import { activeCompany } from '../src/engine/business';
 import { activeCombatCareer } from '../src/engine/combat';
 import { activeFameTrack, famousRoleLabel, isOfficiallyFamous } from '../src/engine/fame';
-import { countries, countryFlag, countryOf } from '../src/data/geography';
+import { countries, countryOf } from '../src/data/geography';
+import { CountryFlag } from './countryFlag';
 import { talentSpecFor } from '../src/data/talents';
 import { talentLabels } from '../src/data/veyra';
 import { hasVisionPrescription, visionCorrected } from '../src/engine/appearance';
@@ -48,7 +49,6 @@ function Profile({ life, open }: { life: Life; open: () => void }) {
   const generation = life.legacy?.generation ?? 1;
   const countryId = countryOf(character.city);
   const countryName = countries[countryId].name;
-  const flag = countryFlag(character.city);
   const talentSpec = talentSpecFor(character.talent);
   const famous = !incarcerated && !hospitalized && isOfficiallyFamous(life);
   const status = incarcerated ? 'In custody' : hospitalized ? 'Hospitalized' :
@@ -65,8 +65,7 @@ function Profile({ life, open }: { life: Life; open: () => void }) {
         <div className="profile-meta">
           <h2 className="profile-name-row">
             <span className="profile-country-badge" title={`${character.city}, ${countryName}`}>
-              <span aria-hidden="true">{flag}</span>
-              <span className="profile-country-code">{countryId === 'veyra' ? 'VY' : countryId.toUpperCase()}</span>
+              <CountryFlag countryId={countryId} label={countryName} />
             </span>
             <span className="profile-name-text">{name}</span>
             {character.talent && talentSpec && (
@@ -76,10 +75,7 @@ function Profile({ life, open }: { life: Life; open: () => void }) {
             )}
             {generation > 1 && <span className="gen-badge">Gen {generation}</span>}
           </h2>
-          <p className="profile-subtitle">
-            <span>{status}</span>
-            <span className="profile-country-name"> · {countryName}</span>
-          </p>
+          <p className="profile-subtitle">{status}</p>
         </div>
       </div>
       <div className="profile-balance">
