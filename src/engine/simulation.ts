@@ -37,7 +37,7 @@ import { developChildInterests } from './childSkills.ts';
 import { advanceConnections, applyConnection } from './connectionActions.ts';
 import { searchDatingPool, updateDatingProfile } from './datingDiscovery.ts';
 import { answerCasualFollowup } from './casualConnections.ts';
-import { recordContactDeath, recordPlayerDeath, respondToDeath } from './death.ts';
+import { npcAnnualHealthDecay, recordContactDeath, recordPlayerDeath, respondToDeath, shouldNpcDieNaturally } from './death.ts';
 import { captureAnnualFinances, settleAnnualCore, settleAnnualObligations } from './finance.ts';
 import { postFreelanceAd } from './freelance.ts';
 import { enqueueNotice, eventTitle, recordNotice, resultMeter } from './eventNotices.ts';
@@ -353,8 +353,9 @@ function ageUp(life: Life) {
     if (!person.alive || aged.has(person.id)) continue;
     aged.add(person.id);
     person.age += 1;
-    if (person.age > 55) person.health = clamp(person.health - random.integer(0, 3));
-    if (person.age > 70 && (person.health === 0 || person.age >= maxAge || random.next() < (person.age - 70) / 500)) {
+    const decay = npcAnnualHealthDecay(person.age);
+    if (decay > 0) person.health = clamp(person.health - decay);
+    if (shouldNpcDieNaturally(life, person, maxAge)) {
       recordContactDeath(life, person, person.health === 0 ? 'Declining health' : 'Natural causes', 'family', { happiness: -10, stress: 10 });
     }
     progressNpcAppearanceAtBoundary(life.seed, person, person.age - 1);
@@ -363,8 +364,9 @@ function ageUp(life: Life) {
     if (!person.alive || aged.has(person.id)) continue;
     aged.add(person.id);
     person.age += 1;
-    if (person.age > 60) person.health = clamp(person.health - 2);
-    if (person.age >= maxAge || person.health === 0) {
+    const decay = npcAnnualHealthDecay(person.age);
+    if (decay > 0) person.health = clamp(person.health - decay);
+    if (shouldNpcDieNaturally(life, person, maxAge)) {
       recordContactDeath(life, person, person.health === 0 ? 'Declining health' : 'Natural causes', 'school');
     }
     progressNpcAppearanceAtBoundary(life.seed, person, person.age - 1);
@@ -373,8 +375,9 @@ function ageUp(life: Life) {
     if (!person.alive || aged.has(person.id)) continue;
     aged.add(person.id);
     person.age += 1;
-    if (person.age > 60) person.health = clamp(person.health - 2);
-    if (person.age >= maxAge || person.health === 0) {
+    const decay = npcAnnualHealthDecay(person.age);
+    if (decay > 0) person.health = clamp(person.health - decay);
+    if (shouldNpcDieNaturally(life, person, maxAge)) {
       recordContactDeath(life, person, person.health === 0 ? 'Declining health' : 'Natural causes', 'community', { happiness: -5 });
     }
     progressNpcAppearanceAtBoundary(life.seed, person, person.age - 1);

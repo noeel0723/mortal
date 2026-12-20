@@ -10,7 +10,7 @@ import type { City } from '../data/geography.ts';
 import { meetsJobQualification } from './academicRequirements.ts';
 import { generateNpcAppearanceV2, progressNpcAppearanceAtBoundary } from './npcAppearance.ts';
 import { founderGenetics } from './geneticInheritance.ts';
-import { recordContactDeath } from './death.ts';
+import { npcAnnualHealthDecay, recordContactDeath, shouldNpcDieNaturally } from './death.ts';
 import { clamp, record } from './journal.ts';
 import { introductionsList, recordFirstMeeting } from './introductions.ts';
 import { npcNamePicker } from './npcNames.ts';
@@ -353,8 +353,9 @@ export function ageWorkplace(life: Life, maxAge: number, aged = new Set<string>(
     if (!person.alive || aged.has(person.id)) continue;
     aged.add(person.id);
     person.age += 1;
-    if (person.age > 60) person.health = clamp(person.health - 2);
-    if (person.age >= maxAge || !person.health) {
+    const decay = npcAnnualHealthDecay(person.age);
+    if (decay > 0) person.health = clamp(person.health - decay);
+    if (shouldNpcDieNaturally(life, person, maxAge)) {
       recordContactDeath(life, person, !person.health ? 'Declining health' : 'Natural causes', 'career');
     }
     progressNpcAppearanceAtBoundary(life.seed, person, person.age - 1);

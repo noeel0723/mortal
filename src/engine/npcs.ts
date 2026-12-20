@@ -15,7 +15,7 @@ import { activeGender, activeGenderPreferences, contactGender, generateAppearanc
 import { founderGenetics, inheritPhysicalTraits } from './geneticInheritance.ts';
 import type { GeneticParent } from './geneticInheritance.ts';
 import { generateNpcAppearanceV2, progressNpcAppearanceAtBoundary } from './npcAppearance.ts';
-import { closeNpcRomanceOnDeath, recordContactDeath } from './death.ts';
+import { closeNpcRomanceOnDeath, npcAnnualHealthDecay, recordContactDeath, shouldNpcDieNaturally } from './death.ts';
 import { hasMetPlayer } from './introductions.ts';
 import { childStaysWithPlayer, coveredChildCommitments, dependentChildren, householdFinancialContext } from './household.ts';
 import type { HouseholdFinancialContext, NpcPeriodIncome } from './household.ts';
@@ -309,8 +309,9 @@ export function ageNewPeople(life: Life, maxAge: number, aged = new Set<string>(
     if (!person.alive || aged.has(person.id)) continue;
     aged.add(person.id);
     person.age++;
-    if (person.age > 61) person.health = clamp(person.health - 2);
-    if (person.age >= maxAge || person.health === 0) {
+    const decay = npcAnnualHealthDecay(person.age);
+    if (decay > 0) person.health = clamp(person.health - decay);
+    if (shouldNpcDieNaturally(life, person, maxAge)) {
       recordContactDeath(life, person, person.health === 0 ? 'Declining health' : 'Natural causes', isFamily(life, person.id) ? 'family' : 'community');
     }
     progressNpcAppearanceAtBoundary(life.seed, person, person.age - 1);
