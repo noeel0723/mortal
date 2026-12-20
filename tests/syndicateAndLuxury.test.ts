@@ -56,7 +56,7 @@ function makeAdult(seed: number, talent: Talent | null = 'combat', country: 'Ind
     discipline: 80,
     stress: 15,
   });
-  postTransaction(life, 'Starting funds', 80_000_000, 'other');
+  postTransaction(life, 'Starting funds', 50_000_000_000, 'other');
   return life;
 }
 

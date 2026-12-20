@@ -27,7 +27,8 @@ export function houseAmenityQuote(life: Life, asset: OwnedAsset, amenity: HouseA
   const spec = houseAmenitySpecs[amenity];
   if (!listing || !spec) return 0;
   const localPrice = propertyQuote(life, listing, asset.city).price;
-  return Math.max(spec.minCost, wholeDollarCents(Math.round(localPrice * spec.costRate)));
+  const maxAmenityCost = 1_500_000_000; // $15M cap so $1B landmarks have realistic luxury renovations
+  return Math.min(maxAmenityCost, Math.max(spec.minCost, wholeDollarCents(Math.round(localPrice * spec.costRate))));
 }
 
 export function houseAddAmenityIssue(life: Life, id: string, amenity: HouseAmenityId): string | null {

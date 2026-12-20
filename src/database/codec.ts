@@ -3,6 +3,7 @@ import { eventById } from '../data/events.ts';
 import { libraryHobbies } from '../data/libraryEvents.ts';
 import { isSchoolClubId } from '../data/schoolClubs.ts';
 import { isHouseAmenityId } from '../data/houseAmenities.ts';
+import { legacyHouseBasePrices } from '../data/houses.ts';
 import { assetById, legacyStarterHomeId, starterHome } from '../data/shops.ts';
 import { academicStateAtBirth, migrateAcademics } from '../engine/academics.ts';
 import { academicLevels } from '../engine/academicTypes.ts';
@@ -225,10 +226,17 @@ function validAssetsAndFriends(life: Life, marketRecords: boolean, ownershipReco
       (item.amenities !== undefined && (listing.kind !== 'houses' || !Array.isArray(item.amenities) ||
         new Set(item.amenities).size !== item.amenities.length || !item.amenities.every((entry: unknown) => isHouseAmenityId(entry))))) return false;
     const { acquisition } = item;
+    const legacyPrice = legacyHouseBasePrices.get(listing.id);
+    const validAcqPrice = (price: number, pIdx: number, mIdx: number) =>
+      price === wholeDollarCents(indexedCents(listing.price, pIdx, mIdx)) ||
+      price === indexedCents(listing.price, pIdx, mIdx) ||
+      (legacyPrice !== undefined && (
+        price === wholeDollarCents(indexedCents(legacyPrice, pIdx, mIdx)) ||
+        price === indexedCents(legacyPrice, pIdx, mIdx)
+      ));
     if (marketRecords && (!isCity(item.city) || (acquisition !== null && (!record(acquisition) ||
       !integer(acquisition.priceIndex, ...worldBounds.priceIndex) || !integer(acquisition.marketIndex, ...worldBounds.localIndex) ||
-      (acquisition.price !== wholeDollarCents(indexedCents(listing.price, acquisition.priceIndex, acquisition.marketIndex)) &&
-       acquisition.price !== indexedCents(listing.price, acquisition.priceIndex, acquisition.marketIndex)))))) return false;
+      !validAcqPrice(acquisition.price as number, acquisition.priceIndex as number, acquisition.marketIndex as number))))) return false;
     owned.add(item.id);
   }
   if (property.residence !== 'family' && (life.character.age < movingAge || (!ownershipRecords && property.residence !== 'rent' &&

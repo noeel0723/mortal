@@ -33,6 +33,7 @@ import type { Life } from '../src/engine/types';
 import { money } from '../src/i18n/en';
 import { useGame } from './browserStore';
 import { DetailDialog } from './detailDialog';
+import { LuxuryArt } from './luxuryArtwork';
 import { CatalogProfile, MenuRow, PageGroup, PageMeter } from './playDirectory';
 import { Button, Feedback, Icon, Rows } from './ui';
 
@@ -117,7 +118,7 @@ export function LuxuryPage({ life }: { life: Life }) {
         {owned.map((item) => (
           <MenuRow
             key={item.id}
-            icon={item.kind === 'yacht' ? 'yacht' : 'vacation'}
+            avatar={<LuxuryArt catalogId={item.catalogId} />}
             title={item.name}
             detail={`Bought ${item.purchaseYear} · Upkeep ${money(luxuryUpkeepCost(life, item))}/yr`}
             value={money(luxuryAssetValue(life, item))}
@@ -136,7 +137,7 @@ export function LuxuryPage({ life }: { life: Life }) {
         return (
           <MenuRow
             key={spec.id}
-            icon={spec.icon}
+            avatar={<LuxuryArt catalogId={spec.id} />}
             title={spec.name}
             detail={spec.shortDesc}
             value={money(price)}
@@ -154,7 +155,7 @@ export function LuxuryPage({ life }: { life: Life }) {
         return (
           <MenuRow
             key={spec.id}
-            icon={spec.icon}
+            avatar={<LuxuryArt catalogId={spec.id} />}
             title={spec.name}
             detail={spec.shortDesc}
             value={money(price)}
@@ -179,6 +180,9 @@ export function LuxuryPage({ life }: { life: Life }) {
         dismissDisabled={busy}
         onDismiss={() => setBuyId(null)}
       >
+        <div className="product-preview-stage">
+          <LuxuryArt catalogId={buySpec.id} size="large" />
+        </div>
         <Rows items={[
           { label: 'Purchase price', value: money(luxuryCatalogPrice(life, buySpec.id)) },
           { label: 'Annual upkeep', value: `${money(luxuryUpkeepCost(life, { id: '', catalogId: buySpec.id, kind: buySpec.kind, name: buySpec.name, purchaseYear: life.year, purchasePrice: 100, condition: 100 }))}/yr` },
@@ -211,6 +215,9 @@ export function LuxuryPage({ life }: { life: Life }) {
           dismissDisabled={busy}
           onDismiss={() => setManageAsset(null)}
         >
+          <div className="product-preview-stage">
+            <LuxuryArt catalogId={current.catalogId} size="large" />
+          </div>
           <Rows items={[
             { label: 'Estimated value', value: money(resale) },
             { label: 'Condition', value: `${current.condition}%` },

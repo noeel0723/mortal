@@ -11,6 +11,7 @@ export type LuxuryAssetSpec = {
   kind: LuxuryAssetKind;
   name: string;
   icon: Emoji;
+  assetPath: string;
   basePrice: number; // cents
   annualUpkeep: number; // cents/year
   prestige: number; // asset prestige boost
@@ -24,6 +25,7 @@ export const luxuryCatalog: readonly LuxuryAssetSpec[] = [
     kind: 'yacht',
     name: 'Speed Cruiser',
     icon: 'yacht',
+    assetPath: 'yachts/yacht-speed-cruiser.png',
     basePrice: 35_000_000,
     annualUpkeep: 1_800_000,
     prestige: 4,
@@ -34,6 +36,7 @@ export const luxuryCatalog: readonly LuxuryAssetSpec[] = [
     kind: 'yacht',
     name: 'Mediterranean Motor Yacht',
     icon: 'yacht',
+    assetPath: 'yachts/yacht-mediterranean.png',
     basePrice: 220_000_000,
     annualUpkeep: 9_500_000,
     prestige: 7,
@@ -44,6 +47,7 @@ export const luxuryCatalog: readonly LuxuryAssetSpec[] = [
     kind: 'yacht',
     name: 'Superyacht Sovereign',
     icon: 'yacht',
+    assetPath: 'yachts/yacht-sovereign.png',
     basePrice: 1_200_000_000,
     annualUpkeep: 42_000_000,
     prestige: 11,
@@ -54,6 +58,7 @@ export const luxuryCatalog: readonly LuxuryAssetSpec[] = [
     kind: 'yacht',
     name: 'Giga-Yacht Leviathan',
     icon: 'yacht',
+    assetPath: 'yachts/yacht-leviathan.png',
     basePrice: 4_500_000_000,
     annualUpkeep: 140_000_000,
     prestige: 15,
@@ -66,6 +71,7 @@ export const luxuryCatalog: readonly LuxuryAssetSpec[] = [
     kind: 'jet',
     name: 'Light Business Jet',
     icon: 'vacation',
+    assetPath: 'jets/jet-light-business.png',
     basePrice: 380_000_000,
     annualUpkeep: 16_000_000,
     prestige: 8,
@@ -76,6 +82,7 @@ export const luxuryCatalog: readonly LuxuryAssetSpec[] = [
     kind: 'jet',
     name: 'Transcontinental Midsize Jet',
     icon: 'vacation',
+    assetPath: 'jets/jet-transcontinental.png',
     basePrice: 1_150_000_000,
     annualUpkeep: 41_000_000,
     prestige: 11,
@@ -86,6 +93,7 @@ export const luxuryCatalog: readonly LuxuryAssetSpec[] = [
     kind: 'jet',
     name: 'Ultra-Long-Range Gulfstream',
     icon: 'vacation',
+    assetPath: 'jets/jet-gulfstream.png',
     basePrice: 3_200_000_000,
     annualUpkeep: 110_000_000,
     prestige: 14,
@@ -96,6 +104,7 @@ export const luxuryCatalog: readonly LuxuryAssetSpec[] = [
     kind: 'jet',
     name: 'VIP Airliner Penthouse',
     icon: 'vacation',
+    assetPath: 'jets/jet-vip-airliner.png',
     basePrice: 7_500_000_000,
     annualUpkeep: 240_000_000,
     prestige: 18,
