@@ -90,7 +90,12 @@ export function royalGalaIssue(life: Life): string | null {
   if (activeRoyalty(life)) return 'You already hold a royal title.';
   if (life.character.age < 18) return 'Must be at least 18 to attend a Royal Gala.';
   if (activeSyndicate(life)) return 'Active Syndicate members are barred from royal court.';
-  if (life.royalty?.lastGalaYear === life.year) return 'You already attended a Royal Gala this year.';
+  if (life.social.romances.some((rel) => isActiveRomance(rel))) {
+    return 'You must be single to pursue a Royal Gala courtship.';
+  }
+  if (life.royalty?.lastGalaYear === life.year || life.usedActions.includes('royal-gala')) {
+    return 'You already attended a Royal Gala this year.';
+  }
   const qualifies = life.character.attributes.looks >= 70
     || (life.fame?.fame ?? 0) >= 40
     || estate(life).total >= 50_000_000;
@@ -116,6 +121,7 @@ export function performRoyaltyAction(life: Life, action: RoyaltyAction): string 
       if (issue) return issue;
       const ticketCost = wholeDollarCents(localExpense(life.world, life.character.city, 1_500_000));
       postTransaction(life, 'Royal Gala attendance', -ticketCost, 'leisure');
+      if (!life.usedActions.includes('royal-gala')) life.usedActions.push('royal-gala');
       const country = countryOf(life.character.city);
       const house = royalHouseByCountry[country] ?? royalHouseByCountry.veyra;
       const rng = npcRandom(life, `royal-gala:${life.year}`, life.year);

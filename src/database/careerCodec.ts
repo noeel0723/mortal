@@ -10,7 +10,7 @@ import { industries, interviewChoices, interviewEvent, jobOfferEvent, performanc
 import { livingCategories } from '../engine/financeTypes.ts';
 import type { Transaction } from '../engine/financeTypes.ts';
 import { freelanceMinimumAge } from '../data/freelanceGigs.ts';
-import { salaryBand, salaryFactorBounds } from '../engine/pricing.ts';
+import { legacySalaryBand, salaryBand, salaryFactorBounds } from '../engine/pricing.ts';
 import { isWorkplaceEvent, workplaceDecisionPeople } from '../engine/workplaceEvents.ts';
 import { workplaceEmployer } from '../engine/workplace.ts';
 import { professionalDecisionContext } from '../engine/professionalDecisions.ts';
@@ -26,7 +26,8 @@ const int = (value: unknown, min: number, max: number): value is number =>
 const stat = (value: unknown) => int(value, 0, 100);
 const earliestRetirementAge = Math.min(retirementAge, ...countryIds.map((id) => policyForCountry(id).pension.voluntaryAge));
 const salaryWithin = (salary: unknown, job: Job, factor: unknown) =>
-  (factor === undefined || int(factor, ...salaryFactorBounds)) && int(salary, ...salaryBand(job, factor));
+  (factor === undefined || int(factor, ...salaryFactorBounds)) &&
+  (int(salary, ...salaryBand(job, factor)) || int(salary, ...legacySalaryBand(job, factor)));
 
 export function migrateLegacyCareerExperience(value: unknown, year: number, birthYear: number) {
   const earliest = birthYear + partTimeWorkAge;

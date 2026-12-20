@@ -149,6 +149,7 @@ export function militaryEnlistIssue(life: Life, branch: MilitaryBranch, track: M
   if (activeService(life)) return 'You are already serving.';
   if (activeSyndicate(life)) return 'Leave the Syndicate before entering government service.';
   if (activePoliticalOffice(life)) return 'Resign from public office before enlisting.';
+  if (life.royalty?.active) return 'Abdicate your royal title before enlisting.';
   if (currentSportsContract(life) || activeCombatCareer(life)) return 'Leave your pro sports contract before enlisting.';
   if (hasMajorCriminalRecord(life)) return 'A criminal record disqualifies you from military enlistment.';
   const minAge = track === 'officer' ? 21 : 18;
@@ -170,6 +171,7 @@ export function agencyApplyIssue(life: Life): string | null {
   if (activeAgency(life)) return 'You already work for the Secret Agency.';
   if (activeSyndicate(life)) return 'Active Syndicate ties disqualify you from intelligence vetting.';
   if (activePoliticalOffice(life)) return 'Resign from public office before applying.';
+  if (life.royalty?.active) return 'Abdicate your royal title before joining the Secret Agency.';
   if (currentSportsContract(life) || activeCombatCareer(life)) return 'Leave your pro sports contract before applying.';
   if (life.character.age < 21) return 'You must be at least 21 to join the Secret Agency.';
   if (life.character.age >= 55) return 'You are past the maximum recruitment age (54).';
@@ -307,7 +309,10 @@ export function performServiceAction(life: Life, action: ServiceAction): string 
       const rng = npcRandom(life, `mil-deploy:${life.year}:${mil.deployments}`, life.year);
       const deathRisk = kiaChance(life, 0.05);
       if (rng.next() < deathRisk) {
-        life.character.causeOfDeath = `Killed in action during a ${militaryBranchSpecs[mil.branch].name} deployment`;
+        const cause = `Killed in action during a ${militaryBranchSpecs[mil.branch].name} deployment`;
+        closeServiceOnDeath(life);
+        life.character.causeOfDeath = cause;
+        record(life, 'life', `I was ${cause.toLowerCase()}.`);
         return null;
       }
       const hazardPay = wholeDollarCents(localExpense(life.world, life.character.city, 1_400_000));
@@ -441,7 +446,10 @@ export function performServiceAction(life: Life, action: ServiceAction): string 
 
       // Mission failed: check KIA risk
       if (rng.next() < kiaChance(life, spec.kiaRisk)) {
-        life.character.causeOfDeath = `Killed in action during a classified ${ag.agencyName} operation`;
+        const cause = `Killed in action during a classified ${ag.agencyName} operation`;
+        closeServiceOnDeath(life);
+        life.character.causeOfDeath = cause;
+        record(life, 'life', `I was ${cause.toLowerCase()}.`);
         return null;
       }
       const coverBefore = ag.cover;
@@ -552,7 +560,10 @@ export function performServiceAction(life: Life, action: ServiceAction): string 
       if (action.dilemma === 'deployment-crisis' && cur.kind === 'military') {
         if (action.choice === 'primary') {
           if (rng.next() < kiaChance(life, 0.055)) {
-            life.character.causeOfDeath = 'Killed in action leading a frontline assault';
+            const cause = 'Killed in action leading a frontline assault';
+            closeServiceOnDeath(life);
+            life.character.causeOfDeath = cause;
+            record(life, 'life', `I was ${cause.toLowerCase()}.`);
             return null;
           }
           cur.performance = clamp(cur.performance + 14);
@@ -624,7 +635,10 @@ export function performServiceAction(life: Life, action: ServiceAction): string 
           postServiceNotice(life, 'Clean Escape', 'I slipped out through a dead-drop route before anyone made my face.', { stress: 5 });
         } else if (action.choice === 'secondary') {
           if (rng.next() < kiaChance(life, 0.06)) {
-            life.character.causeOfDeath = 'Killed during a close-quarters covert ambush';
+            const cause = 'Killed during a close-quarters covert ambush';
+            closeServiceOnDeath(life);
+            life.character.causeOfDeath = cause;
+            record(life, 'life', `I was ${cause.toLowerCase()}.`);
             return null;
           }
           cur.cover = clamp(cur.cover + 6);

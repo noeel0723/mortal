@@ -102,6 +102,8 @@ export function syndicateActionIssue(life: Life, action: SyndicateAction): strin
     case 'syndicate-join': {
       if (member) return `Already a member of ${member.familyName}.`;
       if (activePoliticalOffice(life)) return 'Resign from public office before joining a criminal syndicate.';
+      if (life.service?.active) return 'Leave military or intelligence service before joining a criminal syndicate.';
+      if (life.royalty?.active) return 'Abdicate your royal title before joining a criminal syndicate.';
       if (state?.membership && !state.membership.active && state.membership.endReason === 'witsec') {
         return 'Witness protection bars you from rejoining the underworld.';
       }

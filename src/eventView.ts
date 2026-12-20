@@ -1,6 +1,6 @@
 import { eventById } from './data/events.ts';
 import { adultMinimumAge, fwbCohabitScenes } from './data/adultLife.ts';
-import { activeFwbFor } from './engine/adultLife.ts';
+import { activeCohabitingFwb, activeFwbFor } from './engine/adultLife.ts';
 import { crisisPrCost } from './engine/fame.ts';
 import { petBreedDisplayName, petBreedFor } from './data/petBreeds.ts';
 import { professionalSports, sportsOrganization } from './data/professionalSports.ts';
@@ -752,11 +752,16 @@ export function eventPopup(life: Life): EventPopup | undefined {
       };
     }
     if (detail.drama === 'fwb-cohabit-invite') {
+      const fwb = detail.person ? activeFwbFor(life, detail.person) : undefined;
+      const alreadyLivingTogether = Boolean(fwb?.livingTogether || activeCohabitingFwb(life));
+      const unavailable = Boolean(life.character.causeOfDeath || !person?.alive || !fwb || alreadyLivingTogether);
       return {
         key: `notice-${notice.entry}`,
         title: notice.title,
         titleIcon: 'home',
-        text: entry.text,
+        text: alreadyLivingTogether && person
+          ? `You are already living together with ${person.name}.`
+          : entry.text,
         category: { label: 'After Dark (21+)', icon: 'cocktail' as const },
         ...(person && {
           special: 'match' as const,
@@ -768,10 +773,10 @@ export function eventPopup(life: Life): EventPopup | undefined {
             role: `${en.age(person.age)} · FWB Partner`,
           },
         }),
-        ...(life.character.causeOfDeath || !person?.alive
+        ...(unavailable
           ? { presentation: 'outcome' as const, dismiss }
           : { presentation: 'decision' as const }),
-        actions: life.character.causeOfDeath || !person?.alive
+        actions: unavailable
           ? [{ label: 'Continue', icon: 'next', action: dismiss }]
           : [
               { label: 'Move in (they cover all costs)', icon: 'home', action: reply('primary'), tone: 'primary' },

@@ -74,7 +74,7 @@ type AdultDialog =
 /** Compact 21+ FWB & Sugar shortcut section rendered directly inside PersonPage. */
 export function PersonAdultSection({ life, person }: { life: Life; person: Contact }) {
   const { busy, dispatch, problem, clearMessage, mature } = useGame();
-  const [modal, setModal] = useState<'propose' | 'fwb' | 'fwb-rules' | 'sugar' | null>(null);
+  const [modal, setModal] = useState<'propose' | 'fwb' | 'fwb-rules' | 'fwb-cohabit' | 'sugar' | null>(null);
   const [rule, setRule] = useState<FwbRule>('no-strings');
   const [protection, setProtection] = useState<'barrier' | 'no-barrier'>('barrier');
 
@@ -113,10 +113,11 @@ export function PersonAdultSection({ life, person }: { life: Life; person: Conta
               icon="home"
               title="Living Together (FWB)"
               detail={fwb.livingTogether.host === 'player'
-                ? `Hosting since ${fwb.livingTogether.sinceYear} · You cover ${money(fwbCohabitCost(life))}/yr · Tap to move apart`
-                : `Hosted since ${fwb.livingTogether.sinceYear} · ${person.name} covers all expenses · Tap to move apart`}
+                ? `Hosting since ${fwb.livingTogether.sinceYear} · You cover ${money(fwbCohabitCost(life))}/yr`
+                : `Hosted since ${fwb.livingTogether.sinceYear} · ${person.name} covers all expenses`}
+              opensDialog
               disabled={!canInteract || busy}
-              onClick={() => void dispatch({ type: 'fwb-cohabit-end', person: person.id })}
+              onClick={() => open('fwb-cohabit')}
             />
           ) : (
             <MenuRow
@@ -244,6 +245,35 @@ export function PersonAdultSection({ life, person }: { life: Life; person: Conta
               onClick={() => void dispatch({ type: 'fwb-end', person: person.id }).then((ok) => { if (ok) close(); })}
             >
               End FWB
+            </Button>
+          </div>
+        </DetailDialog>
+      )}
+
+      {canInteract && modal === 'fwb-cohabit' && fwb?.livingTogether && (
+        <DetailDialog
+          title={`Living Together · ${person.name}`}
+          description={fwb.livingTogether.host === 'player'
+            ? `You are hosting ${person.name} since ${fwb.livingTogether.sinceYear} and covering ${money(fwbCohabitCost(life))}/yr in shared expenses.`
+            : `${person.name} has hosted you since ${fwb.livingTogether.sinceYear} and covers all shared expenses.`}
+          eventCategory="After Dark (21+)"
+          titleIcon={<Icon name="home" />}
+          variant="activity"
+          mode="selection"
+          dismissDisabled={busy}
+          onDismiss={close}
+        >
+          <Feedback problem={problem} />
+          <div className="event-options">
+            <Button kind="primary" disabled={busy} onClick={close}>
+              Keep Living Together
+            </Button>
+            <Button
+              kind="danger"
+              disabled={busy}
+              onClick={() => void dispatch({ type: 'fwb-cohabit-end', person: person.id }).then((ok) => { if (ok) close(); })}
+            >
+              Move Back Apart
             </Button>
           </div>
         </DetailDialog>

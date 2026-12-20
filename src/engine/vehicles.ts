@@ -300,20 +300,20 @@ function giftTierForVehicle(listing: AssetListing): GiftTier {
   if (listing.kind === 'motorcycles') {
     const category = motorcycleById.get(listing.id)?.category ?? 'economy';
     if (category === 'sports') {
-      if (listing.price >= 70000) return 'moto-superbike';
-      if (listing.price >= 30000) return 'moto-supersport';
+      if (listing.price >= 2_400_000) return 'moto-superbike';
+      if (listing.price >= 1_200_000) return 'moto-supersport';
       return 'moto-sports';
     }
-    if (category === 'lifestyle') return listing.price >= 20000 ? 'moto-lifestyle-cruiser' : 'moto-lifestyle';
+    if (category === 'lifestyle') return listing.price >= 1_500_000 ? 'moto-lifestyle-cruiser' : 'moto-lifestyle';
     return 'moto-economy';
   }
   if (listing.category === 'sports') {
-    if (listing.price >= 200000) return 'car-supercar';
-    if (listing.price >= 110000) return 'car-sports-high';
+    if (listing.price >= 25_000_000) return 'car-supercar';
+    if (listing.price >= 11_000_000) return 'car-sports-high';
     return 'car-sports';
   }
   if (listing.category === 'luxury') {
-    return listing.price >= 200000 ? 'car-luxury-flagship' : 'car-luxury';
+    return listing.price >= 20_000_000 ? 'car-luxury-flagship' : 'car-luxury';
   }
   return listing.category === 'utility' ? 'car-utility' : 'car-economy';
 }

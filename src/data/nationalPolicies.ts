@@ -31,7 +31,10 @@ const allIncome = ['earnings', 'rent', 'investment', 'pension'] as const;
 const earnedAndAssets = ['earnings', 'rent', 'investment'] as const;
 const tax = (threshold: number, low: number, middle: number, high: number, employee: number,
   taxable: readonly IncomeKind[] = allIncome): Policy['tax'] => ({
-  threshold, brackets: [[threshold, low], [threshold + 46000, middle], [threshold + 106000, high]], employee, taxable,
+  threshold: threshold * 100,
+  brackets: [[threshold * 100, low], [(threshold + 46000) * 100, middle], [(threshold + 106000) * 100, high]],
+  employee,
+  taxable,
 });
 const health = (model: string, consultation: number, emergency: number, hospital: number, surgery: number, mental: number,
   medication: number, preventive: number, dental: number, optometry: number, fertility: number): Policy['health'] => ({
@@ -40,7 +43,7 @@ const health = (model: string, consultation: number, emergency: number, hospital
 });
 const pension = (normalAge: number, voluntaryAge: number, eligibilityAge: number, minimumYears: number,
   employee: number, employer: number, accrual: number, cap: number, replacementLimit = 45): Policy['pension'] =>
-  ({ normalAge, voluntaryAge, eligibilityAge, minimumYears, employee, employer, accrual, cap, replacementLimit });
+  ({ normalAge, voluntaryAge, eligibilityAge, minimumYears, employee, employer, accrual, cap: cap * 100, replacementLimit });
 const education = (entry: number, years: Policy['education']['years'], leaving: number, higherAge: number,
   graduationGrade: number, graduationAttendance: number, admission: number, durations: Policy['education']['durations'],
   tuition: number, publicSubsidy: number, vocationalSubsidy: number, privateSchoolFee: number,

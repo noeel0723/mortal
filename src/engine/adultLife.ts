@@ -1096,7 +1096,7 @@ export function answerAdultDrama(life: Life, entry: number, choice: AdultDramaCh
   if (detail.drama === 'fwb-cohabit-invite' && detail.person) {
     const recordEntry = activeFwbFor(life, detail.person);
     const person = findContact(life, detail.person);
-    if (!recordEntry || !person?.alive) return null;
+    if (!recordEntry || !person?.alive || recordEntry.livingTogether || activeCohabitingFwb(life)) return null;
     if (choice === 'primary') {
       recordEntry.livingTogether = { sinceYear: life.year, host: 'partner' };
       recordEntry.lastMeetYear = life.year;
@@ -1240,6 +1240,7 @@ export function advanceAdultLife(life: Life) {
     }
 
     // Settle FWB Living Together costs & trigger annual 21+ spicy home event
+    const hadLivingTogether = Boolean(item.livingTogether);
     if (item.livingTogether) {
       if (incarcerated || isMarried) {
         delete item.livingTogether;
@@ -1314,7 +1315,14 @@ export function advanceAdultLife(life: Life) {
     }
 
     // FWB Partner spontaneously invites player to move in together (partner covers ALL costs!)
-    if (!item.livingTogether && !activeCohabitingFwb(life) && !invitedCohabitThisYear && !isMarried && !incarcerated &&
+    const alreadyHasInviteNotice = life.notices.some(
+      (n) => n.details?.kind === 'adult-drama' && n.details.drama === 'fwb-cohabit-invite',
+    );
+    const hasCohabitingPartner = life.social.romances.some(
+      (r) => r.ended === null && life.social.relationships[r.person]?.living === 'together',
+    );
+    if (!hadLivingTogether && !item.livingTogether && !activeCohabitingFwb(life) && !invitedCohabitThisYear &&
+      !alreadyHasInviteNotice && !isMarried && !hasCohabitingPartner && !incarcerated &&
       item.chemistry >= 65 && item.encounters >= 1) {
       const rng = skillRandom(life.seed, `fwb-cohabit-invite:${item.person}:${life.year}`);
       if (rng.next() < 0.38) {

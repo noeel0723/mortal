@@ -229,20 +229,19 @@ export function performLuxuryAction(life: Life, action: LuxuryAction): string | 
 
       let extraNote = '';
       if (action.audience === 'fwb-vip') {
-        const fwbs = activeFwbList(life);
-        if (fwbs.length > 0) {
-          const picked = fwbs[0]!;
-          const person = findContact(life, picked.person);
+        const localFwb = activeFwbList(life)
+          .map((item) => ({ item, person: findContact(life, item.person) }))
+          .find(({ person }) => person && person.alive && person.city === life.character.city);
+        if (localFwb?.person) {
+          const { item: picked, person } = localFwb;
           picked.chemistry = clamp(picked.chemistry + 9);
           picked.encounters += 1;
           picked.lastMeetYear = life.year;
-          if (person) {
-            changeBond(person, { affection: 5, familiarity: 4 }, 1);
-            remember(life, person, `Spent an unforgettable night together at my ${spec.title}.`);
-            extraNote = action.theme === 'yacht-deck'
-              ? ` ${person.name} stayed behind on the upper deck with me long after the music faded.`
-              : ` ${person.name} slipped away with me to the private VIP suite after midnight.`;
-          }
+          changeBond(person, { affection: 5, familiarity: 4 }, 1);
+          remember(life, person, `Spent an unforgettable night together at my ${spec.title}.`);
+          extraNote = action.theme === 'yacht-deck'
+            ? ` ${person.name} stayed behind on the upper deck with me long after the music faded.`
+            : ` ${person.name} slipped away with me to the private VIP suite after midnight.`;
         }
       } else if (action.audience === 'friends') {
         const friends = allContacts(life).filter((p) => p.alive && 'friend' in p && p.friend).slice(0, 4);
@@ -303,6 +302,7 @@ export function performLuxuryAction(life: Life, action: LuxuryAction): string | 
 }
 
 export function advanceLuxury(life: Life) {
+  if (life.character.causeOfDeath) return;
   const state = life.luxury;
   if (!state) return;
   const active = activeLuxuryAssets(life);

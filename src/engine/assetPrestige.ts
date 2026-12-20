@@ -81,10 +81,10 @@ export function playerAssetPrestige(life: Life): PrestigeSummary {
     let tier: PrestigeSummary['vehicleTier'] = 'economy';
     let score = 1;
     if (car) {
-      if (car.category === 'luxury' || car.category === 'sports' || car.price >= 65_000) {
+      if (car.category === 'luxury' || car.category === 'sports' || car.price >= 6_500_000) {
         tier = 'luxury';
         score = 7;
-      } else if (car.price >= 30_000) {
+      } else if (car.price >= 3_000_000) {
         tier = 'upscale';
         score = 4;
       } else if (car.category === 'utility') {
@@ -92,14 +92,14 @@ export function playerAssetPrestige(life: Life): PrestigeSummary {
         score = 2;
       }
     } else if (moto) {
-      if (moto.category === 'sports' || moto.price >= 45_000) {
+      if (moto.category === 'sports' || moto.price >= 2_000_000) {
         tier = 'luxury';
         score = 6;
-      } else if (moto.category === 'lifestyle' || moto.price >= 22_000) {
+      } else if (moto.category === 'lifestyle' || moto.price >= 400_000) {
         tier = 'upscale';
         score = 3;
       }
-    } else if ((listing?.price ?? 0) >= 65_000) {
+    } else if ((listing?.price ?? 0) >= 6_500_000) {
       tier = 'luxury';
       score = 7;
     }

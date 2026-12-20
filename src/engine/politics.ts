@@ -114,6 +114,8 @@ export function officeEligibilityIssue(life: Life, tier: OfficeTier): string | n
   if (life.travel?.active) return 'Return home to run for public office.';
   if (activeCase(life)) return 'Resolve your active legal case first.';
   if (life.syndicate?.membership?.active) return 'Leave your criminal syndicate before running for public office.';
+  if (life.service?.active) return 'Leave military or intelligence service before running for public office.';
+  if (life.royalty?.active) return 'Abdicate your royal title before running for elected office.';
 
   const spec = officeSpecs[tier];
   if (life.character.age < spec.minAge) return `Minimum age is ${spec.minAge}.`;

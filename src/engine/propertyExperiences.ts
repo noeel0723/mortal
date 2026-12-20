@@ -9,7 +9,7 @@ import { recordNotice, resultMeter } from './eventNotices.ts';
 import { hasMetPlayer } from './introductions.ts';
 import { clamp, postTransaction } from './journal.ts';
 import { activeNpcCustody } from './legalStatus.ts';
-import { romanceFor } from './love.ts';
+import { isActiveRomance, romanceFor } from './love.ts';
 import { isHospitalized } from './medicalFunction.ts';
 import { allContacts, isFamily } from './npcs.ts';
 import { activePrison } from './prisonState.ts';
@@ -116,7 +116,7 @@ export function vehicleRideCompanions(life: Life): RideCompanion[] {
     if (!hasMetPlayer(life, person.id) || activeNpcCustody(life, person.id)) continue;
 
     const fwb = activeFwbFor(life, person.id);
-    const romance = romanceFor(life, person.id);
+    const romance = isActiveRomance(romanceFor(life, person.id));
     const isBuddy = 'friend' in person && person.friend;
     const family = isFamily(life, person.id);
 
@@ -137,17 +137,17 @@ export function vehiclePrestigeTier(asset: OwnedAsset): 'standard' | 'upscale' |
   if (!listing) return 'standard';
   const car = carById.get(asset.id);
   if (car) {
-    if (car.category === 'luxury' || car.category === 'sports' || car.price >= 65_000) return 'luxury';
-    if (car.price >= 30_000) return 'upscale';
+    if (car.category === 'luxury' || car.category === 'sports' || car.price >= 6_500_000) return 'luxury';
+    if (car.price >= 3_000_000) return 'upscale';
     return 'standard';
   }
   const moto = motorcycleById.get(asset.id);
   if (moto) {
-    if (moto.category === 'sports' || moto.price >= 45_000) return 'luxury';
-    if (moto.category === 'lifestyle' || moto.price >= 22_000) return 'upscale';
+    if (moto.category === 'sports' || moto.price >= 2_000_000) return 'luxury';
+    if (moto.category === 'lifestyle' || moto.price >= 400_000) return 'upscale';
     return 'standard';
   }
-  return listing.price >= 65_000 ? 'luxury' : listing.price >= 30_000 ? 'upscale' : 'standard';
+  return listing.price >= 6_500_000 ? 'luxury' : listing.price >= 3_000_000 ? 'upscale' : 'standard';
 }
 
 const rideKeyPrefix = (ownershipId: string) => `vehicle-ride:${ownershipId}:`;

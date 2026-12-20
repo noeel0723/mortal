@@ -1,8 +1,11 @@
+import { countryOf } from '../data/geography.ts';
+import type { CountryId } from '../data/geography.ts';
 import { cityEconomies } from '../data/cityEconomies.ts';
 import { employerById } from '../data/employers.ts';
 import { institutionById } from '../data/academics.ts';
 import type { Program } from '../data/academics.ts';
 import { policyForCountry } from '../data/nationalPolicies.ts';
+import { legacyJobSalaryBands } from '../data/jobs.ts';
 import type { Job } from '../data/jobs.ts';
 import type { City } from './types.ts';
 import { national } from './world.ts';
@@ -10,7 +13,21 @@ import { indexBase, worldBounds } from './worldTypes.ts';
 import type { WorldState } from './worldTypes.ts';
 import { destinationEconomy } from './travelEconomy.ts';
 
-export const salaryFactorBounds = [8000, 23000] as const;
+export const salaryFactorBounds = [1800, 32000] as const;
+
+export const countryWageMultipliers: Record<CountryId, number> = {
+  us: 1.05,
+  au: 0.98,
+  de: 0.92,
+  gb: 0.90,
+  fr: 0.85,
+  veyra: 0.85,
+  jp: 0.76,
+  kr: 0.72,
+  it: 0.65,
+  cn: 0.50,
+  id: 0.28,
+};
 
 export function indexedCents(base: number, ...factors: number[]) {
   const nominal = factors.reduce((amount, factor) => amount * (factor / indexBase), base);
@@ -87,9 +104,16 @@ export function marketSalaryFactor(world: WorldState, job: Job, employerId: stri
   const wages = market.wages ?? indexBase + (market.priceIndex - indexBase) * .84;
   const regional = local?.salaryIndex === undefined ? ((local?.jobs ?? 55) - 55) * 8 : local.salaryIndex - indexBase;
   const pressure = (sector.wages - indexBase) * .62 + regional + ((employer?.flexibility ?? 55) - 55) * 7;
-  return Math.round(Math.max(salaryFactorBounds[0], Math.min(salaryFactorBounds[1], wages + pressure)));
+  const countryScale = city ? (countryWageMultipliers[countryOf(city)] ?? 1) : 1;
+  const raw = Math.round((wages + pressure) * countryScale);
+  return Math.max(salaryFactorBounds[0], Math.min(salaryFactorBounds[1], raw));
 }
 
 export function salaryBand(job: Job, factor = indexBase): [number, number] {
   return [indexedCents(job.salary[0], factor), indexedCents(job.salary[1], factor)];
+}
+
+export function legacySalaryBand(job: Job, factor = indexBase): [number, number] {
+  const legacy = legacyJobSalaryBands.get(job.id) ?? job.salary;
+  return [indexedCents(legacy[0], factor), indexedCents(legacy[1], factor)];
 }

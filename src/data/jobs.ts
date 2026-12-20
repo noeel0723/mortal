@@ -101,7 +101,7 @@ function professionalPosition(base: string, id: string, title: string, age: numb
     certified: true, promotions, ...(leadership && { leadership }) };
 }
 
-export const jobs: readonly Job[] = [
+const rawJobs: readonly Job[] = [
   ...legacyRecruitmentJobs.map((job) => ({ ...job, ...(job.id === 'retail-assistant' || job.id === 'barista' ? { age: 16 } : {}), ...progression[job.id] })),
   professionalPosition('doctor', 'senior-doctor', 'Senior Physician', 30, 4, [169000, 226000], 65, ['medical-director']),
   professionalPosition('doctor', 'medical-director', 'Medical Director', 35, 8, [198000, 264000], 69, [], 'Manager'),
@@ -135,5 +135,22 @@ export const jobs: readonly Job[] = [
   { id: 'freelance-assistant', title: 'Freelance Assistant', industry: 'Creative & Media', age: 16, type: 'part-time', qualification: null, tags: [], experience: 0, attributes: ['creativity', 'discipline'], salary: [26000, 39500], hours: 14, stress: 25, promotions: [] },
   { id: 'behavioral-research-assistant', title: 'Behavioral Research Assistant', industry: 'Education', age: 21, type: 'full-time', qualification: 'undergraduate', tags: ['behavioral-research'], experience: 0, attributes: ['smarts', 'discipline'], salary: [68000, 94000], hours: 38, stress: 32, promotions: [] },
 ];
+
+export const legacyJobSalaryBands: ReadonlyMap<string, readonly [number, number]> = new Map(
+  rawJobs.map((job) => [job.id, job.salary]),
+);
+
+function scaledJobSalary(job: Job): readonly [number, number] {
+  const scale = job.type === 'part-time' ? 55 : job.qualification === null && job.experience === 0 ? 65 : 100;
+  return [
+    Math.round((job.salary[0] * scale) / 100) * 100,
+    Math.round((job.salary[1] * scale) / 100) * 100,
+  ] as const;
+}
+
+export const jobs: readonly Job[] = rawJobs.map((job) => ({
+  ...job,
+  salary: scaledJobSalary(job),
+}));
 
 export const jobById = new Map(jobs.map((job) => [job.id, job]));
