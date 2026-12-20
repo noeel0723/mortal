@@ -13,7 +13,7 @@ import {
 import { advance } from '../src/engine/simulation.ts';
 import type { Action, Life } from '../src/engine/types.ts';
 import { newWorld } from '../src/engine/world.ts';
-import { ownedListings } from '../src/propertyView.ts';
+import { houseRowSummary, ownedListings } from '../src/propertyView.ts';
 
 function step(life: Life, action: Action): Life {
   const result = advance(life, action);
@@ -97,24 +97,31 @@ test('House amenities raise property valuation, unlock in-home activities, and p
   const dup = advance(life, { type: 'house-add-amenity', id: house.ownershipId, amenity: 'pool' });
   assert.ok('error' in dup);
 
-  // Install gym & gaming room too
+  // Install gym, gaming room, music studio, and basketball court too
   life = step(life, { type: 'house-add-amenity', id: house.ownershipId, amenity: 'gym' });
   life = step(life, { type: 'house-add-amenity', id: house.ownershipId, amenity: 'gaming-room' });
-  const afterThree = life.property.owned.find((a) => a.ownershipId === house.ownershipId)!;
-  assert.deepEqual(afterThree.amenities, ['pool', 'gym', 'gaming-room']);
-  assert.ok(currentAssetValue(life, afterThree) > valueAfterPool);
+  life = step(life, { type: 'house-add-amenity', id: house.ownershipId, amenity: 'music-studio' });
+  life = step(life, { type: 'house-add-amenity', id: house.ownershipId, amenity: 'basketball-court' });
+  const afterFive = life.property.owned.find((a) => a.ownershipId === house.ownershipId)!;
+  assert.deepEqual(afterFive.amenities, ['pool', 'gym', 'gaming-room', 'music-studio', 'basketball-court']);
+  assert.ok(currentAssetValue(life, afterFive) > valueAfterPool);
 
-  // Use installed pool activity (1x/year)
+  // Compact house row summary is short and single-line
+  const ownedEntry = ownedListings(life).find((a) => a.ownershipId === house.ownershipId)!;
+  assert.equal(houseRowSummary(life, ownedEntry), 'Jakarta');
+
+  // Use installed pool & music studio activities (1x/year each)
   life = step(life, { type: 'house-use-amenity', id: house.ownershipId, amenity: 'pool' });
-  const lastNotice = life.notices.at(-1);
-  assert.equal(lastNotice?.title, 'Swim in Pool');
+  assert.equal(life.notices.at(-1)?.title, 'Swim in Pool');
+  life = step(life, { type: 'house-use-amenity', id: house.ownershipId, amenity: 'music-studio' });
+  assert.equal(life.notices.at(-1)?.title, 'Record in Music Studio');
 
   const secondUse = advance(life, { type: 'house-use-amenity', id: house.ownershipId, amenity: 'pool' });
   assert.ok('error' in secondUse, 'Expected 1x/year limit on room activity');
 
   // Codec round-trip passes
   const decoded = decodeLife(JSON.stringify(life));
-  assert.deepEqual(decoded.property.owned.find((a) => a.ownershipId === house.ownershipId)?.amenities, ['pool', 'gym', 'gaming-room']);
+  assert.deepEqual(decoded.property.owned.find((a) => a.ownershipId === house.ownershipId)?.amenities, ['pool', 'gym', 'gaming-room', 'music-studio', 'basketball-court']);
 
   // Tampered invalid amenity is rejected by codec
   const raw = JSON.parse(JSON.stringify(life));

@@ -88,6 +88,15 @@ export function ownershipDetail(item: ReturnType<typeof ownedListings>[number], 
     (disposed ? ` · ${disposed}` : residence === item.ownershipId ? ' · Current home' : '');
 }
 
+export function houseRowSummary(life: Life, item: ReturnType<typeof ownedListings>[number]) {
+  if (item.sale) {
+    return disposalLabel(life, item) ?? `Sold in ${item.sale.year}`;
+  }
+  if (life.property.residence === item.ownershipId) return 'Current home';
+  if (item.rental?.offered) return item.rental.occupied ? 'Rented out' : 'For rent';
+  return item.city;
+}
+
 export function vehicleRowSummary(life: Life, item: ReturnType<typeof ownedListings>[number]) {
   if (item.sale) {
     return item.sale.giftedTo

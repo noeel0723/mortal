@@ -82,7 +82,7 @@ import {
   vehicleRideCompanions, vehicleRideTogetherIssue,
 } from '../src/engine/propertyExperiences';
 import { driveVehicleIssue } from '../src/engine/vehicles';
-import { assetDetails, disposalLabel, householdRows, housingControls, ownedListings, ownershipDetail, propertyCategories, residenceLabel, shoppingCategory, vehicleRowSummary } from '../src/propertyView';
+import { assetDetails, disposalLabel, householdRows, houseRowSummary, housingControls, ownedListings, propertyCategories, residenceLabel, shoppingCategory, vehicleRowSummary } from '../src/propertyView';
 import type { AssetControl } from '../src/propertyView';
 import { ProductPreviewStage, ShopCatalogPage } from './productDetailDialog';
 import { VehicleArtwork } from './vehicleArtwork';
@@ -1897,8 +1897,39 @@ function AssetsPage({ life, go }: { life: Life; go: Navigate }) {
   </>;
 }
 
-function OwnedInventory({ life, page, origin, go }: {
-  life: Life; page: 'housing' | 'owned-assets' | 'vehicles' | 'asset-records'; origin?: string; go: Navigate;
+function CurrentResidenceGroup({ life }: { life: Life }) {
+  const [open, setOpen] = useState(false);
+  const household = householdRows(life);
+  const available = canOpenCatalogDetails(life);
+  return <>
+    <PageGroup title="Current Residence">
+      <MenuRow
+        icon="home"
+        title={residenceLabel(life)}
+        detail={life.character.city}
+        opensDialog={household.length > 0}
+        disabled={household.length > 0 && !available}
+        onClick={household.length > 0 ? () => setOpen(true) : undefined}
+      />
+    </PageGroup>
+    {open && available && household.length > 0 && (
+      <DetailDialog
+        mode="details"
+        showCategory={false}
+        title={residenceLabel(life)}
+        description="Review your current residence and household members."
+        eventCategory="Properties"
+        titleIcon={<Icon name="home" />}
+        onDismiss={() => setOpen(false)}
+      >
+        <Rows items={household} />
+      </DetailDialog>
+    )}
+  </>;
+}
+
+function OwnedInventory({ life, page, origin, hideRecords, go }: {
+  life: Life; page: 'housing' | 'owned-assets' | 'vehicles' | 'asset-records'; origin?: string; hideRecords?: boolean; go: Navigate;
 }) {
   const history = page === 'asset-records';
   const context = history ? origin : page;
@@ -1913,15 +1944,15 @@ function OwnedInventory({ life, page, origin, go }: {
         {entries.map((item) => {
           const vehicle = item.listing.kind !== 'houses';
           return <MenuRow key={item.ownershipId} avatar={<AssetImage listing={item.listing} />} title={item.listing.name}
-            detail={vehicle ? (item.sale ? vehicleRowSummary(life, item) : item.needsRepair ? 'Needs repair' : undefined) : ownershipDetail(item, life.property.residence, life)}
-            value={vehicle && !item.sale ? money(currentAssetValue(life, item)) : undefined}
+            detail={vehicle ? (item.sale ? vehicleRowSummary(life, item) : item.needsRepair ? 'Needs repair' : undefined) : houseRowSummary(life, item)}
+            value={!item.sale ? money(currentAssetValue(life, item)) : undefined}
             chevron onClick={() => go('owned-detail', `${item.ownershipId}~${destination}`)}>
             {vehicle && !item.sale && <VehicleConditionBar value={item.condition} compact />}
           </MenuRow>;
         })}
       </PageGroup>;
     }) : <p className="play-empty">{page === 'housing' ? 'No owned houses.' : page === 'vehicles' ? 'You do not own any vehicles yet.' : 'No assets to show.'}</p>}
-    {!history && <PageGroup title="Records">
+    {!history && !hideRecords && <PageGroup title="Records">
       <MenuRow icon="history" title="View Ownership History" chevron onClick={() => go('asset-records', page === 'owned-assets' ? undefined : page)} />
     </PageGroup>}
   </>;
@@ -2182,7 +2213,7 @@ function OwnedDetail({ life, id }: { life: Life; id?: string }) {
       <CatalogProfile key={item.ownershipId} life={life} label="Property profile" title={item.listing.name}
         detail={disposedText ?? item.city} icon="home"
         avatar={<AssetImage listing={item.listing} />} category="Properties"
-        description={`Review the condition, ownership, and household details for ${item.listing.name}.`}
+        description={item.listing.description ?? `Review the condition, ownership, and household details for ${item.listing.name}.`}
         details={<>
           <ProductPreviewStage listing={item.listing} />
           <Rows items={details.displayRows} />
@@ -4061,18 +4092,17 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
         <MenuRow icon="car" title="Vehicles" detail="Manage your owned vehicles." chevron onClick={() => go('vehicles')} />
         <MenuRow icon="home" title="Housing" detail="Manage your homes and residence." chevron onClick={() => go('housing')} />
       </FlatDirectory>;
-    case 'housing': {
-      const household = householdRows(life);
+    case 'housing':
       return <>
-        <CatalogProfile life={life} label="Current residence" title={residenceLabel(life)} icon="home"
-          detail={character.city} category="Properties" description="Review your current residence and household arrangements."
-          details={household.length > 0 ? <Rows items={household} /> : undefined} />
+        <OwnedInventory life={life} page="housing" hideRecords go={go} />
+        <CurrentResidenceGroup life={life} />
         <PageGroup title="Moving Out">{housingControls(life).map((item) => <MenuRow key={item.label} icon={item.icon}
           title={item.label} detail={item.issue ?? item.detail} disabled={busy || !!item.issue}
           onClick={() => void dispatch(item.action)} />)}</PageGroup>
-        <OwnedInventory life={life} page="housing" go={go} />
+        <PageGroup title="Records">
+          <MenuRow icon="history" title="View Ownership History" chevron onClick={() => go('asset-records', 'housing')} />
+        </PageGroup>
       </>;
-    }
     case 'shopping':
       return <FlatDirectory label="Shopping menu">
         <MenuRow icon="car" title="Cars" detail="Browse cars for sale." chevron onClick={() => go('shop-category', 'cars')} />
