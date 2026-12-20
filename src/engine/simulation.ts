@@ -115,6 +115,8 @@ import { advanceBusiness, cloneBusiness, closeBusinessOnDeath, performBusinessAc
 import { advanceFame, cloneFame, maybeAnnounceOfficialFame, performFameAction } from './fame.ts';
 import { advanceAdultLife, cloneAdult, performAdultAction } from './adultLife.ts';
 import { advanceCombat, cloneCombat, performCombatAction } from './combat.ts';
+import { advanceSocialMedia, cloneSocialMedia, performSocialMediaAction } from './socialMedia.ts';
+import { respondSportsAward } from './sportsAwards.ts';
 import { stats } from './types.ts';
 import type { Action, Contact, Effect, Life, LifeEvent, LifeNotice } from './types.ts';
 
@@ -385,6 +387,7 @@ function ageUp(life: Life) {
   advanceFame(life);
   advanceAdultLife(life);
   advanceCombat(life);
+  advanceSocialMedia(life);
   progressWorlds(life);
   // Tier 4 — Essential Care (medical treatment plans/coverage & pet care) before non-essential obligations.
   const activeInjuryBefore = activeFootballInjury(life);
@@ -841,6 +844,11 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       if (issue) return { error: issue };
       break;
     }
+    case 'respond-sports-award': {
+      const issue = respondSportsAward(life, action.entry, action.choice);
+      if (issue) return { error: issue };
+      break;
+    }
     case 'fwb-propose':
     case 'fwb-search':
     case 'fwb-invite':
@@ -870,6 +878,17 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     case 'combat-weight-class':
     case 'combat-retire': {
       const issue = performCombatAction(life, action);
+      if (issue) return { error: issue };
+      break;
+    }
+    case 'social-media-join':
+    case 'social-media-post':
+    case 'social-media-promote':
+    case 'social-media-verify':
+    case 'social-media-troll':
+    case 'social-media-buy-followers':
+    case 'social-media-delete': {
+      const issue = performSocialMediaAction(life, action);
       if (issue) return { error: issue };
       break;
     }
@@ -1228,6 +1247,7 @@ function structuredCloneLife(life: Life): Life {
     ...(life.fame ? { fame: cloneFame(life.fame) } : {}),
     ...(life.adult ? { adult: cloneAdult(life.adult) } : {}),
     ...(life.combat ? { combat: cloneCombat(life.combat) } : {}),
+    ...(life.socialMedia ? { socialMedia: cloneSocialMedia(life.socialMedia) } : {}),
     ...(life.travel ? { travel: { ...life.travel, ...(life.travel.passports ? { passports: { ...life.travel.passports } } : {}), history: [...life.travel.history],
       ...(life.travel.passportHistory ? { passportHistory: [...life.travel.passportHistory] } : {}) } } : {}),
     ...(life.international ? { international: { ...life.international, archivedWorlds: { ...life.international.archivedWorlds },

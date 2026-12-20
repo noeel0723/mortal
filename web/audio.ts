@@ -133,7 +133,10 @@ export function sfxForAction(action: Action, previous: Life, next: Life): SfxCue
     action.type === 'adult-sugar-start' ||
     action.type === 'combat-debut' ||
     action.type === 'combat-promote' ||
-    action.type === 'combat-camp'
+    action.type === 'combat-camp' ||
+    action.type === 'social-media-join' ||
+    action.type === 'social-media-post' ||
+    action.type === 'social-media-verify'
   ) return 'positive';
   if (
     action.type === 'buy-asset' ||
@@ -157,7 +160,8 @@ export function sfxForAction(action: Action, previous: Life, next: Life): SfxCue
     action.type === 'adult-sugar-date' ||
     action.type === 'adult-sugar-gift' ||
     action.type === 'adult-allure-style' ||
-    action.type === 'combat-fight'
+    action.type === 'combat-fight' ||
+    action.type === 'social-media-promote'
   ) {
     return 'money';
   }

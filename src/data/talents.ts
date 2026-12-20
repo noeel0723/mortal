@@ -144,6 +144,16 @@ export function talentMatchesSkill(talent: Talent | null, skillId: SkillId): boo
   return false;
 }
 
+/** Maps modern Special Talents to legacy academic/interest aptitude categories. */
+export function matchesLegacyAptitude(talent: Talent | null, aptitude: Talent | undefined): boolean {
+  if (!talent || !aptitude) return false;
+  if (talent === aptitude) return true;
+  if (aptitude === 'athletic') return talent === 'sports' || talent === 'combat';
+  if (aptitude === 'creative') return talent === 'singing' || talent === 'acting';
+  if (aptitude === 'social') return talent === 'creator' || talent === 'acting';
+  return false;
+}
+
 /** Readiness boost added during school/university club tryouts, auditions, and applications. */
 export function talentClubBonus(talent: Talent | null, club: SchoolClubId): number {
   if (!talent) return 0;

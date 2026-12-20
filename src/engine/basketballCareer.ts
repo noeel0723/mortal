@@ -17,6 +17,8 @@ import { basketballInjuryPlan, basketballInjuryTrainingIssue, recordBasketballIn
 import { settleNationalBasketball } from './basketballNational.ts';
 import { basketballTeamChemistryBonus } from './basketballTeam.ts';
 import { enqueueNotice, recordNotice, resultMeter } from './eventNotices.ts';
+import { ensurePublicFame } from './fame.ts';
+import { enqueueSportsAwardNotice, formatSportsAwardTitle } from './sportsAwards.ts';
 import { destinationWorld } from './internationalWorld.ts';
 import { clamp, record } from './journal.ts';
 import { physicalTrainingLoad } from './lifestyleState.ts';
@@ -729,12 +731,27 @@ export function settleBasketballSeason(
     { entries: basketballCompetitions?.achievements ?? [], country: team.country },
     ...(international ? [{ entries: international.achievements, country: international.country }] : []),
   ]);
-  if (life.fame && seasonHonors.length) {
-    const fameBoost = Math.min(18, seasonHonors.reduce((sum, entry) =>
-      sum + (entry.title === 'mvp' || entry.title === 'finals-mvp' ? 8 : entry.category === 'team' || entry.category === 'medal' ? 5 : 3), 0));
-    life.fame.fame = clamp(life.fame.fame + fameBoost);
-    life.fame.hype = clamp(life.fame.hype + Math.min(15, fameBoost));
-    life.fame.publicImage = clamp(life.fame.publicImage + Math.min(6, Math.ceil(fameBoost / 3)));
+  if (seasonHonors.length) {
+    const fame = ensurePublicFame(life);
+    if (fame) {
+      const fameBoost = Math.min(24, seasonHonors.reduce((sum, entry) =>
+        sum + (entry.title === 'mvp' || entry.title === 'finals-mvp' ? 12 : entry.category === 'team' || entry.category === 'medal' ? 8 : 5), 0));
+      fame.fame = clamp(fame.fame + fameBoost);
+      fame.hype = clamp(fame.hype + Math.min(18, fameBoost));
+      fame.followers += fameBoost * 3_500;
+      fame.publicImage = clamp(fame.publicImage + Math.min(6, Math.ceil(fameBoost / 3)));
+      fame.lastActiveYear = life.year;
+    }
+    const headlineHonor = seasonHonors.find((h) => h.title === 'mvp' || h.title === 'finals-mvp') ?? seasonHonors[0]!;
+    const awardName = formatSportsAwardTitle(headlineHonor.title);
+    const pawnValue = headlineHonor.title === 'mvp' || headlineHonor.title === 'finals-mvp' ? 160_000 : 75_000;
+    enqueueSportsAwardNotice(
+      life,
+      'basketball',
+      awardName,
+      `You have won the ${awardName} in ${season.year} with ${team.name}!`,
+      pawnValue,
+    );
   }
   contract.performance = season.performance;
   if (career.basketball) delete career.basketball.training;

@@ -991,6 +991,22 @@ export function eventPopup(life: Life): EventPopup | undefined {
         actions: life.character.causeOfDeath ? [{ label: 'Continue', icon: 'next', action: dismiss, tone: 'primary' }] : actions };
     }
   }
+  if (notice.details?.kind === 'sports-award') {
+    const detail = notice.details;
+    return {
+      presentation: 'decision',
+      key: `notice-${notice.entry}`,
+      title: detail.award,
+      titleIcon: 'trophy',
+      text: entry.text,
+      category: { label: 'Sports', icon: 'trophy' },
+      actions: [
+        { label: 'Pawn the trophy', icon: 'bank', action: { type: 'respond-sports-award', entry: notice.entry, choice: 'pawn' } },
+        { label: 'Accept it graciously', icon: 'accept', action: { type: 'respond-sports-award', entry: notice.entry, choice: 'accept' } },
+        { label: 'Refuse the award', icon: 'decline', action: { type: 'respond-sports-award', entry: notice.entry, choice: 'refuse' } },
+      ],
+    };
+  }
   if (notice.title === 'Famous') {
     const fameValue = notice.meter?.value ?? life.fame?.fame ?? 25;
     return {

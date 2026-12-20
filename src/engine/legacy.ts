@@ -1,5 +1,5 @@
 import { countries, countryOf, birthLocation, residenceLocation } from '../data/geography.ts';
-import { specialTalents } from '../data/talents.ts';
+import { isSpecialTalent, specialTalents, specialTalentSpecs } from '../data/talents.ts';
 import type { CountryId } from '../data/geography.ts';
 import { jobById } from '../data/jobs.ts';
 import { culturalNames } from '../data/npcNames.ts';
@@ -691,6 +691,18 @@ export function createDescendantLife(parentLife: Life, heirId: string, seed: num
   social.parents = parentMap;
   social.children = heirChildrenRecords;
 
+  const inheritedTalent = parentLife.character.talent && random.next() < 0.55
+    ? parentLife.character.talent
+    : random.next() < 0.55
+      ? random.pick(specialTalents)
+      : null;
+  if (inheritedTalent && isSpecialTalent(inheritedTalent)) {
+    const boost = specialTalentSpecs[inheritedTalent].startingBoost;
+    for (const [stat, delta] of Object.entries(boost) as [keyof typeof attributes, number][]) {
+      attributes[stat] = clampRange(attributes[stat] + Math.round(delta * 0.75), 10, 100);
+    }
+  }
+
   const descendantLife: Life = {
     version: 11,
     seed: seed >>> 0,
@@ -707,11 +719,7 @@ export function createDescendantLife(parentLife: Life, heirId: string, seed: num
       birthSurname,
       background,
       birthYear,
-      talent: parentLife.character.talent && random.next() < 0.55
-        ? parentLife.character.talent
-        : random.next() < 0.55
-          ? random.pick(specialTalents)
-          : null,
+      talent: inheritedTalent,
       appearance,
       genetics,
       age,

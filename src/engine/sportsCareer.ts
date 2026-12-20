@@ -3,6 +3,9 @@ import { policyForCity } from '../data/nationalPolicies.ts';
 import { localFootballClub, professionalSports, sportsOrganization } from '../data/professionalSports.ts';
 import type { ProfessionalSport } from '../data/professionalSports.ts';
 import { hasTalent } from '../data/talents.ts';
+import { activeCombatCareer } from './combat.ts';
+import { ensurePublicFame } from './fame.ts';
+import { enqueueSportsAwardNotice, formatSportsAwardTitle } from './sportsAwards.ts';
 import { basketballLeague, basketballTeam } from '../data/basketballWorld.ts';
 import type { BasketballInjuryId } from '../data/basketballCompetitions.ts';
 import { footballClub, footballLeague } from '../data/footballWorld.ts';
@@ -76,6 +79,7 @@ export function sportsEntryIssues(life: Life, sport: ProfessionalSport, trial = 
   if (causeOfDeath) return ['This life has ended.'];
   if (isSportRetired(life, sport)) return ['You retired from this sport.'];
   if (life.career.retiredYear !== null) return ['You have retired from full-time work.'];
+  if (activeCombatCareer(life)) return ['Retire from Combat Sports before pursuing a pro team contract.'];
   const minAge = Math.max(professionalSports[sport].entryAge, policyForCity(life.character.city).employment.fullTimeAge);
   const participation = sportsParticipation(life, sport);
   const injuryIssue = trial && sport === 'football' ? footballInjuryTrainingIssue(life) : null;
@@ -689,12 +693,27 @@ export function settleSportsSeason(
     { entries: competitions?.achievements ?? [], country: club.country },
     ...(international ? [{ entries: international.achievements, country: international.country }] : []),
   ]);
-  if (life.fame && seasonHonors.length) {
-    const fameBoost = Math.min(18, seasonHonors.reduce((sum, entry) =>
-      sum + (entry.title === 'world-player' ? 10 : entry.category === 'trophy' ? 5 : 3), 0));
-    life.fame.fame = clamp(life.fame.fame + fameBoost);
-    life.fame.hype = clamp(life.fame.hype + Math.min(15, fameBoost));
-    life.fame.publicImage = clamp(life.fame.publicImage + Math.min(6, Math.ceil(fameBoost / 3)));
+  if (seasonHonors.length) {
+    const fame = ensurePublicFame(life);
+    if (fame) {
+      const fameBoost = Math.min(24, seasonHonors.reduce((sum, entry) =>
+        sum + (entry.title === 'world-player' ? 14 : entry.category === 'trophy' ? 8 : 5), 0));
+      fame.fame = clamp(fame.fame + fameBoost);
+      fame.hype = clamp(fame.hype + Math.min(18, fameBoost));
+      fame.followers += fameBoost * 3_500;
+      fame.publicImage = clamp(fame.publicImage + Math.min(6, Math.ceil(fameBoost / 3)));
+      fame.lastActiveYear = life.year;
+    }
+    const headlineHonor = seasonHonors.find((h) => h.title === 'world-player') ?? seasonHonors[0]!;
+    const awardName = formatSportsAwardTitle(headlineHonor.title);
+    const pawnValue = headlineHonor.title === 'world-player' ? 180_000 : headlineHonor.category === 'trophy' ? 95_000 : 55_000;
+    enqueueSportsAwardNotice(
+      life,
+      'football',
+      awardName,
+      `You have won the ${awardName} in ${season.year} with ${club.name}!`,
+      pawnValue,
+    );
   }
   contract.performance = season.performance;
   delete career.training;

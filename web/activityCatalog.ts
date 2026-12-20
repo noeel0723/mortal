@@ -75,6 +75,8 @@ export const activityCatalog: readonly ActivityMenuEntry[] = [
   { id: 'plastic-surgery', title: 'Plastic Surgery', description: 'Consult a cosmetic surgeon', icon: 'surgery', route: 'plastic-surgery',
     visible: (life) => notInPrison(life) && (life.character.age >= 18 || !!life.personalCare?.consultation || !!life.personalCare?.recovery) },
   { id: 'salon-spa', title: 'Salon & Spa', description: 'Book grooming and spa services', icon: 'massage', route: 'salon-spa' },
+  { id: 'social-media', title: 'Social Media', description: 'Grow followers and go viral', icon: 'phone', route: 'social-media',
+    visible: (life) => notInPrison(life) && life.character.age >= 13 },
   { id: 'vacation', title: 'Vacation', description: 'Plan a trip at home or abroad', icon: 'vacation', route: 'vacation',
     visible: (life) => notInPrison(life) && (life.character.age >= 5 || (life.travel?.history.length ?? 0) > 0 || !!life.travel?.active) },
 ];

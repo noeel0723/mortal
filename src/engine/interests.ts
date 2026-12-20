@@ -1,5 +1,6 @@
 import { personalInterestCatalog } from '../data/interests.ts';
 import { skills } from '../data/skills.ts';
+import { talentMatchesSkill } from '../data/talents.ts';
 import type { SkillId } from '../data/skills.ts';
 import type { EntertainmentCategory } from '../data/entertainment.ts';
 import type { EntertainmentOutcome } from './entertainmentTypes.ts';
@@ -59,7 +60,7 @@ export function discoverInterest(life: Life, id: string | undefined, outcome: En
   if (annual.count >= interestYearLimit) return;
   const random = skillRandom(life.seed, `interest:${id}:${source}:${life.year}:${prior?.exposures ?? 0}`);
   const { personality, talent, age } = life.character;
-  const match = talent !== null && definition.suggestions.some((skill) => skills[skill].talents.includes(talent));
+  const match = talent !== null && definition.suggestions.some((skill) => skills[skill].talents.includes(talent) || talentMatchesSkill(talent, skill));
   const tendency = (personality === 'curious' && definition.group === 'Learning & Nature' ||
     personality === 'thoughtful' && definition.group === 'Reading' ||
     personality === 'outgoing' && definition.group === 'Arts & Culture' ? 4 : 0) + (match ? 5 : 0);

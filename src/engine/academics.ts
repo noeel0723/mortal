@@ -11,6 +11,7 @@ import { meetsProgramPrerequisite, qualificationRank } from './academicRequireme
 import { jobById } from '../data/jobs.ts';
 import type { Program } from '../data/academics.ts';
 import { educationLabels } from '../data/veyra.ts';
+import { matchesLegacyAptitude } from '../data/talents.ts';
 import { introductionsList, recordFirstMeeting } from './introductions.ts';
 import { academicLegalIssue, activeNpcCustody, caregiverAvailable, legalCaregivers } from './legalStatus.ts';
 import { clamp, record } from './journal.ts';
@@ -200,7 +201,7 @@ export function admissionsScore(life: Life, program: Program) {
     admissionGrades(life, program) * .58 +
     attributes.smarts * .24 +
     attributes.discipline * .18 +
-    (program.aptitude && program.aptitude === talent ? 5 : 0) +
+    (program.aptitude && matchesLegacyAptitude(talent, program.aptitude) ? 5 : 0) +
     academicMerit(life, program),
   ));
 }
@@ -543,7 +544,7 @@ function annualPerformance(life: Life, enrollment: Enrollment, random: ReturnTyp
     attributes.health * .12 +
     (100 - enrollment.stress) * .09 +
     (100 - attributes.stress) * .06 +
-    (talent === aptitude ? 4 : 0) +
+    (matchesLegacyAptitude(talent, aptitude) ? 4 : 0) +
     effortBonus +
     (supported ? 4 : 0) +
     lifestyleReadiness(life) -

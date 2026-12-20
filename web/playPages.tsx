@@ -151,6 +151,7 @@ import { AdultHubPage, adultPageTitles, PersonAdultSection } from './adultPages'
 import { activeFwbList } from '../src/engine/adultLife';
 import { CombatCareerPage, combatPageTitles } from './combatPages';
 import { activeCombatCareer } from '../src/engine/combat';
+import { SocialMediaPage, socialMediaPageTitles } from './socialMediaPages';
 
 export const pageTitles = {
   journal: en.lifeJournal,
@@ -294,6 +295,7 @@ export const pageTitles = {
   ...famePageTitles,
   ...adultPageTitles,
   ...combatPageTitles,
+  ...socialMediaPageTitles,
   summary: 'Life Summary',
 } as const;
 
@@ -410,6 +412,7 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'business-history': 'business',
   fame: 'special-careers',
   'adult-hub': 'activities',
+  'social-media': 'activities',
   neighborhood: 'activities',
   neighbor: 'neighborhood',
   communities: 'activities',
@@ -2807,10 +2810,10 @@ function ActivitiesDirectory({ life, mature, go }: { life: Life; mature: boolean
 
   const visibleEntries: ActivityMenuEntry[] = [
     ...activityCatalog.filter(({ visible }) => visible?.(life) ?? true),
-    ...(mature ? [{
+    ...(mature && life.character.age >= 18 ? [{
       id: 'adult-hub',
       title: 'After Dark (21+)',
-      description: life.character.age < 21 ? 'Unlocks at age 21' : '21+ nightlife, casual flings & VIP perks',
+      description: life.character.age < 21 ? 'Unlocks at age 21' : 'FWB, VIP nightlife & Sugar Dating',
       icon: 'cocktail' as const,
       route: 'adult-hub' as const,
     }] : []),
@@ -4288,6 +4291,8 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
       return <FamePage life={life} />;
     case 'combat-career':
       return <CombatCareerPage life={life} go={go} />;
+    case 'social-media':
+      return <SocialMediaPage life={life} />;
     case 'adult-hub':
       return <AdultHubPage life={life} go={go} />;
     case 'summary': {

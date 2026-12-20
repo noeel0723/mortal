@@ -59,6 +59,7 @@ import { validateBusiness } from './businessCodec.ts';
 import { validateFame } from './fameCodec.ts';
 import { validateAdult } from './adultCodec.ts';
 import { validateCombat } from './combatCodec.ts';
+import { validateSocialMedia } from './socialMediaCodec.ts';
 import { maxLegacyYear } from '../engine/legacyTypes.ts';
 
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -130,6 +131,9 @@ function validHealthAndNotices(life: Life) {
         ? typeof details.person === 'string' && contacts.has(details.person)
         : details.drama === 'creator-stigma' && details.person === undefined);
     if (details.kind === 'fame-crisis') return Boolean(life.fame);
+    if (details.kind === 'sports-award') return (details.sport === 'football' || details.sport === 'basketball' || details.sport === 'combat') &&
+      typeof details.award === 'string' && details.award.trim().length > 0 && details.award.length <= 80 &&
+      integer(details.value, 0, 500_000);
     if (details.kind === 'death') {
       if (typeof details.person !== 'string' || typeof details.role !== 'string' || !details.role.trim() || details.role.length > 64 ||
         typeof details.cause !== 'string' || !details.cause.trim() || details.cause.length > 100) return false;
@@ -383,6 +387,7 @@ export function decodeLife(json: string): Life {
   if (!validateFame(life)) throw new Error('This saved life has invalid fame or entertainment data.');
   if (!validateAdult(life)) throw new Error('This saved life has invalid 21+ adult lifestyle data.');
   if (!validateCombat(life)) throw new Error('This saved life has invalid combat sports data.');
+  if (!validateSocialMedia(life)) throw new Error('This saved life has invalid social media data.');
   const retired = life.career.retiredYear;
   if (retired !== null) {
     const sameYearMove = life.international?.moves.find(({ year }) => year === retired);

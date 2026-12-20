@@ -60,12 +60,11 @@ export const adultPageTitles = {
 type AdultDialog =
   | { kind: 'fwb-manage'; personId: string }
   | { kind: 'fwb-rules'; personId: string }
-  | { kind: 'fwb-propose' }
-  | { kind: 'fwb-search' }
-  | { kind: 'vip'; venue: VipVenueId }
-  | { kind: 'allure'; style: AllureStyleId }
+  | { kind: 'fwb-new' }
+  | { kind: 'vip' }
+  | { kind: 'allure' }
   | { kind: 'creator-start' }
-  | { kind: 'creator-post' }
+  | { kind: 'creator-manage' }
   | { kind: 'creator-tier' }
   | { kind: 'creator-close' }
   | { kind: 'sugar-start' }
@@ -305,9 +304,12 @@ export function PersonAdultSection({ life, person }: { life: Life; person: Conta
 export function AdultHubPage({ life, go }: { life: Life; go: Navigate }) {
   const { busy, dispatch, problem, clearMessage, mature, toggleMature } = useGame();
   const [dialog, setDialog] = useState<AdultDialog | null>(null);
+  const [fwbMode, setFwbMode] = useState<'search' | 'propose'>('search');
   const [selectedPerson, setSelectedPerson] = useState('');
   const [selectedRule, setSelectedRule] = useState<FwbRule>('no-strings');
   const [protection, setProtection] = useState<'barrier' | 'no-barrier'>('barrier');
+  const [vipVenue, setVipVenue] = useState<VipVenueId>(vipVenues[0]);
+  const [allureStyle, setAllureStyle] = useState<AllureStyleId>(allureStyles[0]);
   const [handleInput, setHandleInput] = useState(() => `${life.character.firstName.toLowerCase()}.vip`);
   const [creatorTier, setCreatorTier] = useState<CreatorSubscriptionTier>('premium');
   const [postKind, setPostKind] = useState<CreatorPostKind>('glamour-set');
@@ -398,171 +400,106 @@ export function AdultHubPage({ life, go }: { life: Life; go: Navigate }) {
         }
       />
 
-      <PageGroup title="Friends with Benefits (FWB)">
-        {activeFwbs.map((item) => {
-          const person = findContact(life, item.person);
-          if (!person) return null;
-          return (
-            <MenuRow
-              key={item.person}
-              title={person.name}
-              detail={`${fwbRuleSpecs[item.rule].label} · ${item.encounters} meets`}
-              avatar={<Portrait appearance={person.appearance} age={person.age} gender={person.gender} focusFace />}
-              opensDialog
-              disabled={!canInteract || busy}
-              onClick={() => {
-                setSelectedRule(item.rule);
-                open({ kind: 'fwb-manage', personId: item.person });
-              }}
-            >
-              <PageMeter label="Chemistry" value={item.chemistry} tone="metric" />
-              <PageMeter label="Catching Feelings" value={item.attachment} tone="inverse" />
-              <PageMeter label="Discretion" value={item.discretion} tone="metric" />
-            </MenuRow>
-          );
-        })}
+      {(activeFwbs.length > 0 || activeSugars.length > 0) && (
+        <PageGroup title="Active Connections">
+          {activeFwbs.map((item) => {
+            const person = findContact(life, item.person);
+            if (!person) return null;
+            return (
+              <MenuRow
+                key={`fwb-${item.person}`}
+                title={person.name}
+                detail={`FWB · ${fwbRuleSpecs[item.rule].label}`}
+                avatar={<Portrait appearance={person.appearance} age={person.age} gender={person.gender} focusFace />}
+                opensDialog
+                disabled={!canInteract || busy}
+                onClick={() => {
+                  setSelectedRule(item.rule);
+                  open({ kind: 'fwb-manage', personId: item.person });
+                }}
+              >
+                <PageMeter label="Chemistry" value={item.chemistry} tone="metric" />
+                <PageMeter label="Catching Feelings" value={item.attachment} tone="inverse" />
+              </MenuRow>
+            );
+          })}
+          {activeSugars.map((item) => {
+            const person = findContact(life, item.person);
+            if (!person) return null;
+            return (
+              <MenuRow
+                key={`sugar-${item.person}`}
+                title={person.name}
+                detail={`${sugarRoleSpecs[item.role].label} · ${item.dates} dates`}
+                value={`${item.role === 'sugar-baby' ? '+' : '-'}${money(item.allowance)}/yr`}
+                avatar={<Portrait appearance={person.appearance} age={person.age} gender={person.gender} focusFace />}
+                opensDialog
+                disabled={!canInteract || busy}
+                onClick={() => open({ kind: 'sugar-manage', personId: item.person })}
+              >
+                <PageMeter label="Satisfaction" value={item.satisfaction} tone="metric" />
+              </MenuRow>
+            );
+          })}
+        </PageGroup>
+      )}
+
+      <PageGroup title="After Dark">
         <MenuRow
           icon="fire"
-          title="Propose FWB"
-          detail={eligibleFriends.length ? `${eligibleFriends.length} eligible contacts` : 'Meet adult singles first'}
-          opensDialog
-          disabled={!canInteract || busy || !eligibleFriends.length}
-          onClick={() => {
-            setSelectedPerson(eligibleFriends[0]?.id ?? '');
-            setSelectedRule('no-strings');
-            open({ kind: 'fwb-propose' });
-          }}
-        />
-        <MenuRow
-          icon="datingPhone"
-          title="21+ Casual Mixer"
-          detail="Match with a new FWB partner"
+          title="Friends with Benefits"
+          detail={activeFwbs.length ? `${activeFwbs.length} active · Match or ask a contact` : 'Match or ask an eligible contact'}
           opensDialog
           disabled={!canInteract || busy}
           onClick={() => {
+            setFwbMode(eligibleFriends.length ? 'propose' : 'search');
+            setSelectedPerson(eligibleFriends[0]?.id ?? '');
             setSelectedRule('no-strings');
-            open({ kind: 'fwb-search' });
+            open({ kind: 'fwb-new' });
           }}
         />
-      </PageGroup>
-
-      <PageGroup title="VIP Nightlife (21+)">
-        {vipVenues.map((venueId) => {
-          const spec = vipVenueSpecs[venueId];
-          return (
-            <MenuRow
-              key={venueId}
-              icon={spec.icon}
-              title={spec.name}
-              detail={spec.tagline}
-              value={money(vipVenueCost(life, venueId))}
-              opensDialog
-              disabled={!canInteract || busy}
-              onClick={() => open({ kind: 'vip', venue: venueId })}
-            />
-          );
-        })}
-      </PageGroup>
-
-      <PageGroup title="Allure Styling (21+)">
-        {allureStyles.map((styleId) => {
-          const spec = allureStyleSpecs[styleId];
-          const active = life.adult?.allure?.style === styleId;
-          return (
-            <MenuRow
-              key={styleId}
-              icon={spec.icon}
-              title={spec.name}
-              detail={active ? `Active (+${life.adult!.allure!.bonus} Allure)` : spec.tagline}
-              value={money(allureStyleCost(life, styleId))}
-              opensDialog
-              disabled={!canInteract || busy}
-              onClick={() => open({ kind: 'allure', style: styleId })}
-            />
-          );
-        })}
-      </PageGroup>
-
-      <PageGroup title="Private Subscription Creator">
-        {creator?.active ? (
-          <>
-            <MenuRow
-              icon="sparkle"
-              title={creator.handle}
-              detail={`${creator.subscribers.toLocaleString()} subs · ${creator.posts} drops`}
-              value={`${money(estimatedCreatorAnnualRevenue(life))}/yr`}
-              opensDialog
-              disabled={!canInteract || busy}
-              onClick={() => { setPostKind('glamour-set'); open({ kind: 'creator-post' }); }}
-            >
-              <PageMeter label="Allure" value={creator.allure} tone="metric" />
-              <PageMeter label="Career Stigma" value={creator.stigma} tone="inverse" />
-            </MenuRow>
-            <MenuRow
-              icon="star"
-              title="Publish Drop"
-              detail="Glamour, cosplay, or VIP exclusive"
-              opensDialog
-              disabled={!canInteract || busy}
-              onClick={() => { setPostKind('glamour-set'); open({ kind: 'creator-post' }); }}
-            />
-            <MenuRow
-              icon="files"
-              title="Subscription Tier"
-              detail={creatorTierSpecs[creator.tier].label}
-              opensDialog
-              disabled={!canInteract || busy}
-              onClick={() => { setCreatorTier(creator.tier); open({ kind: 'creator-tier' }); }}
-            />
-            <MenuRow
-              icon="exit"
-              title="Close Page"
-              detail={`Earned ${money(creator.lifetimeEarnings)} total`}
-              opensDialog
-              disabled={!canInteract || busy}
-              onClick={() => open({ kind: 'creator-close' })}
-            />
-          </>
-        ) : (
-          <MenuRow
-            icon="sparkle"
-            title="Launch Creator Page"
-            detail="Sell glamour sets & VIP drops"
-            opensDialog
-            disabled={!canInteract || busy}
-            onClick={() => { setCreatorTier('premium'); open({ kind: 'creator-start' }); }}
-          />
-        )}
-      </PageGroup>
-
-      <PageGroup title="Sugar Dating (21+)">
-        {activeSugars.map((item) => {
-          const person = findContact(life, item.person);
-          if (!person) return null;
-          return (
-            <MenuRow
-              key={item.person}
-              title={person.name}
-              detail={`${sugarRoleSpecs[item.role].label} · ${item.dates} dates`}
-              value={`${item.role === 'sugar-baby' ? '+' : '-'}${money(item.allowance)}/yr`}
-              avatar={<Portrait appearance={person.appearance} age={person.age} gender={person.gender} focusFace />}
-              opensDialog
-              disabled={!canInteract || busy}
-              onClick={() => open({ kind: 'sugar-manage', personId: item.person })}
-            >
-              <PageMeter label="Satisfaction" value={item.satisfaction} tone="metric" />
-              <PageMeter label="Discretion" value={item.discretion} tone="metric" />
-              <PageMeter label="Attachment" value={item.attachment} tone="inverse" />
-            </MenuRow>
-          );
-        })}
+        <MenuRow
+          icon="cocktail"
+          title="VIP Nightlife"
+          detail="Lounges, private clubs & yacht parties"
+          opensDialog
+          disabled={!canInteract || busy}
+          onClick={() => open({ kind: 'vip' })}
+        />
         <MenuRow
           icon="gem"
-          title="Find a Sugar Match"
-          detail="Sugar Baby or Benefactor"
+          title="Sugar Dating"
+          detail={activeSugars.length ? `${activeSugars.length} active · Find another match` : 'Sugar Baby or Benefactor'}
           opensDialog
           disabled={!canInteract || busy}
           onClick={() => { setSugarRole('sugar-baby'); open({ kind: 'sugar-start' }); }}
+        />
+        <MenuRow
+          icon="sparkle"
+          title="Creator Page"
+          detail={creator?.active
+            ? `${creator.handle} · ${creator.subscribers.toLocaleString()} subs`
+            : 'Sell glamour sets & VIP drops'}
+          value={creator?.active ? `${money(estimatedCreatorAnnualRevenue(life))}/yr` : undefined}
+          opensDialog
+          disabled={!canInteract || busy}
+          onClick={() => {
+            if (creator?.active) {
+              setPostKind('glamour-set');
+              open({ kind: 'creator-manage' });
+            } else {
+              setCreatorTier('premium');
+              open({ kind: 'creator-start' });
+            }
+          }}
+        />
+        <MenuRow
+          icon="mirror"
+          title="Allure Styling"
+          detail={allureBonus ? `Active (+${allureBonus} Allure)` : 'Boost allure & nightlife presence'}
+          opensDialog
+          disabled={!canInteract || busy}
+          onClick={() => open({ kind: 'allure' })}
         />
       </PageGroup>
 
@@ -664,11 +601,11 @@ export function AdultHubPage({ life, go }: { life: Life; go: Navigate }) {
         </DetailDialog>
       )}
 
-      {/* Propose FWB Dialog */}
-      {canInteract && dialog?.kind === 'fwb-propose' && (
+      {/* Unified FWB Dialog (Match new or Ask existing contact) */}
+      {canInteract && dialog?.kind === 'fwb-new' && (
         <DetailDialog
-          title="Propose FWB"
-          description="Ask an eligible contact to start a casual FWB arrangement."
+          title="Friends with Benefits"
+          description="Match with someone new or ask an eligible contact."
           eventCategory="After Dark (21+)"
           titleIcon={<Icon name="fire" />}
           variant="activity"
@@ -677,116 +614,118 @@ export function AdultHubPage({ life, go }: { life: Life; go: Navigate }) {
           onDismiss={close}
         >
           <label className="gift-picker">
-            Contact
-            <select value={selectedPerson} disabled={busy} onChange={(e) => setSelectedPerson(e.target.value)}>
-              {eligibleFriends.map((p) => (
-                <option key={p.id} value={p.id}>{p.name} ({p.age} · {p.bond.affection}%)</option>
-              ))}
+            Option
+            <select value={fwbMode} disabled={busy} onChange={(e) => setFwbMode(e.target.value as 'search' | 'propose')}>
+              <option value="search">Match someone new (Casual Mixer)</option>
+              {eligibleFriends.length > 0 && <option value="propose">Ask an existing contact ({eligibleFriends.length})</option>}
             </select>
           </label>
+          {fwbMode === 'propose' && eligibleFriends.length > 0 && (
+            <label className="gift-picker">
+              Contact
+              <select value={selectedPerson} disabled={busy} onChange={(e) => setSelectedPerson(e.target.value)}>
+                {eligibleFriends.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name} ({p.age} · {p.bond.affection}%)</option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="gift-picker">
             Ground rules
             <select value={selectedRule} disabled={busy} onChange={(e) => setSelectedRule(e.target.value as FwbRule)}>
               {fwbRules.map((rule) => <option key={rule} value={rule}>{fwbRuleSpecs[rule].label}</option>)}
             </select>
           </label>
-          <Feedback error={problem ?? (selectedPerson ? adultActionIssue(life, { type: 'fwb-propose', person: selectedPerson, rule: selectedRule }) : null)} />
+          <Feedback error={problem ?? (fwbMode === 'propose'
+            ? (selectedPerson ? adultActionIssue(life, { type: 'fwb-propose', person: selectedPerson, rule: selectedRule }) : null)
+            : adultActionIssue(life, { type: 'fwb-search', rule: selectedRule }))} />
           <Button
             kind="primary"
-            disabled={busy || !selectedPerson || !!adultActionIssue(life, { type: 'fwb-propose', person: selectedPerson, rule: selectedRule })}
-            onClick={() => void dispatch({ type: 'fwb-propose', person: selectedPerson, rule: selectedRule }).then((ok) => { if (ok) close(); })}
+            disabled={busy || (fwbMode === 'propose'
+              ? !selectedPerson || !!adultActionIssue(life, { type: 'fwb-propose', person: selectedPerson, rule: selectedRule })
+              : !!adultActionIssue(life, { type: 'fwb-search', rule: selectedRule }))}
+            onClick={() => {
+              const action = fwbMode === 'propose'
+                ? { type: 'fwb-propose' as const, person: selectedPerson, rule: selectedRule }
+                : { type: 'fwb-search' as const, rule: selectedRule };
+              void dispatch(action).then((ok) => { if (ok) close(); });
+            }}
           >
-            Propose FWB
+            {fwbMode === 'propose' ? 'Propose FWB' : 'Find Match'}
           </Button>
         </DetailDialog>
       )}
 
-      {/* FWB Search Dialog */}
-      {canInteract && dialog?.kind === 'fwb-search' && (
+      {/* Unified VIP Nightlife Dialog */}
+      {canInteract && dialog?.kind === 'vip' && (
         <DetailDialog
-          title="21+ Casual Mixer"
-          description="Match with a local adult looking for FWB."
+          title="VIP Nightlife"
+          description={vipVenueSpecs[vipVenue].tagline}
           eventCategory="After Dark (21+)"
-          titleIcon={<Icon name="datingPhone" />}
+          titleIcon={<Icon name={vipVenueSpecs[vipVenue].icon} />}
           variant="activity"
           mode="selection"
           dismissDisabled={busy}
           onDismiss={close}
         >
           <label className="gift-picker">
-            Ground rules
-            <select value={selectedRule} disabled={busy} onChange={(e) => setSelectedRule(e.target.value as FwbRule)}>
-              {fwbRules.map((rule) => <option key={rule} value={rule}>{fwbRuleSpecs[rule].label}</option>)}
+            Venue
+            <select value={vipVenue} disabled={busy} onChange={(e) => setVipVenue(e.target.value as VipVenueId)}>
+              {vipVenues.map((id) => (
+                <option key={id} value={id}>{vipVenueSpecs[id].name} ({money(vipVenueCost(life, id))})</option>
+              ))}
             </select>
           </label>
-          <Rows items={[{ label: 'Rule', value: fwbRuleSpecs[selectedRule].description }]} />
-          <Feedback error={problem ?? adultActionIssue(life, { type: 'fwb-search', rule: selectedRule })} />
-          <Button
-            kind="primary"
-            disabled={busy || !!adultActionIssue(life, { type: 'fwb-search', rule: selectedRule })}
-            onClick={() => void dispatch({ type: 'fwb-search', rule: selectedRule }).then((ok) => { if (ok) close(); })}
-          >
-            Find Match
-          </Button>
-        </DetailDialog>
-      )}
-
-      {/* VIP Nightlife Dialog */}
-      {canInteract && dialog?.kind === 'vip' && (
-        <DetailDialog
-          title={vipVenueSpecs[dialog.venue].name}
-          description={vipVenueSpecs[dialog.venue].description}
-          eventCategory="VIP Nightlife (21+)"
-          titleIcon={<Icon name={vipVenueSpecs[dialog.venue].icon} />}
-          variant="activity"
-          mode="confirmation"
-          dismissDisabled={busy}
-          onDismiss={close}
-        >
-          <PageMeter label="Social Buzz" value={Math.round(vipVenueSpecs[dialog.venue].meetingChance * 100)} tone="metric" />
-          <PageMeter label="Scandal Risk" value={Math.round(vipVenueSpecs[dialog.venue].scandalRisk * 100)} tone="inverse" />
           <Rows
             items={[
-              { label: 'Cover & service', value: money(vipVenueCost(life, dialog.venue)) },
-              { label: 'Effects', value: `+${vipVenueSpecs[dialog.venue].happiness} Happy · +${vipVenueSpecs[dialog.venue].charismaGain} Charisma` },
+              { label: 'Cover & service', value: money(vipVenueCost(life, vipVenue)) },
+              { label: 'Effects', value: `+${vipVenueSpecs[vipVenue].happiness} Happy · +${vipVenueSpecs[vipVenue].charismaGain} Charisma` },
             ]}
           />
-          <Feedback error={problem ?? adultActionIssue(life, { type: 'adult-vip-nightlife', venue: dialog.venue })} />
+          <Feedback error={problem ?? adultActionIssue(life, { type: 'adult-vip-nightlife', venue: vipVenue })} />
           <Button
             kind="primary"
-            disabled={busy || !!adultActionIssue(life, { type: 'adult-vip-nightlife', venue: dialog.venue })}
-            onClick={() => void dispatch({ type: 'adult-vip-nightlife', venue: dialog.venue }).then((ok) => { if (ok) close(); })}
+            disabled={busy || !!adultActionIssue(life, { type: 'adult-vip-nightlife', venue: vipVenue })}
+            onClick={() => void dispatch({ type: 'adult-vip-nightlife', venue: vipVenue }).then((ok) => { if (ok) close(); })}
           >
-            Attend ({money(vipVenueCost(life, dialog.venue))})
+            Attend ({money(vipVenueCost(life, vipVenue))})
           </Button>
         </DetailDialog>
       )}
 
-      {/* Allure Styling Dialog */}
+      {/* Unified Allure Styling Dialog */}
       {canInteract && dialog?.kind === 'allure' && (
         <DetailDialog
-          title={allureStyleSpecs[dialog.style].name}
-          description={allureStyleSpecs[dialog.style].description}
-          eventCategory="Allure Styling (21+)"
-          titleIcon={<Icon name={allureStyleSpecs[dialog.style].icon} />}
+          title="Allure Styling"
+          description={allureStyleSpecs[allureStyle].tagline}
+          eventCategory="After Dark (21+)"
+          titleIcon={<Icon name={allureStyleSpecs[allureStyle].icon} />}
           variant="activity"
-          mode="confirmation"
+          mode="selection"
           dismissDisabled={busy}
           onDismiss={close}
         >
+          <label className="gift-picker">
+            Style
+            <select value={allureStyle} disabled={busy} onChange={(e) => setAllureStyle(e.target.value as AllureStyleId)}>
+              {allureStyles.map((id) => (
+                <option key={id} value={id}>{allureStyleSpecs[id].name} ({money(allureStyleCost(life, id))})</option>
+              ))}
+            </select>
+          </label>
           <Rows
             items={[
-              { label: 'Allure bonus', value: `+${allureStyleSpecs[dialog.style].bonus}` },
-              { label: 'Cost', value: money(allureStyleCost(life, dialog.style)) },
+              { label: 'Allure bonus', value: `+${allureStyleSpecs[allureStyle].bonus}` },
+              { label: 'Cost', value: money(allureStyleCost(life, allureStyle)) },
             ]}
           />
-          <Feedback error={problem ?? adultActionIssue(life, { type: 'adult-allure-style', style: dialog.style })} />
+          <Feedback error={problem ?? adultActionIssue(life, { type: 'adult-allure-style', style: allureStyle })} />
           <Button
             kind="primary"
-            disabled={busy || !!adultActionIssue(life, { type: 'adult-allure-style', style: dialog.style })}
-            onClick={() => void dispatch({ type: 'adult-allure-style', style: dialog.style }).then((ok) => { if (ok) close(); })}
+            disabled={busy || !!adultActionIssue(life, { type: 'adult-allure-style', style: allureStyle })}
+            onClick={() => void dispatch({ type: 'adult-allure-style', style: allureStyle }).then((ok) => { if (ok) close(); })}
           >
-            Style Look ({money(allureStyleCost(life, dialog.style))})
+            Style Look ({money(allureStyleCost(life, allureStyle))})
           </Button>
         </DetailDialog>
       )}
@@ -826,18 +765,20 @@ export function AdultHubPage({ life, go }: { life: Life; go: Navigate }) {
         </DetailDialog>
       )}
 
-      {/* Publish Drop Dialog */}
-      {canInteract && dialog?.kind === 'creator-post' && creator?.active && (
+      {/* Unified Creator Manage Dialog */}
+      {canInteract && dialog?.kind === 'creator-manage' && creator?.active && (
         <DetailDialog
-          title="Publish Drop"
-          description="Pick a drop to grow subscribers and earn fan tips."
+          title={creator.handle}
+          description={`${creator.subscribers.toLocaleString()} subs · ${money(estimatedCreatorAnnualRevenue(life))}/yr est.`}
           eventCategory="After Dark (21+)"
-          titleIcon={<Icon name={creatorPostSpecs[postKind].icon} />}
+          titleIcon={<Icon name="sparkle" />}
           variant="activity"
           mode="selection"
           dismissDisabled={busy}
           onDismiss={close}
         >
+          <PageMeter label="Allure" value={creator.allure} tone="metric" />
+          <PageMeter label="Career Stigma" value={creator.stigma} tone="inverse" />
           <label className="gift-picker">
             Drop type
             <select value={postKind} disabled={busy} onChange={(e) => setPostKind(e.target.value as CreatorPostKind)}>
@@ -846,17 +787,26 @@ export function AdultHubPage({ life, go }: { life: Life; go: Navigate }) {
               ))}
             </select>
           </label>
-          <PageMeter label="Allure" value={creator.allure} tone="metric" />
-          <PageMeter label="Career Stigma" value={creator.stigma} tone="inverse" />
-          <Rows items={[{ label: 'Impact', value: `+${creatorPostSpecs[postKind].allureGain} Allure · +${creatorPostSpecs[postKind].stigmaGain} Stigma` }]} />
           <Feedback error={problem ?? adultActionIssue(life, { type: 'adult-creator-post', kind: postKind })} />
-          <Button
-            kind="primary"
-            disabled={busy || !!adultActionIssue(life, { type: 'adult-creator-post', kind: postKind })}
-            onClick={() => void dispatch({ type: 'adult-creator-post', kind: postKind }).then((ok) => { if (ok) close(); })}
-          >
-            Publish ({money(creatorPostCost(life, postKind))})
-          </Button>
+          <div className="popup-actions">
+            <Button
+              kind="primary"
+              disabled={busy || !!adultActionIssue(life, { type: 'adult-creator-post', kind: postKind })}
+              onClick={() => void dispatch({ type: 'adult-creator-post', kind: postKind }).then((ok) => { if (ok) close(); })}
+            >
+              Publish Drop ({money(creatorPostCost(life, postKind))})
+            </Button>
+            <Button
+              kind="plain"
+              disabled={busy}
+              onClick={() => { setCreatorTier(creator.tier); open({ kind: 'creator-tier' }); }}
+            >
+              Tier · {creatorTierSpecs[creator.tier].label}
+            </Button>
+            <Button kind="danger" disabled={busy} onClick={() => open({ kind: 'creator-close' })}>
+              Close Page
+            </Button>
+          </div>
         </DetailDialog>
       )}
 

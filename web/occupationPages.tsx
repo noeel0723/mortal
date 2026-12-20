@@ -94,7 +94,9 @@ export function OccupationPage({ life, go }: { life: Life; go: Navigate }) {
   const browse = async (page: 'jobs' | 'part-time-jobs') => {
     if (job || life.career.seeking || await dispatch({ type: 'seek-work' })) go(page);
   };
-  const jobIssue = (age: number) => athlete ? 'End your sports contract before pursuing another job.' : life.character.age < age ? `Available from age ${age}.` :
+  const jobIssue = (age: number) => athlete ? 'End your sports contract before pursuing another job.' :
+    combat ? 'Retire from Combat Sports before pursuing a regular job.' :
+    life.character.age < age ? `Available from age ${age}.` :
     !job && !life.career.seeking ? seekIssue : life.career.retiredYear !== null ? 'You have retired.' : null;
   const fullTimeIssue = jobIssue(fullTimeAge);
   const partTimeIssue = jobIssue(partTimeAge);

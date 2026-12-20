@@ -15,6 +15,8 @@ import {
 import { hasTalent } from '../data/talents.ts';
 import { money } from '../i18n/en.ts';
 import { ceoIncomeTax } from './business.ts';
+import { ensurePublicFame } from './fame.ts';
+import { enqueueSportsAwardNotice } from './sportsAwards.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
 import { canStartIllness, startIllness } from './health.ts';
 import { caseId, playerPatient } from './healthTypes.ts';
@@ -457,12 +459,16 @@ export function performCombatAction(life: Life, action: CombatAction): string | 
       life.character.attributes.reputation = clamp(life.character.attributes.reputation + (result === 'win' ? (bout.titleBout ? 8 : 3) : -2));
       incidentalPractice(life, 'martial-arts', 2, 98);
 
-      // Fame crossover
-      if (life.fame && result === 'win' && combat.promotion === 'global') {
-        const boost = bout.titleBout ? 10 : method !== 'Decision' ? 5 : 3;
-        life.fame.fame = clamp(life.fame.fame + boost);
-        life.fame.hype = clamp(life.fame.hype + boost + 3);
-        life.fame.followers += bout.titleBout ? 45_000 : 12_000;
+      // Fame crossover (initializes public fame automatically at Global Championship)
+      if (result === 'win' && combat.promotion === 'global') {
+        const fame = ensurePublicFame(life);
+        if (fame) {
+          const boost = bout.titleBout ? 16 : method !== 'Decision' ? 9 : 6;
+          fame.fame = clamp(fame.fame + boost);
+          fame.hype = clamp(fame.hype + boost + 4);
+          fame.followers += bout.titleBout ? 55_000 : 18_000;
+          fame.lastActiveYear = life.year;
+        }
       }
 
       // Medical injury roll
@@ -499,6 +505,16 @@ export function performCombatAction(life: Life, action: CombatAction): string | 
         clamp(combat.hype - (result === 'win' ? 6 : -6)),
         combat.hype,
       );
+      if (bout.titleBout && result === 'win') {
+        const beltTitle = `${weightClassSpecs[combat.weightClass].label} Championship Belt`;
+        enqueueSportsAwardNotice(
+          life,
+          'combat',
+          beltTitle,
+          `You captured the ${beltTitle} in ${promotionSpecs[combat.promotion].name}!`,
+          combat.promotion === 'global' ? 140_000 : 65_000,
+        );
+      }
       return null;
     }
 
@@ -508,9 +524,14 @@ export function performCombatAction(life: Life, action: CombatAction): string | 
       combat.beltHeld = null;
       combat.ranking = action.tier === 'regional' ? null : 12;
       combat.hype = clamp(combat.hype + 12);
-      if (life.fame && action.tier === 'global') {
-        life.fame.fame = clamp(life.fame.fame + 6);
-        life.fame.hype = clamp(life.fame.hype + 10);
+      if (action.tier === 'global') {
+        const fame = ensurePublicFame(life);
+        if (fame) {
+          fame.fame = clamp(fame.fame + 10);
+          fame.hype = clamp(fame.hype + 14);
+          fame.followers += 15_000;
+          fame.lastActiveYear = life.year;
+        }
       }
       recordNotice(
         life,

@@ -34,6 +34,7 @@ import type { BusinessAction, BusinessState } from './businessTypes.ts';
 import type { FameAction, FameState } from './fameTypes.ts';
 import type { AdultAction, AdultDramaKind, AdultState } from './adultTypes.ts';
 import type { CombatAction, CombatState } from './combatTypes.ts';
+import type { SocialMediaAction, SocialMediaState } from './socialMediaTypes.ts';
 import type { WalkPlan } from './wellbeing.ts';
 import type { Emoji } from '../theme/tokens.ts';
 import type { City, CityId, Country, CountryId } from '../data/geography.ts';
@@ -151,6 +152,7 @@ export type CasualResponse = 'keep-in-touch' | 'acquaintances' | 'romantic-inter
 export type CasualDetails = { kind: 'casual-followup'; person: string; enjoyment: number };
 export type AdultDramaDetails = { kind: 'adult-drama'; drama: AdultDramaKind; person?: string };
 export type FameCrisisDetails = { kind: 'fame-crisis' };
+export type SportsAwardDetails = { kind: 'sports-award'; sport: 'football' | 'basketball' | 'combat'; award: string; value: number };
 export type PetInteractionDetails = {
   kind: 'pet-interaction';
   pet: string;
@@ -165,7 +167,7 @@ export type NoticeContext = {
 };
 export type LifeNotice = { entry: number; title: string; meter?: ResultMeter; relationships?: RelationshipResult[];
   context?: NoticeContext;
-  details?: DeathDetails | EnjoymentDetails | FamilyDetails | CasualDetails | AdultDramaDetails | FameCrisisDetails | PetInteractionDetails | { kind: 'medical-care'; caseId: string } };
+  details?: DeathDetails | EnjoymentDetails | FamilyDetails | CasualDetails | AdultDramaDetails | FameCrisisDetails | SportsAwardDetails | PetInteractionDetails | { kind: 'medical-care'; caseId: string } };
 export type DeathResponse = 'honor' | 'skip' | 'surprise';
 export type EventChoiceResolution = {
   outcome: string;
@@ -237,6 +239,7 @@ export type Life = {
   fame?: FameState;
   adult?: AdultState;
   combat?: CombatState;
+  socialMedia?: SocialMediaState;
   journal: JournalEntry[];
   notices: LifeNotice[];
   illnesses: IllnessCase[];
@@ -267,6 +270,7 @@ export type Action =
   | { type: 'respond-death'; entry: number; response: DeathResponse }
   | { type: 'respond-family'; entry: number; response: FamilyResponse }
   | { type: 'respond-casual'; entry: number; response: CasualResponse }
+  | { type: 'respond-sports-award'; entry: number; choice: 'accept' | 'pawn' | 'refuse' }
   | { type: 'family-driving'; person: string; asset: string; mode: 'teach' | 'lend' }
   | { type: 'healthcare'; visit: HealthVisit }
   | { type: 'medical'; visit: MedicalVisit }
@@ -305,4 +309,5 @@ export type Action =
   | BusinessAction
   | FameAction
   | AdultAction
-  | CombatAction;
+  | CombatAction
+  | SocialMediaAction;

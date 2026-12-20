@@ -2,6 +2,7 @@ import { businessById, marketingLabels, pricingLabels } from '../data/businesses
 import { countryOf } from '../data/geography.ts';
 import { policyForCity } from '../data/nationalPolicies.ts';
 import { recordNotice } from './eventNotices.ts';
+import { ensurePublicFame } from './fame.ts';
 import { clamp, postTransaction, record } from './journal.ts';
 import { localExpense } from './pricing.ts';
 import { activePrison } from './prisonState.ts';
@@ -538,6 +539,13 @@ export function performBusinessAction(life: Life, action: BusinessAction): strin
       }
       life.character.attributes.reputation = clamp(life.character.attributes.reputation + 14);
       life.character.attributes.happiness = clamp(life.character.attributes.happiness + 10);
+      const ceoFame = ensurePublicFame(life);
+      if (ceoFame) {
+        ceoFame.fame = clamp(ceoFame.fame + 28);
+        ceoFame.hype = clamp(ceoFame.hype + 22);
+        ceoFame.followers += 35_000;
+        ceoFame.lastActiveYear = life.year;
+      }
       recordNotice(
         life,
         'finance',

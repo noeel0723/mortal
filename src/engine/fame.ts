@@ -49,6 +49,26 @@ export function isOfficiallyFamous(life: Life): boolean {
   return (life.fame?.fame ?? 0) >= officialFameThreshold;
 }
 
+export function ensurePublicFame(life: Life): FameState | undefined {
+  if (life.character.causeOfDeath || life.character.age < 13) return undefined;
+  if (!life.fame) {
+    life.fame = {
+      activeTrack: null,
+      stageName: characterName(life.character).slice(0, 48) || 'Star',
+      startedYear: life.year,
+      fame: 0,
+      publicImage: clampRange(55 + Math.round(life.character.attributes.charisma * 0.2), 35, 85),
+      scandalHeat: 0,
+      hype: 22,
+      followers: 0,
+      careerEarnings: 0,
+      lastActiveYear: life.year,
+      awards: [],
+    };
+  }
+  return life.fame;
+}
+
 export function famousRoleLabel(life: Life): string {
   if (currentSportsContract(life)) return 'Famous Athlete';
   if (activeCombatCareer(life)) return 'Famous Fighter';
@@ -57,6 +77,8 @@ export function famousRoleLabel(life: Life): string {
   if (track === 'actor') return 'Famous Actor';
   if (track === 'creator') return 'Famous Creator';
   if (activeCompany(life)) return 'Famous CEO';
+  const totalSocial = Object.values(life.socialMedia?.accounts ?? {}).reduce((sum, acc) => sum + (acc ? acc.followers : 0), 0);
+  if (totalSocial >= 50_000) return 'Famous Influencer';
   return 'Famous';
 }
 
@@ -69,6 +91,7 @@ export function famousAnnouncementText(life: Life): string {
     case 'Famous Actor': return 'You are officially a famous actor!';
     case 'Famous Creator': return 'You are officially a famous creator!';
     case 'Famous CEO': return 'You are officially a famous CEO!';
+    case 'Famous Influencer': return 'You are officially a famous influencer!';
     default: return 'You are officially famous!';
   }
 }

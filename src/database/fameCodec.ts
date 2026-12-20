@@ -24,7 +24,7 @@ export function validateFame(life: Life): boolean {
   if (!obj(state) ||
     (state.activeTrack !== null && !fameTracks.some((track) => track === state.activeTrack)) ||
     !nonEmpty(state.stageName, 48) ||
-    !integer(state.startedYear, life.character.birthYear + 16, life.year) ||
+    !integer(state.startedYear, life.character.birthYear + 13, life.year) ||
     !score(state.fame) || !score(state.publicImage) || !score(state.scandalHeat) || !score(state.hype) ||
     !integer(state.followers, 0, Number.MAX_SAFE_INTEGER) ||
     !cents(state.careerEarnings) ||
