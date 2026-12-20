@@ -2296,14 +2296,16 @@ function OwnedDetail({ life, id }: { life: Life; id?: string }) {
       <DetailDialog
         title="Add Room / Feature"
         description={`Upgrade ${item.listing.name} to raise its value and unlock new in-home activities.`}
+        variant="activity"
         mode="selection"
         eventCategory="Renovation"
         titleIcon={<Icon name={activeAmenitySpec.icon} />}
+        dismissDisabled={busy}
         onDismiss={() => setAmenityOpen(false)}
       >
         <label className="gift-picker">
           <span>Choose feature</span>
-          <select value={activeAmenity} onChange={(e) => setSelectedAmenity(e.target.value as HouseAmenityId)}>
+          <select value={activeAmenity} disabled={busy} onChange={(e) => setSelectedAmenity(e.target.value as HouseAmenityId)}>
             {availableAmenities.map((amenity) => {
               const spec = houseAmenitySpecs[amenity];
               const cost = houseAmenityQuote(life, item, amenity);
@@ -2319,19 +2321,16 @@ function OwnedDetail({ life, id }: { life: Life; id?: string }) {
           { label: 'Unlocks Activity', value: activeAmenitySpec.activityLabel },
         ]} />
         {activeAmenityIssue && <p className="healthcare-hint">{activeAmenityIssue}</p>}
-        <div className="dialog-actions">
-          <button
-            type="button"
-            className="primary-button"
-            disabled={busy || !!activeAmenityIssue}
-            onClick={() => {
-              setAmenityOpen(false);
-              void dispatch({ type: 'house-add-amenity', id: item.ownershipId, amenity: activeAmenity });
-            }}
-          >
-            Install {activeAmenitySpec.name}
-          </button>
-        </div>
+        <Button
+          kind="primary"
+          disabled={busy || !!activeAmenityIssue}
+          onClick={() => {
+            setAmenityOpen(false);
+            void dispatch({ type: 'house-add-amenity', id: item.ownershipId, amenity: activeAmenity });
+          }}
+        >
+          Install {activeAmenitySpec.name}
+        </Button>
       </DetailDialog>
     )}
     {canJoyride && rideOpen && !!rideCompanions.length && canOpenCatalogDetails(life) && (
@@ -2340,14 +2339,16 @@ function OwnedDetail({ life, id }: { life: Life; id?: string }) {
         description={prestigeTier === 'luxury'
           ? `Cruise around ${life.character.city} in your luxury ${item.listing.name}.`
           : `Head out around ${life.character.city} in your ${item.listing.name}.`}
+        variant="activity"
         mode="selection"
         eventCategory="Vehicles"
         titleIcon={<Icon name={isMotorcycle ? 'motorcycle' : 'car'} />}
+        dismissDisabled={busy}
         onDismiss={() => setRideOpen(false)}
       >
         <label className="gift-picker">
           <span>Choose companion</span>
-          <select value={activeRidePerson} onChange={(e) => setSelectedRidePerson(e.target.value)}>
+          <select value={activeRidePerson} disabled={busy} onChange={(e) => setSelectedRidePerson(e.target.value)}>
             {rideCompanions.map(({ person, relationTag }) => (
               <option key={person.id} value={person.id}>
                 {person.name} ({relationTag})
@@ -2360,19 +2361,16 @@ function OwnedDetail({ life, id }: { life: Life; id?: string }) {
           { label: 'Impression', value: prestigeTier === 'luxury' ? 'High (Luxury)' : prestigeTier === 'upscale' ? 'Upscale' : 'Casual' },
         ]} />
         {activeRideIssue && <p className="healthcare-hint">{activeRideIssue}</p>}
-        <div className="dialog-actions">
-          <button
-            type="button"
-            className="primary-button"
-            disabled={busy || !!activeRideIssue || !activeRidePerson}
-            onClick={() => {
-              setRideOpen(false);
-              void dispatch({ type: 'vehicle-ride-together', id: item.ownershipId, person: activeRidePerson });
-            }}
-          >
-            {isMotorcycle ? 'Go for a Ride' : 'Go for a Drive'}
-          </button>
-        </div>
+        <Button
+          kind="primary"
+          disabled={busy || !!activeRideIssue || !activeRidePerson}
+          onClick={() => {
+            setRideOpen(false);
+            void dispatch({ type: 'vehicle-ride-together', id: item.ownershipId, person: activeRidePerson });
+          }}
+        >
+          {isMotorcycle ? 'Go for a Ride' : 'Go for a Drive'}
+        </Button>
       </DetailDialog>
     )}
     {!details.house && showVehicleInfo && canOpenCatalogDetails(life) && (
