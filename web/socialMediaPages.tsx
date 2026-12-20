@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import {
+  platformTopicLabels,
   socialMaxPostsPerYear,
   socialMaxPromosPerYear,
   socialMediaMinimumAge,
   socialPlatformSpecs,
   socialPromoMinFollowers,
-  socialTopicSpecs,
   socialVerifyMinFollowers,
 } from '../src/data/socialMedia';
 import { formatFollowers } from '../src/engine/fame';
@@ -16,14 +16,17 @@ import {
   socialPromoQuote,
   totalSocialFollowers,
 } from '../src/engine/socialMedia';
-import { socialPlatforms, socialPostTopics } from '../src/engine/socialMediaTypes';
+import { socialPostTopics } from '../src/engine/socialMediaTypes';
 import type { SocialPlatform, SocialPostTopic } from '../src/engine/socialMediaTypes';
 import type { Life } from '../src/engine/types';
 import { money } from '../src/i18n/en';
 import { useGame } from './browserStore';
 import { DetailDialog } from './detailDialog';
 import { canOpenCatalogDetails, CatalogProfile, MenuRow, PageGroup } from './playDirectory';
-import { Button, Feedback, Icon, Rows } from './ui';
+import { SocialPlatformLogo } from './socialPlatformLogo';
+import { Button, Feedback, Rows } from './ui';
+
+const orderedPlatforms: readonly SocialPlatform[] = ['tok', 'gram', 'tube', 'chirp'];
 
 export const socialMediaPageTitles = {
   'social-media': 'Social Media',
@@ -48,10 +51,10 @@ export function SocialMediaPage({ life }: { life: Life }) {
         life={life}
         label="Social Media"
         title="Social Media"
-        icon="phone"
+        icon="smartphone"
         detail={`Unlocks at age ${socialMediaMinimumAge}`}
         category="Activities"
-        description="Build accounts on Gram, Tube, Tok, and Chirp starting at age 13."
+        description="Build accounts on TikTok, Instagram, YouTube, and Facebook starting at age 13."
         details={<Rows items={[{ label: 'Current age', value: life.character.age }, { label: 'Unlock age', value: socialMediaMinimumAge }]} />}
       />
     );
@@ -71,15 +74,15 @@ export function SocialMediaPage({ life }: { life: Life }) {
         life={life}
         label="Social Media overview"
         title="Social Media"
-        icon="phone"
-        detail={activeCount ? `${activeCount} account${activeCount > 1 ? 's' : ''} · ${formatFollowers(totalFollowers)} followers` : 'Join Gram, Tube, Tok & Chirp'}
+        icon="smartphone"
+        detail={activeCount ? `${activeCount} account${activeCount > 1 ? 's' : ''} · ${formatFollowers(totalFollowers)} followers` : 'Join TikTok, Instagram, YouTube & Facebook'}
         value={adEstimate > 0 ? `${money(adEstimate)}/yr` : undefined}
         category="Activities"
         description="Grow followers, go viral, land sponsors, and become officially famous."
         details={
           <Rows
             items={[
-              { label: 'Active accounts', value: `${activeCount} / ${socialPlatforms.length}` },
+              { label: 'Active accounts', value: `${activeCount} / ${orderedPlatforms.length}` },
               { label: 'Total followers', value: formatFollowers(totalFollowers) },
               { label: 'Est. annual ad pay', value: adEstimate > 0 ? money(adEstimate) : 'Unlock at 5K followers' },
             ]}
@@ -88,14 +91,14 @@ export function SocialMediaPage({ life }: { life: Life }) {
       />
 
       <PageGroup title="Platforms">
-        {socialPlatforms.map((id) => {
+        {orderedPlatforms.map((id) => {
           const spec = socialPlatformSpecs[id];
           const acc = accounts[id];
           const suspended = acc?.suspendedUntil && acc.suspendedUntil > life.year;
           return (
             <MenuRow
               key={id}
-              icon={spec.icon}
+              avatar={<SocialPlatformLogo platform={id} />}
               title={acc ? `${spec.name}${acc.verified ? ' ✓' : ''}` : spec.name}
               detail={acc
                 ? (suspended ? `${acc.handle} · Suspended until ${acc.suspendedUntil}` : `${acc.handle} · ${acc.posts} posts`)
@@ -115,7 +118,7 @@ export function SocialMediaPage({ life }: { life: Life }) {
           title={`Join ${selectedSpec.name}`}
           description={selectedSpec.tagline}
           eventCategory="Activities"
-          titleIcon={<Icon name={selectedSpec.icon} />}
+          titleIcon={<SocialPlatformLogo platform={selected} small />}
           variant="activity"
           mode="selection"
           dismissDisabled={busy}
@@ -156,9 +159,9 @@ export function SocialMediaPage({ life }: { life: Life }) {
         return (
           <DetailDialog
             title={`${selectedSpec.name}${activeAccount.verified ? ' ✓' : ''}`}
-            description={`${activeAccount.handle} · ${formatFollowers(activeAccount.followers)} followers`}
+            description={`${activeAccount.handle} · ${formatFollowers(activeAccount.followers)} ${selectedSpec.followerLabel}`}
             eventCategory="Activities"
-            titleIcon={<Icon name={selectedSpec.icon} />}
+            titleIcon={<SocialPlatformLogo platform={selected} small />}
             variant="activity"
             mode="selection"
             dismissDisabled={busy}
@@ -172,10 +175,10 @@ export function SocialMediaPage({ life }: { life: Life }) {
               ]}
             />
             <label className="gift-picker">
-              Post topic
+              Content type
               <select value={topic} disabled={busy} onChange={(e) => setTopic(e.target.value as SocialPostTopic)}>
                 {socialPostTopics.map((id) => (
-                  <option key={id} value={id}>{socialTopicSpecs[id].label} — {socialTopicSpecs[id].detail}</option>
+                  <option key={id} value={id}>{platformTopicLabels[selected][id]}</option>
                 ))}
               </select>
             </label>
@@ -186,7 +189,7 @@ export function SocialMediaPage({ life }: { life: Life }) {
                 disabled={busy || !!postIssue}
                 onClick={() => void dispatch({ type: 'social-media-post', platform: selected, topic }).then((ok) => { if (ok) close(); })}
               >
-                {postIssue ?? `Post on ${selectedSpec.name}`}
+                {postIssue ?? selectedSpec.actionVerb}
               </Button>
               <Button
                 kind="plain"

@@ -1518,6 +1518,22 @@ button.play-row:disabled .play-row-icon { opacity: .65; }
   display: block;
   border-radius: 999px;
 }
+.social-brand-logo {
+  width: 2rem;
+  height: 2rem;
+  display: block;
+  border-radius: .5rem;
+}
+.social-brand-logo--sm {
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: .34rem;
+}
+.play-row-avatar:has(.social-brand-logo) {
+  background: transparent;
+  display: grid;
+  place-items: center;
+}
 .profile-talent-icon {
   display: inline-flex;
   align-items: center;

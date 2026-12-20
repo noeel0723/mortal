@@ -13,46 +13,61 @@ export const socialPlatformSpecs: Record<SocialPlatform, {
   id: SocialPlatform;
   name: string;
   tagline: string;
+  actionVerb: string;
+  followerLabel: string;
   icon: Emoji;
   baseReach: number;
   viralChance: number;
-  adRate: number; // relative ad payout multiplier
+  adRate: number;    // annual passive ad/monetization multiplier
+  promoRate: number; // sponsored brand deal multiplier
 }> = {
+  tok: {
+    id: 'tok',
+    name: 'TikTok',
+    tagline: 'Short viral clips & fastest follower growth.',
+    actionVerb: 'Upload TikTok',
+    followerLabel: 'followers',
+    icon: 'fire',
+    baseReach: 1.45,
+    viralChance: 0.26,
+    adRate: 0.85,
+    promoRate: 1.05,
+  },
   gram: {
     id: 'gram',
-    name: 'Gram',
-    tagline: 'Photos, fashion & brand deals.',
+    name: 'Instagram',
+    tagline: 'Photos, Reels & top brand sponsorships.',
+    actionVerb: 'Post on Instagram',
+    followerLabel: 'followers',
     icon: 'photography',
-    baseReach: 1.0,
-    viralChance: 0.14,
-    adRate: 0.85,
+    baseReach: 1.05,
+    viralChance: 0.15,
+    adRate: 0.80,
+    promoRate: 1.38,
   },
   tube: {
     id: 'tube',
-    name: 'Tube',
-    tagline: 'Long videos & highest ad payouts.',
+    name: 'YouTube',
+    tagline: 'Long videos, vlogs & highest ad payouts.',
+    actionVerb: 'Upload Video',
+    followerLabel: 'subscribers',
     icon: 'cinema',
-    baseReach: 0.85,
-    viralChance: 0.12,
-    adRate: 1.5,
-  },
-  tok: {
-    id: 'tok',
-    name: 'Tok',
-    tagline: 'Short clips with explosive viral reach.',
-    icon: 'fire',
-    baseReach: 1.35,
-    viralChance: 0.24,
-    adRate: 0.95,
+    baseReach: 0.90,
+    viralChance: 0.13,
+    adRate: 1.65,
+    promoRate: 1.25,
   },
   chirp: {
     id: 'chirp',
-    name: 'Chirp',
-    tagline: 'Quick posts, banter & celebrity drama.',
+    name: 'Facebook',
+    tagline: 'Community updates, memes & local pages.',
+    actionVerb: 'Share Post',
+    followerLabel: 'followers',
     icon: 'talk',
-    baseReach: 0.9,
-    viralChance: 0.16,
-    adRate: 0.5,
+    baseReach: 0.95,
+    viralChance: 0.11,
+    adRate: 0.70,
+    promoRate: 0.90,
   },
 };
 
@@ -65,6 +80,41 @@ export const socialTopicSpecs: Record<SocialPostTopic, {
   comedy: { id: 'comedy', label: 'Comedy & Skits', detail: 'High shareability · Charisma boost.' },
   fitness: { id: 'fitness', label: 'Fitness & Sports', detail: 'Shines with Athletic/Combat stats.' },
   talent: { id: 'talent', label: 'Music, Acting & Art', detail: 'Showcases creative skills & talent.' },
-  'hot-take': { id: 'hot-take', label: 'Hot Take / Debate', detail: 'Viral buzz · Backlash risk.' },
-  'thirst-trap': { id: 'thirst-trap', label: 'Glamour / Thirst Trap', detail: 'Driven by Looks · High engagement.' },
+  'hot-take': { id: 'hot-take', label: 'Opinion / Debate', detail: 'Viral buzz · Backlash risk.' },
+  'thirst-trap': { id: 'thirst-trap', label: 'Glamour / Aesthetic', detail: 'Driven by Looks · High engagement.' },
+};
+
+export const platformTopicLabels: Record<SocialPlatform, Record<SocialPostTopic, string>> = {
+  tok: {
+    lifestyle: 'Day-in-the-Life Clip',
+    comedy: 'Viral Comedy Skit',
+    fitness: 'Fitness / Sports Challenge',
+    talent: 'Singing / Acting Short',
+    'hot-take': 'Storytime & Hot Take',
+    'thirst-trap': 'Transition / Thirst Trap',
+  },
+  gram: {
+    lifestyle: 'Photo Dump & OOTD',
+    comedy: 'Funny Reels',
+    fitness: 'Gym & Physique Post',
+    talent: 'Art & Stage Highlights',
+    'hot-take': 'Story Poll & Opinion',
+    'thirst-trap': 'Glamour / Aesthetic Shoot',
+  },
+  tube: {
+    lifestyle: 'Daily Vlog',
+    comedy: 'Comedy Sketch / Reaction',
+    fitness: 'Workout & Sports Breakdown',
+    talent: 'Music Cover / Short Film',
+    'hot-take': 'Video Essay & Commentary',
+    'thirst-trap': 'Lookbook & Try-On Haul',
+  },
+  chirp: {
+    lifestyle: 'Life & Family Update',
+    comedy: 'Memes & Viral Humor',
+    fitness: 'Local Sports & Health Post',
+    talent: 'Community Showcase Clip',
+    'hot-take': 'Public Opinion Thread',
+    'thirst-trap': 'Event Photo Album',
+  },
 };

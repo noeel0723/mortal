@@ -1,4 +1,5 @@
 import {
+  platformTopicLabels,
   socialBuyFollowersCost,
   socialFameBridgeFollowers,
   socialMaxPostsPerYear,
@@ -6,7 +7,6 @@ import {
   socialMediaMinimumAge,
   socialPlatformSpecs,
   socialPromoMinFollowers,
-  socialTopicSpecs,
   socialVerifyMinFollowers,
 } from '../data/socialMedia.ts';
 import { hasTalent } from '../data/talents.ts';
@@ -39,8 +39,8 @@ export function socialPromoQuote(life: Life, platform: SocialPlatform): number {
   const account = life.socialMedia?.accounts[platform];
   if (!account || account.followers < socialPromoMinFollowers) return 0;
   const spec = socialPlatformSpecs[platform];
-  const base = Math.round(Math.pow(account.followers, 0.62) * 38 * spec.adRate * (account.verified ? 1.25 : 1));
-  const capped = Math.min(350_000, Math.max(12_000, base));
+  const base = Math.round(Math.pow(account.followers, 0.62) * 38 * spec.promoRate * (account.verified ? 1.25 : 1));
+  const capped = Math.min(380_000, Math.max(12_000, base));
   return localExpense(life.world, life.character.city, capped);
 }
 
@@ -188,11 +188,12 @@ export function performSocialMediaAction(life: Life, action: SocialMediaAction):
       else if (action.topic === 'thirst-trap') topicScore = looks * 0.72 + charisma * 0.28;
 
       const viralChance = Math.min(
-        0.55,
+        0.58,
         spec.viralChance * (0.7 + topicScore / 130) + (spotlight ? 0.12 : 0) + (account.verified ? 0.05 : 0),
       );
       const wentViral = rng.next() < viralChance;
-      const backlash = action.topic === 'hot-take' && !wentViral && rng.next() < 0.28;
+      const backlash = action.topic === 'hot-take' && !wentViral && rng.next() < (action.platform === 'chirp' ? 0.18 : 0.28);
+      const topicLabel = platformTopicLabels[action.platform][action.topic].toLowerCase();
 
       const baseScale = Math.max(120, Math.round(account.followers * 0.12) + Math.round(topicScore * 14));
       const talentMult = spotlight ? 1.45 : 1;
@@ -217,18 +218,19 @@ export function performSocialMediaAction(life: Life, action: SocialMediaAction):
           life,
           'life',
           `${spec.name} Backlash`,
-          `My ${socialTopicSpecs[action.topic].label.toLowerCase()} post on ${spec.name} sparked criticism (−${formatFollowers(Math.abs(delta))} followers).`,
+          `My ${topicLabel} on ${spec.name} sparked criticism (−${formatFollowers(Math.abs(delta))} ${spec.followerLabel}).`,
           { happiness: -3, stress: 3 },
         );
       } else {
+        const communityRep = action.platform === 'chirp' && action.topic === 'lifestyle' ? 1 : 0;
         recordNotice(
           life,
           'life',
           wentViral ? `Went Viral on ${spec.name}!` : `Posted on ${spec.name}`,
           wentViral
-            ? `My ${socialTopicSpecs[action.topic].label.toLowerCase()} post exploded on ${spec.name} (+${formatFollowers(delta)} followers · now ${formatFollowers(account.followers)})!`
-            : `Posted ${socialTopicSpecs[action.topic].label.toLowerCase()} content on ${spec.name} (+${formatFollowers(delta)} followers · ${formatFollowers(account.followers)} total).`,
-          { happiness: wentViral ? 6 : 2, ...(wentViral ? { charisma: 1, reputation: 2 } : {}) },
+            ? `My ${topicLabel} exploded on ${spec.name} (+${formatFollowers(delta)} ${spec.followerLabel} · now ${formatFollowers(account.followers)})!`
+            : `Shared a ${topicLabel} on ${spec.name} (+${formatFollowers(delta)} ${spec.followerLabel} · ${formatFollowers(account.followers)} total).`,
+          { happiness: wentViral ? 6 : 2, ...(wentViral ? { charisma: 1, reputation: 2 } : communityRep ? { reputation: 1 } : {}) },
         );
       }
       return null;
