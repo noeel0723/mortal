@@ -1,5 +1,6 @@
 import type {
   ActingRoleTier,
+  AgentTier,
   ContentTier,
   FameTrack,
   ReleaseCertification,
@@ -21,7 +22,7 @@ export const fameTrackCatalog: Record<FameTrack, {
     name: 'Music Artist',
     roleTitle: 'Recording Artist',
     icon: 'singing',
-    description: 'Drop chart-topping singles & albums, sign record deals, earn streaming royalties, and headline world tours.',
+    description: 'Drop singles & albums, sign labels, and headline tours.',
     keyStats: 'Singing / Instrument · Creativity · Charisma',
   },
   actor: {
@@ -29,7 +30,7 @@ export const fameTrackCatalog: Record<FameTrack, {
     name: 'Film & TV Actor',
     roleTitle: 'Actor',
     icon: 'acting',
-    description: 'Audition from indie films to global blockbusters, sign with top talent agencies, and win major awards.',
+    description: 'Audition from indie films to blockbusters and win awards.',
     keyStats: 'Acting · Looks · Charisma',
   },
   creator: {
@@ -37,7 +38,7 @@ export const fameTrackCatalog: Record<FameTrack, {
     name: 'Content Creator',
     roleTitle: 'Digital Creator',
     icon: 'camera',
-    description: 'Grow millions of followers, go viral with specials & collabs, and land lucrative brand sponsorships.',
+    description: 'Go viral, drop merch, and land brand sponsorships.',
     keyStats: 'Charisma · Creativity · Photography',
   },
 };
@@ -51,11 +52,11 @@ export function fameTierLabel(fame: number): string {
 }
 
 export const certificationLabels: Record<ReleaseCertification, string> = {
-  none: 'Standard Release',
-  gold: 'Gold Certified',
-  platinum: 'Platinum Certified',
+  none: 'Standard',
+  gold: 'Gold',
+  platinum: 'Platinum',
   'multi-platinum': 'Multi-Platinum',
-  diamond: 'Diamond Classic',
+  diamond: 'Diamond',
 };
 
 export const releaseFormatSpecs: Record<ReleaseFormat, {
@@ -69,7 +70,7 @@ export const releaseFormatSpecs: Record<ReleaseFormat, {
   single: {
     label: 'Single',
     baseCost: 8_000, // $80
-    detail: 'Fast, radio-friendly drop to build hype and chart momentum.',
+    detail: 'Quick release for fast hype.',
     fameGain: 5,
     hypeGain: 12,
     salesMultiplier: 1.0,
@@ -77,7 +78,7 @@ export const releaseFormatSpecs: Record<ReleaseFormat, {
   album: {
     label: 'Full Album',
     baseCost: 45_000, // $450
-    detail: 'Full studio project with major sales, award eligibility, and lasting royalties.',
+    detail: 'Major release with lasting royalties.',
     fameGain: 11,
     hypeGain: 20,
     salesMultiplier: 2.6,
@@ -91,9 +92,9 @@ export const labelTiers = {
     minFame: 8,
     minSkill: 25,
     royaltyPercent: 72,
-    advance: 60_000, // $600
+    advance: 55_000, // $550
     years: 3,
-    detail: 'Creative freedom and high royalty split (72%) for emerging artists.',
+    detail: '72% royalty split · Creative freedom.',
   },
   major: {
     id: 'major' as const,
@@ -101,9 +102,9 @@ export const labelTiers = {
     minFame: 32,
     minSkill: 45,
     royaltyPercent: 60,
-    advance: 320_000, // $3,200
+    advance: 240_000, // $2,400
     years: 4,
-    detail: 'Strong distribution, marketing push, and major chart promotion.',
+    detail: '60% split · Strong chart push.',
   },
   global: {
     id: 'global' as const,
@@ -111,9 +112,9 @@ export const labelTiers = {
     minFame: 62,
     minSkill: 65,
     royaltyPercent: 54,
-    advance: 1_200_000, // $12,000
+    advance: 750_000, // $7,500
     years: 4,
-    detail: 'Worldwide promotion machine built for Platinum & Diamond hits.',
+    detail: '54% split · Worldwide promotion.',
   },
 } as const;
 
@@ -128,26 +129,58 @@ export const tourSpecs: Record<TourTier, {
   club: {
     label: 'Club & Theater Tour',
     minFame: 15,
-    baseGross: 110_000, // $1,100
+    baseGross: 95_000, // $950
     fameGain: 6,
     stress: 5,
-    detail: 'Intimate live shows across regional music halls.',
+    detail: 'Regional live music venues.',
   },
   arena: {
     label: 'National Arena Tour',
     minFame: 45,
-    baseGross: 550_000, // $5,500
+    baseGross: 420_000, // $4,200
     fameGain: 10,
     stress: 9,
-    detail: 'Sold-out arenas with full stage production and VIP tickets.',
+    detail: 'Sold-out national arena dates.',
   },
   stadium: {
     label: 'Global Stadium Tour',
     minFame: 75,
-    baseGross: 2_100_000, // $21,000
+    baseGross: 1_350_000, // $13,500
     fameGain: 14,
     stress: 13,
-    detail: 'Iconic world stadium tour across continents.',
+    detail: 'World stadium tour across continents.',
+  },
+};
+
+export const agentTierSpecs: Record<AgentTier, {
+  id: AgentTier;
+  name: string;
+  minFame: number;
+  minSkill: number;
+  auditionBonus: number;
+  netPayMultiplier: number;
+  unlocksBlockbuster: boolean;
+  detail: string;
+}> = {
+  boutique: {
+    id: 'boutique',
+    name: 'Boutique Talent Agent',
+    minFame: 10,
+    minSkill: 25,
+    auditionBonus: 10,
+    netPayMultiplier: 1.05,
+    unlocksBlockbuster: false,
+    detail: '+10% audition odds · +5% net pay.',
+  },
+  powerhouse: {
+    id: 'powerhouse',
+    name: 'Powerhouse Agency',
+    minFame: 50,
+    minSkill: 50,
+    auditionBonus: 18,
+    netPayMultiplier: 1.12,
+    unlocksBlockbuster: true,
+    detail: '+18% odds · +12% net · Unlocks Blockbusters.',
   },
 };
 
@@ -165,9 +198,9 @@ export const actingRoleSpecs: Record<ActingRoleTier, {
     label: 'Indie Film Role',
     minFame: 0,
     minSkill: 10,
-    basePay: 55_000, // $550
+    basePay: 50_000, // $500
     fameGain: 6,
-    detail: 'Festival-circuit independent drama with critical upside.',
+    detail: 'Festival indie drama.',
     genres: ['Drama', 'Coming-of-Age', 'Thriller'],
     titles: ['Glass Harbor', 'Paper Lanterns', 'Quiet Avenue', 'Late November', 'Saltwater'],
   },
@@ -175,9 +208,9 @@ export const actingRoleSpecs: Record<ActingRoleTier, {
     label: 'TV Drama Lead',
     minFame: 20,
     minSkill: 35,
-    basePay: 220_000, // $2,200
+    basePay: 190_000, // $1,900
     fameGain: 10,
-    detail: 'Starring role in a prime-time network television series.',
+    detail: 'Prime-time TV series lead.',
     genres: ['Crime Drama', 'Medical Series', 'Legal Drama'],
     titles: ['City Precinct', 'The Harbor Ward', 'Midnight Counsel', 'Northside', 'Crown Street'],
   },
@@ -185,9 +218,9 @@ export const actingRoleSpecs: Record<ActingRoleTier, {
     label: 'Global Streaming Series',
     minFame: 42,
     minSkill: 52,
-    basePay: 580_000, // $5,800
+    basePay: 420_000, // $4,200
     fameGain: 13,
-    detail: 'Headline a prestige global streaming original with huge buzz.',
+    detail: 'Prestige global streaming lead.',
     genres: ['Sci-Fi Drama', 'Prestige Thriller', 'Historical Epic'],
     titles: ['Orbital Zero', 'The Velvet Line', 'Empire of Glass', 'Chronicle 9', 'Shadow Protocol'],
   },
@@ -195,9 +228,9 @@ export const actingRoleSpecs: Record<ActingRoleTier, {
     label: 'Major Blockbuster Star',
     minFame: 65,
     minSkill: 68,
-    basePay: 1_650_000, // $16,500
+    basePay: 980_000, // $9,800
     fameGain: 16,
-    detail: 'Lead role in a worldwide theatrical tentpole franchise.',
+    detail: 'Global theatrical tentpole lead.',
     genres: ['Action Sci-Fi', 'Epic Adventure', 'Superhero'],
     titles: ['Starfall Rising', 'Iron Horizon', 'Apex Dominion', 'Solaris: Endgame', 'Titan Protocol'],
   },
@@ -212,12 +245,12 @@ export const contentTierSpecs: Record<ContentTier, {
   detail: string;
 }> = {
   standard: {
-    label: 'Regular Content Drop',
+    label: 'Regular Drop',
     baseCost: 0,
     viralChance: 0.14,
     followerFactor: 1.0,
     hypeGain: 8,
-    detail: 'Consistent uploads to keep subscribers engaged ($0).',
+    detail: 'Free upload for steady growth.',
   },
   special: {
     label: 'High-Production Special',
@@ -225,17 +258,20 @@ export const contentTierSpecs: Record<ContentTier, {
     viralChance: 0.34,
     followerFactor: 2.1,
     hypeGain: 15,
-    detail: 'Cinematic video, documentary, or live event with strong viral odds.',
+    detail: 'Cinematic special with viral upside.',
   },
   collab: {
-    label: 'Celebrity / Creator Collab',
+    label: 'Creator Collab',
     baseCost: 35_000, // $350
     viralChance: 0.44,
     followerFactor: 2.8,
     hypeGain: 18,
-    detail: 'Cross-audience collaboration that rapidly accelerates growth.',
+    detail: 'Cross-audience collab for fast growth.',
   },
 };
+
+export const merchBaseCost = 14_000; // $140 base production cost
+export const crisisPrBaseCost = 28_000; // $280 base PR fixer fee
 
 export const musicTitleSuggestions = [
   'Midnight Echo',

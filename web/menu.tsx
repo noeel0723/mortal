@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { backgrounds, backgroundLabels, defaultBirthYear, firstBirthYear, genderLabels, lastBirthYear, talents, talentLabels } from '../src/data/veyra';
+import { talentSpecFor } from '../src/data/talents';
 import { cityCatalog, cityIdFor, countries, countryIds, countryOf, isCountryId, residenceLocation } from '../src/data/geography';
 import { culturalNames } from '../src/data/npcNames';
 import type { ProfileInput, Talent } from '../src/engine/types';
@@ -135,9 +136,11 @@ export function CustomLife({ start, cancel }: { start: (profile: ProfileInput) =
           <label>Family background<select value={profile.background} onChange={(e) => set('background', e.target.value as ProfileInput['background'])}>
             {backgrounds.map((item) => <option key={item} value={item}>{backgroundLabels[item]}</option>)}
           </select></label>
-          <label>Natural talent<select value={profile.talent ?? ''} onChange={(e) => set('talent', (e.target.value as Talent) || null)}>
+          <label>Special talent<select value={profile.talent ?? ''} onChange={(e) => set('talent', (e.target.value as Talent) || null)}>
             <option value="">None</option>{talents.map((item) => <option key={item} value={item}>{talentLabels[item]}</option>)}
-          </select></label>
+          </select>
+          {profile.talent && talentSpecFor(profile.talent) && <small>{talentSpecFor(profile.talent)!.shortSummary}</small>}
+          </label>
         </div>
         <fieldset className="portrait-fieldset"><legend>Appearance</legend>
           <PortraitEditor appearance={appearance} age={0} gender={profile.gender} hairOnly={false} onChange={setAppearance} />
@@ -233,6 +236,7 @@ export function Achievements() {
   const hasIpo = slotLife?.business?.companies.some((c) => c.public) ?? false;
   const isGlobalIcon = (slotLife?.fame?.fame ?? 0) >= 85;
   const hasAward = (slotLife?.fame?.awards.length ?? 0) > 0;
+  const isCombatChamp = Object.keys(slotLife?.combat?.championships ?? {}).length > 0;
   const milestones = [
     { title: 'First Chapter', detail: 'Start a life.', earned: saves.length > 0 },
     { title: 'School’s Out', detail: 'Graduate from high school at age 18.', earned: saves.some((life) => life.age >= 18) },
@@ -242,6 +246,7 @@ export function Achievements() {
     { title: 'Ring the Bell', detail: 'Take a company public through an IPO.', earned: hasIpo },
     { title: 'Global Icon', detail: 'Reach 85% Fame in Fame & Entertainment.', earned: isGlobalIcon },
     { title: 'Award Winner', detail: 'Win a major Music or Acting award.', earned: hasAward },
+    { title: 'World Champion Fighter', detail: 'Win a pro championship belt in Combat Sports.', earned: isCombatChamp },
     { title: 'Dynasty Builder', detail: 'Continue a family legacy into Generation 2 or beyond.', earned: hasDynasty },
   ];
   return <>

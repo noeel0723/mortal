@@ -3,6 +3,7 @@ import { policyForCity, schoolStartAges } from '../data/nationalPolicies.ts';
 import {
   clubDisplayName, clubEntryMode, clubInstitutionNoun, clubLeadershipTitle, clubOffered, isSchoolClubId, schoolClub,
 } from '../data/schoolClubs.ts';
+import { talentClubBonus } from '../data/talents.ts';
 import type { SchoolClubId } from '../data/schoolClubs.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
 import { skillsForInterest } from './hobbies.ts';
@@ -233,22 +234,23 @@ export function closeSchoolClubMembership(life: Life, enrollment: Enrollment, re
 
 function activityReadiness(life: Life, club: SchoolClubId, enrollment?: Enrollment | null) {
   const item = schoolClub(club);
-  const { attributes } = life.character;
+  const { attributes, talent } = life.character;
   const relevantSkill = skillAt(life, item.skill).proficiency;
   const grades = enrollment?.performance ?? Math.round((attributes.smarts + attributes.discipline) / 2);
+  const bonus = talentClubBonus(talent, club);
   if (club === 'council') {
-    return attributes.charisma * .30 + relevantSkill * .30 + attributes.discipline * .25 + grades * .15;
+    return attributes.charisma * .30 + relevantSkill * .30 + attributes.discipline * .25 + grades * .15 + bonus;
   }
   if (club === 'debate') {
-    return attributes.smarts * .30 + attributes.charisma * .30 + relevantSkill * .25 + attributes.discipline * .15;
+    return attributes.smarts * .30 + attributes.charisma * .30 + relevantSkill * .25 + attributes.discipline * .15 + bonus;
   }
   if (item.category === 'Sports') {
-    return attributes.athleticism * .35 + relevantSkill * .30 + attributes.health * .20 + attributes.discipline * .15;
+    return attributes.athleticism * .35 + relevantSkill * .30 + attributes.health * .20 + attributes.discipline * .15 + bonus;
   }
   if (item.category === 'Academic Clubs') {
-    return attributes.smarts * .40 + relevantSkill * .30 + attributes.discipline * .25 + attributes.health * .05;
+    return attributes.smarts * .40 + relevantSkill * .30 + attributes.discipline * .25 + attributes.health * .05 + bonus;
   }
-  return attributes.creativity * .35 + relevantSkill * .35 + attributes.discipline * .20 + attributes.charisma * .10;
+  return attributes.creativity * .35 + relevantSkill * .35 + attributes.discipline * .20 + attributes.charisma * .10 + bonus;
 }
 
 function priorClubRecord(life: Life, club: SchoolClubId) {
@@ -551,17 +553,18 @@ function leadershipReadiness(life: Life, club: SchoolClubId, enrollment: Enrollm
   const perf = schoolClubPerformance(life, enrollment);
   const relevantSkill = skillAt(life, skill).proficiency;
   const leadershipSkill = skillAt(life, 'leadership').proficiency;
+  const bonus = Math.round(talentClubBonus(life.character.talent, club) * .4);
   if (club === 'council') {
     return attributes.charisma * .25 + attributes.discipline * .20 + leadershipSkill * .25 +
-      enrollment.performance * .20 + Math.min(10, years * 5);
+      enrollment.performance * .20 + Math.min(10, years * 5) + bonus;
   }
   if (category === 'Sports') {
-    return perf * .35 + relevantSkill * .25 + attributes.discipline * .20 + leadershipSkill * .20;
+    return perf * .35 + relevantSkill * .25 + attributes.discipline * .20 + leadershipSkill * .20 + bonus;
   }
   if (category === 'Academic Clubs') {
-    return perf * .35 + attributes.discipline * .25 + relevantSkill * .20 + leadershipSkill * .20;
+    return perf * .35 + attributes.discipline * .25 + relevantSkill * .20 + leadershipSkill * .20 + bonus;
   }
-  return perf * .35 + relevantSkill * .25 + attributes.creativity * .20 + leadershipSkill * .20;
+  return perf * .35 + relevantSkill * .25 + attributes.creativity * .20 + leadershipSkill * .20 + bonus;
 }
 
 export function settleSchoolClub(life: Life, enrollment: Enrollment, completedActions: readonly string[] = life.usedActions) {

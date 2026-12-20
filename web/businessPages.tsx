@@ -392,7 +392,7 @@ export function BusinessPage({ life, go }: { life: Life; go: Navigate }) {
         detail={`${life.character.city} · ${regimeLabels[macro.regime]} · ${hotCount} hot ${hotCount === 1 ? 'sector' : 'sectors'}`}
         value={money(life.character.bank)}
         category="Business"
-        description="Build your own company across 10 industries, navigate booms and recessions, go public via IPO, or pass the business to your heir."
+        description="Start a company, grow valuation, IPO, or pass it to your heir."
         details={<Rows items={[
           { label: 'Available personal cash', value: money(life.character.bank) },
           { label: 'City & market climate', value: `${life.character.city} · ${regimeLabels[macro.regime]}` },
@@ -421,7 +421,7 @@ export function BusinessPage({ life, go }: { life: Life; go: Navigate }) {
         <MenuRow
           icon="stats"
           title="Market Demand Radar"
-          detail={`Inspect live demand & competition across all 10 sectors in ${life.character.city}.`}
+          detail={`Live demand & competition in ${life.character.city}`}
           opensDialog
           onClick={() => setDialog('radar')}
         />
@@ -618,7 +618,7 @@ export function BusinessPage({ life, go }: { life: Life; go: Navigate }) {
     {dialog === 'strategy' && (
       <DetailDialog
         title="Pricing & Marketing"
-        description="Tune how your company positions products and attracts customers each year."
+        description="Adjust product pricing and marketing reach."
         mode="selection"
         variant="activity"
         eventCategory="Business"
@@ -662,7 +662,7 @@ export function BusinessPage({ life, go }: { life: Life; go: Navigate }) {
     {dialog === 'invest' && (
       <DetailDialog
         title="Growth & Investments"
-        description="Spend company treasury once per year per initiative to strengthen your firm."
+        description="Invest treasury once per year to boost your company."
         mode="selection"
         variant="activity"
         eventCategory="Business"
@@ -700,7 +700,7 @@ export function BusinessPage({ life, go }: { life: Life; go: Navigate }) {
     {dialog === 'finance' && (
       <DetailDialog
         title="Treasury & Dividends"
-        description="Inject personal funds to keep reserves healthy or pay yourself dividends (15% dividend tax applies)."
+        description="Inject cash or pay dividends (15% tax)."
         mode="selection"
         variant="activity"
         eventCategory="Finances"
@@ -745,7 +745,7 @@ export function BusinessPage({ life, go }: { life: Life; go: Navigate }) {
     {dialog === 'ipo' && (
       <DetailDialog
         title={`Take ${company.name} Public`}
-        description="Offer 25% of your company on the public exchange to raise capital, unlock a public valuation premium, and claim founder proceeds."
+        description="List 25% on the public market for capital and founder proceeds."
         mode="selection"
         variant="activity"
         eventCategory="IPO"
@@ -777,7 +777,7 @@ export function BusinessPage({ life, go }: { life: Life; go: Navigate }) {
     {dialog === 'relocate' && (
       <DetailDialog
         title={`Relocate HQ to ${life.character.city}`}
-        description={`Move ${company.name}’s headquarters from ${company.city} to your current city (${life.character.city}) to eliminate remote management penalties.`}
+        description={`Move HQ from ${company.city} to ${life.character.city} to remove remote penalties.`}
         mode="selection"
         variant="activity"
         eventCategory="Business"
@@ -808,7 +808,7 @@ export function BusinessPage({ life, go }: { life: Life; go: Navigate }) {
     {dialog === 'exit' && (
       <DetailDialog
         title={`Exit ${company.name}`}
-        description="Sell your ownership stake to acquirers (15% capital gains tax) or wind down operations."
+        description="Sell your stake (15% capital gains tax) or close down."
         mode="selection"
         variant="activity"
         eventCategory="Business Exit"

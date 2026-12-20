@@ -11,7 +11,11 @@ import { educationStatus } from '../src/engine/academics';
 import { careerCard } from '../src/careerView';
 import { currentSportsContract } from '../src/engine/sportsTypes';
 import { activeCompany } from '../src/engine/business';
-import { activeFameTrack } from '../src/engine/fame';
+import { activeCombatCareer } from '../src/engine/combat';
+import { activeFameTrack, famousRoleLabel, isOfficiallyFamous } from '../src/engine/fame';
+import { countries, countryFlag, countryOf } from '../src/data/geography';
+import { talentSpecFor } from '../src/data/talents';
+import { talentLabels } from '../src/data/veyra';
 import { hasVisionPrescription, visionCorrected } from '../src/engine/appearance';
 import { isHospitalized } from '../src/engine/medicalFunction';
 import { hasMetPlayer } from '../src/engine/introductions';
@@ -42,8 +46,14 @@ function Profile({ life, open }: { life: Life; open: () => void }) {
   const incarcerated = !!activePrison(life);
   const hospitalized = !incarcerated && isHospitalized(life);
   const generation = life.legacy?.generation ?? 1;
+  const countryId = countryOf(character.city);
+  const countryName = countries[countryId].name;
+  const flag = countryFlag(character.city);
+  const talentSpec = talentSpecFor(character.talent);
+  const famous = !incarcerated && !hospitalized && isOfficiallyFamous(life);
   const status = incarcerated ? 'In custody' : hospitalized ? 'Hospitalized' :
-    (life.career.current || currentSportsContract(life) || activeCompany(life) || activeFameTrack(life)) && !life.academic.enrollment ? careerCard(life).title :
+    famous ? famousRoleLabel(life) :
+    (life.career.current || currentSportsContract(life) || activeCombatCareer(life) || activeCompany(life) || activeFameTrack(life)) && !life.academic.enrollment ? careerCard(life).title :
     isSchoolStage(life.academic.enrollment?.level) ? `${education} student` : education;
   return (
     <section className="character" aria-label="Life overview">
@@ -52,12 +62,24 @@ function Profile({ life, open }: { life: Life; open: () => void }) {
           <Portrait appearance={character.appearance} age={character.age} gender={character.gender} focusFace
             context={incarcerated ? 'incarcerated' : undefined} />
         </button>
-        <div>
-          <h2>
-            {name}
+        <div className="profile-meta">
+          <h2 className="profile-name-row">
+            <span className="profile-country-badge" title={`${character.city}, ${countryName}`}>
+              <span aria-hidden="true">{flag}</span>
+              <span className="profile-country-code">{countryId === 'veyra' ? 'VY' : countryId.toUpperCase()}</span>
+            </span>
+            <span className="profile-name-text">{name}</span>
+            {character.talent && talentSpec && (
+              <span className="profile-talent-icon" title={`${talentLabels[character.talent]} Talent`} aria-label={`${talentLabels[character.talent]} Talent`}>
+                <Icon name={talentSpec.icon} />
+              </span>
+            )}
             {generation > 1 && <span className="gen-badge">Gen {generation}</span>}
           </h2>
-          <p>{status}</p>
+          <p className="profile-subtitle">
+            <span>{status}</span>
+            <span className="profile-country-name"> · {countryName}</span>
+          </p>
         </div>
       </div>
       <div className="profile-balance">
@@ -331,6 +353,7 @@ export function Play({ life, page, personId, go, openSlot, home, newLife }: {
         {interaction?.profileMeters && <div className="detail-bond meeting-stats">
           {interaction.profileMeters.map((row) => <PageMeter key={row.label} {...row} />)}
         </div>}
+        {interaction?.resultBars?.length ? <ResultDialogBars bars={interaction.resultBars} /> : null}
         {showNoticeActions && outcomeDetails}
         <Feedback error={problem} />
       </DetailDialog>}

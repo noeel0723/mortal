@@ -1,6 +1,7 @@
 import { isSchoolClubId, schoolClub } from '../data/schoolClubs.ts';
 import { physicalSkill } from '../data/skills.ts';
 import type { SkillId } from '../data/skills.ts';
+import { talentSpecFor } from '../data/talents.ts';
 import type { City, Life } from './types.ts';
 
 export const routines = {
@@ -69,8 +70,14 @@ export type LifestyleAction =
 export function initialLifestyle(life: Pick<Life, 'character'>): LifestyleState {
   const { athleticism, health } = life.character.attributes;
   const baseline = Math.round(26 + athleticism * .29);
-  return { strength: baseline, endurance: baseline, mobility: baseline + 4, recovery: Math.round(45 + health * .18),
-    sleep: 60, nutrition: 57, strain: 0, habits: {}, history: [], contacts: {}, current: { training: 0, leisure: 0, costs: 0, participation: {} } };
+  const boost = talentSpecFor(life.character.talent)?.lifestyleBoost;
+  return {
+    strength: Math.min(95, baseline + (boost?.strength ?? 0)),
+    endurance: Math.min(95, baseline + (boost?.endurance ?? 0)),
+    mobility: Math.min(95, baseline + 4 + (boost?.mobility ?? 0)),
+    recovery: Math.round(45 + health * .18),
+    sleep: 60, nutrition: 57, strain: 0, habits: {}, history: [], contacts: {}, current: { training: 0, leisure: 0, costs: 0, participation: {} },
+  };
 }
 
 export const conditioning = (state: LifestyleState) => Math.round((state.strength + state.endurance + state.mobility) / 3);

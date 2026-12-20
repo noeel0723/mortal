@@ -2,6 +2,7 @@ import { countryOf } from '../data/geography.ts';
 import { policyForCity } from '../data/nationalPolicies.ts';
 import { localFootballClub, professionalSports, sportsOrganization } from '../data/professionalSports.ts';
 import type { ProfessionalSport } from '../data/professionalSports.ts';
+import { hasTalent } from '../data/talents.ts';
 import { basketballLeague, basketballTeam } from '../data/basketballWorld.ts';
 import type { BasketballInjuryId } from '../data/basketballCompetitions.ts';
 import { footballClub, footballLeague } from '../data/footballWorld.ts';
@@ -12,8 +13,8 @@ import {
 } from './basketballCareer.ts';
 import { projectBasketballInternationalSeason, projectBasketballPlayoffsAndAwards } from './basketballCompetitions.ts';
 import {
-  basketballMarketOfferIssue, basketballOfferRevision, foreignBasketballMove, negotiateBasketballTerms,
-  performBasketballDraft, performBasketballTradeRequest,
+  basketballMarketOfferIssue, basketballOfferRevision, foreignBasketballMove, grantBasketballWorkPermit,
+  negotiateBasketballTerms, performBasketballDraft, performBasketballTradeRequest,
 } from './basketballContracts.ts';
 import { endBasketballDevelopmentOnDeath, performBasketballDevelopment } from './basketballDevelopment.ts';
 import type { BasketballInternationalSeason } from './basketballEnrichmentTypes.ts';
@@ -79,10 +80,11 @@ export function sportsEntryIssues(life: Life, sport: ProfessionalSport, trial = 
   const participation = sportsParticipation(life, sport);
   const injuryIssue = trial && sport === 'football' ? footballInjuryTrainingIssue(life) : null;
   const skillLevel = sport === 'basketball' ? basketballReadiness(life).skill : sportsReadiness(life, sport).skill;
+  const requiredSkill = Math.max(20, minimum.skill - (hasTalent(life, 'sports') ? 10 : 0));
   const restriction = activeCaseIssue(life);
   return [
     ...(age < minAge ? [`Professional ${sport === 'basketball' ? 'tryouts' : 'trials'} open at age ${minAge}.`] : []),
-    ...(skillLevel < minimum.skill ? [`Reach ${minimum.skill}% ${professionalSports[sport].name} skill.`] : []),
+    ...(skillLevel < requiredSkill ? [`Reach ${requiredSkill}% ${professionalSports[sport].name} skill.`] : []),
     ...(attributes.athleticism < minimum.athleticism ? [`Reach ${minimum.athleticism}% Athleticism.`] : []),
     ...(attributes.health < minimum.health ? [`Reach ${minimum.health}% Health.`] : participation.issue ? [participation.issue] : []),
     ...(injuryIssue ? [injuryIssue] : []),
@@ -527,9 +529,10 @@ export function performSportsAction(life: Life, action: SportsAction) {
       const move = foreign ? foreignBasketballMove(life, team, offer.release ? offer.sourceStart : undefined, members) : undefined;
       // Atomic transition: if relocation fails, the caller discards the cloned turn.
       if (offer.release) closeContract(life, 'transferred');
-      if (foreign && !move?.application) return 'An approved relocation is required.';
+      if (foreign && !move?.application && !move?.sponsored) return 'An approved relocation is required.';
       if (team.city !== life.character.city) {
-        const moveIssue = move?.application ? emigrate(life, move.application.id, members, []) : relocate(life, team.city);
+        const permitId = move?.application?.id ?? (foreign && move?.sponsored ? grantBasketballWorkPermit(life, team).id : undefined);
+        const moveIssue = permitId ? emigrate(life, permitId, members, []) : relocate(life, team.city);
         if (moveIssue) return moveIssue;
       }
       signSportsOffer(life, offer, offer.kind === 'trade' || (offer.kind === 'international' && offer.release), foreign);

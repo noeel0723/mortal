@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   actingRoleSpecs,
+  agentTierSpecs,
   certificationLabels,
   contentTierSpecs,
   fameTierLabel,
@@ -11,7 +12,9 @@ import {
   tourSpecs,
 } from '../src/data/fame';
 import {
+  actingPayQuote,
   actingSkillScore,
+  activeAgentTier,
   charityGalaCost,
   contentCostQuote,
   creatorSkillScore,
@@ -21,13 +24,20 @@ import {
   fameReadiness,
   fameWeeklyHours,
   formatFollowers,
+  labelAdvanceQuote,
+  memoirAdvanceQuote,
+  merchCostQuote,
+  merchRevenueQuote,
   musicSkillScore,
   projectedFameRoyalties,
   releaseCostQuote,
   sponsorshipQuote,
+  totalCareerWeeklyHours,
+  tourGrossQuote,
 } from '../src/engine/fame';
 import {
   actingRoleTiers,
+  agentTiers,
   contentTiers,
   creatorNiches,
   fameTracks,
@@ -71,6 +81,7 @@ export function FamePage({ life }: { life: Life }) {
     | 'filmography'
     | 'post'
     | 'sponsor'
+    | 'merch'
     | 'pr'
     | 'switch'
     | 'awards'
@@ -89,7 +100,7 @@ export function FamePage({ life }: { life: Life }) {
         icon="star"
         detail={`Unlocks at age ${fameMinimumAge} (${fameMinimumAge - life.character.age} ${fameMinimumAge - life.character.age === 1 ? 'year' : 'years'} remaining)`}
         category="Entertainment"
-        description="Launch a career as a Music Artist, Film & TV Actor, or Digital Creator once you turn 16. Build singing, acting, or photography skills early to prepare!"
+        description="Music, Acting, and Digital Creator careers unlock at age 16."
         details={<Rows items={[
           { label: 'Current age', value: life.character.age },
           { label: 'Unlock age', value: fameMinimumAge },
@@ -124,7 +135,7 @@ export function FamePage({ life }: { life: Life }) {
         icon="star"
         detail={`3 Career Paths · Media Demand ${mediaDemand}%`}
         category="Entertainment"
-        description="Step into the spotlight as a Recording Artist, Film & TV Actor, or Digital Creator. Grow your Fame, win prestigious awards, and build global influence."
+        description="Choose Music, Film & TV, or Digital Creator and rise to stardom."
         details={<Rows items={[
           { label: 'Creative & Media demand', value: `${mediaDemand}%` },
           { label: 'Star appeal', value: `${starAppeal}%` },
@@ -220,6 +231,8 @@ export function FamePage({ life }: { life: Life }) {
   const trackMeta = track ? fameTrackCatalog[track] : null;
   const tierLabel = fameTierLabel(state.fame);
   const royalties = projectedFameRoyalties(life);
+  const agentTier = activeAgentTier(life);
+  const totalHours = totalCareerWeeklyHours(life);
   const releaseAction = { type: 'fame-release' as const, format: releaseFormat, title: releaseTitle, genre: releaseGenre };
   const releaseErr = fameActionIssue(life, releaseAction);
 
@@ -232,18 +245,18 @@ export function FamePage({ life }: { life: Life }) {
       detail={`${tierLabel} · ${trackMeta ? trackMeta.name : 'On Hiatus'} · ${formatFollowers(state.followers)} followers`}
       value={`Fame ${state.fame}%`}
       category="Entertainment"
-      description={`Celebrity dossier and career metrics for ${state.stageName}.`}
+      description={`${state.stageName}’s career metrics and public standing.`}
       details={<Rows items={[
         { label: 'Fame tier', value: `${tierLabel} (${state.fame}%)` },
         { label: 'Active track', value: trackMeta?.name ?? 'Stepped back' },
-        { label: 'Followers / Audience', value: formatFollowers(state.followers) },
+        { label: 'Followers', value: formatFollowers(state.followers) },
         { label: 'Public image', value: `${state.publicImage}%` },
         { label: 'Scandal heat', value: `${state.scandalHeat}%` },
         { label: 'Audience hype', value: `${state.hype}%` },
-        { label: 'Weekly schedule', value: `${fameWeeklyHours(life)} hr/wk` },
-        { label: 'Est. annual royalties', value: money(royalties) },
-        { label: 'Career net earnings', value: money(state.careerEarnings) },
-        { label: 'Major awards won', value: state.awards.length },
+        { label: 'Weekly schedule', value: totalHours >= 72 ? `${fameWeeklyHours(life)} hr/wk (${totalHours} total · Overworked)` : `${fameWeeklyHours(life)} hr/wk` },
+        { label: 'Est. royalties', value: money(royalties) },
+        { label: 'Career earnings', value: money(state.careerEarnings) },
+        { label: 'Major awards', value: state.awards.length },
       ]} />}
     >
       <span className="biz-row-meters">
@@ -258,16 +271,16 @@ export function FamePage({ life }: { life: Life }) {
           opensDialog onClick={() => { setReleaseGenre(state.music!.genre); setDialog('release'); }} />
         <MenuRow icon="files" title="Record Label"
           detail={state.music.label
-            ? `${state.music.label.name} (${state.music.label.royaltyPercent}% split · until ${state.music.label.endsYear})`
-            : 'Independent (82% split) · Audition for label deals'}
+            ? `${state.music.label.name} · until ${state.music.label.endsYear}`
+            : 'Independent (82% split)'}
           opensDialog onClick={() => setDialog('label')} />
         <MenuRow icon="vacation" title="Headline a Tour"
-          detail={`${state.music.toursCompleted} tours completed · Club, Arena & Stadium`}
+          detail={`${state.music.toursCompleted} tours · Club, Arena & Stadium`}
           opensDialog onClick={() => setDialog('tour')} />
         <MenuRow icon="music" title="Discography & Charts"
           detail={state.music.releases.length
-            ? `${state.music.releases.length} releases · Best peak #${Math.min(...state.music.releases.map((r) => r.chartPeak))}`
-            : 'No releases dropped yet'}
+            ? `${state.music.releases.length} releases · Peak #${Math.min(...state.music.releases.map((r) => r.chartPeak))}`
+            : 'No releases yet'}
           opensDialog onClick={() => setDialog('discography')} />
       </PageGroup>
     )}
@@ -275,13 +288,13 @@ export function FamePage({ life }: { life: Life }) {
     {track === 'actor' && state.acting && (
       <PageGroup title="Acting Career">
         <MenuRow icon="acting" title="Audition for Roles"
-          detail={`Acting readiness ${actingSkillScore(life)}% · Indie to Blockbuster`}
+          detail={`Readiness ${actingSkillScore(life)}% · Indie to Blockbuster`}
           opensDialog onClick={() => setDialog('audition')} />
         <MenuRow icon="career" title="Talent Agency"
-          detail={state.acting.hasAgent ? 'Represented (+20% pay, Blockbuster access, 10% cut)' : 'Unrepresented · Sign an agent for top roles'}
+          detail={agentTier ? agentTierSpecs[agentTier].name : 'Unrepresented · Sign an agent'}
           opensDialog onClick={() => setDialog('agent')} />
         <MenuRow icon="cinema" title="Filmography"
-          detail={state.acting.credits.length ? `${state.acting.credits.length} credited productions` : 'No acting credits yet'}
+          detail={state.acting.credits.length ? `${state.acting.credits.length} credits` : 'No credits yet'}
           opensDialog onClick={() => setDialog('filmography')} />
       </PageGroup>
     )}
@@ -289,36 +302,41 @@ export function FamePage({ life }: { life: Life }) {
     {track === 'creator' && state.creator && (
       <PageGroup title="Creator Channel">
         <MenuRow icon="camera" title="Publish Content Drop"
-          detail={`${state.creator.handle} · ${state.creator.niche} · ${state.creator.viralHits} viral hits`}
+          detail={`${state.creator.handle} · ${state.creator.viralHits} viral hits`}
           opensDialog onClick={() => setDialog('post')} />
         <MenuRow icon="bank" title="Brand Sponsorships"
           detail={state.followers >= 5_000 || state.fame >= 12
-            ? `Est. payout ${money(sponsorshipQuote(life))} · ${state.creator.sponsorships} deals closed`
-            : 'Reach 5K followers or 12% Fame to attract sponsors'}
+            ? `Est. ${money(sponsorshipQuote(life))} · ${state.creator.sponsorships} deals`
+            : 'Needs 5K followers or 12% Fame'}
           opensDialog onClick={() => setDialog('sponsor')} />
+        <MenuRow icon="gift" title="Drop Merch Line"
+          detail={state.followers >= 2_500 || state.fame >= 10
+            ? `Est. ${money(merchRevenueQuote(life))} · ${state.creator.merchDrops ?? 0} drops`
+            : 'Needs 2.5K followers or 10% Fame'}
+          opensDialog onClick={() => setDialog('merch')} />
       </PageGroup>
     )}
 
     <PageGroup title="Celebrity & Public Image">
       <MenuRow icon="megaphone" title="Press, Charity & Endorsements"
         detail={state.fame >= 15
-          ? `Endorsement quote ${money(endorsementQuote(life))} · Interviews, Charity & Memoir`
+          ? `Endorsement ~${money(endorsementQuote(life))}`
           : state.fame >= 10
-            ? 'Interviews & Charity Galas unlocked · Endorsements at 15% Fame'
-            : 'Reach 10% Fame to unlock Celebrity PR activities'}
+            ? 'Interviews & Charity unlocked'
+            : 'Unlocks at 10% Fame'}
         opensDialog onClick={() => setDialog('pr')} />
       <MenuRow icon="trophy" title="Awards & Honors"
-        detail={state.awards.length ? `${state.awards.length} major ${state.awards.length === 1 ? 'award' : 'awards'} won` : 'No awards won yet'}
+        detail={state.awards.length ? `${state.awards.length} awards won` : 'No awards yet'}
         opensDialog onClick={() => setDialog('awards')} />
-      <MenuRow icon="star" title="Switch Entertainment Track"
-        detail={`Currently: ${trackMeta?.name ?? 'On Hiatus'} · Switch between Music, Acting & Creator`}
+      <MenuRow icon="star" title="Switch Track"
+        detail={trackMeta?.name ?? 'On Hiatus'}
         opensDialog onClick={() => setDialog('switch')} />
     </PageGroup>
 
     {dialog === 'release' && (
       <DetailDialog
         title="Release Music"
-        description="Produce and release a Single or Full Album to climb the charts and build lasting royalties."
+        description="Drop a Single or Full Album to chart and earn royalties."
         eventCategory="Music"
         titleIcon={<Icon name="singing" />}
         mode="selection"
@@ -369,7 +387,7 @@ export function FamePage({ life }: { life: Life }) {
     {dialog === 'label' && state.music && (
       <DetailDialog
         title="Record Label Deals"
-        description="Sign with a label for signing advances and chart promotion, or stay independent for 82% royalties."
+        description="Sign for advances and promo, or stay independent (82% split)."
         eventCategory="Music"
         titleIcon={<Icon name="files" />}
         mode="selection"
@@ -386,8 +404,8 @@ export function FamePage({ life }: { life: Life }) {
                 key={tier}
                 icon="files"
                 title={spec.name}
-                detail={err ?? `${spec.detail} · ${spec.years} yrs`}
-                value={`+${money(spec.advance)}`}
+                detail={err ?? `${spec.detail} · ${spec.years} yr`}
+                value={`+${money(labelAdvanceQuote(life, tier))}`}
                 disabled={busy || !!err}
                 onClick={() => void dispatch({ type: 'fame-label', tier }).then((ok) => { if (ok) setDialog(null); })}
               />
@@ -401,7 +419,7 @@ export function FamePage({ life }: { life: Life }) {
     {dialog === 'tour' && (
       <DetailDialog
         title="Headline a Concert Tour"
-        description="Perform live across clubs, arenas, or global stadiums to earn major ticket revenue and boost Fame."
+        description="Perform live to earn ticket revenue and boost Fame."
         eventCategory="Music"
         titleIcon={<Icon name="vacation" />}
         mode="selection"
@@ -419,7 +437,7 @@ export function FamePage({ life }: { life: Life }) {
                 icon="vacation"
                 title={spec.label}
                 detail={err ?? `${spec.detail} (+${spec.fameGain}% Fame)`}
-                value={`~${money(spec.baseGross)}`}
+                value={`~${money(tourGrossQuote(life, tier))}`}
                 disabled={busy || !!err}
                 onClick={() => void dispatch({ type: 'fame-tour', tier }).then((ok) => { if (ok) setDialog(null); })}
               />
@@ -465,7 +483,7 @@ export function FamePage({ life }: { life: Life }) {
     {dialog === 'audition' && (
       <DetailDialog
         title="Audition for Roles"
-        description="Choose a role tier to audition for. Higher tiers require stronger acting skills, Fame, and agent representation."
+        description="Pick a role tier to audition for."
         eventCategory="Acting"
         titleIcon={<Icon name="acting" />}
         mode="selection"
@@ -483,7 +501,7 @@ export function FamePage({ life }: { life: Life }) {
                 icon="acting"
                 title={spec.label}
                 detail={err ?? spec.detail}
-                value={`~${money(spec.basePay)}`}
+                value={`~${money(actingPayQuote(life, tier))}`}
                 disabled={busy || !!err}
                 onClick={() => void dispatch({ type: 'fame-audition', tier }).then((ok) => { if (ok) setDialog(null); })}
               />
@@ -497,28 +515,40 @@ export function FamePage({ life }: { life: Life }) {
     {dialog === 'agent' && state.acting && (
       <DetailDialog
         title="Talent Agency"
-        description="Top agents negotiate +20% higher role pay, improve audition odds, and unlock Major Blockbuster roles (10% commission)."
+        description="Agents boost audition odds, role pay, and unlock Blockbusters."
         eventCategory="Acting"
         titleIcon={<Icon name="career" />}
         mode="selection"
         variant="activity"
         dismissDisabled={busy}
         onDismiss={() => setDialog(null)}
-        actions={!state.acting.hasAgent ? (
-          <Button icon="accept" kind="primary" disabled={busy || !!fameActionIssue(life, { type: 'fame-agent' })}
-            onClick={() => void dispatch({ type: 'fame-agent' }).then((ok) => { if (ok) setDialog(null); })}>
-            Sign with Talent Agency
-          </Button>
-        ) : undefined}
       >
-        <Rows items={[
-          { label: 'Status', value: state.acting.hasAgent ? 'Signed & Represented' : 'Unrepresented' },
-          { label: 'Acting readiness', value: `${actingSkillScore(life)}%` },
-          { label: 'Fame', value: `${state.fame}%` },
-        ]} />
-        {!state.acting.hasAgent && fameActionIssue(life, { type: 'fame-agent' }) && (
-          <p className="healthcare-hint">{fameActionIssue(life, { type: 'fame-agent' })}</p>
-        )}
+        <div className="will-mode-list">
+          {agentTiers.map((tier) => {
+            const spec = agentTierSpecs[tier];
+            const err = fameActionIssue(life, { type: 'fame-agent', tier });
+            return (
+              <MenuRow
+                key={tier}
+                icon="career"
+                title={spec.name}
+                detail={agentTier === tier ? 'Current agency' : err ?? spec.detail}
+                pressed={agentTier === tier}
+                disabled={busy || !!err}
+                onClick={() => void dispatch({ type: 'fame-agent', tier }).then((ok) => { if (ok) setDialog(null); })}
+              />
+            );
+          })}
+          {agentTier && (
+            <MenuRow
+              icon="exit"
+              title="Drop Talent Agent"
+              detail="Go independent"
+              disabled={busy}
+              onClick={() => void dispatch({ type: 'fame-agent', tier: 'drop' }).then((ok) => { if (ok) setDialog(null); })}
+            />
+          )}
+        </div>
         <Feedback error={problem} />
       </DetailDialog>
     )}
@@ -558,7 +588,7 @@ export function FamePage({ life }: { life: Life }) {
     {dialog === 'post' && state.creator && (
       <DetailDialog
         title={`Publish on ${state.creator.handle}`}
-        description="Drop regular uploads, high-production specials, or celebrity collabs to grow followers and trigger viral hits."
+        description="Drop content to grow followers and trigger viral hits."
         eventCategory="Creator"
         titleIcon={<Icon name="camera" />}
         mode="selection"
@@ -591,7 +621,7 @@ export function FamePage({ life }: { life: Life }) {
     {dialog === 'sponsor' && state.creator && (
       <DetailDialog
         title="Brand Sponsorships"
-        description="Partner with brands on sponsored campaigns calibrated to your follower count and public image."
+        description="Sign a sponsored campaign based on your audience."
         eventCategory="Creator"
         titleIcon={<Icon name="bank" />}
         mode="selection"
@@ -601,14 +631,13 @@ export function FamePage({ life }: { life: Life }) {
         actions={
           <Button icon="bank" kind="primary" disabled={busy || !!fameActionIssue(life, { type: 'fame-sponsor' })}
             onClick={() => void dispatch({ type: 'fame-sponsor' }).then((ok) => { if (ok) setDialog(null); })}>
-            Sign Sponsorship ({money(sponsorshipQuote(life))})
+            Sign Deal ({money(sponsorshipQuote(life))})
           </Button>
         }
       >
         <Rows items={[
           { label: 'Followers', value: formatFollowers(state.followers) },
-          { label: 'Public image', value: `${state.publicImage}%` },
-          { label: 'Gross deal value', value: money(sponsorshipQuote(life)) },
+          { label: 'Gross payout', value: money(sponsorshipQuote(life)) },
           { label: 'Deals closed', value: state.creator.sponsorships },
         ]} />
         {fameActionIssue(life, { type: 'fame-sponsor' }) && (
@@ -618,10 +647,39 @@ export function FamePage({ life }: { life: Life }) {
       </DetailDialog>
     )}
 
+    {dialog === 'merch' && state.creator && (
+      <DetailDialog
+        title="Drop Merch Line"
+        description="Launch limited fan merch once per year."
+        eventCategory="Creator"
+        titleIcon={<Icon name="gift" />}
+        mode="confirmation"
+        variant="activity"
+        dismissDisabled={busy}
+        onDismiss={() => setDialog(null)}
+        actions={
+          <Button icon="gift" kind="primary" disabled={busy || !!fameActionIssue(life, { type: 'fame-merch' })}
+            onClick={() => void dispatch({ type: 'fame-merch' }).then((ok) => { if (ok) setDialog(null); })}>
+            Launch Merch ({money(merchCostQuote(life))})
+          </Button>
+        }
+      >
+        <Rows items={[
+          { label: 'Production cost', value: money(merchCostQuote(life)) },
+          { label: 'Est. gross sales', value: money(merchRevenueQuote(life)) },
+          { label: 'Past merch drops', value: state.creator.merchDrops ?? 0 },
+        ]} />
+        {fameActionIssue(life, { type: 'fame-merch' }) && (
+          <p className="healthcare-hint">{fameActionIssue(life, { type: 'fame-merch' })}</p>
+        )}
+        <Feedback error={problem} />
+      </DetailDialog>
+    )}
+
     {dialog === 'pr' && (
       <DetailDialog
-        title="Celebrity & Public Image"
-        description="Manage your media presence, sign endorsements, attend charity galas, or publish your memoir."
+        title="Celebrity PR"
+        description="Grow hype, repair public image, or cash in on fame."
         eventCategory="Celebrity"
         titleIcon={<Icon name="megaphone" />}
         mode="selection"
@@ -631,10 +689,10 @@ export function FamePage({ life }: { life: Life }) {
       >
         <div className="will-mode-list">
           {([
-            { kind: 'interview', title: 'Talk Show Interview', icon: 'talk', detail: 'Boost Fame & Hype (charisma helps avoid gaffes).', value: 'Free' },
-            { kind: 'charity', title: 'Charity Gala Donation', icon: 'support', detail: 'Lift Public Image (+11%) & cool Scandal Heat (−16%).', value: money(charityGalaCost(life)) },
-            { kind: 'endorsement', title: 'Brand Endorsement', icon: 'bank', detail: 'Star in a commercial campaign for instant income.', value: state.fame >= 15 ? `+${money(endorsementQuote(life))}` : '15% Fame' },
-            { kind: 'book', title: 'Publish Celebrity Memoir', icon: 'library', detail: 'One-time bestselling memoir deal at 50%+ Fame.', value: state.bookPublished ? 'Published' : '50% Fame' },
+            { kind: 'interview', title: 'Talk Show Interview', icon: 'talk', detail: 'Boost Fame & Hype.', value: 'Free' },
+            { kind: 'charity', title: 'Charity Gala', icon: 'support', detail: '+11% Image · −16% Scandal.', value: money(charityGalaCost(life)) },
+            { kind: 'endorsement', title: 'Brand Endorsement', icon: 'bank', detail: 'Commercial campaign payout.', value: state.fame >= 15 ? `+${money(endorsementQuote(life))}` : '15% Fame' },
+            { kind: 'book', title: 'Publish Memoir', icon: 'library', detail: 'One-time bestseller deal.', value: state.bookPublished ? 'Published' : state.fame >= 50 ? `+${money(memoirAdvanceQuote(life))}` : '50% Fame' },
           ] as const).map(({ kind, title, icon, detail, value }) => {
             const err = fameActionIssue(life, { type: 'fame-pr', kind });
             return (
@@ -688,8 +746,8 @@ export function FamePage({ life }: { life: Life }) {
 
     {dialog === 'switch' && (
       <DetailDialog
-        title="Switch Entertainment Track"
-        description="Pivot between Music, Acting, and Content Creation while keeping your Fame, followers, and awards."
+        title="Switch Track"
+        description="Pivot tracks while keeping your Fame, followers, and awards."
         eventCategory="Entertainment"
         titleIcon={<Icon name="star" />}
         mode="selection"

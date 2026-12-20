@@ -1,6 +1,7 @@
 import { clubPositionNeed, footballClub, footballLeague, footballPositionForGroup, footballPositions, isFootballPosition } from '../data/footballWorld.ts';
 import type { FootballClub, FootballPosition } from '../data/footballWorld.ts';
 import { professionalSports } from '../data/professionalSports.ts';
+import { hasTalent } from '../data/talents.ts';
 import { sportsReadiness } from './footballDevelopment.ts';
 import { clamp } from './journal.ts';
 import { physicalTrainingLoad } from './lifestyleState.ts';
@@ -19,7 +20,7 @@ export function footballPrime(life: Pick<Life, 'seed'>) {
 function footballTrajectory(life: Life) {
   const aptitude = skillAt(life, football.skill).aptitude;
   const random = skillRandom(life.seed, 'football-trajectory');
-  const ceiling = round(cap(68 + aptitude * .27 + (life.character.talent === 'athletic' ? 4 : 0) + random.integer(-5, 5), 66, 97));
+  const ceiling = round(cap(68 + aptitude * .27 + (hasTalent(life, 'sports') ? 6 : 0) + random.integer(-5, 5), 66, 97));
   const declineRate = .85 + random.next() * .40;
   return { ceiling, declineRate };
 }
@@ -63,12 +64,12 @@ export function physicalReadiness(life: Life) {
 
 function seedAttributes(life: Life, position: FootballPosition): FootballAttributes {
   const { athleticism, health, discipline, smarts } = life.character.attributes;
-  const { age, talent } = life.character;
+  const { age } = life.character;
   const prime = footballPrime(life);
   const form = sportsReadiness(life, football.id);
   const shared = form.skill * .58 + discipline * .14 + health * .08 +
     Math.min(5, form.schoolYears + form.competitions / 2 + form.experience / 150) +
-    (talent === 'athletic' ? 3 : 0);
+    (hasTalent(life, 'sports') ? 5 : 0);
   const signals: Record<FootballAttribute, number> = {
     pace: athleticism, shooting: athleticism * .55 + discipline * .45, passing: smarts * .65 + discipline * .35,
     dribbling: athleticism * .7 + smarts * .3, defending: discipline * .65 + athleticism * .35,
@@ -130,7 +131,7 @@ export function improveTechnicalAbility(life: Life, contract: SportsContract, fo
     const weightOf = (id: FootballAttribute) => priorities[(relevant as readonly string[]).indexOf(id)]!;
     return (weightOf(b) - weightOf(a)) * .35 + (attributes[a] - attributes[b]) * .45;
   })[0]!;
-  const { age, attributes: stats, talent } = life.character;
+  const { age, attributes: stats } = life.character;
   const prime = footballPrime(life);
   const { ceiling } = footballTrajectory(life);
   const session = life.sports?.training?.year === life.year ? life.sports.training.sessions : 0;
@@ -139,7 +140,7 @@ export function improveTechnicalAbility(life: Life, contract: SportsContract, fo
   const before = attributes[target];
   const headroom = Math.max(.08, (ceiling - before) / Math.max(25, ceiling - 40));
   const curve = before >= 75 ? (1 - before / 104) ** 1.35 : (1 - before / 112) ** .78;
-  const potential = (1.35 + skill * .011 + stats.discipline * .009 + stats.athleticism * .004 + Number(talent === 'athletic') * .28) *
+  const potential = (1.35 + skill * .011 + stats.discipline * .009 + stats.athleticism * .004 + Number(hasTalent(life, 'sports')) * .42) *
     (.45 + profile.fitness * .006) * (age < prime.from ? 1.14 : Math.max(.46, 1 - Math.max(0, age - prime.to) * .05)) *
     (focus ? 1 : .74) * curve * Math.min(1.15, .35 + headroom * .85) / (1 + session * .22);
   const gain = before >= ceiling ? Number(random.next() < potential * .18) : Math.floor(potential) + Number(random.next() < potential % 1);

@@ -1,5 +1,6 @@
 import type { Background, City, Education, Gender, Talent } from '../engine/types.ts';
 import { cityCatalog, cityIds } from './geography.ts';
+import { allTalents, specialTalents } from './talents.ts';
 
 export const country = 'Veyra';
 export const legacyCities = ['Alder Bay', 'Bellmere', 'Northwick'] as const;
@@ -12,9 +13,18 @@ export const backgroundLabels: Record<Background, string> = {
 export const activeGenders = ['woman', 'man'] as const satisfies readonly Gender[];
 export const genders = [...activeGenders, 'nonbinary'] as const satisfies readonly Gender[];
 export const genderLabels: Record<Gender, string> = { woman: 'Female', man: 'Male', nonbinary: 'Nonbinary' };
-export const talents = ['academic', 'athletic', 'creative', 'social'] as const satisfies readonly Talent[];
+export const talents = specialTalents satisfies readonly Talent[];
+export const validTalents = allTalents satisfies readonly Talent[];
 export const talentLabels: Record<Talent, string> = {
-  academic: 'Academic', athletic: 'Athletic', creative: 'Creative', social: 'Social',
+  sports: 'Sports',
+  combat: 'Combat',
+  singing: 'Singing',
+  acting: 'Acting',
+  creator: 'Spotlight (Creator)',
+  academic: 'Academic',
+  athletic: 'Athletic',
+  creative: 'Creative',
+  social: 'Social',
 };
 export const givenNames: Record<Gender, readonly [string, ...string[]]> = {
   woman: ['Mara', 'Elin', 'Sela', 'Tessa', 'Nell', 'Iona', 'Rhea', 'Lina'],

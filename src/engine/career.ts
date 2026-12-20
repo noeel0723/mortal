@@ -16,6 +16,7 @@ import { recordNotice, resultMeter } from './eventNotices.ts';
 import { interviewQuestion } from './interview.ts';
 import { clamp, record } from './journal.ts';
 import { careerLegalIssue, hiringRecordPenalty, reintegrationCredit } from './legalStatus.ts';
+import { adultStigmaHiringPenalty } from './adultLife.ts';
 import { lifestyleReadiness } from './lifestyleState.ts';
 import { hasAcademicMedicalAccommodation, medicalWorkIssue, onMedicalLeave } from './medicalFunction.ts';
 import { npcRandom } from './npcs.ts';
@@ -324,7 +325,7 @@ function applicationScore(life: Life, vacancy: Vacancy) {
     Math.min(12, relevant * 3) + transferable +
     (matched.length ? 5 : 0) + (!job.qualification ? 5 : 0) + jobSkillStrength(life, job) * weights.skill +
     Math.min(6, clubMerit * 2) + Math.min(5, academicMerit) + contextualStyle(life, 'interview') -
-    recentDismissalPenalty(life, job) - hiringRecordPenalty(life, job) + reintegrationCredit(life);
+    recentDismissalPenalty(life, job) - hiringRecordPenalty(life, job) - adultStigmaHiringPenalty(life, job.industry) + reintegrationCredit(life);
 }
 
 function rejectionHint(life: Life, vacancy: Vacancy, stage: 'shortlist' | 'interview', interviewScore?: number) {

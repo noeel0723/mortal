@@ -13,6 +13,8 @@ import { activeCompany } from '../src/engine/business';
 import { businessStageLabels } from '../src/data/businesses';
 import { activeFameTrack } from '../src/engine/fame';
 import { fameTierLabel, fameTrackCatalog } from '../src/data/fame';
+import { activeCombatCareer, combatRecordText } from '../src/engine/combat';
+import { disciplineSpecs } from '../src/data/combat';
 import type { Life } from '../src/engine/types';
 import { money } from '../src/i18n/en';
 import { useGame } from './browserStore';
@@ -33,6 +35,7 @@ export function SpecialCareersPage({ life, go }: { life: Life; go: Navigate }) {
   const fameTrack = activeFameTrack(life);
   const footballContract = currentSportContract(life, 'football');
   const basketballContract = currentSportContract(life, 'basketball');
+  const combatCareer = activeCombatCareer(life);
   const activeSport = footballContract ?? basketballContract;
   const activeHeadline = company
     ? `CEO · ${company.name}`
@@ -40,7 +43,9 @@ export function SpecialCareersPage({ life, go }: { life: Life; go: Navigate }) {
       ? `${fameTierLabel(life.fame.fame)} · ${fameTrackCatalog[fameTrack].name}`
       : activeSport
         ? (activeSport.sport === 'football' ? 'Professional Footballer' : 'Professional Basketball Player')
-        : 'No active special career';
+        : combatCareer
+          ? `${combatCareer.beltHeld ? 'World Champion · ' : ''}${disciplineSpecs[combatCareer.discipline].shortName} Fighter`
+          : 'No active special career';
 
   return <>
     <CatalogProfile
@@ -55,7 +60,11 @@ export function SpecialCareersPage({ life, go }: { life: Life; go: Navigate }) {
         { label: 'Active track', value: activeHeadline },
         { label: 'Business status', value: company ? `${company.name} (${businessStageLabels[company.stage]})` : 'Not currently running a company' },
         { label: 'Entertainment status', value: fameTrack && life.fame ? `${life.fame.stageName} (Fame ${life.fame.fame}%)` : 'No active entertainment track' },
-        { label: 'Sports status', value: activeSport ? `${activeSport.sport === 'football' ? 'Football' : 'Basketball'} contract active` : 'No active pro sports contract' },
+        { label: 'Sports status', value: activeSport
+          ? `${activeSport.sport === 'football' ? 'Football' : 'Basketball'} contract active`
+          : combatCareer
+            ? `${disciplineSpecs[combatCareer.discipline].shortName} Fighter (${combatRecordText(combatCareer)})`
+            : 'No active pro sports contract' },
       ]} />}
     />
     <FlatDirectory label="Special careers">
@@ -78,7 +87,11 @@ export function SpecialCareersPage({ life, go }: { life: Life; go: Navigate }) {
       <MenuRow
         icon="trophy"
         title="Professional Sports"
-        detail={activeSport ? `${activeSport.sport === 'football' ? 'Football' : 'Basketball'} · Manage contract & competitions.` : 'Explore pro careers in Football & Basketball.'}
+        detail={activeSport
+          ? `${activeSport.sport === 'football' ? 'Football' : 'Basketball'} · Manage contract & competitions.`
+          : combatCareer
+            ? `${disciplineSpecs[combatCareer.discipline].shortName} · ${combatRecordText(combatCareer)} · Fight Camp & Bouts.`
+            : 'Explore pro careers in Football, Basketball & Combat Sports.'}
         chevron
         onClick={() => go('professional-sports')}
       />
@@ -94,7 +107,10 @@ export function ProfessionalSportsPage({ go }: { go: Navigate }) {
       : sport.id === 'basketball'
         ? <MenuRow key={sport.id} icon={professionalSports.basketball.icon} title={sport.name} detail="Prepare for a tryout or manage your career."
             chevron onClick={() => go('basketball-career')} />
-        : <MenuRow key={sport.id} icon={skills[sport.skill].icon} title={sport.name} detail="Coming Soon" />)}
+        : sport.id === 'combat'
+          ? <MenuRow key={sport.id} icon={skills[sport.skill].icon} title={sport.name} detail="Pro MMA & Boxing career."
+              chevron onClick={() => go('combat-career')} />
+          : <MenuRow key={sport.id} icon={skills[sport.skill].icon} title={sport.name} detail="Coming Soon" />)}
   </FlatDirectory>;
 }
 

@@ -9,6 +9,8 @@ import { activeCompany } from './engine/business.ts';
 import { businessById, businessStageLabels } from './data/businesses.ts';
 import { activeFameTrack } from './engine/fame.ts';
 import { fameTierLabel, fameTrackCatalog } from './data/fame.ts';
+import { activeCombatCareer, combatRecordText } from './engine/combat.ts';
+import { disciplineSpecs, promotionSpecs } from './data/combat.ts';
 import { skills } from './data/skills.ts';
 import { activeJobOffer, careerActionIssue, contractedWorkHours, employmentStatus, jobMinimumAge, overtimePay, roleStartedYear, timeInCurrentRole, vacancyIssue, vacancyIssues, vacancies, yearsEmployed } from './engine/career.ts';
 import { policyForCity } from './data/nationalPolicies.ts';
@@ -75,6 +77,15 @@ export function careerCard(life: Life): { title: string; detail?: string; icon: 
       title: `${fameTierLabel(life.fame.fame)} · ${meta.roleTitle}`,
       detail: `${life.fame.stageName} · Fame ${life.fame.fame}%`,
       icon: meta.icon,
+    };
+  }
+  const combat = activeCombatCareer(life);
+  if (combat) {
+    const disc = disciplineSpecs[combat.discipline];
+    return {
+      title: combat.beltHeld ? `${disc.shortName} World Champion` : `Pro ${disc.shortName} Fighter`,
+      detail: `${promotionSpecs[combat.promotion].name} · ${combatRecordText(combat)}`,
+      icon: disc.icon,
     };
   }
   return { title: employmentStatus(life), icon: life.career.retiredYear !== null ? 'retire' : life.career.seeking ? 'search' : 'career' };

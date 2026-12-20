@@ -32,7 +32,8 @@ import type { WealthAction, WealthState } from './wealthTypes.ts';
 import type { LegacyAction, LegacyState } from './legacyTypes.ts';
 import type { BusinessAction, BusinessState } from './businessTypes.ts';
 import type { FameAction, FameState } from './fameTypes.ts';
-import type { AdultAction, AdultState } from './adultTypes.ts';
+import type { AdultAction, AdultDramaKind, AdultState } from './adultTypes.ts';
+import type { CombatAction, CombatState } from './combatTypes.ts';
 import type { WalkPlan } from './wellbeing.ts';
 import type { Emoji } from '../theme/tokens.ts';
 import type { City, CityId, Country, CountryId } from '../data/geography.ts';
@@ -41,7 +42,16 @@ export const stats = ['health', 'happiness', 'smarts', 'looks', 'charisma', 'dis
 export type Stat = typeof stats[number] | 'energy'; // Existing saves retain their historical energy value and effects.
 export type Gender = 'woman' | 'man' | 'nonbinary';
 export type Background = 'working-class' | 'middle-income' | 'affluent';
-export type Talent = 'academic' | 'athletic' | 'creative' | 'social';
+export type Talent =
+  | 'sports'
+  | 'combat'
+  | 'singing'
+  | 'acting'
+  | 'creator'
+  | 'academic'
+  | 'athletic'
+  | 'creative'
+  | 'social';
 export type { City } from '../data/geography.ts';
 export type Education = 'early' | 'primary' | 'secondary' | 'high' | 'completed';
 export type SchoolStage = 'primary' | 'secondary' | 'high';
@@ -139,6 +149,8 @@ export type FamilyDetails =
 export type FamilyResponse = 'keep' | 'first' | 'second' | 'teach' | 'later' | 'accept-car' | 'decline-car' | 'accept-motorcycle' | 'decline-motorcycle';
 export type CasualResponse = 'keep-in-touch' | 'acquaintances' | 'romantic-interest' | 'fwb' | 'end-contact';
 export type CasualDetails = { kind: 'casual-followup'; person: string; enjoyment: number };
+export type AdultDramaDetails = { kind: 'adult-drama'; drama: AdultDramaKind; person?: string };
+export type FameCrisisDetails = { kind: 'fame-crisis' };
 export type PetInteractionDetails = {
   kind: 'pet-interaction';
   pet: string;
@@ -153,14 +165,24 @@ export type NoticeContext = {
 };
 export type LifeNotice = { entry: number; title: string; meter?: ResultMeter; relationships?: RelationshipResult[];
   context?: NoticeContext;
-  details?: DeathDetails | EnjoymentDetails | FamilyDetails | CasualDetails | PetInteractionDetails | { kind: 'medical-care'; caseId: string } };
+  details?: DeathDetails | EnjoymentDetails | FamilyDetails | CasualDetails | AdultDramaDetails | FameCrisisDetails | PetInteractionDetails | { kind: 'medical-care'; caseId: string } };
 export type DeathResponse = 'honor' | 'skip' | 'surprise';
+export type EventChoiceResolution = {
+  outcome: string;
+  effects: Effect;
+  illness?: IllnessId;
+  noticeTitle?: string;
+  skill?: { id: import('../data/skills.ts').SkillId; amount: number; ceiling?: number };
+  fameGain?: number;
+  followersGain?: number;
+};
 export type EventChoice = {
   id: string;
   label: string;
   emoji: Emoji;
   outcome: string;
   effects: Effect;
+  resolve?: (life: Life) => EventChoiceResolution;
   academicPath?: GraduationPath;
   careerEffects?: CareerEffect;
   delayed?: { years: number; text: string; effects: Effect };
@@ -214,6 +236,7 @@ export type Life = {
   business?: BusinessState;
   fame?: FameState;
   adult?: AdultState;
+  combat?: CombatState;
   journal: JournalEntry[];
   notices: LifeNotice[];
   illnesses: IllnessCase[];
@@ -281,4 +304,5 @@ export type Action =
   | LegacyAction
   | BusinessAction
   | FameAction
-  | AdultAction;
+  | AdultAction
+  | CombatAction;

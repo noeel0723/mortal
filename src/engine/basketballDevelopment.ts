@@ -3,6 +3,7 @@ import {
 } from '../data/basketballWorld.ts';
 import type { BasketballTeam } from '../data/basketballWorld.ts';
 import { professionalSports } from '../data/professionalSports.ts';
+import { hasTalent } from '../data/talents.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
 import { clamp } from './journal.ts';
 import { activeCaseIssue } from './justice.ts';
@@ -129,7 +130,7 @@ export function basketballDevelopmentRating(life: Life) {
     health * weights.health +
     expBonus +
     (summary.aptitude - 55) * .06 +
-    (life.character.talent === 'athletic' ? 3 : 0),
+    (hasTalent(life, 'sports') ? 6 : 0),
   );
 }
 

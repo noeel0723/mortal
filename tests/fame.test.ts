@@ -1,14 +1,22 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { careerCard } from '../src/careerView.ts';
+import { countryFlag } from '../src/data/geography.ts';
 import { decodeLife } from '../src/database/codec.ts';
+import { eventPopup } from '../src/eventView.ts';
 import { createLife } from '../src/engine/create.ts';
 import {
+  activeAgentTier,
   activeFameTrack,
   fameReadiness,
   fameWeeklyHours,
+  famousRoleLabel,
+  isOfficiallyFamous,
+  labelAdvanceQuote,
+  merchCostQuote,
   projectedFameRoyalties,
   releaseCostQuote,
+  tourGrossQuote,
 } from '../src/engine/fame.ts';
 import { advance } from '../src/engine/simulation.ts';
 import { newWorld } from '../src/engine/world.ts';
@@ -159,4 +167,88 @@ test('actor track (agent + auditions), creator track (drops + sponsorships), cel
   const tampered = JSON.parse(JSON.stringify(book.life)) as Life;
   tampered.fame!.fame = 999;
   assert.throws(() => decodeLife(JSON.stringify(tampered)), /fame or entertainment data/i);
+});
+
+test('Fame v2: 2-tier Talent Agency, Creator Merch Drop, localized quotes, and interactive PR Crisis', () => {
+  let life = artistLife(955);
+  life = advance(life, { type: 'fame-start', track: 'actor', stageName: 'Alya Nova' }).life!;
+
+  // Localized quotes match country economy
+  assert.ok(labelAdvanceQuote(life, 'global') > 0 && labelAdvanceQuote(life, 'global') <= 1_000_000);
+  assert.ok(tourGrossQuote(life, 'stadium') > 0 && tourGrossQuote(life, 'stadium') <= 1_600_000);
+
+  // Boutique -> Powerhouse -> Drop Talent Agency
+  life = advance(life, { type: 'fame-agent', tier: 'boutique' }).life!;
+  assert.equal(activeAgentTier(life), 'boutique');
+  assert.ok(advance(life, { type: 'fame-audition', tier: 'blockbuster' }).error, 'Boutique should not unlock Blockbuster');
+
+  life.fame!.fame = 65;
+  life = advance(life, { type: 'fame-agent', tier: 'powerhouse' }).life!;
+  assert.equal(activeAgentTier(life), 'powerhouse');
+  life = advance(life, { type: 'fame-agent', tier: 'drop' }).life!;
+  assert.equal(activeAgentTier(life), null);
+
+  // Creator Merch Drop (once per year)
+  life = advance(life, { type: 'fame-switch', track: 'creator' }).life!;
+  life.fame!.followers = 60_000;
+  assert.ok(merchCostQuote(life) > 0);
+  const merch = advance(life, { type: 'fame-merch' });
+  assert.ok(merch.life, merch.error);
+  assert.equal(merch.life.fame!.creator!.merchDrops, 1);
+  assert.ok(advance(merch.life, { type: 'fame-merch' }).error, 'Merch drop limited to once per year');
+  life = merch.life;
+
+  // Trigger interactive PR Crisis via Age Up with high Scandal Heat
+  while (life.notices.length) life = advance(life, { type: 'acknowledge-event', entry: life.notices[0]!.entry }).life!;
+  life.fame!.scandalHeat = 72;
+  life = advance(life, { type: 'age' }).life!;
+  const crisisNotice = life.notices.find((n) => n.details?.kind === 'fame-crisis');
+  assert.ok(crisisNotice, 'Expected interactive PR Crisis notice when scandalHeat >= 60');
+  assert.ok(decodeLife(JSON.stringify(life)));
+
+  // Move crisis notice to front if needed and resolve with pr-fixer
+  while (life.notices[0]?.details?.kind !== 'fame-crisis') {
+    life = advance(life, { type: 'acknowledge-event', entry: life.notices[0]!.entry }).life!;
+  }
+  const heatBefore = life.fame!.scandalHeat;
+  life = advance(life, { type: 'respond-fame-crisis', entry: life.notices[0]!.entry, choice: 'pr-fixer' }).life!;
+  assert.ok(life.fame!.scandalHeat < heatBefore);
+  assert.ok(decodeLife(JSON.stringify(life)));
+});
+
+test('Officially Famous pop-up triggers once when crossing 25% Fame with calibrated bar and role title', () => {
+  let life = artistLife(809);
+  assert.equal(countryFlag(life.character.city), '🇮🇩');
+  life = advance(life, { type: 'fame-start', track: 'musician', stageName: 'Alya Star', genre: 'Pop' }).life!;
+  assert.equal(isOfficiallyFamous(life), false);
+
+  // Push Fame from 18 to >= 25 via a single release
+  life.fame!.fame = 22;
+  while (life.notices.length) life = advance(life, { type: 'acknowledge-event', entry: life.notices[0]!.entry }).life!;
+  life = advance(life, { type: 'fame-release', format: 'single', title: 'Golden Hour', genre: 'Pop' }).life!;
+  assert.equal(isOfficiallyFamous(life), true);
+  assert.equal(famousRoleLabel(life), 'Famous Musician');
+
+  const famousNotice = life.notices.find((n) => n.title === 'Famous');
+  assert.ok(famousNotice, 'Expected Officially Famous notice when crossing 25% Fame');
+
+  // Advance notices until Famous popup is active
+  while (life.notices[0]?.title !== 'Famous') {
+    life = advance(life, { type: 'acknowledge-event', entry: life.notices[0]!.entry }).life!;
+  }
+  const popup = eventPopup(life);
+  assert.ok(popup);
+  assert.equal(popup.category.label, 'Fame');
+  assert.equal(popup.title, 'Famous');
+  assert.equal(popup.titleIcon, 'star');
+  assert.equal(popup.text, 'You are officially a famous musician!');
+  assert.equal(popup.resultBars?.[0]?.label, 'Fame');
+  assert.equal(popup.resultBars?.[0]?.value, life.fame!.fame);
+  assert.equal(popup.actions[0]?.label, 'OK');
+
+  // Dismiss and ensure it does not re-trigger on subsequent releases
+  life = advance(life, { type: 'acknowledge-event', entry: life.notices[0]!.entry }).life!;
+  life = advance(life, { type: 'fame-release', format: 'album', title: 'Second Wave', genre: 'Pop' }).life!;
+  assert.equal(life.notices.some((n) => n.title === 'Famous'), false);
+  assert.ok(decodeLife(JSON.stringify(life)));
 });

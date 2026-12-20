@@ -7,7 +7,7 @@ import { isCountryId } from '../data/geography.ts';
 import {
   basketballAchievementId, basketballTeamRoles,
 } from '../engine/basketballEnrichmentTypes.ts';
-import { playerPatient } from '../engine/healthTypes.ts';
+import { caseId, playerPatient } from '../engine/healthTypes.ts';
 import { isCitizen } from '../engine/residency.ts';
 import { findContact } from '../engine/school.ts';
 import { currentSportsContract, isSportRetired } from '../engine/sportsTypes.ts';
@@ -86,8 +86,8 @@ export function validBasketballSeasonCompetitions(
   if (injury !== undefined) {
     if (!object(injury) || !validInjuryKind(injury.kind) || typeof injury.caseId !== 'string' ||
         !integer(injury.missed, 1, 82)) return false;
-    if (!life.illnesses.some((c) => c.patient === playerPatient && (c.caseId ?? c.id) === injury.caseId) &&
-        !life.medical?.history?.some((c) => c.patient === playerPatient && c.caseId === injury.caseId)) {
+    if (!life.illnesses.some((c) => c.patient === playerPatient && caseId(c) === injury.caseId) &&
+        !life.medical?.resolved?.some((entry) => entry.case.patient === playerPatient && entry.id === injury.caseId)) {
       // Allow archived/cleared cases cleanly; basic structural check is already verified.
     }
   }

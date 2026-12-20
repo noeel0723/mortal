@@ -1,4 +1,5 @@
 import { isSkillId, physicalSkill, skills, trainingMethods } from '../data/skills.ts';
+import { hasTalent, talentMatchesSkill } from '../data/talents.ts';
 import { medicalFocusPenalty, medicalMobilityIssue, physicalIllnessSeverity } from './medicalFunction.ts';
 import type { SkillId, TrainingMethod } from '../data/skills.ts';
 import { money } from '../i18n/en.ts';
@@ -42,9 +43,9 @@ export function skillRandom(seed: number, key: string) {
 
 export function skillAt(life: Life, id: SkillId): SkillProgress {
   const talent = life.character.talent;
-  const bonus = talent && skills[id].talents.includes(talent) ? 16 : 0;
+  const bonus = talent && (skills[id].talents.includes(talent) || talentMatchesSkill(talent, id)) ? 18 : 0;
   return life.skills.entries[id] ?? {
-    proficiency: 0, aptitude: skillRandom(life.seed, `skill:${id}`).integer(26, 84) + bonus,
+    proficiency: 0, aptitude: Math.min(100, skillRandom(life.seed, `skill:${id}`).integer(26, 84) + bonus),
     experience: 0, practiceProgress: 0, firstYear: null, lastYear: null, sessions: 0, best: 0, lastChange: 0,
     discovered: null, lastShowcase: null, showcases: [], awards: 0,
   };
@@ -123,14 +124,16 @@ export function trainSkill(life: Life, id: SkillId, method: TrainingMethod, club
   const physicalLoad = physical ? physicalTrainingLoad(life) : 0;
   const average = definition.attributes.reduce((total, key) => total + attributes[key], 0) / definition.attributes.length;
   const consistency = before.lastYear != null && life.year - before.lastYear <= 1 ? 1.08 : 1;
-  const ageFactor = physical && age > 45 ? Math.max(.55, 1 - (age - 45) / 100) : 1;
+  const physicalDeclineAge = hasTalent(life, 'sports') || hasTalent(life, 'combat') ? 50 : 45;
+  const ageFactor = physical && age > physicalDeclineAge ? Math.max(.55, 1 - (age - physicalDeclineAge) / 100) : 1;
+  const talentSpeed = talentMatchesSkill(life.character.talent, id) ? 1.4 : 1;
   const variation = .9 + skillRandom(life.seed, `${id}:${life.year}:${sessions}:${method}`).next() * .2;
   const readiness = .42 + average * .003 + attributes.discipline * .002 + attributes.health * .0015 -
     attributes.stress * .002 - (physical ? Math.max(0, 55 - attributes.energy) * .003 : medicalFocusPenalty(life) * .012);
   const diminishing = (1 - before.proficiency / 115) ** 1.36;
   const potential = 5 * (.7 + before.aptitude / 150) * readiness * diminishing;
   const fatigue = 1 + sessions * .12 + (physical ? (physicalLoad - sessions) * .08 : 0);
-  const growth = Math.max(1, Math.round(100 * potential * training.quality * consistency * ageFactor * variation *
+  const growth = Math.max(1, Math.round(100 * potential * training.quality * consistency * ageFactor * talentSpeed * variation *
     masteryFactor(life, id, method, before) / (definition.difficulty * fatigue)));
   const progress = before.practiceProgress + growth;
   const after = rememberPractice(life, id, Math.floor(progress / 100), training.experience, 1, progress % 100);

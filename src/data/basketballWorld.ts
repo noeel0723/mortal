@@ -28,11 +28,12 @@ export const basketballLevelNames: Record<BasketballLevel, string> = {
   3: 'Regional pro league',
 };
 
-// Base annual salaries in cents before the local earnings factor is applied.
+// Base annual salaries in cents calibrated to Mortal's compressed currency scale
+// before the local earnings factor is applied.
 const levelProfile = {
-  1: { reputation: [70, 90], strength: [68, 86], youth: [60, 84], difficulty: [63, 72], salary: [6_500_000, 14_000_000] },
-  2: { reputation: [48, 65], strength: [50, 65], youth: [44, 62], difficulty: [54, 62], salary: [2_800_000, 5_200_000] },
-  3: { reputation: [30, 46], strength: [36, 50], youth: [26, 44], difficulty: [45, 53], salary: [1_200_000, 2_400_000] },
+  1: { reputation: [70, 90], strength: [68, 86], youth: [60, 84], difficulty: [63, 72], salary: [720_000, 1_350_000] },
+  2: { reputation: [48, 65], strength: [50, 65], youth: [44, 62], difficulty: [54, 62], salary: [320_000, 540_000] },
+  3: { reputation: [30, 46], strength: [36, 50], youth: [26, 44], difficulty: [45, 53], salary: [150_000, 260_000] },
 } as const satisfies Record<BasketballLevel, Record<string, readonly [number, number]>>;
 
 export type BasketballRecruitmentModel = 'direct' | 'draft';

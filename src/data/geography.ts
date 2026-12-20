@@ -69,6 +69,20 @@ export const cityCatalog = {
 } as const;
 
 export type CountryId = keyof typeof countries;
+export const countryFlags: Record<CountryId, string> = {
+  veyra: '🌍',
+  us: '🇺🇸',
+  jp: '🇯🇵',
+  id: '🇮🇩',
+  gb: '🇬🇧',
+  kr: '🇰🇷',
+  fr: '🇫🇷',
+  de: '🇩🇪',
+  it: '🇮🇹',
+  cn: '🇨🇳',
+  au: '🇦🇺',
+};
+export const countryFlag = (city: City) => countryFlags[countryOf(city)];
 export type Country = typeof countries[CountryId]['name'];
 export type CityId = keyof typeof cityCatalog;
 export type City = typeof cityCatalog[CityId]['name'];

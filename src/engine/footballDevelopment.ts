@@ -1,6 +1,7 @@
 import { cityFootballClubs, clubPositionNeed, footballClub, footballPositionForGroup, footballPositions, isFootballPosition } from '../data/footballWorld.ts';
 import type { FootballClub } from '../data/footballWorld.ts';
 import { professionalSports } from '../data/professionalSports.ts';
+import { hasTalent } from '../data/talents.ts';
 import type { ProfessionalSport } from '../data/professionalSports.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
 import { clamp, record } from './journal.ts';
@@ -49,7 +50,7 @@ export function developmentRating(life: Life, sport: ProfessionalSport) {
   const { skill, schoolYears, schoolAwards, competitions, experience } = sportsReadiness(life, sport);
   const experienceBonus = Math.min(8, schoolYears + schoolAwards + competitions * .75 + experience / 120);
   return clamp(skill * weights.skill + athleticism * weights.athleticism + discipline * weights.discipline +
-    health * weights.health + experienceBonus + (life.character.talent === 'athletic' ? 3 : 0));
+    health * weights.health + experienceBonus + (hasTalent(life, 'sports') ? 6 : 0));
 }
 
 export function footballRecruitment(life: Life, club: FootballClub) {

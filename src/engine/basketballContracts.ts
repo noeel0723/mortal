@@ -13,10 +13,13 @@ import {
 import { basketballDevelopmentSummary, basketballInterest } from './basketballDevelopment.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
 import { hasMoveDecision, requiresEvidence } from './immigrationEvidence.ts';
-import { clamp } from './journal.ts';
+import { clamp, postTransaction } from './journal.ts';
 import { activeCaseIssue } from './justice.ts';
 import { emigrationQuote } from './migration.ts';
+import { immigrationReceipt } from './migrationTypes.ts';
+import type { ImmigrationApplication } from './migrationTypes.ts';
 import { relocationIssue } from './relocation.ts';
+import { internationalState, isCitizen } from './residency.ts';
 import { skillRandom } from './skills.ts';
 import {
   basketballMarketLimit, basketballOfferId, basketballRoles, currentSportContract,
@@ -163,17 +166,50 @@ export function performBasketballDraft(life: Life, entryIssues: readonly string[
   return null;
 }
 
+const basketballPermitFee = 100;
+
 export function foreignBasketballMove(life: Life, team: BasketballTeam, releasingContract?: number, members: string[] = []) {
-  const application = life.international?.applications.findLast((entry) => entry.city === team.city &&
-    entry.origin === countryOf(life.character.city) && hasMoveDecision(entry) &&
-    entry.pathway !== 'employment' && entry.pathway !== 'education' && !requiresEvidence(entry));
-  const quote = application && emigrationQuote(life, application, members, [], undefined, releasingContract);
-  return {
-    application,
-    quote,
-    issue: quote ? quote.issue :
-      'An approved returning, independent, or family residence application for this city is required. Apply through International Relocation.',
+  const origin = countryOf(life.character.city);
+  const existing = life.international?.applications.findLast((entry) => entry.city === team.city &&
+    entry.origin === origin && hasMoveDecision(entry) &&
+    entry.pathway !== 'education' && !requiresEvidence(entry));
+  if (existing) {
+    const quote = emigrationQuote(life, existing, members, [], undefined, releasingContract);
+    return { application: existing, quote, sponsored: false as const, issue: quote.issue };
+  }
+  const preview: ImmigrationApplication = {
+    id: `immigration-${life.year}-${(life.international?.applications.length ?? 0) + 1}`,
+    city: team.city,
+    pathway: isCitizen(life, team.country) ? 'returning' : 'employment',
+    origin,
+    year: life.year,
+    fee: basketballPermitFee,
+    status: 'approved',
+    decisionYear: life.year,
   };
+  const quote = emigrationQuote(life, preview, members, [], undefined, releasingContract);
+  const fundsIssue = !quote.issue && life.character.bank < quote.total + basketballPermitFee
+    ? 'Your balance does not cover the team-sponsored relocation and permit fee.'
+    : null;
+  return { application: undefined, quote, sponsored: true as const, issue: quote.issue ?? fundsIssue };
+}
+
+export function grantBasketballWorkPermit(life: Life, team: BasketballTeam) {
+  const state = internationalState(life);
+  const id = `immigration-${life.year}-${state.applications.length + 1}`;
+  const entry: ImmigrationApplication = {
+    id,
+    city: team.city,
+    pathway: isCitizen(life, team.country) ? 'returning' : 'employment',
+    origin: countryOf(life.character.city),
+    year: life.year,
+    fee: basketballPermitFee,
+    status: 'approved',
+    decisionYear: life.year,
+  };
+  state.applications.push(entry);
+  postTransaction(life, immigrationReceipt(id), -basketballPermitFee, 'travel');
+  return entry;
 }
 
 export function basketballMarketOfferIssue(

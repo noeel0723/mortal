@@ -112,8 +112,9 @@ import { progressWorlds } from './internationalWorld.ts';
 import { cloneWealth, performWealth, recordValuation } from './wealth.ts';
 import { cloneLegacy, updateWill } from './legacy.ts';
 import { advanceBusiness, cloneBusiness, closeBusinessOnDeath, performBusinessAction } from './business.ts';
-import { advanceFame, cloneFame, performFameAction } from './fame.ts';
+import { advanceFame, cloneFame, maybeAnnounceOfficialFame, performFameAction } from './fame.ts';
 import { advanceAdultLife, cloneAdult, performAdultAction } from './adultLife.ts';
+import { advanceCombat, cloneCombat, performCombatAction } from './combat.ts';
 import { stats } from './types.ts';
 import type { Action, Contact, Effect, Life, LifeEvent, LifeNotice } from './types.ts';
 
@@ -383,6 +384,7 @@ function ageUp(life: Life) {
   advanceBusiness(life, elapsedWorld);
   advanceFame(life);
   advanceAdultLife(life);
+  advanceCombat(life);
   progressWorlds(life);
   // Tier 4 — Essential Care (medical treatment plans/coverage & pet care) before non-essential obligations.
   const activeInjuryBefore = activeFootballInjury(life);
@@ -832,7 +834,9 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     case 'fame-agent':
     case 'fame-post':
     case 'fame-sponsor':
-    case 'fame-pr': {
+    case 'fame-merch':
+    case 'fame-pr':
+    case 'respond-fame-crisis': {
       const issue = performFameAction(life, action);
       if (issue) return { error: issue };
       break;
@@ -852,8 +856,20 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     case 'adult-sugar-start':
     case 'adult-sugar-date':
     case 'adult-sugar-gift':
-    case 'adult-sugar-end': {
+    case 'adult-sugar-end':
+    case 'adult-allure-style':
+    case 'respond-adult-drama': {
       const issue = performAdultAction(life, action);
+      if (issue) return { error: issue };
+      break;
+    }
+    case 'combat-debut':
+    case 'combat-camp':
+    case 'combat-fight':
+    case 'combat-promote':
+    case 'combat-weight-class':
+    case 'combat-retire': {
+      const issue = performCombatAction(life, action);
       if (issue) return { error: issue };
       break;
     }
@@ -965,19 +981,34 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
         record(life, 'decision', 'The opportunity was no longer available by the time I could respond.');
         break;
       }
-      if (life.character.bank < -(choice.effects.bank ?? 0)) return { error: 'Your balance does not cover this choice.' };
+      const resolved = choice.resolve?.(life);
+      const effectiveEffects = resolved?.effects ?? choice.effects;
+      if (life.character.bank < -(effectiveEffects.bank ?? 0)) return { error: 'Your balance does not cover this choice.' };
       if (choice.academicPath) chooseEducationPath(life, choice.academicPath);
       if (choice.academicPath === 'workforce' && !life.career.current && life.career.retiredYear === null) life.career.seeking = true;
       if (choice.careerEffects) applyCareerEffect(life, choice.careerEffects);
-      const outcome = action.event === libraryFriendEvent && choice.id === 'befriend' ? befriendLibraryGuest(life) : choice.outcome;
+      const outcome = resolved?.outcome ?? (action.event === libraryFriendEvent && choice.id === 'befriend' ? befriendLibraryGuest(life) : choice.outcome);
       if (event?.id === 'first-classroom' && choice.id === 'join' && participant?.alive) {
         successfulContact(life, participant);
         relationshipMemory(life, participant.id, 'experience', 3);
       }
       const libraryStat = libraryEvents.some(({ id }) => id === action.event)
-        ? stats.find((stat) => choice.effects[stat] !== undefined) ?? 'happiness' : undefined;
+        ? stats.find((stat) => effectiveEffects[stat] !== undefined) ?? 'happiness' : undefined;
       const before = libraryStat ? life.character.attributes[libraryStat] : 0;
-      record(life, 'decision', outcome, choice.effects);
+      record(life, 'decision', outcome, effectiveEffects);
+      if (resolved?.illness && canStartIllness(life, resolved.illness)) {
+        startIllness(life, resolved.illness, undefined, undefined, false);
+      }
+      if (resolved?.skill) {
+        incidentalPractice(life, resolved.skill.id, resolved.skill.amount, resolved.skill.ceiling ?? 95);
+      }
+      if (life.fame && (resolved?.fameGain || resolved?.followersGain)) {
+        if (resolved.fameGain) life.fame.fame = clamp(life.fame.fame + resolved.fameGain);
+        if (resolved.followersGain) life.fame.followers += resolved.followersGain;
+      }
+      if (resolved?.noticeTitle) {
+        enqueueNotice(life, resolved.noticeTitle);
+      }
       if (libraryStat) {
         enqueueNotice(life, 'Library Visit', resultMeter(eventTitle(libraryStat), before, life.character.attributes[libraryStat]));
       }
@@ -1179,6 +1210,7 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     if (life.sports) delete life.sports.market;
     if (life.sports?.basketball) delete life.sports.basketball.market;
   }
+  maybeAnnounceOfficialFame(life);
   return { life };
 }
 
@@ -1195,6 +1227,7 @@ function structuredCloneLife(life: Life): Life {
     ...(life.business ? { business: cloneBusiness(life.business) } : {}),
     ...(life.fame ? { fame: cloneFame(life.fame) } : {}),
     ...(life.adult ? { adult: cloneAdult(life.adult) } : {}),
+    ...(life.combat ? { combat: cloneCombat(life.combat) } : {}),
     ...(life.travel ? { travel: { ...life.travel, ...(life.travel.passports ? { passports: { ...life.travel.passports } } : {}), history: [...life.travel.history],
       ...(life.travel.passportHistory ? { passportHistory: [...life.travel.passportHistory] } : {}) } } : {}),
     ...(life.international ? { international: { ...life.international, archivedWorlds: { ...life.international.archivedWorlds },

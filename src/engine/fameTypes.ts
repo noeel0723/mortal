@@ -16,6 +16,12 @@ export type TourTier = typeof tourTiers[number];
 export const actingRoleTiers = ['indie', 'tv-lead', 'streaming-lead', 'blockbuster'] as const;
 export type ActingRoleTier = typeof actingRoleTiers[number];
 
+export const agentTiers = ['boutique', 'powerhouse'] as const;
+export type AgentTier = typeof agentTiers[number];
+
+export const fameCrisisChoices = ['apology', 'clap-back', 'pr-fixer'] as const;
+export type FameCrisisChoice = typeof fameCrisisChoices[number];
+
 export const creatorNiches = [
   'Lifestyle & Vlog',
   'Gaming & Esports',
@@ -92,6 +98,7 @@ export type FameState = {
   };
   acting?: {
     hasAgent: boolean;
+    agentTier?: AgentTier;
     credits: ActingCredit[];
   };
   creator?: {
@@ -100,6 +107,7 @@ export type FameState = {
     posts: number;
     viralHits: number;
     sponsorships: number;
+    merchDrops?: number;
   };
   awards: FameAward[];
 };
@@ -111,7 +119,9 @@ export type FameAction =
   | { type: 'fame-label'; tier: 'indie' | 'major' | 'global' }
   | { type: 'fame-tour'; tier: TourTier }
   | { type: 'fame-audition'; tier: ActingRoleTier }
-  | { type: 'fame-agent' }
+  | { type: 'fame-agent'; tier?: AgentTier | 'drop' }
   | { type: 'fame-post'; tier: ContentTier }
   | { type: 'fame-sponsor' }
-  | { type: 'fame-pr'; kind: CelebrityPrKind };
+  | { type: 'fame-merch' }
+  | { type: 'fame-pr'; kind: CelebrityPrKind }
+  | { type: 'respond-fame-crisis'; entry: number; choice: FameCrisisChoice };

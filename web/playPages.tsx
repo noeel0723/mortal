@@ -7,7 +7,8 @@ import { webAppearanceCatalog } from './appearanceCatalog';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ActivityControl } from '../src/activityView';
-import { activityCatalog } from './activityCatalog';
+import { activityCatalog, loadFavoriteActivities, saveFavoriteActivities } from './activityCatalog';
+import type { ActivityMenuEntry } from './activityCatalog';
 import { afterpartyVisible, nightlife, nightlifeAge, nightlifeCompanions, nightlifeIds, nightlifeIssue, nightlifePrice, nightlifeVenue } from '../src/engine/nightlife';
 import type { NightlifeAction, NightlifeId } from '../src/engine/nightlife';
 import { walkIssue, walkMinutes, walkPaces, wellbeingIssue } from '../src/engine/wellbeing';
@@ -20,6 +21,7 @@ import { clubDescription, clubDisplayName, clubEntryMode, clubInstitutionNoun, c
 import type { SchoolClubId } from '../src/data/schoolClubs';
 import type { AssetListing } from '../src/data/shops';
 import { backgroundLabels, genderLabels, talentLabels } from '../src/data/veyra';
+import { talentMatchesSkill, talentPhysiqueLabel, talentSpecFor } from '../src/data/talents';
 import { countries, countryCities, countryOf, isCountryId } from '../src/data/geography';
 import { venueFor } from '../src/data/localVenues';
 import { contactBondRows, contactConnectionGroups, contactHistory, contactMenus, contactProfileRows, contactRole, contactSpendTimeOptions, relationshipPayment,
@@ -145,8 +147,10 @@ import { BusinessHistoryPage, BusinessPage, businessPageTitles, BusinessReportsP
 import { activeCompany, playerBusinessEquity } from '../src/engine/business';
 import { FamePage, famePageTitles } from './famePages';
 import { activeFameTrack } from '../src/engine/fame';
-import { AdultHubPage, adultPageTitles } from './adultPages';
+import { AdultHubPage, adultPageTitles, PersonAdultSection } from './adultPages';
 import { activeFwbList } from '../src/engine/adultLife';
+import { CombatCareerPage, combatPageTitles } from './combatPages';
+import { activeCombatCareer } from '../src/engine/combat';
 
 export const pageTitles = {
   journal: en.lifeJournal,
@@ -289,6 +293,7 @@ export const pageTitles = {
   ...businessPageTitles,
   ...famePageTitles,
   ...adultPageTitles,
+  ...combatPageTitles,
   summary: 'Life Summary',
 } as const;
 
@@ -345,6 +350,7 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'professional-sports': 'special-careers',
   'football-career': 'professional-sports',
   'basketball-career': 'professional-sports',
+  'combat-career': 'professional-sports',
   'basketball-youth': 'basketball-career',
   'basketball-teams': 'basketball-career',
   'basketball-market': 'basketball-career',
@@ -542,9 +548,12 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if (page === 'football-achievements' && detail === 'national') parent = 'football-national';
   if (page === 'football-achievements' && detail === 'summary') parent = 'summary';
   if ((page === 'doctor' || page === 'mind-body' || page === 'medical-records') && detail === 'football-injuries') parent = 'football-injuries';
+  if (page === 'doctor' && detail === 'combat-career') parent = 'combat-career';
   if ((page === 'person' || page === 'person-info') && origin === 'football-team') parent = 'football-team';
   if (page === 'football-career' && (detail === 'career' || currentSportsContract(life)?.sport === 'football')) parent = 'career';
   if (page === 'basketball-career' && (detail === 'career' || currentSportsContract(life)?.sport === 'basketball')) parent = 'career';
+  if (page === 'combat-career' && (detail === 'career' || activeCombatCareer(life))) parent = 'career';
+  if (page === 'fame' && detail === 'activities') parent = 'activities';
   if (page === 'basketball-youth' && detail === 'career') parent = 'career';
   if (page === 'education' && detail === 'basketball-career') parent = 'basketball-career';
   if (page === 'football-academy' && detail === 'career') parent = 'career';
@@ -554,6 +563,7 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if (page === 'sports-history' && detailId === 'football-academy') parent = 'football-academy';
   if (page === 'skill' && origin === 'football-career') parent = 'football-career';
   if (page === 'skill' && origin === 'basketball-career') parent = 'basketball-career';
+  if (page === 'skill' && origin === 'combat-career') parent = 'combat-career';
   let hobbyBackDetail: string | undefined;
   if (page === 'hobby-profile' && origin && origin !== 'my') {
     parent = 'hobby-category';
@@ -1143,14 +1153,17 @@ const profileAttributes: readonly { id: 'health' | 'happiness' | 'smarts' | 'loo
 ];
 
 function PlayerProfilePage({ life, go }: { life: Life; go: Navigate }) {
+  const [talentOpen, setTalentOpen] = useState(false);
   const { character } = life;
+  const talentSpec = talentSpecFor(character.talent);
+  const physique = talentPhysiqueLabel(character.talent);
   const incarcerated = !!activePrison(life);
   const hospitalized = !incarcerated && isHospitalized(life);
   const education = educationStatus(life);
   const roleShowsEducation = !incarcerated && !hospitalized && !(life.career.current && !life.academic.enrollment);
   const roleLabel = incarcerated ? 'In custody'
     : hospitalized ? 'Hospitalized'
-    : (life.career.current || currentSportsContract(life) || activeCompany(life) || activeFameTrack(life)) && !life.academic.enrollment ? careerCard(life).title
+    : (life.career.current || currentSportsContract(life) || activeCompany(life) || activeFameTrack(life) || activeCombatCareer(life)) && !life.academic.enrollment ? careerCard(life).title
     : isSchoolStage(life.academic.enrollment?.level) ? `${education} student` : education;
   const birthCountry = character.birthCountry ?? countries[countryOf(character.birthCity)].name;
   const nationality = countries[character.nationality ?? countryOf(character.birthCity)].name;
@@ -1218,6 +1231,12 @@ function PlayerProfilePage({ life, go }: { life: Life; go: Navigate }) {
             {citizenshipNames.length > 1 && <span className="prof-info-secondary">Active citizenships</span>}
           </div>
         </li>}
+        {physique && <li className="prof-info-row">
+          <span className="prof-info-label">Physique</span>
+          <div className="prof-info-body">
+            <span className="prof-info-primary">{physique}</span>
+          </div>
+        </li>}
         {!roleShowsEducation && <li className="prof-info-row">
           <span className="prof-info-label">Education</span>
           <div className="prof-info-body">
@@ -1226,6 +1245,17 @@ function PlayerProfilePage({ life, go }: { life: Life; go: Navigate }) {
         </li>}
       </ul>
     </PageGroup>
+
+    {character.talent && <PageGroup title="Special Talent">
+      <MenuRow
+        icon={talentSpec?.icon ?? 'star'}
+        title={talentLabels[character.talent]}
+        detail={talentSpec ? talentSpec.careerPath : 'Natural aptitude.'}
+        value={physique ?? 'Active'}
+        opensDialog
+        onClick={() => setTalentOpen(true)}
+      />
+    </PageGroup>}
 
     {healthRows.length > 0 && <PageGroup title="Health Status">
       <ul className="prof-info-list">
@@ -1249,6 +1279,21 @@ function PlayerProfilePage({ life, go }: { life: Life; go: Navigate }) {
       <MenuRow icon="crown" title="Family Legacy" detail={`Generation ${legacyInfo(life).generation} · ${legacyInfo(life).familyName} dynasty`} chevron onClick={() => go('legacy')} />
       <MenuRow icon="world" title="World" detail="News, cities, and relocation." chevron onClick={() => go('world')} />
     </PageGroup>
+    {talentOpen && character.talent && <DetailDialog
+      title={`${talentLabels[character.talent]} Talent`}
+      description={talentSpec?.shortSummary ?? 'Gives a natural advantage across related skills and life events.'}
+      eventCategory="Special Talent"
+      titleIcon={<Icon name={talentSpec?.icon ?? 'star'} />}
+      mode="details"
+      variant="activity"
+      onDismiss={() => setTalentOpen(false)}
+    >
+      <Rows items={[
+        { label: 'Career edge', value: talentSpec?.careerPath ?? 'General aptitude' },
+        ...(physique ? [{ label: 'Physique', value: physique }] : []),
+        ...(talentSpec ? talentSpec.perks.map((perk, idx) => ({ label: `Benefit ${idx + 1}`, value: perk })) : []),
+      ]} />
+    </DetailDialog>}
   </div>;
 }
 
@@ -2749,6 +2794,57 @@ function NationalPoliciesPage({ life, go, initialTopic }: { life: Life; go: Navi
   </>;
 }
 
+function ActivitiesDirectory({ life, mature, go }: { life: Life; mature: boolean; go: Navigate }) {
+  const [favoriteIds, setFavoriteIds] = useState<string[]>(() => loadFavoriteActivities());
+
+  const toggleFavorite = (id: string) => {
+    setFavoriteIds((current) => {
+      const next = current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
+      saveFavoriteActivities(next);
+      return next;
+    });
+  };
+
+  const visibleEntries: ActivityMenuEntry[] = [
+    ...activityCatalog.filter(({ visible }) => visible?.(life) ?? true),
+    ...(mature ? [{
+      id: 'adult-hub',
+      title: 'After Dark (21+)',
+      description: life.character.age < 21 ? 'Unlocks at age 21' : '21+ nightlife, casual flings & VIP perks',
+      icon: 'cocktail' as const,
+      route: 'adult-hub' as const,
+    }] : []),
+  ];
+
+  const favoriteSet = new Set(favoriteIds);
+  const favorites = visibleEntries.filter((entry) => favoriteSet.has(entry.id));
+  const others = visibleEntries.filter((entry) => !favoriteSet.has(entry.id));
+
+  const renderRow = (entry: ActivityMenuEntry) => {
+    const pinned = favoriteSet.has(entry.id);
+    return (
+      <div className="activity-row-wrap" key={entry.id}>
+        <MenuRow title={entry.title} detail={entry.description} icon={entry.icon} chevron onClick={() => go(entry.route, entry.route === 'fame' ? 'activities' : undefined)} />
+        <button
+          type="button"
+          className={`activity-fav-btn${pinned ? ' activity-fav-btn--active' : ''}`}
+          aria-pressed={pinned}
+          aria-label={pinned ? `Remove ${entry.title} from Favorites` : `Add ${entry.title} to Favorites`}
+          title={pinned ? 'Remove from Favorites' : 'Add to Favorites'}
+          onClick={() => toggleFavorite(entry.id)}
+        >
+          {pinned ? '★' : '☆'}
+        </button>
+      </div>
+    );
+  };
+
+  return <>
+    {favorites.length > 0 && <PageGroup title="Favorites">{favorites.map(renderRow)}</PageGroup>}
+    <PageGroup title={favorites.length > 0 ? 'All Activities' : 'Activities'}>{others.map(renderRow)}</PageGroup>
+  </>;
+}
+
 export function PlayPage({ life, page, person, detail, go, openSlot, home, newLife }: {
   life: Life; page: DetailPage; person?: Contact; detail?: string; go: Navigate; openSlot?: (id: string) => void; home: () => void; newLife: () => void;
 }) {
@@ -3653,6 +3749,7 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
         {relationship.length > 0 && (contact.role === 'Child' || canOpenLoveLife) && <PageGroup title={contact.role === 'Child' ? 'Parenting' : 'Love Life'}>
           {relationship.map(socialRow)}
         </PageGroup>}
+        <PersonAdultSection life={life} person={contact} />
         {communication.length > 0 && <PageGroup title="Relationship & Communication">{communication.map(socialRow)}</PageGroup>}
         {(!!overview?.concerns.length || concerns.length > 0) && <PageGroup title="Relationship Concerns">
           {overview?.concerns.map(({ label, value }) => <MenuRow key={label} title={label} detail={value} />)}
@@ -3848,13 +3945,7 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
         <MenuRow title="Prison" icon="court" chevron onClick={() => go('prison')} />
         <MenuRow title="Justice" icon="files" chevron onClick={() => go('justice')} />
       </FlatDirectory>;
-      return <FlatDirectory label="Activities menu">
-        {activityCatalog.filter(({ visible }) => visible?.(life) ?? true).map(({ id, title, description, icon, route }) =>
-          <MenuRow key={id} title={title} detail={description} icon={icon} chevron onClick={() => go(route)} />)}
-        {mature && <MenuRow icon="cocktail" title="After Dark (21+)"
-          detail={character.age < 21 ? 'Unlocks at age 21' : '21+ nightlife, casual flings & VIP perks'}
-          chevron onClick={() => go('adult-hub')} />}
-      </FlatDirectory>;
+      return <ActivitiesDirectory life={life} mature={mature} go={go} />;
     case 'vacation': case 'passport': case 'domestic-vacation': case 'international-vacation': case 'vacation-destination': case 'travel-history':
       return <VacationPage key={`${page}:${detail ?? ''}`} life={life} page={page} detail={detail} go={go} />;
     case 'emigrate': case 'move-abroad': case 'immigration-applications': case 'residency': case 'citizenship': case 'migration-history':
@@ -3873,7 +3964,7 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
           <MenuRow icon="classroom" title="Threesome" detail={issue ?? 'Invite two adults'}
             disabled={busy || !!issue} opensDialog onClick={() => setLovePopup('threesome')} />
           {mature && <MenuRow icon="fire" title="Friends with Benefits (21+)"
-            detail={character.age < 21 ? 'Unlocks at age 21' : `${activeFwbList(life).length} active · Manage FWB, ground rules & DTR`}
+            detail={character.age < 21 ? 'Unlocks at age 21' : `${activeFwbList(life).length} active · FWB & boundaries`}
             chevron onClick={() => go('adult-hub')} />}
         </PageGroup>
         <PageGroup title="Your Love Life">
@@ -3958,10 +4049,14 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
         {!category && life.skills.hobbies.length > 0 && <PageGroup title="My Hobbies">{life.skills.hobbies.map((id) =>
           <MenuRow key={id} icon={skills[id].icon} title={skills[id].name} onClick={() => go('skill', id)} />)}</PageGroup>}
         {skillGroups(life, category).map(({ label, rows }) => <PageGroup key={label} title={label}>
-          {rows.map((row) => <MenuRow key={row.id} icon={row.icon} title={row.name} detail={row.detail}
-            onClick={() => go('skill', category ? `${row.id}~${category}` : row.id)}>
-            <PageMeter label="Proficiency" value={row.proficiency} />
-          </MenuRow>)}
+          {rows.map((row) => {
+            const matched = talentMatchesSkill(character.talent, row.id);
+            const detailText = matched ? (row.detail ? `${row.detail} · Talent boost` : 'Talent boost (+40% growth)') : row.detail;
+            return <MenuRow key={row.id} icon={row.icon} title={row.name} detail={detailText}
+              onClick={() => go('skill', category ? `${row.id}~${category}` : row.id)}>
+              <PageMeter label="Proficiency" value={row.proficiency} />
+            </MenuRow>;
+          })}
         </PageGroup>)}
       </>;
     }
@@ -4191,6 +4286,8 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
       return <BusinessHistoryPage life={life} go={go} />;
     case 'fame':
       return <FamePage life={life} />;
+    case 'combat-career':
+      return <CombatCareerPage life={life} go={go} />;
     case 'adult-hub':
       return <AdultHubPage life={life} go={go} />;
     case 'summary': {

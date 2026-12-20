@@ -1,6 +1,7 @@
 import { eventById } from './data/events.ts';
 import { adultMinimumAge } from './data/adultLife.ts';
 import { activeFwbFor } from './engine/adultLife.ts';
+import { crisisPrCost } from './engine/fame.ts';
 import { petBreedDisplayName, petBreedFor } from './data/petBreeds.ts';
 import { professionalSports, sportsOrganization } from './data/professionalSports.ts';
 import { basketballLeague, basketballPositionLabel, basketballTeam } from './data/basketballWorld.ts';
@@ -714,6 +715,90 @@ export function eventPopup(life: Life): EventPopup | undefined {
       ],
     };
   }
+  if (detail?.kind === 'adult-drama') {
+    const person = detail.person ? findContact(life, detail.person) : undefined;
+    const reply = (choice: 'primary' | 'secondary' | 'dismiss'): Action => ({
+      type: 'respond-adult-drama',
+      entry: notice.entry,
+      choice,
+    });
+    if (detail.drama === 'fwb-feelings') {
+      return {
+        key: `notice-${notice.entry}`,
+        title: notice.title,
+        titleIcon: 'fire',
+        text: entry.text,
+        category: { label: 'After Dark (21+)', icon: 'cocktail' as const },
+        ...(person && {
+          special: 'match' as const,
+          portrait: {
+            gender: person.gender,
+            appearance: person.appearance,
+            name: person.name,
+            age: person.age,
+            role: `${en.age(person.age)} · FWB Partner`,
+          },
+        }),
+        ...(life.character.causeOfDeath || !person?.alive
+          ? { presentation: 'outcome' as const, dismiss }
+          : { presentation: 'decision' as const }),
+        actions: life.character.causeOfDeath || !person?.alive
+          ? [{ label: 'Continue', icon: 'next', action: dismiss }]
+          : [
+              { label: 'Date Officially', icon: 'rose', action: reply('primary'), tone: 'primary' },
+              { label: 'Keep It Casual', icon: 'fire', action: reply('secondary') },
+              { label: 'End FWB', icon: 'exit', action: reply('dismiss'), tone: 'quiet' },
+            ],
+      };
+    }
+    return {
+      key: `notice-${notice.entry}`,
+      title: notice.title,
+      titleIcon: 'sparkle',
+      text: entry.text,
+      category: { label: 'After Dark (21+)', icon: 'cocktail' as const },
+      ...(life.character.causeOfDeath
+        ? { presentation: 'outcome' as const, dismiss }
+        : { presentation: 'decision' as const }),
+      actions: life.character.causeOfDeath
+        ? [{ label: 'Continue', icon: 'next', action: dismiss }]
+        : [
+            { label: 'Own It (+Allure)', icon: 'sparkle', action: reply('primary'), tone: 'primary' },
+            { label: 'Go Low-Key (-Stigma)', icon: 'key', action: reply('secondary') },
+            { label: 'Ignore It', icon: 'next', action: reply('dismiss'), tone: 'quiet' },
+          ],
+    };
+  }
+  if (detail?.kind === 'fame-crisis') {
+    const fixerFee = crisisPrCost(life);
+    const reply = (choice: 'apology' | 'clap-back' | 'pr-fixer'): Action => ({
+      type: 'respond-fame-crisis',
+      entry: notice.entry,
+      choice,
+    });
+    return {
+      key: `notice-${notice.entry}`,
+      title: notice.title,
+      titleIcon: 'megaphone',
+      text: entry.text,
+      category: { label: 'Entertainment', icon: 'star' as const },
+      ...(life.character.causeOfDeath || !life.fame
+        ? { presentation: 'outcome' as const, dismiss }
+        : { presentation: 'decision' as const }),
+      actions: life.character.causeOfDeath || !life.fame
+        ? [{ label: 'Continue', icon: 'next', action: dismiss }]
+        : [
+            { label: 'Issue Apology (-Scandal)', icon: 'thanks', action: reply('apology'), tone: 'primary' },
+            { label: 'Clap Back (+Hype)', icon: 'fire', action: reply('clap-back') },
+            {
+              label: `Hire PR Fixer (${money(fixerFee)})`,
+              icon: 'bank',
+              action: reply('pr-fixer'),
+              disabled: life.character.bank < fixerFee,
+            },
+          ],
+    };
+  }
   const death = detail?.kind === 'death' ? detail : notice.title === 'End of Life' && life.character.causeOfDeath ?
     { person: 'self', age: life.character.age, role: 'Your Character', cause: life.character.causeOfDeath } : undefined;
   if (death) {
@@ -905,6 +990,20 @@ export function eventPopup(life: Life): EventPopup | undefined {
         ...(vehicleGift ? { vehicleGift } : {}),
         actions: life.character.causeOfDeath ? [{ label: 'Continue', icon: 'next', action: dismiss, tone: 'primary' }] : actions };
     }
+  }
+  if (notice.title === 'Famous') {
+    const fameValue = notice.meter?.value ?? life.fame?.fame ?? 25;
+    return {
+      presentation: 'notice',
+      key: `notice-${notice.entry}`,
+      title: 'Famous',
+      titleIcon: 'star',
+      text: entry.text,
+      category: { label: 'Fame', icon: 'star' },
+      resultBars: [makeResultBar('fame', 'Fame', fameValue, { kind: 'score' })],
+      dismiss,
+      actions: [{ label: 'OK', icon: 'accept', tone: 'primary', action: dismiss }],
+    };
   }
   if (notice.title === 'Pregnancy') {
     return { presentation: 'outcome', key: `notice-${notice.entry}`, title: notice.title, text: entry.text, special: 'family',

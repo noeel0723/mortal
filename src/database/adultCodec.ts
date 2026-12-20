@@ -1,4 +1,5 @@
 import {
+  allureStyles,
   creatorSubscriptionTiers,
   fwbEndReasons,
   fwbRules,
@@ -68,6 +69,13 @@ export function validateAdult(life: Life): boolean {
       if (!isObj(item.ended) || !isInt(item.ended.year, item.started, life.year) || !oneOf(item.ended.reason, sugarEndReasons)) {
         return false;
       }
+    }
+  }
+
+  if (raw.allure !== undefined) {
+    const al = raw.allure;
+    if (!isObj(al) || !oneOf(al.style, allureStyles) || !isInt(al.bonus, 1, 25) || !isInt(al.year, minYear, life.year)) {
+      return false;
     }
   }
 

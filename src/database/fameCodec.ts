@@ -1,5 +1,6 @@
 import {
   actingRoleTiers,
+  agentTiers,
   creatorNiches,
   fameTracks,
   musicGenres,
@@ -74,7 +75,9 @@ export function validateFame(life: Life): boolean {
 
   if (state.acting !== undefined) {
     const acting = state.acting;
-    if (!obj(acting) || typeof acting.hasAgent !== 'boolean' || !Array.isArray(acting.credits) || acting.credits.length > 30) {
+    if (!obj(acting) || typeof acting.hasAgent !== 'boolean' ||
+      (acting.agentTier !== undefined && !agentTiers.some((t) => t === acting.agentTier)) ||
+      !Array.isArray(acting.credits) || acting.credits.length > 30) {
       return false;
     }
     for (const credit of acting.credits) {
@@ -90,7 +93,8 @@ export function validateFame(life: Life): boolean {
     const creator = state.creator;
     if (!obj(creator) || !nonEmpty(creator.handle, 48) || !creatorNiches.some((n) => n === creator.niche) ||
       !integer(creator.posts, 0, 500) || !integer(creator.viralHits, 0, creator.posts) ||
-      !integer(creator.sponsorships, 0, 200)) {
+      !integer(creator.sponsorships, 0, 200) ||
+      (creator.merchDrops !== undefined && !integer(creator.merchDrops, 0, 100))) {
       return false;
     }
   }

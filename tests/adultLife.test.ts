@@ -7,7 +7,7 @@ import test from 'node:test';
 import { decodeLife } from '../src/database/codec.ts';
 import { createRepository, migrate } from '../src/database/repository.ts';
 import type { Database } from '../src/database/repository.ts';
-import { activeFwbFor, activeFwbList, activeSugarList, adultActionIssue } from '../src/engine/adultLife.ts';
+import { activeAllureBonus, activeFwbFor, activeFwbList, activeSugarList, adultActionIssue, adultStigmaHiringPenalty } from '../src/engine/adultLife.ts';
 import { createLife } from '../src/engine/create.ts';
 import { postTransaction } from '../src/engine/journal.ts';
 import { isActiveRomance, romanceFor } from '../src/engine/love.ts';
@@ -190,4 +190,46 @@ test('SQLite repository and gameStore persist Mature Content (21+) toggle', asyn
     sqlite.close();
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('21+ Wave 2: Allure styling, Career Stigma hiring penalty, and interactive drama pop-ups pass strict codec', () => {
+  let life = adultLife(45, 25);
+  life = clearNotices(act(life, { type: 'adult-creator-start', handle: 'elena.luxe', tier: 'premium' }));
+  life = clearNotices(act(life, { type: 'adult-allure-style', style: 'late-night-chic' }));
+  assert.equal(activeAllureBonus(life), 15);
+
+  // Career Stigma affects conservative industries once >= 50
+  life.adult!.creator!.stigma = 68;
+  assert.ok(adultStigmaHiringPenalty(life, 'Legal') > 0);
+  assert.ok(adultStigmaHiringPenalty(life, 'Education') > 0);
+  assert.equal(adultStigmaHiringPenalty(life, 'Creative & Media'), 0);
+
+  // Interactive creator-stigma drama decision passes codec & updates stigma cleanly
+  life.notices.unshift({
+    entry: life.journal.length - 1,
+    title: 'Recognized Online',
+    details: { kind: 'adult-drama', drama: 'creator-stigma' },
+  });
+  assert.ok(decodeLife(JSON.stringify(life)));
+  const stigmaBefore = life.adult!.creator!.stigma;
+  life = clearNotices(act(life, { type: 'respond-adult-drama', entry: life.notices[0]!.entry, choice: 'secondary' }));
+  assert.ok(life.adult!.creator!.stigma < stigmaBefore);
+
+  // Interactive FWB catching feelings drama upgrades cleanly to dating
+  life = clearNotices(act(life, { type: 'fwb-search', rule: 'no-strings' }));
+  const partnerId = activeFwbList(life)[0]!.person;
+  life.notices.unshift({
+    entry: life.journal.length - 1,
+    title: 'Catching Feelings',
+    details: { kind: 'adult-drama', drama: 'fwb-feelings', person: partnerId },
+  });
+  assert.ok(decodeLife(JSON.stringify(life)));
+  life = clearNotices(act(life, { type: 'respond-adult-drama', entry: life.notices[0]!.entry, choice: 'primary' }));
+  assert.equal(activeFwbFor(life, partnerId), undefined);
+  assert.equal(isActiveRomance(romanceFor(life, partnerId)), true);
+
+  // Age up decays Allure bonus cleanly & survives decodeLife
+  life = clearNotices(act(life, { type: 'age' }));
+  assert.equal(activeAllureBonus(life), 11);
+  assert.ok(decodeLife(JSON.stringify(life)));
 });

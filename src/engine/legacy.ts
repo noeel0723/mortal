@@ -1,4 +1,5 @@
 import { countries, countryOf, birthLocation, residenceLocation } from '../data/geography.ts';
+import { specialTalents } from '../data/talents.ts';
 import type { CountryId } from '../data/geography.ts';
 import { jobById } from '../data/jobs.ts';
 import { culturalNames } from '../data/npcNames.ts';
@@ -23,6 +24,8 @@ import { activeCompany, inheritCompanyForHeir, playerBusinessEquity } from './bu
 import type { Company } from './businessTypes.ts';
 import { activeFameTrack } from './fame.ts';
 import { fameTierLabel, fameTrackCatalog } from '../data/fame.ts';
+import { activeCombatCareer, combatRecordText } from './combat.ts';
+import { disciplineSpecs } from '../data/combat.ts';
 import { newWorld } from './world.ts';
 import { currentSportsContract } from './sportsTypes.ts';
 import { validBirthSurname } from './familyNames.ts';
@@ -287,6 +290,11 @@ function summarizeCareerLabel(life: Life): string {
   if (company) return `CEO of ${company.name}`;
   const fameTrack = activeFameTrack(life);
   if (fameTrack && life.fame) return `${fameTierLabel(life.fame.fame)} · ${fameTrackCatalog[fameTrack].name}`;
+  const combat = activeCombatCareer(life) ?? life.combat;
+  if (combat) {
+    const disc = disciplineSpecs[combat.discipline];
+    return `${combat.hallOfFame ? 'Hall of Fame ' : ''}${disc.shortName} Fighter (${combatRecordText(combat)})`;
+  }
   const sport = currentSportsContract(life);
   if (sport) {
     const orgName = sportsOrganization(sport.organization)?.name ?? sport.organization;
@@ -699,7 +707,11 @@ export function createDescendantLife(parentLife: Life, heirId: string, seed: num
       birthSurname,
       background,
       birthYear,
-      talent: parentLife.character.talent,
+      talent: parentLife.character.talent && random.next() < 0.55
+        ? parentLife.character.talent
+        : random.next() < 0.55
+          ? random.pick(specialTalents)
+          : null,
       appearance,
       genetics,
       age,

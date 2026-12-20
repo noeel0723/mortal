@@ -1,37 +1,97 @@
 import {
   actingRoleSpecs,
+  agentTierSpecs,
   certificationLabels,
   contentTierSpecs,
+  crisisPrBaseCost,
   fameTierLabel,
   fameTrackCatalog,
   labelTiers,
+  merchBaseCost,
   releaseFormatSpecs,
   tourSpecs,
 } from '../data/fame.ts';
-import { ceoIncomeTax } from './business.ts';
-import { recordNotice } from './eventNotices.ts';
+import { hasTalent } from '../data/talents.ts';
+import { activeCompany, ceoIncomeTax, ceoWeeklyHours } from './business.ts';
+import { activeCombatCareer, combatWeeklyHours } from './combat.ts';
+import { recordNotice, resultMeter } from './eventNotices.ts';
 import { clamp, postTransaction, record } from './journal.ts';
 import { characterName } from './personNames.ts';
 import { localExpense } from './pricing.ts';
 import { activePrison } from './prisonState.ts';
 import { seededRandom } from './random.ts';
 import { incidentalPractice, skillAt } from './skills.ts';
+import { currentSportsContract, sportsWorkHours } from './sportsTypes.ts';
 import { money } from '../i18n/en.ts';
 import type {
   ActingCredit,
+  ActingRoleTier,
+  AgentTier,
   ContentTier,
   FameAction,
+  FameCrisisChoice,
   FameState,
   FameTrack,
   MusicRelease,
   ReleaseCertification,
   ReleaseFormat,
+  TourTier,
 } from './fameTypes.ts';
 import type { Life } from './types.ts';
 
 const clampRange = (value: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(value)));
 
 export const fameMinimumAge = 16;
+export const officialFameThreshold = 25;
+export const officialFameSeenKey = 'officially-famous';
+
+export function isOfficiallyFamous(life: Life): boolean {
+  return (life.fame?.fame ?? 0) >= officialFameThreshold;
+}
+
+export function famousRoleLabel(life: Life): string {
+  if (currentSportsContract(life)) return 'Famous Athlete';
+  if (activeCombatCareer(life)) return 'Famous Fighter';
+  const track = activeFameTrack(life);
+  if (track === 'musician') return 'Famous Musician';
+  if (track === 'actor') return 'Famous Actor';
+  if (track === 'creator') return 'Famous Creator';
+  if (activeCompany(life)) return 'Famous CEO';
+  return 'Famous';
+}
+
+export function famousAnnouncementText(life: Life): string {
+  const role = famousRoleLabel(life);
+  switch (role) {
+    case 'Famous Athlete': return 'You are officially a famous athlete!';
+    case 'Famous Fighter': return 'You are officially a famous fighter!';
+    case 'Famous Musician': return 'You are officially a famous musician!';
+    case 'Famous Actor': return 'You are officially a famous actor!';
+    case 'Famous Creator': return 'You are officially a famous creator!';
+    case 'Famous CEO': return 'You are officially a famous CEO!';
+    default: return 'You are officially famous!';
+  }
+}
+
+export function maybeAnnounceOfficialFame(life: Life): void {
+  if (life.character.causeOfDeath) return;
+  const fame = life.fame?.fame ?? 0;
+  if (fame < 10) {
+    const idx = life.seen.indexOf(officialFameSeenKey);
+    if (idx >= 0) life.seen.splice(idx, 1);
+    return;
+  }
+  if (fame >= officialFameThreshold && !life.seen.includes(officialFameSeenKey)) {
+    life.seen.push(officialFameSeenKey);
+    const notice = recordNotice(
+      life,
+      'career',
+      'Famous',
+      famousAnnouncementText(life),
+    );
+    notice.meter = resultMeter('Fame', 0, fame);
+  }
+}
 
 export function cloneFame(state: FameState): FameState {
   return {
@@ -59,6 +119,17 @@ export function activeFameTrack(life: Life): FameTrack | null {
   return life.fame?.activeTrack ?? null;
 }
 
+export function activeAgentTier(life: Life): AgentTier | null {
+  const acting = life.fame?.acting;
+  if (!acting?.hasAgent) return null;
+  return acting.agentTier ?? 'powerhouse';
+}
+
+export function totalCareerWeeklyHours(life: Life): number {
+  const company = activeCompany(life);
+  return (life.career.current?.hours ?? 0) + sportsWorkHours(life) + combatWeeklyHours(life) + (company ? ceoWeeklyHours(company) : 0) + fameWeeklyHours(life);
+}
+
 export function musicSkillScore(life: Life): number {
   const bestInstrument = Math.max(
     skillAt(life, 'singing').proficiency,
@@ -67,17 +138,25 @@ export function musicSkillScore(life: Life): number {
     skillAt(life, 'drums').proficiency,
     skillAt(life, 'violin').proficiency,
   );
-  return clampRange(bestInstrument * 0.65 + life.character.attributes.creativity * 0.25 + life.character.attributes.charisma * 0.1, 0, 100);
+  const talentBoost = hasTalent(life, 'singing') ? 14 : 0;
+  return clampRange(bestInstrument * 0.65 + life.character.attributes.creativity * 0.25 + life.character.attributes.charisma * 0.1 + talentBoost, 0, 100);
 }
 
 export function actingSkillScore(life: Life): number {
   const acting = skillAt(life, 'acting').proficiency;
-  return clampRange(acting * 0.62 + life.character.attributes.charisma * 0.22 + life.character.attributes.looks * 0.16, 0, 100);
+  const talentBoost = hasTalent(life, 'acting') ? 14 : 0;
+  return clampRange(acting * 0.62 + life.character.attributes.charisma * 0.22 + life.character.attributes.looks * 0.16 + talentBoost, 0, 100);
 }
 
 export function creatorSkillScore(life: Life): number {
-  const photo = Math.max(skillAt(life, 'photography').proficiency, skillAt(life, 'acting').proficiency * 0.8);
-  return clampRange(photo * 0.42 + life.character.attributes.charisma * 0.34 + life.character.attributes.creativity * 0.24, 0, 100);
+  const craft = Math.max(
+    skillAt(life, 'photography').proficiency,
+    skillAt(life, 'communication').proficiency,
+    skillAt(life, 'public-speaking').proficiency,
+    skillAt(life, 'acting').proficiency * 0.8,
+  );
+  const talentBoost = hasTalent(life, 'creator') ? 14 : 0;
+  return clampRange(craft * 0.42 + life.character.attributes.charisma * 0.34 + life.character.attributes.creativity * 0.24 + talentBoost, 0, 100);
 }
 
 export type FameTrackReadiness = {
@@ -93,7 +172,13 @@ export function fameReadiness(life: Life, track: FameTrack): FameTrackReadiness 
   const talent = track === 'musician' ? musicSkillScore(life) : track === 'actor' ? actingSkillScore(life) : creatorSkillScore(life);
   const appeal = clampRange(life.character.attributes.looks * 0.48 + life.character.attributes.charisma * 0.52, 0, 100);
   const trend = clampRange(mediaDemand + rng.integer(-10, 14), 25, 98);
-  const breakout = clampRange(Math.round(talent * 0.45 + appeal * 0.30 + trend * 0.25), 10, 98);
+  const matchBonus =
+    (track === 'musician' && hasTalent(life, 'singing')) ||
+    (track === 'actor' && hasTalent(life, 'acting')) ||
+    (track === 'creator' && hasTalent(life, 'creator'))
+      ? 10
+      : 0;
+  const breakout = clampRange(Math.round(talent * 0.45 + appeal * 0.30 + trend * 0.25 + matchBonus), 10, 98);
   return { talent, appeal, trend, breakout };
 }
 
@@ -116,6 +201,42 @@ export function releaseCostQuote(life: Life, format: ReleaseFormat): number {
   const base = releaseFormatSpecs[format].baseCost;
   const discounted = label ? Math.round(base * 0.45) : base;
   return Math.max(2_000, localExpense(life.world, life.character.city, discounted));
+}
+
+export function labelAdvanceQuote(life: Life, tier: keyof typeof labelTiers): number {
+  return localExpense(life.world, life.character.city, labelTiers[tier].advance);
+}
+
+export function tourGrossQuote(life: Life, tier: TourTier): number {
+  return localExpense(life.world, life.character.city, tourSpecs[tier].baseGross);
+}
+
+export function actingPayQuote(life: Life, tier: ActingRoleTier): number {
+  return localExpense(life.world, life.character.city, actingRoleSpecs[tier].basePay);
+}
+
+export function merchCostQuote(life: Life): number {
+  return Math.max(5_000, localExpense(life.world, life.character.city, merchBaseCost));
+}
+
+export function merchRevenueQuote(life: Life): number {
+  const state = life.fame;
+  if (!state?.creator) return 0;
+  const imageFactor = 0.55 + (state.publicImage / 100) * 0.65;
+  const hypeFactor = 0.75 + (state.hype / 100) * 0.55;
+  const base = Math.round(Math.pow(Math.max(2_000, state.followers), 0.74) * 5.2);
+  const raw = Math.min(950_000, Math.max(22_000, base)) * imageFactor * hypeFactor;
+  return Math.max(15_000, localExpense(life.world, life.character.city, Math.round(raw)));
+}
+
+export function crisisPrCost(life: Life): number {
+  const fame = life.fame?.fame ?? 0;
+  return Math.max(12_000, localExpense(life.world, life.character.city, crisisPrBaseCost + fame * 450));
+}
+
+export function memoirAdvanceQuote(life: Life): number {
+  const fame = life.fame?.fame ?? 0;
+  return localExpense(life.world, life.character.city, 180_000 + fame * 4_500);
 }
 
 export function contentCostQuote(life: Life, tier: ContentTier): number {
@@ -166,10 +287,10 @@ export function projectedFameRoyalties(life: Life): number {
   }
   if (state.creator && state.followers >= 1_000) {
     const hypeFactor = 0.65 + (state.hype / 100) * 0.7;
-    const adRevenue = Math.min(1_800_000, Math.round(Math.pow(state.followers, 0.72) * 3.8 * hypeFactor));
+    const adRevenue = Math.min(1_200_000, Math.round(Math.pow(state.followers, 0.72) * 3.4 * hypeFactor));
     total += adRevenue;
   }
-  return Math.min(3_000_000, Math.max(0, total));
+  return Math.min(1_800_000, Math.max(0, total));
 }
 
 function actionCountThisYear(state: FameState, year: number, prefix: string): number {
@@ -246,8 +367,9 @@ export function fameActionIssue(life: Life, action: FameAction): string | null {
       if (state.activeTrack !== 'actor' || !state.acting) return 'Switch to Film & TV Actor to audition for roles.';
       if (actionCountThisYear(state, life.year, 'audition') >= 2) return 'You already auditioned twice this year.';
       const spec = actingRoleSpecs[action.tier];
-      if (action.tier === 'blockbuster' && !state.acting.hasAgent) {
-        return 'Sign with a Talent Agency first to access Major Blockbuster auditions.';
+      const agent = activeAgentTier(life);
+      if (action.tier === 'blockbuster' && (!agent || !agentTierSpecs[agent].unlocksBlockbuster)) {
+        return 'Sign with a Powerhouse Agency to access Major Blockbuster auditions.';
       }
       if (state.fame < spec.minFame) return `Requires at least ${spec.minFame}% Fame for ${spec.label}.`;
       if (actingSkillScore(life) < spec.minSkill) return `Requires at least ${spec.minSkill}% acting readiness.`;
@@ -255,8 +377,23 @@ export function fameActionIssue(life: Life, action: FameAction): string | null {
     }
     case 'fame-agent': {
       if (state.activeTrack !== 'actor' || !state.acting) return 'Switch to Film & TV Actor first.';
-      if (state.acting.hasAgent) return 'You are already represented by a Talent Agency.';
-      if (actingSkillScore(life) < 25 && state.fame < 15) return 'Reach 25% acting readiness or 15% Fame to attract an agent.';
+      const current = activeAgentTier(life);
+      if (action.tier === 'drop') {
+        return current ? null : 'You do not currently have a talent agent.';
+      }
+      const target: AgentTier = action.tier ?? (state.fame >= agentTierSpecs.powerhouse.minFame && actingSkillScore(life) >= agentTierSpecs.powerhouse.minSkill ? 'powerhouse' : 'boutique');
+      if (current === target) return `Already represented by ${agentTierSpecs[target].name}.`;
+      if (current === 'powerhouse' && target === 'boutique') return 'Drop your Powerhouse Agency first to downgrade.';
+      const spec = agentTierSpecs[target];
+      if (target === 'boutique') {
+        if (actingSkillScore(life) < spec.minSkill && state.fame < spec.minFame) {
+          return `Reach ${spec.minSkill}% acting readiness or ${spec.minFame}% Fame first.`;
+        }
+      } else {
+        if (state.fame < spec.minFame || actingSkillScore(life) < spec.minSkill) {
+          return `Reach ${spec.minFame}% Fame and ${spec.minSkill}% acting readiness for Powerhouse Agency.`;
+        }
+      }
       return null;
     }
     case 'fame-post': {
@@ -273,6 +410,24 @@ export function fameActionIssue(life: Life, action: FameAction): string | null {
       if (state.activeTrack !== 'creator' || !state.creator) return 'Switch to Content Creator first.';
       if (actionCountThisYear(state, life.year, 'sponsor') >= 1) return 'You already closed a brand sponsorship this year.';
       if (state.followers < 5_000 && state.fame < 12) return 'Reach 5K followers or 12% Fame to attract brand sponsors.';
+      return null;
+    }
+    case 'fame-merch': {
+      if (state.activeTrack !== 'creator' || !state.creator) return 'Switch to Content Creator first.';
+      if (actionCountThisYear(state, life.year, 'merch') >= 1) return 'You already dropped a merch line this year.';
+      if (state.followers < 2_500 && state.fame < 10) return 'Reach 2.5K followers or 10% Fame to launch merch.';
+      const cost = merchCostQuote(life);
+      if (cost > life.character.bank) return `Merch production requires ${money(cost)}.`;
+      return null;
+    }
+    case 'respond-fame-crisis': {
+      const notice = life.notices[0];
+      if (notice?.entry !== action.entry || notice.details?.kind !== 'fame-crisis') {
+        return 'This PR crisis is no longer active.';
+      }
+      if (action.choice === 'pr-fixer' && life.character.bank < crisisPrCost(life)) {
+        return `Hiring a crisis PR fixer requires ${money(crisisPrCost(life))}.`;
+      }
       return null;
     }
     case 'fame-pr': {
@@ -471,13 +626,23 @@ export function performFameAction(life: Life, action: FameAction): string | null
       return null;
     }
     case 'fame-agent': {
-      state.acting!.hasAgent = true;
-      state.hype = clampRange(state.hype + 8, 0, 100);
+      const acting = state.acting!;
+      if (action.tier === 'drop') {
+        acting.hasAgent = false;
+        delete acting.agentTier;
+        recordNotice(life, 'career', 'Dropped Talent Agent', 'I parted ways with my talent agency and went independent.');
+        return null;
+      }
+      const target: AgentTier = action.tier ?? (state.fame >= agentTierSpecs.powerhouse.minFame && actingSkillScore(life) >= agentTierSpecs.powerhouse.minSkill ? 'powerhouse' : 'boutique');
+      const spec = agentTierSpecs[target];
+      acting.hasAgent = true;
+      acting.agentTier = target;
+      state.hype = clampRange(state.hype + (target === 'powerhouse' ? 12 : 6), 0, 100);
       recordNotice(
         life,
         'career',
-        'Talent Agency Signed',
-        'I signed with a top Talent Agency (+20% role pay, higher audition odds, and access to Blockbuster roles for a 10% commission).',
+        `${spec.name} Signed`,
+        `I signed with ${spec.name} (${spec.detail})`,
       );
       return null;
     }
@@ -486,7 +651,8 @@ export function performFameAction(life: Life, action: FameAction): string | null
       const spec = actingRoleSpecs[action.tier];
       markAction(state, life.year, `audition:${action.tier}`);
       const skill = actingSkillScore(life);
-      const agentBonus = acting.hasAgent ? 14 : 0;
+      const agent = activeAgentTier(life);
+      const agentBonus = agent ? agentTierSpecs[agent].auditionBonus : 0;
       const passChance = clampRange(
         38 + (skill - spec.minSkill) * 0.9 + (state.fame - spec.minFame) * 0.45 + agentBonus + (state.publicImage - 50) * 0.2,
         18,
@@ -508,9 +674,9 @@ export function performFameAction(life: Life, action: FameAction): string | null
       const genre = spec.genres[rng.integer(0, spec.genres.length - 1)]!;
       const performance = clampRange(skill * 0.68 + life.character.attributes.charisma * 0.18 + rng.integer(-6, 18), 35, 100);
       const boxOffice = clampRange(performance * 0.55 + state.fame * 0.25 + state.hype * 0.2 + rng.integer(-10, 14), 20, 100);
-      const agentMultiplier = acting.hasAgent ? 1.08 : 1.0; // +20% pay minus 10% commission = +8% net
+      const agentMultiplier = agent ? agentTierSpecs[agent].netPayMultiplier : 1.0;
       const bonusFactor = boxOffice >= 80 ? 1.35 : boxOffice >= 65 ? 1.12 : 0.95;
-      const grossPay = Math.round(localExpense(life.world, life.character.city, spec.basePay) * agentMultiplier * bonusFactor);
+      const grossPay = Math.round(actingPayQuote(life, action.tier) * agentMultiplier * bonusFactor);
       const tax = ceoIncomeTax(life.character.city, grossPay);
       const netPay = Math.max(0, grossPay - tax);
 
@@ -597,6 +763,31 @@ export function performFameAction(life: Life, action: FameAction): string | null
       );
       return null;
     }
+    case 'fame-merch': {
+      const creator = state.creator!;
+      const cost = merchCostQuote(life);
+      postTransaction(life, `Merch line production · ${creator.handle}`, -cost, 'fame-expense');
+      markAction(state, life.year, 'merch');
+      const gross = Math.round(merchRevenueQuote(life) * (0.85 + rng.next() * 0.35));
+      const tax = ceoIncomeTax(life.character.city, gross);
+      const net = Math.max(0, gross - tax);
+      postTransaction(life, `Merch line sales · ${creator.handle}`, gross, 'fame-income');
+      if (tax > 0) postTransaction(life, `Income tax on merch sales`, -tax, 'tax');
+      creator.merchDrops = (creator.merchDrops ?? 0) + 1;
+      state.careerEarnings += net;
+      state.fame = clampRange(state.fame + 3, 0, 100);
+      state.hype = clampRange(state.hype + 8, 0, 100);
+      life.character.attributes.happiness = clamp(life.character.attributes.happiness + 4);
+      recordNotice(
+        life,
+        'finance',
+        'Merch Drop Sold Out',
+        `My limited merch collection for ${creator.handle} netted ${money(net)} after taxes.`,
+      );
+      return null;
+    }
+    case 'respond-fame-crisis':
+      return answerFameCrisis(life, action.entry, action.choice);
     case 'fame-pr': {
       if (action.kind === 'interview') {
         markAction(state, life.year, 'pr:interview');
@@ -645,7 +836,7 @@ export function performFameAction(life: Life, action: FameAction): string | null
         );
       } else {
         state.bookPublished = true;
-        const gross = Math.round(localExpense(life.world, life.character.city, 220_000 + state.fame * 6_500));
+        const gross = memoirAdvanceQuote(life);
         const tax = ceoIncomeTax(life.character.city, gross);
         const net = Math.max(0, gross - tax);
         postTransaction(life, 'Bestselling celebrity memoir advance', gross, 'fame-income');
@@ -711,19 +902,45 @@ export function advanceFame(life: Life): void {
     recordNotice(life, 'career', `Won ${awardTitle}!`, `My performance in “${bestRole.title}” won ${awardTitle}!`);
   }
 
+  if (state.creator && state.lastActiveYear >= elapsedYear && state.creator.viralHits >= 1 &&
+      (state.followers >= 25_000 || state.fame >= 35) && rng.next() < 0.34) {
+    const awardTitle = state.fame >= 60 ? 'Creator of the Year' : 'Breakout Creator Award';
+    state.awards.push({ year: life.year, track: 'creator', title: awardTitle, workTitle: state.creator.handle });
+    state.fame = clampRange(state.fame + 7, 0, 100);
+    state.publicImage = clampRange(state.publicImage + 5, 0, 100);
+    life.character.attributes.reputation = clamp(life.character.attributes.reputation + 5);
+    recordNotice(life, 'career', `Won ${awardTitle}!`, `${state.creator.handle} won ${awardTitle} at the Digital Creator Awards!`);
+  }
+
   // 3. Expire finished record label contract
   if (state.music?.label && state.music.label.endsYear <= life.year) {
     record(life, 'career', `My record deal with ${state.music.label.name} concluded; I am now an independent artist again.`);
     state.music.label = null;
   }
 
-  // 4. Fame/Hype decay when inactive, plus natural scandal cool-down
+  // 4. Multi-career burnout check
+  if (totalCareerWeeklyHours(life) >= 72) {
+    life.character.attributes.stress = clamp(life.character.attributes.stress + 6);
+    life.character.attributes.energy = clamp(life.character.attributes.energy - 4);
+    record(life, 'career', `Juggling ${totalCareerWeeklyHours(life)} hours/week across multiple careers left me burnt out.`);
+  }
+
+  // 5. Fame/Hype decay when inactive, plus natural scandal cool-down & Crisis PR popup
   const wasActive = state.lastActiveYear >= elapsedYear;
   if (!wasActive) {
     state.fame = clampRange(state.fame - (state.fame >= 60 ? 5 : 3), 0, 100);
     state.hype = clampRange(state.hype - 12, 0, 100);
   } else {
     state.hype = clampRange(state.hype - 5, 0, 100);
+  }
+  if (state.scandalHeat >= 60 && !life.notices.some((n) => n.details?.kind === 'fame-crisis')) {
+    recordNotice(
+      life,
+      'career',
+      'PR Crisis',
+      `Trending backlash pushed ${state.stageName}’s scandal heat to ${state.scandalHeat}%. How will you respond?`,
+      { stress: 3 },
+    ).details = { kind: 'fame-crisis' };
   }
   if (state.scandalHeat > 0) {
     state.scandalHeat = clampRange(state.scandalHeat - 6, 0, 100);
@@ -732,4 +949,38 @@ export function advanceFame(life: Life): void {
     state.publicImage = clampRange(state.publicImage - 6, 0, 100);
     life.character.attributes.stress = clamp(life.character.attributes.stress + 4);
   }
+}
+
+export function answerFameCrisis(life: Life, entry: number, choice: FameCrisisChoice): string | null {
+  const notice = life.notices[0];
+  if (notice?.entry !== entry || notice.details?.kind !== 'fame-crisis') {
+    return 'This PR crisis is no longer active.';
+  }
+  const state = life.fame;
+  if (!state) return 'No active celebrity profile.';
+  if (choice === 'pr-fixer') {
+    const cost = crisisPrCost(life);
+    if (life.character.bank < cost) return `Hiring a crisis PR fixer requires ${money(cost)}.`;
+    life.notices.shift();
+    postTransaction(life, 'Crisis PR fixer team', -cost, 'fame-expense');
+    state.scandalHeat = clampRange(state.scandalHeat - 28, 0, 100);
+    state.publicImage = clampRange(state.publicImage + 10, 0, 100);
+    recordNotice(life, 'career', 'PR Team Contained Fallout', `A crisis PR firm cooled the backlash for ${money(cost)}.`, { stress: -3 });
+    return null;
+  }
+  life.notices.shift();
+  if (choice === 'apology') {
+    state.scandalHeat = clampRange(state.scandalHeat - 16, 0, 100);
+    state.publicImage = clampRange(state.publicImage + 4, 0, 100);
+    state.hype = clampRange(state.hype - 8, 0, 100);
+    recordNotice(life, 'career', 'Public Apology Issued', 'My candid apology calmed critics and eased scandal heat.', { stress: -1 });
+  } else {
+    state.hype = clampRange(state.hype + 14, 0, 100);
+    state.scandalHeat = clampRange(state.scandalHeat + 10, 0, 100);
+    state.publicImage = clampRange(state.publicImage - 8, 0, 100);
+    const gain = Math.round(2_500 + state.fame * 450);
+    state.followers += gain;
+    recordNotice(life, 'career', 'Clapped Back Online', `My fiery response went viral (+${formatFollowers(gain)} followers), fueling both Hype and Scandal.`, { stress: 2 });
+  }
+  return null;
 }

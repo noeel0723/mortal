@@ -1,5 +1,6 @@
 import {
   adultMinimumAge,
+  allureStyleSpecs,
   creatorPostSpecs,
   creatorTierSpecs,
   fwbGetawayBaseCost,
@@ -10,6 +11,7 @@ import {
   sugarUpscaleDateBaseCost,
   vipVenueSpecs,
 } from '../data/adultLife.ts';
+import type { Industry } from './careerTypes.ts';
 import { money } from '../i18n/en.ts';
 import { ceoIncomeTax } from './business.ts';
 import { recordNotice, resultMeter } from './eventNotices.ts';
@@ -27,7 +29,9 @@ import { findContact } from './school.ts';
 import { incidentalPractice, skillRandom } from './skills.ts';
 import type {
   AdultAction,
+  AdultDramaChoice,
   AdultState,
+  AllureStyleId,
   CreatorPostKind,
   FwbRecord,
   FwbRule,
@@ -43,6 +47,7 @@ export function cloneAdult(state: AdultState): AdultState {
     fwb: state.fwb.map((item) => ({ ...item, ...(item.ended && { ended: { ...item.ended } }) })),
     ...(state.creator && { creator: { ...state.creator } }),
     sugar: state.sugar.map((item) => ({ ...item, ...(item.ended && { ended: { ...item.ended } }) })),
+    ...(state.allure && { allure: { ...state.allure } }),
     ...(state.annual && {
       annual: {
         ...state.annual,
@@ -109,11 +114,28 @@ export function sugarGiftCost(life: Life) {
   return localExpense(life.world, life.character.city, sugarGiftBaseCost);
 }
 
+export function allureStyleCost(life: Life, style: AllureStyleId) {
+  return localExpense(life.world, life.character.city, allureStyleSpecs[style].baseCost);
+}
+
+export function activeAllureBonus(life: Life): number {
+  return life.adult?.allure?.bonus ?? 0;
+}
+
+const conservativeIndustries: readonly Industry[] = ['Legal', 'Education', 'Administration'];
+
+export function adultStigmaHiringPenalty(life: Life, industry: Industry): number {
+  const stigma = life.adult?.creator?.stigma ?? 0;
+  if (stigma < 50 || !conservativeIndustries.includes(industry)) return 0;
+  return clampRange(Math.round((stigma - 42) * 0.28), 4, 14);
+}
+
 export function estimatedCreatorAnnualRevenue(life: Life): number {
   const creator = life.adult?.creator;
   if (!creator?.active || activePrison(life) || life.character.causeOfDeath) return 0;
   const spec = creatorTierSpecs[creator.tier];
-  const allureFactor = 0.8 + creator.allure / 200;
+  const effectiveAllure = clamp(creator.allure + activeAllureBonus(life));
+  const allureFactor = 0.8 + effectiveAllure / 200;
   return Math.round(creator.subscribers * spec.centsPerSubYear * allureFactor);
 }
 
@@ -356,6 +378,21 @@ export function adultActionIssue(life: Life, action: AdultAction): string | null
       if (!activeSugarFor(life, action.person)) return 'Choose an active sugar arrangement.';
       return null;
     }
+    case 'adult-allure-style': {
+      if (life.adult?.allure?.year === life.year && life.adult.allure.style === action.style) {
+        return 'You already styled this look this year.';
+      }
+      const cost = allureStyleCost(life, action.style);
+      if (life.character.bank < cost) return `Need ${money(cost)} for styling.`;
+      return null;
+    }
+    case 'respond-adult-drama': {
+      const notice = life.notices[0];
+      if (notice?.entry !== action.entry || notice.details?.kind !== 'adult-drama') {
+        return 'This decision is no longer available.';
+      }
+      return null;
+    }
   }
 }
 
@@ -372,7 +409,7 @@ function resolveFwbEncounter(
 
   const rng = skillRandom(life.seed, `fwb-meet:${person.id}:${life.year}:${recordEntry.encounters}:${isGetaway ? 'g' : 'i'}`);
   const enjoyment = clamp(Math.round(
-    48 + recordEntry.chemistry * 0.34 + (isGetaway ? 12 : 0) + life.character.attributes.looks * 0.10 + rng.integer(-10, 12),
+    48 + recordEntry.chemistry * 0.34 + (isGetaway ? 12 : 0) + life.character.attributes.looks * 0.10 + activeAllureBonus(life) * 0.5 + rng.integer(-10, 12),
   ));
   const chemGain = (isGetaway ? rng.integer(5, 11) : rng.integer(2, 7)) + (enjoyment >= 78 ? 2 : 0);
   const attachGain = isGetaway ? rng.integer(6, 12) : rng.integer(2, 7);
@@ -892,13 +929,119 @@ export function performAdultAction(life: Life, action: AdultAction): string | nu
       recordNotice(life, 'community', 'Sugar Arrangement Ended', story, { stress: -2 });
       return null;
     }
+
+    case 'adult-allure-style': {
+      const spec = allureStyleSpecs[action.style];
+      const cost = allureStyleCost(life, action.style);
+      postTransaction(life, `Allure styling · ${spec.name}`, -cost, 'adult-expense');
+      const before = activeAllureBonus(life);
+      adult.allure = { style: action.style, bonus: spec.bonus, year: life.year };
+      if (adult.creator?.active) {
+        adult.creator.allure = clamp(adult.creator.allure + Math.round(spec.bonus * 0.35));
+      }
+      const notice = recordNotice(
+        life,
+        'community',
+        `${spec.name} Look`,
+        `I upgraded my after-hours wardrobe with ${spec.name} (+${spec.bonus} Allure bonus).`,
+        { happiness: 4, charisma: 1 },
+      );
+      notice.meter = resultMeter('Allure Bonus', before, spec.bonus);
+      return null;
+    }
+
+    case 'respond-adult-drama':
+      return answerAdultDrama(life, action.entry, action.choice);
   }
+}
+
+export function answerAdultDrama(life: Life, entry: number, choice: AdultDramaChoice): string | null {
+  const notice = life.notices[0];
+  const detail = notice?.details;
+  if (notice?.entry !== entry || detail?.kind !== 'adult-drama') {
+    return 'This decision is no longer available.';
+  }
+  life.notices.shift();
+
+  if (detail.drama === 'fwb-feelings' && detail.person) {
+    const recordEntry = activeFwbFor(life, detail.person);
+    const person = findContact(life, detail.person);
+    if (!recordEntry || !person?.alive) return null;
+    if (choice === 'primary') {
+      recordEntry.ended = { year: life.year, reason: 'upgraded' };
+      const story = `I told ${person.name} I felt the same way — we made our relationship official.`;
+      changeRomance(life, person.id, 'dating', story);
+      remember(life, person, story);
+      recordNotice(life, 'community', 'Official Relationship', story, { happiness: 7, stress: -2 });
+    } else if (choice === 'secondary') {
+      const before = recordEntry.attachment;
+      recordEntry.attachment = clamp(recordEntry.attachment - 18);
+      const result = recordNotice(
+        life,
+        'community',
+        'Kept It Casual',
+        `I gently reminded ${person.name} we agreed to keep things casual.`,
+        { stress: -1 },
+      );
+      result.meter = resultMeter('Catching Feelings', before, recordEntry.attachment);
+    } else {
+      recordEntry.ended = { year: life.year, reason: 'feelings' };
+      person.bond.resentment = clamp(person.bond.resentment + 10);
+      recordNotice(
+        life,
+        'community',
+        'FWB Ended',
+        `I ended things with ${person.name} before feelings got even more complicated.`,
+      );
+    }
+    return null;
+  }
+
+  if (detail.drama === 'creator-stigma') {
+    const creator = life.adult?.creator;
+    if (!creator) return null;
+    if (choice === 'primary') {
+      creator.allure = clamp(creator.allure + 4);
+      creator.stigma = clamp(creator.stigma + 5);
+      creator.subscribers += 120;
+      recordNotice(
+        life,
+        'career',
+        'Owned the Spotlight',
+        `I leaned into the buzz on ${creator.handle}, gaining +120 subscribers and +4 Allure.`,
+        { happiness: 3 },
+      );
+    } else if (choice === 'secondary') {
+      const before = creator.stigma;
+      creator.stigma = clamp(creator.stigma - 12);
+      const result = recordNotice(
+        life,
+        'career',
+        'Went Low-Key',
+        `I tightened privacy settings on ${creator.handle} to cool off workplace rumors.`,
+        { stress: -2 },
+      );
+      result.meter = resultMeter('Career Stigma', before, creator.stigma);
+    } else {
+      recordNotice(life, 'career', 'Ignored the Gossip', 'I brushed off the rumors and carried on as usual.');
+    }
+    return null;
+  }
+
+  return null;
 }
 
 export function advanceAdultLife(life: Life) {
   const adult = life.adult;
   if (!adult || life.character.causeOfDeath) return;
   const incarcerated = Boolean(activePrison(life));
+
+  // Decay Allure styling bonus gradually each year
+  if (adult.allure && adult.allure.year < life.year) {
+    const nextBonus = adult.allure.bonus - 4;
+    if (nextBonus <= 0) delete adult.allure;
+    else adult.allure = { ...adult.allure, bonus: nextBonus };
+  }
 
   // 1. Advance active FWB arrangements
   const activeFwbs = activeFwbList(life);
@@ -937,17 +1080,17 @@ export function advanceAdultLife(life: Life) {
       }
     }
 
-    // Catching feelings drama
+    // Catching feelings interactive drama
     if (item.attachment >= 72) {
       const rng = skillRandom(life.seed, `fwb-feelings:${item.person}:${life.year}`);
       if (rng.next() < 0.42) {
         recordNotice(
           life,
           'community',
-          'Blurred Lines (FWB)',
-          `${person.name} texted me late at night admitting they are catching real feelings. Consider using Define the Relationship (DTR) or resetting boundaries.`,
-          { stress: 3 },
-        );
+          'Catching Feelings',
+          `${person.name} texted late at night: "I think I’m falling for you. What are we?"`,
+          { stress: 2 },
+        ).details = { kind: 'adult-drama', drama: 'fwb-feelings', person: item.person };
       }
     }
 
@@ -989,6 +1132,18 @@ export function advanceAdultLife(life: Life) {
     }
     creator.stigma = clamp(creator.stigma - 1);
     creator.postsThisYear = 0;
+    if (creator.stigma >= 50) {
+      const rng = skillRandom(life.seed, `creator-stigma:${life.year}`);
+      if (rng.next() < 0.35) {
+        recordNotice(
+          life,
+          'career',
+          'Recognized Online',
+          `An acquaintance whispered that people recognized your ${creator.handle} page.`,
+          { stress: 2 },
+        ).details = { kind: 'adult-drama', drama: 'creator-stigma' };
+      }
+    }
   }
 
   // 3. Advance active Sugar Arrangements

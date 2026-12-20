@@ -130,7 +130,10 @@ export function sfxForAction(action: Action, previous: Life, next: Life): SfxCue
     action.type === 'fwb-search' ||
     action.type === 'fwb-dtr' ||
     action.type === 'adult-creator-start' ||
-    action.type === 'adult-sugar-start'
+    action.type === 'adult-sugar-start' ||
+    action.type === 'combat-debut' ||
+    action.type === 'combat-promote' ||
+    action.type === 'combat-camp'
   ) return 'positive';
   if (
     action.type === 'buy-asset' ||
@@ -146,12 +149,15 @@ export function sfxForAction(action: Action, previous: Life, next: Life): SfxCue
     action.type === 'fame-release' ||
     action.type === 'fame-tour' ||
     action.type === 'fame-sponsor' ||
+    action.type === 'fame-merch' ||
     action.type === 'fame-pr' ||
     action.type === 'fwb-getaway' ||
     action.type === 'adult-vip-nightlife' ||
     action.type === 'adult-creator-post' ||
     action.type === 'adult-sugar-date' ||
-    action.type === 'adult-sugar-gift'
+    action.type === 'adult-sugar-gift' ||
+    action.type === 'adult-allure-style' ||
+    action.type === 'combat-fight'
   ) {
     return 'money';
   }

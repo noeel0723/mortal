@@ -5,6 +5,8 @@ import { activeCaseLimit, eyeCase, patientCaseLimit, playerPatient } from '../en
 import { careerEvents, fullyRetired } from './careerEvents.ts';
 import { expandedLifeEvents } from './expandedLifeEvents.ts';
 import { academicEvents } from './academicEvents.ts';
+import { talentEvents } from './talentEvents.ts';
+import { hasTalent } from './talents.ts';
 import { professionalEventDefinition } from './professionalEvents.ts';
 import { travelEvent } from '../engine/travelTypes.ts';
 import { schoolCampusById } from './academics.ts';
@@ -76,6 +78,7 @@ function primaryStart(life: Life) {
 
 export const events: readonly LifeEvent[] = [
   ...academicEvents,
+  ...talentEvents,
   professionalEventDefinition,
   { id: 'first-steps', ages: [1, 2], category: 'family', probability: 1, text: 'I took my first steps across the living room.', effects: { happiness: 3 } },
   { id: 'first-word', ages: [2, 3], category: 'family', probability: 1, text: 'I started saying my first words this year.', effects: { charisma: 2 } },
@@ -108,7 +111,7 @@ export const events: readonly LifeEvent[] = [
   { id: 'market-stall', ages: [8, 14], category: 'community', probability: .65, eligible: (life) => life.character.city === 'Bellmere', text: 'A fruit seller at the market taught me to tell which pears were ripe by smell.', effects: { smarts: 2, happiness: 2 } },
   { id: 'railway-museum', ages: [8, 14], category: 'community', probability: .65, eligible: (life) => life.character.city === 'Northwick' && mobile(life, 4),
     text: 'I visited the railway museum and looked inside an old locomotive cab.', effects: { smarts: 2, happiness: 2 } },
-  { id: 'relay', ages: [8, 13], category: 'school', probability: .32, eligible: (life) => mobile(life, 12), modifier: (life) => life.character.talent === 'athletic' ? 1.6 : 1, text: 'My relay team dropped the baton and finished the race together anyway.', effects: { athleticism: 2, discipline: 1 } },
+  { id: 'relay', ages: [8, 13], category: 'school', probability: .32, eligible: (life) => mobile(life, 12), modifier: (life) => hasTalent(life, 'sports') ? 1.6 : 1, text: 'My relay team dropped the baton and finished the race together anyway.', effects: { athleticism: 2, discipline: 1 } },
   { id: 'garden', ages: [9, 15], category: 'family', probability: .32, participant: localParent, eligible: (life) => mobile(life, 6),
     text: 'I helped plant beans in a shared garden.', narrative: (_, person) => `I helped ${person?.name} plant beans in a shared garden and measured them every weekend.`, effects: { discipline: 1, happiness: 2 } },
   {
@@ -122,7 +125,7 @@ export const events: readonly LifeEvent[] = [
   { id: 'missed-bus', ages: [11, 17], category: 'school', probability: 0, eligible: () => false, text: 'I missed the school bus and had to explain why I arrived late.', effects: { stress: 4, discipline: 2 } },
   { id: 'family-budget', ages: [12, 17], category: 'family', probability: .45, participant: localParent, eligible: (life) => life.character.background === 'working-class',
     text: 'I started comparing prices before our weekly shop.', narrative: (_, person) => `I compared prices with ${person?.name} before we did the weekly shop.`, effects: { discipline: 2 } },
-  { id: 'instrument', ages: [12, 17], category: 'life', probability: .3, modifier: (life) => life.character.talent === 'creative' ? 1.7 : 1, text: 'I borrowed a battered keyboard and learned a song by ear.', effects: { creativity: 5, happiness: 2 } },
+  { id: 'instrument', ages: [12, 17], category: 'life', probability: .3, modifier: (life) => hasTalent(life, 'singing') ? 1.7 : 1, text: 'I borrowed a battered keyboard and learned a song by ear.', effects: { creativity: 5, happiness: 2 } },
   { id: 'tutor', ages: [13, 17], category: 'school', probability: .48, participant: localParent, eligible: (life) => life.character.background === 'affluent',
     text: 'I went through a few exam questions with a parent.', narrative: (_, person) => `I went through a few exam questions with ${person?.name} and learned to explain the problems myself.`, effects: { smarts: 2, stress: -1 } },
   {

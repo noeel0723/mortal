@@ -70,6 +70,7 @@ const categoryMap: Readonly<Record<string, PopupTheme>> = {
   romance: themes.rose,
   dating: themes.rose,
   entertainment: themes.purple,
+  fame: themes.redOrange,
   cinema: themes.purple,
   hobbies: themes.purple,
   'mind & body': themes.tealGreen,

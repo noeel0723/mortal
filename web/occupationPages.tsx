@@ -17,6 +17,8 @@ import { activeCompany, ceoWeeklyHours } from '../src/engine/business';
 import { businessById, businessStageLabels } from '../src/data/businesses';
 import { activeFameTrack, fameWeeklyHours, formatFollowers } from '../src/engine/fame';
 import { fameTierLabel, fameTrackCatalog } from '../src/data/fame';
+import { activeCombatCareer, combatOverall, combatRecordText, combatWeeklyHours } from '../src/engine/combat';
+import { disciplineSpecs, promotionSpecs } from '../src/data/combat';
 import { isSchoolStage } from '../src/engine/school';
 import type { Life } from '../src/engine/types';
 import { money } from '../src/i18n/en';
@@ -37,24 +39,27 @@ function ScheduleDialog({ life, close }: { life: Life; close: () => void }) {
   const job = life.career.current;
   const company = activeCompany(life);
   const fameTrack = activeFameTrack(life);
+  const combat = activeCombatCareer(life);
   const study = enrollment ? studyHours[enrollment.level] : 0;
   const work = job?.hours ?? sportsWorkHours(life);
   const ceoHours = company ? ceoWeeklyHours(company) : 0;
   const fameHours = fameWeeklyHours(life);
+  const combatHours = combatWeeklyHours(life);
   const hoursWorked = freelanceHours(life);
   const career = careerCard(life);
   return <DetailDialog title="Schedule"
-    description={enrollment && (job || company || fameTrack) ? 'See how your work and studies divide your time each week.' : enrollment ? 'See your estimated study time and how your current enrollment affects stress.' : 'Review your weekly work commitments and current stress.'} mode="details" eventCategory="Career" titleIcon={<Icon name="calendar" />} onDismiss={close}>
+    description={enrollment && (job || company || fameTrack || combat) ? 'See how your work and studies divide your time each week.' : enrollment ? 'See your estimated study time and how your current enrollment affects stress.' : 'Review your weekly work commitments and current stress.'} mode="details" eventCategory="Career" titleIcon={<Icon name="calendar" />} onDismiss={close}>
     <div className="detail-identity">
       <Portrait appearance={character.appearance} age={character.age} gender={character.gender} focusFace />
       <strong>{characterName(character)}</strong>
     </div>
     <Rows items={[
-      { label: 'Weekly hours', value: `${study + work + ceoHours + fameHours} hr` },
+      { label: 'Weekly hours', value: `${study + work + ceoHours + fameHours + combatHours} hr` },
       ...(enrollment ? [{ label: educationTab(life), value: `${study} hr · estimated study time` }] : []),
       ...(work ? [{ label: career.title, value: `${work} hr · contracted work` }] : []),
       ...(company ? [{ label: `CEO · ${company.name}`, value: `${ceoHours} hr · executive management` }] : []),
       ...(fameTrack && life.fame ? [{ label: `${fameTrackCatalog[fameTrack].name} · ${life.fame.stageName}`, value: `${fameHours} hr · entertainment` }] : []),
+      ...(combat ? [{ label: `${disciplineSpecs[combat.discipline].shortName} Fighter · ${promotionSpecs[combat.promotion].name}`, value: `${combatHours} hr · pro fight career` }] : []),
       ...(hoursWorked ? [{ label: 'Freelance hours this year', value: `${hoursWorked} hr` }] : []),
     ]} />
     <section className="detail-bond occupation-stress" aria-label="Stress breakdown">
@@ -73,11 +78,12 @@ export function OccupationPage({ life, go }: { life: Life; go: Navigate }) {
   const athlete = currentSportsContract(life);
   const company = activeCompany(life);
   const fameTrack = activeFameTrack(life);
+  const combat = activeCombatCareer(life);
   const academy = life.sports?.football?.academy;
   const academyClub = academy && footballClub(academy.club);
   const basketYouth = life.sports?.basketball?.youth;
   const basketYouthTeam = basketYouth && basketballTeam(basketYouth.team);
-  const hasSchedule = !!(enrollment || job || athlete || company || fameTrack);
+  const hasSchedule = !!(enrollment || job || athlete || company || fameTrack || combat);
   const career = careerCard(life);
   const institution = enrollment && institutionCard(life, enrollment);
   const school = enrollment && isSchoolStage(enrollment.level);
@@ -120,6 +126,12 @@ export function OccupationPage({ life, go }: { life: Life; go: Navigate }) {
           detail={`${fameTrackCatalog[fameTrack].name} · ${formatFollowers(life.fame.followers)} followers`}
           chevron onClick={() => go('fame', 'career')}>
           <PageMeter label="Fame" value={life.fame.fame} tone="metric" />
+        </MenuRow>}
+        {combat && <MenuRow icon={disciplineSpecs[combat.discipline].icon}
+          title={`${combat.beltHeld ? 'Champion · ' : ''}${disciplineSpecs[combat.discipline].shortName} Fighter`}
+          detail={`${promotionSpecs[combat.promotion].name} · ${combatRecordText(combat)}`}
+          chevron onClick={() => go('combat-career', 'career')}>
+          <PageMeter label="Fight Rating" value={combatOverall(life)} tone="metric" />
         </MenuRow>}
         {academy && academyClub && <MenuRow icon="football" title={`${academyClub.name} Youth Academy`}
           chevron onClick={() => go('football-academy', 'career')}>

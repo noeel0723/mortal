@@ -1,4 +1,5 @@
 import type {
+  AllureStyleId,
   CreatorPostKind,
   CreatorSubscriptionTier,
   FwbRule,
@@ -20,24 +21,24 @@ export const fwbRuleSpecs: Record<FwbRule, FwbRuleSpec> = {
   'no-strings': {
     id: 'no-strings',
     label: 'No Strings Attached',
-    description: 'Casual, honest, and open. Neither side expects exclusivity or romance.',
+    description: 'Casual and open with no exclusivity.',
     discretionBase: 65,
   },
   'exclusive-physical': {
     id: 'exclusive-physical',
     label: 'Physically Exclusive',
-    description: 'Not dating, but you agree not to hook up with other people while the arrangement lasts.',
+    description: 'Not dating, but physically exclusive.',
     discretionBase: 72,
   },
   secret: {
     id: 'secret',
     label: 'Keep It Secret',
-    description: 'Private meetings only. Protects reputations, though leaks can trigger serious drama.',
+    description: 'Private meetings only; leaks hurt reputation.',
     discretionBase: 82,
   },
 };
 
-export const fwbGetawayBaseCost = 2400; // $24 base (calibrated to Mortal currency scale)
+export const fwbGetawayBaseCost = 2400; // $24 base (Mortal currency scale)
 
 export type VipVenueSpec = {
   id: VipVenueId;
@@ -60,7 +61,7 @@ export const vipVenueSpecs: Record<VipVenueId, VipVenueSpec> = {
     name: 'VIP Rooftop Lounge',
     icon: 'cocktail',
     tagline: 'Skyline cocktails & upscale singles',
-    description: 'Upscale rooftop lounge for cocktails and affluent singles.',
+    description: 'Velvet-rope rooftop lounge with affluent singles.',
     baseFee: 2400,
     happiness: 7,
     stress: -5,
@@ -73,8 +74,8 @@ export const vipVenueSpecs: Record<VipVenueId, VipVenueSpec> = {
     id: 'private-club',
     name: 'Private Members Club',
     icon: 'crown',
-    tagline: 'Discreet high-roller salon',
-    description: 'Invite-only club with strict privacy and wealthy guests.',
+    tagline: 'Discreet salon & high rollers',
+    description: 'Invite-only club with wealthy clientele.',
     baseFee: 4500,
     happiness: 8,
     stress: -4,
@@ -87,8 +88,8 @@ export const vipVenueSpecs: Record<VipVenueId, VipVenueSpec> = {
     id: 'yacht-party',
     name: 'Masquerade Yacht Party',
     icon: 'yacht',
-    tagline: 'Midnight luxury cruise',
-    description: 'Exclusive yacht party with champagne and paparazzi risk.',
+    tagline: 'Midnight luxury & gossip risk',
+    description: 'Champagne cruise with bold encounters and gossip.',
     baseFee: 7200,
     happiness: 12,
     stress: -6,
@@ -111,27 +112,27 @@ export type CreatorTierSpec = {
 export const creatorTierSpecs: Record<CreatorSubscriptionTier, CreatorTierSpec> = {
   accessible: {
     id: 'accessible',
-    label: 'Accessible Fan Tier',
+    label: 'Accessible Tier',
     monthlyDisplay: 'Low price · Fast growth',
     centsPerSubYear: 14,
     growthFactor: 1.35,
-    description: 'Lower membership price attracts a wider audience quickly with steady volume.',
+    description: 'Lower price draws wider audiences quickly.',
   },
   premium: {
     id: 'premium',
-    label: 'Premium VIP Tier',
-    monthlyDisplay: 'Balanced price & retention',
+    label: 'Premium VIP',
+    monthlyDisplay: 'Balanced price & tips',
     centsPerSubYear: 28,
     growthFactor: 1.0,
-    description: 'Balanced pricing tailored for loyal fans who tip generously on special drops.',
+    description: 'Balanced rate for loyal tipping fans.',
   },
   exclusive: {
     id: 'exclusive',
-    label: 'Velvet Inner Circle',
-    monthlyDisplay: 'High price · Elite fans',
+    label: 'Velvet Circle',
+    monthlyDisplay: 'High price · Superfans',
     centsPerSubYear: 46,
     growthFactor: 0.68,
-    description: 'High-ticket private membership aimed at high-spending superfans.',
+    description: 'High-ticket tier for top-spending patrons.',
   },
 };
 
@@ -150,36 +151,36 @@ export type CreatorPostSpec = {
 export const creatorPostSpecs: Record<CreatorPostKind, CreatorPostSpec> = {
   'glamour-set': {
     id: 'glamour-set',
-    name: 'Editorial Glamour Set',
+    name: 'Glamour Set',
     icon: 'sparkle',
     baseCost: 550,
     tipFactor: 0.55,
     subGainBase: 95,
     allureGain: 3,
     stigmaGain: 2,
-    description: 'High-fashion boudoir and evening-wear photo set. Low drama, reliable growth.',
+    description: 'Editorial boudoir set. Low drama, steady growth.',
   },
   'cosplay-drop': {
     id: 'cosplay-drop',
-    name: 'Cosplay & Fan Request Drop',
+    name: 'Cosplay Fan Drop',
     icon: 'star',
     baseCost: 1100,
     tipFactor: 0.95,
     subGainBase: 165,
     allureGain: 4,
     stigmaGain: 4,
-    description: 'Custom themed outfits and fanservice sets voted on by top subscribers.',
+    description: 'Custom fanservice outfits voted by subscribers.',
   },
   'vip-custom': {
     id: 'vip-custom',
-    name: 'Private VIP Exclusive',
+    name: 'VIP Exclusive',
     icon: 'fire',
     baseCost: 1650,
     tipFactor: 1.55,
     subGainBase: 220,
     allureGain: 5,
     stigmaGain: 7,
-    description: 'Bold late-night exclusive for top-tier patrons. Huge tips, higher career & rumor risk.',
+    description: 'Bold late-night drop. Big tips, higher stigma.',
   },
 };
 
@@ -199,8 +200,8 @@ export const sugarRoleSpecs: Record<SugarRole, SugarRoleSpec> = {
     id: 'sugar-baby',
     label: 'Sugar Baby',
     icon: 'gem',
-    tagline: 'Receive an annual allowance & luxury pampering',
-    description: 'Match with a wealthy benefactor who covers your allowance and luxury nights out in exchange for charm and company.',
+    tagline: 'Annual allowance & luxury dates',
+    description: 'Match with a wealthy benefactor for an annual allowance.',
     minAllowance: 70_000,
     maxAllowance: 210_000,
     minBankToStart: 0,
@@ -209,11 +210,51 @@ export const sugarRoleSpecs: Record<SugarRole, SugarRoleSpec> = {
     id: 'benefactor',
     label: 'Sugar Benefactor',
     icon: 'crown',
-    tagline: 'Sponsor an alluring companion with a generous allowance',
-    description: 'Enjoy effortless company, private dinners, and exclusive dates with a companion you financially support.',
+    tagline: 'Sponsor a charming companion',
+    description: 'Support an alluring partner for discreet dates.',
     minAllowance: 80_000,
     maxAllowance: 200_000,
     minBankToStart: 120_000,
+  },
+};
+
+export type AllureStyleSpec = {
+  id: AllureStyleId;
+  name: string;
+  icon: Emoji;
+  baseCost: number;
+  bonus: number;
+  tagline: string;
+  description: string;
+};
+
+export const allureStyleSpecs: Record<AllureStyleId, AllureStyleSpec> = {
+  'evening-glam': {
+    id: 'evening-glam',
+    name: 'Evening Glam',
+    icon: 'sparkle',
+    baseCost: 1400,
+    bonus: 10,
+    tagline: 'Red-carpet allure · +10 Allure',
+    description: 'Turn heads at lounges and late-night dates.',
+  },
+  'resort-luxe': {
+    id: 'resort-luxe',
+    name: 'Resort Luxe',
+    icon: 'sun',
+    baseCost: 1800,
+    bonus: 12,
+    tagline: 'Poolside glamour · +12 Allure',
+    description: 'Sun-kissed resort styling that boosts fan appeal.',
+  },
+  'late-night-chic': {
+    id: 'late-night-chic',
+    name: 'Late-Night Chic',
+    icon: 'fire',
+    baseCost: 2200,
+    bonus: 15,
+    tagline: 'Bold after-hours look · +15 Allure',
+    description: 'Maximum allure for chemistry, tips, and VIP rooms.',
   },
 };
 

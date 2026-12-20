@@ -74,7 +74,8 @@ export function introduceBasketballTeam(life: Life) {
     const existing = known && findContact(life, known);
     if (existing && existing.alive && existing.city === teamOrg.city) continue;
 
-    const base = `npc-basketball-${teamOrg.id}-${role}`;
+    const safeTeam = teamOrg.id.replace(/[^a-z0-9-]+/gi, '-');
+    const base = `npc-basketball-${safeTeam}-${role}`;
     let id = base;
     let person = findContact(life, id);
     for (let suffix = 2; person && (!person.alive || person.city !== teamOrg.city); suffix++) {
@@ -110,11 +111,15 @@ export function basketballCoachFeedback(life: Life, approach: 'listen' | 'push-b
   const profile = registerBasketballPlayer(life, contract);
   team.feedbackYear = life.year;
   const fatigue = profile.fitness < 52;
-  const trustDelta = approach === 'listen' ? (fatigue ? 3 : 2) : -3;
+  const pushLeverage = profile.overall * .45 + profile.reputation * .25 + contract.performance * .20 +
+    (profile.role === 'key-player' ? 10 : profile.role === 'starter' ? 4 : -4) - (fatigue ? 12 : 0);
+  const pushWon = approach === 'push-back' &&
+    pushLeverage + npcRandom(life, `basketball-coach-push:${life.year}:${contract.organization}`).integer(-10, 10) >= 68;
+  const trustDelta = approach === 'listen' ? (fatigue ? 3 : 2) : pushWon ? 2 : -3;
   const trust = Math.round(clamp(profile.trust + trustDelta));
   state!.professional!.coach = { ...state!.professional!.coach!, trust };
-  coach.bond.trust = Math.round(clamp(coach.bond.trust + (approach === 'listen' ? 2 : -2)));
-  if (approach === 'listen') {
+  coach.bond.trust = Math.round(clamp(coach.bond.trust + (approach === 'listen' || pushWon ? 2 : -2)));
+  if (approach === 'listen' || pushWon) {
     coach.bond.respect = Math.round(clamp(coach.bond.respect + 2));
   } else {
     coach.bond.resentment = Math.round(clamp(coach.bond.resentment + 3));
@@ -122,14 +127,17 @@ export function basketballCoachFeedback(life: Life, approach: 'listen' | 'push-b
   const topic = fatigue
     ? 'pointed out that my conditioning needed work'
     : `reviewed my play in a ${basketballRoleLabels[profile.role].toLowerCase()} role`;
+  const responseText = approach === 'listen'
+    ? 'I took the notes seriously and committed to applying them in practice.'
+    : pushWon
+      ? 'I stood my ground with my on-court production, and the coach respected my confidence.'
+      : 'I pushed back on the critique, leaving tension to resolve on the court.';
   recordNotice(
     life,
     'career',
     'Coach feedback',
-    `${coach.name} ${topic}. ${approach === 'listen'
-      ? 'I took the notes seriously and committed to applying them in practice.'
-      : 'I pushed back on the critique, leaving tension to resolve on the court.'}`,
-    { stress: approach === 'listen' ? -1 : 2 },
+    `${coach.name} ${topic}. ${responseText}`,
+    { stress: approach === 'listen' || pushWon ? -1 : 2 },
   ).meter = { label: 'Coach Trust', value: trust, change: trust - profile.trust };
   return null;
 }

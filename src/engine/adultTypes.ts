@@ -46,6 +46,13 @@ export type SugarRole = typeof sugarRoles[number];
 export const sugarEndReasons = ['mutual', 'neglect', 'drama', 'exposed', 'broke', 'died'] as const;
 export type SugarEndReason = typeof sugarEndReasons[number];
 
+export const allureStyles = ['evening-glam', 'resort-luxe', 'late-night-chic'] as const;
+export type AllureStyleId = typeof allureStyles[number];
+
+export const adultDramaKinds = ['fwb-feelings', 'creator-stigma'] as const;
+export type AdultDramaKind = typeof adultDramaKinds[number];
+export type AdultDramaChoice = 'primary' | 'secondary' | 'dismiss';
+
 export type SugarArrangement = {
   person: string;
   role: SugarRole;
@@ -63,6 +70,7 @@ export type AdultState = {
   fwb: FwbRecord[];
   creator?: SubscriptionCreatorState;
   sugar: SugarArrangement[];
+  allure?: { style: AllureStyleId; bonus: number; year: number };
   annual?: {
     year: number;
     fwbSearches: number;
@@ -90,4 +98,6 @@ export type AdultAction =
   | { type: 'adult-sugar-start'; role: SugarRole }
   | { type: 'adult-sugar-date'; person: string; upscale?: boolean }
   | { type: 'adult-sugar-gift'; person: string }
-  | { type: 'adult-sugar-end'; person: string };
+  | { type: 'adult-sugar-end'; person: string }
+  | { type: 'adult-allure-style'; style: AllureStyleId }
+  | { type: 'respond-adult-drama'; entry: number; choice: AdultDramaChoice };

@@ -58,6 +58,7 @@ import { validateLegacy } from './legacyCodec.ts';
 import { validateBusiness } from './businessCodec.ts';
 import { validateFame } from './fameCodec.ts';
 import { validateAdult } from './adultCodec.ts';
+import { validateCombat } from './combatCodec.ts';
 import { maxLegacyYear } from '../engine/legacyTypes.ts';
 
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -124,6 +125,11 @@ function validHealthAndNotices(life: Life) {
          records?.some((item) => item.patient === playerPatient && item.caseId === details.caseId)));
     if (details.kind === 'casual-followup') return typeof details.person === 'string' && life.character.age >= 18 &&
       (contacts.get(details.person)?.age ?? 0) >= 18 && bounded(details.enjoyment);
+    if (details.kind === 'adult-drama') return life.character.age >= 21 &&
+      (details.drama === 'fwb-feelings'
+        ? typeof details.person === 'string' && contacts.has(details.person)
+        : details.drama === 'creator-stigma' && details.person === undefined);
+    if (details.kind === 'fame-crisis') return Boolean(life.fame);
     if (details.kind === 'death') {
       if (typeof details.person !== 'string' || typeof details.role !== 'string' || !details.role.trim() || details.role.length > 64 ||
         typeof details.cause !== 'string' || !details.cause.trim() || details.cause.length > 100) return false;
@@ -376,6 +382,7 @@ export function decodeLife(json: string): Life {
   if (!validateBusiness(life)) throw new Error('This saved life has invalid business or company data.');
   if (!validateFame(life)) throw new Error('This saved life has invalid fame or entertainment data.');
   if (!validateAdult(life)) throw new Error('This saved life has invalid 21+ adult lifestyle data.');
+  if (!validateCombat(life)) throw new Error('This saved life has invalid combat sports data.');
   const retired = life.career.retiredYear;
   if (retired !== null) {
     const sameYearMove = life.international?.moves.find(({ year }) => year === retired);

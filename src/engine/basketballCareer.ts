@@ -6,6 +6,7 @@ import {
 import type { BasketballPosition, BasketballTeam } from '../data/basketballWorld.ts';
 import { countryOf } from '../data/geography.ts';
 import { localBasketballTeam, professionalSports } from '../data/professionalSports.ts';
+import { hasTalent } from '../data/talents.ts';
 import { money } from '../i18n/en.ts';
 import { summarizeBasketballAchievements } from './basketballCompetitions.ts';
 import {
@@ -90,7 +91,7 @@ export function basketballPrime(life: Pick<Life, 'seed'>) {
 function basketballTrajectory(life: Life) {
   const aptitude = skillAt(life, basketball.skill).aptitude;
   const random = skillRandom(life.seed, 'basketball-trajectory');
-  const ceiling = round(cap(67 + aptitude * .28 + (life.character.talent === 'athletic' ? 4 : 0) + random.integer(-5, 5), 65, 96));
+  const ceiling = round(cap(67 + aptitude * .28 + (hasTalent(life, 'sports') ? 6 : 0) + random.integer(-5, 5), 65, 96));
   const declineRate = .85 + random.next() * .40;
   return { ceiling, declineRate };
 }
@@ -154,12 +155,11 @@ export function basketballRecruitment(life: Life, team: BasketballTeam) {
 
 function seedBasketballAttributes(life: Life, position: BasketballPosition): BasketballAttributes {
   const { athleticism, health, discipline, smarts } = life.character.attributes;
-  const { talent } = life.character;
   const form = basketballReadiness(life);
   const aptitude = skillAt(life, basketball.skill).aptitude;
   const shared = form.skill * .54 + discipline * .13 + health * .08 +
     Math.min(5, form.schoolYears + form.competitions / 2 + form.experience / 150) +
-    (aptitude - 55) * .08 + (talent === 'athletic' ? 3 : 0);
+    (aptitude - 55) * .08 + (hasTalent(life, 'sports') ? 5 : 0);
   const signals: Record<BasketballAttribute, number> = {
     finishing: athleticism * .65 + discipline * .35,
     shooting: discipline * .60 + smarts * .40,
@@ -371,7 +371,7 @@ export function performBasketballTraining(life: Life, participationIssue: string
   if (failed) return failed;
 
   const target = focusTargetAttribute(profile.position, profile.attributes, focus);
-  const { age, attributes: stats, talent } = life.character;
+  const { age, attributes: stats } = life.character;
   const prime = basketballPrime(life);
   const { ceiling } = basketballTrajectory(life);
   const session = basketballTrainingSessions(life);
@@ -389,7 +389,7 @@ export function performBasketballTraining(life: Life, participationIssue: string
   } else {
     const headroom = Math.max(.08, (ceiling - before) / Math.max(25, ceiling - 40));
     const curve = before >= 75 ? (1 - before / 104) ** 1.35 : (1 - before / 112) ** .78;
-    const potential = (1.35 + skill * .011 + stats.discipline * .009 + stats.athleticism * .004 + Number(talent === 'athletic') * .28) *
+    const potential = (1.35 + skill * .011 + stats.discipline * .009 + stats.athleticism * .004 + Number(hasTalent(life, 'sports')) * .42) *
       (.45 + profile.fitness * .006) * (age < prime.from ? 1.14 : Math.max(.46, 1 - Math.max(0, age - prime.to) * .05)) *
       (focus ? 1 : .75) * curve * Math.min(1.15, .35 + headroom * .85) / (1 + session * .22);
     const gain = before >= ceiling ? Number(random.next() < potential * .18) : Math.floor(potential) + Number(random.next() < potential % 1);
@@ -724,10 +724,18 @@ export function settleBasketballSeason(
     ...(earnings > 0 ? { receipt } : {}),
   });
   settleNationalBasketball(life, international);
+  const seasonHonors = [...(basketballCompetitions?.achievements ?? []), ...(international?.achievements ?? [])];
   summarizeBasketballAchievements(life, [
     { entries: basketballCompetitions?.achievements ?? [], country: team.country },
     ...(international ? [{ entries: international.achievements, country: international.country }] : []),
   ]);
+  if (life.fame && seasonHonors.length) {
+    const fameBoost = Math.min(18, seasonHonors.reduce((sum, entry) =>
+      sum + (entry.title === 'mvp' || entry.title === 'finals-mvp' ? 8 : entry.category === 'team' || entry.category === 'medal' ? 5 : 3), 0));
+    life.fame.fame = clamp(life.fame.fame + fameBoost);
+    life.fame.hype = clamp(life.fame.hype + Math.min(15, fameBoost));
+    life.fame.publicImage = clamp(life.fame.publicImage + Math.min(6, Math.ceil(fameBoost / 3)));
+  }
   contract.performance = season.performance;
   if (career.basketball) delete career.basketball.training;
   if (expires) closeActiveContract(life, 'expired');

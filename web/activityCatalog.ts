@@ -5,7 +5,7 @@ import type { Life } from '../src/engine/types';
 import type { Emoji } from '../src/theme/tokens';
 import type { GamePage } from './playPages';
 
-type ActivityMenuEntry = {
+export type ActivityMenuEntry = {
   id: string;
   title: string;
   description: string;
@@ -16,7 +16,36 @@ type ActivityMenuEntry = {
 
 const notInPrison = (life: Life) => !activePrison(life);
 
+export const defaultFavoriteActivityIds: readonly string[] = ['fame', 'love', 'mind-body', 'pets', 'salon-spa'];
+const favoriteStorageKey = 'mortal.favoriteActivities';
+
+export function loadFavoriteActivities(): string[] {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(favoriteStorageKey) : null;
+    if (!raw) return [...defaultFavoriteActivityIds];
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.every((item) => typeof item === 'string')) {
+      return parsed;
+    }
+  } catch {
+    // Ignore storage read errors in restricted environments.
+  }
+  return [...defaultFavoriteActivityIds];
+}
+
+export function saveFavoriteActivities(ids: readonly string[]): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(favoriteStorageKey, JSON.stringify([...new Set(ids)]));
+    }
+  } catch {
+    // Ignore storage write errors in restricted environments.
+  }
+}
+
 export const activityCatalog: readonly ActivityMenuEntry[] = [
+  { id: 'fame', title: 'Fame', description: 'Manage your fame', icon: 'star', route: 'fame',
+    visible: (life) => notInPrison(life) && ((life.fame?.fame ?? 0) > 0 || !!life.fame) },
   { id: 'accessories', title: 'Accessories', description: 'Change what you wear', icon: 'hat', route: 'accessories',
     visible: (life) => notInPrison(life) && (life.character.age >= 1 || hasVisionPrescription(life)) },
   { id: 'adoption', title: 'Adoption', description: 'Meet children available for adoption', icon: 'adoption', route: 'adoption',

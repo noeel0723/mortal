@@ -1,4 +1,5 @@
-import { backgrounds, legacyCities, country, defaultBirthYear, firstBirthYear, genders, givenNames, lastBirthYear, surnames, talents } from '../data/veyra.ts';
+import { backgrounds, legacyCities, country, defaultBirthYear, firstBirthYear, genders, givenNames, lastBirthYear, surnames, talents, validTalents } from '../data/veyra.ts';
+import { isSpecialTalent, specialTalentSpecs } from '../data/talents.ts';
 import { birthLocation, countries, countryCities, countryOf, isCity, residenceLocation } from '../data/geography.ts';
 import type { CountryId } from '../data/geography.ts';
 import { culturalNames } from '../data/npcNames.ts';
@@ -30,7 +31,7 @@ const occupations = {
   'middle-income': ['Bookkeeper', 'School administrator', 'Survey technician'],
   affluent: ['Architect', 'Research director', 'Clinic manager'],
 } as const;
-const aptitude: Record<NonNullable<ProfileInput['talent']>, Stat> = {
+const legacyAptitude: Record<'academic' | 'athletic' | 'creative' | 'social', Stat> = {
   academic: 'smarts', athletic: 'athleticism', creative: 'creativity', social: 'charisma',
 };
 
@@ -49,7 +50,7 @@ export function validateProfile(profile: ProfileInput, nameCity?: ProfileInput['
   if (!Number.isInteger(profile.birthYear) || profile.birthYear < firstBirthYear || profile.birthYear > upperBirthYear) {
     return `Choose a birth year between ${firstBirthYear} and ${upperBirthYear}.`;
   }
-  if (!genders.includes(profile.gender) || !backgrounds.includes(profile.background) || (profile.talent !== null && !talents.includes(profile.talent))) {
+  if (!genders.includes(profile.gender) || !backgrounds.includes(profile.background) || (profile.talent !== null && !validTalents.includes(profile.talent))) {
     return 'Choose valid options for your new life.';
   }
   if (profile.appearance !== undefined && !validFace(profile.appearance)) return 'Choose valid facial features and hair.';
@@ -73,7 +74,7 @@ export function createLife(seed: number, profile?: ProfileInput, randomGenders: 
     city: random.pick(legacyCities),
     background: random.pick(backgrounds),
     birthYear: defaultBirthYear,
-    talent: random.next() < .45 ? random.pick(talents) : null,
+    talent: random.next() < .60 ? random.pick(talents) : null,
     ...(randomCity && { city: randomCity, country: countries[randomCountry].name }),
     ...(randomIdentity && { firstName: randomIdentity.firstName, lastName: randomIdentity.lastName }),
   };
@@ -119,7 +120,17 @@ export function createLife(seed: number, profile?: ProfileInput, randomGenders: 
     athleticism: random.integer(31, 64), creativity: random.integer(32, 66),
     stress: random.integer(5, 15), energy: 100, reputation: 0,
   };
-  if (input.talent) attributes[aptitude[input.talent]] += 12;
+  if (input.talent) {
+    if (isSpecialTalent(input.talent)) {
+      const boost = specialTalentSpecs[input.talent].startingBoost;
+      for (const [stat, delta] of Object.entries(boost) as [Stat, number][]) {
+        attributes[stat] = Math.min(100, attributes[stat] + delta);
+      }
+    } else {
+      const key = legacyAptitude[input.talent];
+      attributes[key] = Math.min(100, attributes[key] + 12);
+    }
+  }
   if (input.background === 'affluent') attributes.smarts += 4;
   if (input.background === 'working-class') attributes.discipline += 4;
   const personality = random.pick(['curious', 'steady', 'outgoing', 'thoughtful'] as const);
