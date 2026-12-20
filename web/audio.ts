@@ -138,7 +138,10 @@ export function sfxForAction(action: Action, previous: Life, next: Life): SfxCue
     action.type === 'social-media-post' ||
     action.type === 'social-media-verify' ||
     action.type === 'house-use-amenity' ||
-    action.type === 'vehicle-ride-together'
+    action.type === 'vehicle-ride-together' ||
+    action.type === 'politics-policy' ||
+    action.type === 'politics-rally' ||
+    action.type === 'politics-media'
   ) return 'positive';
   if (
     action.type === 'buy-asset' ||
@@ -164,7 +167,8 @@ export function sfxForAction(action: Action, previous: Life, next: Life): SfxCue
     action.type === 'adult-sugar-gift' ||
     action.type === 'adult-allure-style' ||
     action.type === 'combat-fight' ||
-    action.type === 'social-media-promote'
+    action.type === 'social-media-promote' ||
+    action.type === 'politics-run'
   ) {
     return 'money';
   }

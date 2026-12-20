@@ -35,6 +35,7 @@ import type { FameAction, FameState } from './fameTypes.ts';
 import type { AdultAction, AdultDramaKind, AdultState } from './adultTypes.ts';
 import type { CombatAction, CombatState } from './combatTypes.ts';
 import type { SocialMediaAction, SocialMediaState } from './socialMediaTypes.ts';
+import type { PoliticalDilemmaKind, PoliticsAction, PoliticsState } from './politicsTypes.ts';
 import type { WalkPlan } from './wellbeing.ts';
 import type { Emoji } from '../theme/tokens.ts';
 import type { City, CityId, Country, CountryId } from '../data/geography.ts';
@@ -153,6 +154,7 @@ export type CasualDetails = { kind: 'casual-followup'; person: string; enjoyment
 export type AdultDramaDetails = { kind: 'adult-drama'; drama: AdultDramaKind; person?: string };
 export type FameCrisisDetails = { kind: 'fame-crisis' };
 export type SportsAwardDetails = { kind: 'sports-award'; sport: 'football' | 'basketball' | 'combat'; award: string; value: number };
+export type PoliticsDilemmaDetails = { kind: 'politics-dilemma'; dilemma: PoliticalDilemmaKind };
 export type PetInteractionDetails = {
   kind: 'pet-interaction';
   pet: string;
@@ -167,7 +169,7 @@ export type NoticeContext = {
 };
 export type LifeNotice = { entry: number; title: string; meter?: ResultMeter; relationships?: RelationshipResult[];
   context?: NoticeContext;
-  details?: DeathDetails | EnjoymentDetails | FamilyDetails | CasualDetails | AdultDramaDetails | FameCrisisDetails | SportsAwardDetails | PetInteractionDetails | { kind: 'medical-care'; caseId: string } };
+  details?: DeathDetails | EnjoymentDetails | FamilyDetails | CasualDetails | AdultDramaDetails | FameCrisisDetails | SportsAwardDetails | PoliticsDilemmaDetails | PetInteractionDetails | { kind: 'medical-care'; caseId: string } };
 export type DeathResponse = 'honor' | 'skip' | 'surprise';
 export type EventChoiceResolution = {
   outcome: string;
@@ -240,6 +242,7 @@ export type Life = {
   adult?: AdultState;
   combat?: CombatState;
   socialMedia?: SocialMediaState;
+  politics?: PoliticsState;
   journal: JournalEntry[];
   notices: LifeNotice[];
   illnesses: IllnessCase[];
@@ -310,4 +313,5 @@ export type Action =
   | FameAction
   | AdultAction
   | CombatAction
-  | SocialMediaAction;
+  | SocialMediaAction
+  | PoliticsAction;

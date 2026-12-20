@@ -8,11 +8,7 @@ import type { SchoolClubId } from './schoolClubs.ts';
 export const sportsDirectory = [
   { id: 'football', name: 'Football', skill: 'football' },
   { id: 'basketball', name: 'Basketball', skill: 'basketball' },
-  { id: 'tennis', name: 'Tennis', skill: 'tennis' },
-  { id: 'volleyball', name: 'Volleyball', skill: 'volleyball' },
   { id: 'combat', name: 'Combat Sports', skill: 'martial-arts' },
-  { id: 'swimming', name: 'Swimming', skill: 'swimming' },
-  { id: 'athletics', name: 'Athletics', skill: 'running' },
 ] as const satisfies readonly { id: string; name: string; skill: SkillId }[];
 
 const football = {

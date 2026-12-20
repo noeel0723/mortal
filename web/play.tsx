@@ -12,6 +12,7 @@ import { careerCard } from '../src/careerView';
 import { currentSportsContract } from '../src/engine/sportsTypes';
 import { activeCompany } from '../src/engine/business';
 import { activeCombatCareer } from '../src/engine/combat';
+import { activePoliticalOffice } from '../src/engine/politics';
 import { activeFameTrack, famousRoleLabel, isOfficiallyFamous } from '../src/engine/fame';
 import { countries, countryOf } from '../src/data/geography';
 import { CountryFlag } from './countryFlag';
@@ -55,8 +56,10 @@ function Profile({ life, open }: { life: Life; open: () => void }) {
   const countryName = countries[countryId].name;
   const talentSpec = talentSpecFor(character.talent);
   const famous = !incarcerated && !hospitalized && isOfficiallyFamous(life);
+  const politicalOffice = activePoliticalOffice(life);
   const status = incarcerated ? 'In custody' : hospitalized ? 'Hospitalized' :
     famous ? famousRoleLabel(life) :
+    politicalOffice ? politicalOffice.title :
     (life.career.current || currentSportsContract(life) || activeCombatCareer(life) || activeCompany(life) || activeFameTrack(life)) && !life.academic.enrollment ? careerCard(life).title :
     isSchoolStage(life.academic.enrollment?.level) ? `${education} student` : education;
   return (

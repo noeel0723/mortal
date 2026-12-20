@@ -1007,6 +1007,40 @@ export function eventPopup(life: Life): EventPopup | undefined {
       ],
     };
   }
+  if (notice.details?.kind === 'politics-dilemma') {
+    const { dilemma } = notice.details;
+    const actions: EventPopup['actions'] = dilemma === 'bribe'
+      ? [
+        { label: 'Pocket the bribe quietly', icon: 'bank', action: { type: 'politics-dilemma', dilemma, choice: 'primary' } },
+        { label: 'Report to authorities', icon: 'court', action: { type: 'politics-dilemma', dilemma, choice: 'secondary' } },
+        { label: 'Refuse and walk away', icon: 'decline', action: { type: 'politics-dilemma', dilemma, choice: 'tertiary' } },
+      ]
+      : dilemma === 'conflict-of-interest'
+        ? [
+          { label: 'Recuse from related tenders', icon: 'accept', action: { type: 'politics-dilemma', dilemma, choice: 'primary' } },
+          { label: 'Quietly steer contract to my firm', icon: 'bank', action: { type: 'politics-dilemma', dilemma, choice: 'secondary' } },
+          { label: 'Defend my dual role on TV', icon: 'megaphone', action: { type: 'politics-dilemma', dilemma, choice: 'tertiary' } },
+        ]
+        : dilemma === 'crisis'
+          ? [
+            { label: 'Approve emergency relief', icon: 'health', action: { type: 'politics-dilemma', dilemma, choice: 'primary' } },
+            { label: 'Form an economic committee', icon: 'work', action: { type: 'politics-dilemma', dilemma, choice: 'secondary' } },
+            { label: 'Blame the opposition', icon: 'megaphone', action: { type: 'politics-dilemma', dilemma, choice: 'tertiary' } },
+          ]
+          : [
+            { label: 'Fight the removal vote', icon: 'court', action: { type: 'politics-dilemma', dilemma, choice: 'primary' } },
+            { label: 'Resign before the vote', icon: 'exit', action: { type: 'politics-dilemma', dilemma, choice: 'secondary' } },
+          ];
+    return {
+      presentation: 'decision',
+      key: `notice-${notice.entry}`,
+      title: notice.title,
+      titleIcon: dilemma === 'bribe' ? 'bank' : dilemma === 'impeachment' ? 'court' : 'leadership',
+      text: entry.text,
+      category: { label: 'Politics', icon: 'court' },
+      actions,
+    };
+  }
   if (notice.title === 'Famous') {
     const fameValue = notice.meter?.value ?? life.fame?.fame ?? 25;
     return {

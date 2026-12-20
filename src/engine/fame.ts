@@ -76,6 +76,7 @@ export function famousRoleLabel(life: Life): string {
   if (track === 'musician') return 'Famous Musician';
   if (track === 'actor') return 'Famous Actor';
   if (track === 'creator') return 'Famous Creator';
+  if (life.politics?.active) return 'Famous Politician';
   if (activeCompany(life)) return 'Famous CEO';
   const totalSocial = Object.values(life.socialMedia?.accounts ?? {}).reduce((sum, acc) => sum + (acc ? acc.followers : 0), 0);
   if (totalSocial >= 50_000) return 'Famous Influencer';
@@ -90,6 +91,7 @@ export function famousAnnouncementText(life: Life): string {
     case 'Famous Musician': return 'You are officially a famous musician!';
     case 'Famous Actor': return 'You are officially a famous actor!';
     case 'Famous Creator': return 'You are officially a famous creator!';
+    case 'Famous Politician': return 'You are officially a famous politician!';
     case 'Famous CEO': return 'You are officially a famous CEO!';
     case 'Famous Influencer': return 'You are officially a famous influencer!';
     default: return 'You are officially famous!';

@@ -117,6 +117,7 @@ import { advanceFame, cloneFame, maybeAnnounceOfficialFame, performFameAction } 
 import { advanceAdultLife, cloneAdult, performAdultAction } from './adultLife.ts';
 import { advanceCombat, cloneCombat, performCombatAction } from './combat.ts';
 import { advanceSocialMedia, cloneSocialMedia, performSocialMediaAction } from './socialMedia.ts';
+import { advancePolitics, clonePolitics, closePoliticsOnDeath, performPoliticsAction } from './politics.ts';
 import { respondSportsAward } from './sportsAwards.ts';
 import { stats } from './types.ts';
 import type { Action, Contact, Effect, Life, LifeEvent, LifeNotice } from './types.ts';
@@ -297,6 +298,7 @@ function finishLifeYear(life: Life, cause: string) {
   endEmployment(life, 'died');
   endSportsOnDeath(life);
   closeBusinessOnDeath(life);
+  closePoliticsOnDeath(life);
   deliverPregnancies(life);
   advanceAdoption(life);
   syncPetOwners(life);
@@ -389,6 +391,7 @@ function ageUp(life: Life) {
   advanceAdultLife(life);
   advanceCombat(life);
   advanceSocialMedia(life);
+  advancePolitics(life);
   progressWorlds(life);
   // Tier 4 — Essential Care (medical treatment plans/coverage & pet care) before non-essential obligations.
   const activeInjuryBefore = activeFootballInjury(life);
@@ -908,6 +911,16 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       if (issue) return { error: issue };
       break;
     }
+    case 'politics-run':
+    case 'politics-policy':
+    case 'politics-rally':
+    case 'politics-media':
+    case 'politics-resign':
+    case 'politics-dilemma': {
+      const issue = performPoliticsAction(life, action);
+      if (issue) return { error: issue };
+      break;
+    }
     case 'dating-profile': {
       const issue = updateDatingProfile(life, action.profile);
       if (issue) return { error: issue };
@@ -1264,6 +1277,7 @@ function structuredCloneLife(life: Life): Life {
     ...(life.adult ? { adult: cloneAdult(life.adult) } : {}),
     ...(life.combat ? { combat: cloneCombat(life.combat) } : {}),
     ...(life.socialMedia ? { socialMedia: cloneSocialMedia(life.socialMedia) } : {}),
+    ...(life.politics ? { politics: clonePolitics(life.politics) } : {}),
     ...(life.travel ? { travel: { ...life.travel, ...(life.travel.passports ? { passports: { ...life.travel.passports } } : {}), history: [...life.travel.history],
       ...(life.travel.passportHistory ? { passportHistory: [...life.travel.passportHistory] } : {}) } } : {}),
     ...(life.international ? { international: { ...life.international, archivedWorlds: { ...life.international.archivedWorlds },
