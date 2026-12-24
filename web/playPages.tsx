@@ -153,7 +153,7 @@ import { legacyInfo } from '../src/engine/legacy';
 import { BusinessHistoryPage, BusinessPage, businessPageTitles, BusinessReportsPage, FoundBusinessPage } from './businessPages';
 import { activeCompany, playerBusinessEquity } from '../src/engine/business';
 import { FamePage, famePageTitles } from './famePages';
-import { activeFameTrack } from '../src/engine/fame';
+import { activeFameTrack, isOfficiallyFamous } from '../src/engine/fame';
 import { AdultHubPage, adultPageTitles, PersonAdultSection } from './adultPages';
 import { activeFwbList } from '../src/engine/adultLife';
 import { CombatCareerPage, combatPageTitles } from './combatPages';
@@ -168,6 +168,7 @@ import { activeService, serviceHeadline } from '../src/engine/service';
 import { LuxuryPage, luxuryPageTitles } from './luxuryPages';
 import { activeLuxuryAssets, luxuryFleetValue } from '../src/engine/luxury';
 import { RoyaltyPage, royaltyPageTitles } from './royaltyPages';
+import { BrandEmpirePage, brandEmpirePageTitles } from './brandEmpirePages';
 import { activeRoyalty, royalDisplayTitle } from '../src/engine/royalty';
 import { RibbonBanner } from './cemeteryPages';
 
@@ -319,6 +320,7 @@ export const pageTitles = {
   ...servicePageTitles,
   ...luxuryPageTitles,
   ...royaltyPageTitles,
+  ...brandEmpirePageTitles,
   summary: 'Life Summary',
 } as const;
 
@@ -548,6 +550,7 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'international-vacation': 'vacation',
   'vacation-destination': 'international-vacation',
   'travel-history': 'vacation',
+  'brand-empire': 'activities',
   settings: 'menu',
   achievements: 'menu',
 };
@@ -3022,6 +3025,13 @@ function ActivitiesDirectory({ life, mature, go }: { life: Life; mature: boolean
 
   const visibleEntries: ActivityMenuEntry[] = [
     ...activityCatalog.filter(({ visible }) => visible?.(life) ?? true),
+    ...(isOfficiallyFamous(life) || (life.brandEmpire?.deals.some((d) => d.active) || life.brandEmpire?.brands.some((b) => b.active)) ? [{
+      id: 'brand-empire',
+      title: 'Fame & Brand Empire',
+      description: 'Brand ambassador deals, personal lines & PR',
+      icon: 'star' as const,
+      route: 'brand-empire' as const,
+    }] : []),
     ...(life.character.age >= 18 ? [{
       id: 'luxury',
       title: 'Luxury Lifestyle',
@@ -3083,6 +3093,7 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
   const partnerCinemaRound = useRef(0);
   const [relationshipSelection, setRelationshipSelection] = useState<{ person: string; kind: RelationshipDialogKind; round: number }>();
   const [loveConfirm, setLoveConfirm] = useState<{ person: string; item: InteractionRow }>();
+  const [askPrenup, setAskPrenup] = useState(false);
   const [careConfirm, setCareConfirm] = useState<{ person: string; item: InteractionRow }>();
   const giftRound = useRef(0);
   const [giftShop, setGiftShop] = useState<{ person: string; round: number }>();
@@ -4067,6 +4078,7 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
             isDivorce ? `File for divorce from ${contact.name}? Joint savings and dependent care arrangements will be finalized.` :
             isBreakup ? `End your relationship with ${contact.name}? Your shared history will remain in Relationship History.` :
             `Sit down with ${contact.name} to talk honestly about what you both want for the future.`;
+          const currentRomance = romanceFor(life, contact.id);
           const rows = isWedding ? [
             { label: 'Ceremony', value: money(weddingFee) },
             ...(registrationFee > 0 ? [{ label: 'Marriage registration', value: money(registrationFee) }] : []),
@@ -4074,22 +4086,31 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
             { label: 'Your Balance', value: money(character.bank) },
           ] : isDivorce ? [
             { label: 'Divorce filing fee', value: divorceFee > 0 ? money(divorceFee) : 'Free' },
+            { label: 'Prenup', value: currentRomance?.prenup?.signed ? 'Signed (assets protected)' : 'None (assets at risk)' },
             { label: 'Your Balance', value: money(character.bank) },
           ] : [];
-          const confirmLabel = isWedding ? 'Get Married' : isPropose ? 'Propose Marriage' :
+          const confirmLabel = isWedding ? (askPrenup ? 'Get Married (With Prenup)' : 'Get Married') : isPropose ? 'Propose Marriage' :
             isDivorce ? 'Confirm Divorce' : isBreakup ? 'End Relationship' : 'Discuss the Future';
           return <DetailDialog title={isWedding ? label : isDivorce ? 'Divorce' : isBreakup ? 'Break Up' : label}
             description={prompt} mode="confirmation"
-            eventCategory="Love" titleIcon={<Icon name={icon} />} onDismiss={() => setLoveConfirm(undefined)}
+            eventCategory="Love" titleIcon={<Icon name={icon} />} onDismiss={() => { setAskPrenup(false); setLoveConfirm(undefined); }}
             identity={<div className="detail-identity gift-identity">
               <Portrait appearance={contact.appearance} age={contact.age} gender={contact.gender} focusFace label={`Portrait of ${contact.name}`} />
               <div><strong>{contact.name}</strong><p>{contactRole(contact, life)}</p></div>
             </div>}>
             {rows.length > 0 && <div className="dating-dialog-summary"><Rows items={rows} /></div>}
+            {isWedding && (
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, margin: '8px 0 4px', cursor: 'pointer' }}>
+                <input type="checkbox" checked={askPrenup} onChange={(e) => setAskPrenup(e.target.checked)} />
+                <span>Require a Prenuptial Agreement (protects premarital assets)</span>
+              </label>
+            )}
             <div className="vehicle-confirm-actions">
               <Button icon={icon} kind={isBreakup || isDivorce ? 'danger' : 'primary'} disabled={busy} onClick={() => {
+                const dispatchedAction = isWedding && askPrenup ? { ...action, requirePrenup: true } : action;
+                setAskPrenup(false);
                 setLoveConfirm(undefined);
-                void dispatch(action);
+                void dispatch(dispatchedAction);
               }}>{confirmLabel}</Button>
             </div>
           </DetailDialog>;
@@ -4543,6 +4564,8 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
       return <LuxuryPage life={life} />;
     case 'royalty':
       return <RoyaltyPage life={life} />;
+    case 'brand-empire':
+      return <BrandEmpirePage life={life} />;
     case 'adult-hub':
       return <AdultHubPage life={life} go={go} />;
     case 'summary': {

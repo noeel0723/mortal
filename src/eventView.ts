@@ -887,6 +887,59 @@ export function eventPopup(life: Life): EventPopup | undefined {
       };
     }
   }
+  if (detail?.kind === 'divorce-settlement') {
+    const pending = life.social.pendingDivorce;
+    const person = findContact(life, detail.person);
+    const unavailable = Boolean(life.character.causeOfDeath || !pending || pending.person !== detail.person);
+    const retainer = pending ? Math.max(150_000, Math.round(pending.claim * 0.06)) : 0;
+    return {
+      key: `notice-${notice.entry}`,
+      title: notice.title,
+      titleIcon: 'court',
+      text: entry.text,
+      category: { label: 'Divorce Settlement', icon: 'court' as const },
+      ...(person && {
+        special: 'match' as const,
+        portrait: {
+          gender: person.gender,
+          appearance: person.appearance,
+          name: person.name,
+          age: person.age,
+          role: `${en.age(person.age)} · Former Spouse`,
+        },
+      }),
+      ...(unavailable
+        ? { presentation: 'outcome' as const, dismiss }
+        : { presentation: 'decision' as const }),
+      actions: unavailable
+        ? [{ label: 'Continue', icon: 'next', action: dismiss }]
+        : [
+            { label: `Settle (${money(pending!.claim)})`, icon: 'bank', action: { type: 'divorce-settlement', choice: 'settle' }, tone: 'primary' },
+            { label: `Hire Elite Lawyer (${money(retainer)})`, icon: 'court', action: { type: 'divorce-settlement', choice: 'lawyer' } },
+            { label: 'Fight in Court', icon: 'warning', action: { type: 'divorce-settlement', choice: 'fight' }, tone: 'quiet' },
+          ],
+    };
+  }
+  if (detail?.kind === 'paparazzi-encounter') {
+    const unavailable = Boolean(life.character.causeOfDeath || !life.fame);
+    return {
+      key: `notice-${notice.entry}`,
+      title: notice.title,
+      titleIcon: 'star',
+      text: entry.text,
+      category: { label: 'Celebrity Press', icon: 'star' as const },
+      ...(unavailable
+        ? { presentation: 'outcome' as const, dismiss }
+        : { presentation: 'decision' as const }),
+      actions: unavailable
+        ? [{ label: 'Continue', icon: 'next', action: dismiss }]
+        : [
+            { label: 'Smile & Wave', icon: 'star', action: { type: 'brand-paparazzi', choice: 'smile' }, tone: 'primary' },
+            { label: 'Drop a Spicy Quote', icon: 'fire', action: { type: 'brand-paparazzi', choice: 'spicy-quote' } },
+            { label: 'Snap at Paparazzi', icon: 'warning', action: { type: 'brand-paparazzi', choice: 'snap' }, tone: 'quiet' },
+          ],
+    };
+  }
   if (detail?.kind === 'enjoyment') {
     const scores = detail.scores.map(({ person, value }) => ({
       key: person,

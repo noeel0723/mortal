@@ -64,8 +64,20 @@ type NpcStudyPricing = { tuition: number; room: number };
 export type NpcEducationFunding = { cost: number; scholarship: number; savings: number; family: { person: string; amount: number }[]; pricing?: NpcStudyPricing };
 export const activeRomanceStatuses = ['dating', 'committed', 'engaged', 'married'] as const;
 export const romanceStatuses = ['getting-to-know', 'interest', ...activeRomanceStatuses, 'contact-ended', 'broken-up', 'divorced', 'widowed'] as const;
+export type PrenupRecord = { signed: boolean; premaritalNetWorth: number; year: number };
+export type AlimonyObligation = { person: string; annualAmount: number; remainingYears: number };
+export type PendingDivorceSettlement = {
+  person: string;
+  claim: number;
+  alimonyAnnual: number;
+  alimonyYears: number;
+  fault: 'mutual' | 'betrayal';
+  hasPrenup: boolean;
+};
+export const divorceSettlementChoices = ['settle', 'lawyer', 'fight'] as const;
+export type DivorceSettlementChoice = typeof divorceSettlementChoices[number];
 export type Romance = { person: string; status: typeof romanceStatuses[number]; started: number; engagement: number | null;
-  wedding: number | null; ended: number | null; history: { year: number; text: string }[] };
+  wedding: number | null; ended: number | null; history: { year: number; text: string }[]; prenup?: PrenupRecord };
 export const socialEvents = ['social-dinner', 'social-time', 'social-proposal', 'social-support', 'social-school', 'social-finances',
   'social-dating-match', 'social-casual-match', 'social-affair', 'social-make-love', 'social-hookup', 'social-contact-hookup', 'social-threesome',
   'social-expectations', 'social-space', 'social-concern', 'social-reconnect', 'social-meeting', 'social-dating-discovery', 'social-protection', 'social-friendship',
@@ -101,6 +113,8 @@ export type SocialState = {
   jointTitles?: JointTitle[];
   custody?: Record<string, Custody>;
   adoption?: AdoptionApplication;
+  alimony?: AlimonyObligation[];
+  pendingDivorce?: PendingDivorceSettlement;
 };
 export const paidRomanticActivities = ['date', 'dinner', 'movie'] as const;
 export type PaidRomanticActivity = typeof paidRomanticActivities[number];
@@ -125,6 +139,7 @@ export type SocialAction =
   | ({ type: 'romance'; person: string } & ({ action: 'ask'; venue?: FirstDateVenue } |
     { action: PaidRomanticActivity; tier?: DateTier; film?: string } |
     { action: 'interest' | 'flirt' | 'propose' | 'breakup' | 'divorce' | 'support' | 'future' | 'apologize' }))
-  | { type: 'wedding'; person: string; plan: 'civil' | 'gathering' | 'celebration' }
+  | { type: 'wedding'; person: string; plan: 'civil' | 'gathering' | 'celebration'; requirePrenup?: boolean }
+  | { type: 'divorce-settlement'; choice: DivorceSettlementChoice }
   | { type: 'plan-child'; person: string; method: 'family' | 'adoption'; name?: string }
   | { type: 'parent-child'; person: string; action: typeof parentingActivities[number] };

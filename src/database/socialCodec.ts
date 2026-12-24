@@ -331,7 +331,9 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
       ![entry.engagement, entry.wedding, entry.ended].every((value) => value === null || (date(value) && value >= entry.started)) ||
       (entry.wedding !== null && (entry.engagement === null || entry.wedding < entry.engagement)) ||
       (entry.status === 'married' && entry.wedding === null) || (entry.status === 'engaged' && entry.engagement === null) ||
-      (['contact-ended', 'broken-up', 'divorced', 'widowed'].includes(entry.status) !== (entry.ended !== null))) return false;
+      (['contact-ended', 'broken-up', 'divorced', 'widowed'].includes(entry.status) !== (entry.ended !== null)) ||
+      (entry.prenup !== undefined && (!record(entry.prenup) || typeof entry.prenup.signed !== 'boolean' ||
+        !amount(entry.prenup.premaritalNetWorth) || !date(entry.prenup.year)))) return false;
     seen.add(entry.person);
     if ((entry.status === 'engaged' || entry.status === 'married') && ++commitments > 1) return false;
   }
@@ -341,6 +343,17 @@ export function validateSocial(life: Life, savedPerson: (value: unknown) => valu
     if (person.role === 'Grandparent' && !social.parents.self.some((id) => social.parents[id]?.includes(person.id))) return false;
   }
   if (social.romances.some(({ person, ended }) => ended === null && familyRelation(life, person))) return false;
+  if (social.alimony !== undefined) {
+    if (!Array.isArray(social.alimony) || social.alimony.length > 10 || !social.alimony.every((item) =>
+      record(item) && typeof item.person === 'string' && ids.has(item.person) &&
+      amount(item.annualAmount) && integer(item.remainingYears, 1, 20))) return false;
+  }
+  if (social.pendingDivorce !== undefined) {
+    const pd = social.pendingDivorce;
+    if (!record(pd) || typeof pd.person !== 'string' || !ids.has(pd.person) || !amount(pd.claim) ||
+      !amount(pd.alimonyAnnual) || !integer(pd.alimonyYears, 0, 20) ||
+      (pd.fault !== 'mutual' && pd.fault !== 'betrayal') || typeof pd.hasPrenup !== 'boolean') return false;
+  }
   const household = social.household;
   if (household !== undefined && (!record(household) || !social.romances.some(({ person, status }) => person === household.spouse && status === 'married') ||
     !['together', 'separate'].includes(household.living) || !contributions.includes(household.contribution) ||

@@ -255,7 +255,13 @@ export function cloneSocial(social: SocialState): SocialState {
     ...(social.custody ? { custody: { ...social.custody } } : {}),
     profiles: Object.fromEntries(Object.entries(social.profiles).map(([id, profile]) => [id, { ...profile, memories: [...profile.memories] }])),
     parents: { ...social.parents }, children: Object.fromEntries(Object.entries(social.children).map(([id, child]) => [id, { ...child }])),
-    romances: social.romances.map((entry) => ({ ...entry, history: [...entry.history] })),
+    romances: social.romances.map((entry) => ({
+      ...entry,
+      history: [...entry.history],
+      ...(entry.prenup ? { prenup: { ...entry.prenup } } : {}),
+    })),
+    ...(social.alimony ? { alimony: social.alimony.map((item) => ({ ...item })) } : {}),
+    ...(social.pendingDivorce ? { pendingDivorce: { ...social.pendingDivorce } } : {}),
     relationships: Object.fromEntries(Object.entries(social.relationships).map(([id, state]) => [id, {
       ...state, conflicts: state.conflicts.map((entry) => ({ ...entry, ...(entry.breach ?
         { breach: { ...entry.breach, evidence: [...entry.breach.evidence] } } : {}) })), memories: [...state.memories],

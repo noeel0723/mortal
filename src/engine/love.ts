@@ -18,6 +18,8 @@ import { householdFor, settleHousehold } from './household.ts';
 import { datingGoals, datingIntent, isDatingApp, validDatingPreferences } from './dating.ts';
 import { matchesDeclaredLoveInterest } from './identity.ts';
 import { assetPrestigeBonusForNpc } from './assetPrestige.ts';
+import { prenupAcceptChance, queueDivorceSettlement } from './divorceSettlement.ts';
+import { estate } from './wealth.ts';
 import { firstDateIssue, firstDateOutcome, firstDatePrice } from './firstDates.ts';
 import { interestsMatch, sharedHobbies } from './hobbies.ts';
 import { clamp } from './journal.ts';
@@ -240,7 +242,9 @@ export function changeRomance(life: Life, id: string, status: Romance['status'],
 }
 
 export function endRomance(life: Life, person: Contact, text: string, reason: NonNullable<RelationshipState['endedBecause']> = 'player') {
-  const divorce = romanceFor(life, person.id)?.status === 'married';
+  const existing = romanceFor(life, person.id);
+  const divorce = existing?.status === 'married';
+  const snapshot = existing ? { ...existing, ...(existing.prenup ? { prenup: { ...existing.prenup } } : {}) } : undefined;
   const profile = ensureNpc(life, person);
   if (divorce) settleHousehold(life, person);
   if (profile.datingGoal && (reason === 'betrayal' || reason === 'conflict')) profile.datingGoal = 'not-looking';
@@ -254,6 +258,7 @@ export function endRomance(life: Life, person: Contact, text: string, reason: No
       reason: reason === 'betrayal' || reason === 'conflict' ? 'conflict' : 'player' };
   }
   relationshipEnded(life, person.id, reason);
+  if (divorce) queueDivorceSettlement(life, person, reason === 'betrayal' ? 'betrayal' : 'mutual', snapshot);
 }
 
 export function canPropose(life: Life, romance?: Romance) {
@@ -393,7 +398,21 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
   let experience: { label: string; quality: number } | undefined;
   let movie: { receipt: EntertainmentReceipt; outcome: EntertainmentOutcome; topics: string[] } | undefined;
   if (action.type === 'wedding') {
+    if (action.requirePrenup) {
+      const chance = prenupAcceptChance(life, person);
+      const accepted = npcRandom(life, `prenup:${person.id}:${life.year}`, life.year).next() * 100 < chance;
+      if (!accepted) {
+        person.bond.affection = clamp(previous - 10);
+        person.bond.trust = clamp(person.bond.trust - 6);
+        person.bond.resentment = clamp(person.bond.resentment + 8);
+        const refusedText = `${person.name} felt insulted by my request for a prenuptial agreement and called off the wedding for now.`;
+        remember(life, person, refusedText);
+        recordNotice(life, 'community', 'Prenup Rejected', refusedText, { happiness: -6, stress: 5 });
+        return null;
+      }
+    }
     const plan = weddingPlans[action.plan];
+    const premaritalNetWorth = Math.max(0, estate(life).total);
     title = 'Wedding Day';
     const weddingStories: Record<keyof typeof weddingPlans, readonly string[]> = {
       civil: [
@@ -409,8 +428,13 @@ export function applyLove(life: Life, action: Extract<LoveAction, { type: 'roman
         `${person.name} and I celebrated our marriage at a lively ${plan.label.toLowerCase()} we’ll remember for years.`,
       ],
     };
-    story = pickStory(life, `wedding:${person.id}:${action.plan}`, weddingStories[action.plan], {});
+    const baseStory = pickStory(life, `wedding:${person.id}:${action.plan}`, weddingStories[action.plan], {});
+    story = action.requirePrenup ? `${baseStory} We signed a prenuptial agreement before the ceremony.` : baseStory;
     changeRomance(life, person.id, 'married', story);
+    const marriedEntry = romanceFor(life, person.id);
+    if (marriedEntry && action.requirePrenup) {
+      marriedEntry.prenup = { signed: true, premaritalNetWorth, year: life.year };
+    }
     meetInLaws(life, person);
     householdFor(life, person);
     person.bond.affection = clamp(previous + 6);
