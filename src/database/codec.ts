@@ -149,7 +149,9 @@ function validHealthAndNotices(life: Life) {
         ? typeof details.person === 'string' && contacts.has(details.person)
         : details.drama === 'fwb-cohabit-night'
           ? typeof details.person === 'string' && contacts.has(details.person) && (details.scene === undefined || integer(details.scene, 0, 20))
-          : details.drama === 'creator-stigma' && details.person === undefined);
+          : details.drama === 'after-hours-party'
+            ? details.person === undefined && (details.scene === undefined || integer(details.scene, 0, 5))
+            : details.drama === 'creator-stigma' && details.person === undefined);
     if (details.kind === 'fame-crisis') return Boolean(life.fame);
     if (details.kind === 'sports-award') return (details.sport === 'football' || details.sport === 'basketball' || details.sport === 'combat') &&
       typeof details.award === 'string' && details.award.trim().length > 0 && details.award.length <= 80 &&

@@ -4,6 +4,7 @@ import {
   fwbCohabitHosts,
   fwbEndReasons,
   fwbRules,
+  intimacyStyles,
   sugarEndReasons,
   sugarRoles,
 } from '../engine/adultTypes.ts';
@@ -87,6 +88,13 @@ export function validateAdult(life: Life): boolean {
     }
   }
 
+  if (raw.discoveredStyles !== undefined) {
+    if (!isObj(raw.discoveredStyles)) return false;
+    for (const [id, style] of Object.entries(raw.discoveredStyles)) {
+      if (!knownIds.has(id) || !oneOf(style, intimacyStyles)) return false;
+    }
+  }
+
   if (raw.annual !== undefined) {
     const a = raw.annual;
     if (!isObj(a)) return false;
@@ -94,6 +102,9 @@ export function validateAdult(life: Life): boolean {
     if (!isInt(a.fwbSearches, 0, 20) || !isInt(a.sugarSearches, 0, 20) || !isInt(a.vipOutings, 0, 20) || !isInt(a.getaways, 0, 20)) {
       return false;
     }
+    if (a.spicyNights !== undefined && !isInt(a.spicyNights, 0, 20)) return false;
+    if (a.trios !== undefined && !isInt(a.trios, 0, 20)) return false;
+    if (a.afterHours !== undefined && !isInt(a.afterHours, 0, 10)) return false;
     if (!isObj(a.fwbInvites) || !isObj(a.sugarDates)) return false;
     for (const [id, count] of Object.entries(a.fwbInvites)) {
       if (!knownIds.has(id) || !isInt(count, 0, 20)) return false;

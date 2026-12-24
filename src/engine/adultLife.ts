@@ -1,5 +1,6 @@
 import {
   adultMinimumAge,
+  afterHoursVenueSpecs,
   allureStyleSpecs,
   creatorPostSpecs,
   creatorTierSpecs,
@@ -7,6 +8,8 @@ import {
   fwbCohabitScenes,
   fwbGetawayBaseCost,
   fwbRuleSpecs,
+  intimacySpotSpecs,
+  intimacyStyleSpecs,
   sugarDateBaseCost,
   sugarGiftBaseCost,
   sugarRoleSpecs,
@@ -22,22 +25,27 @@ import { chanceOfPregnancy } from './familyLife.ts';
 import { matchesDeclaredLoveInterest, playerGender } from './identity.ts';
 import { hasMetPlayer, recordFirstMeeting } from './introductions.ts';
 import { clamp, postTransaction, record } from './journal.ts';
+import { closeKin } from './kinship.ts';
 import { changeRomance, isActiveRomance, romanceFor } from './love.ts';
 import { allContacts, communicationCapacity, ensureNpc, isFamily, makeNpc, npcProfile, npcRandom, remember } from './npcs.ts';
 import { localExpense } from './pricing.ts';
 import { activePrison } from './prisonState.ts';
-import { boundaryEvidence, communicationEnded, inPersonIssue, meaningfulTime, relationshipMemory } from './relationships.ts';
+import { boundaryEvidence, communicationEnded, inPersonIssue, meaningfulTime, relationshipMemory, relationshipState } from './relationships.ts';
 import { assessEncounterHealth, barrierFee } from './reproductiveHealth.ts';
 import { findContact } from './school.ts';
 import { incidentalPractice, skillRandom } from './skills.ts';
+import { afterHoursVenues, intimacySpots, intimacyStyles } from './adultTypes.ts';
 import type {
   AdultAction,
   AdultDramaChoice,
   AdultState,
+  AfterHoursVenueId,
   AllureStyleId,
   CreatorPostKind,
   FwbRecord,
   FwbRule,
+  IntimacySpotId,
+  IntimacyStyleId,
   SugarArrangement,
   VipVenueId,
 } from './adultTypes.ts';
@@ -55,6 +63,7 @@ export function cloneAdult(state: AdultState): AdultState {
     ...(state.creator && { creator: { ...state.creator } }),
     sugar: state.sugar.map((item) => ({ ...item, ...(item.ended && { ended: { ...item.ended } }) })),
     ...(state.allure && { allure: { ...state.allure } }),
+    ...(state.discoveredStyles && { discoveredStyles: { ...state.discoveredStyles } }),
     ...(state.annual && {
       annual: {
         ...state.annual,
@@ -135,6 +144,53 @@ export function allureStyleCost(life: Life, style: AllureStyleId) {
 
 export function activeAllureBonus(life: Life): number {
   return life.adult?.allure?.bonus ?? 0;
+}
+
+export function secretIntimacyPreference(life: Life, person: Contact): IntimacyStyleId {
+  const profile = npcProfile(life, person);
+  const rng = skillRandom(life.seed, `secret-intimacy-pref:${person.id}`);
+  if (profile.traits.riskTolerance >= 72) return rng.next() < 0.5 ? 'spontaneous-risky' : 'roleplay-power';
+  if (profile.traits.empathy >= 72 && profile.traits.riskTolerance < 55) return 'slow-sensual';
+  if (profile.traits.confidence >= 68) return rng.next() < 0.5 ? 'lingerie-tease' : 'wild-passionate';
+  return intimacyStyles[rng.integer(0, intimacyStyles.length - 1)]!;
+}
+
+export function discoveredStyleFor(life: Life, personId: string): IntimacyStyleId | undefined {
+  return life.adult?.discoveredStyles?.[personId];
+}
+
+export function unlockedIntimacySpots(life: Life): IntimacySpotId[] {
+  const amenities = playerAssetPrestige(life).houseAmenities;
+  return intimacySpots.filter((spot) => {
+    const req = intimacySpotSpecs[spot].amenityRequired;
+    return !req || amenities.includes(req);
+  });
+}
+
+export function hasOwnedLuxuryHomeForParty(life: Life): boolean {
+  const prestige = playerAssetPrestige(life);
+  return prestige.houseTier === 'luxury' || prestige.houseTier === 'upper-middle';
+}
+
+export function hasOwnedYachtForParty(life: Life): boolean {
+  return (life.luxury?.assets ?? []).some((a) => a.kind === 'yacht' && a.soldYear === undefined);
+}
+
+export function afterHoursCost(life: Life, venue: AfterHoursVenueId): number {
+  return localExpense(life.world, life.character.city, afterHoursVenueSpecs[venue].baseCost);
+}
+
+export function eligibleTrioContacts(life: Life): Contact[] {
+  if (life.character.age < adultMinimumAge) return [];
+  return allContacts(life).filter((person) => {
+    if (!person.alive || person.age < adultMinimumAge || !hasMetPlayer(life, person.id)) return false;
+    if (isFamily(life, person.id) || communicationEnded(life, person.id)) return false;
+    if (inPersonIssue(life, person)) return false;
+    const isFwb = Boolean(activeFwbFor(life, person.id));
+    const isRom = isActiveRomance(romanceFor(life, person.id));
+    const isCloseFriend = 'friend' in person && person.friend && !npcProfile(life, person).formerFriend && person.bond.affection >= 55;
+    return isFwb || isRom || isCloseFriend;
+  }).sort((a, b) => b.bond.affection - a.bond.affection || a.id.localeCompare(b.id));
 }
 
 const conservativeIndustries: readonly Industry[] = ['Legal', 'Education', 'Administration'];
@@ -347,6 +403,58 @@ export function adultActionIssue(life: Life, action: AdultAction): string | null
       if (!activeFwbFor(life, action.person)) return 'Choose an active FWB partner.';
       return null;
     }
+    case 'adult-spicy-night': {
+      if (!intimacyStyles.includes(action.style)) return 'Choose a valid intimacy style.';
+      if (!unlockedIntimacySpots(life).includes(action.spot)) return 'That location is not unlocked yet.';
+      const person = findContact(life, action.person);
+      if (!person?.alive || person.age < adultMinimumAge) return `Both people must be at least ${adultMinimumAge}.`;
+      const isFwb = Boolean(activeFwbFor(life, action.person));
+      const isRom = isActiveRomance(romanceFor(life, action.person));
+      if (!isFwb && !isRom) return 'Available with an active partner or FWB.';
+      const travel = inPersonIssue(life, person);
+      if (travel) return travel;
+      const used = life.adult?.annual?.year === life.year ? (life.adult.annual.spicyNights ?? 0) : 0;
+      if (used >= 4) return 'You already had 4 spicy nights this year.';
+      if (action.protection === 'barrier' && life.character.bank < barrierFee(life)) {
+        return 'Your balance does not cover barrier protection.';
+      }
+      return null;
+    }
+    case 'adult-trio': {
+      if (!intimacyStyles.includes(action.style)) return 'Choose a valid mood style.';
+      const used = life.adult?.annual?.year === life.year ? (life.adult.annual.trios ?? 0) : 0;
+      if (used >= 2) return 'You already arranged 2 private trios this year.';
+      if (action.first === action.second) return 'Choose two different people.';
+      const first = findContact(life, action.first);
+      const second = findContact(life, action.second);
+      if (!first || !second || !first.alive || !second.alive) return 'Choose two eligible local adults.';
+      if (first.age < adultMinimumAge || second.age < adultMinimumAge) return `Everyone must be at least ${adultMinimumAge}.`;
+      if (closeKin(life, first.id, second.id) || isFamily(life, first.id) || isFamily(life, second.id)) {
+        return 'Choose two unrelated adults.';
+      }
+      const eligibleIds = new Set(eligibleTrioContacts(life).map((p) => p.id));
+      if (!eligibleIds.has(first.id) || !eligibleIds.has(second.id)) {
+        return 'Choose two active local partners, FWBs, or close adult friends.';
+      }
+      if (action.protection === 'barrier' && life.character.bank < barrierFee(life)) {
+        return 'Your balance does not cover barrier protection.';
+      }
+      return null;
+    }
+    case 'adult-after-hours': {
+      if (!afterHoursVenues.includes(action.venue)) return 'Choose a valid After-Hours venue.';
+      const used = life.adult?.annual?.year === life.year ? (life.adult.annual.afterHours ?? 0) : 0;
+      if (used >= 1) return 'You already hosted an After-Hours Party this year.';
+      if (action.venue === 'mansion' && !hasOwnedLuxuryHomeForParty(life)) {
+        return 'Own an upper-middle or luxury house to host at home, or rent a Private Penthouse.';
+      }
+      if (action.venue === 'yacht' && !hasOwnedYachtForParty(life)) {
+        return 'Own a Yacht to host a Midnight Yacht After-Hours, or rent a Private Penthouse.';
+      }
+      const cost = afterHoursCost(life, action.venue);
+      if (life.character.bank < cost) return `Need ${money(cost)} to host this After-Hours Party.`;
+      return null;
+    }
     case 'adult-vip-nightlife': {
       const used = life.adult?.annual?.year === life.year ? life.adult.annual.vipOutings : 0;
       if (used >= 3) return 'You have already attended 3 VIP nightlife events this year.';
@@ -444,32 +552,58 @@ function resolveFwbEncounter(
   person: Contact,
   protection: 'barrier' | 'no-barrier',
   isGetaway: boolean,
+  style?: IntimacyStyleId,
+  spot: IntimacySpotId = 'bedroom',
 ) {
   const barrier = protection === 'barrier';
   const fee = (isGetaway ? fwbGetawayCost(life) : 0) + (barrier ? barrierFee(life) : 0);
   if (fee > 0) postTransaction(life, isGetaway ? `Private getaway with ${person.name}` : 'Protection', -fee, 'adult-expense');
 
   const rng = skillRandom(life.seed, `fwb-meet:${person.id}:${life.year}:${recordEntry.encounters}:${isGetaway ? 'g' : 'i'}`);
+  const styleSpec = style ? intimacyStyleSpecs[style] : undefined;
+  const spotSpec = intimacySpotSpecs[unlockedIntimacySpots(life).includes(spot) ? spot : 'bedroom'];
+  const secretPref = secretIntimacyPreference(life, person);
+  const matchedSecret = Boolean(style && style === secretPref);
+  const newlyDiscovered = matchedSecret && discoveredStyleFor(life, person.id) !== secretPref;
+  if (matchedSecret) {
+    const adult = ensureAdult(life);
+    adult.discoveredStyles ??= {};
+    adult.discoveredStyles[person.id] = secretPref;
+  }
+
   const enjoyment = clamp(Math.round(
-    48 + recordEntry.chemistry * 0.34 + (isGetaway ? 12 : 0) + life.character.attributes.looks * 0.10 + activeAllureBonus(life) * 0.5 + rng.integer(-10, 12),
+    48 + recordEntry.chemistry * 0.34 + (isGetaway ? 12 : 0) + (styleSpec?.chemBonus ?? 0) + spotSpec.bonus +
+    (matchedSecret ? 12 : 0) + life.character.attributes.looks * 0.10 + activeAllureBonus(life) * 0.5 + rng.integer(-8, 10),
   ));
-  const chemGain = (isGetaway ? rng.integer(5, 11) : rng.integer(2, 7)) + (enjoyment >= 78 ? 2 : 0);
+  const chemGain = (isGetaway ? rng.integer(5, 11) : rng.integer(3, 7))
+    + (enjoyment >= 78 ? 2 : 0)
+    + (matchedSecret ? 8 : 0)
+    + (spotSpec.bonus > 0 ? 3 : 0);
   const attachGain = isGetaway ? rng.integer(6, 12) : rng.integer(2, 7);
   const discDelta = recordEntry.rule === 'secret' ? (isGetaway ? -4 : -2) : (isGetaway ? -2 : 0);
 
+  const beforeChem = recordEntry.chemistry;
   recordEntry.chemistry = clamp(recordEntry.chemistry + chemGain);
   recordEntry.attachment = clamp(recordEntry.attachment + attachGain);
   recordEntry.discretion = clamp(recordEntry.discretion + discDelta);
   recordEntry.encounters += 1;
   recordEntry.lastMeetYear = life.year;
 
-  person.bond.affection = clamp(person.bond.affection + (isGetaway ? 5 : 3));
+  person.bond.affection = clamp(person.bond.affection + (isGetaway ? 5 : 3) + (styleSpec ? Math.round(styleSpec.affectionBonus / 2) : 0) + (matchedSecret ? 5 : 0));
   person.bond.familiarity = clamp(person.bond.familiarity + 3);
   meaningfulTime(life, person, 'time', 3);
 
-  const story = isGetaway
+  const baseStory = isGetaway
     ? `I booked a private suite for a weekend getaway with ${person.name}. The chemistry was electric, though the lines between casual and real feelings felt thinner afterward.`
-    : `${person.name} came over for a late-night visit under our ${fwbRuleSpecs[recordEntry.rule].label.toLowerCase()} rules. We had an unforgettable evening together.`;
+    : styleSpec
+      ? styleSpec.story(person.name, spotSpec.phrase)
+      : `${person.name} came over for a late-night visit under our ${fwbRuleSpecs[recordEntry.rule].label.toLowerCase()} rules. We had an unforgettable evening together.`;
+  const discoveryNote = newlyDiscovered
+    ? ` Secret Turn-On Discovered: ${person.name} absolutely loves ${styleSpec!.label}!`
+    : matchedSecret
+      ? ` Hit their sweet spot (${styleSpec!.label})!`
+      : '';
+  const story = `${baseStory}${discoveryNote}`;
 
   remember(life, person, story);
   boundaryEvidence(life, [person.id], 'intimacy');
@@ -477,14 +611,14 @@ function resolveFwbEncounter(
   const notice = recordNotice(
     life,
     'community',
-    isGetaway ? 'Private Getaway' : 'Late-Night FWB Invite',
+    newlyDiscovered ? 'Secret Turn-On Discovered!' : isGetaway ? 'Private Getaway' : styleSpec ? `${styleSpec.label}` : 'Late-Night FWB Invite',
     `${story} ${barrier ? 'We used barrier protection.' : 'We continued without barrier protection.'}`,
     {
-      happiness: isGetaway ? 7 : 4,
-      stress: isGetaway ? -6 : -3,
+      happiness: isGetaway ? 7 : matchedSecret ? 9 : 5,
+      stress: isGetaway ? -6 : matchedSecret ? -7 : -4,
     },
   );
-  notice.meter = resultMeter('Chemistry', Math.max(0, recordEntry.chemistry - chemGain), recordEntry.chemistry);
+  notice.meter = resultMeter('Chemistry', beforeChem, recordEntry.chemistry);
 
   const entryIndex = life.journal.length;
   assessEncounterHealth(life, [person], barrier, entryIndex);
@@ -574,7 +708,7 @@ export function performAdultAction(life: Life, action: AdultAction): string | nu
       const recordEntry = activeFwbFor(life, action.person)!;
       const person = findContact(life, action.person)!;
       annual.fwbInvites[action.person] = (annual.fwbInvites[action.person] ?? 0) + 1;
-      resolveFwbEncounter(life, recordEntry, person, action.protection, false);
+      resolveFwbEncounter(life, recordEntry, person, action.protection, false, action.style, action.spot);
       return null;
     }
 
@@ -726,6 +860,157 @@ export function performAdultAction(life: Life, action: AdultAction): string | nu
         : `I ended my FWB arrangement with ${person.name} on warm, respectful terms — we stayed friendly.`;
       remember(life, person, story);
       recordNotice(life, 'community', 'FWB Arrangement Ended', story, { stress: highFeelings ? 2 : -2 });
+      return null;
+    }
+
+    case 'adult-spicy-night': {
+      const person = findContact(life, action.person)!;
+      annual.spicyNights = (annual.spicyNights ?? 0) + 1;
+      const fwbEntry = activeFwbFor(life, action.person);
+      if (fwbEntry) {
+        resolveFwbEncounter(life, fwbEntry, person, action.protection, false, action.style, action.spot);
+        return null;
+      }
+
+      // Romantic Partner / Spouse 21+ Spicy Night
+      const barrier = action.protection === 'barrier';
+      const fee = barrier ? barrierFee(life) : 0;
+      if (fee > 0) postTransaction(life, 'Protection', -fee, 'adult-expense');
+
+      const styleSpec = intimacyStyleSpecs[action.style];
+      const spotSpec = intimacySpotSpecs[unlockedIntimacySpots(life).includes(action.spot) ? action.spot : 'bedroom'];
+      const secretPref = secretIntimacyPreference(life, person);
+      const matchedSecret = action.style === secretPref;
+      const newlyDiscovered = matchedSecret && discoveredStyleFor(life, person.id) !== secretPref;
+      if (matchedSecret) {
+        adult.discoveredStyles ??= {};
+        adult.discoveredStyles[person.id] = secretPref;
+      }
+
+      const beforeAff = person.bond.affection;
+      const affGain = styleSpec.affectionBonus + (spotSpec.bonus > 0 ? 3 : 0) + (matchedSecret ? 8 : 0);
+      person.bond.affection = clamp(person.bond.affection + affGain);
+      person.bond.familiarity = clamp(person.bond.familiarity + 4);
+      person.bond.trust = clamp(person.bond.trust + (action.style === 'slow-sensual' ? 4 : 2));
+      meaningfulTime(life, person, 'time', 4);
+
+      const baseStory = styleSpec.story(person.name, spotSpec.phrase);
+      const discoveryNote = newlyDiscovered
+        ? ` Secret Turn-On Discovered: ${person.name} can’t get enough of ${styleSpec.label}!`
+        : matchedSecret
+          ? ` Hit their favorite vibe (${styleSpec.label})!`
+          : '';
+      const story = `${baseStory}${discoveryNote}`;
+      remember(life, person, story);
+
+      const notice = recordNotice(
+        life,
+        'community',
+        newlyDiscovered ? 'Secret Turn-On Discovered!' : `Spicy Night · ${styleSpec.label}`,
+        `${story} ${barrier ? 'We used barrier protection.' : 'We skipped barrier protection.'}`,
+        { happiness: matchedSecret ? 11 : 7, stress: matchedSecret ? -8 : -5 },
+      );
+      notice.meter = resultMeter('Affection', beforeAff, person.bond.affection);
+
+      const entryIndex = life.journal.length;
+      assessEncounterHealth(life, [person], barrier, entryIndex);
+      chanceOfPregnancy(life, person, entryIndex, barrier);
+      return null;
+    }
+
+    case 'adult-trio': {
+      const first = findContact(life, action.first)!;
+      const second = findContact(life, action.second)!;
+      annual.trios = (annual.trios ?? 0) + 1;
+      const barrier = action.protection === 'barrier';
+      const fee = barrier ? barrierFee(life) : 0;
+      if (fee > 0) postTransaction(life, 'Protection', -fee, 'adult-expense');
+
+      const styleSpec = intimacyStyleSpecs[action.style];
+      const rng = skillRandom(life.seed, `adult-trio:${first.id}:${second.id}:${life.year}:${annual.trios}`);
+
+      const consentFor = (p: Contact) => {
+        const fwb = activeFwbFor(life, p.id);
+        const rom = romanceFor(life, p.id);
+        const profile = npcProfile(life, p);
+        if (fwb?.rule === 'exclusive-physical') return { ok: false, reason: 'exclusive-fwb' as const };
+        const nonExcl = relationshipState(life, p.id)?.agreement === 'non-exclusive';
+        const base = (fwb ? 44 + fwb.chemistry * 0.35 : isActiveRomance(rom) ? (nonExcl ? 52 : 24) : 28)
+          + profile.traits.riskTolerance * 0.32
+          + p.bond.trust * 0.16
+          + activeAllureBonus(life) * 0.4
+          - p.bond.resentment * 0.35;
+        return { ok: rng.next() * 100 < clampRange(base, 12, 95), reason: 'declined' as const };
+      };
+
+      const r1 = consentFor(first);
+      const r2 = consentFor(second);
+      if (!r1.ok || !r2.ok) {
+        const blocker = !r1.ok ? first : second;
+        const reason = !r1.ok ? r1.reason : r2.reason;
+        blocker.bond.resentment = clamp(blocker.bond.resentment + (reason === 'exclusive-fwb' ? 14 : 6));
+        blocker.bond.trust = clamp(blocker.bond.trust - (reason === 'exclusive-fwb' ? 10 : 3));
+        const msg = reason === 'exclusive-fwb'
+          ? `${blocker.name} reminded me our FWB agreement is physically exclusive and shut down the trio idea cold.`
+          : `I pitched a private trio with ${first.name} and ${second.name}, but ${blocker.name} wasn’t comfortable going that far.`;
+        remember(life, blocker, msg);
+        recordNotice(life, 'community', 'Trio Declined', msg, { happiness: -4, stress: 4 });
+        return null;
+      }
+
+      const story = styleSpec.trioStory(first.name, second.name);
+      for (const guest of [first, second]) {
+        guest.bond.affection = clamp(guest.bond.affection + 7);
+        guest.bond.familiarity = clamp(guest.bond.familiarity + 5);
+        remember(life, guest, story);
+        const fwb = activeFwbFor(life, guest.id);
+        if (fwb) {
+          fwb.chemistry = clamp(fwb.chemistry + 11);
+          fwb.encounters += 1;
+          fwb.lastMeetYear = life.year;
+        }
+      }
+      boundaryEvidence(life, [first.id, second.id], 'intimacy');
+
+      const notice = recordNotice(
+        life,
+        'community',
+        `Private Trio · ${styleSpec.label}`,
+        `${story} ${barrier ? 'We used barrier protection.' : 'We went without barrier protection.'}`,
+        { happiness: 12, stress: -9, charisma: 1 },
+      );
+      const primaryFwb = activeFwbFor(life, first.id) ?? activeFwbFor(life, second.id);
+      if (primaryFwb) {
+        notice.meter = resultMeter('Chemistry', Math.max(0, primaryFwb.chemistry - 11), primaryFwb.chemistry);
+      }
+      const entryIndex = life.journal.length;
+      assessEncounterHealth(life, [first, second], barrier, entryIndex);
+      for (const guest of [first, second]) chanceOfPregnancy(life, guest, entryIndex, barrier);
+      return null;
+    }
+
+    case 'adult-after-hours': {
+      const spec = afterHoursVenueSpecs[action.venue];
+      const cost = afterHoursCost(life, action.venue);
+      annual.afterHours = (annual.afterHours ?? 0) + 1;
+      postTransaction(life, spec.title, -cost, 'adult-expense');
+
+      const venueIdx = afterHoursVenues.indexOf(action.venue);
+      const intro = action.venue === 'yacht'
+        ? `My yacht drifted out past the harbor lights as velvet-rope guests poured champagne on the upper deck. By 1 AM, the music dropped low and the vibe turned electric.`
+        : action.venue === 'mansion'
+          ? `The gates locked at midnight for my private Mansion After-Hours. Dim lights, chilled champagne, and bold whispers filled every room.`
+          : `I rented a skyline private penthouse for an invite-only After-Hours party. Champagne flowed and sparks were flying across the glass terrace.`;
+
+      const notice = recordNotice(
+        life,
+        'community',
+        spec.title,
+        intro,
+        { happiness: 5, stress: -4 },
+      );
+      notice.context = { money: { amount: -cost, label: 'After-Hours party' } };
+      notice.details = { kind: 'adult-drama', drama: 'after-hours-party', scene: venueIdx };
       return null;
     }
 
@@ -1202,6 +1487,92 @@ export function answerAdultDrama(life: Life, entry: number, choice: AdultDramaCh
       result.meter = resultMeter('Career Stigma', before, creator.stigma);
     } else {
       recordNotice(life, 'career', 'Ignored the Gossip', 'I brushed off the rumors and carried on as usual.');
+    }
+    return null;
+  }
+
+  if (detail.drama === 'after-hours-party') {
+    const venueId = afterHoursVenues[(detail.scene ?? 0) % afterHoursVenues.length]!;
+    const spec = afterHoursVenueSpecs[venueId];
+    const rng = skillRandom(life.seed, `after-hours-choice:${venueId}:${choice}:${life.year}`);
+    const localFwb = activeFwbList(life)
+      .map((item) => ({ item, person: findContact(life, item.person) }))
+      .find(({ person }) => person?.alive && person.city === life.character.city);
+    const localPartner = allContacts(life).find((p) => p.alive && p.city === life.character.city && isActiveRomance(romanceFor(life, p.id)));
+    const companion = localFwb?.person ?? localPartner;
+
+    if (choice === 'primary') {
+      // Midnight Skinny-Dipping
+      let extra = '';
+      if (localFwb?.person) {
+        localFwb.item.chemistry = clamp(localFwb.item.chemistry + 10);
+        localFwb.item.encounters += 1;
+        localFwb.item.lastMeetYear = life.year;
+        localFwb.person.bond.affection = clamp(localFwb.person.bond.affection + 6);
+        extra = ` ${localFwb.person.name} jumped straight in beside me, pulling me close under the glowing lights.`;
+      } else if (localPartner) {
+        localPartner.bond.affection = clamp(localPartner.bond.affection + 7);
+        extra = ` ${localPartner.name} tossed their clothes aside and joined me in the warm midnight water.`;
+      }
+      const leaked = Boolean(life.fame) && rng.next() < spec.scandalRisk;
+      if (leaked) {
+        triggerFameScandal(life, 14, `Steamy midnight photos from my ${spec.title} leaked online overnight!`);
+      }
+      recordNotice(
+        life,
+        'community',
+        'Midnight Skinny-Dipping',
+        `Clothes hit the deck as the party turned wild after 2 AM.${extra}${leaked ? ' Someone snapped a blurred clip that hit gossip blogs by morning.' : ''}`,
+        { happiness: 11, stress: -7, charisma: 2 },
+      );
+    } else if (choice === 'secondary') {
+      // Slip Away to the VIP Suite
+      if (companion) {
+        const fwb = activeFwbFor(life, companion.id);
+        const before = fwb ? fwb.chemistry : companion.bond.affection;
+        if (fwb) {
+          fwb.chemistry = clamp(fwb.chemistry + 12);
+          fwb.encounters += 1;
+          fwb.lastMeetYear = life.year;
+        }
+        companion.bond.affection = clamp(companion.bond.affection + 8);
+        const story = `Halfway through the party, I grabbed ${companion.name} by the hand and slipped into the private VIP suite — we didn’t come back out until sunrise.`;
+        remember(life, companion, story);
+        const res = recordNotice(life, 'community', 'Private VIP Suite', story, { happiness: 12, stress: -8 });
+        res.meter = resultMeter(fwb ? 'Chemistry' : 'Affection', before, fwb ? fwb.chemistry : companion.bond.affection);
+      } else {
+        const story = 'I slipped away to the velvet VIP suite with a dazzling mystery guest from the party — zero names exchanged, pure chemistry till dawn.';
+        recordNotice(life, 'community', 'Mystery VIP Encounter', story, { happiness: 10, stress: -7, charisma: 2 });
+      }
+    } else {
+      // Keep the Champagne Flowing -> chance to meet a new high-chemistry FWB prospect!
+      let metText = '';
+      if (communicationCapacity(life) && rng.next() < 0.72) {
+        const id = `npc-afterhours-${life.year}-${life.journal.length}`;
+        if (!findContact(life, id)) {
+          const guestAge = clampRange(life.character.age + rng.integer(-3, 7), adultMinimumAge, 65);
+          const guest = makeNpc(life, id, guestAge, 'Acquaintance');
+          if (matchesDeclaredLoveInterest(life, guest.gender)) {
+            const prof = ensureNpc(life, guest);
+            prof.localPartner = null;
+            prof.datingGoal = 'casual';
+            prof.casualContact = 'connected';
+            guest.bond.affection = clampRange(55 + rng.integer(0, 18), 45, 82);
+            guest.bond.compatibility = clampRange(62 + rng.integer(0, 26), 50, 94);
+            life.social.people.push(guest);
+            recordFirstMeeting(life, guest, `At my ${spec.title}`, undefined, { kind: 'nightlife', city: life.character.city });
+            addFwbRecord(life, guest, 'no-strings', Math.round(58 + guest.bond.compatibility * 0.3));
+            metText = ` I clicked effortlessly with ${guest.name} (${guest.age}) over champagne — we traded keys and started a new FWB arrangement on the spot!`;
+          }
+        }
+      }
+      recordNotice(
+        life,
+        'community',
+        'Champagne & Sparks',
+        `I played the charismatic host all night as champagne flowed across the ${spec.title.toLowerCase()}.${metText}`,
+        { happiness: 8, stress: -5, charisma: 3 },
+      );
     }
     return null;
   }

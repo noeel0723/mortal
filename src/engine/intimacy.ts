@@ -26,6 +26,9 @@ const isPartner = (life: Life, person: Contact) => isActiveRomance(romanceFor(li
 export function isIntimacyContact(life: Life, person: Contact) {
   if (life.character.age < 18 || person.age < 18 || !person.alive || communicationEnded(life, person.id)) return false;
   if (isPartner(life, person)) return true;
+  if (life.character.age >= 21 && person.age >= 21 && life.adult?.fwb.some((entry) => !entry.ended && entry.person === person.id)) {
+    return true;
+  }
   const sharesParent = life.social.parents.self?.some((parent) => life.social.parents[person.id]?.includes(parent));
   return !sharesParent && !isFamily(life, person.id) && 'friend' in person && person.friend && !npcProfile(life, person).formerFriend;
 }

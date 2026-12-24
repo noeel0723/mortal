@@ -785,6 +785,26 @@ export function eventPopup(life: Life): EventPopup | undefined {
             ],
       };
     }
+    if (detail.drama === 'after-hours-party') {
+      const unavailable = Boolean(life.character.causeOfDeath);
+      return {
+        key: `notice-${notice.entry}`,
+        title: notice.title,
+        titleIcon: 'cocktail',
+        text: entry.text,
+        category: { label: 'After Dark (21+)', icon: 'cocktail' as const },
+        ...(unavailable
+          ? { presentation: 'outcome' as const, dismiss }
+          : { presentation: 'decision' as const }),
+        actions: unavailable
+          ? [{ label: 'Continue', icon: 'next', action: dismiss }]
+          : [
+              { label: 'Midnight Skinny-Dipping', icon: 'fire', action: reply('primary'), tone: 'primary' },
+              { label: 'Slip Away to VIP Suite', icon: 'rose', action: reply('secondary') },
+              { label: 'Keep Champagne Flowing', icon: 'cocktail', action: reply('dismiss'), tone: 'quiet' },
+            ],
+      };
+    }
     if (detail.drama === 'fwb-cohabit-night') {
       const scene = fwbCohabitScenes[(detail.scene ?? 0) % fwbCohabitScenes.length]!;
       return {

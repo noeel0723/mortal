@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import {
   adultMinimumAge,
+  afterHoursVenueSpecs,
   allureStyleSpecs,
   creatorPostSpecs,
   creatorTierSpecs,
   fwbRuleSpecs,
+  intimacySpotSpecs,
+  intimacyStyleSpecs,
   sugarRoleSpecs,
   vipVenueSpecs,
 } from '../src/data/adultLife';
@@ -15,9 +18,12 @@ import {
   activeSugarFor,
   activeSugarList,
   adultActionIssue,
+  afterHoursCost,
   allureStyleCost,
   creatorPostCost,
+  discoveredStyleFor,
   eligibleFwbContacts,
+  eligibleTrioContacts,
   estimatedCreatorAnnualRevenue,
   fwbCohabitCost,
   fwbGetawayCost,
@@ -25,24 +31,31 @@ import {
   projectedAdultIncome,
   sugarDateCost,
   sugarGiftCost,
+  unlockedIntimacySpots,
   vipVenueCost,
 } from '../src/engine/adultLife';
 import {
+  afterHoursVenues,
   allureStyles,
   creatorPostKinds,
   creatorSubscriptionTiers,
   fwbRules,
+  intimacyStyles,
   sugarRoles,
   vipVenues,
 } from '../src/engine/adultTypes';
 import type {
+  AfterHoursVenueId,
   AllureStyleId,
   CreatorPostKind,
   CreatorSubscriptionTier,
   FwbRule,
+  IntimacySpotId,
+  IntimacyStyleId,
   SugarRole,
   VipVenueId,
 } from '../src/engine/adultTypes';
+import { isActiveRomance, romanceFor } from '../src/engine/love';
 import { barrierFee } from '../src/engine/reproductiveHealth';
 import { findContact } from '../src/engine/school';
 import type { Contact, Life } from '../src/engine/types';
@@ -62,6 +75,8 @@ type AdultDialog =
   | { kind: 'fwb-manage'; personId: string }
   | { kind: 'fwb-rules'; personId: string }
   | { kind: 'fwb-new' }
+  | { kind: 'trio' }
+  | { kind: 'after-hours' }
   | { kind: 'vip' }
   | { kind: 'allure' }
   | { kind: 'creator-start' }
@@ -71,20 +86,26 @@ type AdultDialog =
   | { kind: 'sugar-start' }
   | { kind: 'sugar-manage'; personId: string };
 
-/** Compact 21+ FWB & Sugar shortcut section rendered directly inside PersonPage. */
+/** Compact 21+ FWB, Partner Spicy Night & Sugar shortcut section rendered directly inside PersonPage. */
 export function PersonAdultSection({ life, person }: { life: Life; person: Contact }) {
   const { busy, dispatch, problem, clearMessage, mature } = useGame();
-  const [modal, setModal] = useState<'propose' | 'fwb' | 'fwb-rules' | 'fwb-cohabit' | 'sugar' | null>(null);
+  const [modal, setModal] = useState<'propose' | 'fwb' | 'fwb-rules' | 'fwb-cohabit' | 'spicy' | 'sugar' | null>(null);
   const [rule, setRule] = useState<FwbRule>('no-strings');
   const [protection, setProtection] = useState<'barrier' | 'no-barrier'>('barrier');
+  const [style, setStyle] = useState<IntimacyStyleId>('wild-passionate');
+  const [spot, setSpot] = useState<IntimacySpotId>('bedroom');
 
   if (!mature || life.character.age < adultMinimumAge || person.age < adultMinimumAge || !person.alive) return null;
 
   const fwb = activeFwbFor(life, person.id);
   const sugar = activeSugarFor(life, person.id);
+  const isRomPartner = isActiveRomance(romanceFor(life, person.id));
   const canPropose = !fwb && !sugar && !fwbProposeIssue(life, person);
-  if (!fwb && !sugar && !canPropose) return null;
+  if (!fwb && !sugar && !isRomPartner && !canPropose) return null;
 
+  const unlockedSpots = unlockedIntimacySpots(life);
+  const knownPref = discoveredStyleFor(life, person.id);
+  const safeSpot: IntimacySpotId = unlockedSpots.includes(spot) ? spot : 'bedroom';
   const canInteract = canOpenCatalogDetails(life) && !life.character.causeOfDeath;
   const open = (next: typeof modal) => { clearMessage(); setModal(next); };
   const close = () => setModal(null);
@@ -129,6 +150,18 @@ export function PersonAdultSection({ life, person }: { life: Life; person: Conta
               onClick={() => void dispatch({ type: 'fwb-cohabit-start', person: person.id })}
             />
           )
+        )}
+        {isRomPartner && (
+          <MenuRow
+            icon="fire"
+            title="Spicy Night (21+)"
+            detail={knownPref
+              ? `Favorite vibe: ${intimacyStyleSpecs[knownPref].label} · ${unlockedSpots.length} spots`
+              : `Pick sensual mood & home spot · Discover secret turn-on`}
+            opensDialog
+            disabled={!canInteract || busy}
+            onClick={() => open('spicy')}
+          />
         )}
         {sugar && (
           <MenuRow
@@ -198,6 +231,21 @@ export function PersonAdultSection({ life, person }: { life: Life; person: Conta
           <PageMeter label="Chemistry" value={fwb.chemistry} tone="metric" />
           <PageMeter label="Catching Feelings" value={fwb.attachment} tone="inverse" />
           <PageMeter label="Discretion" value={fwb.discretion} tone="metric" />
+          <Rows items={[
+            { label: 'Secret preference', value: knownPref ? intimacyStyleSpecs[knownPref].label : 'Not discovered yet' },
+          ]} />
+          <label className="gift-picker">
+            Mood / Style
+            <select value={style} disabled={busy} onChange={(e) => setStyle(e.target.value as IntimacyStyleId)}>
+              {intimacyStyles.map((id) => <option key={id} value={id}>{intimacyStyleSpecs[id].label}</option>)}
+            </select>
+          </label>
+          <label className="gift-picker">
+            Location
+            <select value={safeSpot} disabled={busy} onChange={(e) => setSpot(e.target.value as IntimacySpotId)}>
+              {unlockedSpots.map((id) => <option key={id} value={id}>{intimacySpotSpecs[id].label}</option>)}
+            </select>
+          </label>
           <label className="gift-picker">
             Protection
             <select value={protection} disabled={busy} onChange={(e) => setProtection(e.target.value as 'barrier' | 'no-barrier')}>
@@ -209,8 +257,8 @@ export function PersonAdultSection({ life, person }: { life: Life; person: Conta
           <div className="popup-actions">
             <Button
               kind="primary"
-              disabled={busy || !!adultActionIssue(life, { type: 'fwb-invite', person: person.id, protection })}
-              onClick={() => void dispatch({ type: 'fwb-invite', person: person.id, protection }).then((ok) => { if (ok) close(); })}
+              disabled={busy || !!adultActionIssue(life, { type: 'fwb-invite', person: person.id, protection, style, spot: safeSpot })}
+              onClick={() => void dispatch({ type: 'fwb-invite', person: person.id, protection, style, spot: safeSpot }).then((ok) => { if (ok) close(); })}
             >
               Late-Night Invite
             </Button>
@@ -247,6 +295,51 @@ export function PersonAdultSection({ life, person }: { life: Life; person: Conta
               End FWB
             </Button>
           </div>
+        </DetailDialog>
+      )}
+
+      {canInteract && modal === 'spicy' && isRomPartner && (
+        <DetailDialog
+          title={`Spicy Night · ${person.name}`}
+          description="Set the mood and pick a private spot together."
+          eventCategory="After Dark (21+)"
+          titleIcon={<Icon name="fire" />}
+          variant="activity"
+          mode="selection"
+          dismissDisabled={busy}
+          onDismiss={close}
+        >
+          <Rows items={[
+            { label: 'Secret preference', value: knownPref ? intimacyStyleSpecs[knownPref].label : 'Not discovered yet' },
+            { label: 'Selected mood', value: intimacyStyleSpecs[style].tagline },
+          ]} />
+          <label className="gift-picker">
+            Mood / Style
+            <select value={style} disabled={busy} onChange={(e) => setStyle(e.target.value as IntimacyStyleId)}>
+              {intimacyStyles.map((id) => <option key={id} value={id}>{intimacyStyleSpecs[id].label}</option>)}
+            </select>
+          </label>
+          <label className="gift-picker">
+            Location
+            <select value={safeSpot} disabled={busy} onChange={(e) => setSpot(e.target.value as IntimacySpotId)}>
+              {unlockedSpots.map((id) => <option key={id} value={id}>{intimacySpotSpecs[id].label}</option>)}
+            </select>
+          </label>
+          <label className="gift-picker">
+            Protection
+            <select value={protection} disabled={busy} onChange={(e) => setProtection(e.target.value as 'barrier' | 'no-barrier')}>
+              <option value="barrier">Barrier ({money(barrierFee(life))})</option>
+              <option value="no-barrier">No barrier (STI & pregnancy risk)</option>
+            </select>
+          </label>
+          <Feedback error={adultActionIssue(life, { type: 'adult-spicy-night', person: person.id, style, spot: safeSpot, protection }) ?? problem} />
+          <Button
+            kind="primary"
+            disabled={busy || !!adultActionIssue(life, { type: 'adult-spicy-night', person: person.id, style, spot: safeSpot, protection })}
+            onClick={() => void dispatch({ type: 'adult-spicy-night', person: person.id, style, spot: safeSpot, protection }).then((ok) => { if (ok) close(); })}
+          >
+            Start Spicy Night
+          </Button>
         </DetailDialog>
       )}
 
@@ -385,6 +478,11 @@ export function AdultHubPage({ life, go }: { life: Life; go: Navigate }) {
   const [creatorTier, setCreatorTier] = useState<CreatorSubscriptionTier>('premium');
   const [postKind, setPostKind] = useState<CreatorPostKind>('glamour-set');
   const [sugarRole, setSugarRole] = useState<SugarRole>('sugar-baby');
+  const [hubStyle, setHubStyle] = useState<IntimacyStyleId>('wild-passionate');
+  const [hubSpot, setHubSpot] = useState<IntimacySpotId>('bedroom');
+  const [trioFirst, setTrioFirst] = useState('');
+  const [trioSecond, setTrioSecond] = useState('');
+  const [afterHoursVenue, setAfterHoursVenue] = useState<AfterHoursVenueId>('penthouse');
 
   const canInteract = canOpenCatalogDetails(life) && !life.character.causeOfDeath;
   const open = (next: AdultDialog) => { clearMessage(); setDialog(next); };
@@ -435,6 +533,9 @@ export function AdultHubPage({ life, go }: { life: Life; go: Navigate }) {
 
   const activeFwbs = activeFwbList(life);
   const eligibleFriends = eligibleFwbContacts(life);
+  const trioCandidates = eligibleTrioContacts(life);
+  const hubSpots = unlockedIntimacySpots(life);
+  const safeHubSpot: IntimacySpotId = hubSpots.includes(hubSpot) ? hubSpot : 'bedroom';
   const creator = life.adult?.creator;
   const activeSugars = activeSugarList(life);
   const projected = projectedAdultIncome(life);
@@ -530,6 +631,28 @@ export function AdultHubPage({ life, go }: { life: Life; go: Navigate }) {
           }}
         />
         <MenuRow
+          icon="fire"
+          title="Private Trio (21+)"
+          detail={trioCandidates.length >= 2
+            ? `${trioCandidates.length} eligible · Invite 2 FWBs or open partner`
+            : 'Need 2 eligible local adults (FWBs, partner, or close friends)'}
+          opensDialog
+          disabled={!canInteract || busy || trioCandidates.length < 2}
+          onClick={() => {
+            setTrioFirst(trioCandidates[0]?.id ?? '');
+            setTrioSecond(trioCandidates[1]?.id ?? '');
+            open({ kind: 'trio' });
+          }}
+        />
+        <MenuRow
+          icon="cocktail"
+          title="After-Hours Party"
+          detail="Mansion, Yacht, or Private Penthouse after midnight"
+          opensDialog
+          disabled={!canInteract || busy}
+          onClick={() => open({ kind: 'after-hours' })}
+        />
+        <MenuRow
           icon="cocktail"
           title="VIP Nightlife"
           detail="Lounges, private clubs & yacht parties"
@@ -589,6 +712,26 @@ export function AdultHubPage({ life, go }: { life: Life; go: Navigate }) {
           <PageMeter label="Chemistry" value={activeFwbItem.chemistry} tone="metric" />
           <PageMeter label="Catching Feelings" value={activeFwbItem.attachment} tone="inverse" />
           <PageMeter label="Discretion" value={activeFwbItem.discretion} tone="metric" />
+          <Rows items={[
+            {
+              label: 'Secret preference',
+              value: discoveredStyleFor(life, activeFwbItem.person)
+                ? intimacyStyleSpecs[discoveredStyleFor(life, activeFwbItem.person)!].label
+                : 'Not discovered yet',
+            },
+          ]} />
+          <label className="gift-picker">
+            Mood / Style
+            <select value={hubStyle} disabled={busy} onChange={(e) => setHubStyle(e.target.value as IntimacyStyleId)}>
+              {intimacyStyles.map((id) => <option key={id} value={id}>{intimacyStyleSpecs[id].label}</option>)}
+            </select>
+          </label>
+          <label className="gift-picker">
+            Location
+            <select value={safeHubSpot} disabled={busy} onChange={(e) => setHubSpot(e.target.value as IntimacySpotId)}>
+              {hubSpots.map((id) => <option key={id} value={id}>{intimacySpotSpecs[id].label}</option>)}
+            </select>
+          </label>
           <label className="gift-picker">
             Protection
             <select value={protection} disabled={busy} onChange={(e) => setProtection(e.target.value as 'barrier' | 'no-barrier')}>
@@ -600,8 +743,8 @@ export function AdultHubPage({ life, go }: { life: Life; go: Navigate }) {
           <div className="popup-actions">
             <Button
               kind="primary"
-              disabled={busy || !!adultActionIssue(life, { type: 'fwb-invite', person: activeFwbItem.person, protection })}
-              onClick={() => void dispatch({ type: 'fwb-invite', person: activeFwbItem.person, protection }).then((ok) => { if (ok) close(); })}
+              disabled={busy || !!adultActionIssue(life, { type: 'fwb-invite', person: activeFwbItem.person, protection, style: hubStyle, spot: safeHubSpot })}
+              onClick={() => void dispatch({ type: 'fwb-invite', person: activeFwbItem.person, protection, style: hubStyle, spot: safeHubSpot }).then((ok) => { if (ok) close(); })}
             >
               Late-Night Invite
             </Button>
@@ -671,6 +814,105 @@ export function AdultHubPage({ life, go }: { life: Life; go: Navigate }) {
           </div>
         </DetailDialog>
       )}
+
+      {/* Private Trio (21+ Threesome) Dialog */}
+      {canInteract && dialog?.kind === 'trio' && (() => {
+        const firstId = trioFirst || trioCandidates[0]?.id || '';
+        const secondOptions = trioCandidates.filter((p) => p.id !== firstId);
+        const secondId = secondOptions.some((p) => p.id === trioSecond) ? trioSecond : (secondOptions[0]?.id ?? '');
+        const trioAction = { type: 'adult-trio' as const, first: firstId, second: secondId, style: hubStyle, protection };
+        const trioIssue = firstId && secondId ? adultActionIssue(life, trioAction) : 'Choose two eligible local adults.';
+        return (
+          <DetailDialog
+            title="Private Trio (21+)"
+            description="Invite two consenting local adults for a bold private night."
+            eventCategory="After Dark (21+)"
+            titleIcon={<Icon name="fire" />}
+            variant="activity"
+            mode="selection"
+            dismissDisabled={busy}
+            onDismiss={close}
+          >
+            <label className="gift-picker">
+              First guest
+              <select value={firstId} disabled={busy} onChange={(e) => setTrioFirst(e.target.value)}>
+                {trioCandidates.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.age})</option>)}
+              </select>
+            </label>
+            <label className="gift-picker">
+              Second guest
+              <select value={secondId} disabled={busy} onChange={(e) => setTrioSecond(e.target.value)}>
+                {secondOptions.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.age})</option>)}
+              </select>
+            </label>
+            <label className="gift-picker">
+              Mood / Style
+              <select value={hubStyle} disabled={busy} onChange={(e) => setHubStyle(e.target.value as IntimacyStyleId)}>
+                {intimacyStyles.map((id) => <option key={id} value={id}>{intimacyStyleSpecs[id].label}</option>)}
+              </select>
+            </label>
+            <label className="gift-picker">
+              Protection
+              <select value={protection} disabled={busy} onChange={(e) => setProtection(e.target.value as 'barrier' | 'no-barrier')}>
+                <option value="barrier">Barrier ({money(barrierFee(life))})</option>
+                <option value="no-barrier">No barrier (STI & pregnancy risk)</option>
+              </select>
+            </label>
+            <Feedback error={trioIssue ?? problem} />
+            <Button
+              kind="primary"
+              disabled={busy || !!trioIssue}
+              onClick={() => void dispatch(trioAction).then((ok) => { if (ok) close(); })}
+            >
+              Invite Both
+            </Button>
+          </DetailDialog>
+        );
+      })()}
+
+      {/* After-Hours Mansion / Yacht / Penthouse Party Dialog */}
+      {canInteract && dialog?.kind === 'after-hours' && (() => {
+        const spec = afterHoursVenueSpecs[afterHoursVenue];
+        const cost = afterHoursCost(life, afterHoursVenue);
+        const partyAction = { type: 'adult-after-hours' as const, venue: afterHoursVenue };
+        const partyIssue = adultActionIssue(life, partyAction);
+        return (
+          <DetailDialog
+            title="After-Hours Party (21+)"
+            description="Host a velvet-rope midnight party at your mansion, yacht, or a rented penthouse."
+            eventCategory="After Dark (21+)"
+            titleIcon={<Icon name="cocktail" />}
+            variant="activity"
+            mode="selection"
+            dismissDisabled={busy}
+            onDismiss={close}
+          >
+            <label className="gift-picker">
+              Venue
+              <select value={afterHoursVenue} disabled={busy} onChange={(e) => setAfterHoursVenue(e.target.value as AfterHoursVenueId)}>
+                {afterHoursVenues.map((id) => (
+                  <option key={id} value={id}>
+                    {afterHoursVenueSpecs[id].title} ({money(afterHoursCost(life, id))})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Rows items={[
+              { label: 'Details', value: spec.tagline },
+              { label: 'Party Cost', value: money(cost) },
+              { label: 'Your Balance', value: money(life.character.bank) },
+            ]} />
+            <Feedback error={partyIssue ?? problem} />
+            <Button
+              kind="primary"
+              disabled={busy || !!partyIssue}
+              onClick={() => void dispatch(partyAction).then((ok) => { if (ok) close(); })}
+            >
+              Host After-Hours Party ({money(cost)})
+            </Button>
+          </DetailDialog>
+        );
+      })()}
 
       {/* Unified FWB Dialog (Match new or Ask existing contact) */}
       {canInteract && dialog?.kind === 'fwb-new' && (

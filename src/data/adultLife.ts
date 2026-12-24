@@ -1,8 +1,11 @@
 import type {
+  AfterHoursVenueId,
   AllureStyleId,
   CreatorPostKind,
   CreatorSubscriptionTier,
   FwbRule,
+  IntimacySpotId,
+  IntimacyStyleId,
   SugarRole,
   VipVenueId,
 } from '../engine/adultTypes.ts';
@@ -387,3 +390,113 @@ export const fwbCohabitScenes: readonly FwbCohabitScene[] = [
     dismissOutcome: (name) => `We toasted to our upgraded lifestyle and drifted off relaxed.`,
   },
 ];
+
+export type IntimacyStyleSpec = {
+  id: IntimacyStyleId;
+  label: string;
+  tagline: string;
+  chemBonus: number;
+  affectionBonus: number;
+  story: (name: string, spotLabel: string) => string;
+  trioStory: (first: string, second: string) => string;
+};
+
+export const intimacyStyleSpecs: Record<IntimacyStyleId, IntimacyStyleSpec> = {
+  'slow-sensual': {
+    id: 'slow-sensual',
+    label: 'Slow & Sensual',
+    tagline: 'Dim lights, unhurried kisses & lingering touch',
+    chemBonus: 4,
+    affectionBonus: 6,
+    story: (name, spot) => `We dimmed the lights in ${spot} and took our time — slow, lingering kisses and skin-to-skin heat with ${name} that lasted well past midnight.`,
+    trioStory: (a, b) => `Candlelight, chilled wine, and slow hands everywhere — ${a}, ${b}, and I melted into an unhurried, deeply sensual night together.`,
+  },
+  'wild-passionate': {
+    id: 'wild-passionate',
+    label: 'Wild & Passionate',
+    tagline: 'Breathless, intense & completely uninhibited',
+    chemBonus: 8,
+    affectionBonus: 4,
+    story: (name, spot) => `The tension snapped the second we reached ${spot} — ${name} pulled me close and we lost track of time in a wild, breathless tangle.`,
+    trioStory: (a, b) => `Zero hesitation once the door locked — ${a}, ${b}, and I tore into a breathless, unforgettable three-way night that left the sheets wrecked.`,
+  },
+  'lingerie-tease': {
+    id: 'lingerie-tease',
+    label: 'Lingerie & Silk Tease',
+    tagline: 'Slow reveal, lace & seductive buildup',
+    chemBonus: 7,
+    affectionBonus: 5,
+    story: (name, spot) => `A slow silk-and-lace tease in ${spot} drove ${name} completely wild — the buildup was half the thrill before we finally tangled together.`,
+    trioStory: (a, b) => `Silk, lace, and shameless teasing — ${a} and ${b} couldn’t keep their eyes or hands off me as the night turned white-hot.`,
+  },
+  'roleplay-power': {
+    id: 'roleplay-power',
+    label: 'Dominant / Submissive Play',
+    tagline: 'Playful control, whispered dares & bold chemistry',
+    chemBonus: 9,
+    affectionBonus: 3,
+    story: (name, spot) => `Whispered commands and playful power games in ${spot} pushed all the right buttons — ${name} loved every second of giving up control.`,
+    trioStory: (a, b) => `Playful commands and bold roleplay set the tone — ${a} and ${b} eagerly played along, turning the bedroom into our private playground.`,
+  },
+  'spontaneous-risky': {
+    id: 'spontaneous-risky',
+    label: 'Spontaneous & Risky',
+    tagline: 'Urgent, thrilling & caught-in-the-moment heat',
+    chemBonus: 9,
+    affectionBonus: 3,
+    story: (name, spot) => `Neither of us could wait a second longer — ${name} pinned me against the wall in ${spot} for a thrilling, heart-racing quickie.`,
+    trioStory: (a, b) => `One daring whisper turned into instant chaos — ${a}, ${b}, and I couldn’t keep our hands to ourselves in a thrilling, spontaneous night.`,
+  },
+};
+
+export type IntimacySpotSpec = {
+  id: IntimacySpotId;
+  label: string;
+  phrase: string;
+  amenityRequired?: 'pool' | 'private-spa' | 'rooftop-lounge' | 'home-cinema';
+  bonus: number;
+};
+
+export const intimacySpotSpecs: Record<IntimacySpotId, IntimacySpotSpec> = {
+  bedroom: { id: 'bedroom', label: 'Master Bedroom', phrase: 'the bedroom', bonus: 0 },
+  pool: { id: 'pool', label: 'Poolside After Dark', phrase: 'my glowing backyard pool', amenityRequired: 'pool', bonus: 6 },
+  'private-spa': { id: 'private-spa', label: 'Steamy Private Spa', phrase: 'my steamy private spa', amenityRequired: 'private-spa', bonus: 7 },
+  'rooftop-lounge': { id: 'rooftop-lounge', label: 'Rooftop Under the Stars', phrase: 'my private rooftop lounge', amenityRequired: 'rooftop-lounge', bonus: 7 },
+  'home-cinema': { id: 'home-cinema', label: 'Private Home Cinema', phrase: 'the dark back row of my home cinema', amenityRequired: 'home-cinema', bonus: 5 },
+};
+
+export type AfterHoursVenueSpec = {
+  id: AfterHoursVenueId;
+  title: string;
+  icon: Emoji;
+  tagline: string;
+  baseCost: number; // cents (100 = $1)
+  scandalRisk: number;
+};
+
+export const afterHoursVenueSpecs: Record<AfterHoursVenueId, AfterHoursVenueSpec> = {
+  mansion: {
+    id: 'mansion',
+    title: 'Mansion After-Hours',
+    icon: 'home',
+    tagline: 'Host at your own luxury home (champagne & DJ)',
+    baseCost: 350_000, // $3,500
+    scandalRisk: 0.14,
+  },
+  yacht: {
+    id: 'yacht',
+    title: 'Midnight Yacht After-Hours',
+    icon: 'yacht',
+    tagline: 'Open-sea champagne party aboard your yacht',
+    baseCost: 480_000, // $4,800
+    scandalRisk: 0.18,
+  },
+  penthouse: {
+    id: 'penthouse',
+    title: 'Rented Private Penthouse',
+    icon: 'cocktail',
+    tagline: 'Book a velvet-rope skyline penthouse for the night',
+    baseCost: 1_200_000, // $12,000
+    scandalRisk: 0.24,
+  },
+};

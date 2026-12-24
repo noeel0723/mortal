@@ -900,6 +900,9 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
     case 'fwb-cohabit-start':
     case 'fwb-cohabit-end':
     case 'fwb-end':
+    case 'adult-spicy-night':
+    case 'adult-trio':
+    case 'adult-after-hours':
     case 'adult-vip-nightlife':
     case 'adult-creator-start':
     case 'adult-creator-post':

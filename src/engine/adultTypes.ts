@@ -53,7 +53,34 @@ export type SugarEndReason = typeof sugarEndReasons[number];
 export const allureStyles = ['evening-glam', 'resort-luxe', 'late-night-chic'] as const;
 export type AllureStyleId = typeof allureStyles[number];
 
-export const adultDramaKinds = ['fwb-feelings', 'creator-stigma', 'fwb-cohabit-invite', 'fwb-cohabit-night'] as const;
+export const intimacyStyles = [
+  'slow-sensual',
+  'wild-passionate',
+  'lingerie-tease',
+  'roleplay-power',
+  'spontaneous-risky',
+] as const;
+export type IntimacyStyleId = typeof intimacyStyles[number];
+
+export const intimacySpots = [
+  'bedroom',
+  'pool',
+  'private-spa',
+  'rooftop-lounge',
+  'home-cinema',
+] as const;
+export type IntimacySpotId = typeof intimacySpots[number];
+
+export const afterHoursVenues = ['mansion', 'yacht', 'penthouse'] as const;
+export type AfterHoursVenueId = typeof afterHoursVenues[number];
+
+export const adultDramaKinds = [
+  'fwb-feelings',
+  'creator-stigma',
+  'fwb-cohabit-invite',
+  'fwb-cohabit-night',
+  'after-hours-party',
+] as const;
 export type AdultDramaKind = typeof adultDramaKinds[number];
 export type AdultDramaChoice = 'primary' | 'secondary' | 'dismiss';
 
@@ -75,12 +102,16 @@ export type AdultState = {
   creator?: SubscriptionCreatorState;
   sugar: SugarArrangement[];
   allure?: { style: AllureStyleId; bonus: number; year: number };
+  discoveredStyles?: Record<string, IntimacyStyleId>;
   annual?: {
     year: number;
     fwbSearches: number;
     sugarSearches: number;
     vipOutings: number;
     getaways: number;
+    spicyNights?: number;
+    trios?: number;
+    afterHours?: number;
     fwbInvites: Record<string, number>;
     sugarDates: Record<string, number>;
   };
@@ -89,13 +120,16 @@ export type AdultState = {
 export type AdultAction =
   | { type: 'fwb-propose'; person: string; rule: FwbRule }
   | { type: 'fwb-search'; rule: FwbRule }
-  | { type: 'fwb-invite'; person: string; protection: 'barrier' | 'no-barrier' }
+  | { type: 'fwb-invite'; person: string; protection: 'barrier' | 'no-barrier'; style?: IntimacyStyleId; spot?: IntimacySpotId }
   | { type: 'fwb-getaway'; person: string; protection: 'barrier' | 'no-barrier' }
   | { type: 'fwb-rules'; person: string; rule: FwbRule }
   | { type: 'fwb-dtr'; person: string; intent: 'date' | 'cool-off' }
   | { type: 'fwb-cohabit-start'; person: string }
   | { type: 'fwb-cohabit-end'; person: string }
   | { type: 'fwb-end'; person: string }
+  | { type: 'adult-spicy-night'; person: string; style: IntimacyStyleId; spot: IntimacySpotId; protection: 'barrier' | 'no-barrier' }
+  | { type: 'adult-trio'; first: string; second: string; style: IntimacyStyleId; protection: 'barrier' | 'no-barrier' }
+  | { type: 'adult-after-hours'; venue: AfterHoursVenueId }
   | { type: 'adult-vip-nightlife'; venue: VipVenueId; companion?: string }
   | { type: 'adult-creator-start'; handle: string; tier: CreatorSubscriptionTier }
   | { type: 'adult-creator-post'; kind: CreatorPostKind }
