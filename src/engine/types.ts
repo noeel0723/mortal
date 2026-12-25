@@ -41,6 +41,9 @@ import type { ServiceAction, ServiceDilemmaKind, ServiceState } from './serviceT
 import type { LuxuryAction, LuxuryState } from './luxuryTypes.ts';
 import type { RoyalDilemmaKind, RoyalRank, RoyaltyAction, RoyaltyState } from './royaltyTypes.ts';
 import type { BrandEmpireAction, BrandEmpireState } from './brandEmpireTypes.ts';
+import type { SpaceAction, SpaceDilemmaKind, SpaceState } from './spaceTypes.ts';
+import type { MogulAction, MogulState } from './mogulTypes.ts';
+import type { WorldEraState } from '../data/worldEras.ts';
 import type { WalkPlan } from './wellbeing.ts';
 import type { Emoji } from '../theme/tokens.ts';
 import type { City, CityId, Country, CountryId } from '../data/geography.ts';
@@ -166,6 +169,7 @@ export type ServiceDilemmaDetails = { kind: 'service-dilemma'; dilemma: ServiceD
 export type RoyalDilemmaDetails = { kind: 'royal-dilemma'; dilemma: RoyalDilemmaKind };
 export type DivorceSettlementDetails = { kind: 'divorce-settlement'; person: string };
 export type PaparazziEncounterDetails = { kind: 'paparazzi-encounter' };
+export type SpaceDilemmaDetails = { kind: 'space-dilemma'; dilemma: SpaceDilemmaKind };
 export type PetInteractionDetails = {
   kind: 'pet-interaction';
   pet: string;
@@ -180,7 +184,7 @@ export type NoticeContext = {
 };
 export type LifeNotice = { entry: number; title: string; meter?: ResultMeter; relationships?: RelationshipResult[];
   context?: NoticeContext;
-  details?: DeathDetails | EnjoymentDetails | FamilyDetails | CasualDetails | AdultDramaDetails | FameCrisisDetails | SportsAwardDetails | PoliticsDilemmaDetails | SyndicateDilemmaDetails | ServiceDilemmaDetails | RoyalDilemmaDetails | DivorceSettlementDetails | PaparazziEncounterDetails | PetInteractionDetails | { kind: 'medical-care'; caseId: string } };
+  details?: DeathDetails | EnjoymentDetails | FamilyDetails | CasualDetails | AdultDramaDetails | FameCrisisDetails | SportsAwardDetails | PoliticsDilemmaDetails | SyndicateDilemmaDetails | ServiceDilemmaDetails | RoyalDilemmaDetails | DivorceSettlementDetails | PaparazziEncounterDetails | SpaceDilemmaDetails | PetInteractionDetails | { kind: 'medical-care'; caseId: string } };
 export type DeathResponse = 'honor' | 'skip' | 'surprise';
 export type EventChoiceResolution = {
   outcome: string;
@@ -259,6 +263,9 @@ export type Life = {
   luxury?: LuxuryState;
   royalty?: RoyaltyState;
   brandEmpire?: BrandEmpireState;
+  space?: SpaceState;
+  mogul?: MogulState;
+  worldEra?: WorldEraState;
   journal: JournalEntry[];
   notices: LifeNotice[];
   illnesses: IllnessCase[];
@@ -335,4 +342,6 @@ export type Action =
   | ServiceAction
   | LuxuryAction
   | RoyaltyAction
-  | BrandEmpireAction;
+  | BrandEmpireAction
+  | SpaceAction
+  | MogulAction;

@@ -18,6 +18,9 @@ import { activePoliticalOffice } from '../src/engine/politics';
 import { activeSyndicate } from '../src/engine/syndicate';
 import { syndicateRankSpecs } from '../src/data/syndicate';
 import { activeService, serviceHeadline } from '../src/engine/service';
+import { activeAstronaut, astronautHeadline } from '../src/engine/space';
+import { activeMogulStudio } from '../src/engine/mogul';
+import { mogulStudioSpecs } from '../src/data/mogul';
 import { disciplineSpecs } from '../src/data/combat';
 import type { Life } from '../src/engine/types';
 import { money } from '../src/i18n/en';
@@ -43,6 +46,8 @@ export function SpecialCareersPage({ life, go }: { life: Life; go: Navigate }) {
   const politicalOffice = activePoliticalOffice(life);
   const syndicate = activeSyndicate(life);
   const service = activeService(life);
+  const astronaut = activeAstronaut(life);
+  const mogul = activeMogulStudio(life);
   const activeSport = footballContract ?? basketballContract;
   const activeHeadline = politicalOffice
     ? `${politicalOffice.title} (Approval ${politicalOffice.approval}%)`
@@ -135,6 +140,24 @@ export function SpecialCareersPage({ life, go }: { life: Life; go: Navigate }) {
           : 'Enlist in the Armed Forces or join your nation’s Secret Agency.'}
         chevron
         onClick={() => go('service')}
+      />
+      <MenuRow
+        icon="globe"
+        title="Space Agency & Tourism"
+        detail={astronaut
+          ? `${astronautHeadline(astronaut)} · ${astronaut.missionsCompleted} missions`
+          : 'Join NASA/ESA/JAXA/BRIN Space or book Billionaire Space Tourism.'}
+        chevron
+        onClick={() => go('space')}
+      />
+      <MenuRow
+        icon="movie"
+        title="Media Mogul"
+        detail={mogul
+          ? `${mogul.name} (${mogulStudioSpecs[mogul.kind].title}) · Val ${money(mogul.valuation)}`
+          : 'Own a Film Studio, Record Label, or Talent Agency.'}
+        chevron
+        onClick={() => go('mogul')}
       />
     </FlatDirectory>
   </>;

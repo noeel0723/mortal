@@ -2,6 +2,7 @@ import type { Emoji } from '../theme/tokens.ts';
 
 export const ribbonIds = [
   'royal',
+  'astronaut',
   'godfather',
   'president',
   'tycoon',
@@ -39,6 +40,14 @@ export const ribbonSpecs: Record<RibbonId, RibbonSpec> = {
     tagline: 'Bore the crown and majesty of a royal house.',
     requirement: 'Hold Royal Heir (Prince/Princess) or Sovereign (King/Queen) rank.',
     accent: '#9333ea',
+  },
+  astronaut: {
+    id: 'astronaut',
+    title: 'Space Pioneer',
+    icon: 'globe',
+    tagline: 'Ventured beyond Earth on historic space missions.',
+    requirement: 'Complete a Lunar Surface or Mars Pioneer mission as an Astronaut.',
+    accent: '#0284c7',
   },
   godfather: {
     id: 'godfather',

@@ -159,6 +159,40 @@ export function LegacyPage({ life, go, initialModal }: { life: Life; go: Navigat
       ]} />}
     />
 
+    <PageGroup title="Visual Dynasty Tree">
+      {(() => {
+        const dynastyRank = info.generation >= 5
+          ? 'Legendary Empire'
+          : info.generation >= 3
+            ? 'Established Dynasty'
+            : info.generation >= 2
+              ? 'Rising House'
+              : 'Founding Line';
+        const totalLineageWealth = info.ancestors.reduce((sum, a) => sum + a.netWorth, 0) + preview.netEstateAfterTax;
+        return (
+          <div style={{ padding: '8px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <Rows items={[
+              { label: 'Dynasty Rank', value: dynastyRank },
+              { label: 'Bloodline Generations', value: `Generation ${info.generation}` },
+              { label: 'Cumulative Dynasty Wealth', value: money(totalLineageWealth) },
+            ]} />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 4 }}>
+              {info.ancestors.map((anc) => (
+                <div key={`gen-${anc.generation}-${anc.birthYear}`} style={{ borderLeft: '3px solid #2563eb', paddingLeft: 10, paddingTop: 2, paddingBottom: 2 }}>
+                  <div style={{ fontWeight: 600, fontSize: 13 }}>Gen {anc.generation} · {anc.name} ({anc.age} yrs)</div>
+                  <div style={{ fontSize: 12, opacity: 0.78 }}>{anc.career} · {anc.city} · Net Worth {money(anc.netWorth)}</div>
+                </div>
+              ))}
+              <div style={{ borderLeft: '3px solid #16a34a', paddingLeft: 10, paddingTop: 2, paddingBottom: 2 }}>
+                <div style={{ fontWeight: 700, fontSize: 13 }}>Gen {info.generation} (Current) · {characterName(life.character)} ({life.character.age} yrs)</div>
+                <div style={{ fontSize: 12, opacity: 0.85 }}>{life.character.city} · Estate {money(preview.netEstateAfterTax)}</div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+    </PageGroup>
+
     <PageGroup title="Estate & Lineage">
       {canEditWill && (
         <MenuRow

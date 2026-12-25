@@ -24,6 +24,9 @@ import { officeSpecs } from '../src/data/politics';
 import { activeSyndicate, syndicateWeeklyHours } from '../src/engine/syndicate';
 import { syndicateRankSpecs } from '../src/data/syndicate';
 import { activeService, serviceHeadline } from '../src/engine/service';
+import { activeAstronaut, astronautHeadline } from '../src/engine/space';
+import { activeMogulStudio } from '../src/engine/mogul';
+import { mogulStudioSpecs } from '../src/data/mogul';
 import { activeRoyalty, royalDisplayTitle } from '../src/engine/royalty';
 import { isSchoolStage } from '../src/engine/school';
 import type { Life } from '../src/engine/types';
@@ -94,6 +97,8 @@ export function OccupationPage({ life, go }: { life: Life; go: Navigate }) {
   const politicalOffice = activePoliticalOffice(life);
   const syndicate = activeSyndicate(life);
   const service = activeService(life);
+  const astronaut = activeAstronaut(life);
+  const mogul = activeMogulStudio(life);
   const royalty = activeRoyalty(life);
   const royalTitle = royalDisplayTitle(life);
   const academy = life.sports?.football?.academy;
@@ -184,6 +189,18 @@ export function OccupationPage({ life, go }: { life: Life; go: Navigate }) {
             value={service.kind === 'agency' ? service.standing : service.performance}
             tone="metric"
           />
+        </MenuRow>}
+        {astronaut && <MenuRow icon="globe"
+          title={astronautHeadline(astronaut)}
+          detail={`${astronaut.missionsCompleted} missions · ${money(astronaut.salary)}/yr`}
+          chevron onClick={() => go('space', 'career')}>
+          <PageMeter label="Readiness" value={astronaut.readiness} tone="metric" />
+        </MenuRow>}
+        {mogul && <MenuRow icon={mogulStudioSpecs[mogul.kind].icon}
+          title={`Mogul · ${mogul.name}`}
+          detail={`${mogulStudioSpecs[mogul.kind].title} · Val ${money(mogul.valuation)}`}
+          chevron onClick={() => go('mogul', 'career')}>
+          <PageMeter label="Reputation" value={mogul.reputation} tone="metric" />
         </MenuRow>}
         {academy && academyClub && <MenuRow icon="football" title={`${academyClub.name} Youth Academy`}
           chevron onClick={() => go('football-academy', 'career')}>

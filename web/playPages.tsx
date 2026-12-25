@@ -169,6 +169,10 @@ import { LuxuryPage, luxuryPageTitles } from './luxuryPages';
 import { activeLuxuryAssets, luxuryFleetValue } from '../src/engine/luxury';
 import { RoyaltyPage, royaltyPageTitles } from './royaltyPages';
 import { BrandEmpirePage, brandEmpirePageTitles } from './brandEmpirePages';
+import { SpacePage, spacePageTitles } from './spacePages';
+import { MogulPage, mogulPageTitles } from './mogulPages';
+import { ChallengesPage, challengesPageTitles } from './challengesPages';
+import { currentWorldEra } from '../src/engine/worldEras';
 import { activeRoyalty, royalDisplayTitle } from '../src/engine/royalty';
 import { RibbonBanner } from './cemeteryPages';
 
@@ -321,6 +325,9 @@ export const pageTitles = {
   ...luxuryPageTitles,
   ...royaltyPageTitles,
   ...brandEmpirePageTitles,
+  ...spacePageTitles,
+  ...mogulPageTitles,
+  ...challengesPageTitles,
   summary: 'Life Summary',
 } as const;
 
@@ -551,6 +558,9 @@ const parentPages: Partial<Record<DetailPage, GamePage>> = {
   'vacation-destination': 'international-vacation',
   'travel-history': 'vacation',
   'brand-empire': 'activities',
+  space: 'special-careers',
+  mogul: 'special-careers',
+  challenges: 'activities',
   settings: 'menu',
   achievements: 'menu',
 };
@@ -590,6 +600,8 @@ export function PlayPageHeader({ life, page, person, schoolTitle, detail, go }: 
   if (page === 'politics' && (detail === 'career' || activePoliticalOffice(life))) parent = 'career';
   if (page === 'syndicate' && (detail === 'career' || activeSyndicate(life))) parent = 'career';
   if (page === 'service' && (detail === 'career' || activeService(life))) parent = 'career';
+  if (page === 'space' && detail === 'career') parent = 'career';
+  if (page === 'mogul' && detail === 'career') parent = 'career';
   if (page === 'luxury' && detail === 'activities') parent = 'activities';
   if (page === 'royalty' && detail === 'career') parent = 'career';
   if (page === 'fame' && detail === 'activities') parent = 'activities';
@@ -3025,6 +3037,13 @@ function ActivitiesDirectory({ life, mature, go }: { life: Life; mature: boolean
 
   const visibleEntries: ActivityMenuEntry[] = [
     ...activityCatalog.filter(({ visible }) => visible?.(life) ?? true),
+    {
+      id: 'challenges',
+      title: 'Life Challenges',
+      description: `Trophy cabinet & goals · World Era: ${currentWorldEra(life).title}`,
+      icon: 'trophy' as const,
+      route: 'challenges' as const,
+    },
     ...(isOfficiallyFamous(life) || (life.brandEmpire?.deals.some((d) => d.active) || life.brandEmpire?.brands.some((b) => b.active)) ? [{
       id: 'brand-empire',
       title: 'Fame & Brand Empire',
@@ -4566,6 +4585,12 @@ export function PlayPage({ life, page, person, detail, go, openSlot, home, newLi
       return <RoyaltyPage life={life} />;
     case 'brand-empire':
       return <BrandEmpirePage life={life} />;
+    case 'space':
+      return <SpacePage life={life} />;
+    case 'mogul':
+      return <MogulPage life={life} />;
+    case 'challenges':
+      return <ChallengesPage life={life} />;
     case 'adult-hub':
       return <AdultHubPage life={life} go={go} />;
     case 'summary': {

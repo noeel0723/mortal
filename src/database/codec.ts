@@ -70,6 +70,11 @@ import { validateService } from './serviceCodec.ts';
 import { validateLuxury } from './luxuryCodec.ts';
 import { validateRoyalty } from './royaltyCodec.ts';
 import { validateBrandEmpire } from './brandEmpireCodec.ts';
+import { validateSpace } from './spaceCodec.ts';
+import { validateMogul } from './mogulCodec.ts';
+import { spaceDilemmaKinds } from '../engine/spaceTypes.ts';
+import type { SpaceDilemmaKind } from '../engine/spaceTypes.ts';
+import { worldEraIds } from '../data/worldEras.ts';
 import { politicalDilemmaKinds } from '../engine/politicsTypes.ts';
 import type { PoliticalDilemmaKind } from '../engine/politicsTypes.ts';
 import { syndicateDilemmaKinds } from '../engine/syndicateTypes.ts';
@@ -166,6 +171,8 @@ function validHealthAndNotices(life: Life) {
       royalDilemmaKinds.includes(details.dilemma as RoyalDilemmaKind);
     if (details.kind === 'divorce-settlement') return typeof details.person === 'string' && contacts.has(details.person);
     if (details.kind === 'paparazzi-encounter') return Boolean(life.fame);
+    if (details.kind === 'space-dilemma') return Boolean(life.space) &&
+      spaceDilemmaKinds.includes(details.dilemma as SpaceDilemmaKind);
     if (details.kind === 'death') {
       if (typeof details.person !== 'string' || typeof details.role !== 'string' || !details.role.trim() || details.role.length > 64 ||
         typeof details.cause !== 'string' || !details.cause.trim() || details.cause.length > 100) return false;
@@ -438,6 +445,16 @@ export function decodeLife(json: string): Life {
   if (!validateLuxury(life)) throw new Error('This saved life has invalid luxury lifestyle data.');
   if (!validateRoyalty(life)) throw new Error('This saved life has invalid royalty data.');
   if (!validateBrandEmpire(life)) throw new Error('This saved life has invalid brand empire data.');
+  if (!validateSpace(life)) throw new Error('This saved life has invalid space agency data.');
+  if (!validateMogul(life)) throw new Error('This saved life has invalid media mogul data.');
+  if (life.worldEra !== undefined) {
+    const era = life.worldEra;
+    if (!record(era) || !worldEraIds.includes(era.id as never) ||
+      !integer(era.startYear, life.character.birthYear, life.year) ||
+      !integer(era.endYear, era.startYear, era.startYear + 10)) {
+      throw new Error('This saved life has invalid world era data.');
+    }
+  }
   const retired = life.career.retiredYear;
   if (retired !== null) {
     const sameYearMove = life.international?.moves.find(({ year }) => year === retired);

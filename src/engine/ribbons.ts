@@ -42,6 +42,17 @@ export function evaluateLifeRibbon(life: Life): RibbonAward {
     };
   }
 
+  const allSpace = [...(life.space?.active ? [life.space.active] : []), ...(life.space?.history ?? [])];
+  if (allSpace.some((r) => r.marsLandings > 0 || r.moonWalks > 0)) {
+    const mars = allSpace.some((r) => r.marsLandings > 0);
+    return {
+      ...ribbonSpecs.astronaut,
+      reason: mars
+        ? 'Completed a historic crewed Mars Pioneer Expedition.'
+        : 'Walked on the Moon during a Lunar Surface Mission.',
+    };
+  }
+
   const syndicateRank = life.syndicate?.membership?.rank;
   if (syndicateRank === 'godfather' || syndicateRank === 'underboss') {
     return {

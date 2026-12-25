@@ -124,6 +124,9 @@ import { advanceService, cloneService, closeServiceOnDeath, performServiceAction
 import { advanceLuxury, cloneLuxury, performLuxuryAction } from './luxury.ts';
 import { advanceRoyalty, cloneRoyalty, closeRoyaltyOnDeath, performRoyaltyAction } from './royalty.ts';
 import { advanceBrandEmpire, cloneBrandEmpire, performBrandEmpireAction } from './brandEmpire.ts';
+import { advanceSpace, cloneSpace, closeSpaceOnDeath, performSpaceAction } from './space.ts';
+import { advanceMogul, cloneMogul, performMogulAction } from './mogul.ts';
+import { advanceWorldEra, cloneWorldEra } from './worldEras.ts';
 import { respondSportsAward } from './sportsAwards.ts';
 import { stats } from './types.ts';
 import type { Action, Contact, Effect, Life, LifeEvent, LifeNotice } from './types.ts';
@@ -308,6 +311,7 @@ function finishLifeYear(life: Life, cause: string) {
   closeSyndicateOnDeath(life);
   closeServiceOnDeath(life);
   closeRoyaltyOnDeath(life);
+  closeSpaceOnDeath(life);
   deliverPregnancies(life);
   advanceAdoption(life);
   syncPetOwners(life);
@@ -410,6 +414,9 @@ function ageUp(life: Life) {
   advanceLuxury(life);
   advanceRoyalty(life);
   advanceBrandEmpire(life);
+  advanceSpace(life);
+  advanceMogul(life);
+  advanceWorldEra(life);
   progressWorlds(life);
   // Tier 4 — Essential Care (medical treatment plans/coverage & pet care) before non-essential obligations.
   const activeInjuryBefore = activeFootballInjury(life);
@@ -1007,6 +1014,27 @@ export function advance(previous: Life, action: Action, appearanceIssueFor?: (li
       if (issue) return { error: issue };
       break;
     }
+    case 'space-apply':
+    case 'space-train':
+    case 'space-mission':
+    case 'space-promote':
+    case 'space-retire':
+    case 'space-tourism':
+    case 'space-dilemma': {
+      const issue = performSpaceAction(life, action);
+      if (issue) return { error: issue };
+      if (life.character.causeOfDeath) finishLifeYear(life, life.character.causeOfDeath);
+      break;
+    }
+    case 'mogul-found':
+    case 'mogul-sign-talent':
+    case 'mogul-drop-talent':
+    case 'mogul-greenlight':
+    case 'mogul-sell': {
+      const issue = performMogulAction(life, action);
+      if (issue) return { error: issue };
+      break;
+    }
     case 'dating-profile': {
       const issue = updateDatingProfile(life, action.profile);
       if (issue) return { error: issue };
@@ -1369,6 +1397,9 @@ function structuredCloneLife(life: Life): Life {
     ...(life.luxury ? { luxury: cloneLuxury(life.luxury) } : {}),
     ...(life.royalty ? { royalty: cloneRoyalty(life.royalty) } : {}),
     ...(life.brandEmpire ? { brandEmpire: cloneBrandEmpire(life.brandEmpire) } : {}),
+    ...(life.space ? { space: cloneSpace(life.space) } : {}),
+    ...(life.mogul ? { mogul: cloneMogul(life.mogul) } : {}),
+    ...(life.worldEra ? { worldEra: cloneWorldEra(life.worldEra) } : {}),
     ...(life.travel ? { travel: { ...life.travel, ...(life.travel.passports ? { passports: { ...life.travel.passports } } : {}), history: [...life.travel.history],
       ...(life.travel.passportHistory ? { passportHistory: [...life.travel.passportHistory] } : {}) } } : {}),
     ...(life.international ? { international: { ...life.international, archivedWorlds: { ...life.international.archivedWorlds },

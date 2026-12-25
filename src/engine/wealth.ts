@@ -8,6 +8,7 @@ import { investmentPrice, tradeInvestment } from './investments.ts';
 import { applyForLoan, bankAvailability, repayLoan, respondToLoan, transferSavings } from './banking.ts';
 import { playerBusinessEquity } from './business.ts';
 import { luxuryFleetValue } from './luxury.ts';
+import { mogulEquityValue } from './mogul.ts';
 import type { Life } from './types.ts';
 import type { InstrumentId, WealthAction, WealthState, WealthValue } from './wealthTypes.ts';
 
@@ -48,7 +49,7 @@ export function estate(life: Life): WealthValue {
   const loans = life.wealth.loans.reduce((sum, loan) => sum + loan.balance + loan.interestDue, 0);
   const arrears = outstanding(life);
   const legal = unpaidLegalDebt(life);
-  const business = playerBusinessEquity(life);
+  const business = playerBusinessEquity(life) + mogulEquityValue(life);
   const liquid = cash + savings + portfolio;
   const liabilities = loans + arrears + legal;
   return { cash, savings, liquid, property, vehicles, portfolio, ...(business ? { business } : {}), loans, arrears, ...(legal ? { legal } : {}), liabilities,

@@ -940,6 +940,37 @@ export function eventPopup(life: Life): EventPopup | undefined {
           ],
     };
   }
+  if (detail?.kind === 'space-dilemma') {
+    const unavailable = Boolean(life.character.causeOfDeath || !life.space?.active);
+    const reply = (choice: 'primary' | 'secondary' | 'dismiss'): Action => ({
+      type: 'space-dilemma',
+      dilemma: detail.dilemma,
+      choice,
+    });
+    const labels: Record<typeof detail.dilemma, readonly [string, string, string]> = {
+      'solar-flare': ['Manual Power Override (High Risk)', 'Engage Shielded Backup', 'Abort & Early De-Orbit'],
+      'oxygen-leak': ['EVA Bulkhead Patch (High Risk)', 'Seal Sector & Reroute Air', 'Emergency Capsule Return'],
+      'orbital-signal': ['Publish Global Telemetry', 'Deliver Classified Report to HQ', 'Log & Continue Monitoring'],
+    };
+    const [p, s, d] = labels[detail.dilemma];
+    return {
+      key: `notice-${notice.entry}`,
+      title: notice.title,
+      titleIcon: 'globe',
+      text: entry.text,
+      category: { label: 'Space Agency', icon: 'globe' as const },
+      ...(unavailable
+        ? { presentation: 'outcome' as const, dismiss }
+        : { presentation: 'decision' as const }),
+      actions: unavailable
+        ? [{ label: 'Continue', icon: 'next', action: dismiss }]
+        : [
+            { label: p, icon: 'trophy', action: reply('primary'), tone: 'primary' },
+            { label: s, icon: 'shield', action: reply('secondary') },
+            { label: d, icon: 'decline', action: reply('dismiss'), tone: 'quiet' },
+          ],
+    };
+  }
   if (detail?.kind === 'paparazzi-encounter') {
     const unavailable = Boolean(life.character.causeOfDeath || !life.fame);
     return {
