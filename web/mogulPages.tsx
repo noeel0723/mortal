@@ -46,7 +46,7 @@ export function MogulPage({ life }: { life: Life }) {
           life={life}
           label="Media Mogul"
           title="Own an Entertainment Empire"
-          icon="movie"
+          icon="cinema"
           detail="Film Studio · Record Label · Talent Agency"
           category="Special Career"
           description="Found your own studio, sign A-list NPC stars, greenlight blockbusters, and build a billion-dollar media empire. Can be run alongside Fame or CEO roles."
@@ -103,7 +103,7 @@ export function MogulPage({ life }: { life: Life }) {
                 { label: 'Startup Cost', value: money(cost) },
                 { label: 'Your Balance', value: money(life.character.bank) },
               ]} />
-              <Feedback problem={issue ?? problem} />
+              <Feedback error={issue ?? problem} />
               <Button
                 kind="primary"
                 disabled={busy || !!issue}
@@ -253,7 +253,7 @@ export function MogulPage({ life }: { life: Life }) {
               { label: 'Production Budget', value: money(budget) },
               { label: 'Your Balance', value: money(life.character.bank) },
             ]} />
-            <Feedback problem={err ?? problem} />
+            <Feedback error={err ?? problem} />
             <Button
               kind="primary"
               disabled={busy || !!err}

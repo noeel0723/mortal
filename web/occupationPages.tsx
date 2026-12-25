@@ -190,7 +190,7 @@ export function OccupationPage({ life, go }: { life: Life; go: Navigate }) {
             tone="metric"
           />
         </MenuRow>}
-        {astronaut && <MenuRow icon="globe"
+        {astronaut && <MenuRow icon="rocket"
           title={astronautHeadline(astronaut)}
           detail={`${astronaut.missionsCompleted} missions · ${money(astronaut.salary)}/yr`}
           chevron onClick={() => go('space', 'career')}>

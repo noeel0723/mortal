@@ -142,7 +142,7 @@ export function SpecialCareersPage({ life, go }: { life: Life; go: Navigate }) {
         onClick={() => go('service')}
       />
       <MenuRow
-        icon="globe"
+        icon="rocket"
         title="Space Agency & Tourism"
         detail={astronaut
           ? `${astronautHeadline(astronaut)} · ${astronaut.missionsCompleted} missions`
@@ -151,7 +151,7 @@ export function SpecialCareersPage({ life, go }: { life: Life; go: Navigate }) {
         onClick={() => go('space')}
       />
       <MenuRow
-        icon="movie"
+        icon="cinema"
         title="Media Mogul"
         detail={mogul
           ? `${mogul.name} (${mogulStudioSpecs[mogul.kind].title}) · Val ${money(mogul.valuation)}`

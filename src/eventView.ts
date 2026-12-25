@@ -956,9 +956,9 @@ export function eventPopup(life: Life): EventPopup | undefined {
     return {
       key: `notice-${notice.entry}`,
       title: notice.title,
-      titleIcon: 'globe',
+      titleIcon: 'rocket',
       text: entry.text,
-      category: { label: 'Space Agency', icon: 'globe' as const },
+      category: { label: 'Space Agency', icon: 'rocket' as const },
       ...(unavailable
         ? { presentation: 'outcome' as const, dismiss }
         : { presentation: 'decision' as const }),

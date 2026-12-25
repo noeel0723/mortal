@@ -33,7 +33,7 @@ export const worldEraSpecs: Record<WorldEraId, WorldEraSpec> = {
   'golden-stability': {
     id: 'golden-stability',
     title: 'Global Stability',
-    icon: 'globe',
+    icon: 'world',
     tagline: 'Balanced markets & steady economic growth',
     headline: 'Global markets settled into a period of steady, balanced growth across major economies.',
     salaryFactor: 1.0,
@@ -88,7 +88,7 @@ export const worldEraSpecs: Record<WorldEraId, WorldEraSpec> = {
   'space-renaissance': {
     id: 'space-renaissance',
     title: 'Space Race Renaissance',
-    icon: 'trophy',
+    icon: 'rocket',
     tagline: 'Space Agency funding, salaries & mission odds surge (+25%)',
     headline: 'A renewed global Space Race unlocked record budgets for orbital, Lunar, and Mars expeditions.',
     salaryFactor: 1.06,

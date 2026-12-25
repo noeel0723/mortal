@@ -44,7 +44,7 @@ export const ribbonSpecs: Record<RibbonId, RibbonSpec> = {
   astronaut: {
     id: 'astronaut',
     title: 'Space Pioneer',
-    icon: 'globe',
+    icon: 'rocket',
     tagline: 'Ventured beyond Earth on historic space missions.',
     requirement: 'Complete a Lunar Surface or Mars Pioneer mission as an Astronaut.',
     accent: '#0284c7',

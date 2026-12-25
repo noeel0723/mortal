@@ -61,7 +61,7 @@ export function SpacePage({ life }: { life: Life }) {
         life={life}
         label="Space Program"
         title={astro ? astronautHeadline(astro) : localAgency}
-        icon="globe"
+        icon="rocket"
         detail={astro
           ? `${money(astro.salary)}/yr · ${astro.missionsCompleted} missions · ${astro.medals} medals`
           : `Astronaut Corps & Billionaire Space Tourism`}
@@ -92,7 +92,7 @@ export function SpacePage({ life }: { life: Life }) {
       {!astro && (
         <PageGroup title="Astronaut Career">
           <MenuRow
-            icon="globe"
+            icon="rocket"
             title={`Apply to ${localAgency}`}
             detail={applyErr ?? 'Full-time Astronaut Corps · Orbital, Lunar & Mars missions'}
             disabled={!canInteract || busy || !!applyErr}
@@ -110,7 +110,7 @@ export function SpacePage({ life }: { life: Life }) {
               return (
                 <MenuRow
                   key={kind}
-                  icon="athleticism"
+                  icon={spec.icon}
                   title={spec.title}
                   detail={done ? 'Completed training this year' : spec.tagline}
                   opensDialog
@@ -195,7 +195,7 @@ export function SpacePage({ life }: { life: Life }) {
             title={spec.title}
             description={spec.tagline}
             eventCategory="Space Agency"
-            titleIcon={<Icon name="globe" />}
+            titleIcon={<Icon name={spec.icon} />}
             variant="activity"
             mode="confirmation"
             dismissDisabled={busy}
@@ -205,7 +205,7 @@ export function SpacePage({ life }: { life: Life }) {
               { label: 'Readiness Boost', value: `+${spec.readinessGain}%` },
               { label: 'Performance Boost', value: `+${spec.perfGain}%` },
             ]} />
-            <Feedback problem={problem} />
+            <Feedback error={problem} />
             <div className="event-options">
               <Button
                 kind="primary"
@@ -237,7 +237,7 @@ export function SpacePage({ life }: { life: Life }) {
               { label: 'Fame Reward', value: `+${spec.fameGain} Fame` },
               { label: 'Hazard Risk', value: `${Math.round(spec.kiaRisk * 100)}% fatal risk` },
             ]} />
-            <Feedback problem={problem} />
+            <Feedback error={problem} />
             <div className="event-options">
               <Button
                 kind="primary"
@@ -271,7 +271,7 @@ export function SpacePage({ life }: { life: Life }) {
               { label: 'Fame Boost', value: `+${spec.fameGain}` },
               { label: 'Your Balance', value: money(life.character.bank) },
             ]} />
-            <Feedback problem={issue ?? problem} />
+            <Feedback error={issue ?? problem} />
             <div className="event-options">
               <Button
                 kind="primary"

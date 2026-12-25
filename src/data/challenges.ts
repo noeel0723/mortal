@@ -37,7 +37,7 @@ export const challengeCatalog: readonly ChallengeSpec[] = [
   {
     id: 'mars-pioneer',
     title: 'Mars Pioneer',
-    icon: 'trophy',
+    icon: 'rocket',
     difficulty: 'Hard',
     tagline: 'Join a National Space Agency and land on Mars.',
     steps: ['Join a Space Agency', 'Reach Lead Astronaut rank', 'Complete the Mars Pioneer Expedition'],
@@ -45,7 +45,7 @@ export const challengeCatalog: readonly ChallengeSpec[] = [
   {
     id: 'hollywood-mogul',
     title: 'Entertainment Mogul',
-    icon: 'movie',
+    icon: 'cinema',
     difficulty: 'Hard',
     tagline: 'Build a $50M+ Media Studio and produce an award-winning hit.',
     steps: ['Found a Film Studio, Record Label, or Talent Agency', 'Grow valuation to $50M+', 'Win an industry award'],
@@ -93,7 +93,7 @@ export const challengeCatalog: readonly ChallengeSpec[] = [
   {
     id: 'shadow-boss',
     title: 'Shadow Godfather',
-    icon: 'crime',
+    icon: 'fist',
     difficulty: 'Hard',
     tagline: 'Rise to Godfather of a Syndicate with $10M+ net worth.',
     steps: ['Reach Godfather rank in a Syndicate', 'Hold $10M+ net worth'],
@@ -117,7 +117,7 @@ export const challengeCatalog: readonly ChallengeSpec[] = [
   {
     id: 'three-gen-dynasty',
     title: 'Three-Generation Dynasty',
-    icon: 'legacy',
+    icon: 'tree',
     difficulty: 'Normal',
     tagline: 'Continue your family bloodline to Generation 3 or beyond.',
     steps: ['Continue legacy to Generation 3+'],

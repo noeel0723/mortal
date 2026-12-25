@@ -45,5 +45,6 @@ export const emoji = {
   flagIt: '🇮🇹', flagJp: '🇯🇵', flagKr: '🇰🇷', flagGb: '🇬🇧', flagUs: '🇺🇸', flagVeyra: '🗺️',
   soundOn: '🔊', soundOff: '🔇', crown: '👑', cocktail: '🍸', yacht: '🛥️', gem: '💎', sparkle: '✨',
   medal: '🎖️', spy: '🕵️', headstone: '🪦', ribbon: '🎗️', shield: '🛡️',
+  rocket: '🚀', satellite: '🛰️', warning: '⚠️',
 } as const;
 export type Emoji = keyof typeof emoji;

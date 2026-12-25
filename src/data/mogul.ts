@@ -16,7 +16,7 @@ export const mogulStudioSpecs: Record<MogulStudioKind, MogulStudioSpec> = {
   'film-studio': {
     id: 'film-studio',
     title: 'Film & TV Studio',
-    icon: 'movie',
+    icon: 'cinema',
     tagline: 'Produce movies & franchises for global box office',
     startupCost: 50_000_000, // $500k
     talentRole: 'Lead Actor',

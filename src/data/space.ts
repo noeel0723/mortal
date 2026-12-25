@@ -38,10 +38,10 @@ export const astronautRankSpecs: Record<AstronautRank, AstronautRankSpec> = {
   'flight-director': { id: 'flight-director', title: 'Chief Flight Director', baseSalary: 32_000_000, minYears: 12, minPerf: 86, minMissions: 7 },
 };
 
-export const spaceTrainingSpecs: Record<SpaceTrainingKind, { title: string; tagline: string; readinessGain: number; perfGain: number }> = {
-  'zero-g': { title: 'Zero-G Conditioning', tagline: 'Centrifuge & neutral-buoyancy pool', readinessGain: 12, perfGain: 4 },
-  simulator: { title: 'Orbital Flight Sim', tagline: 'Docking & emergency descent drills', readinessGain: 8, perfGain: 9 },
-  'eva-drill': { title: 'EVA Spacewalk Drill', tagline: 'Extravehicular suit & repair protocol', readinessGain: 10, perfGain: 8 },
+export const spaceTrainingSpecs: Record<SpaceTrainingKind, { title: string; icon: Emoji; tagline: string; readinessGain: number; perfGain: number }> = {
+  'zero-g': { title: 'Zero-G Conditioning', icon: 'fitness', tagline: 'Centrifuge & neutral-buoyancy pool', readinessGain: 12, perfGain: 4 },
+  simulator: { title: 'Orbital Flight Sim', icon: 'rocket', tagline: 'Docking & emergency descent drills', readinessGain: 8, perfGain: 9 },
+  'eva-drill': { title: 'EVA Spacewalk Drill', icon: 'repair', tagline: 'Extravehicular suit & repair protocol', readinessGain: 10, perfGain: 8 },
 };
 
 export type SpaceMissionSpec = {
@@ -60,7 +60,7 @@ export const spaceMissionSpecs: Record<SpaceMissionKind, SpaceMissionSpec> = {
   'orbital-repair': {
     id: 'orbital-repair',
     title: 'Orbital Satellite Repair',
-    icon: 'globe',
+    icon: 'satellite',
     tagline: 'Low-Earth orbit EVA telescope & satellite repair',
     minRankIndex: 0,
     difficulty: 56,

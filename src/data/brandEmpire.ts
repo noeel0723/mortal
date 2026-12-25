@@ -106,7 +106,7 @@ export const personalBrandSpecs: Record<PersonalBrandCategory, PersonalBrandSpec
   fashion: {
     id: 'fashion',
     title: 'Streetwear & Fashion Label',
-    icon: 'shopping',
+    icon: 'shirt',
     tagline: 'Limited seasonal drops & boutiques',
     minFame: 45,
     launchCost: 35_000_000, // $350k
