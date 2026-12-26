@@ -39,7 +39,7 @@ import { PlayPage, PlayPageHeader, backgroundPage } from './playPages';
 import { PageMeter } from './playDirectory';
 import type { GamePage, Navigate } from './playPages';
 import { Button, Feedback, Icon, Rows } from './ui';
-import { DetailDialog, ResultDialogBars } from './detailDialog';
+import { DetailDialog, ResultDialogBars, useHasOpenDetailDialog } from './detailDialog';
 import { Portrait } from './portraits';
 import { RecreationInvitationDialog } from './socialRecreation';
 
@@ -161,6 +161,8 @@ export function Play({ life, page, personId, go, openSlot, home, newLife }: {
   life: Life; page: GamePage; personId?: string; go: Navigate; openSlot?: (id: string) => void; home: () => void; newLife: () => void;
 }) {
   const { busy, problem, notice, haptics, dispatch, clearMessage } = useGame();
+  const hasOpenDialog = useHasOpenDetailDialog();
+  const suppressedFeedback = useRef<string | null>(null);
   const [reviewingInvitationId, setReviewingInvitationId] = useState<string>();
   const viewport = useRef<HTMLDivElement>(null);
   const initializedJournalScroll = useRef(false);
@@ -310,6 +312,11 @@ export function Play({ life, page, personId, go, openSlot, home, newLife }: {
     {!!outcomeRows.length && <div className="result-dialog-facts"><Rows items={outcomeRows} /></div>}
     {resultContext?.kind === 'note' && <p className="result-dialog-context-note">{resultContext.text}</p>}
   </>;
+  const activeFeedback = problem ?? notice;
+  if (!activeFeedback) suppressedFeedback.current = null;
+  else if (hasOpenDialog) suppressedFeedback.current = activeFeedback;
+  const showFeedbackPopup = page !== 'settings' && !popup && !hasOpenDialog &&
+    Boolean(activeFeedback) && activeFeedback !== suppressedFeedback.current;
   return (
     <main className="game" id="main">
       <Profile life={life} open={() => go('player-profile')} />
@@ -324,7 +331,6 @@ export function Play({ life, page, personId, go, openSlot, home, newLife }: {
         }}>
         {isJournal ? <Journal life={life} go={go} /> :
           <PlayPage life={life} page={page} person={person} detail={personId} go={go} openSlot={openSlot} home={home} newLife={newLife} />}
-        {page !== 'settings' && !popup && <Feedback error={problem} notice={notice} />}
       </div>
       {isJournal && (caseToResolve || civilToResolve) && <div className="active-legal-case">
         {caseToResolve && <Button icon="court" onClick={() => go('legal-case', `${caseToResolve.id}~journal`)}>
@@ -388,6 +394,16 @@ export function Play({ life, page, personId, go, openSlot, home, newLife }: {
       {reviewingInvitationId && life.socialRecreation?.invitation?.id === reviewingInvitationId &&
         life.socialRecreation.invitation.status === 'pending' &&
         <RecreationInvitationDialog life={life} onDismiss={() => setReviewingInvitationId(undefined)} />}
+      {showFeedbackPopup && activeFeedback && (
+        <DetailDialog
+          mode="outcome"
+          countAsModal={false}
+          eventCategory={problem ? 'Warning' : 'Notice'}
+          title={problem ? 'Unable to Proceed' : 'Notice'}
+          description={activeFeedback}
+          onDismiss={clearMessage}
+        />
+      )}
     </main>
   );
 }

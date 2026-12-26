@@ -1,9 +1,22 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { ActivityResultBar } from '../src/eventView';
 import { resolvePopupCategory, resolvePopupTheme } from './popupTheme';
 import type { PopupSpecial, PopupVariant } from './popupTheme';
 import { Button } from './ui';
+
+let openDetailDialogCount = 0;
+const dialogListeners = new Set<() => void>();
+const notifyDialogListeners = () => {
+  for (const listener of dialogListeners) listener();
+};
+const subscribeOpenDialogs = (listener: () => void) => {
+  dialogListeners.add(listener);
+  return () => { dialogListeners.delete(listener); };
+};
+export function useHasOpenDetailDialog() {
+  return useSyncExternalStore(subscribeOpenDialogs, () => openDetailDialogCount > 0, () => false);
+}
 
 export function ResultDialogBars({ bars }: { bars?: readonly ActivityResultBar[] }) {
   if (!bars?.length) return null;
@@ -36,6 +49,7 @@ type DialogContent = {
   eventCategory: string;
   special?: PopupSpecial;
   variant?: PopupVariant;
+  countAsModal?: boolean;
 };
 
 type OutcomeDialog = {
@@ -56,7 +70,7 @@ type DecisionDialog = {
 };
 
 export function DetailDialog(props: DialogContent & (OutcomeDialog | DecisionDialog)) {
-  const { title, description, children, eventKey, eventCategory, special, variant, onDismiss, dismissDisabled } = props;
+  const { title, description, children, eventKey, eventCategory, special, variant, onDismiss, dismissDisabled, countAsModal = true } = props;
   const mode = props.mode ?? 'selection';
   const decision = props.mode === 'outcome' ? undefined : props;
   const dialog = useRef<HTMLDialogElement>(null);
@@ -65,6 +79,16 @@ export function DetailDialog(props: DialogContent & (OutcomeDialog | DecisionDia
   const descriptionId = `${id}-description`;
   const dismissalId = `${id}-dismissal`;
   const dismiss = dismissDisabled ? undefined : onDismiss;
+
+  useLayoutEffect(() => {
+    if (!countAsModal) return;
+    openDetailDialogCount += 1;
+    notifyDialogListeners();
+    return () => {
+      openDetailDialogCount = Math.max(0, openDetailDialogCount - 1);
+      notifyDialogListeners();
+    };
+  }, [countAsModal]);
 
   useEffect(() => {
     const element = dialog.current;
